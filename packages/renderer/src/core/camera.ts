@@ -67,20 +67,33 @@ export function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   };
 }
 
-/** A partial camera or geographic bounds to fit (`west/south/east/north`, optional `padding`). */
-export type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number });
+/** GeoJSON-style `[west, south, east, north, padding?]` bounding box. */
+export type BBox = [west: number, south: number, east: number, north: number, padding?: number];
+
+/** A partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
+export type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox;
 
 export type CameraKeyframe = Keyframe<Partial<Camera>>;
 
 /** Compact `[at, value, ease?]` camera keyframe, or the `{ at, value, ease? }` form. */
 export type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing];
 
-function isBounds(value: CameraValue): value is LonLatBounds & { padding?: number } {
-  return 'west' in value;
+function bboxCamera(box: BBox, viewport: Size): Camera {
+  return fitBounds(
+    lonLatToBounds({ west: box[0]!, south: box[1]!, east: box[2]!, north: box[3]! }),
+    viewport,
+    box[4] ?? 0.1,
+  );
 }
 
 function resolveCameraValue(value: CameraValue, viewport: Size): Partial<Camera> {
-  return isBounds(value) ? fitBounds(lonLatToBounds(value), viewport, value.padding ?? 0.1) : value;
+  if (Array.isArray(value)) {
+    return bboxCamera(value, viewport);
+  }
+  if ('west' in value) {
+    return fitBounds(lonLatToBounds(value), viewport, value.padding ?? 0.1);
+  }
+  return value;
 }
 
 function resolveKeys(frames: CameraKey[], viewport: Size, defaultEase: Easing): Keyframe<Camera>[] {
