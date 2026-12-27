@@ -35,6 +35,8 @@ export interface GeoJSONStyle extends ShapeStyle {
   camera?: Camera;
   /** Per-feature style override, e.g. to highlight one country. */
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
+  /** Point radius in screen pixels (default 6). */
+  radius?: number;
 }
 
 function project(position: Position): Vec2 {
@@ -45,14 +47,14 @@ function projectRing(ring: Position[]): Vec2[] {
   return ring.map(project);
 }
 
-function drawPoint(frame: Frame, position: Position, style: ShapeStyle): void {
+function drawPoint(frame: Frame, position: Position, style: ShapeStyle, radius?: number): void {
   const [x, y] = project(position);
-  frame.circle([x, y], (style.lineWidth ?? 6) / frame.camera.zoom, style);
+  frame.circle([x, y], (radius ?? 6) / frame.camera.zoom, style);
 }
 
-function drawPoints(frame: Frame, positions: Position[], style: ShapeStyle): void {
+function drawPoints(frame: Frame, positions: Position[], style: ShapeStyle, radius?: number): void {
   for (const position of positions) {
-    drawPoint(frame, position, style);
+    drawPoint(frame, position, style, radius);
   }
 }
 
@@ -68,16 +70,26 @@ function drawPolygons(frame: Frame, polygons: Position[][][], style: ShapeStyle)
   }
 }
 
-function drawCollection(frame: Frame, geometries: GeoJSONGeometry[], style: ShapeStyle): void {
+function drawCollection(
+  frame: Frame,
+  geometries: GeoJSONGeometry[],
+  style: ShapeStyle,
+  radius?: number,
+): void {
   for (const child of geometries) {
-    drawGeometry(frame, child, style);
+    drawGeometry(frame, child, style, radius);
   }
 }
 
-function drawMultiGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle): void {
+function drawMultiGeometry(
+  frame: Frame,
+  geometry: GeoJSONGeometry,
+  style: ShapeStyle,
+  radius?: number,
+): void {
   switch (geometry.type) {
     case 'MultiPoint': {
-      drawPoints(frame, geometry.coordinates, style);
+      drawPoints(frame, geometry.coordinates, style, radius);
       return;
     }
     case 'MultiLineString': {
@@ -89,16 +101,21 @@ function drawMultiGeometry(frame: Frame, geometry: GeoJSONGeometry, style: Shape
       return;
     }
     case 'GeometryCollection': {
-      drawCollection(frame, geometry.geometries, style);
+      drawCollection(frame, geometry.geometries, style, radius);
       return;
     }
   }
 }
 
-function drawGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle): void {
+function drawGeometry(
+  frame: Frame,
+  geometry: GeoJSONGeometry,
+  style: ShapeStyle,
+  radius?: number,
+): void {
   switch (geometry.type) {
     case 'Point': {
-      drawPoint(frame, geometry.coordinates, style);
+      drawPoint(frame, geometry.coordinates, style, radius);
       return;
     }
     case 'LineString': {
@@ -110,7 +127,7 @@ function drawGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle
       return;
     }
     default: {
-      drawMultiGeometry(frame, geometry, style);
+      drawMultiGeometry(frame, geometry, style, radius);
     }
   }
 }
@@ -119,7 +136,7 @@ function drawGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   const draw = () => {
     const zoom = frame.camera.zoom;
-    const { camera: _camera, featureStyle: _featureStyle, ...rest } = style;
+    const { camera: _camera, featureStyle: _featureStyle, radius, ...rest } = style;
     const screenStroke = toShapeStyle(rest);
     // Keep stroke widths constant in screen pixels regardless of zoom.
     if (screenStroke.lineWidth !== undefined) {
@@ -135,7 +152,7 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
       if (normalized.lineWidth !== undefined) {
         merged.lineWidth = normalized.lineWidth / zoom;
       }
-      drawGeometry(frame, geometry, merged);
+      drawGeometry(frame, geometry, merged, radius);
     };
 
     if (data.type === 'FeatureCollection') {

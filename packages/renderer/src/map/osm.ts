@@ -1,0 +1,230 @@
+/** @layout OSM layer styles, basemap drawing, and screen-space point lists */
+
+import type { Camera, Vec2 } from '../core/camera.ts';
+import type { Frame } from '../core/frame.ts';
+import type { ShapeStyle } from '../draw/shapes.ts';
+import type { TextStyle } from '../draw/text.ts';
+import { drawGeoJSON, type GeoJSON, type GeoJSONFeature, type GeoJSONGeometry } from './geojson.ts';
+import { locationToScreen } from './overlay.ts';
+import type { LonLat } from './projection.ts';
+
+/** Fixed OSM basemap layer taxonomy shared by the fetcher and `f.osm`. */
+export const OSM_LAYERS = [
+  'green',
+  'water',
+  'building',
+  'road_major',
+  'road_minor',
+  'road_path',
+  'rail',
+] as const;
+
+export type OsmLayer = (typeof OSM_LAYERS)[number];
+export type OsmVariant = 'dark' | 'light';
+
+/** Built-in basemap palettes; the dark palette matches the buramsan look. */
+export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
+  dark: {
+    green: { fill: '#13352d' },
+    water: { stroke: '#2276a6', lineWidth: 2.5, alpha: 0.9 },
+    building: { fill: '#1a3048', alpha: 0.8 },
+    road_major: { stroke: '#5c7ea3', lineWidth: 4.5, alpha: 0.9 },
+    road_minor: { stroke: '#355170', lineWidth: 2.2, alpha: 0.8 },
+    road_path: { stroke: '#2a425c', lineWidth: 1.2, alpha: 0.6 },
+    rail: { stroke: '#3f5f82', lineWidth: 1.6, alpha: 0.7 },
+  },
+  light: {
+    green: { fill: '#cfe6d2' },
+    water: { stroke: '#5b9ec4', lineWidth: 2.5, alpha: 0.9 },
+    building: { fill: '#d9dde3', alpha: 0.9 },
+    road_major: { stroke: '#8a94a6', lineWidth: 4.5, alpha: 0.9 },
+    road_minor: { stroke: '#b3bcc9', lineWidth: 2.2, alpha: 0.9 },
+    road_path: { stroke: '#c9d0da', lineWidth: 1.2, alpha: 0.8 },
+    rail: { stroke: '#9aa3b2', lineWidth: 1.6, alpha: 0.8 },
+  },
+};
+
+const GEOMETRY_TYPES = new Set([
+  'Point',
+  'MultiPoint',
+  'LineString',
+  'MultiLineString',
+  'Polygon',
+  'MultiPolygon',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isGeometry(value: unknown): value is GeoJSONGeometry {
+  if (!isRecord(value) || typeof value.type !== 'string') {
+    return false;
+  }
+  if (value.type === 'GeometryCollection') {
+    return Array.isArray(value.geometries) && value.geometries.every(isGeometry);
+  }
+  return GEOMETRY_TYPES.has(value.type) && Array.isArray(value.coordinates);
+}
+
+function isFeature(value: unknown): value is GeoJSONFeature {
+  return (
+    isRecord(value) &&
+    value.type === 'Feature' &&
+    (value.geometry === null || isGeometry(value.geometry))
+  );
+}
+
+function isFeatureArray(value: unknown): value is GeoJSONFeature[] {
+  return Array.isArray(value) && value.every(isFeature);
+}
+
+/** Validate imported JSON as GeoJSON, throwing a clear error instead of casting. */
+export function asGeoJSON(data: unknown): GeoJSON {
+  if (!isRecord(data) || typeof data.type !== 'string') {
+    throw new Error('Expected GeoJSON: an object with a "type" field');
+  }
+  if (data.type === 'FeatureCollection') {
+    if (!isFeatureArray(data.features)) {
+      throw new Error('Invalid GeoJSON FeatureCollection: "features" must be an array of Features');
+    }
+    return { type: 'FeatureCollection', features: data.features };
+  }
+  if (data.type === 'Feature') {
+    if (!isFeature(data)) {
+      throw new Error('Invalid GeoJSON Feature: expected a valid "geometry"');
+    }
+    return data;
+  }
+  if (isGeometry(data)) {
+    return data;
+  }
+  throw new Error(`Unsupported GeoJSON type "${data.type}"`);
+}
+
+export interface OsmOptions {
+  /** Built-in palette (default 'dark'). */
+  variant?: OsmVariant;
+  /** Only draw these layers (default: all known layers). */
+  layers?: readonly OsmLayer[];
+  /** Per-layer style overrides merged over the palette. */
+  styles?: Partial<Record<OsmLayer, ShapeStyle>>;
+  camera?: Camera;
+}
+
+function isOsmLayer(layer: unknown): layer is OsmLayer {
+  return typeof layer === 'string' && (OSM_LAYERS as readonly string[]).includes(layer);
+}
+
+function osmFeatureStyle(
+  feature: GeoJSONFeature,
+  palette: Record<OsmLayer, ShapeStyle>,
+  options: OsmOptions,
+): ShapeStyle | undefined {
+  const layer = feature.properties?.layer;
+  if (!isOsmLayer(layer)) {
+    return undefined;
+  }
+  if (options.layers && !options.layers.includes(layer)) {
+    return undefined;
+  }
+  const base = palette[layer];
+  const override = options.styles?.[layer];
+  return override ? { ...base, ...override } : base;
+}
+
+/** Draw a layer-tagged OSM FeatureCollection with built-in dark/light styles. */
+export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void {
+  const geo = asGeoJSON(data);
+  const palette = OSM_STYLES[options.variant ?? 'dark'];
+  drawGeoJSON(frame, geo, {
+    camera: options.camera,
+    featureStyle: (feature) => osmFeatureStyle(feature, palette, options),
+  });
+}
+
+export interface PointsOptions {
+  camera?: Camera;
+  /** Circle radius in screen pixels (default 5). */
+  radius?: number;
+  /** Shorter alias for `radius`. */
+  size?: number;
+  /** Fill color (default `theme.accent`). */
+  color?: string;
+  /** Explicit fill color; wins over `color`. */
+  fill?: string;
+  stroke?: string;
+  /** Stroke width in screen pixels (default 2). */
+  lineWidth?: number;
+  /** Shorter alias for `lineWidth`. */
+  width?: number;
+  alpha?: number;
+  /** Optional label per point; undefined entries skip that label. */
+  labels?: readonly (string | undefined)[];
+  /** Screen-pixel offset for labels (default `[0, -(radius + 14)]`). */
+  labelOffset?: Vec2;
+  labelStyle?: TextStyle;
+}
+
+interface ResolvedPoints {
+  camera: Camera;
+  radius: number;
+  fill: string;
+  lineWidth: number;
+  offset: Vec2;
+  alpha: number;
+}
+
+function pointRadius(options: PointsOptions): number {
+  return options.radius ?? options.size ?? 5;
+}
+
+function pointFill(frame: Frame, options: PointsOptions): string {
+  return options.fill ?? options.color ?? frame.theme.accent;
+}
+
+function pointLineWidth(options: PointsOptions): number {
+  return options.lineWidth ?? options.width ?? 2;
+}
+
+function resolvePoints(frame: Frame, options: PointsOptions): ResolvedPoints {
+  const radius = pointRadius(options);
+  return {
+    camera: options.camera ?? frame.camera,
+    radius,
+    fill: pointFill(frame, options),
+    lineWidth: pointLineWidth(options),
+    offset: options.labelOffset ?? [0, -(radius + 14)],
+    alpha: options.alpha ?? 1,
+  };
+}
+
+/** Draw lon/lat points as screen-constant circles with optional labels. */
+export function drawPoints(
+  frame: Frame,
+  locations: readonly LonLat[],
+  options: PointsOptions = {},
+): Vec2[] {
+  const resolved = resolvePoints(frame, options);
+  const screen = locations.map((location) => locationToScreen(location, frame, resolved.camera));
+  frame.withAlpha(resolved.alpha, () => {
+    screen.forEach((at, index) => {
+      frame.circle(at, resolved.radius, {
+        fill: resolved.fill,
+        stroke: options.stroke,
+        lineWidth: resolved.lineWidth,
+      });
+      const label = options.labels?.[index];
+      if (label) {
+        frame.text(label, at[0] + resolved.offset[0], at[1] + resolved.offset[1], {
+          fontSize: frame.theme.fontSize.label,
+          color: frame.theme.foreground,
+          strokeColor: frame.theme.background,
+          strokeWidth: 6,
+          ...options.labelStyle,
+        });
+      }
+    });
+  });
+  return screen;
+}

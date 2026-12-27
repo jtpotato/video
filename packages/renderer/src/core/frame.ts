@@ -21,6 +21,7 @@ import {
   type GeoJSONStyle,
   type GraticuleOptions,
 } from '../map/geojson.ts';
+import { drawOsm, drawPoints, type OsmOptions, type PointsOptions } from '../map/osm.ts';
 import {
   type CalloutOptions,
   drawCallout,
@@ -305,6 +306,16 @@ export class Frame {
   /** Draw GeoJSON in world coordinates using the current camera. */
   geo(data: GeoJSON, style: GeoJSONStyle = {}): void {
     drawGeoJSON(this, data, style);
+  }
+
+  /** Draw a layer-tagged OSM basemap (FeatureCollection JSON) with built-in styles. */
+  osm(data: unknown, options: OsmOptions = {}): void {
+    drawOsm(this, data, options);
+  }
+
+  /** Draw lon/lat points as screen-constant circles with optional labels. */
+  points(locations: readonly LonLat[], options: PointsOptions = {}): Vec2[] {
+    return drawPoints(this, locations, options);
   }
 
   /** Draw a latitude/longitude graticule. */
