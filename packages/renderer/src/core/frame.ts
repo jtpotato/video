@@ -7,7 +7,7 @@ import {
   tracePolyline,
 } from '../draw/shapes.ts';
 import { drawText, fontString, type TextStyle } from '../draw/text.ts';
-import { createTheme, defaultTheme, type Theme } from '../draw/theme.ts';
+import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
 import {
   applyCamera,
   type Camera,
@@ -21,7 +21,7 @@ export interface FrameOptions {
   width: number;
   height: number;
   time: number;
-  theme?: Partial<Theme>;
+  theme?: ThemeOverrides;
   camera?: Camera;
   markers?: Record<string, number>;
 }

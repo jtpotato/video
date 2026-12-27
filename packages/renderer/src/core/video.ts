@@ -1,4 +1,4 @@
-import type { Theme } from '../draw/theme.ts';
+import type { ThemeOverrides } from '../draw/theme.ts';
 import { type CameraKeyframe, cameraKeyframes } from './camera.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
@@ -10,7 +10,7 @@ export interface VideoSpec {
   height: number;
   fps: number;
   duration: number;
-  theme?: Partial<Theme>;
+  theme?: ThemeOverrides;
   /** Audio file path relative to the video project directory (optional). */
   audio?: string;
   /** Named timestamps in seconds for syncing animations to narration. */

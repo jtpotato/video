@@ -18,6 +18,7 @@
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
+      "arrowParentheses": "asNeeded",
       "trailingCommas": "all",
       "semicolons": "always"
     }

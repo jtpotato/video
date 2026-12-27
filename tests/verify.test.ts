@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'bun:test';
+import type { VideoSpec } from '@video/renderer';
+import { sampleTimes, verifyVideo } from '@video/renderer/verify';
+import { video as mapStarter } from '../videos/map-starter/src/video.ts';
+
+function testVideo(render: VideoSpec['render']): VideoSpec {
+  return {
+    name: 'test',
+    width: 64,
+    height: 64,
+    fps: 10,
+    duration: 2,
+    markers: { cue: 0.8 },
+    render,
+  };
+}
+
+describe('sampleTimes', () => {
+  test('includes evenly spaced samples and markers, clamped and deduplicated', () => {
+    const times = sampleTimes(
+      testVideo(() => {}),
+      { samples: 1 },
+    );
+    expect(times).toEqual([0, 0.8, 1.9]);
+  });
+
+  test('explicit times override sampling and markers', () => {
+    expect(
+      sampleTimes(
+        testVideo(() => {}),
+        { times: [5, 0.5, 0.5, -1] },
+      ),
+    ).toEqual([0, 0.5, 1.9]);
+  });
+});
+
+describe('verifyVideo', () => {
+  test('passes deterministic finite frames', () => {
+    const report = verifyVideo(
+      testVideo(frame => {
+        frame.rect(0, 0, 64, 64, { fill: frame.theme.background });
+        frame.circle(frame.time * 10, 32, 8, { fill: frame.theme.accent });
+      }),
+      { times: [0, 1] },
+    );
+    expect(report.ok).toBe(true);
+    expect(report.frames).toBe(2);
+    expect(report.issues).toHaveLength(0);
+  });
+
+  test('detects non-finite coordinates and render errors', () => {
+    const nonFinite = verifyVideo(
+      testVideo(frame => {
+        frame.circle(Number.NaN, 10, 5, { fill: '#fff' });
+      }),
+      { times: [0] },
+    );
+    expect(nonFinite.ok).toBe(false);
+    expect(nonFinite.issues.some(i => i.kind === 'non-finite')).toBe(true);
+
+    const thrown = verifyVideo(
+      testVideo(() => {
+        throw new Error('boom');
+      }),
+      { times: [0] },
+    );
+    expect(thrown.ok).toBe(false);
+    expect(thrown.issues.some(i => i.kind === 'render-error' && i.message.includes('boom'))).toBe(
+      true,
+    );
+  });
+
+  test('map-starter renders deterministically across sampled frames', () => {
+    const report = verifyVideo(mapStarter, { times: [0, 5.5, 8.2], scale: 0.25 });
+    expect(report.issues).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.frames).toBe(3);
+  });
+});

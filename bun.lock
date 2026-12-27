@@ -8,6 +8,7 @@
         "@biomejs/biome": "2.6.12",
         "@types/bun": "1.5.0",
         "@types/node": "22.20.8",
+        "@video/renderer": "workspace:*",
         "typescript": "7.1.2",
       },
     },

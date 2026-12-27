@@ -86,7 +86,7 @@ function flatten(layers: SceneLayer[]): (Scene | ((frame: Frame) => void))[] {
  */
 export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
   const ordered = flatten(layers);
-  return (frame) => {
+  return frame => {
     for (const layer of ordered) {
       if (typeof layer === 'function') layer(frame);
       else reveal(frame, layer, () => layer.draw(frame));

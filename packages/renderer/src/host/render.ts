@@ -88,7 +88,7 @@ export async function renderVideo(
   });
   const finished = new Promise<void>((ok, fail) => {
     ffmpeg.on('error', fail);
-    ffmpeg.on('close', (code) => {
+    ffmpeg.on('close', code => {
       if (code === 0) ok();
       else fail(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
     });

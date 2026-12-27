@@ -1,0 +1,76 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  cameraForBounds,
+  type GeoJSONGeometry,
+  geometryBounds,
+  lonLatToBounds,
+  lonLatToWorld,
+  WORLD_SIZE,
+  worldToLonLat,
+} from '@video/renderer';
+
+const cities: [number, number][] = [
+  [0, 0],
+  [-0.1276, 51.5072],
+  [2.3522, 48.8566],
+  [12.4964, 41.9028],
+  [-122.4194, 37.7749],
+  [139.6917, 35.6895],
+];
+
+describe('Web Mercator projection', () => {
+  test('round-trips lon/lat within a small tolerance', () => {
+    for (const [lon, lat] of cities) {
+      const [lon2, lat2] = worldToLonLat(lonLatToWorld([lon, lat]));
+      expect(lon2).toBeCloseTo(lon, 6);
+      expect(lat2).toBeCloseTo(lat, 6);
+    }
+  });
+
+  test('maps (0, 0) to center of world', () => {
+    expect(lonLatToWorld([0, 0])).toEqual([WORLD_SIZE / 2, WORLD_SIZE / 2]);
+    expect(lonLatToWorld([-180, 0])[0]).toBe(0);
+    expect(lonLatToWorld([180, 0])[0]).toBe(WORLD_SIZE);
+  });
+
+  test('clamps latitude beyond Mercator limits', () => {
+    const [x1, y1] = lonLatToWorld([10, 90]);
+    const [x2, y2] = lonLatToWorld([10, 85.05112878]);
+    expect(x1).toBe(x2);
+    expect(y1).toBeCloseTo(y2, 8);
+  });
+});
+
+describe('bounds helpers', () => {
+  test('lonLatToBounds and cameraForBounds center the geographic box', () => {
+    const bounds = { west: -10, south: 35, east: 30, north: 60 };
+    const box = lonLatToBounds(bounds);
+    expect(box.minX).toBeLessThan(box.maxX);
+    expect(box.minY).toBeLessThan(box.maxY);
+    const camera = cameraForBounds(bounds, { width: 1920, height: 1080 }, 0.1);
+    expect(camera.x).toBeCloseTo((box.minX + box.maxX) / 2, 8);
+    expect(camera.y).toBeCloseTo((box.minY + box.maxY) / 2, 8);
+  });
+
+  test('geometryBounds handles nested geometry and empty collections', () => {
+    expect(geometryBounds({ type: 'GeometryCollection', geometries: [] })).toBeNull();
+
+    const geometry: GeoJSONGeometry = {
+      type: 'GeometryCollection',
+      geometries: [
+        { type: 'Point', coordinates: [0, 0] },
+        {
+          type: 'LineString',
+          coordinates: [
+            [-10, 10],
+            [20, -20],
+          ],
+        },
+      ],
+    };
+    const bounds = geometryBounds(geometry);
+    expect(bounds).not.toBeNull();
+    expect(bounds!.minX).toBeCloseTo(lonLatToWorld([-10, 10])[0], 8);
+    expect(bounds!.maxX).toBeCloseTo(lonLatToWorld([20, -20])[0], 8);
+  });
+});

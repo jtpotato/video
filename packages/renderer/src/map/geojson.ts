@@ -140,11 +140,11 @@ export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): voi
     [0, frame.height],
     [frame.width, frame.height],
   ];
-  const corners = screenCorners.map((p) => screenToWorld(p, camera, frame.size));
-  const minX = Math.min(...corners.map((p) => p[0]));
-  const maxX = Math.max(...corners.map((p) => p[0]));
-  const minY = Math.min(...corners.map((p) => p[1]));
-  const maxY = Math.max(...corners.map((p) => p[1]));
+  const corners = screenCorners.map(p => screenToWorld(p, camera, frame.size));
+  const minX = Math.min(...corners.map(p => p[0]));
+  const maxX = Math.max(...corners.map(p => p[0]));
+  const minY = Math.min(...corners.map(p => p[1]));
+  const maxY = Math.max(...corners.map(p => p[1]));
 
   const draw = () => {
     const worldStyle: ShapeStyle = {

@@ -87,7 +87,7 @@ function parseArgs(argv: string[]): Args {
         args.sheetOptions.samples = numberArg(value, flag);
         break;
       case '--times':
-        args.sheetOptions.times = value.split(',').map((v) => numberArg(v, flag));
+        args.sheetOptions.times = value.split(',').map(v => numberArg(v, flag));
         break;
       case '--verify-scale':
         args.verifyScale = numberArg(value, flag);

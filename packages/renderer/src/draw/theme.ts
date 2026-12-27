@@ -36,7 +36,12 @@ export const defaultTheme: Theme = {
   },
 };
 
-export function createTheme(overrides: Partial<Theme> = {}): Theme {
+/** Partial theme overrides, including partial `fontSize` overrides. */
+export type ThemeOverrides = Partial<Omit<Theme, 'fontSize'>> & {
+  fontSize?: Partial<Theme['fontSize']>;
+};
+
+export function createTheme(overrides: ThemeOverrides = {}): Theme {
   return {
     ...defaultTheme,
     ...overrides,

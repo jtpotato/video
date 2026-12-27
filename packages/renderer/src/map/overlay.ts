@@ -82,7 +82,7 @@ export interface RouteOptions {
 }
 
 function projectRoute(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
-  return points.map((p) => locationToScreen(p, frame, camera));
+  return points.map(p => locationToScreen(p, frame, camera));
 }
 
 function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number } {
@@ -121,7 +121,7 @@ function trimPolyline(points: Vec2[], progress: number): Vec2[] {
 export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (points.length === 0) return [0, 0];
   if (points.length === 1 || progress <= 0) return points[0]!;
-  const { lengths, total } = cumulativeLengths(points.map((p) => lonLatToWorld(p)));
+  const { lengths, total } = cumulativeLengths(points.map(p => lonLatToWorld(p)));
   const target = Math.min(1, progress) * total;
   for (let i = 1; i < points.length; i++) {
     if (lengths[i]! >= target) {

@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
     "build": "bun run --parallel --filter '@video/*' --if-present build",
-    "ci": "bun run --parallel lint typecheck test build",
+    "ci": "bun run --parallel lint typecheck test build verify",
     "dev": "bun run --filter '@video/*' dev",
     "still": "bun run --filter '@video/*' still",
     "verify": "bun run --parallel --filter '@video/*' --if-present verify",
@@ -22,6 +22,7 @@
     "@biomejs/biome": "2.6.12",
     "@types/bun": "1.5.0",
     "@types/node": "22.20.8",
+    "@video/renderer": "workspace:*",
     "typescript": "7.1.2"
   }
 }

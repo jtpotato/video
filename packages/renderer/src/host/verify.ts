@@ -52,7 +52,7 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   }
   const clamped = raw
     .filter(Number.isFinite)
-    .map((t) => Math.round(Math.max(0, Math.min(last, t)) * 1000) / 1000);
+    .map(t => Math.round(Math.max(0, Math.min(last, t)) * 1000) / 1000);
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
@@ -113,7 +113,7 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
 
   for (const time of times) {
     const nonFinite = new Set<string>();
-    const checked = instrument(ctxA, (where) => nonFinite.add(where));
+    const checked = instrument(ctxA, where => nonFinite.add(where));
     let dataA: Buffer;
     try {
       renderFrame(video, checked, time);
@@ -164,7 +164,7 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
   }
 
   return {
-    ok: !issues.some((issue) => issue.severity === 'error'),
+    ok: !issues.some(issue => issue.severity === 'error'),
     frames: times.length,
     times,
     issues,

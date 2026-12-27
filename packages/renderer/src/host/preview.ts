@@ -103,7 +103,7 @@ export function mountPreview(
   container.append(bar);
   if (Object.keys(markers).length > 0) container.append(markerBar);
 
-  window.addEventListener('keydown', (event) => {
+  window.addEventListener('keydown', event => {
     if (event.code === 'Space') {
       event.preventDefault();
       togglePlay();
