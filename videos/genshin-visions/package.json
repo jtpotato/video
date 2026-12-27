@@ -1,5 +1,5 @@
 {
-  "name": "genshin-visions",
+  "name": "legacy-genshin-visions",
   "private": true,
   "version": "0.0.0",
   "scripts": {
@@ -10,8 +10,7 @@
   "dependencies": {
     "@motion-canvas/2d": "^3.13.0",
     "@motion-canvas/core": "^3.13.0",
-    "@motion-canvas/ffmpeg": "^1.1.0",
-    "concise-motion-core": "../../concise-motion/packages/concise-motion-core/"
+    "@motion-canvas/ffmpeg": "^1.1.0"
   },
   "devDependencies": {
     "@motion-canvas/ui": "^3.13.0",

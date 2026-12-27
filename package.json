@@ -1,0 +1,17 @@
+{
+  "name": "video",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "videos/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '@video/*' dev",
+    "typecheck": "bun run --filter '@video/*' typecheck",
+    "still": "bun run --filter '@video/*' still",
+    "render": "bun run --filter '@video/*' render"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

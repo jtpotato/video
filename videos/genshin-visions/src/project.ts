@@ -1,6 +1,6 @@
 import { makeProject } from "@motion-canvas/core";
-// @ts-expect-error
-import audio from "../../../../Movies/Projects/genshin-visions/Audio Timeline.m4a";
+// LEGACY: audio originally lived at ../../../../Movies/Projects/genshin-visions/Audio Timeline.m4a
+// outside this repository. Place your audio in assets/ and import it here if reviving this project.
 
 import wait from "./scenes/wait?scene";
 import vision_graph from "./scenes/vision_graph?scene";
@@ -26,5 +26,4 @@ export default makeProject({
     distance_demo,
     vision_choosing
   ],
-  audio: audio,
 });
