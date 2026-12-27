@@ -13,8 +13,12 @@ export function createMockCtx(): MockCtx {
       if (name === 'measureText') {
         return (text: string) => ({ width: text.length * 10 });
       }
-      if (name in props) return props[name];
-      if (name === 'globalAlpha') return 1;
+      if (name in props) {
+        return props[name];
+      }
+      if (name === 'globalAlpha') {
+        return 1;
+      }
       return (...args: unknown[]) => {
         calls.push({ name, args });
       };

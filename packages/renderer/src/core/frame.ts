@@ -1,6 +1,7 @@
 import {
   applyShapeStyle,
   drawArrow,
+  type Rect,
   roundedRectPath,
   type ShapeStyle,
   tracePolygon,
@@ -107,52 +108,55 @@ export class Frame {
     return worldToScreen(point, camera, this.size);
   }
 
-  rect(x: number, y: number, width: number, height: number, style: ShapeStyle = {}): void {
+  rect({ x, y, width, height }: Rect, style: ShapeStyle = {}): void {
     const { ctx } = this;
     ctx.save();
     applyShapeStyle(ctx, style);
-    if (style.fill && style.fill !== 'transparent') ctx.fillRect(x, y, width, height);
-    if (style.stroke && style.stroke !== 'transparent') ctx.strokeRect(x, y, width, height);
+    if (style.fill && style.fill !== 'transparent') {
+      ctx.fillRect(x, y, width, height);
+    }
+    if (style.stroke && style.stroke !== 'transparent') {
+      ctx.strokeRect(x, y, width, height);
+    }
     ctx.restore();
   }
 
-  roundedRect(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radius: number,
-    style: ShapeStyle = {},
-  ): void {
+  roundedRect(rect: Rect, radius: number, style: ShapeStyle = {}): void {
     const { ctx } = this;
     ctx.save();
     applyShapeStyle(ctx, style);
-    roundedRectPath(ctx, x, y, width, height, radius);
-    if (style.fill && style.fill !== 'transparent') ctx.fill();
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    roundedRectPath(ctx, rect, radius);
+    this.fillAndStroke(style);
     ctx.restore();
   }
 
-  circle(x: number, y: number, radius: number, style: ShapeStyle = {}): void {
+  circle([x, y]: Vec2, radius: number, style: ShapeStyle = {}): void {
     const { ctx } = this;
     ctx.save();
     applyShapeStyle(ctx, style);
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    if (style.fill && style.fill !== 'transparent') ctx.fill();
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    this.fillAndStroke(style);
     ctx.restore();
   }
 
-  ellipse(x: number, y: number, radiusX: number, radiusY: number, style: ShapeStyle = {}): void {
+  ellipse([x, y]: Vec2, [radiusX, radiusY]: Vec2, style: ShapeStyle = {}): void {
     const { ctx } = this;
     ctx.save();
     applyShapeStyle(ctx, style);
     ctx.beginPath();
     ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
-    if (style.fill && style.fill !== 'transparent') ctx.fill();
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    this.fillAndStroke(style);
     ctx.restore();
+  }
+
+  private fillAndStroke(style: ShapeStyle): void {
+    if (style.fill && style.fill !== 'transparent') {
+      this.ctx.fill();
+    }
+    if (style.stroke && style.stroke !== 'transparent') {
+      this.ctx.stroke();
+    }
   }
 
   line(from: Vec2, to: Vec2, style: ShapeStyle = {}): void {
@@ -160,7 +164,9 @@ export class Frame {
     ctx.save();
     applyShapeStyle(ctx, style);
     tracePolyline(ctx, [from, to]);
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    if (style.stroke && style.stroke !== 'transparent') {
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -169,7 +175,9 @@ export class Frame {
     ctx.save();
     applyShapeStyle(ctx, style);
     tracePolyline(ctx, points);
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    if (style.stroke && style.stroke !== 'transparent') {
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -179,20 +187,24 @@ export class Frame {
     ctx.save();
     applyShapeStyle(ctx, style);
     tracePolygon(ctx, rings);
-    if (style.fill && style.fill !== 'transparent') ctx.fill('evenodd');
-    if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+    if (style.fill && style.fill !== 'transparent') {
+      ctx.fill('evenodd');
+    }
+    if (style.stroke && style.stroke !== 'transparent') {
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
   arrow(from: Vec2, to: Vec2, style: ShapeStyle = {}, headSize = 16): void {
     this.ctx.save();
     applyShapeStyle(this.ctx, style);
-    drawArrow(this.ctx, from, to, style, headSize);
+    drawArrow(this.ctx, from, to, { style, headSize });
     this.ctx.restore();
   }
 
   text(text: string, x: number, y: number, style: TextStyle = {}): void {
-    drawText(this.ctx, text, x, y, {
+    drawText(this.ctx, text, [x, y], {
       fontFamily: style.fontFamily ?? this.theme.fontSans,
       color: style.color ?? this.theme.foreground,
       ...style,
@@ -210,9 +222,9 @@ export class Frame {
     return width;
   }
 
-  image(image: CanvasImageSource, x: number, y: number, width?: number, height?: number): void {
-    if (width !== undefined && height !== undefined) {
-      this.ctx.drawImage(image, x, y, width, height);
+  image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void {
+    if (size) {
+      this.ctx.drawImage(image, x, y, size.width, size.height);
     } else {
       this.ctx.drawImage(image, x, y);
     }

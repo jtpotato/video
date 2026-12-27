@@ -46,7 +46,9 @@ export function screenToWorld(point: Vec2, camera: Camera, viewport: Size): Vec2
 /** Apply a camera transform to a Canvas2D context (call inside save/restore). */
 export function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size): void {
   ctx.translate(viewport.width / 2, viewport.height / 2);
-  if (camera.rotation !== 0) ctx.rotate(camera.rotation);
+  if (camera.rotation !== 0) {
+    ctx.rotate(camera.rotation);
+  }
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -camera.y);
 }
@@ -72,7 +74,9 @@ export function cameraKeyframes(
   frames: CameraKeyframe[],
   defaultEase: Easing = easeInOutCubic,
 ): Camera {
-  if (frames.length === 0) return { ...identityCamera };
+  if (frames.length === 0) {
+    return { ...identityCamera };
+  }
   const full: Keyframe<Camera>[] = [];
   let current: Camera = { ...identityCamera };
   for (const frame of frames) {
@@ -80,7 +84,9 @@ export function cameraKeyframes(
     full.push({ at: frame.at, value: { ...current }, ease: frame.ease ?? defaultEase });
   }
   full.sort((a, b) => a.at - b.at);
-  if (time <= full[0]!.at) return { ...full[0]!.value };
+  if (time <= full[0]!.at) {
+    return { ...full[0]!.value };
+  }
   for (let i = 1; i < full.length; i++) {
     const prev = full[i - 1]!;
     const next = full[i]!;

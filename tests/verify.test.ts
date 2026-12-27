@@ -38,8 +38,8 @@ describe('verifyVideo', () => {
   test('passes deterministic finite frames', () => {
     const report = verifyVideo(
       testVideo(frame => {
-        frame.rect(0, 0, 64, 64, { fill: frame.theme.background });
-        frame.circle(frame.time * 10, 32, 8, { fill: frame.theme.accent });
+        frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
+        frame.circle([frame.time * 10, 32], 8, { fill: frame.theme.accent });
       }),
       { times: [0, 1] },
     );
@@ -51,7 +51,7 @@ describe('verifyVideo', () => {
   test('detects non-finite coordinates and render errors', () => {
     const nonFinite = verifyVideo(
       testVideo(frame => {
-        frame.circle(Number.NaN, 10, 5, { fill: '#fff' });
+        frame.circle([Number.NaN, 10], 5, { fill: '#fff' });
       }),
       { times: [0] },
     );

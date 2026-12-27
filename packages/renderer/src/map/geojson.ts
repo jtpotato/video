@@ -1,4 +1,4 @@
-import type { Camera, Vec2 } from '../core/camera.ts';
+import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
@@ -43,41 +43,72 @@ function projectRing(ring: Position[]): Vec2[] {
   return ring.map(project);
 }
 
+function drawPoint(frame: Frame, position: Position, style: ShapeStyle): void {
+  const [x, y] = project(position);
+  frame.circle([x, y], (style.lineWidth ?? 6) / frame.camera.zoom, style);
+}
+
+function drawPoints(frame: Frame, positions: Position[], style: ShapeStyle): void {
+  for (const position of positions) {
+    drawPoint(frame, position, style);
+  }
+}
+
+function drawLines(frame: Frame, lines: Position[][], style: ShapeStyle): void {
+  for (const line of lines) {
+    frame.polyline(projectRing(line), style);
+  }
+}
+
+function drawPolygons(frame: Frame, polygons: Position[][][], style: ShapeStyle): void {
+  for (const polygon of polygons) {
+    frame.polygon(polygon.map(projectRing), style);
+  }
+}
+
+function drawCollection(frame: Frame, geometries: GeoJSONGeometry[], style: ShapeStyle): void {
+  for (const child of geometries) {
+    drawGeometry(frame, child, style);
+  }
+}
+
+function drawMultiGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle): void {
+  switch (geometry.type) {
+    case 'MultiPoint': {
+      drawPoints(frame, geometry.coordinates, style);
+      return;
+    }
+    case 'MultiLineString': {
+      drawLines(frame, geometry.coordinates, style);
+      return;
+    }
+    case 'MultiPolygon': {
+      drawPolygons(frame, geometry.coordinates, style);
+      return;
+    }
+    case 'GeometryCollection': {
+      drawCollection(frame, geometry.geometries, style);
+      return;
+    }
+  }
+}
+
 function drawGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle): void {
   switch (geometry.type) {
     case 'Point': {
-      const [x, y] = project(geometry.coordinates);
-      frame.circle(x, y, (style.lineWidth ?? 6) / frame.camera.zoom, style);
-      break;
-    }
-    case 'MultiPoint': {
-      for (const position of geometry.coordinates) {
-        const [x, y] = project(position);
-        frame.circle(x, y, (style.lineWidth ?? 6) / frame.camera.zoom, style);
-      }
-      break;
+      drawPoint(frame, geometry.coordinates, style);
+      return;
     }
     case 'LineString': {
       frame.polyline(projectRing(geometry.coordinates), style);
-      break;
-    }
-    case 'MultiLineString': {
-      for (const line of geometry.coordinates) frame.polyline(projectRing(line), style);
-      break;
+      return;
     }
     case 'Polygon': {
       frame.polygon(geometry.coordinates.map(projectRing), style);
-      break;
+      return;
     }
-    case 'MultiPolygon': {
-      for (const polygon of geometry.coordinates) {
-        frame.polygon(polygon.map(projectRing), style);
-      }
-      break;
-    }
-    case 'GeometryCollection': {
-      for (const child of geometry.geometries) drawGeometry(frame, child, style);
-      break;
+    default: {
+      drawMultiGeometry(frame, geometry, style);
     }
   }
 }
@@ -93,9 +124,13 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
     }
 
     const drawOne = (geometry: GeoJSONGeometry | null, override?: ShapeStyle) => {
-      if (!geometry) return;
+      if (!geometry) {
+        return;
+      }
       const merged: ShapeStyle = { ...screenStroke, ...override };
-      if (override?.lineWidth !== undefined) merged.lineWidth = override.lineWidth / zoom;
+      if (override?.lineWidth !== undefined) {
+        merged.lineWidth = override.lineWidth / zoom;
+      }
       drawGeometry(frame, geometry, merged);
     };
 
@@ -123,17 +158,27 @@ export interface GraticuleOptions {
   labels?: boolean;
 }
 
-/** Draw a latitude/longitude grid with optional degree labels. */
-export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
-  const {
-    step = 15,
-    stroke = frame.theme.grid,
-    lineWidth = 1,
-    alpha = 0.7,
-    labels = false,
-  } = options;
-  const camera = options.camera ?? frame.camera;
+interface GraticuleGrid {
+  step: number;
+  stroke: string;
+  lineWidth: number;
+  alpha: number;
+  labels: boolean;
+  camera: Camera;
+}
 
+function resolveGrid(frame: Frame, options: GraticuleOptions): GraticuleGrid {
+  return {
+    step: options.step ?? 15,
+    stroke: options.stroke ?? frame.theme.grid,
+    lineWidth: options.lineWidth ?? 1,
+    alpha: options.alpha ?? 0.7,
+    labels: options.labels ?? false,
+    camera: options.camera ?? frame.camera,
+  };
+}
+
+function screenBounds(frame: Frame, camera: Camera): Bounds {
   const screenCorners: Vec2[] = [
     [0, 0],
     [frame.width, 0],
@@ -141,58 +186,86 @@ export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): voi
     [frame.width, frame.height],
   ];
   const corners = screenCorners.map(p => screenToWorld(p, camera, frame.size));
-  const minX = Math.min(...corners.map(p => p[0]));
-  const maxX = Math.max(...corners.map(p => p[0]));
-  const minY = Math.min(...corners.map(p => p[1]));
-  const maxY = Math.max(...corners.map(p => p[1]));
-
-  const draw = () => {
-    const worldStyle: ShapeStyle = {
-      stroke,
-      lineWidth: lineWidth / camera.zoom,
-      alpha,
-    };
-    for (let lon = -180; lon <= 180; lon += step) {
-      const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
-      if (x >= minX && x <= maxX) {
-        frame.line([x, minY], [x, maxY], worldStyle);
-      }
-    }
-    for (let lat = -75; lat <= 75; lat += step) {
-      const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
-      if (y >= minY && y <= maxY) {
-        frame.line([minX, y], [maxX, y], worldStyle);
-      }
-    }
+  return {
+    minX: Math.min(...corners.map(p => p[0])),
+    maxX: Math.max(...corners.map(p => p[0])),
+    minY: Math.min(...corners.map(p => p[1])),
+    maxY: Math.max(...corners.map(p => p[1])),
   };
+}
 
-  frame.withCamera(camera, draw);
+function drawMeridians(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
+  const style: ShapeStyle = {
+    stroke: grid.stroke,
+    lineWidth: grid.lineWidth / grid.camera.zoom,
+    alpha: grid.alpha,
+  };
+  for (let lon = -180; lon <= 180; lon += grid.step) {
+    const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
+    if (x >= bounds.minX && x <= bounds.maxX) {
+      frame.line([x, bounds.minY], [x, bounds.maxY], style);
+    }
+  }
+}
 
-  if (labels) {
-    const labelStyle = {
-      fontSize: frame.theme.fontSize.label,
-      color: frame.theme.muted,
-      alpha,
-    };
-    for (let lon = -180; lon <= 180; lon += step) {
-      const [sx] = frame.toScreen(lonLatToWorld([lon, 0] as LonLat), camera);
-      if (sx > 30 && sx < frame.width - 30) {
-        frame.text(
-          `${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 ? 'E' : ''}`,
-          sx,
-          frame.height - 28,
-          labelStyle,
-        );
-      }
+function drawParallels(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
+  const style: ShapeStyle = {
+    stroke: grid.stroke,
+    lineWidth: grid.lineWidth / grid.camera.zoom,
+    alpha: grid.alpha,
+  };
+  for (let lat = -75; lat <= 75; lat += grid.step) {
+    const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
+    if (y >= bounds.minY && y <= bounds.maxY) {
+      frame.line([bounds.minX, y], [bounds.maxX, y], style);
     }
-    for (let lat = -75; lat <= 75; lat += step) {
-      const [, sy] = frame.toScreen(lonLatToWorld([0, lat] as LonLat), camera);
-      if (sy > 30 && sy < frame.height - 30) {
-        frame.text(`${Math.abs(lat)}°${lat < 0 ? 'S' : lat > 0 ? 'N' : ''}`, 48, sy, {
-          ...labelStyle,
-          align: 'left',
-        });
-      }
+  }
+}
+
+function hemisphere(value: number, negative: string, positive: string): string {
+  return value < 0 ? negative : value > 0 ? positive : '';
+}
+
+function labelStyle(frame: Frame, grid: GraticuleGrid) {
+  return {
+    fontSize: frame.theme.fontSize.label,
+    color: frame.theme.muted,
+    alpha: grid.alpha,
+  };
+}
+
+function drawLonLabels(frame: Frame, grid: GraticuleGrid): void {
+  const style = labelStyle(frame, grid);
+  for (let lon = -180; lon <= 180; lon += grid.step) {
+    const [sx] = frame.toScreen(lonLatToWorld([lon, 0] as LonLat), grid.camera);
+    if (sx > 30 && sx < frame.width - 30) {
+      const suffix = hemisphere(lon, 'W', 'E');
+      frame.text(`${Math.abs(lon)}°${suffix}`, sx, frame.height - 28, style);
     }
+  }
+}
+
+function drawLatLabels(frame: Frame, grid: GraticuleGrid): void {
+  const style = { ...labelStyle(frame, grid), align: 'left' as const };
+  for (let lat = -75; lat <= 75; lat += grid.step) {
+    const [, sy] = frame.toScreen(lonLatToWorld([0, lat] as LonLat), grid.camera);
+    if (sy > 30 && sy < frame.height - 30) {
+      const suffix = hemisphere(lat, 'S', 'N');
+      frame.text(`${Math.abs(lat)}°${suffix}`, 48, sy, style);
+    }
+  }
+}
+
+/** Draw a latitude/longitude grid with optional degree labels. */
+export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
+  const grid = resolveGrid(frame, options);
+  const bounds = screenBounds(frame, grid.camera);
+  frame.withCamera(grid.camera, () => {
+    drawMeridians(frame, grid, bounds);
+    drawParallels(frame, grid, bounds);
+  });
+  if (grid.labels) {
+    drawLonLabels(frame, grid);
+    drawLatLabels(frame, grid);
   }
 }

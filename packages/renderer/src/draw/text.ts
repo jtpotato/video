@@ -1,3 +1,5 @@
+import type { Vec2 } from '../core/camera.ts';
+
 export interface TextStyle {
   fontSize?: number;
   fontFamily?: string;
@@ -45,8 +47,7 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
+  [x, y]: Vec2,
   style: TextStyle = {},
 ): void {
   ctx.save();
@@ -54,7 +55,9 @@ export function drawText(
   ctx.textAlign = style.align ?? 'center';
   ctx.textBaseline = style.baseline ?? 'middle';
   ctx.fillStyle = style.color ?? '#ffffff';
-  if (style.alpha !== undefined) ctx.globalAlpha *= style.alpha;
+  if (style.alpha !== undefined) {
+    ctx.globalAlpha *= style.alpha;
+  }
 
   const lines = style.maxWidth ? wrapText(ctx, text, style.maxWidth) : text.split('\n');
   const size = style.fontSize ?? 48;

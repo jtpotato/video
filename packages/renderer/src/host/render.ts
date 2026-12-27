@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { createCanvas } from '@napi-rs/canvas';
+import type { Writable } from 'node:stream';
+import { type Canvas, createCanvas } from '@napi-rs/canvas';
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 
 export interface RenderOptions {
@@ -24,29 +25,56 @@ export interface RenderOptions {
   crf?: number;
 }
 
-/** Render a video deterministically with Skia and encode it with ffmpeg. */
-export async function renderVideo(
+interface RenderPlan {
+  video: VideoSpec;
+  fps: number;
+  start: number;
+  frameCount: number;
+  width: number;
+  height: number;
+  out: string;
+  audioPath?: string;
+  ffmpeg: string;
+  crf: number;
+}
+
+function resolveAudio(
   video: VideoSpec,
   projectDir: string,
-  options: RenderOptions = {},
-): Promise<string> {
+  options: RenderOptions,
+): string | undefined {
+  const audioOption = options.audio ?? video.audio;
+  if (!audioOption) {
+    return undefined;
+  }
+  const audioPath = resolve(projectDir, audioOption);
+  if (!existsSync(audioPath)) {
+    console.warn(`Audio not found, rendering without sound: ${audioPath}`);
+    return undefined;
+  }
+  return audioPath;
+}
+
+function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions): RenderPlan {
   const fps = options.fps ?? video.fps;
   const start = options.start ?? 0;
   const duration = options.duration ?? video.duration;
   const scale = options.scale ?? 1;
-  const width = Math.round(video.width * scale);
-  const height = Math.round(video.height * scale);
-  const frameCount = Math.max(1, Math.round(duration * fps));
-  const out = resolve(projectDir, options.out ?? `output/${video.name}.mp4`);
-  mkdirSync(dirname(out), { recursive: true });
+  return {
+    video,
+    fps,
+    start,
+    frameCount: Math.max(1, Math.round(duration * fps)),
+    width: Math.round(video.width * scale),
+    height: Math.round(video.height * scale),
+    out: resolve(projectDir, options.out ?? `output/${video.name}.mp4`),
+    audioPath: resolveAudio(video, projectDir, options),
+    ffmpeg: options.ffmpeg ?? 'ffmpeg',
+    crf: options.crf ?? 18,
+  };
+}
 
-  const audioOption = options.audio ?? video.audio;
-  const audioPath = audioOption ? resolve(projectDir, audioOption) : undefined;
-  const hasAudio = audioPath !== undefined && existsSync(audioPath);
-  if (audioPath && !hasAudio) {
-    console.warn(`Audio not found, rendering without sound: ${audioPath}`);
-  }
-
+function buildFFmpegArgs(plan: RenderPlan): string[] {
   const args = [
     '-y',
     '-loglevel',
@@ -56,66 +84,94 @@ export async function renderVideo(
     '-pixel_format',
     'rgba',
     '-video_size',
-    `${width}x${height}`,
+    `${plan.width}x${plan.height}`,
     '-framerate',
-    String(fps),
+    String(plan.fps),
     '-i',
     'pipe:0',
   ];
-  if (hasAudio) args.push('-i', audioPath!);
+  if (plan.audioPath) {
+    args.push('-i', plan.audioPath);
+  }
   args.push(
     '-map',
     '0:v:0',
-    ...(hasAudio ? ['-map', '1:a:0'] : []),
+    ...(plan.audioPath ? ['-map', '1:a:0'] : []),
     '-c:v',
     'libx264',
     '-preset',
     'fast',
     '-crf',
-    String(options.crf ?? 18),
+    String(plan.crf),
     '-pix_fmt',
     'yuv420p',
   );
-  if (hasAudio) args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
-  args.push('-movflags', '+faststart', out);
+  if (plan.audioPath) {
+    args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
+  }
+  args.push('-movflags', '+faststart', plan.out);
+  return args;
+}
 
-  const ffmpeg = spawn(options.ffmpeg ?? 'ffmpeg', args, {
+function spawnFFmpeg(plan: RenderPlan) {
+  const child = spawn(plan.ffmpeg, buildFFmpegArgs(plan), {
     stdio: ['pipe', 'ignore', 'pipe'],
   });
   let stderr = '';
-  ffmpeg.stderr.on('data', (chunk: Buffer) => {
+  child.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString();
   });
   const finished = new Promise<void>((ok, fail) => {
-    ffmpeg.on('error', fail);
-    ffmpeg.on('close', code => {
-      if (code === 0) ok();
-      else fail(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
+    child.on('error', fail);
+    child.on('close', code => {
+      if (code === 0) {
+        ok();
+      } else {
+        fail(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
+      }
     });
   });
+  return { child, finished };
+}
 
-  const canvas = createCanvas(width, height);
-  // Skia's 2D context implements the Canvas2D API used by Frame.
-  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-
+async function streamFrames(params: {
+  plan: RenderPlan;
+  canvas: Canvas;
+  ctx: CanvasRenderingContext2D;
+  stdin: Writable;
+}): Promise<void> {
+  const { plan, canvas, ctx, stdin } = params;
   try {
-    for (let i = 0; i < frameCount; i++) {
-      const time = start + i / fps;
-      renderFrame(video, ctx, time);
-      const buffer = canvas.data();
-      if (!ffmpeg.stdin.write(buffer)) {
-        await once(ffmpeg.stdin, 'drain');
+    for (let i = 0; i < plan.frameCount; i++) {
+      renderFrame(plan.video, ctx, plan.start + i / plan.fps);
+      if (!stdin.write(canvas.data())) {
+        await once(stdin, 'drain');
       }
-      if ((i + 1) % Math.max(1, Math.round(fps * 2)) === 0) {
-        console.log(`Rendered ${i + 1}/${frameCount} frames`);
+      if ((i + 1) % Math.max(1, Math.round(plan.fps * 2)) === 0) {
+        console.log(`Rendered ${i + 1}/${plan.frameCount} frames`);
       }
     }
   } finally {
-    ffmpeg.stdin.end();
+    stdin.end();
   }
+}
+
+/** Render a video deterministically with Skia and encode it with ffmpeg. */
+export async function renderVideo(
+  video: VideoSpec,
+  projectDir: string,
+  options: RenderOptions = {},
+): Promise<string> {
+  const plan = buildPlan(video, projectDir, options);
+  mkdirSync(dirname(plan.out), { recursive: true });
+  const { child, finished } = spawnFFmpeg(plan);
+  const canvas = createCanvas(plan.width, plan.height);
+  // Skia's 2D context implements the Canvas2D API used by Frame.
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  await streamFrames({ plan, canvas, ctx, stdin: child.stdin });
   await finished;
-  console.log(`Wrote ${out} (${frameCount} frames @ ${fps}fps)`);
-  return out;
+  console.log(`Wrote ${plan.out} (${plan.frameCount} frames @ ${plan.fps}fps)`);
+  return plan.out;
 }
 
 export { totalFrames };

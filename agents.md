@@ -99,6 +99,21 @@ bun ../../packages/renderer/src/host/cli.ts src/video.ts --audio assets/audio.m4
 `--still <seconds>` writes `output/still-<seconds>.png` (or `--png <path>`) without
 running ffmpeg.
 
+### Lint rules (Power of 10 in spirit)
+
+`biome.json` enforces control-flow and size rules inspired by JPL's Power of 10,
+adapted for TypeScript:
+
+- `useBlockStatements`, `noUselessElse`, `noDoubleEquals` (`ignoreNull: true`),
+  `useThrowOnlyError`: explicit control flow, strict equality, real `Error` objects.
+- `useMaxParams` (max 4), `noExcessiveLinesPerFunction` (max 39 body lines),
+  `noExcessiveCognitiveComplexity` (max 8): locally reviewable functions. Prefer
+  options objects over long positional parameter lists and split complex drawing
+  or host logic into small helpers.
+
+Prefer refactoring over `biome-ignore`; any exception must be narrow and justified.
+`bun run lint` runs in `bun run ci`, so every commit is checked.
+
 ### Verifying a video (preferred agent workflow)
 
 Always verify with `--check --sheet` before considering a visual change done:
@@ -152,19 +167,22 @@ once instead of threaded through every draw call.
 
 `Frame` methods:
 
-| Method                                     | Purpose                                                                |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| `at(name)`                                 | Look up a named timeline marker (throws if missing)                    |
-| `clear(color?)`                            | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
-| `withAlpha(alpha, () => {})`               | Temporary alpha multiplier                                             |
-| `withCamera(camera, () => {})`             | Draw children in world coordinates under a camera transform            |
-| `toScreen(point, camera?)`                 | Project a world-space `[x, y]` to screen pixels                        |
-| `rect`, `roundedRect`, `circle`, `ellipse` | Filled/stroked shapes with `ShapeStyle`                                |
-| `line`, `polyline`, `polygon`, `arrow`     | Paths; `polygon` takes an array of rings and fills with `evenodd`      |
-| `text(text, x, y, style)`                  | Text with font, alignment, wrapping (`maxWidth`), stroke outline       |
-| `measureText(text, style)`                 | Measure text width in pixels (for sizing boxes)                        |
-| `image(source, x, y, w?, h?)`              | Draw an image                                                          |
-| `size`, `time`, `theme`, `camera`, `ctx`   | Read-only context (except `camera`)                                    |
+| Method                                   | Purpose                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| `at(name)`                               | Look up a named timeline marker (throws if missing)                    |
+| `clear(color?)`                          | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
+| `withAlpha(alpha, () => {})`             | Temporary alpha multiplier                                             |
+| `withCamera(camera, () => {})`           | Draw children in world coordinates under a camera transform            |
+| `toScreen(point, camera?)`               | Project a world-space `[x, y]` to screen pixels                        |
+| `rect(rect, style?)`                     | Draw a `{ x, y, width, height }` rectangle with `ShapeStyle`           |
+| `roundedRect(rect, radius, style?)`      | Draw a rounded rectangle with `ShapeStyle`                             |
+| `circle(center, radius, style?)`         | Draw a circle at `[x, y]` with `ShapeStyle`                            |
+| `ellipse(center, radii, style?)`         | Draw an ellipse at `[x, y]` with `[radiusX, radiusY]` and `ShapeStyle` |
+| `line`, `polyline`, `polygon`, `arrow`   | Paths; `polygon` takes an array of rings and fills with `evenodd`      |
+| `text(text, x, y, style)`                | Text with font, alignment, wrapping (`maxWidth`), stroke outline       |
+| `measureText(text, style)`               | Measure text width in pixels (for sizing boxes)                        |
+| `image(source, at, size?)`               | Draw an image at `[x, y]` with optional `{ width, height }`            |
+| `size`, `time`, `theme`, `camera`, `ctx` | Read-only context (except `camera`)                                    |
 
 `ShapeStyle`: `fill`, `stroke`, `lineWidth`, `alpha`, `lineDash`, `lineCap`, `lineJoin`,
 `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY`.
@@ -183,10 +201,10 @@ All functions take `time` (seconds) and return a value — never store animation
   `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeOutQuart`,
   `easeInOutQuint`, `easeOutBack`.
 - `tween(time, start, duration, ease?)` → eased 0..1 progress.
-- `animate(time, from, to, start, duration, ease?)` → interpolated number.
+- `animate(time, { from, to, start, duration, ease? })` → interpolated number.
 - `keyframes(time, [{ at, value, ease? }])` → numeric keyframe interpolation.
-- `fadeWindow(time, inAt, inDuration, outAt, outDuration, ease?)` → 0→1→0 opacity.
-- `stagger(time, index, start, step, duration, ease?)` → delayed progress for lists.
+- `fadeWindow(time, { inAt, inDuration, outAt, outDuration, ease? })` → 0→1→0 opacity.
+- `stagger(time, { index, start, step, duration, ease? })` → delayed progress for lists.
 - `pulse(time, period)` → repeating 0..1 progress (pulsing rings, flashing highlights).
 - `clamp01`, `lerp`.
 

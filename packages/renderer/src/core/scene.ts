@@ -32,14 +32,13 @@ function resolveTime(frame: Frame, ref: TimeRef): number {
 export function revealAlpha(frame: Frame, options: RevealOptions): number {
   const inAt = resolveTime(frame, options.in ?? 0);
   const outAt = options.out === undefined ? Infinity : resolveTime(frame, options.out);
-  return fadeWindow(
-    frame.time,
+  return fadeWindow(frame.time, {
     inAt,
-    options.fadeIn ?? 0.5,
+    inDuration: options.fadeIn ?? 0.5,
     outAt,
-    options.fadeOut ?? 0.5,
-    options.ease,
-  );
+    outDuration: options.fadeOut ?? 0.5,
+    ease: options.ease,
+  });
 }
 
 /**
@@ -48,7 +47,9 @@ export function revealAlpha(frame: Frame, options: RevealOptions): number {
  */
 export function reveal(frame: Frame, options: RevealOptions, draw: () => void): void {
   const alpha = revealAlpha(frame, options);
-  if (alpha <= 0) return;
+  if (alpha <= 0) {
+    return;
+  }
   frame.withAlpha(alpha, draw);
 }
 
@@ -63,8 +64,11 @@ export function scene(
 function flatten(layers: SceneLayer[]): (Scene | ((frame: Frame) => void))[] {
   const result: (Scene | ((frame: Frame) => void))[] = [];
   for (const layer of layers) {
-    if (Array.isArray(layer)) result.push(...flatten(layer));
-    else result.push(layer);
+    if (Array.isArray(layer)) {
+      result.push(...flatten(layer));
+    } else {
+      result.push(layer);
+    }
   }
   return result;
 }
@@ -88,8 +92,11 @@ export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
   const ordered = flatten(layers);
   return frame => {
     for (const layer of ordered) {
-      if (typeof layer === 'function') layer(frame);
-      else reveal(frame, layer, () => layer.draw(frame));
+      if (typeof layer === 'function') {
+        layer(frame);
+      } else {
+        reveal(frame, layer, () => layer.draw(frame));
+      }
     }
   };
 }

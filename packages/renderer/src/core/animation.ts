@@ -35,20 +35,24 @@ export function tween(
   duration: number,
   ease: Easing = easeInOutCubic,
 ): number {
-  if (duration <= 0) return time >= start ? 1 : 0;
+  if (duration <= 0) {
+    return time >= start ? 1 : 0;
+  }
   return ease(clamp01((time - start) / duration));
 }
 
+export interface AnimateOptions {
+  from: number;
+  to: number;
+  start: number;
+  duration: number;
+  ease?: Easing;
+}
+
 /** Interpolate a number over a time window. */
-export function animate(
-  time: number,
-  from: number,
-  to: number,
-  start: number,
-  duration: number,
-  ease: Easing = easeInOutCubic,
-): number {
-  return lerp(from, to, tween(time, start, duration, ease));
+export function animate(time: number, options: AnimateOptions): number {
+  const ease = options.ease ?? easeInOutCubic;
+  return lerp(options.from, options.to, tween(time, options.start, options.duration, ease));
 }
 
 export interface Keyframe<T> {
@@ -61,9 +65,13 @@ export interface Keyframe<T> {
 
 /** Interpolate through numeric keyframes. */
 export function keyframes(time: number, frames: Keyframe<number>[]): number {
-  if (frames.length === 0) return 0;
+  if (frames.length === 0) {
+    return 0;
+  }
   const sorted = [...frames].sort((a, b) => a.at - b.at);
-  if (time <= sorted[0]!.at) return sorted[0]!.value;
+  if (time <= sorted[0]!.at) {
+    return sorted[0]!.value;
+  }
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1]!;
     const next = sorted[i]!;
@@ -75,30 +83,34 @@ export function keyframes(time: number, frames: Keyframe<number>[]): number {
   return sorted[sorted.length - 1]!.value;
 }
 
+export interface FadeWindowOptions {
+  inAt: number;
+  inDuration: number;
+  outAt: number;
+  outDuration: number;
+  ease?: Easing;
+}
+
 /** Opacity that fades in over `inDuration` and fades out starting at `outAt`. */
-export function fadeWindow(
-  time: number,
-  inAt: number,
-  inDuration: number,
-  outAt: number,
-  outDuration: number,
-  ease: Easing = easeOutCubic,
-): number {
-  const fadeIn = tween(time, inAt, inDuration, ease);
-  const fadeOut = 1 - tween(time, outAt, outDuration, ease);
+export function fadeWindow(time: number, options: FadeWindowOptions): number {
+  const ease = options.ease ?? easeOutCubic;
+  const fadeIn = tween(time, options.inAt, options.inDuration, ease);
+  const fadeOut = 1 - tween(time, options.outAt, options.outDuration, ease);
   return clamp01(Math.min(fadeIn, fadeOut));
 }
 
+export interface StaggerOptions {
+  index: number;
+  start: number;
+  step: number;
+  duration: number;
+  ease?: Easing;
+}
+
 /** Eased 0..1 progress for the `index`-th item in a staggered list. */
-export function stagger(
-  time: number,
-  index: number,
-  start: number,
-  step: number,
-  duration: number,
-  ease: Easing = easeOutCubic,
-): number {
-  return tween(time, start + index * step, duration, ease);
+export function stagger(time: number, options: StaggerOptions): number {
+  const ease = options.ease ?? easeOutCubic;
+  return tween(time, options.start + options.index * options.step, options.duration, ease);
 }
 
 /** Repeating 0..1 pulse at a fixed period (seconds). */

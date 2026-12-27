@@ -19,16 +19,89 @@ interface Args {
 
 function numberArg(value: string, flag: string): number {
   const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new Error(`Expected a number for ${flag}, got "${value}"`);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`Expected a number for ${flag}, got "${value}"`);
+  }
   return parsed;
+}
+
+const USAGE =
+  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]';
+
+type FlagHandler = (args: Args, value: string) => void;
+
+function numFlag(flag: string, set: (args: Args, value: number) => void): FlagHandler {
+  return (args, value) => set(args, numberArg(value, flag));
+}
+
+const FLAG_HANDLERS: Record<string, FlagHandler> = {
+  '--out': (args, value) => {
+    args.options.out = value;
+  },
+  '--start': numFlag('--start', (args, value) => {
+    args.options.start = value;
+  }),
+  '--duration': numFlag('--duration', (args, value) => {
+    args.options.duration = value;
+  }),
+  '--fps': numFlag('--fps', (args, value) => {
+    args.options.fps = value;
+  }),
+  '--scale': numFlag('--scale', (args, value) => {
+    args.options.scale = value;
+  }),
+  '--crf': numFlag('--crf', (args, value) => {
+    args.options.crf = value;
+  }),
+  '--audio': (args, value) => {
+    args.options.audio = value;
+  },
+  '--still': numFlag('--still', (args, value) => {
+    args.still = value;
+  }),
+  '--png': (args, value) => {
+    args.png = value;
+  },
+  '--cols': numFlag('--cols', (args, value) => {
+    args.sheetOptions.columns = value;
+  }),
+  '--tile': numFlag('--tile', (args, value) => {
+    args.sheetOptions.tileWidth = value;
+  }),
+  '--samples': numFlag('--samples', (args, value) => {
+    args.sheetOptions.samples = value;
+  }),
+  '--times': (args, value) => {
+    args.sheetOptions.times = value.split(',').map(v => numberArg(v, '--times'));
+  },
+  '--verify-scale': numFlag('--verify-scale', (args, value) => {
+    args.verifyScale = value;
+  }),
+};
+
+function applyFlag(args: Args, flag: string, value?: string): void {
+  if (flag === '--sheet') {
+    args.sheet = true;
+    return;
+  }
+  if (flag === '--check') {
+    args.check = true;
+    return;
+  }
+  if (value === undefined) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  const handler = FLAG_HANDLERS[flag];
+  if (!handler) {
+    throw new Error(`Unknown flag: ${flag}`);
+  }
+  handler(args, value);
 }
 
 function parseArgs(argv: string[]): Args {
   const [entry, ...rest] = argv;
   if (!entry) {
-    throw new Error(
-      'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]',
-    );
+    throw new Error(USAGE);
   }
   const args: Args = {
     entry,
@@ -39,61 +112,10 @@ function parseArgs(argv: string[]): Args {
   };
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i]!;
-    if (flag === '--sheet') {
-      args.sheet = true;
-      continue;
-    }
-    if (flag === '--check') {
-      args.check = true;
-      continue;
-    }
-    const value = rest[++i];
-    if (value === undefined) throw new Error(`Missing value for ${flag}`);
-    switch (flag) {
-      case '--out':
-        args.options.out = value;
-        break;
-      case '--start':
-        args.options.start = numberArg(value, flag);
-        break;
-      case '--duration':
-        args.options.duration = numberArg(value, flag);
-        break;
-      case '--fps':
-        args.options.fps = numberArg(value, flag);
-        break;
-      case '--scale':
-        args.options.scale = numberArg(value, flag);
-        break;
-      case '--crf':
-        args.options.crf = numberArg(value, flag);
-        break;
-      case '--audio':
-        args.options.audio = value;
-        break;
-      case '--still':
-        args.still = numberArg(value, flag);
-        break;
-      case '--png':
-        args.png = value;
-        break;
-      case '--cols':
-        args.sheetOptions.columns = numberArg(value, flag);
-        break;
-      case '--tile':
-        args.sheetOptions.tileWidth = numberArg(value, flag);
-        break;
-      case '--samples':
-        args.sheetOptions.samples = numberArg(value, flag);
-        break;
-      case '--times':
-        args.sheetOptions.times = value.split(',').map(v => numberArg(v, flag));
-        break;
-      case '--verify-scale':
-        args.verifyScale = numberArg(value, flag);
-        break;
-      default:
-        throw new Error(`Unknown flag: ${flag}`);
+    if (flag === '--sheet' || flag === '--check') {
+      applyFlag(args, flag);
+    } else {
+      applyFlag(args, flag, rest[++i]);
     }
   }
   return args;
@@ -102,9 +124,13 @@ function parseArgs(argv: string[]): Args {
 function findProjectDir(entryPath: string): string {
   let dir = dirname(entryPath);
   while (true) {
-    if (existsSync(resolve(dir, 'package.json'))) return dir;
+    if (existsSync(resolve(dir, 'package.json'))) {
+      return dir;
+    }
     const parent = dirname(dir);
-    if (parent === dir) return dirname(entryPath);
+    if (parent === dir) {
+      return dirname(entryPath);
+    }
     dir = parent;
   }
 }
@@ -137,7 +163,9 @@ if (check) {
     console.log(`[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`);
   }
   console.log(`Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
-  if (!report.ok) process.exitCode = 1;
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
 }
 
 if (sheet) {

@@ -9,126 +9,210 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
 }
 
-/** Mount an interactive browser preview with scrubbing, frame stepping and audio sync. */
-export function mountPreview(
-  canvas: HTMLCanvasElement,
-  video: VideoSpec,
-  options: PreviewOptions = {},
-): void {
+interface Clock {
+  time: number;
+  playing: boolean;
+  lastTick: number;
+  audio?: HTMLAudioElement;
+  draw: () => void;
+  seek: (next: number) => void;
+  togglePlay: () => void;
+}
+
+interface PlaybackParams {
+  video: VideoSpec;
+  ctx: CanvasRenderingContext2D;
+  scrub: HTMLInputElement;
+  readout: HTMLSpanElement;
+  audio?: HTMLAudioElement;
+}
+
+function prepareCanvas(canvas: HTMLCanvasElement, video: VideoSpec): CanvasRenderingContext2D {
   canvas.width = video.width;
   canvas.height = video.height;
   canvas.style.width = '100%';
   canvas.style.height = 'auto';
   canvas.style.display = 'block';
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not acquire 2D canvas context');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context');
+  }
+  return ctx;
+}
 
+function createButton(label: string, onClick: () => void): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.textContent = label;
+  el.style.cssText =
+    'background:#2563eb;color:white;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;';
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+function createControlBar(
+  buttons: HTMLButtonElement[],
+  scrub: HTMLInputElement,
+  readout: HTMLSpanElement,
+): HTMLDivElement {
   const bar = document.createElement('div');
   bar.style.cssText =
     'display:flex;align-items:center;gap:12px;padding:12px;background:#111827;color:#e5e7eb;font:14px/1.4 system-ui,sans-serif;flex-wrap:wrap;';
+  bar.append(...buttons, scrub, readout);
+  return bar;
+}
 
-  const button = (label: string, onClick: () => void) => {
-    const el = document.createElement('button');
-    el.textContent = label;
-    el.style.cssText =
-      'background:#2563eb;color:white;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;';
-    el.addEventListener('click', onClick);
-    return el;
-  };
-
-  let time = 0;
-  let playing = false;
-  let lastTick = 0;
-  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
-
-  const playButton = button('Play', () => togglePlay());
-  const prevFrame = button('◀|', () => seek(time - 1 / video.fps));
-  const nextFrame = button('|▶', () => seek(time + 1 / video.fps));
+function createScrubber(video: VideoSpec): HTMLInputElement {
   const scrub = document.createElement('input');
   scrub.type = 'range';
   scrub.min = '0';
   scrub.max = String(totalFrames(video) - 1);
   scrub.step = '1';
   scrub.style.flex = '1';
-  const readout = document.createElement('span');
-  readout.style.cssText = 'min-width:130px;text-align:right;font-variant-numeric:tabular-nums;';
+  return scrub;
+}
 
-  const draw = () => {
-    renderFrame(video, ctx, time);
-    scrub.value = String(Math.round(time * video.fps));
-    readout.textContent = `${time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
-  };
-
-  const seek = (next: number) => {
-    time = Math.max(0, Math.min(video.duration, next));
-    if (audio) audio.currentTime = Math.min(time, audio.duration || time);
-    draw();
-  };
-
-  const togglePlay = () => {
-    playing = !playing;
-    playButton.textContent = playing ? 'Pause' : 'Play';
-    if (audio) {
-      if (playing) void audio.play().catch(() => {});
-      else audio.pause();
-    }
-    lastTick = performance.now();
-  };
-
-  scrub.addEventListener('input', () => {
-    seek(Number(scrub.value) / video.fps);
-  });
-  audio?.addEventListener('ended', () => {
-    playing = false;
-    playButton.textContent = 'Play';
-  });
-
-  bar.append(playButton, prevFrame, nextFrame, scrub, readout);
-
-  const markers = options.markers ?? video.markers ?? {};
-  const markerBar = document.createElement('div');
-  markerBar.style.cssText =
+function createMarkerBar(
+  markers: Record<string, number>,
+  seek: (time: number) => void,
+): HTMLDivElement {
+  const bar = document.createElement('div');
+  bar.style.cssText =
     'display:flex;gap:8px;padding:8px 12px;background:#0f172a;color:#94a3b8;font:13px system-ui,sans-serif;flex-wrap:wrap;';
   for (const [name, at] of Object.entries(markers)) {
-    const el = document.createElement('button');
-    el.textContent = `${name} (${at.toFixed(2)}s)`;
+    const el = createButton(`${name} (${at.toFixed(2)}s)`, () => seek(at));
     el.style.cssText =
       'background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:5px;padding:4px 8px;cursor:pointer;font:inherit;';
-    el.addEventListener('click', () => seek(at));
-    markerBar.append(el);
+    bar.append(el);
   }
+  return bar;
+}
 
-  const container = options.controlsContainer ?? canvas.parentElement;
-  if (!container) throw new Error('Canvas must have a parent element for controls');
-  container.append(bar);
-  if (Object.keys(markers).length > 0) container.append(markerBar);
+function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void {
+  if (!audio) {
+    return;
+  }
+  if (playing) {
+    void audio.play().catch(() => {});
+  } else {
+    audio.pause();
+  }
+}
 
-  window.addEventListener('keydown', event => {
-    if (event.code === 'Space') {
-      event.preventDefault();
-      togglePlay();
-    } else if (event.code === 'ArrowLeft') {
-      seek(time - 1 / video.fps);
-    } else if (event.code === 'ArrowRight') {
-      seek(time + 1 / video.fps);
+function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTMLButtonElement } {
+  const { video, ctx, scrub, readout, audio } = params;
+  const clock: Clock = {
+    time: 0,
+    playing: false,
+    lastTick: 0,
+    audio,
+    draw: () => {},
+    seek: () => {},
+    togglePlay: () => {},
+  };
+  clock.draw = () => {
+    renderFrame(video, ctx, clock.time);
+    scrub.value = String(Math.round(clock.time * video.fps));
+    readout.textContent = `${clock.time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
+  };
+  clock.seek = (next: number) => {
+    clock.time = Math.max(0, Math.min(video.duration, next));
+    if (audio) {
+      audio.currentTime = Math.min(clock.time, audio.duration || clock.time);
     }
+    clock.draw();
+  };
+  const playButton = createButton('Play', () => clock.togglePlay());
+  clock.togglePlay = () => {
+    clock.playing = !clock.playing;
+    playButton.textContent = clock.playing ? 'Pause' : 'Play';
+    syncAudio(audio, clock.playing);
+    clock.lastTick = performance.now();
+  };
+  return { clock, playButton };
+}
+
+function mountControls(options: {
+  canvas: HTMLCanvasElement;
+  container?: HTMLElement;
+  bar: HTMLDivElement;
+  markers: Record<string, number>;
+  seek: (time: number) => void;
+}): void {
+  const { canvas, container, bar, markers, seek } = options;
+  const target = container ?? canvas.parentElement;
+  if (!target) {
+    throw new Error('Canvas must have a parent element for controls');
+  }
+  target.append(bar);
+  if (Object.keys(markers).length > 0) {
+    target.append(createMarkerBar(markers, seek));
+  }
+}
+
+function handleKeydown(video: VideoSpec, clock: Clock, event: KeyboardEvent): void {
+  if (event.code === 'Space') {
+    event.preventDefault();
+    clock.togglePlay();
+  } else if (event.code === 'ArrowLeft') {
+    clock.seek(clock.time - 1 / video.fps);
+  } else if (event.code === 'ArrowRight') {
+    clock.seek(clock.time + 1 / video.fps);
+  }
+}
+
+function advanceClock(video: VideoSpec, clock: Clock, now: number): void {
+  if (!clock.playing) {
+    clock.lastTick = now;
+    return;
+  }
+  const next =
+    clock.audio && !clock.audio.paused
+      ? clock.audio.currentTime
+      : clock.time + (now - clock.lastTick) / 1000;
+  clock.lastTick = now;
+  if (next >= video.duration) {
+    clock.seek(video.duration);
+    clock.togglePlay();
+    return;
+  }
+  clock.time = Math.max(0, next);
+  clock.draw();
+}
+
+/** Mount an interactive browser preview with scrubbing, frame stepping and audio sync. */
+export function mountPreview(
+  canvas: HTMLCanvasElement,
+  video: VideoSpec,
+  options: PreviewOptions = {},
+): void {
+  const ctx = prepareCanvas(canvas, video);
+  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
+  const scrub = createScrubber(video);
+  const readout = document.createElement('span');
+  readout.style.cssText = 'min-width:130px;text-align:right;font-variant-numeric:tabular-nums;';
+  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, audio });
+  const prevFrame = createButton('◀|', () => clock.seek(clock.time - 1 / video.fps));
+  const nextFrame = createButton('|▶', () => clock.seek(clock.time + 1 / video.fps));
+  const bar = createControlBar([playButton, prevFrame, nextFrame], scrub, readout);
+  scrub.addEventListener('input', () => {
+    clock.seek(Number(scrub.value) / video.fps);
   });
-
+  audio?.addEventListener('ended', () => {
+    clock.playing = false;
+    playButton.textContent = 'Play';
+  });
+  mountControls({
+    canvas,
+    container: options.controlsContainer,
+    bar,
+    markers: options.markers ?? video.markers ?? {},
+    seek: clock.seek,
+  });
+  window.addEventListener('keydown', event => handleKeydown(video, clock, event));
   const tick = (now: number) => {
-    if (playing) {
-      const next = audio && !audio.paused ? audio.currentTime : time + (now - lastTick) / 1000;
-      if (next >= video.duration) {
-        seek(video.duration);
-        togglePlay();
-      } else {
-        time = Math.max(0, next);
-        draw();
-      }
-    }
-    lastTick = now;
+    advanceClock(video, clock, now);
     requestAnimationFrame(tick);
   };
-
-  draw();
+  clock.draw();
   requestAnimationFrame(tick);
 }

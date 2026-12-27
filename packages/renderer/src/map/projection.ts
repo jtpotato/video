@@ -55,36 +55,54 @@ export function cameraForBounds(
 }
 
 function collectCoords(coords: unknown, out: Vec2[]): void {
-  if (!Array.isArray(coords)) return;
+  if (!Array.isArray(coords)) {
+    return;
+  }
   if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
     out.push(lonLatToWorld([coords[0] as number, coords[1] as number]));
   } else {
-    for (const child of coords) collectCoords(child, out);
+    for (const child of coords) {
+      collectCoords(child, out);
+    }
   }
+}
+
+function extent(values: number[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) {
+      min = value;
+    }
+    if (value > max) {
+      max = value;
+    }
+  }
+  return [min, max];
+}
+
+function boundsOfPoints(points: Vec2[]): Bounds | null {
+  if (points.length === 0) {
+    return null;
+  }
+  const [minX, maxX] = extent(points.map(p => p[0]));
+  const [minY, maxY] = extent(points.map(p => p[1]));
+  return { minX, minY, maxX, maxY };
+}
+
+function geometryPoints(geometry: GeoJSONGeometry): Vec2[] {
+  if (geometry.type === 'GeometryCollection') {
+    return geometry.geometries.flatMap(child => {
+      const bounds = geometryBounds(child);
+      return bounds ? [[bounds.minX, bounds.minY] as Vec2, [bounds.maxX, bounds.maxY] as Vec2] : [];
+    });
+  }
+  const points: Vec2[] = [];
+  collectCoords(geometry.coordinates, points);
+  return points;
 }
 
 /** Compute the world-space bounds of any GeoJSON geometry. */
 export function geometryBounds(geometry: GeoJSONGeometry): Bounds | null {
-  const points: Vec2[] = [];
-  if (geometry.type === 'GeometryCollection') {
-    for (const child of geometry.geometries) {
-      const bounds = geometryBounds(child);
-      if (!bounds) continue;
-      points.push([bounds.minX, bounds.minY], [bounds.maxX, bounds.maxY]);
-    }
-  } else {
-    collectCoords(geometry.coordinates, points);
-  }
-  if (points.length === 0) return null;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [x, y] of points) {
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  return { minX, minY, maxX, maxY };
+  return boundsOfPoints(geometryPoints(geometry));
 }

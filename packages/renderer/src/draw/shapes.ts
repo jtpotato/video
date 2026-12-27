@@ -14,29 +14,40 @@ export interface ShapeStyle {
   shadowOffsetY?: number;
 }
 
-export function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void {
-  if (style.alpha !== undefined) ctx.globalAlpha *= style.alpha;
+function applyStrokeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
   ctx.fillStyle = style.fill ?? 'transparent';
   ctx.strokeStyle = style.stroke ?? 'transparent';
   ctx.lineWidth = style.lineWidth ?? 1;
   ctx.lineCap = style.lineCap ?? 'round';
   ctx.lineJoin = style.lineJoin ?? 'round';
   ctx.setLineDash(style.lineDash ?? []);
+}
+
+function applyShadowStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
   ctx.shadowColor = style.shadowColor ?? 'transparent';
   ctx.shadowBlur = style.shadowBlur ?? 0;
   ctx.shadowOffsetX = style.shadowOffsetX ?? 0;
   ctx.shadowOffsetY = style.shadowOffsetY ?? 0;
 }
 
+export function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void {
+  if (style.alpha !== undefined) {
+    ctx.globalAlpha *= style.alpha;
+  }
+  applyStrokeStyle(ctx, style);
+  applyShadowStyle(ctx, style);
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** Canvas2D-compatible rounded rectangle path (no reliance on ctx.roundRect). */
-export function roundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
+export function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radius: number): void {
+  const { x, y, width, height } = rect;
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -52,7 +63,9 @@ export function roundedRectPath(
 }
 
 export function tracePolyline(ctx: CanvasRenderingContext2D, points: Vec2[]): void {
-  if (points.length === 0) return;
+  if (points.length === 0) {
+    return;
+  }
   ctx.beginPath();
   ctx.moveTo(points[0]![0], points[0]![1]);
   for (let i = 1; i < points.length; i++) {
@@ -63,7 +76,9 @@ export function tracePolyline(ctx: CanvasRenderingContext2D, points: Vec2[]): vo
 export function tracePolygon(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
   ctx.beginPath();
   for (const ring of rings) {
-    if (ring.length === 0) continue;
+    if (ring.length === 0) {
+      continue;
+    }
     ctx.moveTo(ring[0]![0], ring[0]![1]);
     for (let i = 1; i < ring.length; i++) {
       ctx.lineTo(ring[i]![0], ring[i]![1]);
@@ -72,18 +87,26 @@ export function tracePolygon(ctx: CanvasRenderingContext2D, rings: Vec2[][]): vo
   }
 }
 
+export interface ArrowOptions {
+  style?: ShapeStyle;
+  headSize?: number;
+}
+
 /** Draw an arrow from `from` to `to` with a triangular head. */
 export function drawArrow(
   ctx: CanvasRenderingContext2D,
   from: Vec2,
   to: Vec2,
-  style: ShapeStyle = {},
-  headSize = 16,
+  options: ArrowOptions = {},
 ): void {
+  const style = options.style ?? {};
+  const headSize = options.headSize ?? 16;
   const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
   const headBase: Vec2 = [to[0] - Math.cos(angle) * headSize, to[1] - Math.sin(angle) * headSize];
   tracePolyline(ctx, [from, headBase]);
-  if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
+  if (style.stroke && style.stroke !== 'transparent') {
+    ctx.stroke();
+  }
 
   ctx.beginPath();
   ctx.moveTo(to[0], to[1]);

@@ -66,7 +66,7 @@ describe('theme and text', () => {
 describe('shape paths', () => {
   test('roundedRectPath clamps radius and closes the path', () => {
     const { ctx, calls } = createMockCtx();
-    roundedRectPath(ctx, 10, 20, 100, 40, 999);
+    roundedRectPath(ctx, { x: 10, y: 20, width: 100, height: 40 }, 999);
     expect(calls[0]?.name).toBe('beginPath');
     expect(calls.at(-1)?.name).toBe('closePath');
     expect(calls[1]?.args).toEqual([30, 20]); // radius clamped to height/2 = 20
@@ -102,7 +102,7 @@ describe('shape paths', () => {
 
   test('drawArrow strokes shaft and fills triangular head', () => {
     const { ctx, calls } = createMockCtx();
-    drawArrow(ctx, [0, 0], [100, 0], { stroke: '#fff' }, 10);
+    drawArrow(ctx, [0, 0], [100, 0], { style: { stroke: '#fff' }, headSize: 10 });
     expect(calls.filter(c => c.name === 'stroke').length).toBe(1);
     expect(calls.filter(c => c.name === 'fill').length).toBe(1);
   });

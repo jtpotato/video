@@ -92,8 +92,15 @@ const drawRouteLayer = (frame: Frame) => {
 
 const drawCities = (frame: Frame) => {
   cities.forEach((city, index) => {
-    const progress = stagger(frame.time, index, frame.at('showCities'), 0.5, 0.6);
-    if (progress <= 0) return;
+    const progress = stagger(frame.time, {
+      index,
+      start: frame.at('showCities'),
+      step: 0.5,
+      duration: 0.6,
+    });
+    if (progress <= 0) {
+      return;
+    }
     drawMarker(frame, {
       location: city.location,
       label: city.name,

@@ -69,7 +69,7 @@ describe('tween and animate', () => {
   test('interpolates linearly with custom easing', () => {
     expect(tween(3, 2, 4, linear)).toBe(0.25);
     expect(tween(3, 2, 4, easeInQuad)).toBe(0.0625);
-    expect(animate(3, 10, 20, 2, 4, linear)).toBe(12.5);
+    expect(animate(3, { from: 10, to: 20, start: 2, duration: 4, ease: linear })).toBe(12.5);
   });
 
   test('handles zero duration as a step', () => {
@@ -95,17 +95,18 @@ describe('keyframes', () => {
 
 describe('fadeWindow, stagger and pulse', () => {
   test('fades in, holds, and fades out', () => {
-    expect(fadeWindow(0, 1, 1, 4, 1, linear)).toBe(0);
-    expect(fadeWindow(1.5, 1, 1, 4, 1, linear)).toBe(0.5);
-    expect(fadeWindow(3, 1, 1, 4, 1, linear)).toBe(1);
-    expect(fadeWindow(4.5, 1, 1, 4, 1, linear)).toBe(0.5);
-    expect(fadeWindow(6, 1, 1, 4, 1, linear)).toBe(0);
+    const fade = { inAt: 1, inDuration: 1, outAt: 4, outDuration: 1, ease: linear };
+    expect(fadeWindow(0, fade)).toBe(0);
+    expect(fadeWindow(1.5, fade)).toBe(0.5);
+    expect(fadeWindow(3, fade)).toBe(1);
+    expect(fadeWindow(4.5, fade)).toBe(0.5);
+    expect(fadeWindow(6, fade)).toBe(0);
   });
 
   test('staggers items by index and repeats pulse', () => {
-    expect(stagger(1, 0, 1, 0.5, 1, linear)).toBe(0);
-    expect(stagger(1.5, 1, 1, 0.5, 1, linear)).toBe(0);
-    expect(stagger(3, 2, 1, 0.5, 1, linear)).toBe(1);
+    expect(stagger(1, { index: 0, start: 1, step: 0.5, duration: 1, ease: linear })).toBe(0);
+    expect(stagger(1.5, { index: 1, start: 1, step: 0.5, duration: 1, ease: linear })).toBe(0);
+    expect(stagger(3, { index: 2, start: 1, step: 0.5, duration: 1, ease: linear })).toBe(1);
     expect(pulse(0, 2)).toBe(0);
     expect(pulse(1, 2)).toBe(0.5);
     expect(pulse(2, 2)).toBe(0);

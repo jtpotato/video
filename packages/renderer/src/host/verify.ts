@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { createCanvas } from '@napi-rs/canvas';
+import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 
 export interface SampleOptions {
@@ -47,8 +47,12 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
     raw.push(...options.times);
   } else {
     const count = Math.max(0, options.samples ?? 8);
-    for (let i = 0; i <= count; i++) raw.push((last * i) / Math.max(1, count));
-    if (options.includeMarkers !== false) raw.push(...Object.values(video.markers ?? {}));
+    for (let i = 0; i <= count; i++) {
+      raw.push((last * i) / Math.max(1, count));
+    }
+    if (options.includeMarkers !== false) {
+      raw.push(...Object.values(video.markers ?? {}));
+    }
   }
   const clamped = raw
     .filter(Number.isFinite)
@@ -64,7 +68,9 @@ function instrument(
   return new Proxy(ctx, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
-      if (typeof value !== 'function') return value;
+      if (typeof value !== 'function') {
+        return value;
+      }
       return (...args: unknown[]) => {
         args.forEach((arg, index) => {
           if (typeof arg === 'number' && !Number.isFinite(arg)) {
@@ -87,13 +93,69 @@ function isUniform(data: Buffer): boolean {
   let min = 255;
   let max = 0;
   for (let i = 0; i < data.length; i += 4) {
-    for (let c = 0; c < 3; c++) {
-      const value = data[i + c]!;
-      if (value < min) min = value;
-      if (value > max) max = value;
-    }
+    min = Math.min(min, data[i]!, data[i + 1]!, data[i + 2]!);
+    max = Math.max(max, data[i]!, data[i + 1]!, data[i + 2]!);
   }
   return max - min <= 2;
+}
+
+function renderIssue(time: number, error: unknown): VerifyIssue {
+  return {
+    severity: 'error',
+    time,
+    kind: 'render-error',
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+interface VerifyContext {
+  video: VideoSpec;
+  canvasA: Canvas;
+  ctxA: CanvasRenderingContext2D;
+  canvasB: Canvas;
+  ctxB: CanvasRenderingContext2D;
+}
+
+function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]): void {
+  const nonFinite = new Set<string>();
+  const checked = instrument(state.ctxA, where => nonFinite.add(where));
+  let dataA: Buffer;
+  try {
+    renderFrame(state.video, checked, time);
+    dataA = state.canvasA.data();
+  } catch (error) {
+    issues.push(renderIssue(time, error));
+    return;
+  }
+  for (const where of nonFinite) {
+    issues.push({
+      severity: 'error',
+      time,
+      kind: 'non-finite',
+      message: `Non-finite number passed to ${where}`,
+    });
+  }
+  try {
+    renderFrame(state.video, state.ctxB, time);
+    if (Buffer.compare(dataA, state.canvasB.data()) !== 0) {
+      issues.push({
+        severity: 'error',
+        time,
+        kind: 'nondeterministic',
+        message: 'Frame differed between two identical renders',
+      });
+    }
+  } catch (error) {
+    issues.push(renderIssue(time, error));
+  }
+  if (isUniform(dataA)) {
+    issues.push({
+      severity: 'warning',
+      time,
+      kind: 'blank',
+      message: 'Frame is a single uniform color',
+    });
+  }
 }
 
 /**
@@ -105,69 +167,86 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
   const width = Math.max(1, Math.round(video.width * scale));
   const height = Math.max(1, Math.round(video.height * scale));
   const canvasA = createCanvas(width, height);
-  const ctxA = canvasA.getContext('2d') as unknown as CanvasRenderingContext2D;
   const canvasB = createCanvas(width, height);
-  const ctxB = canvasB.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const state: VerifyContext = {
+    video,
+    canvasA,
+    ctxA: canvasA.getContext('2d') as unknown as CanvasRenderingContext2D,
+    canvasB,
+    ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
+  };
   const times = sampleTimes(video, options);
   const issues: VerifyIssue[] = [];
-
   for (const time of times) {
-    const nonFinite = new Set<string>();
-    const checked = instrument(ctxA, where => nonFinite.add(where));
-    let dataA: Buffer;
-    try {
-      renderFrame(video, checked, time);
-      dataA = canvasA.data();
-    } catch (error) {
-      issues.push({
-        severity: 'error',
-        time,
-        kind: 'render-error',
-        message: error instanceof Error ? error.message : String(error),
-      });
-      continue;
-    }
-    for (const where of nonFinite) {
-      issues.push({
-        severity: 'error',
-        time,
-        kind: 'non-finite',
-        message: `Non-finite number passed to ${where}`,
-      });
-    }
-    try {
-      renderFrame(video, ctxB, time);
-      if (Buffer.compare(dataA, canvasB.data()) !== 0) {
-        issues.push({
-          severity: 'error',
-          time,
-          kind: 'nondeterministic',
-          message: 'Frame differed between two identical renders',
-        });
-      }
-    } catch (error) {
-      issues.push({
-        severity: 'error',
-        time,
-        kind: 'render-error',
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-    if (isUniform(dataA)) {
-      issues.push({
-        severity: 'warning',
-        time,
-        kind: 'blank',
-        message: 'Frame is a single uniform color',
-      });
-    }
+    verifyFrame(state, time, issues);
   }
-
   return {
     ok: !issues.some(issue => issue.severity === 'error'),
     frames: times.length,
     times,
     issues,
+  };
+}
+
+interface SheetLayout {
+  tileWidth: number;
+  tileHeight: number;
+  columns: number;
+  cellWidth: number;
+  cellHeight: number;
+  gutter: number;
+  labelHeight: number;
+}
+
+function cueAt(markers: Record<string, number>, time: number): string {
+  return Object.entries(markers)
+    .filter(([, at]) => Math.abs(at - time) < 0.08)
+    .map(([name]) => name)
+    .join(', ');
+}
+
+function drawTile(params: {
+  sheet: SKRSContext2D;
+  frameCanvas: Canvas;
+  frameCtx: CanvasRenderingContext2D;
+  video: VideoSpec;
+  markers: Record<string, number>;
+  time: number;
+  index: number;
+  layout: SheetLayout;
+}): void {
+  const { sheet, frameCanvas, frameCtx, video, markers, time, index, layout } = params;
+  renderFrame(video, frameCtx, time);
+  const { gutter, labelHeight, tileWidth, tileHeight, cellWidth, cellHeight, columns } = layout;
+  const x = gutter + (index % columns) * cellWidth;
+  const y = gutter + Math.floor(index / columns) * cellHeight;
+  sheet.drawImage(frameCanvas, x, y + labelHeight, tileWidth, tileHeight);
+  sheet.fillStyle = '#1e293b';
+  sheet.fillRect(x, y, tileWidth, labelHeight);
+  const cue = cueAt(markers, time);
+  sheet.fillStyle = '#e2e8f0';
+  sheet.font = '600 14px system-ui, sans-serif';
+  sheet.textBaseline = 'middle';
+  sheet.fillText(`${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`, x + 8, y + labelHeight / 2);
+  sheet.strokeStyle = '#334155';
+  sheet.lineWidth = 1;
+  sheet.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
+}
+
+function createSheetLayout(video: VideoSpec, options: ContactSheetOptions): SheetLayout {
+  const tileWidth = options.tileWidth ?? 480;
+  const tileHeight = Math.max(1, Math.round((tileWidth * video.height) / video.width));
+  const columns = Math.max(1, options.columns ?? 3);
+  const gutter = 12;
+  const labelHeight = 28;
+  return {
+    tileWidth,
+    tileHeight,
+    columns,
+    gutter,
+    labelHeight,
+    cellWidth: tileWidth + gutter,
+    cellHeight: tileHeight + labelHeight + gutter,
   };
 }
 
@@ -181,16 +260,13 @@ export function contactSheet(
   options: ContactSheetOptions = {},
 ): { path: string; times: number[] } {
   const times = sampleTimes(video, options);
-  const tileWidth = options.tileWidth ?? 480;
-  const tileHeight = Math.max(1, Math.round((tileWidth * video.height) / video.width));
-  const columns = Math.max(1, options.columns ?? 3);
-  const rows = Math.max(1, Math.ceil(times.length / columns));
-  const gutter = 12;
-  const labelHeight = 28;
-  const cellWidth = tileWidth + gutter;
-  const cellHeight = tileHeight + labelHeight + gutter;
-
-  const sheet = createCanvas(columns * cellWidth + gutter, rows * cellHeight + gutter);
+  const layout = createSheetLayout(video, options);
+  const rows = Math.max(1, Math.ceil(times.length / layout.columns));
+  const gutter = layout.gutter;
+  const sheet = createCanvas(
+    layout.columns * layout.cellWidth + gutter,
+    rows * layout.cellHeight + gutter,
+  );
   const sctx = sheet.getContext('2d');
   sctx.fillStyle = '#0b0f19';
   sctx.fillRect(0, 0, sheet.width, sheet.height);
@@ -198,25 +274,17 @@ export function contactSheet(
   const scratch = createCanvas(video.width, video.height);
   const scratchCtx = scratch.getContext('2d') as unknown as CanvasRenderingContext2D;
   const markers = video.markers ?? {};
-
   times.forEach((time, index) => {
-    renderFrame(video, scratchCtx, time);
-    const x = gutter + (index % columns) * cellWidth;
-    const y = gutter + Math.floor(index / columns) * cellHeight;
-    sctx.drawImage(scratch, x, y + labelHeight, tileWidth, tileHeight);
-    sctx.fillStyle = '#1e293b';
-    sctx.fillRect(x, y, tileWidth, labelHeight);
-    const cue = Object.entries(markers)
-      .filter(([, at]) => Math.abs(at - time) < 0.08)
-      .map(([name]) => name)
-      .join(', ');
-    sctx.fillStyle = '#e2e8f0';
-    sctx.font = '600 14px system-ui, sans-serif';
-    sctx.textBaseline = 'middle';
-    sctx.fillText(`${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`, x + 8, y + labelHeight / 2);
-    sctx.strokeStyle = '#334155';
-    sctx.lineWidth = 1;
-    sctx.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
+    drawTile({
+      sheet: sctx,
+      frameCanvas: scratch,
+      frameCtx: scratchCtx,
+      video,
+      markers,
+      time,
+      index,
+      layout,
+    });
   });
 
   const path = resolve(projectDir, options.out ?? 'output/contact-sheet.png');

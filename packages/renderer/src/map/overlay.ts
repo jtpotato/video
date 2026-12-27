@@ -38,14 +38,14 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   frame.withAlpha(alpha, () => {
     if (options.pulse !== undefined) {
       const p = Math.max(0, Math.min(1, options.pulse));
-      frame.circle(x, y, radius + p * 48, {
+      frame.circle([x, y], radius + p * 48, {
         stroke: color,
         lineWidth: 3 * (1 - p) + 1,
         alpha: (1 - p) * 0.7,
       });
     }
-    frame.circle(x, y, radius * 1.9, { fill: color, alpha: 0.22 });
-    frame.circle(x, y, radius, {
+    frame.circle([x, y], radius * 1.9, { fill: color, alpha: 0.22 });
+    frame.circle([x, y], radius, {
       fill: color,
       stroke: frame.theme.foreground,
       lineWidth: 3,
@@ -95,41 +95,51 @@ function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number }
   return { lengths, total: lengths[lengths.length - 1] ?? 0 };
 }
 
+function fractionBetween(lengths: number[], index: number, target: number): number {
+  const segment = lengths[index]! - lengths[index - 1]!;
+  return segment > 0 ? (target - lengths[index - 1]!) / segment : 0;
+}
+
+function segmentPoint(a: Vec2, b: Vec2, k: number): Vec2 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
 /** Trim a projected polyline to a fraction of its total length. */
 function trimPolyline(points: Vec2[], progress: number): Vec2[] {
-  if (points.length < 2 || progress <= 0) return [];
+  if (points.length < 2 || progress <= 0) {
+    return [];
+  }
   const { lengths, total } = cumulativeLengths(points);
-  if (total <= 0) return [];
+  if (total <= 0) {
+    return [];
+  }
   const target = Math.min(1, progress) * total;
   const result: Vec2[] = [points[0]!];
   for (let i = 1; i < points.length; i++) {
-    if (lengths[i]! <= target) {
-      result.push(points[i]!);
-    } else {
-      const segment = lengths[i]! - lengths[i - 1]!;
-      const k = segment > 0 ? (target - lengths[i - 1]!) / segment : 0;
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      result.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
-      break;
+    if (lengths[i]! > target) {
+      const k = fractionBetween(lengths, i, target);
+      result.push(segmentPoint(points[i - 1]!, points[i]!, k));
+      return result;
     }
+    result.push(points[i]!);
   }
   return result;
 }
 
 /** Interpolate a lon/lat position along a route by distance fraction (0..1). */
 export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
-  if (points.length === 0) return [0, 0];
-  if (points.length === 1 || progress <= 0) return points[0]!;
+  if (points.length === 0) {
+    return [0, 0];
+  }
+  if (points.length === 1 || progress <= 0) {
+    return points[0]!;
+  }
   const { lengths, total } = cumulativeLengths(points.map(p => lonLatToWorld(p)));
   const target = Math.min(1, progress) * total;
   for (let i = 1; i < points.length; i++) {
     if (lengths[i]! >= target) {
-      const segment = lengths[i]! - lengths[i - 1]!;
-      const k = segment > 0 ? (target - lengths[i - 1]!) / segment : 0;
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+      const k = fractionBetween(lengths, i, target);
+      return segmentPoint(points[i - 1]!, points[i]!, k);
     }
   }
   return points[points.length - 1]!;
@@ -139,7 +149,9 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
 export function drawRoute(frame: Frame, options: RouteOptions): void {
   const camera = options.camera ?? frame.camera;
   const visible = trimPolyline(projectRoute(options.points, frame, camera), options.progress ?? 1);
-  if (visible.length < 2) return;
+  if (visible.length < 2) {
+    return;
+  }
   const color = options.color ?? frame.theme.accent;
   const width = options.width ?? 6;
   const alpha = options.alpha ?? 1;
@@ -159,7 +171,7 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
     });
     if (options.head) {
       const head = visible[visible.length - 1]!;
-      frame.circle(head[0], head[1], width * 1.5, {
+      frame.circle(head, width * 1.5, {
         fill: frame.theme.foreground,
         stroke: color,
         lineWidth: 4,
@@ -202,8 +214,8 @@ export function drawCallout(frame: Frame, options: CalloutOptions): void {
       lineWidth: 2,
       alpha: 0.8,
     });
-    frame.circle(ax, ay, 4, { fill: color });
-    frame.roundedRect(x, y, width, height, 10, {
+    frame.circle([ax, ay], 4, { fill: color });
+    frame.roundedRect({ x, y, width, height }, 10, {
       fill: frame.theme.background,
       stroke: color,
       lineWidth: 2,
