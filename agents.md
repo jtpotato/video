@@ -74,7 +74,25 @@ bun ../../packages/renderer/src/host/cli.ts src/video.ts --audio assets/audio.m4
 ```
 
 `--still <seconds>` writes `output/still-<seconds>.png` (or `--png <path>`) without
-running ffmpeg — use it constantly while iterating on visuals.
+running ffmpeg.
+
+### Verifying a video (preferred agent workflow)
+
+Always verify with `--check --sheet` before considering a visual change done:
+
+```bash
+bun --filter @video/<name> verify
+# or directly:
+bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet
+```
+
+- `--sheet` renders evenly spaced samples **plus every named timeline marker** into a
+  single labeled `output/contact-sheet.png` (grid) so you can inspect the whole
+  timeline in one image. Options: `--samples n`, `--cols n`, `--tile n`, `--times 0,2,4`, `--png path`.
+- `--check` renders sampled frames twice through an instrumented Canvas2D context and
+  reports render errors, non-finite numbers, non-determinism (errors, non-zero exit),
+  and uniform/blank frames (warnings). Use `--verify-scale 0.5` for faster checks.
+- `--still <seconds>` remains useful for inspecting one exact moment at full resolution.
 
 ## Library API (`@video/renderer`)
 
