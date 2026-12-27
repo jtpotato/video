@@ -1,0 +1,31 @@
+<!-- @layout Browser preview page for the Buramsan arrival scene -->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Buramsan — @video/renderer preview</title>
+    <style>
+      body {
+        margin: 0;
+        background: #060913;
+        color: #e5e7eb;
+        font-family: system-ui, sans-serif;
+      }
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      canvas {
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="stage"></canvas>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

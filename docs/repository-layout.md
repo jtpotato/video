@@ -51,6 +51,16 @@ video/
 │   ├── check-agents-tokens.ts          # Enforces the AGENTS.md token budget
 │   └── generate-layout.ts              # Generates the repository layout doc from file header comments
 ├── videos/
+│   ├── buramsan/
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   ├── basemap.json
+│   │   │   │   └── line4.ts            # OSM Line 4 (Jinjeop Line) alignment and landmark coordinates
+│   │   │   ├── main.ts                 # Mounts the interactive preview on the canvas
+│   │   │   └── video.ts                # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
+│   │   ├── index.html                  # Browser preview page for the Buramsan arrival scene
+│   │   ├── package.json
+│   │   └── timeline.json
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   ├── data/

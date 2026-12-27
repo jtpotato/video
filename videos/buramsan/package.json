@@ -1,0 +1,16 @@
+{
+  "name": "@video/buramsan",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
+    "build": "bun build ./index.html --outdir dist --minify",
+    "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
+    "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 6",
+    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
+  },
+  "dependencies": {
+    "@video/renderer": "workspace:*"
+  }
+}
