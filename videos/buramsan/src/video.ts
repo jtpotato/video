@@ -1,29 +1,10 @@
 /** @layout One-scene train arrival at ByeollaeByeolgaram station on a local OSM map */
 
-import { type GeoJSON, type GeoJSONFeature, type ShapeStyle, video } from '@video/renderer';
+import { video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import basemap from './data/basemap.json';
 import { buramsanStation, line4, mtBuramsan } from './data/line4.ts';
-
-function basemapStyle(feature: GeoJSONFeature): ShapeStyle | undefined {
-  switch (feature.properties?.layer) {
-    case 'green':
-      return { fill: '#13352d' };
-    case 'water':
-      return { stroke: '#2276a6', lineWidth: 2.5, alpha: 0.9 };
-    case 'building':
-      return { fill: '#1a3048', alpha: 0.8 };
-    case 'road_major':
-      return { stroke: '#5c7ea3', lineWidth: 4.5, alpha: 0.9 };
-    case 'road_minor':
-      return { stroke: '#355170', lineWidth: 2.2, alpha: 0.8 };
-    case 'road_path':
-      return { stroke: '#2a425c', lineWidth: 1.2, alpha: 0.6 };
-    default:
-      return undefined;
-  }
-}
 
 export default video({
   name: 'buramsan',
@@ -46,7 +27,7 @@ export default video({
   render: [
     (f) => {
       f.clear(f.theme.water);
-      f.geo(basemap as unknown as GeoJSON, { featureStyle: basemapStyle });
+      f.osm(basemap);
     },
     (f) => {
       f.marker(mtBuramsan, 'Mt. Buramsan · 508 m', {
