@@ -1,21 +1,21 @@
 /** Easing functions map a linear 0..1 progress to an eased 0..1 progress. */
 export type Easing = (t: number) => number;
 
-export const linear: Easing = t => t;
-export const easeInQuad: Easing = t => t * t;
-export const easeOutQuad: Easing = t => 1 - (1 - t) * (1 - t);
-export const easeInOutQuad: Easing = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-export const easeInCubic: Easing = t => t ** 3;
-export const easeOutCubic: Easing = t => 1 - (1 - t) ** 3;
-export const easeInOutCubic: Easing = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-export const easeOutQuart: Easing = t => 1 - (1 - t) ** 4;
-export const easeInOutQuint: Easing = t => (t < 0.5 ? 16 * t ** 5 : 1 - (-2 * t + 2) ** 5 / 2);
-export const easeOutBack: Easing = t => {
+export const linear: Easing = (t) => t;
+export const easeInQuad: Easing = (t) => t * t;
+export const easeOutQuad: Easing = (t) => 1 - (1 - t) * (1 - t);
+export const easeInOutQuad: Easing = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+export const easeInCubic: Easing = (t) => t ** 3;
+export const easeOutCubic: Easing = (t) => 1 - (1 - t) ** 3;
+export const easeInOutCubic: Easing = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+export const easeOutQuart: Easing = (t) => 1 - (1 - t) ** 4;
+export const easeInOutQuint: Easing = (t) => (t < 0.5 ? 16 * t ** 5 : 1 - (-2 * t + 2) ** 5 / 2);
+export const easeOutBack: Easing = (t) => {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
 };
-export const smoothstep: Easing = t => t * t * (3 - 2 * t);
+export const smoothstep: Easing = (t) => t * t * (3 - 2 * t);
 
 export function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));

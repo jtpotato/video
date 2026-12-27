@@ -185,12 +185,12 @@ function screenBounds(frame: Frame, camera: Camera): Bounds {
     [0, frame.height],
     [frame.width, frame.height],
   ];
-  const corners = screenCorners.map(p => screenToWorld(p, camera, frame.size));
+  const corners = screenCorners.map((p) => screenToWorld(p, camera, frame.size));
   return {
-    minX: Math.min(...corners.map(p => p[0])),
-    maxX: Math.max(...corners.map(p => p[0])),
-    minY: Math.min(...corners.map(p => p[1])),
-    maxY: Math.max(...corners.map(p => p[1])),
+    minX: Math.min(...corners.map((p) => p[0])),
+    maxX: Math.max(...corners.map((p) => p[0])),
+    minY: Math.min(...corners.map((p) => p[1])),
+    maxY: Math.max(...corners.map((p) => p[1])),
   };
 }
 

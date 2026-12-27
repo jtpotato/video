@@ -3,7 +3,9 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Writable } from 'node:stream';
+
 import { type Canvas, createCanvas } from '@napi-rs/canvas';
+
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 
 export interface RenderOptions {
@@ -123,7 +125,7 @@ function spawnFFmpeg(plan: RenderPlan) {
   });
   const finished = new Promise<void>((ok, fail) => {
     child.on('error', fail);
-    child.on('close', code => {
+    child.on('close', (code) => {
       if (code === 0) {
         ok();
       } else {

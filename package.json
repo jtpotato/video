@@ -7,8 +7,8 @@
     "!videos/genshin-visions"
   ],
   "scripts": {
-    "lint": "biome check",
-    "lint:fix": "biome check --write",
+    "lint": "bun lint && bun fmt --check",
+    "lint:fix": "bun lint --fix && bun fmt",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
     "build": "bun run --parallel --filter '@video/*' --if-present build",
@@ -19,7 +19,6 @@
     "render": "bun run --filter '@video/*' render"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
     "@types/bun": "1.5.0",
     "@types/node": "22.20.8",
     "@video/renderer": "workspace:*",

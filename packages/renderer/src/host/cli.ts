@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import { createCanvas } from '@napi-rs/canvas';
+
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
-import { type ContactSheetOptions, contactSheet, verifyVideo } from './verify.ts';
+import { contactSheet, type ContactSheetOptions, verifyVideo } from './verify.ts';
 
 interface Args {
   entry: string;
@@ -72,7 +74,7 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
     args.sheetOptions.samples = value;
   }),
   '--times': (args, value) => {
-    args.sheetOptions.times = value.split(',').map(v => numberArg(v, '--times'));
+    args.sheetOptions.times = value.split(',').map((v) => numberArg(v, '--times'));
   },
   '--verify-scale': numFlag('--verify-scale', (args, value) => {
     args.verifyScale = value;

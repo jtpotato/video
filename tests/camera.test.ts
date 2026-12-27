@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import {
   applyCamera,
   type Camera,
@@ -9,6 +10,7 @@ import {
   screenToWorld,
   worldToScreen,
 } from '@video/renderer';
+
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const viewport = { width: 1920, height: 1080 };
@@ -35,7 +37,7 @@ describe('camera transforms', () => {
   test('applyCamera emits translate/rotate/scale/translate in order', () => {
     const { ctx, calls } = createMockCtx();
     applyCamera(ctx, camera, viewport);
-    expect(calls.map(c => c.name)).toEqual(['translate', 'rotate', 'scale', 'translate']);
+    expect(calls.map((c) => c.name)).toEqual(['translate', 'rotate', 'scale', 'translate']);
     expect(calls[0]?.args).toEqual([960, 540]);
     expect(calls[2]?.args).toEqual([2.5, 2.5]);
     expect(calls[3]?.args).toEqual([-120, 40]);

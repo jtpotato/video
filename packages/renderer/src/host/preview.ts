@@ -208,7 +208,7 @@ export function mountPreview(
     markers: options.markers ?? video.markers ?? {},
     seek: clock.seek,
   });
-  window.addEventListener('keydown', event => handleKeydown(video, clock, event));
+  window.addEventListener('keydown', (event) => handleKeydown(video, clock, event));
   const tick = (now: number) => {
     advanceClock(video, clock, now);
     requestAnimationFrame(tick);

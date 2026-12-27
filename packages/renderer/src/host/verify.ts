@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+
 import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
+
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 
 export interface SampleOptions {
@@ -56,7 +58,7 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   }
   const clamped = raw
     .filter(Number.isFinite)
-    .map(t => Math.round(Math.max(0, Math.min(last, t)) * 1000) / 1000);
+    .map((t) => Math.round(Math.max(0, Math.min(last, t)) * 1000) / 1000);
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
@@ -116,9 +118,20 @@ interface VerifyContext {
   ctxB: CanvasRenderingContext2D;
 }
 
+function pushNonFiniteIssues(time: number, where: Set<string>, issues: VerifyIssue[]): void {
+  for (const name of where) {
+    issues.push({
+      severity: 'error',
+      time,
+      kind: 'non-finite',
+      message: `Non-finite number passed to ${name}`,
+    });
+  }
+}
+
 function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]): void {
   const nonFinite = new Set<string>();
-  const checked = instrument(state.ctxA, where => nonFinite.add(where));
+  const checked = instrument(state.ctxA, (where) => nonFinite.add(where));
   let dataA: Buffer;
   try {
     renderFrame(state.video, checked, time);
@@ -127,14 +140,7 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
     issues.push(renderIssue(time, error));
     return;
   }
-  for (const where of nonFinite) {
-    issues.push({
-      severity: 'error',
-      time,
-      kind: 'non-finite',
-      message: `Non-finite number passed to ${where}`,
-    });
-  }
+  pushNonFiniteIssues(time, nonFinite, issues);
   try {
     renderFrame(state.video, state.ctxB, time);
     if (Buffer.compare(dataA, state.canvasB.data()) !== 0) {
@@ -181,7 +187,7 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
     verifyFrame(state, time, issues);
   }
   return {
-    ok: !issues.some(issue => issue.severity === 'error'),
+    ok: !issues.some((issue) => issue.severity === 'error'),
     frames: times.length,
     times,
     issues,

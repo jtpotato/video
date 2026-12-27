@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+
 import { Frame, linear, reveal, revealAlpha, scene, sequence } from '@video/renderer';
+
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 function makeFrame(time: number, markers: Record<string, number> = {}): Frame {

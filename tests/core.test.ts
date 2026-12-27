@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import {
   at,
   createTheme,
@@ -14,6 +15,7 @@ import {
   type VideoSpec,
   wrapText,
 } from '@video/renderer';
+
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const video = {
@@ -79,7 +81,7 @@ describe('shape paths', () => {
       [1, 2],
       [3, 4],
     ]);
-    expect(calls.map(c => c.name)).toEqual(['beginPath', 'moveTo', 'lineTo', 'lineTo']);
+    expect(calls.map((c) => c.name)).toEqual(['beginPath', 'moveTo', 'lineTo', 'lineTo']);
     expect(calls[1]?.args).toEqual([0, 0]);
     expect(calls[3]?.args).toEqual([3, 4]);
 
@@ -91,7 +93,7 @@ describe('shape paths', () => {
         [1, 1],
       ],
     ]);
-    expect(poly.calls.map(c => c.name)).toEqual([
+    expect(poly.calls.map((c) => c.name)).toEqual([
       'beginPath',
       'moveTo',
       'lineTo',
@@ -99,11 +101,13 @@ describe('shape paths', () => {
       'closePath',
     ]);
   });
+});
 
-  test('drawArrow strokes shaft and fills triangular head', () => {
+describe('drawArrow', () => {
+  test('strokes shaft and fills triangular head', () => {
     const { ctx, calls } = createMockCtx();
     drawArrow(ctx, [0, 0], [100, 0], { style: { stroke: '#fff' }, headSize: 10 });
-    expect(calls.filter(c => c.name === 'stroke').length).toBe(1);
-    expect(calls.filter(c => c.name === 'fill').length).toBe(1);
+    expect(calls.filter((c) => c.name === 'stroke').length).toBe(1);
+    expect(calls.filter((c) => c.name === 'fill').length).toBe(1);
   });
 });

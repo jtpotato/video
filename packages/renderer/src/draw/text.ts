@@ -43,6 +43,31 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return lines;
 }
 
+function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): void {
+  ctx.font = fontString(style);
+  ctx.textAlign = style.align ?? 'center';
+  ctx.textBaseline = style.baseline ?? 'middle';
+  ctx.fillStyle = style.color ?? '#ffffff';
+  if (style.alpha !== undefined) {
+    ctx.globalAlpha *= style.alpha;
+  }
+}
+
+function drawLine(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  [x, y]: Vec2,
+  style: TextStyle,
+): void {
+  if (style.strokeColor && style.strokeWidth) {
+    ctx.strokeStyle = style.strokeColor;
+    ctx.lineWidth = style.strokeWidth;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(line, x, y);
+  }
+  ctx.fillText(line, x, y);
+}
+
 /** Draw (optionally wrapped) text at `(x, y)` using Canvas2D text options. */
 export function drawText(
   ctx: CanvasRenderingContext2D,
@@ -51,28 +76,10 @@ export function drawText(
   style: TextStyle = {},
 ): void {
   ctx.save();
-  ctx.font = fontString(style);
-  ctx.textAlign = style.align ?? 'center';
-  ctx.textBaseline = style.baseline ?? 'middle';
-  ctx.fillStyle = style.color ?? '#ffffff';
-  if (style.alpha !== undefined) {
-    ctx.globalAlpha *= style.alpha;
-  }
-
+  applyTextStyle(ctx, style);
   const lines = style.maxWidth ? wrapText(ctx, text, style.maxWidth) : text.split('\n');
-  const size = style.fontSize ?? 48;
-  const step = size * (style.lineHeight ?? 1.25);
+  const step = (style.fontSize ?? 48) * (style.lineHeight ?? 1.25);
   const startY = y - ((lines.length - 1) * step) / 2;
-
-  lines.forEach((line, i) => {
-    const ly = startY + i * step;
-    if (style.strokeColor && style.strokeWidth) {
-      ctx.strokeStyle = style.strokeColor;
-      ctx.lineWidth = style.strokeWidth;
-      ctx.lineJoin = 'round';
-      ctx.strokeText(line, x, ly);
-    }
-    ctx.fillText(line, x, ly);
-  });
+  lines.forEach((line, i) => drawLine(ctx, line, [x, startY + i * step], style));
   ctx.restore();
 }

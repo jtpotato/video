@@ -1,4 +1,4 @@
-import { clamp01, type Easing, easeInOutCubic, type Keyframe, lerp, tween } from './animation.ts';
+import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
 
 export type Vec2 = [number, number];
 export interface Size {

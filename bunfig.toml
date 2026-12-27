@@ -1,0 +1,23 @@
+[lint]
+ignorePatterns = ["videos/genshin-visions/**"]
+
+# Power of 10 in spirit: explicit control flow, bounded functions and parameters.
+[lint.rules]
+"eslint/curly" = ["error", "all"]
+"eslint/eqeqeq" = ["error", "always", { null = "ignore" }]
+"eslint/max-params" = ["error", 4]
+"eslint/no-else-return" = "error"
+"eslint/no-throw-literal" = "error"
+"eslint/complexity" = ["error", 8]
+"eslint/max-lines-per-function" = [
+  "error",
+  { max = 39, skipBlankLines = true, skipComments = true },
+]
+
+[fmt]
+printWidth = 100
+singleQuote = true
+semi = true
+trailingComma = "all"
+sortImports = true
+ignorePatterns = ["videos/genshin-visions/**"]

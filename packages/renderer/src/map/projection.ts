@@ -85,14 +85,14 @@ function boundsOfPoints(points: Vec2[]): Bounds | null {
   if (points.length === 0) {
     return null;
   }
-  const [minX, maxX] = extent(points.map(p => p[0]));
-  const [minY, maxY] = extent(points.map(p => p[1]));
+  const [minX, maxX] = extent(points.map((p) => p[0]));
+  const [minY, maxY] = extent(points.map((p) => p[1]));
   return { minX, minY, maxX, maxY };
 }
 
 function geometryPoints(geometry: GeoJSONGeometry): Vec2[] {
   if (geometry.type === 'GeometryCollection') {
-    return geometry.geometries.flatMap(child => {
+    return geometry.geometries.flatMap((child) => {
       const bounds = geometryBounds(child);
       return bounds ? [[bounds.minX, bounds.minY] as Vec2, [bounds.maxX, bounds.maxY] as Vec2] : [];
     });

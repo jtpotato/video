@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+
 import {
   animate,
   clamp01,
-  type Easing,
   easeInCubic,
   easeInOutCubic,
   easeInOutQuad,
@@ -12,6 +12,7 @@ import {
   easeOutCubic,
   easeOutQuad,
   easeOutQuart,
+  type Easing,
   fadeWindow,
   keyframes,
   lerp,

@@ -32,7 +32,8 @@ video/
 ├── package.json              # Bun workspaces + root scripts
 ├── tsconfig.base.json        # shared strict TS compiler options
 ├── tsconfig.json             # single root TS7 typecheck across active packages + tests
-├── biome.json                # lint + format + import sorting (one binary)
+├── bunfig.toml               # built-in bun lint + bun fmt rules and options
+├── docs/linting.md           # lint/format migration writeup and benchmarks
 ├── .github/workflows/ci.yml  # parallel CI checks
 ├── tests/                    # bun test suite (unit + Skia smoke checks)
 ├── packages/
@@ -61,7 +62,7 @@ there; add reusable capabilities to `@video/renderer` instead.
 | Concern  | Tool                                   | Why                                                                    |
 | -------- | -------------------------------------- | ---------------------------------------------------------------------- |
 | Runtime  | Bun (pinned in `.bun-version`)         | Runs TypeScript directly; built-in test runner, bundler and dev server |
-| Lint/fmt | Biome (`biome.json`)                   | Single Rust binary for lint, format and import sorting (~10-50ms)      |
+| Lint/fmt | Bun built-in (`bunfig.toml`)           | `bun lint` + `bun fmt` (~30ms), no extra dev dependency                |
 | Types    | TypeScript 7 native (`tsconfig.json`)  | One root typecheck across all active packages and tests (~150ms)       |
 | Tests    | `bun test` (`tests/`)                  | Zero config, zero extra dependencies (~300ms)                          |
 | Build    | `bun build ./index.html --outdir dist` | Static preview bundle per video (~30ms), no Vite                       |
@@ -75,8 +76,8 @@ From the repository root:
 ```bash
 bun install                 # install active workspace dependencies
 bun run ci                  # lint + typecheck + test + build + verify in parallel (~1.2s)
-bun run lint                # biome check (lint, format, import order)
-bun run lint:fix            # apply Biome safe fixes
+bun run lint                # bun lint + bun fmt --check (lint, format, import order)
+bun run lint:fix            # bun lint --fix + bun fmt
 bun run typecheck           # TS7 native single-pass typecheck
 bun run test                # bun test
 bun run build               # bun build for all active videos
@@ -101,18 +102,20 @@ running ffmpeg.
 
 ### Lint rules (Power of 10 in spirit)
 
-`biome.json` enforces control-flow and size rules inspired by JPL's Power of 10,
-adapted for TypeScript:
+`bunfig.toml` configures Bun's built-in linter with control-flow and size rules
+inspired by JPL's Power of 10, adapted for TypeScript:
 
-- `useBlockStatements`, `noUselessElse`, `noDoubleEquals` (`ignoreNull: true`),
-  `useThrowOnlyError`: explicit control flow, strict equality, real `Error` objects.
-- `useMaxParams` (max 4), `noExcessiveLinesPerFunction` (max 39 body lines),
-  `noExcessiveCognitiveComplexity` (max 8): locally reviewable functions. Prefer
-  options objects over long positional parameter lists and split complex drawing
-  or host logic into small helpers.
+- `curly`, `no-else-return`, `eqeqeq` (`null: ignore`), `no-throw-literal`:
+  explicit control flow, strict equality, real `Error` objects.
+- `max-params` (4), `max-lines-per-function` (39), `complexity` (8): locally
+  reviewable functions. Prefer options objects over long positional parameter
+  lists and split complex drawing or host logic into small helpers.
 
-Prefer refactoring over `biome-ignore`; any exception must be narrow and justified.
-`bun run lint` runs in `bun run ci`, so every commit is checked.
+Bun's default rules also run (ESLint + typescript-eslint recommended);
+`bun lint --type-aware` adds type-checked rules on demand. Prefer refactoring over
+`eslint-disable`; any exception must be narrow and justified. `bun run lint` runs
+in `bun run ci`, so every commit is checked. See [docs/linting.md](docs/linting.md)
+for the rule mapping, commands, and benchmark results.
 
 ### Verifying a video (preferred agent workflow)
 
@@ -140,7 +143,7 @@ Import from `@video/renderer` (browser-safe core); host helpers live at
 ### VideoSpec and Frame
 
 ```ts
-import type { VideoSpec, Frame } from '@video/renderer';
+import type { Frame, VideoSpec } from '@video/renderer';
 
 const video: VideoSpec = {
   name: 'my-video',
@@ -274,8 +277,9 @@ Keep narration timestamps in `videos/<name>/timeline.json` and import it in `vid
 as `markers` so they can be adjusted without touching animation code:
 
 ```ts
-import timeline from '../timeline.json';
 import { at } from '@video/renderer';
+
+import timeline from '../timeline.json';
 
 const reveal = at(video, 'drawRoute'); // seconds, throws if missing
 ```
@@ -308,8 +312,9 @@ exists, and falls back to silent video with a warning if it does not.
    ```
 
    Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package
-   `tsconfig.json` — the root `tsconfig.json` and `biome.json` cover every active
+   `tsconfig.json` — the root `tsconfig.json` and `bunfig.toml` cover every active
    package automatically.
+
 2. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
    `mountPreview(canvas, video)` from `@video/renderer/preview`.
 3. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
@@ -362,4 +367,5 @@ Rules:
 
   Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>"
   ```
+
 - The repository on GitHub is `jtpotato/video` (renamed from `videos-2024`).

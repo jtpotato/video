@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+
 import type { VideoSpec } from '@video/renderer';
 import { sampleTimes, verifyVideo } from '@video/renderer/verify';
+
 import { video as mapStarter } from '../videos/map-starter/src/video.ts';
 
 function testVideo(render: VideoSpec['render']): VideoSpec {
@@ -37,7 +39,7 @@ describe('sampleTimes', () => {
 describe('verifyVideo', () => {
   test('passes deterministic finite frames', () => {
     const report = verifyVideo(
-      testVideo(frame => {
+      testVideo((frame) => {
         frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
         frame.circle([frame.time * 10, 32], 8, { fill: frame.theme.accent });
       }),
@@ -50,13 +52,13 @@ describe('verifyVideo', () => {
 
   test('detects non-finite coordinates and render errors', () => {
     const nonFinite = verifyVideo(
-      testVideo(frame => {
+      testVideo((frame) => {
         frame.circle([Number.NaN, 10], 5, { fill: '#fff' });
       }),
       { times: [0] },
     );
     expect(nonFinite.ok).toBe(false);
-    expect(nonFinite.issues.some(i => i.kind === 'non-finite')).toBe(true);
+    expect(nonFinite.issues.some((i) => i.kind === 'non-finite')).toBe(true);
 
     const thrown = verifyVideo(
       testVideo(() => {
@@ -65,12 +67,14 @@ describe('verifyVideo', () => {
       { times: [0] },
     );
     expect(thrown.ok).toBe(false);
-    expect(thrown.issues.some(i => i.kind === 'render-error' && i.message.includes('boom'))).toBe(
+    expect(thrown.issues.some((i) => i.kind === 'render-error' && i.message.includes('boom'))).toBe(
       true,
     );
   });
+});
 
-  test('map-starter renders deterministically across sampled frames', () => {
+describe('map-starter verification', () => {
+  test('renders deterministically across sampled frames', () => {
     const report = verifyVideo(mapStarter, { times: [0, 5.5, 8.2], scale: 0.25 });
     expect(report.issues).toEqual([]);
     expect(report.ok).toBe(true);
