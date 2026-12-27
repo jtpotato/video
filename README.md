@@ -192,6 +192,7 @@ From the repository root:
 | `bun run build`                          | Build `@video/renderer` and all active video preview bundles                          |
 | `bun run dev`                            | Run preview servers for active videos                                                 |
 | `bun run verify`                         | Frame checks + contact sheets for active videos                                       |
+| `bun run bench`                          | Renderer performance benchmarks with baseline comparison                              |
 | `bun --filter @video/map-starter dev`    | Run one video's preview server                                                        |
 | `bun --filter @video/map-starter still`  | Render one PNG frame                                                                  |
 | `bun --filter @video/map-starter render` | Render the full MP4                                                                   |
