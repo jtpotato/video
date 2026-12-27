@@ -1,0 +1,270 @@
+# Agents Guide — `video`
+
+This repository is the software stack for generating visualisations for YouTube videos.
+It is a **Bun workspace monorepo** containing our own custom canvas rendering library
+and each video as a separate project, so a video that needs a new capability can change
+the library in the same commit / branch and immediately use it.
+
+## Why this stack
+
+- **Custom TypeScript renderer (`@video/renderer`)**, not an off-the-shelf animation
+  framework. Our videos need map views with smooth camera pan/zoom and animated
+  geographic overlays; a generic 2D scene graph gets in the way. We own the camera,
+  timeline, projection, and drawing primitives.
+- **TypeScript**: strict compiler feedback makes AI-authored code reliable and
+  refactorable, and Canvas2D is a shared API between the interactive browser preview
+  and headless Skia rendering.
+- **One draw path, two hosts**: `Frame` wraps Canvas2D. The browser preview uses a
+  normal `<canvas>`, and offline rendering uses `@napi-rs/canvas` (Skia) piped as
+  raw RGBA into `ffmpeg`. Video code has no knowledge of which host runs it.
+- **Pure function of time**: a video's `render(frame)` receives `frame.time` (seconds)
+  and draws everything from it. No accumulated mutable animation state. Any frame can
+  be rendered in isolation, which is what makes scrubbing, still-frame checks, and
+  deterministic 60fps export work.
+- **Bun workspaces**: `@video/renderer` is linked into every video project via
+  `workspace:*`; editing the library changes all videos immediately.
+
+## Repository layout
+
+```text
+video/
+├── agents.md                 # this file — stack docs, library API, workflow
+├── package.json              # Bun workspaces + root scripts
+├── tsconfig.base.json        # shared strict TS config
+├── packages/
+│   └── renderer/             # @video/renderer — custom rendering library
+│       └── src/
+│           ├── index.ts              # public API (core, draw, map)
+│           ├── core/                 # animation.ts, camera.ts, frame.ts, video.ts
+│           ├── draw/                 # shapes.ts, text.ts, theme.ts
+│           ├── map/                  # projection.ts, geojson.ts, overlay.ts
+│           └── host/                 # preview.ts, render.ts, cli.ts
+└── videos/
+    ├── map-starter/          # reference video: map view + route + markers
+    │   ├── index.html        # browser preview page
+    │   ├── timeline.json     # named audio-sync markers (seconds)
+    │   └── src/video.ts      # default-exported VideoSpec
+    └── genshin-visions/      # LEGACY, FROZEN Motion Canvas project — do not extend
+```
+
+Legacy note: `videos/genshin-visions` is an archived Motion Canvas video kept only as
+historical reference. It is excluded from active scripts (`@video/*` filters). Do not
+add new features there; add reusable capabilities to `@video/renderer` instead.
+
+## Commands
+
+From the repository root:
+
+```bash
+bun install                 # install all workspace dependencies
+bun run typecheck           # typecheck @video/renderer and all active videos
+bun run dev                 # run all active video preview servers (or --filter)
+bun --filter @video/map-starter dev
+bun --filter @video/map-starter still          # render a single PNG frame
+bun --filter @video/map-starter render         # render full MP4 (60fps, H.264)
+```
+
+Direct CLI (from a video directory, e.g. `videos/map-starter`):
+
+```bash
+bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 8
+bun ../../packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
+bun ../../packages/renderer/src/host/cli.ts src/video.ts --start 3 --duration 4 --fps 30 --crf 20
+bun ../../packages/renderer/src/host/cli.ts src/video.ts --audio assets/audio.m4a
+```
+
+`--still <seconds>` writes `output/still-<seconds>.png` (or `--png <path>`) without
+running ffmpeg — use it constantly while iterating on visuals.
+
+## Library API (`@video/renderer`)
+
+Import from `@video/renderer` (browser-safe core); host helpers live at
+`@video/renderer/preview`, `@video/renderer/render`, and `@video/renderer/cli`.
+
+### VideoSpec and Frame
+
+```ts
+import type { VideoSpec, Frame } from '@video/renderer';
+
+const video: VideoSpec = {
+  name: 'my-video',
+  width: 1920,
+  height: 1080,
+  fps: 60,
+  duration: 12,
+  theme: { background: '#081122', accent: '#58d5ff' }, // partial Theme override
+  audio: 'assets/audio.m4a',                           // optional, relative to video dir
+  markers: { intro: 0, zoomIn: 2.4 },                  // or load from timeline.json
+  render(frame: Frame) {
+    frame.clear();
+    // all drawing is a pure function of frame.time
+  },
+};
+export default video;
+```
+
+`Frame` methods:
+
+| Method | Purpose |
+|---|---|
+| `clear(color?)` | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
+| `withAlpha(alpha, () => {})` | Temporary alpha multiplier |
+| `withCamera(camera, () => {})` | Draw children in world coordinates under a camera transform |
+| `toScreen(point, camera?)` | Project a world-space `[x, y]` to screen pixels |
+| `rect`, `roundedRect`, `circle`, `ellipse` | Filled/stroked shapes with `ShapeStyle` |
+| `line`, `polyline`, `polygon`, `arrow` | Paths; `polygon` takes an array of rings and fills with `evenodd` |
+| `text(text, x, y, style)` | Text with font, alignment, wrapping (`maxWidth`), stroke outline |
+| `measureText(text, style)` | Measure text width in pixels (for sizing boxes) |
+| `image(source, x, y, w?, h?)` | Draw an image |
+| `size`, `time`, `theme`, `camera`, `ctx` | Read-only context (except `camera`) |
+
+`ShapeStyle`: `fill`, `stroke`, `lineWidth`, `alpha`, `lineDash`, `lineCap`, `lineJoin`,
+`shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY`.
+`TextStyle`: `fontSize`, `fontFamily`, `fontWeight`, `color`, `align`, `baseline`,
+`maxWidth`, `lineHeight`, `strokeColor`, `strokeWidth`, `alpha`.
+
+`theme`: `createTheme(overrides)` returns a `Theme` with `background`, `foreground`,
+`muted`, `accent`, `water`, `land`, `border`, `grid`, `fontSans`, `fontMono`, and
+`fontSize: { title, heading, body, label }`.
+
+### Time & animation (`core/animation.ts`)
+
+All functions take `time` (seconds) and return a value — never store animation state.
+
+- Easing: `linear`, `smoothstep`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`,
+  `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeOutQuart`,
+  `easeInOutQuint`, `easeOutBack`.
+- `tween(time, start, duration, ease?)` → eased 0..1 progress.
+- `animate(time, from, to, start, duration, ease?)` → interpolated number.
+- `keyframes(time, [{ at, value, ease? }])` → numeric keyframe interpolation.
+- `fadeWindow(time, inAt, inDuration, outAt, outDuration, ease?)` → 0→1→0 opacity.
+- `stagger(time, index, start, step, duration, ease?)` → delayed progress for lists.
+- `pulse(time, period)` → repeating 0..1 progress (pulsing rings, flashing highlights).
+- `clamp01`, `lerp`.
+
+### Camera (`core/camera.ts`)
+
+- `Camera`: `{ x, y, zoom, rotation }` — `(x, y)` is the world point at screen center;
+  `zoom` is screen pixels per world unit; `rotation` is radians.
+- `cameraKeyframes(time, frames)` interpolates position/zoom/rotation between
+  `{ at, value: Partial<Camera>, ease? }` keyframes. Zoom interpolates geometrically
+  so map zooms feel smooth.
+- `worldToScreen`, `screenToWorld`, `applyCamera`, `lerpCamera`, `fitBounds`,
+  `identityCamera`.
+
+### Map projection & GeoJSON (`map/*`)
+
+Coordinates are `[longitude, latitude]` in degrees (`LonLat`), projected to Web
+Mercator world pixels via `WORLD_SIZE = 4096`.
+
+- `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`.
+- `drawGeoJSON(frame, data, style)` — accepts a GeoJSON FeatureCollection, Feature, or
+  bare geometry. Supports `camera`, `featureStyle` callback, and stroke widths specified
+  in **screen pixels** (automatically divided by `camera.zoom`).
+- `drawGraticule(frame, { camera, step, stroke, lineWidth, alpha, labels })` — lat/lon
+  grid with optional degree labels.
+- `drawMarker(frame, { location, camera?, label?, color?, radius?, alpha?, pulse?, labelOffset?, labelStyle? })` —
+  crisp screen-space marker with halo, pulse ring, and outlined label. Returns its
+  screen `[x, y]`.
+- `drawRoute(frame, { points, camera?, progress?, color?, width?, alpha?, lineDash?, head? })` —
+  reveals a lon/lat polyline from 0..1 with optional glowing leading dot.
+- `pointAlongRoute(points, progress)` — interpolate a lon/lat position along a route
+  (by projected distance); useful for moving a camera or vehicle with the route head.
+- `locationToScreen(location, frame, camera?)` — screen pixel position of a location.
+- `drawCallout(frame, { at, text, offset?, color?, alpha?, fontSize? })` — label box
+  with leader line anchored to a screen-space point.
+
+`videos/map-starter/src/data/world.ts` shows how to load `world-atlas` TopoJSON with
+`topojson-client` (`feature()` for countries, `mesh()` for shared borders) and pass it
+to `drawGeoJSON`. Copy that pattern for offline vector maps — no external map service.
+
+### Timeline markers & audio sync
+
+Keep narration timestamps in `videos/<name>/timeline.json` and import it in `video.ts`
+as `markers` so they can be adjusted without touching animation code:
+
+```ts
+import timeline from '../timeline.json';
+import { at } from '@video/renderer';
+
+const reveal = at(video, 'drawRoute'); // seconds, throws if missing
+```
+
+The browser preview shows a clickable button for every marker, plus play/pause
+(`Space`), frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is
+passed to `mountPreview`, playback follows the audio element's clock.
+
+`renderVideo` (headless) automatically muxes `video.audio` (or `--audio`) if the file
+exists, and falls back to silent video with a warning if it does not.
+
+## Creating a new video project
+
+1. `mkdir -p videos/<name>/src` and add `package.json`:
+   ```json
+   {
+     "name": "@video/<name>",
+     "private": true,
+     "type": "module",
+     "scripts": {
+       "dev": "vite --port 5175",
+       "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
+       "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 0",
+       "typecheck": "tsc --noEmit -p tsconfig.json"
+     },
+     "dependencies": { "@video/renderer": "workspace:*" },
+     "devDependencies": { "vite": "^5.4.14" }
+   }
+   ```
+   Pick a free port for `dev`.
+2. Add `tsconfig.json` extending `../../tsconfig.base.json`, and `vite.config.ts`
+   allowing `../..` in `server.fs.allow` (so the workspace library loads).
+3. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
+   `mountPreview(canvas, video)` from `@video/renderer/preview`.
+4. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
+   `VideoSpec`. Put video-specific data/helpers in `src/` (e.g. `src/data/`,
+   `src/scenes/`).
+5. `bun install`, then `bun run typecheck` and `bun --filter @video/<name> still`
+   to verify before committing.
+
+## Extending the library
+
+- Video-specific logic belongs in `videos/<name>/src/`.
+- Capabilities that two or more videos need (or that are genuinely general) belong in
+  `packages/renderer/src/` with TypeScript types, JSDoc, and an update to this file's
+  API section.
+- Keep `@video/renderer/src/index.ts` browser-safe: never import Node modules or
+  `@napi-rs/canvas` outside `src/host/`. Both browser and Skia must be able to run
+  every drawing function.
+- Avoid Canvas2D features that differ between browsers and Skia (e.g. `ctx.roundRect`);
+  use the helpers in `draw/shapes.ts`.
+- Keep all animation deterministic from `frame.time`; no `Math.random()` at render
+  time. Use seeded PRNGs or precomputed data for scatter/jitter effects.
+
+## Git & commit workflow (required for all agents)
+
+Make **regular, properly scoped commits** as work progresses — do not leave a whole
+session's changes as one giant uncommitted diff or one giant final commit. Commit at
+logical milestones: e.g. library primitive added, demo scene working, docs updated,
+bug fixed.
+
+Rules:
+
+- Before committing, run `bun install` (if dependencies changed),
+  `bun run typecheck`, and a still-frame check for any visual change.
+- Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
+  `.DS_Store`, or temporary files.
+- Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,
+  `docs: ...`, `chore: ...`), imperative mood, and explain non-obvious choices in
+  the body when helpful.
+- **Always include co-authored-by attribution in the commit trailer:**
+  ```text
+  Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>
+  ```
+  Example:
+  ```bash
+  git add packages/renderer/src/map/overlay.ts agents.md
+  git commit -m "feat(map): add screen-space route and marker overlays
+
+  Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>"
+  ```
+- The repository on GitHub is `jtpotato/video` (renamed from `videos-2024`).
