@@ -1,0 +1,22 @@
+{
+  "name": "@video/map-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
+    "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 7",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@video/renderer": "workspace:*",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "vite": "^5.4.14"
+  }
+}
