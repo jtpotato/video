@@ -12,6 +12,7 @@ video/
 ├── docs/
 │   ├── installation.md                 # Prerequisites and setup options
 │   ├── linting.md                      # Lint/format rules, migration writeup, and benchmarks
+│   ├── osm.md                          # OSM basemap and route fetch workflow
 │   └── repository-layout.md            # Generated file tree with header-comment descriptions (do not edit by hand)
 ├── packages/
 │   └── renderer/
@@ -30,13 +31,15 @@ video/
 │       │   │   ├── bench-cli.ts        # CLI wrapper for renderer benchmarks and baseline comparison
 │       │   │   ├── benchmark-cases.ts  # Synthetic benchmark workloads
 │       │   │   ├── benchmark.ts        # Benchmark runner, statistics, and baseline reports
-│       │   │   ├── cli.ts              # CLI entry point: still PNG, checks, contact sheets, and MP4 export
+│       │   │   ├── cli.ts              # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
 │       │   │   ├── dev.ts              # Live Bun preview server with HTML bundling and static assets
+│       │   │   ├── osm.ts              # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │       │   │   ├── preview.ts          # Interactive browser preview: scrub, step, marker buttons, audio sync
 │       │   │   ├── render.ts           # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   └── verify.ts           # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
 │       │   │   ├── geojson.ts          # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── osm.ts              # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts          # Routes, markers, and callouts in lon/lat or screen space
 │       │   │   ├── path.ts             # Arc-length sampling and trimming helpers for projected polylines
 │       │   │   ├── projection.ts       # Web Mercator projection, bounds, and camera fitting

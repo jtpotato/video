@@ -117,7 +117,7 @@ live at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`,
 ## Library API (`@video/renderer`)
 
 Use the **compact API** for video code: one import, `f` for the frame, no repeated
-`frame.time` / helper arguments. Host helpers live at `@video/renderer/{preview,render,verify,cli,dev,benchmark}`;
+`frame.time` / helper arguments. Host helpers live at `@video/renderer/{preview,render,verify,cli,dev,benchmark,osm}`;
 the CLI is also exposed as `video-renderer`.
 
 ### Compact API cheat sheet
@@ -152,13 +152,13 @@ contextually typed, so no `Frame` or `VideoSpec` import is needed. See
 
 `f` methods:
 
-| Group  | Methods                                                                                                                                                                                                                                                                                                                                                       |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                   |
-| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                                                                                                                                                                            |
-| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                     |
-| Map    | `f.geo(data, style?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
-| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                 |
+| Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                             |
+| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                                                                                                                                                                                                                                      |
+| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                                                                               |
+| Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
+| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                           |
 
 Style shorthands (full option objects work everywhere too):
 
@@ -209,13 +209,15 @@ custom easing:
   `fitBounds`, `identityCamera`. Zoom interpolates geometrically.
 - Map (`map/*`): `[lon, lat]` degrees → Web Mercator (`WORLD_SIZE = 4096`) via
   `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`;
-  `drawGeoJSON`, `drawGraticule`, `drawMarker`, `drawRoute`, `pointAlongRoute`,
-  `locationToScreen`, `drawCallout`. GeoJSON stroke widths are in **screen pixels**
-  (divided by `camera.zoom`).
+  `drawGeoJSON`, `drawOsm`, `drawPoints`, `asGeoJSON`, `drawGraticule`, `drawMarker`,
+  `drawRoute`, `pointAlongRoute`, `locationToScreen`, `drawCallout`. GeoJSON stroke widths
+  are in **screen pixels** (divided by `camera.zoom`).
 
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
 (`feature()` for countries, `mesh()` for shared borders) and passes it to `f.geo`. Copy
 that pattern for offline vector maps — no external map service.
+
+For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): one fetch command plus `f.osm` / `f.points`.
 
 ### Timeline markers & audio sync
 
