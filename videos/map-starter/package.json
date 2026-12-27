@@ -17,6 +17,6 @@
   "devDependencies": {
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
-    "vite": "^5.4.14"
+    "vite": "^8.4.6"
   }
 }
