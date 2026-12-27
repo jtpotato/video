@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export */
+/** @layout CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { runOsmCli } from './osm.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
 import { contactSheet, type ContactSheetOptions, verifyVideo } from './verify.ts';
 
@@ -30,7 +31,9 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]';
+  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  '       bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
+  '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
 
 type FlagHandler = (args: Args, value: string) => void;
 
@@ -139,44 +142,50 @@ function findProjectDir(entryPath: string): string {
   }
 }
 
-const { entry, options, still, png, sheet, check, sheetOptions, verifyScale } = parseArgs(
-  process.argv.slice(2),
-);
-const entryPath = resolve(entry);
-const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
-const video = module.default;
-if (!video || video.render === undefined) {
-  throw new Error(
-    `${entryPath} must export a default VideoSpec with a render function or layer list`,
+if (process.argv[2] === 'osm') {
+  await runOsmCli(process.argv.slice(3));
+} else {
+  const { entry, options, still, png, sheet, check, sheetOptions, verifyScale } = parseArgs(
+    process.argv.slice(2),
   );
-}
-const projectDir = findProjectDir(entryPath);
-
-if (still !== undefined) {
-  const canvas = createCanvas(video.width, video.height);
-  renderFrame(video, canvas.getContext('2d') as unknown as CanvasRenderingContext2D, still);
-  const outPath = resolve(projectDir, png ?? `output/still-${still}.png`);
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, canvas.toBuffer('image/png'));
-  console.log(`Wrote ${outPath}`);
-}
-
-if (check) {
-  const report = verifyVideo(video, { ...sheetOptions, scale: verifyScale });
-  for (const issue of report.issues) {
-    console.log(`[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`);
+  const entryPath = resolve(entry);
+  const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
+  const video = module.default;
+  if (!video || video.render === undefined) {
+    throw new Error(
+      `${entryPath} must export a default VideoSpec with a render function or layer list`,
+    );
   }
-  console.log(`Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
-  if (!report.ok) {
-    process.exitCode = 1;
+  const projectDir = findProjectDir(entryPath);
+
+  if (still !== undefined) {
+    const canvas = createCanvas(video.width, video.height);
+    renderFrame(video, canvas.getContext('2d') as unknown as CanvasRenderingContext2D, still);
+    const outPath = resolve(projectDir, png ?? `output/still-${still}.png`);
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, canvas.toBuffer('image/png'));
+    console.log(`Wrote ${outPath}`);
   }
-}
 
-if (sheet) {
-  const { path, times } = contactSheet(video, projectDir, sheetOptions);
-  console.log(`Wrote ${path} (${times.length} frames)`);
-}
+  if (check) {
+    const report = verifyVideo(video, { ...sheetOptions, scale: verifyScale });
+    for (const issue of report.issues) {
+      console.log(
+        `[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`,
+      );
+    }
+    console.log(`Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
+    if (!report.ok) {
+      process.exitCode = 1;
+    }
+  }
 
-if (still === undefined && !check && !sheet) {
-  await renderVideo(video, projectDir, options);
+  if (sheet) {
+    const { path, times } = contactSheet(video, projectDir, sheetOptions);
+    console.log(`Wrote ${path} (${times.length} frames)`);
+  }
+
+  if (still === undefined && !check && !sheet) {
+    await renderVideo(video, projectDir, options);
+  }
 }
