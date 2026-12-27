@@ -1,6 +1,6 @@
 import { mountPreview } from '@video/renderer/preview';
 
-import { video } from './video.ts';
+import video from './video.ts';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 

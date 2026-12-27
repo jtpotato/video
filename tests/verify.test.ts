@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { VideoSpec } from '@video/renderer';
 import { sampleTimes, verifyVideo } from '@video/renderer/verify';
 
-import { video as mapStarter } from '../videos/map-starter/src/video.ts';
+import mapStarter from '../videos/map-starter/src/video.ts';
 
 function testVideo(render: VideoSpec['render']): VideoSpec {
   return {
