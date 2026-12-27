@@ -9,6 +9,7 @@
     "dev": "bun run --filter '@video/*' dev",
     "typecheck": "bun run --filter '@video/*' typecheck",
     "still": "bun run --filter '@video/*' still",
+    "verify": "bun run --filter '@video/*' verify",
     "render": "bun run --filter '@video/*' render"
   },
   "devDependencies": {

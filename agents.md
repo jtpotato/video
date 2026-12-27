@@ -122,7 +122,10 @@ export default video;
 ```
 
 `VideoSpec.render` can also be a list of layers / `scene()` windows (see below),
-which are composed in draw order with automatic fade windows.
+which are composed in draw order with automatic fade windows. An optional
+`camera: CameraKeyframe[]` is interpolated at `frame.time` and exposed as
+`frame.camera`; map helpers use it by default, so camera tracking is declared
+once instead of threaded through every draw call.
 
 `Frame` methods:
 
@@ -205,9 +208,9 @@ Mercator world pixels via `WORLD_SIZE = 4096`.
 
 - `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`.
 - `drawGeoJSON(frame, data, style)` — accepts a GeoJSON FeatureCollection, Feature, or
-  bare geometry. Supports `camera`, `featureStyle` callback, and stroke widths specified
-  in **screen pixels** (automatically divided by `camera.zoom`).
-- `drawGraticule(frame, { camera, step, stroke, lineWidth, alpha, labels })` — lat/lon
+  bare geometry. Uses `frame.camera` by default; supports `featureStyle` callback, and
+  stroke widths specified in **screen pixels** (automatically divided by `camera.zoom`).
+- `drawGraticule(frame, { camera?, step, stroke, lineWidth, alpha, labels })` — lat/lon
   grid with optional degree labels.
 - `drawMarker(frame, { location, camera?, label?, color?, radius?, alpha?, pulse?, labelOffset?, labelStyle? })` —
   crisp screen-space marker with halo, pulse ring, and outlined label. Returns its
@@ -269,7 +272,9 @@ exists, and falls back to silent video with a warning if it does not.
 4. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
    `VideoSpec`. Put video-specific data/helpers in `src/` (e.g. `src/data/`,
    `src/scenes/`).
-5. `bun install`, then `bun run typecheck` and `bun --filter @video/<name> still`
+5. Add `"verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"`
+   to the project's scripts.
+6. `bun install`, then `bun run typecheck` and `bun --filter @video/<name> verify`
    to verify before committing.
 
 ## Extending the library
@@ -296,7 +301,7 @@ bug fixed.
 Rules:
 
 - Before committing, run `bun install` (if dependencies changed),
-  `bun run typecheck`, and a still-frame check for any visual change.
+  `bun run typecheck`, and `bun run verify` (`--check --sheet`) for any visual change.
 - Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
   `.DS_Store`, or temporary files.
 - Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,

@@ -110,8 +110,7 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
     }
   };
 
-  if (style.camera) frame.withCamera(style.camera, draw);
-  else draw();
+  frame.withCamera(style.camera ?? frame.camera, draw);
 }
 
 export interface GraticuleOptions {
@@ -161,8 +160,7 @@ export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): voi
     }
   };
 
-  if (options.camera) frame.withCamera(camera, draw);
-  else draw();
+  frame.withCamera(camera, draw);
 
   if (labels) {
     const labelStyle = {

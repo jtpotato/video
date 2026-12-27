@@ -1,3 +1,4 @@
+import { cameraKeyframes, type CameraKeyframe } from './camera.ts';
 import { Frame } from './frame.ts';
 import { sequence, type SceneLayer } from './scene.ts';
 import type { Theme } from '../draw/theme.ts';
@@ -14,6 +15,8 @@ export interface VideoSpec {
   audio?: string;
   /** Named timestamps in seconds for syncing animations to narration. */
   markers?: Record<string, number>;
+  /** Camera track interpolated at `frame.time` and exposed as `frame.camera`. */
+  camera?: CameraKeyframe[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
   render: SceneLayer;
 }
@@ -29,6 +32,7 @@ export function renderFrame(
     time,
     theme: video.theme,
     markers: video.markers,
+    camera: video.camera ? cameraKeyframes(time, video.camera) : undefined,
   });
   frame.clear();
   const draw = typeof video.render === 'function' ? video.render : sequence(video.render);

@@ -11,7 +11,8 @@
     "./cli": "./src/host/cli.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify": "bun run typecheck"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1"
