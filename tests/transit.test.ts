@@ -9,9 +9,12 @@ import {
   drawTrain,
   Frame,
   type LonLat,
+  pointAlongRoute,
   sampleAtLength,
   samplePath,
+  screenToWorld,
   type Vec2,
+  worldToScreen,
 } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -31,18 +34,61 @@ const westToEast: LonLat[] = [
 function makeFrame(
   time = 0,
   markers: Record<string, number> = {},
+  cam = camera,
 ): {
   frame: Frame;
   calls: { name: string; args: unknown[] }[];
+  writes: { name: string; value: unknown }[];
 } {
-  const { ctx, calls } = createMockCtx();
-  return { frame: new Frame(ctx, { ...viewport, time, camera, markers }), calls };
+  const { ctx, calls, writes } = createMockCtx();
+  return { frame: new Frame(ctx, { ...viewport, time, camera: cam, markers }), calls, writes };
 }
 
 function finiteAngles(calls: { name: string; args: unknown[] }[]): boolean {
   return calls
     .filter((call) => call.name === 'rotate')
     .every((call) => Number.isFinite(call.args[0]));
+}
+
+function hasGlow(writes: { name: string; value: unknown }[]): boolean {
+  return writes.some((w) => w.name === 'shadowBlur' && (w.value as number) > 0);
+}
+
+function segmentMidpoint(path: { name: string; args: unknown[] }[]): Vec2 | undefined {
+  if (path.length !== 2 || path[0]!.name !== 'moveTo' || path[1]!.name !== 'lineTo') {
+    return undefined;
+  }
+  const a = path[0]!.args as Vec2;
+  const b = path[1]!.args as Vec2;
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+
+/** Midpoints of two-point stroked segments (the cross-ties), in screen pixels. */
+function tieMidpoints(calls: { name: string; args: unknown[] }[]): Vec2[] {
+  const midpoints: Vec2[] = [];
+  let path: { name: string; args: unknown[] }[] = [];
+  for (const call of calls) {
+    if (call.name === 'beginPath') {
+      path = [];
+      continue;
+    }
+    if (call.name === 'moveTo' || call.name === 'lineTo') {
+      path.push(call);
+      continue;
+    }
+    if (call.name === 'stroke') {
+      const midpoint = segmentMidpoint(path);
+      if (midpoint) {
+        midpoints.push(midpoint);
+      }
+      path = [];
+    }
+  }
+  return midpoints;
+}
+
+function distance(a: Vec2, b: Vec2): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
 describe('polyline sampling', () => {
@@ -73,24 +119,65 @@ describe('polyline sampling', () => {
   });
 });
 
-describe('track and station', () => {
-  test('drawTrack renders rails, ties and glow with reveal progress', () => {
+describe('track', () => {
+  test('drawTrack draws one thick rail line by default with reveal progress', () => {
     const early = makeFrame();
     expect(drawTrack(early.frame, { points: westToEast, progress: 0 })).toHaveLength(0);
     expect(early.calls.filter((c) => c.name === 'stroke')).toHaveLength(0);
 
     const full = makeFrame();
-    const points = drawTrack(full.frame, { points: westToEast, width: 14, tieSpacing: 30 });
+    const points = drawTrack(full.frame, { points: westToEast, width: 14 });
     expect(points).toHaveLength(3);
-    expect(full.calls.filter((c) => c.name === 'stroke').length).toBeGreaterThan(5);
+    expect(full.calls.filter((c) => c.name === 'stroke')).toHaveLength(1);
+    expect(hasGlow(full.writes)).toBe(false);
 
-    const bare = makeFrame();
-    drawTrack(bare.frame, { points: westToEast, ties: false, glow: false });
-    expect(bare.calls.filter((c) => c.name === 'stroke')).toHaveLength(2); // two rails
+    const glowing = makeFrame();
+    drawTrack(glowing.frame, { points: westToEast, glow: true });
+    expect(glowing.calls.filter((c) => c.name === 'stroke')).toHaveLength(2);
+    expect(hasGlow(glowing.writes)).toBe(true);
   });
+});
 
+describe('world-anchored ties', () => {
+  test('ties are opt-in and stay fixed on the ground across zoom levels', () => {
+    const near = cameraForBounds(
+      { west: 127.09, south: 37.665, east: 127.11, north: 37.675 },
+      viewport,
+      0.08,
+    );
+    const far = cameraForBounds(
+      { west: 127.07, south: 37.66, east: 127.125, north: 37.677 },
+      viewport,
+      0.08,
+    );
+    const nearFrame = makeFrame(0, {}, near);
+    drawTrack(nearFrame.frame, { points: westToEast, ties: true, tieSpacing: 20 });
+    const farFrame = makeFrame(0, {}, far);
+    drawTrack(farFrame.frame, { points: westToEast, ties: true, tieSpacing: 20 });
+    const nearTies = tieMidpoints(nearFrame.calls);
+    const farTies = tieMidpoints(farFrame.calls);
+    expect(nearTies.length).toBeGreaterThan(2);
+    expect(farTies.length).toBe(nearTies.length);
+
+    const worlds = nearTies.map((point) => screenToWorld(point, near, viewport));
+    for (let i = 0; i < worlds.length; i++) {
+      const expected = worldToScreen(worlds[i]!, far, viewport);
+      expect(farTies[i]![0]).toBeCloseTo(expected[0], 3);
+      expect(farTies[i]![1]).toBeCloseTo(expected[1], 3);
+    }
+    expect(distance(worlds[1]!, worlds[0]!)).toBeCloseTo(
+      distance(worlds[worlds.length - 1]!, worlds[worlds.length - 2]!),
+      5,
+    );
+    expect(distance(nearTies[1]!, nearTies[0]!)).toBeGreaterThan(
+      distance(farTies[1]!, farTies[0]!) * 1.5,
+    );
+  });
+});
+
+describe('station', () => {
   test('drawStation draws badge, code and label at the projected location', () => {
-    const { frame, calls } = makeFrame();
+    const { frame, calls, writes } = makeFrame();
     const at = drawStation(frame, {
       location: westToEast[2]!,
       label: 'ByeollaeByeolgaram',
@@ -98,13 +185,19 @@ describe('track and station', () => {
       pulse: 0.5,
     });
     expect(at).toEqual(frame.screen(westToEast[2]!));
-    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(4); // pulse, halo, core, center
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(3); // pulse, core, center
     expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(2); // code + label
     expect(calls.some((c) => c.name === 'quadraticCurveTo')).toBe(true);
+    expect(hasGlow(writes)).toBe(false);
+
+    const decorated = makeFrame();
+    drawStation(decorated.frame, { location: westToEast[2]!, halo: true, glow: true });
+    expect(decorated.calls.filter((c) => c.name === 'arc')).toHaveLength(3); // halo, core, center
+    expect(hasGlow(decorated.writes)).toBe(true);
   });
 });
 
-describe('train and arrival', () => {
+describe('train', () => {
   test('drawTrain positions and orients along the track without non-finite angles', () => {
     const start = makeFrame();
     expect(drawTrain(start.frame, { points: [], progress: 0.5 })).toBeUndefined();
@@ -112,14 +205,21 @@ describe('train and arrival', () => {
     expect(atStart).toEqual(start.frame.screen(westToEast[0]!));
     expect(start.calls.some((c) => c.name === 'rotate')).toBe(true);
     expect(finiteAngles(start.calls)).toBe(true);
+    expect(hasGlow(start.writes)).toBe(false);
 
     const end = makeFrame();
     const atEnd = drawTrain(end.frame, { points: westToEast, progress: 1 });
     expect(atEnd).toEqual(end.frame.screen(westToEast[2]!));
     expect(atEnd![0]).toBeGreaterThan(atStart![0]); // eastward
     expect(finiteAngles(end.calls)).toBe(true);
-  });
 
+    const glowing = makeFrame();
+    drawTrain(glowing.frame, { points: westToEast, progress: 0.5, glow: 20 });
+    expect(hasGlow(glowing.writes)).toBe(true);
+  });
+});
+
+describe('arrival', () => {
   test('drawArrival animates the train, pulses on arrival, and rejects empty tracks', () => {
     const options: ArrivalOptions = {
       points: westToEast,
@@ -140,6 +240,45 @@ describe('train and arrival', () => {
     const arcs = arrived.calls.slice(before).filter((c) => c.name === 'arc');
     expect(arcs.length).toBeGreaterThan(3); // includes arrival pulse ring
     expect(earlyPos![0]).toBeLessThan(arrivalPos[0]);
+  });
+
+  test('stopBefore halts the train short of the station marker', () => {
+    const { frame, calls } = makeFrame(5);
+    const station = frame.screen(westToEast[2]!);
+    expect(
+      drawArrival(frame, { points: westToEast, start: 0, duration: 4, stopBefore: 120 }),
+    ).toEqual(station);
+    const rotated = calls.find((c) => c.name === 'translate');
+    expect(rotated!.args[0] as number).toBeLessThan(station[0] - 80);
+  });
+});
+
+describe('arrival from', () => {
+  test('from starts the train partway along the path and combines with stopBefore', () => {
+    const start = makeFrame(0);
+    drawArrival(start.frame, { points: westToEast, start: 0, duration: 4, from: 0.5 });
+    const expectedStart = start.frame.screen(pointAlongRoute(westToEast, 0.5));
+    const startAt = start.calls.find((c) => c.name === 'translate')!.args;
+    expect(startAt[0] as number).toBeCloseTo(expectedStart[0], 3);
+    expect(startAt[1] as number).toBeCloseTo(expectedStart[1], 3);
+
+    const end = makeFrame(4);
+    drawArrival(end.frame, { points: westToEast, start: 0, duration: 4, from: 0.5 });
+    const station = end.frame.screen(westToEast[2]!);
+    const endAt = end.calls.find((c) => c.name === 'translate')!.args;
+    expect(endAt[0] as number).toBeCloseTo(station[0], 3);
+
+    const stopped = makeFrame(4);
+    drawArrival(stopped.frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      from: 0.5,
+      stopBefore: 120,
+    });
+    const stoppedX = stopped.calls.find((c) => c.name === 'translate')!.args[0] as number;
+    expect(stoppedX).toBeLessThan(station[0] - 80);
+    expect(stoppedX).toBeGreaterThan(expectedStart[0]);
   });
 });
 

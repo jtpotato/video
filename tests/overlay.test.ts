@@ -21,9 +21,13 @@ const route: LonLat[] = [
   [20, 0],
 ];
 
-function makeFrame(time = 0): { frame: Frame; calls: { name: string; args: unknown[] }[] } {
-  const { ctx, calls } = createMockCtx();
-  return { frame: new Frame(ctx, { ...viewport, time, camera }), calls };
+function makeFrame(time = 0): {
+  frame: Frame;
+  calls: { name: string; args: unknown[] }[];
+  writes: { name: string; value: unknown }[];
+} {
+  const { ctx, calls, writes } = createMockCtx();
+  return { frame: new Frame(ctx, { ...viewport, time, camera }), calls, writes };
 }
 
 describe('pointAlongRoute', () => {
@@ -55,6 +59,12 @@ describe('screen-space overlays', () => {
     calls.length = 0;
     drawMarker(frame, { location: [0, 0], pulse: 0.5 });
     expect(calls.filter((c) => c.name === 'arc').length).toBe(3); // pulse ring, glow + core
+  });
+
+  test('drawMarker glow is opt-out', () => {
+    const { frame, writes } = makeFrame();
+    drawMarker(frame, { location: [0, 0], glow: false });
+    expect(writes.some((w) => w.name === 'shadowBlur' && (w.value as number) > 0)).toBe(false);
   });
 
   test('drawRoute draws nothing at progress 0 and glow, line and head at progress 1', () => {

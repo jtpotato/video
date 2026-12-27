@@ -27,6 +27,8 @@ export interface MarkerOptions {
   alpha?: number;
   /** 0..1 expanding ring progress, e.g. `pulse(time, 2)`. */
   pulse?: number;
+  /** Soft shadow glow around the marker (default true). */
+  glow?: boolean;
   /** Screen-pixel offset for the label (default [0, -34]). */
   labelOffset?: Vec2;
   labelStyle?: TextStyle;
@@ -54,8 +56,7 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
       fill: color,
       stroke: frame.theme.foreground,
       lineWidth: 3,
-      shadowColor: color,
-      shadowBlur: 18,
+      ...(options.glow !== false ? { shadowColor: color, shadowBlur: 18 } : {}),
     });
     if (options.label) {
       const [ox, oy] = options.labelOffset ?? [0, -34];

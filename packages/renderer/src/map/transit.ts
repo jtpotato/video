@@ -6,39 +6,68 @@ import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { cumulativeLengths, sampleAtLength, samplePath, trimPolyline } from './path.ts';
-import { type LonLat, lonLatToWorld } from './projection.ts';
+import { type LonLat, lonLatToWorld, WORLD_SIZE } from './projection.ts';
+
+const EARTH_CIRCUMFERENCE = 40075016.686;
+
+/** Project a lon/lat path to world coordinates. */
+function worldPath(points: LonLat[]): Vec2[] {
+  return points.map((location) => lonLatToWorld(location));
+}
+
+/** Project world-space points to screen pixels. */
+function projectWorld(points: Vec2[], frame: Frame, camera: Camera): Vec2[] {
+  return points.map((point) => frame.toScreen(point, camera));
+}
 
 /** Project a lon/lat path to screen pixels. */
 function projectPath(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
-  return points.map((location) => frame.toScreen(lonLatToWorld(location), camera));
+  return projectWorld(worldPath(points), frame, camera);
 }
 
 function locationToScreen(location: LonLat, frame: Frame, camera: Camera): Vec2 {
   return frame.toScreen(lonLatToWorld(location), camera);
 }
 
-/** Offset a polyline sideways by `offset` screen pixels along its vertex normals. */
-function offsetPolyline(points: Vec2[], offset: number): Vec2[] {
-  return points.map((point, i) => {
-    const before = points[Math.max(0, i - 1)]!;
-    const after = points[Math.min(points.length - 1, i + 1)]!;
-    const angle = Math.atan2(after[1] - before[1], after[0] - before[0]);
-    return [point[0] - Math.sin(angle) * offset, point[1] + Math.cos(angle) * offset];
-  });
+/** World units per metre on the ground at `latitude` (Web Mercator scale). */
+function worldUnitsPerMetre(latitude: number): number {
+  return WORLD_SIZE / (EARTH_CIRCUMFERENCE * Math.cos((latitude * Math.PI) / 180));
 }
 
-function drawTies(frame: Frame, points: Vec2[], color: string, options: TrackOptions): void {
-  const { lengths, total } = cumulativeLengths(points);
-  const step = Math.max(4, options.tieSpacing ?? 22);
+function meanLatitude(points: LonLat[]): number {
+  if (points.length === 0) {
+    return 0;
+  }
+  return points.reduce((sum, [, lat]) => sum + lat, 0) / points.length;
+}
+
+interface TieStyle {
+  camera: Camera;
+  color: string;
+  options: TrackOptions;
+}
+
+/** Draw cross-ties anchored in world space so they stay fixed on the ground as the camera zooms. */
+function drawTies(frame: Frame, world: Vec2[], style: TieStyle): void {
+  const { camera, color, options } = style;
+  const metres = Math.max(1, options.tieSpacing ?? 20);
+  const step = metres * worldUnitsPerMetre(meanLatitude(options.points));
+  const { lengths, total } = cumulativeLengths(world);
   const half = (options.width ?? 12) * 0.5 + 5;
   for (let distance = step * 0.5; distance < total; distance += step) {
-    const sample = sampleAtLength(points, lengths, distance);
+    const sample = sampleAtLength(world, lengths, distance);
     if (!sample) {
       continue;
     }
-    const nx = -Math.sin(sample.angle) * half;
-    const ny = Math.cos(sample.angle) * half;
-    frame.line([sample.at[0] - nx, sample.at[1] - ny], [sample.at[0] + nx, sample.at[1] + ny], {
+    const at = frame.toScreen(sample.at, camera);
+    const ahead = frame.toScreen(
+      [sample.at[0] + sample.tangent[0], sample.at[1] + sample.tangent[1]],
+      camera,
+    );
+    const angle = Math.atan2(ahead[1] - at[1], ahead[0] - at[0]);
+    const nx = -Math.sin(angle) * half;
+    const ny = Math.cos(angle) * half;
+    frame.line([at[0] - nx, at[1] - ny], [at[0] + nx, at[1] + ny], {
       stroke: color,
       lineWidth: 3,
       alpha: 0.55,
@@ -51,48 +80,48 @@ export interface TrackOptions {
   points: LonLat[];
   camera?: Camera;
   color?: string;
-  /** Distance between the two rails in screen pixels (default 12). */
+  /** Rail line width in screen pixels (default 12). */
   width?: number;
-  /** Draw cross-ties between the rails (default true). */
+  /** Draw cross-ties anchored in world space (default false). */
   ties?: boolean;
-  /** Screen-pixel spacing between ties (default 22). */
+  /** Spacing between ties in metres along the ground (default 20). */
   tieSpacing?: number;
   /** Fraction of the track to reveal, 0..1 (default 1). */
   progress?: number;
   alpha?: number;
-  /** Soft glow behind the rails (default true). */
+  /** Soft glow behind the rail line (default false). */
   glow?: boolean;
 }
 
-/** Draw a screen-space-width rail track along a lon/lat path; returns visible points. */
+/** Draw a screen-space-width rail line along a lon/lat path; returns visible screen points. */
 export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   const camera = options.camera ?? frame.camera;
-  const visible = trimPolyline(projectPath(options.points, frame, camera), options.progress ?? 1);
-  if (visible.length < 2) {
-    return visible;
+  const world = trimPolyline(worldPath(options.points), options.progress ?? 1);
+  if (world.length < 2) {
+    return [];
   }
+  const visible = projectWorld(world, frame, camera);
   const color = options.color ?? frame.theme.border;
-  const gauge = options.width ?? 12;
+  const width = options.width ?? 12;
   frame.withAlpha(options.alpha ?? 1, () => {
-    if (options.glow !== false) {
+    if (options.glow) {
       frame.polyline(visible, {
         stroke: color,
-        lineWidth: gauge + 10,
+        lineWidth: width + 10,
         alpha: 0.14,
         shadowColor: color,
         shadowBlur: 14,
       });
     }
-    if (options.ties !== false) {
-      drawTies(frame, visible, color, options);
+    if (options.ties) {
+      drawTies(frame, world, { camera, color, options });
     }
-    for (const side of [-1, 1]) {
-      frame.polyline(offsetPolyline(visible, side * gauge * 0.5), {
-        stroke: color,
-        lineWidth: 2.5,
-        alpha: 0.95,
-      });
-    }
+    frame.polyline(visible, {
+      stroke: color,
+      lineWidth: width,
+      lineCap: 'round',
+      lineJoin: 'round',
+    });
   });
   return visible;
 }
@@ -130,6 +159,10 @@ export interface StationOptions {
   alpha?: number;
   /** 0..1 expanding ring progress, e.g. `f.pulse(1.8)`. */
   pulse?: number;
+  /** Soft shadow glow around the core (default false). */
+  glow?: boolean;
+  /** Translucent halo behind the core (default false). */
+  halo?: boolean;
   labelOffset?: Vec2;
   labelStyle?: TextStyle;
 }
@@ -149,13 +182,14 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
         alpha: (1 - p) * 0.75,
       });
     }
-    frame.circle(at, radius * 1.9, { fill: color, alpha: 0.2 });
+    if (options.halo) {
+      frame.circle(at, radius * 1.9, { fill: color, alpha: 0.2 });
+    }
     frame.circle(at, radius, {
       fill: frame.theme.background,
       stroke: color,
       lineWidth: 4,
-      shadowColor: color,
-      shadowBlur: 16,
+      ...(options.glow ? { shadowColor: color, shadowBlur: 16 } : {}),
     });
     frame.circle(at, radius * 0.34, { fill: frame.theme.foreground });
     if (options.code) {
@@ -184,8 +218,7 @@ function drawTrainBody(frame: Frame, body: TrainBody): void {
     fill: color,
     stroke: frame.theme.foreground,
     lineWidth: 2.5,
-    shadowColor: color,
-    shadowBlur: glow,
+    ...(glow > 0 ? { shadowColor: color, shadowBlur: glow } : {}),
   });
   frame.roundedRect([-halfL + 8, -halfW + 5, length - 16, width - 10], width * 0.16, {
     fill: frame.theme.background,
@@ -221,7 +254,7 @@ export interface TrainOptions {
   /** Number of cars (default 2). */
   cars?: number;
   alpha?: number;
-  /** Body glow radius in screen pixels (default 18). */
+  /** Body glow radius in screen pixels (default 0, no glow). */
   glow?: number;
 }
 
@@ -231,7 +264,7 @@ function resolveTrainBody(frame: Frame, options: TrainOptions): TrainBody {
     width: options.width ?? 32,
     cars: Math.max(1, options.cars ?? 2),
     color: options.color ?? frame.theme.accent,
-    glow: options.glow ?? 18,
+    glow: options.glow ?? 0,
   };
 }
 
@@ -267,6 +300,10 @@ export interface ArrivalOptions {
   code?: string;
   /** Pulse period in seconds after arrival; 0 disables (default 1.8). */
   arrivalPulse?: number;
+  /** Screen pixels to stop short of the station marker (default 0). */
+  stopBefore?: number;
+  /** Fraction of the path (0..1) where the train begins (default 0). */
+  from?: number;
   alpha?: number;
   track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
@@ -281,7 +318,21 @@ function arrivalPulse(frame: Frame, period: number, progress: number): number | 
   return progress >= 1 && period > 0 ? frame.pulse(period) : undefined;
 }
 
-/** One-call transit arrival: track + station + train pulling in from the start of the path. */
+function travelProgress(frame: Frame, options: ArrivalOptions, progress: number): number {
+  const from = Math.max(0, Math.min(1, options.from ?? 0));
+  const stopBefore = options.stopBefore ?? 0;
+  let end = 1;
+  if (stopBefore > 0) {
+    const camera = options.camera ?? frame.camera;
+    const total = cumulativeLengths(projectPath(options.points, frame, camera)).total;
+    if (total > 0) {
+      end = Math.max(0, (total - stopBefore) / total);
+    }
+  }
+  return from + progress * (Math.max(from, end) - from);
+}
+
+/** One-call transit arrival: track + station + train pulling in from `from` along the path. */
 export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const station = options.points[options.points.length - 1];
   if (!station) {
@@ -311,7 +362,7 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
     ...train,
     points: options.points,
     camera: options.camera,
-    progress,
+    progress: travelProgress(frame, options, progress),
     alpha: alphaScale(train.alpha, alpha),
   });
   return at;

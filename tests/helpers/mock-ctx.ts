@@ -3,11 +3,13 @@ export interface MockCtx {
   ctx: CanvasRenderingContext2D;
   calls: { name: string; args: unknown[] }[];
   props: Record<string, unknown>;
+  writes: { name: string; value: unknown }[];
 }
 
 export function createMockCtx(): MockCtx {
   const calls: { name: string; args: unknown[] }[] = [];
   const props: Record<string, unknown> = {};
+  const writes: { name: string; value: unknown }[] = [];
   const ctx = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, name: string) {
       if (name === 'measureText') {
@@ -25,8 +27,9 @@ export function createMockCtx(): MockCtx {
     },
     set(_target, name: string, value: unknown) {
       props[name] = value;
+      writes.push({ name, value });
       return true;
     },
   });
-  return { ctx, calls, props };
+  return { ctx, calls, props, writes };
 }

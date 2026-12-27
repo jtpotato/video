@@ -190,8 +190,9 @@ non-determinism.
   `scene`, `sequence`, and `reveal`.
 - **Camera** — `[time, value, ease?]` keyframes with partial cameras or
   `[west, south, east, north, padding?]` bboxes, interpolated geometrically.
-- **Map** — `f.geo`, `f.grid`, `f.route`, `f.marker`, `f.callout`, `f.screen`
-  plus Web Mercator projection and screen-pixel stroke widths.
+- **Map** — `f.geo`, `f.grid`, `f.route`, `f.marker`, `f.callout`, `f.screen`,
+  `f.track`, `f.station`, `f.train`, `f.arrival` plus Web Mercator projection and
+  screen-pixel stroke widths.
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 
