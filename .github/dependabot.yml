@@ -3,13 +3,13 @@
 # workspaces, CI, and dependency updates (see agents.md).
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     exclude-paths:
-      - "videos/genshin-visions/**"
-  - package-ecosystem: "npm"
-    directory: "/videos/map-starter"
+      - 'videos/genshin-visions/**'
+  - package-ecosystem: 'npm'
+    directory: '/videos/map-starter'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
