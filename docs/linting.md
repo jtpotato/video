@@ -67,12 +67,24 @@ and prefer refactoring over `eslint-disable` comments.
 ## Commands
 
 ```bash
-bun run lint            # bun lint && bun fmt --check (runs in bun run ci)
+bun run lint            # bun lint && bun fmt --check && bun run lint:agents (runs in bun run ci)
 bun run lint:fix        # bun lint --fix && bun fmt
+bun run lint:agents     # AGENTS.md line + token budget checks
 bun lint --type-aware   # additionally run type-checked lint rules (uses bun check)
 bun lint --changed      # lint only files changed vs. the default branch
 bun lint --staged       # lint staged files (useful in a pre-commit hook)
 ```
+
+## AGENTS.md budgets
+
+`bun lint` does not check Markdown, so two small scripts in `scripts/` keep `AGENTS.md`
+reviewable for agents:
+
+- `scripts/check-agents-lines.ts` fails when `AGENTS.md` reaches 300 lines (must stay under 300).
+- `scripts/check-agents-tokens.ts` uses `js-tiktoken` (`cl100k_base`, offline) and fails
+  when `AGENTS.md` exceeds 5000 tokens.
+
+Both run via `bun run lint:agents`, which is part of `bun run lint` and therefore `bun run ci`.
 
 `bunfmt` options in `bunfig.toml` match the previous format: 100-column width,
 single quotes, semicolons, trailing commas everywhere, and `sortImports = true`.

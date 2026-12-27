@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node", "bun"]
   },
-  "include": ["packages/*/src", "videos/*/src", "tests"],
+  "include": ["packages/*/src", "videos/*/src", "tests", "scripts"],
   "exclude": ["videos/genshin-visions", "**/node_modules", "**/.bun-cache", "**/dist", "**/output"]
 }
