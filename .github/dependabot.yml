@@ -1,0 +1,15 @@
+# Dependabot tracks the active Bun workspace only.
+# videos/genshin-visions is a frozen legacy Motion Canvas project excluded from
+# workspaces, CI, and dependency updates (see agents.md).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    exclude-paths:
+      - "videos/genshin-visions/**"
+  - package-ecosystem: "npm"
+    directory: "/videos/map-starter"
+    schedule:
+      interval: "weekly"
