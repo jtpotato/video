@@ -3,6 +3,7 @@
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { cumulativeLengths, fractionBetween, segmentPoint, trimPolyline } from './path.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
 /** Screen-space position of a lon/lat location under `camera`. */
@@ -87,47 +88,6 @@ export interface RouteOptions {
 
 function projectRoute(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
   return points.map((p) => locationToScreen(p, frame, camera));
-}
-
-function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number } {
-  const lengths = [0];
-  for (let i = 1; i < points.length; i++) {
-    const dx = points[i]![0] - points[i - 1]![0];
-    const dy = points[i]![1] - points[i - 1]![1];
-    lengths.push(lengths[i - 1]! + Math.hypot(dx, dy));
-  }
-  return { lengths, total: lengths[lengths.length - 1] ?? 0 };
-}
-
-function fractionBetween(lengths: number[], index: number, target: number): number {
-  const segment = lengths[index]! - lengths[index - 1]!;
-  return segment > 0 ? (target - lengths[index - 1]!) / segment : 0;
-}
-
-function segmentPoint(a: Vec2, b: Vec2, k: number): Vec2 {
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-}
-
-/** Trim a projected polyline to a fraction of its total length. */
-function trimPolyline(points: Vec2[], progress: number): Vec2[] {
-  if (points.length < 2 || progress <= 0) {
-    return [];
-  }
-  const { lengths, total } = cumulativeLengths(points);
-  if (total <= 0) {
-    return [];
-  }
-  const target = Math.min(1, progress) * total;
-  const result: Vec2[] = [points[0]!];
-  for (let i = 1; i < points.length; i++) {
-    if (lengths[i]! > target) {
-      const k = fractionBetween(lengths, i, target);
-      result.push(segmentPoint(points[i - 1]!, points[i]!, k));
-      return result;
-    }
-    result.push(points[i]!);
-  }
-  return result;
 }
 
 /** Interpolate a lon/lat position along a route by distance fraction (0..1). */

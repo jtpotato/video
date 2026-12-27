@@ -38,7 +38,9 @@ video/
 │       │   ├── map/
 │       │   │   ├── geojson.ts          # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── overlay.ts          # Routes, markers, and callouts in lon/lat or screen space
-│       │   │   └── projection.ts       # Web Mercator projection, bounds, and camera fitting
+│       │   │   ├── path.ts             # Arc-length sampling and trimming helpers for projected polylines
+│       │   │   ├── projection.ts       # Web Mercator projection, bounds, and camera fitting
+│       │   │   └── transit.ts          # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   └── index.ts                # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md                   # Package README for @video/renderer

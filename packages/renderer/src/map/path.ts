@@ -1,0 +1,94 @@
+/** @layout Arc-length sampling and trimming helpers for projected polylines */
+
+import type { Vec2 } from '../core/camera.ts';
+
+/** Position and heading of a point along a polyline. */
+export interface PathSample {
+  at: Vec2;
+  /** Radians; 0 points along +x (east on screen). */
+  angle: number;
+  tangent: Vec2;
+}
+
+/** Cumulative arc length at each vertex, plus total length. */
+export function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number } {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i]![0] - points[i - 1]![0];
+    const dy = points[i]![1] - points[i - 1]![1];
+    lengths.push(lengths[i - 1]! + Math.hypot(dx, dy));
+  }
+  return { lengths, total: lengths[lengths.length - 1] ?? 0 };
+}
+
+export function fractionBetween(lengths: number[], index: number, target: number): number {
+  const segment = lengths[index]! - lengths[index - 1]!;
+  return segment > 0 ? (target - lengths[index - 1]!) / segment : 0;
+}
+
+export function segmentPoint(a: Vec2, b: Vec2, k: number): Vec2 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+function tangentOf(a: Vec2, b: Vec2): Vec2 {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  return len > 0 ? [dx / len, dy / len] : [1, 0];
+}
+
+/** Trim a projected polyline to a fraction (0..1) of its total length. */
+export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
+  if (points.length < 2 || progress <= 0) {
+    return [];
+  }
+  const { lengths, total } = cumulativeLengths(points);
+  if (total <= 0) {
+    return [];
+  }
+  const target = Math.min(1, progress) * total;
+  const result: Vec2[] = [points[0]!];
+  for (let i = 1; i < points.length; i++) {
+    if (lengths[i]! > target) {
+      result.push(segmentPoint(points[i - 1]!, points[i]!, fractionBetween(lengths, i, target)));
+      return result;
+    }
+    result.push(points[i]!);
+  }
+  return result;
+}
+
+/** Sample position and heading at an absolute arc length along a polyline. */
+export function sampleAtLength(
+  points: Vec2[],
+  lengths: number[],
+  distance: number,
+): PathSample | undefined {
+  const first = points[0];
+  if (!first) {
+    return undefined;
+  }
+  const total = lengths[lengths.length - 1] ?? 0;
+  if (points.length === 1 || total <= 0) {
+    return { at: first, angle: 0, tangent: [1, 0] };
+  }
+  const target = Math.max(0, Math.min(total, distance));
+  const index = Math.max(
+    1,
+    lengths.findIndex((length) => length >= target),
+  );
+  const a = points[index - 1]!;
+  const b = points[index]!;
+  const tangent = tangentOf(a, b);
+  return {
+    at: segmentPoint(a, b, fractionBetween(lengths, index, target)),
+    angle: Math.atan2(tangent[1], tangent[0]),
+    tangent,
+  };
+}
+
+/** Sample position and heading at a fraction (0..1) of a polyline's length. */
+export function samplePath(points: Vec2[], progress: number): PathSample | undefined {
+  const { lengths, total } = cumulativeLengths(points);
+  return sampleAtLength(points, lengths, Math.max(0, Math.min(1, progress)) * total);
+}

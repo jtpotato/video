@@ -3,11 +3,13 @@
 import {
   cameraForBounds,
   type CameraKeyframe,
+  drawArrival,
   drawCallout,
   drawGeoJSON,
   drawGraticule,
   drawMarker,
   drawRoute,
+  drawTrain,
   easeInOutQuad,
   type Frame,
   type GeoJSON,
@@ -232,6 +234,48 @@ const drawSceneLayers = sequence(
   }),
 );
 
+const transitTrack: LonLat[] = [
+  [127.0794, 37.6696],
+  [127.091, 37.6691],
+  [127.104, 37.6684],
+  [127.1163, 37.6678],
+];
+
+const transitCamera: CameraKeyframe[] = [
+  {
+    at: 0,
+    value: cameraForBounds(
+      { west: 127.07, south: 37.658, east: 127.125, north: 37.678 },
+      viewport,
+      0.08,
+    ),
+  },
+  {
+    at: 6,
+    value: cameraForBounds(
+      { west: 127.095, south: 37.661, east: 127.124, north: 37.675 },
+      viewport,
+      0.12,
+    ),
+    ease: easeInOutQuad,
+  },
+];
+
+const drawTransit = (frame: Frame): void => {
+  drawArrival(frame, {
+    points: transitTrack,
+    start: 0.4,
+    duration: 4.4,
+    label: 'ByeollaeByeolgaram',
+    code: '408',
+  });
+  drawTrain(frame, {
+    points: transitTrack,
+    progress: 1 - tween(frame.time, 1, 4),
+    color: '#ffcf5c',
+  });
+};
+
 /** Built-in deterministic workloads covering the main renderer hot paths. */
 export function createDefaultCases(): BenchmarkCase[] {
   return [
@@ -240,6 +284,7 @@ export function createDefaultCases(): BenchmarkCase[] {
     makeCase('camera', drawWorldGrid, cameraTrack),
     makeCase('geojson', drawGeoJSONCase, cameraTrack),
     makeCase('overlays', drawOverlays, cameraTrack),
+    makeCase('transit', drawTransit, transitCamera),
     makeCase('scenes', drawSceneLayers),
   ];
 }

@@ -31,6 +31,16 @@ import {
   type RouteOptions,
 } from '../map/overlay.ts';
 import type { LonLat } from '../map/projection.ts';
+import {
+  type ArrivalOptions,
+  drawArrival,
+  drawStation,
+  drawTrack,
+  drawTrain,
+  type StationOptions,
+  type TrackOptions,
+  type TrainOptions,
+} from '../map/transit.ts';
 import { type Easing, fadeWindow, stagger, tween } from './animation.ts';
 import {
   applyCamera,
@@ -330,5 +340,34 @@ export class Frame {
   /** Draw a screen-space callout anchored at `at`. */
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
     drawCallout(this, { ...options, at, text });
+  }
+
+  /** Draw a rail track along lon/lat waypoints. */
+  track(points: LonLat[], options: Omit<TrackOptions, 'points'> = {}): Vec2[] {
+    return drawTrack(this, { ...options, points });
+  }
+
+  /** Draw a station badge at a lon/lat location. */
+  station(
+    location: LonLat,
+    label?: string | StationOptions,
+    options: Omit<StationOptions, 'location' | 'label'> = {},
+  ): Vec2 {
+    const full = typeof label === 'string' ? { ...options, label } : (label ?? options);
+    return drawStation(this, { ...full, location });
+  }
+
+  /** Draw a top-down train at `progress` (0..1) along a lon/lat path. */
+  train(
+    points: LonLat[],
+    progress: number,
+    options: Omit<TrainOptions, 'points' | 'progress'> = {},
+  ): Vec2 | undefined {
+    return drawTrain(this, { ...options, points, progress });
+  }
+
+  /** One-call arrival: rail track, station badge, and a train pulling in from `start`. */
+  arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2 {
+    return drawArrival(this, { ...options, points });
   }
 }
