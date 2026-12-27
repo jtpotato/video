@@ -30,15 +30,19 @@ the library in the same commit / branch and immediately use it.
 video/
 ├── agents.md                 # this file — stack docs, library API, workflow
 ├── package.json              # Bun workspaces + root scripts
-├── tsconfig.base.json        # shared strict TS config
+├── tsconfig.base.json        # shared strict TS compiler options
+├── tsconfig.json             # single root TS7 typecheck across active packages + tests
+├── biome.json                # lint + format + import sorting (one binary)
+├── .github/workflows/ci.yml  # parallel CI checks
+├── tests/                    # bun test suite (unit + Skia smoke checks)
 ├── packages/
 │   └── renderer/             # @video/renderer — custom rendering library
 │       └── src/
 │           ├── index.ts              # public API (core, draw, map)
-│           ├── core/                 # animation.ts, camera.ts, frame.ts, video.ts
+│           ├── core/                 # animation.ts, camera.ts, frame.ts, scene.ts, video.ts
 │           ├── draw/                 # shapes.ts, text.ts, theme.ts
 │           ├── map/                  # projection.ts, geojson.ts, overlay.ts
-│           └── host/                 # preview.ts, render.ts, cli.ts
+│           └── host/                 # preview.ts, render.ts, cli.ts, dev.ts, verify.ts
 └── videos/
     ├── map-starter/          # reference video: map view + route + markers
     │   ├── index.html        # browser preview page
@@ -48,16 +52,35 @@ video/
 ```
 
 Legacy note: `videos/genshin-visions` is an archived Motion Canvas video kept only as
-historical reference. It is excluded from active scripts (`@video/*` filters). Do not
-add new features there; add reusable capabilities to `@video/renderer` instead.
+historical reference. It is excluded from workspace installation (`!videos/genshin-visions`),
+linting, typechecking, and active scripts (`@video/*` filters). Do not add new features
+there; add reusable capabilities to `@video/renderer` instead.
+
+## Fast toolchain
+
+| Concern  | Tool                                   | Why                                                                    |
+| -------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| Runtime  | Bun (pinned in `.bun-version`)         | Runs TypeScript directly; built-in test runner, bundler and dev server |
+| Lint/fmt | Biome (`biome.json`)                   | Single Rust binary for lint, format and import sorting (~10-50ms)      |
+| Types    | TypeScript 7 native (`tsconfig.json`)  | One root typecheck across all active packages and tests (~150ms)       |
+| Tests    | `bun test` (`tests/`)                  | Zero config, zero extra dependencies (~300ms)                          |
+| Build    | `bun build ./index.html --outdir dist` | Static preview bundle per video (~30ms), no Vite                       |
+| Dev      | `packages/renderer/src/host/dev.ts`    | `Bun.serve` HTML bundle with live bundling + static assets             |
+| CI       | `.github/workflows/ci.yml`             | Bun version + dependency cache; all checks in parallel                 |
 
 ## Commands
 
 From the repository root:
 
 ```bash
-bun install                 # install all workspace dependencies
-bun run typecheck           # typecheck @video/renderer and all active videos
+bun install                 # install active workspace dependencies
+bun run ci                  # lint + typecheck + test + build + verify in parallel (~1.2s)
+bun run lint                # biome check (lint, format, import order)
+bun run lint:fix            # apply Biome safe fixes
+bun run typecheck           # TS7 native single-pass typecheck
+bun run test                # bun test
+bun run build               # bun build for all active videos
+bun run verify              # frame verification + contact sheets for all active videos
 bun run dev                 # run all active video preview servers (or --filter)
 bun --filter @video/map-starter dev
 bun --filter @video/map-starter still          # render a single PNG frame
@@ -111,8 +134,8 @@ const video: VideoSpec = {
   fps: 60,
   duration: 12,
   theme: { background: '#081122', accent: '#58d5ff' }, // partial Theme override
-  audio: 'assets/audio.m4a',                           // optional, relative to video dir
-  markers: { intro: 0, zoomIn: 2.4 },                  // or load from timeline.json
+  audio: 'assets/audio.m4a', // optional, relative to video dir
+  markers: { intro: 0, zoomIn: 2.4 }, // or load from timeline.json
   render(frame: Frame) {
     frame.clear();
     // all drawing is a pure function of frame.time
@@ -129,19 +152,19 @@ once instead of threaded through every draw call.
 
 `Frame` methods:
 
-| Method | Purpose |
-|---|---|
-| `at(name)` | Look up a named timeline marker (throws if missing) |
-| `clear(color?)` | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
-| `withAlpha(alpha, () => {})` | Temporary alpha multiplier |
-| `withCamera(camera, () => {})` | Draw children in world coordinates under a camera transform |
-| `toScreen(point, camera?)` | Project a world-space `[x, y]` to screen pixels |
-| `rect`, `roundedRect`, `circle`, `ellipse` | Filled/stroked shapes with `ShapeStyle` |
-| `line`, `polyline`, `polygon`, `arrow` | Paths; `polygon` takes an array of rings and fills with `evenodd` |
-| `text(text, x, y, style)` | Text with font, alignment, wrapping (`maxWidth`), stroke outline |
-| `measureText(text, style)` | Measure text width in pixels (for sizing boxes) |
-| `image(source, x, y, w?, h?)` | Draw an image |
-| `size`, `time`, `theme`, `camera`, `ctx` | Read-only context (except `camera`) |
+| Method                                     | Purpose                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| `at(name)`                                 | Look up a named timeline marker (throws if missing)                    |
+| `clear(color?)`                            | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
+| `withAlpha(alpha, () => {})`               | Temporary alpha multiplier                                             |
+| `withCamera(camera, () => {})`             | Draw children in world coordinates under a camera transform            |
+| `toScreen(point, camera?)`                 | Project a world-space `[x, y]` to screen pixels                        |
+| `rect`, `roundedRect`, `circle`, `ellipse` | Filled/stroked shapes with `ShapeStyle`                                |
+| `line`, `polyline`, `polygon`, `arrow`     | Paths; `polygon` takes an array of rings and fills with `evenodd`      |
+| `text(text, x, y, style)`                  | Text with font, alignment, wrapping (`maxWidth`), stroke outline       |
+| `measureText(text, style)`                 | Measure text width in pixels (for sizing boxes)                        |
+| `image(source, x, y, w?, h?)`              | Draw an image                                                          |
+| `size`, `time`, `theme`, `camera`, `ctx`   | Read-only context (except `camera`)                                    |
 
 `ShapeStyle`: `fill`, `stroke`, `lineWidth`, `alpha`, `lineDash`, `lineCap`, `lineJoin`,
 `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY`.
@@ -249,32 +272,32 @@ exists, and falls back to silent video with a warning if it does not.
 ## Creating a new video project
 
 1. `mkdir -p videos/<name>/src` and add `package.json`:
+
    ```json
    {
      "name": "@video/<name>",
      "private": true,
      "type": "module",
      "scripts": {
-       "dev": "vite --port 5175",
+       "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
+       "build": "bun build ./index.html --outdir dist --minify",
        "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
        "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 0",
-       "typecheck": "tsc --noEmit -p tsconfig.json"
+       "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
      },
-     "dependencies": { "@video/renderer": "workspace:*" },
-     "devDependencies": { "vite": "^5.4.14" }
+     "dependencies": { "@video/renderer": "workspace:*" }
    }
    ```
-   Pick a free port for `dev`.
-2. Add `tsconfig.json` extending `../../tsconfig.base.json`, and `vite.config.ts`
-   allowing `../..` in `server.fs.allow` (so the workspace library loads).
-3. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
+
+   Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package
+   `tsconfig.json` — the root `tsconfig.json` and `biome.json` cover every active
+   package automatically.
+2. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
    `mountPreview(canvas, video)` from `@video/renderer/preview`.
-4. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
+3. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
    `VideoSpec`. Put video-specific data/helpers in `src/` (e.g. `src/data/`,
    `src/scenes/`).
-5. Add `"verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"`
-   to the project's scripts.
-6. `bun install`, then `bun run typecheck` and `bun --filter @video/<name> verify`
+4. `bun install`, then `bun run ci` and `bun --filter @video/<name> verify`
    to verify before committing.
 
 ## Extending the library
@@ -300,18 +323,21 @@ bug fixed.
 
 Rules:
 
-- Before committing, run `bun install` (if dependencies changed),
-  `bun run typecheck`, and `bun run verify` (`--check --sheet`) for any visual change.
+- Before committing, run `bun install` (if dependencies changed) and
+  `bun run ci` (lint, typecheck, tests, build, frame verification).
 - Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
   `.DS_Store`, or temporary files.
 - Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,
   `docs: ...`, `chore: ...`), imperative mood, and explain non-obvious choices in
   the body when helpful.
 - **Always include co-authored-by attribution in the commit trailer:**
+
   ```text
   Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>
   ```
+
   Example:
+
   ```bash
   git add packages/renderer/src/map/overlay.ts agents.md
   git commit -m "feat(map): add screen-space route and marker overlays
