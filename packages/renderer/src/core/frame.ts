@@ -16,6 +16,7 @@ export interface FrameOptions {
   time: number;
   theme?: Partial<Theme>;
   camera?: Camera;
+  markers?: Record<string, number>;
 }
 
 /**
@@ -31,6 +32,7 @@ export class Frame {
   readonly height: number;
   readonly time: number;
   readonly theme: Theme;
+  readonly markers: Record<string, number>;
   camera: Camera;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
@@ -39,11 +41,21 @@ export class Frame {
     this.height = options.height;
     this.time = options.time;
     this.theme = options.theme ? createTheme(options.theme) : defaultTheme;
+    this.markers = options.markers ?? {};
     this.camera = options.camera ?? { ...identityCamera };
   }
 
   get size(): Size {
     return { width: this.width, height: this.height };
+  }
+
+  /** Look up a named timeline marker (throws a clear error if missing). */
+  at(name: string): number {
+    const value = this.markers[name];
+    if (value === undefined) {
+      throw new Error(`Timeline marker "${name}" is not defined`);
+    }
+    return value;
   }
 
   /** Reset the transform and paint the full canvas. */

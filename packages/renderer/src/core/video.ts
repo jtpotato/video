@@ -1,4 +1,5 @@
 import { Frame } from './frame.ts';
+import { sequence, type SceneLayer } from './scene.ts';
 import type { Theme } from '../draw/theme.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
@@ -13,7 +14,8 @@ export interface VideoSpec {
   audio?: string;
   /** Named timestamps in seconds for syncing animations to narration. */
   markers?: Record<string, number>;
-  render: (frame: Frame) => void;
+  /** Draw function, or a list of layers / `scene()` windows composed in order. */
+  render: SceneLayer;
 }
 
 export function renderFrame(
@@ -26,9 +28,18 @@ export function renderFrame(
     height: video.height,
     time,
     theme: video.theme,
+    markers: video.markers,
   });
   frame.clear();
-  video.render(frame);
+  const draw = typeof video.render === 'function' ? video.render : sequence(video.render);
+  try {
+    draw(frame);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to render "${video.name}" at t=${time.toFixed(3)}s: ${message}`, {
+      cause: error,
+    });
+  }
 }
 
 export function frameToTime(frameIndex: number, fps: number): number {

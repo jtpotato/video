@@ -103,10 +103,14 @@ const video: VideoSpec = {
 export default video;
 ```
 
+`VideoSpec.render` can also be a list of layers / `scene()` windows (see below),
+which are composed in draw order with automatic fade windows.
+
 `Frame` methods:
 
 | Method | Purpose |
 |---|---|
+| `at(name)` | Look up a named timeline marker (throws if missing) |
 | `clear(color?)` | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
 | `withAlpha(alpha, () => {})` | Temporary alpha multiplier |
 | `withCamera(camera, () => {})` | Draw children in world coordinates under a camera transform |
@@ -141,6 +145,30 @@ All functions take `time` (seconds) and return a value — never store animation
 - `stagger(time, index, start, step, duration, ease?)` → delayed progress for lists.
 - `pulse(time, period)` → repeating 0..1 progress (pulsing rings, flashing highlights).
 - `clamp01`, `lerp`.
+
+### Windowed scenes (`core/scene.ts`)
+
+Prefer declarative windows over repeating `fadeWindow` / `frame.withAlpha` boilerplate.
+`in` and `out` accept seconds **or marker names**, resolved via `frame.at()`:
+
+- `reveal(frame, { in, out?, fadeIn?, fadeOut?, ease? }, draw)` — draw with automatic
+  fade in/out; skipped entirely when opacity is 0.
+- `scene({ name?, in?, out?, fadeIn?, fadeOut?, ease? }, draw)` — declare a windowed
+  scene for use in `sequence()` or directly as `VideoSpec.render`.
+- `sequence(...layers)` — compose plain functions (always-on layers) and `scene()`
+  windows in draw order; nested arrays are flattened.
+
+```ts
+export const video: VideoSpec = {
+  ...,
+  markers: timeline,
+  render: [
+    drawBackground,                                   // always on
+    scene({ in: 0.2, out: 'zoomEurope' }, drawTitle), // named marker cues
+    scene({ in: 'drawRoute', out: 'outro' }, drawRouteLayer),
+  ],
+};
+```
 
 ### Camera (`core/camera.ts`)
 

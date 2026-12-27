@@ -46,8 +46,8 @@ const { entry, options, still, png } = parseArgs(process.argv.slice(2));
 const entryPath = resolve(entry);
 const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
 const video = module.default;
-if (!video || typeof video.render !== 'function') {
-  throw new Error(`${entryPath} must export a default VideoSpec with a render(frame) function`);
+if (!video || video.render === undefined) {
+  throw new Error(`${entryPath} must export a default VideoSpec with a render function or layer list`);
 }
 const projectDir = dirname(dirname(entryPath)); // videos/<name>/src/video.ts -> videos/<name>
 
