@@ -1,15 +1,77 @@
 {
   "name": "@video/renderer",
   "version": "0.1.0",
-  "private": true,
+  "description": "Deterministic Canvas2D video rendering library with camera, animation, and map overlays",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jtpotato/video.git",
+    "directory": "packages/renderer"
+  },
+  "homepage": "https://github.com/jtpotato/video#readme",
+  "bugs": "https://github.com/jtpotato/video/issues",
+  "keywords": [
+    "video",
+    "canvas",
+    "animation",
+    "geojson",
+    "map",
+    "renderer",
+    "bun"
+  ],
   "type": "module",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "video-renderer": "./dist/host/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./preview": "./src/host/preview.ts",
-    "./render": "./src/host/render.ts",
-    "./verify": "./src/host/verify.ts",
-    "./cli": "./src/host/cli.ts",
-    "./dev": "./src/host/dev.ts"
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./preview": {
+      "bun": "./src/host/preview.ts",
+      "types": "./dist/host/preview.d.ts",
+      "default": "./dist/host/preview.js"
+    },
+    "./render": {
+      "bun": "./src/host/render.ts",
+      "types": "./dist/host/render.d.ts",
+      "default": "./dist/host/render.js"
+    },
+    "./verify": {
+      "bun": "./src/host/verify.ts",
+      "types": "./dist/host/verify.d.ts",
+      "default": "./dist/host/verify.js"
+    },
+    "./cli": {
+      "bun": "./src/host/cli.ts",
+      "types": "./dist/host/cli.d.ts",
+      "default": "./dist/host/cli.js"
+    },
+    "./dev": {
+      "bun": "./src/host/dev.ts",
+      "types": "./dist/host/dev.d.ts",
+      "default": "./dist/host/dev.js"
+    },
+    "./benchmark": {
+      "bun": "./src/host/benchmark.ts",
+      "types": "./dist/host/benchmark.d.ts",
+      "default": "./dist/host/benchmark.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "bench": "bun src/host/bench-cli.ts",
+    "prepublishOnly": "bun run build"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1"

@@ -14,6 +14,9 @@
     "packages/renderer": {
       "name": "@video/renderer",
       "version": "0.1.0",
+      "bin": {
+        "video-renderer": "./dist/host/cli.js",
+      },
       "dependencies": {
         "@napi-rs/canvas": "^1.2.1",
       },
