@@ -4,5 +4,5 @@
     "types": ["node", "bun"]
   },
   "include": ["packages/*/src", "videos/*/src", "tests"],
-  "exclude": ["videos/genshin-visions", "**/dist", "**/output"]
+  "exclude": ["videos/genshin-visions", "**/node_modules", "**/.bun-cache", "**/dist", "**/output"]
 }
