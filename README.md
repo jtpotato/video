@@ -1,16 +1,16 @@
-# video
+# jtpotato/video
 
 [![CI](https://github.com/jtpotato/video/actions/workflows/ci.yml/badge.svg)](https://github.com/jtpotato/video/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Deterministic TypeScript video rendering for map-driven YouTube visualisations.
+jtpotato's video illustration stack.
 
 This repository is a small **Bun workspace monorepo**: a custom Canvas2D rendering
 engine (`@video/renderer`) plus each video as its own project. Frames are pure
 functions of time, so one draw path powers an interactive browser preview,
 single-frame PNGs, automated frame checks, and deterministic 60fps H.264 exports.
 
-> **How should I get this?** If you want to make or modify a video — especially
+> **How can I use this?** If you want to make or modify a video — especially
 > with an AI coding agent — **clone the repo or click "Use this template" and edit
 > the source**. The renderer is ~73 KB of readable TypeScript and is designed to
 > be changed alongside the video that needs it. Installing `@video/renderer` as a
@@ -25,93 +25,9 @@ single-frame PNGs, automated frame checks, and deterministic 60fps H.264 exports
 
 ## Installation
 
-### Prerequisites
-
-| Requirement                  | Version                                 | Needed for                                                             |
-| ---------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
-| [Bun](https://bun.sh)        | `1.5.0` or newer (`.bun-version`)       | TypeScript runtime, tests, bundling, dev server, package scripts       |
-| [ffmpeg](https://ffmpeg.org) | any recent build with `libx264` + `aac` | MP4 export only (not needed for preview, stills, or `--check --sheet`) |
-
-`@napi-rs/canvas` (Skia) ships prebuilt native binaries for macOS, Linux, and
-Windows, so no system canvas libraries need to be installed. Offline vector maps
-come from bundled `world-atlas` TopoJSON — no map tiles, API keys, or network
-access at render time.
-
-Install Bun:
-
-```bash
-# macOS / Linux
-curl -fsSL https://bun.sh/install | bash
-
-# Windows (PowerShell)
-powershell -c "irm bun.sh/install.ps1|iex"
-```
-
-Install ffmpeg:
-
-```bash
-brew install ffmpeg                  # macOS (Homebrew)
-sudo apt install ffmpeg              # Debian / Ubuntu
-winget install Gyan.FFmpeg           # Windows (winget)
-choco install ffmpeg                 # Windows (Chocolatey)
-```
-
-Verify both are on your `PATH`:
-
-```bash
-bun --version
-ffmpeg -version
-```
-
-### Option 1 — Clone the repo (recommended for making and modding videos)
-
-```bash
-git clone https://github.com/jtpotato/video.git
-cd video
-bun install
-bun run ci
-bun --filter @video/map-starter dev
-```
-
-`bun install` installs the active workspaces and builds
-`packages/renderer/dist` via a `postinstall` hook. You do **not** need to rebuild
-after editing `packages/renderer/src`: Bun runs the TypeScript sources directly,
-and the root TypeScript config uses the `"bun"` export condition so typechecking
-follows the sources too. `dist/` is only needed for npm/Node consumers and
-publishing; it is gitignored.
-
-Prefer a fresh repository of your own? Use GitHub's **Use this template** button
-on [jtpotato/video](https://github.com/jtpotato/video) and follow the same steps.
-
-### Option 2 — Install `@video/renderer` in an existing project
-
-Once published to npm:
-
-```bash
-bun add @video/renderer
-# or
-npm install @video/renderer
-```
-
-From a local checkout today (no registry needed):
-
-```bash
-bun add /path/to/video/packages/renderer
-# or
-npm install /path/to/video/packages/renderer
-```
-
-The package ships both TypeScript sources (used by Bun) and compiled ESM +
-`.d.ts` files in `dist/` (used by Node, npm, and browser bundlers). It supports
-Bun 1.5+ and Node 20+. The CLI is exposed as `video-renderer`:
-
-```bash
-bunx video-renderer src/video.ts --still 8
-npx video-renderer src/video.ts --check --sheet
-```
-
-If you expect to change how rendering works, use Option 1 instead — modifying a
-dependency is much less pleasant than modifying a file in your own checkout.
+See [docs/installation.md](docs/installation.md) for prerequisites (Bun and
+ffmpeg), cloning the repo or using it as a template, and installing
+`@video/renderer` in an existing project.
 
 ## Quick start
 
@@ -218,7 +134,9 @@ video/
 ├── README.md                 # this file
 ├── LICENSE                   # MIT
 ├── agents.md                 # full stack docs + library API + agent workflow
-├── docs/linting.md           # lint/format rules and benchmarks
+├── docs/
+│   ├── installation.md       # prerequisites and setup options
+│   └── linting.md            # lint/format rules and benchmarks
 ├── bunfig.toml               # bun lint + bun fmt configuration
 ├── tsconfig.base.json        # shared strict TS options (including "bun" condition)
 ├── tsconfig.json             # single root typecheck across active packages + tests

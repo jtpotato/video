@@ -28,7 +28,9 @@ video/
 ├── README.md, LICENSE, AGENTS.md     # overview, MIT, this guide
 ├── package.json, bunfig.toml         # workspaces, scripts, lint/fmt rules
 ├── tsconfig.base.json, tsconfig.json # strict TS options + root typecheck
-├── docs/linting.md                   # lint/format migration writeup and benchmarks
+├── docs/
+│   ├── installation.md               # prerequisites and setup options
+│   └── linting.md                    # lint/format migration writeup and benchmarks
 ├── .github/workflows/ci.yml          # parallel CI checks
 ├── tests/                            # bun test suite (unit + Skia smoke checks)
 ├── scripts/                          # repo-level checks (AGENTS.md line + token budgets)

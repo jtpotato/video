@@ -82,8 +82,10 @@ your own code.
 
 ## Documentation
 
-- [Repository README](https://github.com/jtpotato/video#readme) — installation,
-  commands, quick start, and modding guide
+- [Installation guide](https://github.com/jtpotato/video/blob/main/docs/installation.md)
+  — prerequisites, cloning the monorepo, and installing `@video/renderer`
+- [Repository README](https://github.com/jtpotato/video#readme) — commands,
+  quick start, and modding guide
 - [Agents Guide / full API](https://github.com/jtpotato/video/blob/main/agents.md)
 
 ## License
