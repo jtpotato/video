@@ -47,7 +47,7 @@ video/
 │           ├── core/                 # animation.ts, camera.ts, frame.ts, scene.ts, video.ts
 │           ├── draw/                 # shapes.ts, text.ts, theme.ts
 │           ├── map/                  # projection.ts, geojson.ts, overlay.ts
-│           └── host/                 # preview.ts, render.ts, cli.ts, dev.ts, verify.ts
+│           └── host/                 # preview.ts, render.ts, cli.ts, dev.ts, verify.ts, benchmark.ts
 └── videos/
     ├── map-starter/          # reference video: map view + route + markers
     │   ├── index.html        # browser preview page
@@ -94,6 +94,7 @@ bun run typecheck           # TS7 native single-pass typecheck
 bun run test                # bun test
 bun run build               # bun build for all active videos
 bun run verify              # frame verification + contact sheets for all active videos
+bun run bench               # renderer performance benchmark suite
 bun run dev                 # run all active video preview servers (or --filter)
 bun --filter @video/map-starter dev
 bun --filter @video/map-starter still          # render a single PNG frame
@@ -147,12 +148,37 @@ bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet
   and uniform/blank frames (warnings). Use `--verify-scale 0.5` for faster checks.
 - `--still <seconds>` remains useful for inspecting one exact moment at full resolution.
 
+### Benchmarking renderer performance
+
+`bun run bench` renders six deterministic synthetic workloads through the same
+headless Skia path as production export (`primitives`, `text`, `camera`, `geojson`,
+`overlays`, `scenes`), plus any real video passed with `--video`. It warms up each
+case, then reports median, p95, mean, and fps from timed `renderFrame` calls
+(framebuffer readback and ffmpeg encoding are excluded):
+
+```bash
+bun run bench                         # default workloads (~1s)
+bun run bench -- --save bench.json    # save a baseline report
+bun run bench -- --baseline bench.json --max-regression 10
+bun run bench -- --filter geojson,text --iterations 10 --samples 20
+bun run bench -- --video videos/map-starter/src/video.ts
+bun run bench -- --json               # machine-readable report + comparison
+```
+
+Comparing against a saved baseline prints per-case median deltas and percent
+change (positive = slower), lists added/removed cases, and exits non-zero when
+`--max-regression <pct>` is exceeded. Other options: `--warmup n`, `--iterations n`,
+`--samples n`, and `--scale n`. Compare runs on the same machine and scale; median
+frame time is more stable than mean, but OS scheduling and thermal state still add
+noise. Programmatic helpers live at `@video/renderer/benchmark`
+(`runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo`).
+
 ## Library API (`@video/renderer`)
 
 Import from `@video/renderer` (browser-safe core); host helpers live at
 `@video/renderer/preview`, `@video/renderer/render`, `@video/renderer/verify`,
-`@video/renderer/cli`, and `@video/renderer/dev`. The CLI is also exposed as the
-`video-renderer` binary for installed consumers.
+`@video/renderer/cli`, `@video/renderer/dev`, and `@video/renderer/benchmark`.
+The CLI is also exposed as the `video-renderer` binary for installed consumers.
 
 ### VideoSpec and Frame
 

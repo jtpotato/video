@@ -1,0 +1,243 @@
+import {
+  cameraForBounds,
+  type CameraKeyframe,
+  drawCallout,
+  drawGeoJSON,
+  drawGraticule,
+  drawMarker,
+  drawRoute,
+  easeInOutQuad,
+  type Frame,
+  type GeoJSON,
+  type GeoJSONFeature,
+  type LonLat,
+  type Position,
+  reveal,
+  scene,
+  sequence,
+  stagger,
+  tween,
+  type VideoSpec,
+} from '../index.ts';
+import type { BenchmarkCase } from './benchmark.ts';
+
+const viewport = { width: 1280, height: 720 };
+
+const cameraTrack: CameraKeyframe[] = [
+  {
+    at: 0,
+    value: cameraForBounds({ west: -170, south: -60, east: 170, north: 75 }, viewport, 0.04),
+  },
+  {
+    at: 3,
+    value: cameraForBounds({ west: -15, south: 35, east: 25, north: 60 }, viewport, 0.12),
+    ease: easeInOutQuad,
+  },
+  {
+    at: 6,
+    value: cameraForBounds({ west: -6, south: 38, east: 18, north: 55 }, viewport, 0.15),
+    ease: easeInOutQuad,
+  },
+];
+
+function makeCase(
+  name: string,
+  render: VideoSpec['render'],
+  camera?: CameraKeyframe[],
+): BenchmarkCase {
+  return {
+    name,
+    video: {
+      name: `bench-${name}`,
+      ...viewport,
+      fps: 60,
+      duration: 6,
+      camera,
+      render,
+    },
+  };
+}
+
+const drawPrimitives = (frame: Frame): void => {
+  const { width, height, time } = frame;
+  for (let i = 0; i < 120; i++) {
+    const x = ((i * 97 + time * 40) % (width + 80)) - 40;
+    const y = ((i * 53) % (height + 80)) - 40;
+    frame.rect(
+      { x, y, width: 44, height: 26 },
+      { fill: '#1e3154', stroke: '#43618f', lineWidth: 1.5 },
+    );
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 131) % width;
+    const y = (i * 71 + time * 30) % height;
+    frame.circle([x, y], 12 + (i % 5), {
+      fill: '#58d5ff',
+      alpha: 0.35,
+      stroke: '#e2e8f0',
+      lineWidth: 2,
+    });
+  }
+  for (let i = 0; i < 40; i++) {
+    const y = (i * 19) % height;
+    frame.roundedRect({ x: 20 + i * 6, y, width: 160, height: 32 }, 8, { fill: '#2c4d7a' });
+    frame.polyline(
+      [
+        [0, y],
+        [width, y + 20],
+      ],
+      { stroke: '#43618f', lineWidth: 1, lineDash: [8, 6] },
+    );
+    frame.arrow([20, y + 16], [160, y + 16], { stroke: '#58d5ff' });
+  }
+};
+
+const drawText = (frame: Frame): void => {
+  for (let i = 0; i < 60; i++) {
+    frame.text(
+      `Label ${i} · ${frame.time.toFixed(2)}s`,
+      40 + (i % 10) * 120,
+      50 + Math.floor(i / 10) * 110,
+      {
+        fontSize: 18 + (i % 4) * 6,
+        fontWeight: i % 3 === 0 ? 700 : 400,
+        color: '#e2e8f0',
+        strokeColor: '#081122',
+        strokeWidth: 4,
+        maxWidth: 100,
+      },
+    );
+  }
+  frame.text(
+    'Wrapped benchmark copy for measuring multiline text layout and stroke.',
+    40,
+    frame.height - 60,
+    {
+      fontSize: 28,
+      maxWidth: 600,
+      lineHeight: 26,
+    },
+  );
+};
+
+function drawWorldGrid(frame: Frame): void {
+  frame.withCamera(frame.camera, () => {
+    for (let lon = -180; lon <= 180; lon += 10) {
+      frame.line([lon * 10, -900], [lon * 10, 900], { stroke: '#43618f', lineWidth: 1 });
+    }
+    for (let lat = -75; lat <= 75; lat += 10) {
+      frame.line([-1800, -lat * 10], [1800, -lat * 10], { stroke: '#43618f', lineWidth: 1 });
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = -1400 + (i % 6) * 480;
+      const y = -600 + Math.floor(i / 6) * 280;
+      frame.polygon(
+        [
+          [
+            [x, y],
+            [x + 220, y],
+            [x + 220, y + 140],
+            [x, y + 140],
+          ],
+        ],
+        {
+          fill: '#1e3154',
+          alpha: 0.6,
+        },
+      );
+    }
+  });
+}
+
+function createSyntheticWorld(): GeoJSON {
+  const features: GeoJSONFeature[] = [];
+  for (let i = 0; i < 240; i++) {
+    const cx = -165 + (i % 24) * 14;
+    const cy = -55 + Math.floor(i / 24) * 20;
+    const ring: Position[] = Array.from({ length: 8 }, (_, corner) => {
+      const angle = (corner / 8) * Math.PI * 2;
+      return [cx + Math.cos(angle) * 5, cy + Math.sin(angle) * 5];
+    });
+    ring.push(ring[0]!);
+    features.push({
+      type: 'Feature',
+      id: String(i),
+      geometry: { type: 'Polygon', coordinates: [ring] },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+const syntheticWorld = createSyntheticWorld();
+
+const drawGeoJSONCase = (frame: Frame): void => {
+  drawGraticule(frame, { step: 15, alpha: 0.45, labels: true });
+  drawGeoJSON(frame, syntheticWorld, {
+    fill: frame.theme.land,
+    stroke: frame.theme.border,
+    lineWidth: 1.2,
+    featureStyle: (feature) =>
+      Number(feature.id) % 17 === 0 ? { fill: '#2c4d7a', alpha: 0.8 } : undefined,
+  });
+};
+
+const route: LonLat[] = [
+  [-0.1276, 51.5072],
+  [2.3522, 48.8566],
+  [12.4964, 41.9028],
+  [24.9384, 60.1699],
+];
+
+const drawOverlays = (frame: Frame): void => {
+  drawRoute(frame, {
+    points: route,
+    progress: 0.3 + 0.7 * tween(frame.time, 0, 5),
+    color: frame.theme.accent,
+    width: 7,
+    head: true,
+  });
+  for (let i = 0; i < 24; i++) {
+    drawMarker(frame, {
+      location: [-12 + (i % 8) * 5, 38 + Math.floor(i / 8) * 7] as LonLat,
+      label: `City ${i}`,
+      color: i % 2 === 0 ? '#58d5ff' : '#ffcf5c',
+      pulse: (frame.time * 0.55 + i * 0.04) % 1,
+    });
+  }
+  drawCallout(frame, { at: [frame.width * 0.5, frame.height * 0.5], text: 'Overlay benchmark' });
+};
+
+const drawSceneLayers = sequence(
+  (frame) => {
+    drawGraticule(frame, { step: 20, alpha: 0.4 });
+  },
+  scene({ in: 0, fadeIn: 0.5, out: 4, fadeOut: 0.6 }, drawPrimitives),
+  scene({ in: 1, fadeIn: 0.4, out: 5, fadeOut: 0.6 }, drawText),
+  scene({ in: 2, fadeIn: 0.5, out: 6, fadeOut: 0.5 }, (frame) => {
+    for (let i = 0; i < 20; i++) {
+      reveal(frame, { in: 2 + i * 0.1 }, () => {
+        frame.circle(
+          [100 + i * 55, frame.height - 80],
+          14 + stagger(frame.time, { index: i, start: 2, step: 0.05, duration: 0.4 }) * 8,
+          {
+            fill: '#ffcf5c',
+            stroke: '#081122',
+            lineWidth: 2,
+          },
+        );
+      });
+    }
+  }),
+);
+
+/** Built-in deterministic workloads covering the main renderer hot paths. */
+export function createDefaultCases(): BenchmarkCase[] {
+  return [
+    makeCase('primitives', drawPrimitives),
+    makeCase('text', drawText),
+    makeCase('camera', drawWorldGrid, cameraTrack),
+    makeCase('geojson', drawGeoJSONCase, cameraTrack),
+    makeCase('overlays', drawOverlays, cameraTrack),
+    makeCase('scenes', drawSceneLayers),
+  ];
+}
