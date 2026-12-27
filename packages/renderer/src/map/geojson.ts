@@ -2,7 +2,7 @@ import type { Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
-import { lonLatToWorld, type LonLat } from './projection.ts';
+import { type LonLat, lonLatToWorld } from './projection.ts';
 
 export type Position = [number, number] | [number, number, number];
 export type GeoJSONGeometry =
@@ -125,7 +125,13 @@ export interface GraticuleOptions {
 
 /** Draw a latitude/longitude grid with optional degree labels. */
 export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
-  const { step = 15, stroke = frame.theme.grid, lineWidth = 1, alpha = 0.7, labels = false } = options;
+  const {
+    step = 15,
+    stroke = frame.theme.grid,
+    lineWidth = 1,
+    alpha = 0.7,
+    labels = false,
+  } = options;
   const camera = options.camera ?? frame.camera;
 
   const screenCorners: Vec2[] = [
@@ -134,11 +140,11 @@ export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): voi
     [0, frame.height],
     [frame.width, frame.height],
   ];
-  const corners = screenCorners.map(p => screenToWorld(p, camera, frame.size));
-  const minX = Math.min(...corners.map(p => p[0]));
-  const maxX = Math.max(...corners.map(p => p[0]));
-  const minY = Math.min(...corners.map(p => p[1]));
-  const maxY = Math.max(...corners.map(p => p[1]));
+  const corners = screenCorners.map((p) => screenToWorld(p, camera, frame.size));
+  const minX = Math.min(...corners.map((p) => p[0]));
+  const maxX = Math.max(...corners.map((p) => p[0]));
+  const minY = Math.min(...corners.map((p) => p[1]));
+  const maxY = Math.max(...corners.map((p) => p[1]));
 
   const draw = () => {
     const worldStyle: ShapeStyle = {
@@ -171,7 +177,12 @@ export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): voi
     for (let lon = -180; lon <= 180; lon += step) {
       const [sx] = frame.toScreen(lonLatToWorld([lon, 0] as LonLat), camera);
       if (sx > 30 && sx < frame.width - 30) {
-        frame.text(`${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 ? 'E' : ''}`, sx, frame.height - 28, labelStyle);
+        frame.text(
+          `${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 ? 'E' : ''}`,
+          sx,
+          frame.height - 28,
+          labelStyle,
+        );
       }
     }
     for (let lat = -75; lat <= 75; lat += step) {

@@ -103,7 +103,7 @@ export function mountPreview(
   container.append(bar);
   if (Object.keys(markers).length > 0) container.append(markerBar);
 
-  window.addEventListener('keydown', event => {
+  window.addEventListener('keydown', (event) => {
     if (event.code === 'Space') {
       event.preventDefault();
       togglePlay();
@@ -116,9 +116,7 @@ export function mountPreview(
 
   const tick = (now: number) => {
     if (playing) {
-      const next = audio && !audio.paused
-        ? audio.currentTime
-        : time + (now - lastTick) / 1000;
+      const next = audio && !audio.paused ? audio.currentTime : time + (now - lastTick) / 1000;
       if (next >= video.duration) {
         seek(video.duration);
         togglePlay();

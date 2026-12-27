@@ -14,10 +14,7 @@ export interface ShapeStyle {
   shadowOffsetY?: number;
 }
 
-export function applyShapeStyle(
-  ctx: CanvasRenderingContext2D,
-  style: ShapeStyle = {},
-): void {
+export function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void {
   if (style.alpha !== undefined) ctx.globalAlpha *= style.alpha;
   ctx.fillStyle = style.fill ?? 'transparent';
   ctx.strokeStyle = style.stroke ?? 'transparent';
@@ -84,10 +81,7 @@ export function drawArrow(
   headSize = 16,
 ): void {
   const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-  const headBase: Vec2 = [
-    to[0] - Math.cos(angle) * headSize,
-    to[1] - Math.sin(angle) * headSize,
-  ];
+  const headBase: Vec2 = [to[0] - Math.cos(angle) * headSize, to[1] - Math.sin(angle) * headSize];
   tracePolyline(ctx, [from, headBase]);
   if (style.stroke && style.stroke !== 'transparent') ctx.stroke();
 

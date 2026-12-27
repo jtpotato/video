@@ -1,7 +1,7 @@
-import { cameraKeyframes, type CameraKeyframe } from './camera.ts';
-import { Frame } from './frame.ts';
-import { sequence, type SceneLayer } from './scene.ts';
 import type { Theme } from '../draw/theme.ts';
+import { type CameraKeyframe, cameraKeyframes } from './camera.ts';
+import { Frame } from './frame.ts';
+import { type SceneLayer, sequence } from './scene.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec {
@@ -21,11 +21,7 @@ export interface VideoSpec {
   render: SceneLayer;
 }
 
-export function renderFrame(
-  video: VideoSpec,
-  ctx: CanvasRenderingContext2D,
-  time: number,
-): void {
+export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
   const frame = new Frame(ctx, {
     width: video.width,
     height: video.height,

@@ -8,16 +8,10 @@
     "./preview": "./src/host/preview.ts",
     "./render": "./src/host/render.ts",
     "./verify": "./src/host/verify.ts",
-    "./cli": "./src/host/cli.ts"
-  },
-  "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "verify": "bun run typecheck"
+    "./cli": "./src/host/cli.ts",
+    "./dev": "./src/host/dev.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1"
-  },
-  "devDependencies": {
-    "@types/node": "^22.13.0"
   }
 }

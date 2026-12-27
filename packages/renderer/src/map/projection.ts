@@ -1,4 +1,4 @@
-import { fitBounds, type Bounds, type Vec2 } from '../core/camera.ts';
+import { type Bounds, fitBounds, type Vec2 } from '../core/camera.ts';
 import type { GeoJSONGeometry } from './geojson.ts';
 
 /** `[longitude, latitude]` in degrees. */
@@ -14,9 +14,7 @@ export function lonLatToWorld([lon, lat]: LonLat): Vec2 {
   const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
   const rad = (clampedLat * Math.PI) / 180;
   const x = ((lon + 180) / 360) * WORLD_SIZE;
-  const y =
-    (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 *
-    WORLD_SIZE;
+  const y = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * WORLD_SIZE;
   return [x, y];
 }
 

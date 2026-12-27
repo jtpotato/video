@@ -41,9 +41,7 @@ export async function renderVideo(
   mkdirSync(dirname(out), { recursive: true });
 
   const audioOption = options.audio ?? video.audio;
-  const audioPath = audioOption
-    ? resolve(projectDir, audioOption)
-    : undefined;
+  const audioPath = audioOption ? resolve(projectDir, audioOption) : undefined;
   const hasAudio = audioPath !== undefined && existsSync(audioPath);
   if (audioPath && !hasAudio) {
     console.warn(`Audio not found, rendering without sound: ${audioPath}`);
@@ -51,21 +49,32 @@ export async function renderVideo(
 
   const args = [
     '-y',
-    '-loglevel', 'error',
-    '-f', 'rawvideo',
-    '-pixel_format', 'rgba',
-    '-video_size', `${width}x${height}`,
-    '-framerate', String(fps),
-    '-i', 'pipe:0',
+    '-loglevel',
+    'error',
+    '-f',
+    'rawvideo',
+    '-pixel_format',
+    'rgba',
+    '-video_size',
+    `${width}x${height}`,
+    '-framerate',
+    String(fps),
+    '-i',
+    'pipe:0',
   ];
   if (hasAudio) args.push('-i', audioPath!);
   args.push(
-    '-map', '0:v:0',
+    '-map',
+    '0:v:0',
     ...(hasAudio ? ['-map', '1:a:0'] : []),
-    '-c:v', 'libx264',
-    '-preset', 'fast',
-    '-crf', String(options.crf ?? 18),
-    '-pix_fmt', 'yuv420p',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'fast',
+    '-crf',
+    String(options.crf ?? 18),
+    '-pix_fmt',
+    'yuv420p',
   );
   if (hasAudio) args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
   args.push('-movflags', '+faststart', out);
@@ -79,7 +88,7 @@ export async function renderVideo(
   });
   const finished = new Promise<void>((ok, fail) => {
     ffmpeg.on('error', fail);
-    ffmpeg.on('close', code => {
+    ffmpeg.on('close', (code) => {
       if (code === 0) ok();
       else fail(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
     });

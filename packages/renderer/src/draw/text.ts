@@ -22,11 +22,7 @@ export function fontString(style: TextStyle): string {
 }
 
 /** Word-wrap text to `maxWidth`, preserving explicit newlines. */
-export function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     const words = paragraph.split(/(\s+)/);
@@ -60,9 +56,7 @@ export function drawText(
   ctx.fillStyle = style.color ?? '#ffffff';
   if (style.alpha !== undefined) ctx.globalAlpha *= style.alpha;
 
-  const lines = style.maxWidth
-    ? wrapText(ctx, text, style.maxWidth)
-    : text.split('\n');
+  const lines = style.maxWidth ? wrapText(ctx, text, style.maxWidth) : text.split('\n');
   const size = style.fontSize ?? 48;
   const step = size * (style.lineHeight ?? 1.25);
   const startY = y - ((lines.length - 1) * step) / 2;

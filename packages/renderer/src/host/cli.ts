@@ -3,8 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
-import { renderVideo, type RenderOptions } from './render.ts';
-import { contactSheet, verifyVideo, type ContactSheetOptions } from './verify.ts';
+import { type RenderOptions, renderVideo } from './render.ts';
+import { type ContactSheetOptions, contactSheet, verifyVideo } from './verify.ts';
 
 interface Args {
   entry: string;
@@ -39,26 +39,61 @@ function parseArgs(argv: string[]): Args {
   };
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i]!;
-    if (flag === '--sheet') { args.sheet = true; continue; }
-    if (flag === '--check') { args.check = true; continue; }
+    if (flag === '--sheet') {
+      args.sheet = true;
+      continue;
+    }
+    if (flag === '--check') {
+      args.check = true;
+      continue;
+    }
     const value = rest[++i];
     if (value === undefined) throw new Error(`Missing value for ${flag}`);
     switch (flag) {
-      case '--out': args.options.out = value; break;
-      case '--start': args.options.start = numberArg(value, flag); break;
-      case '--duration': args.options.duration = numberArg(value, flag); break;
-      case '--fps': args.options.fps = numberArg(value, flag); break;
-      case '--scale': args.options.scale = numberArg(value, flag); break;
-      case '--crf': args.options.crf = numberArg(value, flag); break;
-      case '--audio': args.options.audio = value; break;
-      case '--still': args.still = numberArg(value, flag); break;
-      case '--png': args.png = value; break;
-      case '--cols': args.sheetOptions.columns = numberArg(value, flag); break;
-      case '--tile': args.sheetOptions.tileWidth = numberArg(value, flag); break;
-      case '--samples': args.sheetOptions.samples = numberArg(value, flag); break;
-      case '--times': args.sheetOptions.times = value.split(',').map(v => numberArg(v, flag)); break;
-      case '--verify-scale': args.verifyScale = numberArg(value, flag); break;
-      default: throw new Error(`Unknown flag: ${flag}`);
+      case '--out':
+        args.options.out = value;
+        break;
+      case '--start':
+        args.options.start = numberArg(value, flag);
+        break;
+      case '--duration':
+        args.options.duration = numberArg(value, flag);
+        break;
+      case '--fps':
+        args.options.fps = numberArg(value, flag);
+        break;
+      case '--scale':
+        args.options.scale = numberArg(value, flag);
+        break;
+      case '--crf':
+        args.options.crf = numberArg(value, flag);
+        break;
+      case '--audio':
+        args.options.audio = value;
+        break;
+      case '--still':
+        args.still = numberArg(value, flag);
+        break;
+      case '--png':
+        args.png = value;
+        break;
+      case '--cols':
+        args.sheetOptions.columns = numberArg(value, flag);
+        break;
+      case '--tile':
+        args.sheetOptions.tileWidth = numberArg(value, flag);
+        break;
+      case '--samples':
+        args.sheetOptions.samples = numberArg(value, flag);
+        break;
+      case '--times':
+        args.sheetOptions.times = value.split(',').map((v) => numberArg(v, flag));
+        break;
+      case '--verify-scale':
+        args.verifyScale = numberArg(value, flag);
+        break;
+      default:
+        throw new Error(`Unknown flag: ${flag}`);
     }
   }
   return args;
@@ -81,7 +116,9 @@ const entryPath = resolve(entry);
 const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
 const video = module.default;
 if (!video || video.render === undefined) {
-  throw new Error(`${entryPath} must export a default VideoSpec with a render function or layer list`);
+  throw new Error(
+    `${entryPath} must export a default VideoSpec with a render function or layer list`,
+  );
 }
 const projectDir = findProjectDir(entryPath);
 

@@ -3,16 +3,25 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "videos/*"
+    "videos/*",
+    "!videos/genshin-visions"
   ],
   "scripts": {
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test",
+    "build": "bun run --parallel --filter '@video/*' --if-present build",
+    "ci": "bun run --parallel lint typecheck test build",
     "dev": "bun run --filter '@video/*' dev",
-    "typecheck": "bun run --filter '@video/*' typecheck",
     "still": "bun run --filter '@video/*' still",
-    "verify": "bun run --filter '@video/*' verify",
+    "verify": "bun run --parallel --filter '@video/*' --if-present verify",
     "render": "bun run --filter '@video/*' render"
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
   }
 }

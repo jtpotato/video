@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5174",
+    "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5174",
+    "build": "bun build ./index.html --outdir dist --minify",
     "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
     "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 7",
-    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
   },
   "dependencies": {
     "@video/renderer": "workspace:*",
@@ -17,7 +17,6 @@
   },
   "devDependencies": {
     "@types/topojson-client": "^3.1.5",
-    "@types/topojson-specification": "^1.0.5",
-    "vite": "^5.4.14"
+    "@types/topojson-specification": "^1.0.5"
   }
 }

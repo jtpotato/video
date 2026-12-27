@@ -1,4 +1,4 @@
-import { fadeWindow, type Easing } from './animation.ts';
+import { type Easing, fadeWindow } from './animation.ts';
 import type { Frame } from './frame.ts';
 
 /** A time in seconds, or the name of a timeline marker resolved via `frame.at()`. */
@@ -86,7 +86,7 @@ function flatten(layers: SceneLayer[]): (Scene | ((frame: Frame) => void))[] {
  */
 export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
   const ordered = flatten(layers);
-  return frame => {
+  return (frame) => {
     for (const layer of ordered) {
       if (typeof layer === 'function') layer(frame);
       else reveal(frame, layer, () => layer.draw(frame));

@@ -1,14 +1,21 @@
 import {
-  applyCamera,
-  identityCamera,
-  worldToScreen,
-  type Camera,
-  type Size,
-  type Vec2,
-} from './camera.ts';
-import { applyShapeStyle, drawArrow, roundedRectPath, tracePolygon, tracePolyline, type ShapeStyle } from '../draw/shapes.ts';
+  applyShapeStyle,
+  drawArrow,
+  roundedRectPath,
+  type ShapeStyle,
+  tracePolygon,
+  tracePolyline,
+} from '../draw/shapes.ts';
 import { drawText, fontString, type TextStyle } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme } from '../draw/theme.ts';
+import {
+  applyCamera,
+  type Camera,
+  identityCamera,
+  type Size,
+  type Vec2,
+  worldToScreen,
+} from './camera.ts';
 
 export interface FrameOptions {
   width: number;
@@ -203,13 +210,7 @@ export class Frame {
     return width;
   }
 
-  image(
-    image: CanvasImageSource,
-    x: number,
-    y: number,
-    width?: number,
-    height?: number,
-  ): void {
+  image(image: CanvasImageSource, x: number, y: number, width?: number, height?: number): void {
     if (width !== undefined && height !== undefined) {
       this.ctx.drawImage(image, x, y, width, height);
     } else {

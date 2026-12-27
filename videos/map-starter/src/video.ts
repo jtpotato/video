@@ -1,4 +1,5 @@
 import {
+  type CameraKeyframe,
   cameraForBounds,
   drawCallout,
   drawGeoJSON,
@@ -6,13 +7,12 @@ import {
   drawMarker,
   drawRoute,
   easeInOutQuad,
+  type Frame,
+  type LonLat,
   locationToScreen,
   scene,
   stagger,
   tween,
-  type CameraKeyframe,
-  type Frame,
-  type LonLat,
   type VideoSpec,
 } from '@video/renderer';
 import timeline from '../timeline.json';
@@ -21,7 +21,7 @@ import { borders, countries } from './data/world.ts';
 const viewport = { width: 1920, height: 1080 };
 const route: LonLat[] = [
   [-0.1276, 51.5072], // London
-  [2.3522, 48.8566],  // Paris
+  [2.3522, 48.8566], // Paris
   [12.4964, 41.9028], // Rome
 ];
 const cities = [
@@ -32,9 +32,20 @@ const cities = [
 const highlightedCountries = new Set(['826', '250', '380']); // UK, France, Italy
 
 const cameraTrack: CameraKeyframe[] = [
-  { at: 0, value: cameraForBounds({ west: -170, south: -60, east: 170, north: 75 }, viewport, 0.04) },
-  { at: timeline.zoomEurope, value: cameraForBounds({ west: -15, south: 35, east: 25, north: 60 }, viewport, 0.12), ease: easeInOutQuad },
-  { at: timeline.drawRoute + 0.8, value: cameraForBounds({ west: -6, south: 38, east: 18, north: 55 }, viewport, 0.15), ease: easeInOutQuad },
+  {
+    at: 0,
+    value: cameraForBounds({ west: -170, south: -60, east: 170, north: 75 }, viewport, 0.04),
+  },
+  {
+    at: timeline.zoomEurope,
+    value: cameraForBounds({ west: -15, south: 35, east: 25, north: 60 }, viewport, 0.12),
+    ease: easeInOutQuad,
+  },
+  {
+    at: timeline.drawRoute + 0.8,
+    value: cameraForBounds({ west: -6, south: 38, east: 18, north: 55 }, viewport, 0.15),
+    ease: easeInOutQuad,
+  },
 ];
 
 const drawBaseMap = (frame: Frame) => {
@@ -46,7 +57,7 @@ const drawBaseMap = (frame: Frame) => {
     fill: theme.land,
     stroke: theme.border,
     lineWidth: 1.2,
-    featureStyle: feature =>
+    featureStyle: (feature) =>
       highlightedCountries.has(String(feature.id))
         ? { fill: '#2c4d7a', alpha: 0.7 + 0.3 * highlight }
         : undefined,
@@ -56,11 +67,16 @@ const drawBaseMap = (frame: Frame) => {
 
 const drawTitle = (frame: Frame) => {
   frame.text('Maps that move with your story', 90, 110, {
-    fontSize: 68, align: 'left', fontWeight: 700,
-    strokeColor: frame.theme.background, strokeWidth: 8,
+    fontSize: 68,
+    align: 'left',
+    fontWeight: 700,
+    strokeColor: frame.theme.background,
+    strokeWidth: 8,
   });
   frame.text('A custom @video/renderer demo', 94, 180, {
-    fontSize: 32, align: 'left', color: frame.theme.muted,
+    fontSize: 32,
+    align: 'left',
+    color: frame.theme.muted,
   });
 };
 
@@ -116,7 +132,10 @@ export const video: VideoSpec = {
     scene({ in: 0.2, fadeIn: 0.8, out: timeline.zoomEurope + 0.6, fadeOut: 0.7 }, drawTitle),
     scene({ in: 'drawRoute', fadeIn: 0.4, out: 'outro', fadeOut: 0.8 }, drawRouteLayer),
     scene({ in: timeline.showCities - 0.1, fadeIn: 0.3, out: 'outro', fadeOut: 0.8 }, drawCities),
-    scene({ in: timeline.drawRoute + 2.4, fadeIn: 0.6, out: 'outro', fadeOut: 0.8 }, drawCalloutLayer),
+    scene(
+      { in: timeline.drawRoute + 2.4, fadeIn: 0.6, out: 'outro', fadeOut: 0.8 },
+      drawCalloutLayer,
+    ),
   ],
 };
 
