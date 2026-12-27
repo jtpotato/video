@@ -28,16 +28,20 @@ the library in the same commit / branch and immediately use it.
 
 ```text
 video/
+├── README.md                 # public overview, installation, quick start, modding
+├── LICENSE                   # MIT
 ├── agents.md                 # this file — stack docs, library API, workflow
-├── package.json              # Bun workspaces + root scripts
-├── tsconfig.base.json        # shared strict TS compiler options
+├── package.json              # Bun workspaces + root scripts (+ renderer build on install)
+├── tsconfig.base.json        # shared strict TS compiler options + "bun" export condition
 ├── tsconfig.json             # single root TS7 typecheck across active packages + tests
 ├── bunfig.toml               # built-in bun lint + bun fmt rules and options
 ├── docs/linting.md           # lint/format migration writeup and benchmarks
 ├── .github/workflows/ci.yml  # parallel CI checks
 ├── tests/                    # bun test suite (unit + Skia smoke checks)
 ├── packages/
-│   └── renderer/             # @video/renderer — custom rendering library
+│   └── renderer/             # @video/renderer — publishable rendering library
+│       ├── package.json      # exports (bun src / dist JS + d.ts), bin, build script
+│       ├── tsconfig.build.json # emits dist/*.js + dist/*.d.ts for npm/Node consumers
 │       └── src/
 │           ├── index.ts              # public API (core, draw, map)
 │           ├── core/                 # animation.ts, camera.ts, frame.ts, scene.ts, video.ts
@@ -51,6 +55,13 @@ video/
     │   └── src/video.ts      # default-exported VideoSpec
     └── genshin-visions/      # LEGACY, FROZEN Motion Canvas project — do not extend
 ```
+
+Distribution note: the primary way to use this repo is to **clone it (or use it as a
+GitHub template) and edit the source** — videos and renderer internals are meant to
+evolve together in one commit. `@video/renderer` is also publishable for consumers
+who only need the existing API. Its `exports` map the `"bun"` condition to
+`src/*.ts` (so Bun and local `tsc` see edits immediately) and other conditions to
+compiled `dist/*.js` + `dist/*.d.ts` (built by `bun install` / `prepublishOnly`).
 
 Legacy note: `videos/genshin-visions` is an archived Motion Canvas video kept only as
 historical reference. It is excluded from workspace installation (`!videos/genshin-visions`),
@@ -66,6 +77,7 @@ there; add reusable capabilities to `@video/renderer` instead.
 | Types    | TypeScript 7 native (`tsconfig.json`)  | One root typecheck across all active packages and tests (~150ms)       |
 | Tests    | `bun test` (`tests/`)                  | Zero config, zero extra dependencies (~300ms)                          |
 | Build    | `bun build ./index.html --outdir dist` | Static preview bundle per video (~30ms), no Vite                       |
+| Library  | `tsc -p tsconfig.build.json`           | Emits `@video/renderer` ESM + `.d.ts` into `dist/` for npm/Node        |
 | Dev      | `packages/renderer/src/host/dev.ts`    | `Bun.serve` HTML bundle with live bundling + static assets             |
 | CI       | `.github/workflows/ci.yml`             | Bun version + dependency cache; all checks in parallel                 |
 
@@ -74,8 +86,8 @@ there; add reusable capabilities to `@video/renderer` instead.
 From the repository root:
 
 ```bash
-bun install                 # install active workspace dependencies
-bun run ci                  # lint + typecheck + test + build + verify in parallel (~1.2s)
+bun install                 # install active workspaces + build @video/renderer/dist
+bun run ci                  # build, then lint + typecheck + test + verify in parallel (~1.2s)
 bun run lint                # bun lint + bun fmt --check (lint, format, import order)
 bun run lint:fix            # bun lint --fix + bun fmt
 bun run typecheck           # TS7 native single-pass typecheck
@@ -138,7 +150,9 @@ bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet
 ## Library API (`@video/renderer`)
 
 Import from `@video/renderer` (browser-safe core); host helpers live at
-`@video/renderer/preview`, `@video/renderer/render`, and `@video/renderer/cli`.
+`@video/renderer/preview`, `@video/renderer/render`, `@video/renderer/verify`,
+`@video/renderer/cli`, and `@video/renderer/dev`. The CLI is also exposed as the
+`video-renderer` binary for installed consumers.
 
 ### VideoSpec and Frame
 
