@@ -19,6 +19,8 @@ export interface MarkerOptions {
   color?: string;
   /** Marker radius in screen pixels (default 10). */
   radius?: number;
+  /** Shorter alias for `radius`. */
+  size?: number;
   alpha?: number;
   /** 0..1 expanding ring progress, e.g. `pulse(time, 2)`. */
   pulse?: number;
@@ -32,7 +34,7 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const [x, y] = locationToScreen(options.location, frame, camera);
   const color = options.color ?? frame.theme.accent;
-  const radius = options.radius ?? 10;
+  const radius = options.radius ?? options.size ?? 10;
   const alpha = options.alpha ?? 1;
 
   frame.withAlpha(alpha, () => {
@@ -191,13 +193,15 @@ export interface CalloutOptions {
   color?: string;
   alpha?: number;
   fontSize?: number;
+  /** Shorter alias for `fontSize`. */
+  size?: number;
 }
 
 /** Draw a screen-space label box connected to an anchor with a leader line. */
 export function drawCallout(frame: Frame, options: CalloutOptions): void {
   const [ax, ay] = options.at;
   const [ox, oy] = options.offset ?? [0, -110];
-  const fontSize = options.fontSize ?? frame.theme.fontSize.label;
+  const fontSize = options.fontSize ?? options.size ?? frame.theme.fontSize.label;
   const color = options.color ?? frame.theme.accent;
   const paddingX = 18;
   const paddingY = 12;

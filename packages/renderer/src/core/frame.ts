@@ -1,14 +1,35 @@
 import {
   applyShapeStyle,
   drawArrow,
-  type Rect,
+  type RectLike,
   roundedRectPath,
+  type Shape,
   type ShapeStyle,
+  toRect,
+  toShapeStyle,
   tracePolygon,
   tracePolyline,
 } from '../draw/shapes.ts';
-import { drawText, fontString, type TextStyle } from '../draw/text.ts';
+import { drawText, fontString, resolveTextStyle, type Text } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
+import {
+  drawGeoJSON,
+  drawGraticule,
+  type GeoJSON,
+  type GeoJSONStyle,
+  type GraticuleOptions,
+} from '../map/geojson.ts';
+import {
+  type CalloutOptions,
+  drawCallout,
+  drawMarker,
+  drawRoute,
+  locationToScreen,
+  type MarkerOptions,
+  type RouteOptions,
+} from '../map/overlay.ts';
+import type { LonLat } from '../map/projection.ts';
+import { type Easing, fadeWindow, stagger, tween } from './animation.ts';
 import {
   applyCamera,
   type Camera,
@@ -17,6 +38,7 @@ import {
   type Vec2,
   worldToScreen,
 } from './camera.ts';
+import type { TimeRef } from './scene.ts';
 
 export interface FrameOptions {
   width: number;
@@ -108,45 +130,50 @@ export class Frame {
     return worldToScreen(point, camera, this.size);
   }
 
-  rect({ x, y, width, height }: Rect, style: ShapeStyle = {}): void {
+  rect(rect: RectLike, style: Shape = {}): void {
+    const { x, y, width, height } = toRect(rect);
+    const s = toShapeStyle(style);
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
-    if (style.fill && style.fill !== 'transparent') {
+    applyShapeStyle(ctx, s);
+    if (s.fill && s.fill !== 'transparent') {
       ctx.fillRect(x, y, width, height);
     }
-    if (style.stroke && style.stroke !== 'transparent') {
+    if (s.stroke && s.stroke !== 'transparent') {
       ctx.strokeRect(x, y, width, height);
     }
     ctx.restore();
   }
 
-  roundedRect(rect: Rect, radius: number, style: ShapeStyle = {}): void {
+  roundedRect(rect: RectLike, radius: number, style: Shape = {}): void {
+    const s = toShapeStyle(style);
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
-    roundedRectPath(ctx, rect, radius);
-    this.fillAndStroke(style);
+    applyShapeStyle(ctx, s);
+    roundedRectPath(ctx, toRect(rect), radius);
+    this.fillAndStroke(s);
     ctx.restore();
   }
 
-  circle([x, y]: Vec2, radius: number, style: ShapeStyle = {}): void {
+  circle([x, y]: Vec2, radius: number, style: Shape = {}): void {
+    const s = toShapeStyle(style);
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
+    applyShapeStyle(ctx, s);
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    this.fillAndStroke(style);
+    this.fillAndStroke(s);
     ctx.restore();
   }
 
-  ellipse([x, y]: Vec2, [radiusX, radiusY]: Vec2, style: ShapeStyle = {}): void {
+  ellipse([x, y]: Vec2, [radiusX, radiusY]: Vec2, style: Shape = {}): void {
+    const s = toShapeStyle(style);
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
+    applyShapeStyle(ctx, s);
     ctx.beginPath();
     ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
-    this.fillAndStroke(style);
+    this.fillAndStroke(s);
     ctx.restore();
   }
 
@@ -159,63 +186,67 @@ export class Frame {
     }
   }
 
-  line(from: Vec2, to: Vec2, style: ShapeStyle = {}): void {
+  line(from: Vec2, to: Vec2, style: Shape = {}): void {
+    const s = toShapeStyle(style, 'stroke');
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
+    applyShapeStyle(ctx, s);
     tracePolyline(ctx, [from, to]);
-    if (style.stroke && style.stroke !== 'transparent') {
+    if (s.stroke && s.stroke !== 'transparent') {
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  polyline(points: Vec2[], style: ShapeStyle = {}): void {
+  polyline(points: Vec2[], style: Shape = {}): void {
+    const s = toShapeStyle(style, 'stroke');
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
+    applyShapeStyle(ctx, s);
     tracePolyline(ctx, points);
-    if (style.stroke && style.stroke !== 'transparent') {
+    if (s.stroke && s.stroke !== 'transparent') {
       ctx.stroke();
     }
     ctx.restore();
   }
 
   /** Draw one or more polygon rings (first = outer, rest = holes). */
-  polygon(rings: Vec2[][], style: ShapeStyle = {}): void {
+  polygon(rings: Vec2[][], style: Shape = {}): void {
+    const s = toShapeStyle(style);
     const { ctx } = this;
     ctx.save();
-    applyShapeStyle(ctx, style);
+    applyShapeStyle(ctx, s);
     tracePolygon(ctx, rings);
-    if (style.fill && style.fill !== 'transparent') {
+    if (s.fill && s.fill !== 'transparent') {
       ctx.fill('evenodd');
     }
-    if (style.stroke && style.stroke !== 'transparent') {
+    if (s.stroke && s.stroke !== 'transparent') {
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  arrow(from: Vec2, to: Vec2, style: ShapeStyle = {}, headSize = 16): void {
+  arrow(from: Vec2, to: Vec2, style: Shape = {}, headSize = 16): void {
+    const s = toShapeStyle(style, 'stroke');
     this.ctx.save();
-    applyShapeStyle(this.ctx, style);
-    drawArrow(this.ctx, from, to, { style, headSize });
+    applyShapeStyle(this.ctx, s);
+    drawArrow(this.ctx, from, to, { style: s, headSize });
     this.ctx.restore();
   }
 
-  text(text: string, x: number, y: number, style: TextStyle = {}): void {
+  text(text: string, x: number, y: number, style: Text = {}): void {
     drawText(this.ctx, text, [x, y], {
-      fontFamily: style.fontFamily ?? this.theme.fontSans,
-      color: style.color ?? this.theme.foreground,
-      ...style,
+      fontFamily: this.theme.fontSans,
+      color: this.theme.foreground,
+      ...resolveTextStyle(style, this.theme.background),
     });
   }
 
-  measureText(text: string, style: TextStyle = {}): number {
+  measureText(text: string, style: Text = {}): number {
     this.ctx.save();
     this.ctx.font = fontString({
       fontFamily: this.theme.fontSans,
-      ...style,
+      ...resolveTextStyle(style),
     });
     const width = this.ctx.measureText(text).width;
     this.ctx.restore();
@@ -228,5 +259,74 @@ export class Frame {
     } else {
       this.ctx.drawImage(image, x, y);
     }
+  }
+
+  /** Eased 0..1 progress starting at `start` (seconds or a marker name). */
+  tween(start: TimeRef, duration: number, ease?: Easing): number {
+    return tween(this.time, this.timeOf(start), duration, ease);
+  }
+
+  /** Eased 0..1 progress for the `index`-th item in a staggered list. */
+  stagger(index: number, start: TimeRef, step: number, duration: number): number {
+    return stagger(this.time, { index, start: this.timeOf(start), step, duration });
+  }
+
+  /** Repeating 0..1 pulse with an optional phase offset (seconds). */
+  pulse(period: number, offset = 0): number {
+    return ((((this.time + offset) % period) + period) % period) / period;
+  }
+
+  /** Fade opacity inside a window (seconds or marker names). */
+  fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number {
+    return fadeWindow(this.time, {
+      inAt: this.timeOf(inAt),
+      inDuration: duration,
+      outAt: outAt === undefined ? Infinity : this.timeOf(outAt),
+      outDuration: duration,
+    });
+  }
+
+  private timeOf(ref: TimeRef): number {
+    return typeof ref === 'string' ? this.at(ref) : ref;
+  }
+
+  /** Draw GeoJSON in world coordinates using the current camera. */
+  geo(data: GeoJSON, style: GeoJSONStyle = {}): void {
+    drawGeoJSON(this, data, style);
+  }
+
+  /** Draw a latitude/longitude graticule. */
+  grid(options: GraticuleOptions = {}): void {
+    drawGraticule(this, options);
+  }
+
+  /** Screen-space position of a `[lon, lat]` location. */
+  screen(location: LonLat): Vec2 {
+    return locationToScreen(location, this);
+  }
+
+  /** Draw a lon/lat route; the second argument can be a progress value or options. */
+  route(
+    points: LonLat[],
+    progress: number | RouteOptions = 1,
+    options: Omit<RouteOptions, 'points' | 'progress'> = {},
+  ): void {
+    const full = typeof progress === 'number' ? { ...options, progress } : progress;
+    drawRoute(this, { ...full, points });
+  }
+
+  /** Draw a lon/lat marker; the second argument can be a label or options. */
+  marker(
+    location: LonLat,
+    label?: string | MarkerOptions,
+    options: Omit<MarkerOptions, 'location' | 'label'> = {},
+  ): Vec2 {
+    const full = typeof label === 'string' ? { ...options, label } : (label ?? options);
+    return drawMarker(this, { ...full, location });
+  }
+
+  /** Draw a screen-space callout anchored at `at`. */
+  callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
+    drawCallout(this, { ...options, at, text });
   }
 }

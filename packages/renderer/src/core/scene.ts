@@ -21,11 +21,50 @@ export interface Scene extends RevealOptions {
   draw: (frame: Frame) => void;
 }
 
-/** A continuous layer (plain function) or a time-windowed scene. */
-export type SceneLayer = Scene | ((frame: Frame) => void) | SceneLayer[];
+/** A draw function taking the current frame. */
+export type Draw = (frame: Frame) => void;
+
+/**
+ * Compact scene window for `render`: `[in, draw]`, `[in, out, draw]`, or
+ * `[in, out, draw, [fadeIn, fadeOut]]` (times are seconds or marker names).
+ */
+export type SceneWindow =
+  | [inAt: TimeRef, draw: Draw]
+  | [inAt: TimeRef, outAt: TimeRef, draw: Draw]
+  | [inAt: TimeRef, outAt: TimeRef, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
+
+/** A continuous layer, a time-windowed scene, or a compact window tuple. */
+export type SceneLayer = Scene | Draw | SceneWindow | SceneLayer[];
 
 function resolveTime(frame: Frame, ref: TimeRef): number {
   return typeof ref === 'string' ? frame.at(ref) : ref;
+}
+
+function isTimeRef(value: unknown): value is TimeRef {
+  return typeof value === 'number' || typeof value === 'string';
+}
+
+function isWindow(value: unknown): value is SceneWindow {
+  if (!Array.isArray(value) || !isTimeRef(value[0]) || value.length < 2 || value.length > 4) {
+    return false;
+  }
+  return typeof (value.length === 4 ? value[2] : value[value.length - 1]) === 'function';
+}
+
+function windowToScene(window: SceneWindow): Scene {
+  if (window.length === 2) {
+    return { in: window[0], draw: window[1] };
+  }
+  if (window.length === 3) {
+    return { in: window[0], out: window[1], draw: window[2] };
+  }
+  return {
+    in: window[0],
+    out: window[1],
+    draw: window[2],
+    fadeIn: window[3][0],
+    fadeOut: window[3][1],
+  };
 }
 
 /** Opacity of a reveal window at the current frame time. */
@@ -53,18 +92,26 @@ export function reveal(frame: Frame, options: RevealOptions, draw: () => void): 
   frame.withAlpha(alpha, draw);
 }
 
-/** Declare a named, time-windowed scene for use with `sequence()`. */
-export function scene(
-  options: RevealOptions & { name?: string },
-  draw: (frame: Frame) => void,
-): Scene {
-  return { ...options, draw };
+/** Declare a time-windowed scene; accepts options or compact `(in, out?, draw)` arguments. */
+export function scene(inAt: TimeRef, draw: Draw): Scene;
+export function scene(inAt: TimeRef, outAt: TimeRef, draw: Draw): Scene;
+export function scene(options: RevealOptions & { name?: string }, draw: Draw): Scene;
+export function scene(a: TimeRef | RevealOptions, b: TimeRef | Draw, c?: Draw): Scene {
+  if (typeof a === 'object') {
+    return { ...a, draw: b as Draw };
+  }
+  if (typeof b === 'function') {
+    return { in: a, draw: b };
+  }
+  return { in: a, out: b, draw: c! };
 }
 
-function flatten(layers: SceneLayer[]): (Scene | ((frame: Frame) => void))[] {
-  const result: (Scene | ((frame: Frame) => void))[] = [];
+function flatten(layers: SceneLayer[]): (Scene | Draw)[] {
+  const result: (Scene | Draw)[] = [];
   for (const layer of layers) {
-    if (Array.isArray(layer)) {
+    if (isWindow(layer)) {
+      result.push(windowToScene(layer));
+    } else if (Array.isArray(layer)) {
       result.push(...flatten(layer));
     } else {
       result.push(layer);

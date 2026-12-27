@@ -3,6 +3,8 @@ import type { Vec2 } from '../core/camera.ts';
 export interface ShapeStyle {
   fill?: string;
   stroke?: string;
+  /** Shorter alias for `lineWidth`; `lineWidth` wins when both are set. */
+  width?: number;
   lineWidth?: number;
   alpha?: number;
   lineDash?: number[];
@@ -14,10 +16,23 @@ export interface ShapeStyle {
   shadowOffsetY?: number;
 }
 
+/** A style object or a bare color (fill for closed shapes, stroke for paths). */
+export type Shape = string | ShapeStyle;
+
+/** Normalize shorthand styles and the `width` alias into a full `ShapeStyle`. */
+export function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'): ShapeStyle {
+  const base =
+    typeof style === 'string' ? (kind === 'fill' ? { fill: style } : { stroke: style }) : style;
+  if (base.width === undefined || base.lineWidth !== undefined) {
+    return base;
+  }
+  return { ...base, lineWidth: base.width };
+}
+
 function applyStrokeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
   ctx.fillStyle = style.fill ?? 'transparent';
   ctx.strokeStyle = style.stroke ?? 'transparent';
-  ctx.lineWidth = style.lineWidth ?? 1;
+  ctx.lineWidth = style.lineWidth ?? style.width ?? 1;
   ctx.lineCap = style.lineCap ?? 'round';
   ctx.lineJoin = style.lineJoin ?? 'round';
   ctx.setLineDash(style.lineDash ?? []);
@@ -43,6 +58,15 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+/** Rectangle as `{ x, y, width, height }` or a compact `[x, y, width, height]` tuple. */
+export type RectLike = Rect | [x: number, y: number, width: number, height: number];
+
+export function toRect(rect: RectLike): Rect {
+  return Array.isArray(rect)
+    ? { x: rect[0]!, y: rect[1]!, width: rect[2]!, height: rect[3]! }
+    : rect;
 }
 
 /** Canvas2D-compatible rounded rectangle path (no reliance on ctx.roundRect). */
@@ -88,7 +112,7 @@ export function tracePolygon(ctx: CanvasRenderingContext2D, rings: Vec2[][]): vo
 }
 
 export interface ArrowOptions {
-  style?: ShapeStyle;
+  style?: Shape;
   headSize?: number;
 }
 
@@ -99,7 +123,7 @@ export function drawArrow(
   to: Vec2,
   options: ArrowOptions = {},
 ): void {
-  const style = options.style ?? {};
+  const style = toShapeStyle(options.style, 'stroke');
   const headSize = options.headSize ?? 16;
   const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
   const headBase: Vec2 = [to[0] - Math.cos(angle) * headSize, to[1] - Math.sin(angle) * headSize];

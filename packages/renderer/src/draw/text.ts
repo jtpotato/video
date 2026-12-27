@@ -1,6 +1,14 @@
 import type { Vec2 } from '../core/camera.ts';
 
 export interface TextStyle {
+  /** Shorter alias for `fontSize`. */
+  size?: number;
+  /** Shorter alias for `fontFamily`. */
+  font?: string;
+  /** Shorter alias for `fontWeight`. */
+  weight?: number | string;
+  /** Outline stroke width; `strokeColor` defaults to the theme background. */
+  outline?: number;
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: number | string;
@@ -16,11 +24,38 @@ export interface TextStyle {
   alpha?: number;
 }
 
-export function fontString(style: TextStyle): string {
-  const weight = style.fontWeight ?? 500;
-  const size = style.fontSize ?? 48;
-  const family = style.fontFamily ?? 'sans-serif';
-  return `${weight} ${size}px ${family}`;
+/** A style object, a color string, or a bare font size in pixels. */
+export type Text = number | string | TextStyle;
+
+function resolveObjectStyle(style: TextStyle, background: string): TextStyle {
+  const { size, font, weight, outline, ...rest } = style;
+  const resolved: TextStyle = {
+    ...rest,
+    fontSize: rest.fontSize ?? size,
+    fontFamily: rest.fontFamily ?? font,
+    fontWeight: rest.fontWeight ?? weight,
+  };
+  if (outline !== undefined) {
+    resolved.strokeWidth = rest.strokeWidth ?? outline;
+    resolved.strokeColor = rest.strokeColor ?? background;
+  }
+  return resolved;
+}
+
+/** Resolve short aliases into a full `TextStyle`. */
+export function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle {
+  if (typeof style === 'number') {
+    return { fontSize: style };
+  }
+  if (typeof style === 'string') {
+    return { color: style };
+  }
+  return resolveObjectStyle(style, background);
+}
+
+export function fontString(style: Text = {}): string {
+  const { fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
+  return `${fontWeight ?? 500} ${fontSize ?? 48}px ${fontFamily ?? 'sans-serif'}`;
 }
 
 /** Word-wrap text to `maxWidth`, preserving explicit newlines. */
@@ -73,13 +108,14 @@ export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
   [x, y]: Vec2,
-  style: TextStyle = {},
+  style: Text = {},
 ): void {
+  const resolved = resolveTextStyle(style);
   ctx.save();
-  applyTextStyle(ctx, style);
-  const lines = style.maxWidth ? wrapText(ctx, text, style.maxWidth) : text.split('\n');
-  const step = (style.fontSize ?? 48) * (style.lineHeight ?? 1.25);
+  applyTextStyle(ctx, resolved);
+  const lines = resolved.maxWidth ? wrapText(ctx, text, resolved.maxWidth) : text.split('\n');
+  const step = (resolved.fontSize ?? 48) * (resolved.lineHeight ?? 1.25);
   const startY = y - ((lines.length - 1) * step) / 2;
-  lines.forEach((line, i) => drawLine(ctx, line, [x, startY + i * step], style));
+  lines.forEach((line, i) => drawLine(ctx, line, [x, startY + i * step], resolved));
   ctx.restore();
 }

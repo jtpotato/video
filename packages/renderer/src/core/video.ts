@@ -1,5 +1,5 @@
 import type { ThemeOverrides } from '../draw/theme.ts';
-import { type CameraKeyframe, cameraKeyframes } from './camera.ts';
+import { type CameraKey, cameraKeyframes } from './camera.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 
@@ -16,9 +16,22 @@ export interface VideoSpec {
   /** Named timestamps in seconds for syncing animations to narration. */
   markers?: Record<string, number>;
   /** Camera track interpolated at `frame.time` and exposed as `frame.camera`. */
-  camera?: CameraKeyframe[];
+  camera?: CameraKey[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
   render: SceneLayer;
+}
+
+/** Options for `video()`; `width`, `height`, `fps` and `name` have sensible defaults. */
+export type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> & {
+  name?: string;
+  width?: number;
+  height?: number;
+  fps?: number;
+};
+
+/** Compact `VideoSpec` factory: 1920×1080 @ 60fps by default. */
+export function video(options: VideoOptions): VideoSpec {
+  return { name: 'video', width: 1920, height: 1080, fps: 60, ...options };
 }
 
 export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
@@ -28,7 +41,9 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     time,
     theme: video.theme,
     markers: video.markers,
-    camera: video.camera ? cameraKeyframes(time, video.camera) : undefined,
+    camera: video.camera
+      ? cameraKeyframes(time, video.camera, undefined, { width: video.width, height: video.height })
+      : undefined,
   });
   frame.clear();
   const draw = typeof video.render === 'function' ? video.render : sequence(video.render);

@@ -1,7 +1,7 @@
 import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { ShapeStyle } from '../draw/shapes.ts';
+import { type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
 export type Position = [number, number] | [number, number, number];
@@ -117,7 +117,8 @@ function drawGeometry(frame: Frame, geometry: GeoJSONGeometry, style: ShapeStyle
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   const draw = () => {
     const zoom = frame.camera.zoom;
-    const { camera: _camera, featureStyle: _featureStyle, ...screenStroke } = style;
+    const { camera: _camera, featureStyle: _featureStyle, ...rest } = style;
+    const screenStroke = toShapeStyle(rest);
     // Keep stroke widths constant in screen pixels regardless of zoom.
     if (screenStroke.lineWidth !== undefined) {
       screenStroke.lineWidth /= zoom;
@@ -127,9 +128,10 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
       if (!geometry) {
         return;
       }
-      const merged: ShapeStyle = { ...screenStroke, ...override };
-      if (override?.lineWidth !== undefined) {
-        merged.lineWidth = override.lineWidth / zoom;
+      const normalized = toShapeStyle(override);
+      const merged: ShapeStyle = { ...screenStroke, ...normalized };
+      if (normalized.lineWidth !== undefined) {
+        merged.lineWidth = normalized.lineWidth / zoom;
       }
       drawGeometry(frame, geometry, merged);
     };
@@ -154,6 +156,8 @@ export interface GraticuleOptions {
   step?: number;
   stroke?: string;
   lineWidth?: number;
+  /** Shorter alias for `lineWidth`. */
+  width?: number;
   alpha?: number;
   labels?: boolean;
 }
@@ -171,7 +175,7 @@ function resolveGrid(frame: Frame, options: GraticuleOptions): GraticuleGrid {
   return {
     step: options.step ?? 15,
     stroke: options.stroke ?? frame.theme.grid,
-    lineWidth: options.lineWidth ?? 1,
+    lineWidth: options.lineWidth ?? options.width ?? 1,
     alpha: options.alpha ?? 0.7,
     labels: options.labels ?? false,
     camera: options.camera ?? frame.camera,

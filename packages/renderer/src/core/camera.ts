@@ -1,3 +1,4 @@
+import { type LonLatBounds, lonLatToBounds } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
 
 export type Vec2 = [number, number];
@@ -66,24 +67,44 @@ export function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   };
 }
 
+/** A partial camera or geographic bounds to fit (`west/south/east/north`, optional `padding`). */
+export type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number });
+
 export type CameraKeyframe = Keyframe<Partial<Camera>>;
+
+/** Compact `[at, value, ease?]` camera keyframe, or the `{ at, value, ease? }` form. */
+export type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing];
+
+function isBounds(value: CameraValue): value is LonLatBounds & { padding?: number } {
+  return 'west' in value;
+}
+
+function resolveCameraValue(value: CameraValue, viewport: Size): Partial<Camera> {
+  return isBounds(value) ? fitBounds(lonLatToBounds(value), viewport, value.padding ?? 0.1) : value;
+}
+
+function resolveKeys(frames: CameraKey[], viewport: Size, defaultEase: Easing): Keyframe<Camera>[] {
+  const full: Keyframe<Camera>[] = [];
+  let current: Camera = { ...identityCamera };
+  for (const key of frames) {
+    const [at, value, ease] = Array.isArray(key) ? key : [key.at, key.value, key.ease];
+    current = { ...current, ...resolveCameraValue(value, viewport) };
+    full.push({ at, value: { ...current }, ease: ease ?? defaultEase });
+  }
+  return full.sort((a, b) => a.at - b.at);
+}
 
 /** Smoothly move a camera through a list of keyframes as a pure function of time. */
 export function cameraKeyframes(
   time: number,
-  frames: CameraKeyframe[],
+  frames: CameraKey[],
   defaultEase: Easing = easeInOutCubic,
+  viewport: Size = { width: 1920, height: 1080 },
 ): Camera {
   if (frames.length === 0) {
     return { ...identityCamera };
   }
-  const full: Keyframe<Camera>[] = [];
-  let current: Camera = { ...identityCamera };
-  for (const frame of frames) {
-    current = { ...current, ...frame.value };
-    full.push({ at: frame.at, value: { ...current }, ease: frame.ease ?? defaultEase });
-  }
-  full.sort((a, b) => a.at - b.at);
+  const full = resolveKeys(frames, viewport, defaultEase);
   if (time <= full[0]!.at) {
     return { ...full[0]!.value };
   }
