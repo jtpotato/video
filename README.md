@@ -118,29 +118,22 @@ dependency is much less pleasant than modifying a file in your own checkout.
 A video is a default-exported `VideoSpec` in `videos/<name>/src/video.ts`:
 
 ```ts
-import { type Frame, tween, type VideoSpec } from '@video/renderer';
+import { video } from '@video/renderer';
 
-export const video: VideoSpec = {
-  name: 'my-video',
-  width: 1920,
-  height: 1080,
-  fps: 60,
-  duration: 12,
+export default video({
+  duration: 12, // 1920×1080 @ 60fps by default
   markers: { title: 0, highlight: 3.5 },
   theme: { background: '#081122', accent: '#58d5ff' },
   audio: 'assets/audio.m4a', // optional; omitted renders silently
-  render(frame: Frame) {
-    frame.clear();
-    const progress = tween(frame.time, frame.at('highlight'), 1.5);
-    frame.circle([960, 540], 80 + 120 * progress, {
-      fill: frame.theme.accent,
-      alpha: 0.4,
-    });
-    frame.text('Hello from Frame', 960, 540, { fontSize: 64, align: 'center' });
-  },
-};
-
-export default video;
+  render: [
+    (f) => {
+      f.clear();
+      const p = f.tween('highlight', 1.5);
+      f.circle([960, 540], 80 + 120 * p, { fill: f.theme.accent, alpha: 0.4 });
+    },
+    ['title', (f) => f.text('Hello from video', 960, 540, { size: 64, weight: 700 })],
+  ],
+});
 ```
 
 Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts`:
@@ -254,16 +247,18 @@ workspaces, linting, typechecking, and active scripts.
 
 ## API at a glance
 
-- **`VideoSpec` / `Frame`** — `render(frame)` draws everything from `frame.time`;
-  shapes, text, images, alpha, and camera transforms are on `Frame`.
-- **Animation** — easing functions, `tween`, `animate`, `keyframes`, `fadeWindow`,
-  `stagger`, `pulse`.
-- **Scenes** — `scene`, `sequence`, `reveal` with fade windows that accept seconds
-  or timeline marker names.
-- **Camera** — `CameraKeyframe[]` on `VideoSpec`, interpolated geometrically for
-  smooth map zooms.
-- **Map** — Web Mercator projection, GeoJSON rendering with screen-pixel stroke
-  widths, graticule, routes, markers, and callouts.
+- **`video()` / `f`** — one import; `video({ duration, render })` fills 1080p60
+  defaults and `f` exposes shapes, text, images, alpha, camera transforms,
+  animation, and map overlays.
+- **Animation** — `f.tween`, `f.stagger`, `f.pulse`, `f.fade`, `f.at` bind
+  `f.time` and accept seconds or timeline marker names; low-level easing and
+  animation functions are also exported.
+- **Scenes** — compact `[in, out, draw, fade?]` windows in `render`, plus
+  `scene`, `sequence`, and `reveal`.
+- **Camera** — `[time, value, ease?]` keyframes with partial cameras or
+  `[west, south, east, north, padding?]` bboxes, interpolated geometrically.
+- **Map** — `f.geo`, `f.grid`, `f.route`, `f.marker`, `f.callout`, `f.screen`
+  plus Web Mercator projection and screen-pixel stroke widths.
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 

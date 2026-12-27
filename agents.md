@@ -175,141 +175,103 @@ noise. Programmatic helpers live at `@video/renderer/benchmark`
 
 ## Library API (`@video/renderer`)
 
-Import from `@video/renderer` (browser-safe core); host helpers live at
-`@video/renderer/preview`, `@video/renderer/render`, `@video/renderer/verify`,
-`@video/renderer/cli`, `@video/renderer/dev`, and `@video/renderer/benchmark`.
-The CLI is also exposed as the `video-renderer` binary for installed consumers.
+Use the **compact API** for video code: one import, `f` for the frame, and no repeated
+`frame.time` / helper arguments. Host helpers live at `@video/renderer/preview`,
+`@video/renderer/render`, `@video/renderer/verify`, `@video/renderer/cli`,
+`@video/renderer/dev`, and `@video/renderer/benchmark`. The CLI is also exposed as
+`video-renderer` for installed consumers.
 
-### VideoSpec and Frame
+### Compact API cheat sheet
 
 ```ts
-import type { Frame, VideoSpec } from '@video/renderer';
+import { video } from '@video/renderer'; // the only import most videos need
 
-const video: VideoSpec = {
-  name: 'my-video',
-  width: 1920,
-  height: 1080,
-  fps: 60,
-  duration: 12,
-  theme: { background: '#081122', accent: '#58d5ff' }, // partial Theme override
-  audio: 'assets/audio.m4a', // optional, relative to video dir
-  markers: { intro: 0, zoomIn: 2.4 }, // or load from timeline.json
-  render(frame: Frame) {
-    frame.clear();
-    // all drawing is a pure function of frame.time
-  },
-};
-export default video;
+import timeline from '../timeline.json';
+
+export default video({
+  duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
+  markers: timeline,
+  theme: { accent: '#58d5ff' }, // partial Theme override
+  audio: 'assets/audio.m4a', // optional; relative to the video dir
+  camera: [
+    // [time, value, ease?]; value = partial Camera | bbox | bounds
+    [0, [-170, -60, 170, 75, 0.04]], // [west, south, east, north, padding?]
+    ['zoomEurope', { x: 900, y: 400, zoom: 2 }],
+  ],
+  render: [
+    (f) => f.clear(), // always-on layer
+    [0.2, 'outro', (f) => f.text('Title', 90, 110, 68)], // [in, out, draw, fade?]
+    ['drawRoute', (f) => f.route(route, f.tween('drawRoute', 2.6))],
+  ],
+});
 ```
 
-`VideoSpec.render` can also be a list of layers / `scene()` windows (see below),
-which are composed in draw order with automatic fade windows. An optional
-`camera: CameraKeyframe[]` is interpolated at `frame.time` and exposed as
-`frame.camera`; map helpers use it by default, so camera tracking is declared
-once instead of threaded through every draw call.
+Times in `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, and `f.fade` accept
+seconds **or timeline marker names**. Layer functions and their `f` parameter are
+contextually typed, so no `Frame` or `VideoSpec` import is needed. See
+[`videos/map-starter/src/video.ts`](videos/map-starter/src/video.ts) for a full example.
 
-`Frame` methods:
+`f` methods:
 
-| Method                                   | Purpose                                                                |
-| ---------------------------------------- | ---------------------------------------------------------------------- |
-| `at(name)`                               | Look up a named timeline marker (throws if missing)                    |
-| `clear(color?)`                          | Reset transform/alpha and fill canvas (defaults to `theme.background`) |
-| `withAlpha(alpha, () => {})`             | Temporary alpha multiplier                                             |
-| `withCamera(camera, () => {})`           | Draw children in world coordinates under a camera transform            |
-| `toScreen(point, camera?)`               | Project a world-space `[x, y]` to screen pixels                        |
-| `rect(rect, style?)`                     | Draw a `{ x, y, width, height }` rectangle with `ShapeStyle`           |
-| `roundedRect(rect, radius, style?)`      | Draw a rounded rectangle with `ShapeStyle`                             |
-| `circle(center, radius, style?)`         | Draw a circle at `[x, y]` with `ShapeStyle`                            |
-| `ellipse(center, radii, style?)`         | Draw an ellipse at `[x, y]` with `[radiusX, radiusY]` and `ShapeStyle` |
-| `line`, `polyline`, `polygon`, `arrow`   | Paths; `polygon` takes an array of rings and fills with `evenodd`      |
-| `text(text, x, y, style)`                | Text with font, alignment, wrapping (`maxWidth`), stroke outline       |
-| `measureText(text, style)`               | Measure text width in pixels (for sizing boxes)                        |
-| `image(source, at, size?)`               | Draw an image at `[x, y]` with optional `{ width, height }`            |
-| `size`, `time`, `theme`, `camera`, `ctx` | Read-only context (except `camera`)                                    |
+| Group  | Methods                                                                                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                              |
+| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                       |
+| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                |
+| Map    | `f.geo(data, style?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])` |
+| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                            |
 
-`ShapeStyle`: `fill`, `stroke`, `lineWidth`, `alpha`, `lineDash`, `lineCap`, `lineJoin`,
-`shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY`.
-`TextStyle`: `fontSize`, `fontFamily`, `fontWeight`, `color`, `align`, `baseline`,
-`maxWidth`, `lineHeight`, `strokeColor`, `strokeWidth`, `alpha`.
+Style shorthands (full option objects work everywhere too):
+
+- Bare color string = fill for closed shapes, stroke for paths:
+  `f.circle([x, y], 10, '#58d5ff')`, `f.line(a, b, '#fff')`.
+- Rect tuples `[x, y, width, height]` are accepted by `rect` / `roundedRect`.
+- `ShapeStyle`: `width` aliases `lineWidth`; full options are `fill`, `stroke`,
+  `lineWidth`, `alpha`, `lineDash`, `lineCap`, `lineJoin`, `shadowColor`, `shadowBlur`,
+  `shadowOffsetX`, `shadowOffsetY`.
+- `TextStyle`: `f.text(str, x, y, 68)` sets `fontSize`; `size`, `font`, `weight`,
+  `outline` alias `fontSize`, `fontFamily`, `fontWeight`, and stroke outline (default
+  color `theme.background`). Also `color`, `align`, `baseline`, `maxWidth`, `lineHeight`,
+  `strokeColor`, `strokeWidth`, `alpha`.
+- `MarkerOptions.size` aliases `radius`; `CalloutOptions.size` and
+  `GraticuleOptions.width` alias `fontSize` / `lineWidth`.
+
+Scene windows in `render` (composed in draw order, faded automatically, skipped when
+opacity is 0):
+
+- `(f) => ...` — always on.
+- `[in, draw]` — fade in at `in` (default 0.5s), stay to the end.
+- `[in, out, draw]` — fade in at `in`, fade out starting at `out`.
+- `[in, out, draw, [fadeIn, fadeOut]]` — explicit fade durations.
+- `scene(in, out?, draw)` or `scene({ name?, in?, out?, fadeIn?, fadeOut?, ease? }, draw)`
+  for named scenes; `sequence(...layers)` and `reveal(frame, options, draw)` also work.
 
 `theme`: `createTheme(overrides)` returns a `Theme` with `background`, `foreground`,
 `muted`, `accent`, `water`, `land`, `border`, `grid`, `fontSans`, `fontMono`, and
 `fontSize: { title, heading, body, label }`.
 
-### Time & animation (`core/animation.ts`)
+### Low-level functions (still exported)
 
-All functions take `time` (seconds) and return a value — never store animation state.
+All drawing helpers are pure functions of time and remain available when you need
+explicit control or custom easing:
 
 - Easing: `linear`, `smoothstep`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`,
-  `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeOutQuart`,
-  `easeInOutQuint`, `easeOutBack`.
-- `tween(time, start, duration, ease?)` → eased 0..1 progress.
-- `animate(time, { from, to, start, duration, ease? })` → interpolated number.
-- `keyframes(time, [{ at, value, ease? }])` → numeric keyframe interpolation.
-- `fadeWindow(time, { inAt, inDuration, outAt, outDuration, ease? })` → 0→1→0 opacity.
-- `stagger(time, { index, start, step, duration, ease? })` → delayed progress for lists.
-- `pulse(time, period)` → repeating 0..1 progress (pulsing rings, flashing highlights).
-- `clamp01`, `lerp`.
-
-### Windowed scenes (`core/scene.ts`)
-
-Prefer declarative windows over repeating `fadeWindow` / `frame.withAlpha` boilerplate.
-`in` and `out` accept seconds **or marker names**, resolved via `frame.at()`:
-
-- `reveal(frame, { in, out?, fadeIn?, fadeOut?, ease? }, draw)` — draw with automatic
-  fade in/out; skipped entirely when opacity is 0.
-- `scene({ name?, in?, out?, fadeIn?, fadeOut?, ease? }, draw)` — declare a windowed
-  scene for use in `sequence()` or directly as `VideoSpec.render`.
-- `sequence(...layers)` — compose plain functions (always-on layers) and `scene()`
-  windows in draw order; nested arrays are flattened.
-
-```ts
-export const video: VideoSpec = {
-  ...,
-  markers: timeline,
-  render: [
-    drawBackground,                                   // always on
-    scene({ in: 0.2, out: 'zoomEurope' }, drawTitle), // named marker cues
-    scene({ in: 'drawRoute', out: 'outro' }, drawRouteLayer),
-  ],
-};
-```
-
-### Camera (`core/camera.ts`)
-
-- `Camera`: `{ x, y, zoom, rotation }` — `(x, y)` is the world point at screen center;
-  `zoom` is screen pixels per world unit; `rotation` is radians.
-- `cameraKeyframes(time, frames)` interpolates position/zoom/rotation between
-  `{ at, value: Partial<Camera>, ease? }` keyframes. Zoom interpolates geometrically
-  so map zooms feel smooth.
-- `worldToScreen`, `screenToWorld`, `applyCamera`, `lerpCamera`, `fitBounds`,
-  `identityCamera`.
-
-### Map projection & GeoJSON (`map/*`)
-
-Coordinates are `[longitude, latitude]` in degrees (`LonLat`), projected to Web
-Mercator world pixels via `WORLD_SIZE = 4096`.
-
-- `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`.
-- `drawGeoJSON(frame, data, style)` — accepts a GeoJSON FeatureCollection, Feature, or
-  bare geometry. Uses `frame.camera` by default; supports `featureStyle` callback, and
-  stroke widths specified in **screen pixels** (automatically divided by `camera.zoom`).
-- `drawGraticule(frame, { camera?, step, stroke, lineWidth, alpha, labels })` — lat/lon
-  grid with optional degree labels.
-- `drawMarker(frame, { location, camera?, label?, color?, radius?, alpha?, pulse?, labelOffset?, labelStyle? })` —
-  crisp screen-space marker with halo, pulse ring, and outlined label. Returns its
-  screen `[x, y]`.
-- `drawRoute(frame, { points, camera?, progress?, color?, width?, alpha?, lineDash?, head? })` —
-  reveals a lon/lat polyline from 0..1 with optional glowing leading dot.
-- `pointAlongRoute(points, progress)` — interpolate a lon/lat position along a route
-  (by projected distance); useful for moving a camera or vehicle with the route head.
-- `locationToScreen(location, frame, camera?)` — screen pixel position of a location.
-- `drawCallout(frame, { at, text, offset?, color?, alpha?, fontSize? })` — label box
-  with leader line anchored to a screen-space point.
+  `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeOutQuart`, `easeInOutQuint`,
+  `easeOutBack`; `tween(time, start, duration, ease?)`, `animate`, `keyframes`,
+  `fadeWindow`, `stagger`, `pulse`, `clamp01`, `lerp`.
+- Camera (`core/camera.ts`): `Camera = { x, y, zoom, rotation }`,
+  `cameraKeyframes(time, frames, defaultEase?, viewport?)` with `{ at, value, ease? }`
+  or `[at, value, ease?]` keys; `worldToScreen`, `screenToWorld`, `applyCamera`,
+  `lerpCamera`, `fitBounds`, `identityCamera`. Zoom interpolates geometrically.
+- Map (`map/*`): `[lon, lat]` degrees projected to Web Mercator (`WORLD_SIZE = 4096`)
+  via `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`,
+  `geometryBounds`; `drawGeoJSON`, `drawGraticule`, `drawMarker`, `drawRoute`,
+  `pointAlongRoute`, `locationToScreen`, `drawCallout`. GeoJSON stroke widths are in
+  **screen pixels** (divided by `camera.zoom`).
 
 `videos/map-starter/src/data/world.ts` shows how to load `world-atlas` TopoJSON with
 `topojson-client` (`feature()` for countries, `mesh()` for shared borders) and pass it
-to `drawGeoJSON`. Copy that pattern for offline vector maps — no external map service.
+to `f.geo`. Copy that pattern for offline vector maps — no external map service.
 
 ### Timeline markers & audio sync
 
@@ -322,6 +284,7 @@ import { at } from '@video/renderer';
 import timeline from '../timeline.json';
 
 const reveal = at(video, 'drawRoute'); // seconds, throws if missing
+// Inside a layer, prefer frame.at('drawRoute') or f.tween('drawRoute', 1.5).
 ```
 
 The browser preview shows a clickable button for every marker, plus play/pause
@@ -357,9 +320,9 @@ exists, and falls back to silent video with a warning if it does not.
 
 2. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
    `mountPreview(canvas, video)` from `@video/renderer/preview`.
-3. Add `timeline.json` with named timestamps and `src/video.ts` exporting the default
-   `VideoSpec`. Put video-specific data/helpers in `src/` (e.g. `src/data/`,
-   `src/scenes/`).
+3. Add `timeline.json` with named timestamps and `src/video.ts` exporting
+   `video({ duration, markers, render })` as default. Put video-specific
+   data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`).
 4. `bun install`, then `bun run ci` and `bun --filter @video/<name> verify`
    to verify before committing.
 
