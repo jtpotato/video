@@ -57,7 +57,7 @@ const drawBaseMap = (frame: Frame) => {
     fill: theme.land,
     stroke: theme.border,
     lineWidth: 1.2,
-    featureStyle: (feature) =>
+    featureStyle: feature =>
       highlightedCountries.has(String(feature.id))
         ? { fill: '#2c4d7a', alpha: 0.7 + 0.3 * highlight }
         : undefined,
