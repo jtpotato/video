@@ -1,3 +1,5 @@
+/** @layout Easing functions, tweens, fades, staggers, and pulses */
+
 /** Easing functions map a linear 0..1 progress to an eased 0..1 progress. */
 export type Easing = (t: number) => number;
 

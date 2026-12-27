@@ -1,3 +1,5 @@
+# @layout Parallel CI checks (build, lint, typecheck, test, verify)
+
 name: CI
 
 on:

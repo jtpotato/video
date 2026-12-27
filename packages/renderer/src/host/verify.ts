@@ -1,3 +1,5 @@
+/** @layout Frame verification and labeled contact-sheet generation */
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 

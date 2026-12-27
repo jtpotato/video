@@ -1,3 +1,5 @@
+/** @layout Synthetic benchmark workloads */
+
 import {
   cameraForBounds,
   type CameraKeyframe,

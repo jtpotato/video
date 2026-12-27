@@ -1,3 +1,5 @@
+/** @layout Camera type, keyframe interpolation, and world/screen transforms */
+
 import { type LonLatBounds, lonLatToBounds } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
 

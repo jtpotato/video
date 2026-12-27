@@ -1,3 +1,5 @@
+/** @layout Default theme and partial theme overrides */
+
 export interface Theme {
   background: string;
   foreground: string;

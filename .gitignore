@@ -1,3 +1,5 @@
+# @layout Ignored build output, caches, and local files
+
 .DS_Store
 node_modules
 dist

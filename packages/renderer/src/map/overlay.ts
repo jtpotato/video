@@ -1,3 +1,5 @@
+/** @layout Routes, markers, and callouts in lon/lat or screen space */
+
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TextStyle } from '../draw/text.ts';

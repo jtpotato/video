@@ -1,3 +1,5 @@
+/** @layout Browser-safe public API re-exporting core, draw, and map */
+
 export * from './core/animation.ts';
 export * from './core/camera.ts';
 export * from './core/frame.ts';

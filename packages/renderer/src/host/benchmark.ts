@@ -1,3 +1,5 @@
+/** @layout Benchmark runner, statistics, and baseline reports */
+
 import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 

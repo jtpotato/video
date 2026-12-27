@@ -1,3 +1,5 @@
+<!-- @layout Agent guide: API reference, workflow, and commit conventions -->
+
 # Agents Guide — `video`
 
 This repository is the software stack for generating visualisations for YouTube videos.
@@ -23,24 +25,9 @@ in the same commit / branch and immediately use it.
 
 ## Repository layout
 
-```text
-video/
-├── README.md, LICENSE, AGENTS.md     # overview, MIT, this guide
-├── package.json, bunfig.toml         # workspaces, scripts, lint/fmt rules
-├── tsconfig.base.json, tsconfig.json # strict TS options + root typecheck
-├── docs/
-│   ├── installation.md               # prerequisites and setup options
-│   └── linting.md                    # lint/format migration writeup and benchmarks
-├── .github/workflows/ci.yml          # parallel CI checks
-├── tests/                            # bun test suite (unit + Skia smoke checks)
-├── scripts/                          # repo-level checks (AGENTS.md line + token budgets)
-├── packages/renderer/                # @video/renderer — publishable rendering library
-│   ├── package.json, tsconfig.build.json # exports, bin, dist build
-│   └── src/{index.ts,core/,draw/,map/,host/}
-└── videos/
-    ├── map-starter/                  # reference video: index.html, timeline.json, src/video.ts
-    └── genshin-visions/              # LEGACY, FROZEN Motion Canvas project — do not extend
-```
+See [docs/repository-layout.md](docs/repository-layout.md) — an auto-generated file tree
+whose descriptions come from `@layout` header comments. After adding or renaming files,
+run `bun run docs:layout` (CI checks it with `bun run lint:layout`).
 
 Distribution: the primary way to use this repo is to **clone it (or use it as a GitHub
 template) and edit the source** — videos and renderer internals evolve together in one

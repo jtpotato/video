@@ -1,3 +1,5 @@
+/** @layout Enforces the AGENTS.md token budget */
+
 import { readFileSync } from 'node:fs';
 
 import { getEncoding } from 'js-tiktoken';

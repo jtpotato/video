@@ -1,3 +1,5 @@
+/** @layout Live Bun preview server with HTML bundling and static assets */
+
 import { existsSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';

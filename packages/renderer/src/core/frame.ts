@@ -1,3 +1,5 @@
+/** @layout Frame: compact Canvas2D drawing surface bound to time */
+
 import {
   applyShapeStyle,
   drawArrow,

@@ -1,3 +1,5 @@
+<!-- @layout Project overview, quick start, and rendering diagram -->
+
 # jtpotato/video
 
 [![CI](https://github.com/jtpotato/video/actions/workflows/ci.yml/badge.svg)](https://github.com/jtpotato/video/actions/workflows/ci.yml)
@@ -87,6 +89,55 @@ Then `bun install` and `bun run dev`. See
 [`videos/map-starter`](videos/map-starter) for a full example with a world map,
 camera track, animated route, markers, callouts, and timeline markers.
 
+## How the renderer works
+
+`@video/renderer` is one browser-safe draw path driven by `frame.time` (seconds).
+`renderFrame(video, ctx, time)` builds a fresh `Frame`, evaluates the scene windows,
+camera track, and tweens, and draws through Canvas2D. Two hosts supply that context:
+`<canvas>` in the browser and Skia (`@napi-rs/canvas`) offline.
+
+```mermaid
+flowchart TD
+  subgraph Source["Video project — videos/&lt;name&gt;/"]
+    Spec["src/video.ts<br/>video({ duration, markers, camera, render })"]
+    Markers["timeline.json<br/>named timestamps"]
+    Page["index.html + src/main.ts"]
+    Markers -.->|"f.at · f.tween · f.fade"| Spec
+  end
+
+  subgraph Hosts["Hosts — supply a Canvas2D context and a time"]
+    Browser["Browser: dev.ts + preview.ts<br/>play / scrub / step / audio clock"]
+    BrowserCtx["HTMLCanvasElement 2D context"]
+    CLI["CLI: cli.ts (video-renderer)<br/>--still · --check · --sheet · MP4"]
+    Skia["@napi-rs/canvas · Skia 2D context"]
+    Browser --> BrowserCtx
+    CLI --> Skia
+  end
+
+  subgraph Core["@video/renderer core — pure function of time"]
+    RF["renderFrame(video, ctx, time)"]
+    Frame["Frame<br/>time · theme · markers · camera"]
+    Timing["core/: scene windows · tweens · camera keyframes"]
+    Draw["draw/: shapes · text · theme<br/>map/: projection · GeoJSON · overlays"]
+    Canvas["Canvas2D calls"]
+    RF --> Frame --> Timing --> Draw --> Canvas
+  end
+
+  Spec -->|"video() fills 1080p60 defaults"| RF
+  Page --> Browser
+  BrowserCtx -->|"ctx + time"| RF
+  Skia -->|"ctx + time"| RF
+
+  Canvas -.->|"browser pixels"| Preview["Interactive preview on &lt;canvas&gt;"]
+  Skia -->|"canvas.data() RGBA"| FFMpeg["render.ts + ffmpeg<br/>H.264 + AAC → .mp4"]
+  Skia -->|"pixels"| Verify["verify.ts · --check + --sheet<br/>issues + contact sheet"]
+  Skia -->|"pixels"| Still["Still PNG"]
+```
+
+Because no animation state is accumulated, any frame renders in isolation — that is what
+makes scrubbing, single-frame checks, and deterministic 60fps export possible. See
+[docs/repository-layout.md](docs/repository-layout.md) for the file map.
+
 ## Commands
 
 From the repository root:
@@ -127,42 +178,6 @@ sampled frames plus every named timeline marker into
 `output/contact-sheet.png`, and fails on render errors, non-finite numbers, or
 non-determinism.
 
-## Repository layout
-
-```text
-video/
-├── README.md                 # this file
-├── LICENSE                   # MIT
-├── agents.md                 # full stack docs + library API + agent workflow
-├── docs/
-│   ├── installation.md       # prerequisites and setup options
-│   └── linting.md            # lint/format rules and benchmarks
-├── bunfig.toml               # bun lint + bun fmt configuration
-├── tsconfig.base.json        # shared strict TS options (including "bun" condition)
-├── tsconfig.json             # single root typecheck across active packages + tests
-├── .github/workflows/ci.yml  # parallel CI checks
-├── tests/                    # bun test suite (unit + Skia smoke checks)
-├── packages/
-│   └── renderer/             # @video/renderer — publishable rendering library
-│       ├── package.json      # exports, bin, build scripts
-│       ├── tsconfig.build.json
-│       └── src/
-│           ├── index.ts              # browser-safe public API (core, draw, map)
-│           ├── core/                 # animation, camera, frame, scene, video
-│           ├── draw/                 # shapes, text, theme
-│           ├── map/                  # projection, geojson, overlay
-│           └── host/                 # preview, render, cli, dev, verify
-└── videos/
-    ├── map-starter/          # reference video: map view + route + markers
-    │   ├── index.html        # browser preview page
-    │   ├── timeline.json     # named audio-sync markers (seconds)
-    │   └── src/video.ts      # default-exported VideoSpec
-    └── genshin-visions/      # LEGACY, FROZEN Motion Canvas project — do not extend
-```
-
-`videos/genshin-visions` is archived historical reference, excluded from
-workspaces, linting, typechecking, and active scripts.
-
 ## API at a glance
 
 - **`video()` / `f`** — one import; `video({ duration, render })` fills 1080p60
@@ -180,7 +195,7 @@ workspaces, linting, typechecking, and active scripts.
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 
-See [`agents.md`](agents.md) for the complete API reference and design notes.
+See [`AGENTS.md`](AGENTS.md) for the complete API reference and design notes.
 
 ## Modding and extending
 
@@ -191,7 +206,7 @@ The intended workflow is to edit one codebase, not to work around a dependency:
 2. **Reusable capabilities** go in `packages/renderer/src/` with TypeScript types,
    JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
-   tooling in `host/`. Update `agents.md` when you add public API.
+   tooling in `host/`. Update `AGENTS.md` when you add public API.
 3. **Iterate live** with `bun --filter @video/<name> dev` (edits to
    `packages/renderer/src` are picked up immediately), and check the whole
    timeline with `bun --filter @video/<name> verify`.
@@ -201,7 +216,7 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    keep rendering deterministic from `frame.time` (no `Math.random()` at render
    time).
 
-Using an AI coding agent? Point it at [`agents.md`](agents.md) — it documents the
+Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) — it documents the
 API, verification workflow, and commit conventions so the agent can change the
 library and the video in the same commit and validate the result with
 `bun run ci`.

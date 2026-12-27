@@ -1,3 +1,5 @@
+/** @layout Loads world-atlas TopoJSON into countries and borders */
+
 import type { GeoJSONFeatureCollection, GeoJSONGeometry } from '@video/renderer';
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';

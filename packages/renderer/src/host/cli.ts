@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/** @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,3 +1,5 @@
+/** @layout Text style resolution and Canvas2D text drawing */
+
 import type { Vec2 } from '../core/camera.ts';
 
 export interface TextStyle {

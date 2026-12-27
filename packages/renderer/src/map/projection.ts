@@ -1,3 +1,5 @@
+/** @layout Web Mercator projection, bounds, and camera fitting */
+
 import { type Bounds, fitBounds, type Vec2 } from '../core/camera.ts';
 import type { GeoJSONGeometry } from './geojson.ts';
 

@@ -1,3 +1,5 @@
+/** @layout Scene windows, sequence composition, and reveal helpers */
+
 import { type Easing, fadeWindow } from './animation.ts';
 import type { Frame } from './frame.ts';
 

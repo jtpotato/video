@@ -1,3 +1,5 @@
+/** @layout Canvas2D shape styles and path helpers */
+
 import type { Vec2 } from '../core/camera.ts';
 
 export interface ShapeStyle {

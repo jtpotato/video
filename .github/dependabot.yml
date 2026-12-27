@@ -1,3 +1,5 @@
+# @layout Automated dependency updates
+
 # Dependabot tracks the active Bun workspace only.
 # videos/genshin-visions is a frozen legacy Motion Canvas project excluded from
 # workspaces, CI, and dependency updates (see agents.md).

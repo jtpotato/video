@@ -1,3 +1,5 @@
+/** @layout Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC) */
+
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';

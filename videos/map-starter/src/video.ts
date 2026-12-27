@@ -1,3 +1,5 @@
+/** @layout Reference VideoSpec: world map, camera track, route, markers */
+
 import { video } from '@video/renderer';
 
 import timeline from '../timeline.json';

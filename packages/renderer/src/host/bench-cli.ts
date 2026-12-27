@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/** @layout CLI wrapper for renderer benchmarks and baseline comparison */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

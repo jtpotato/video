@@ -1,3 +1,5 @@
+/** @layout Interactive browser preview: scrub, step, marker buttons, audio sync */
+
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 
 export interface PreviewOptions {

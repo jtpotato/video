@@ -1,3 +1,5 @@
+/** @layout Mounts the interactive preview on the canvas */
+
 import { mountPreview } from '@video/renderer/preview';
 
 import video from './video.ts';

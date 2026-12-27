@@ -1,3 +1,5 @@
+/** @layout GeoJSON and graticule rendering in world coordinates */
+
 import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';

@@ -1,3 +1,5 @@
+/** @layout VideoSpec, video() factory, and renderFrame entry point */
+
 import type { ThemeOverrides } from '../draw/theme.ts';
 import { type CameraKey, cameraKeyframes } from './camera.ts';
 import { Frame } from './frame.ts';
