@@ -30,6 +30,8 @@ export interface InterfaceDoc {
 export interface TypeDoc {
   kind: 'type';
   name: string;
+  /** Type parameter list exactly as written, e.g. `<K extends string = string>`. */
+  generic?: string;
   doc: DocBlock;
   type: string;
 }
@@ -656,8 +658,11 @@ function parseTypeAt(source: string, start: number, doc: DocBlock): ExportResult
   let i = skipTrivia(source, start + 'type'.length);
   const ident = readIdentifier(source, i);
   i = skipTrivia(source, ident.next);
+  let generic: string | undefined;
   if (source[i] === '<') {
-    i = skipTrivia(source, skipBalanced(source, i, '<', '>'));
+    const close = skipBalanced(source, i, '<', '>');
+    generic = normalizeWhitespace(source.slice(i, close));
+    i = skipTrivia(source, close);
   }
   const eq = findTopLevel(source, '=', i);
   if (eq === -1) {
@@ -666,7 +671,7 @@ function parseTypeAt(source: string, start: number, doc: DocBlock): ExportResult
   const end = scanUntilSemicolon(source, eq + 1);
   const type = normalizeWhitespace(source.slice(eq + 1, end));
   return {
-    raw: { kind: 'type', name: ident.name, doc, type },
+    raw: { kind: 'type', name: ident.name, generic, doc, type },
     next: end + 1,
   };
 }

@@ -66,7 +66,7 @@ const TERRAIN_ATTRIBUTION: Attribution = {
 Any loaded data object with its source attributions attached.
 
 ```ts
-type WithAttribution = T & { attribution: Attribution[] }
+type WithAttribution<T> = T & { attribution: Attribution[] }
 ```
 
 ### `withAttribution`

@@ -23,7 +23,7 @@ export interface VideoSpec {
   theme?: ThemeOverrides;
   /** Audio file path relative to the video project directory (optional). */
   audio?: string;
-  /** Named timestamps in seconds for syncing animations to narration. */
+  /** Named timestamps in seconds for syncing animations to narration (declare them with `timeline()`). */
   markers?: Record<string, number>;
   /** Camera track interpolated at `frame.time` and exposed as `frame.camera`. */
   camera?: CameraKey[];

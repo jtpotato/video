@@ -1,0 +1,95 @@
+/** @layout Code-declared timeline markers and relative-time resolution */
+
+/** A marker time in seconds, or `[name, offset]` relative to another declared marker. */
+export type MarkerTime = number | readonly [name: string, offset: number];
+
+/** Marker declarations accepted by `timeline()`: names mapped to seconds or relative offsets. */
+export type MarkerDeclaration = Record<string, MarkerTime>;
+
+/** Resolved timeline markers in seconds, typed by declaration key. */
+export type Timeline<K extends string = string> = Record<K, number> & Record<string, number>;
+
+interface TimelineContext {
+  declarations: MarkerDeclaration;
+  resolved: Map<string, number>;
+  resolving: Set<string>;
+}
+
+function finiteTime(name: string, value: number): number {
+  if (!Number.isFinite(value)) {
+    throw new Error(`Timeline marker "${name}" must be a finite number of seconds`);
+  }
+  return value;
+}
+
+function resolveRelative(
+  name: string,
+  ref: readonly [string, number],
+  context: TimelineContext,
+): number {
+  const base = resolveMarker(ref[0], context);
+  return finiteTime(name, base + ref[1]);
+}
+
+function resolveMarker(name: string, context: TimelineContext): number {
+  const cached = context.resolved.get(name);
+  if (cached !== undefined) {
+    return cached;
+  }
+  if (context.resolving.has(name)) {
+    throw new Error(`Timeline marker "${name}" has a circular reference`);
+  }
+  const declaration = context.declarations[name];
+  if (declaration === undefined) {
+    throw new Error(`Timeline marker "${name}" is not defined`);
+  }
+  context.resolving.add(name);
+  const seconds =
+    typeof declaration === 'number'
+      ? finiteTime(name, declaration)
+      : resolveRelative(name, declaration, context);
+  context.resolving.delete(name);
+  context.resolved.set(name, seconds);
+  return seconds;
+}
+
+/**
+ * Declare named timeline markers in code.
+ *
+ * Returns a plain `Record<string, number>` of markers in seconds, ready for
+ * `video({ markers })`. Declare each marker as absolute seconds, or as `[name, offset]`
+ * to place it relative to another declared marker (chains and negative offsets work;
+ * cycles throw). Reference markers by name from `f.at`, `f.tween`, `f.stagger`,
+ * `f.fade`, scene windows, `camera` / `camera3d` keys, and journey starts — or read the
+ * typed values directly off the returned object.
+ *
+ * @param declarations Marker names mapped to seconds or `[name, offset]` references.
+ *
+ * @example
+ * ```ts
+ * import { timeline, video } from '@video/renderer';
+ *
+ * const cues = timeline({
+ *   trainApproach: 0.15,
+ *   trainArrives: ['trainApproach', 6.4],
+ *   outro: ['trainArrives', 1.5],
+ * });
+ *
+ * export default video({
+ *   duration: cues.outro + 1,
+ *   markers: cues,
+ *   render: [
+ *     ['trainApproach', (f) => f.route(route, f.tween('trainApproach', 2.6))],
+ *   ],
+ * });
+ * ```
+ */
+export function timeline<const T extends MarkerDeclaration>(
+  declarations: T,
+): Timeline<keyof T & string> {
+  const context: TimelineContext = { declarations, resolved: new Map(), resolving: new Set() };
+  const entries = Object.keys(declarations).map(
+    (name) => [name, resolveMarker(name, context)] as const,
+  );
+  return Object.fromEntries(entries) as Timeline<keyof T & string>;
+}

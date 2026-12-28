@@ -128,6 +128,12 @@ const SECTIONS: SectionSpec[] = [
     frameGroups: FRAME_GROUPS,
   },
   {
+    title: 'Timeline markers',
+    intro:
+      'Declare named narration cues in code with `timeline()`: absolute seconds or offsets relative to another marker, referenced by name from timing helpers, scene windows, camera keys, and journeys.',
+    files: ['packages/renderer/src/core/timeline.ts'],
+  },
+  {
     title: 'Scenes and composition',
     intro:
       'Scene windows, `sequence()`, and `reveal()` fade layers in and out on narration cues. Times accept seconds or timeline marker names.',
@@ -373,10 +379,10 @@ const PAGES: PageSpec[] = [
   },
   {
     slug: 'scenes',
-    title: 'Scenes and composition',
+    title: 'Timeline, scenes and composition',
     summary:
-      'Scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.',
-    sections: ['Scenes and composition'],
+      'Code-declared timeline markers with `timeline()`, plus scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.',
+    sections: ['Timeline markers', 'Scenes and composition'],
   },
   {
     slug: 'animation-and-camera',
@@ -517,13 +523,18 @@ const QUICK_START = `
 A video is a default-exported \`VideoSpec\` in \`videos/<name>/src/video.ts\`. The compact API uses one import and a single \`f\` frame argument:
 
 \`\`\`ts
-import { video } from '@video/renderer';
+import { timeline, video } from '@video/renderer';
 
-import timeline from '../timeline.json';
+const cues = timeline({
+  intro: 0,
+  zoomEurope: 2.4,
+  drawRoute: 5.0,
+  outro: ['drawRoute', 5.2], // offsets relative to another marker
+});
 
 export default video({
   duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
-  markers: timeline,
+  markers: cues,
   theme: { accent: '#58d5ff' }, // partial Theme override
   audio: 'assets/audio.m4a', // optional; relative to the video project directory
   camera: [
@@ -542,7 +553,7 @@ export default video({
 
 const CONVENTIONS = `
 - **Pure function of time**: \`render(frame)\` draws everything from \`frame.time\`; never accumulate state or call \`Math.random()\` at render time.
-- **Times**: \`camera\`, scene windows, \`f.at\`, \`f.tween\`, \`f.stagger\`, and \`f.fade\` accept seconds or timeline marker names.
+- **Times**: \`camera\`, scene windows, \`f.at\`, \`f.tween\`, \`f.stagger\`, and \`f.fade\` accept seconds or timeline marker names. Declare markers in code with \`timeline({ name: seconds })\` and pass the result as \`video({ markers })\`; use \`[name, offset]\` to place a marker relative to another.
 - **Scene windows**: \`(f) => ...\` is always on; \`[in, draw]\` fades in at \`in\`; \`[in, out, draw]\` fades out starting at \`out\`; \`[in, out, draw, [fadeIn, fadeOut]]\` sets explicit fades. \`scene()\`, \`sequence()\`, and \`reveal()\` are also exported.
 - **Style shorthands**: a bare color string is a fill for closed shapes and a stroke for paths; \`rect\`/\`roundedRect\` accept \`[x, y, width, height]\`; \`f.text(str, x, y, 68)\` sets font size and \`f.text(str, x, y, '#fff')\` sets color.
 - **Screen-pixel widths**: GeoJSON, OSM, route, track, and marker stroke widths are screen pixels, independent of camera zoom.

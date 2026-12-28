@@ -9,25 +9,25 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 
 ## Pages
 
-| Page                                               | Covers                                                                                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| [video() and VideoSpec](video-and-spec.md)         | The compact entry point: quick-start example, conventions, `video()`, and the `VideoSpec` they return.                               |
-| [Frame](frame.md)                                  | The drawing surface passed to every layer: state and transforms, shapes, text, images, time helpers, and map overlays.               |
-| [Scenes and composition](scenes.md)                | Scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.                                          |
-| [Animation and camera](animation-and-camera.md)    | Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.                                              |
-| [3D camera and geology](camera-3d-and-geology.md)  | Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, and the legend. |
-| [Theme](theme.md)                                  | Theme colors, font stacks, and the type scale, with presets and partial overrides.                                                   |
-| [Shapes and plates](shapes-and-plates.md)          | Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.                        |
-| [Text](text.md)                                    | Text style resolution, font strings, wrapping, drawing, and measurement.                                                             |
-| [Caching and platform](caching-and-platform.md)    | Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.                          |
-| [Map and GeoJSON](map-and-geo.md)                  | Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.           |
-| [OSM basemaps and points](osm.md)                  | OSM layer taxonomy, dark/light palettes, basemap drawing, and points.                                                                |
-| [Data library](data.md)                            | `@video/data`: cached OSM, geology, terrain, and world-atlas loaders with attribution, Overpass fetch, and the data fetch CLI.       |
-| [Transit, pins, and overlays](transit-and-pins.md) | Routes, markers, pins, callouts, rail tracks, station badges, trains, and arrivals.                                                  |
-| [Journeys](journeys.md)                            | Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.                                             |
-| [Host: preview](host-preview.md)                   | Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.                     |
-| [Host: render, verify, and CLI](host-cli.md)       | Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.                      |
-| [Host: benchmark](benchmark.md)                    | Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.                                             |
+| Page                                               | Covers                                                                                                                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [video() and VideoSpec](video-and-spec.md)         | The compact entry point: quick-start example, conventions, `video()`, and the `VideoSpec` they return.                                             |
+| [Frame](frame.md)                                  | The drawing surface passed to every layer: state and transforms, shapes, text, images, time helpers, and map overlays.                             |
+| [Timeline, scenes and composition](scenes.md)      | Code-declared timeline markers with `timeline()`, plus scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues. |
+| [Animation and camera](animation-and-camera.md)    | Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.                                                            |
+| [3D camera and geology](camera-3d-and-geology.md)  | Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, and the legend.               |
+| [Theme](theme.md)                                  | Theme colors, font stacks, and the type scale, with presets and partial overrides.                                                                 |
+| [Shapes and plates](shapes-and-plates.md)          | Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.                                      |
+| [Text](text.md)                                    | Text style resolution, font strings, wrapping, drawing, and measurement.                                                                           |
+| [Caching and platform](caching-and-platform.md)    | Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.                                        |
+| [Map and GeoJSON](map-and-geo.md)                  | Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.                         |
+| [OSM basemaps and points](osm.md)                  | OSM layer taxonomy, dark/light palettes, basemap drawing, and points.                                                                              |
+| [Data library](data.md)                            | `@video/data`: cached OSM, geology, terrain, and world-atlas loaders with attribution, Overpass fetch, and the data fetch CLI.                     |
+| [Transit, pins, and overlays](transit-and-pins.md) | Routes, markers, pins, callouts, rail tracks, station badges, trains, and arrivals.                                                                |
+| [Journeys](journeys.md)                            | Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.                                                           |
+| [Host: preview](host-preview.md)                   | Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.                                   |
+| [Host: render, verify, and CLI](host-cli.md)       | Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.                                    |
+| [Host: benchmark](benchmark.md)                    | Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.                                                           |
 
 ## Package entry points
 

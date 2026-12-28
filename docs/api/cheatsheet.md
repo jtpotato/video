@@ -108,9 +108,13 @@ class Frame {
 }
 ```
 
-## [Scenes and composition](scenes.md)
+## [Timeline, scenes and composition](scenes.md)
 
 ```ts
+type MarkerTime = number | readonly [name: string, offset: number];
+type MarkerDeclaration = Record<string, MarkerTime>;
+type Timeline<K extends string = string> = Record<K, number> & Record<string, number>;
+function timeline<const T extends MarkerDeclaration>( declarations: T, ): Timeline<keyof T & string>
 type TimeRef = number | string;
 interface RevealOptions {
   in?: TimeRef;
@@ -679,7 +683,7 @@ declare const OSM_ATTRIBUTION: Attribution;
 declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
 declare const KIGAM_ATTRIBUTION: Attribution;
 declare const TERRAIN_ATTRIBUTION: Attribution;
-type WithAttribution = T & { attribution: Attribution[] };
+type WithAttribution<T> = T & { attribution: Attribution[] };
 function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
 interface CacheOptions {
   cache: string | URL;

@@ -12,13 +12,18 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 A video is a default-exported `VideoSpec` in `videos/<name>/src/video.ts`. The compact API uses one import and a single `f` frame argument:
 
 ```ts
-import { video } from '@video/renderer';
+import { timeline, video } from '@video/renderer';
 
-import timeline from '../timeline.json';
+const cues = timeline({
+  intro: 0,
+  zoomEurope: 2.4,
+  drawRoute: 5.0,
+  outro: ['drawRoute', 5.2], // offsets relative to another marker
+});
 
 export default video({
   duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
-  markers: timeline,
+  markers: cues,
   theme: { accent: '#58d5ff' }, // partial Theme override
   audio: 'assets/audio.m4a', // optional; relative to the video project directory
   camera: [
@@ -37,7 +42,7 @@ export default video({
 ### Conventions
 
 - **Pure function of time**: `render(frame)` draws everything from `frame.time`; never accumulate state or call `Math.random()` at render time.
-- **Times**: `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, and `f.fade` accept seconds or timeline marker names.
+- **Times**: `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, and `f.fade` accept seconds or timeline marker names. Declare markers in code with `timeline({ name: seconds })` and pass the result as `video({ markers })`; use `[name, offset]` to place a marker relative to another.
 - **Scene windows**: `(f) => ...` is always on; `[in, draw]` fades in at `in`; `[in, out, draw]` fades out starting at `out`; `[in, out, draw, [fadeIn, fadeOut]]` sets explicit fades. `scene()`, `sequence()`, and `reveal()` are also exported.
 - **Style shorthands**: a bare color string is a fill for closed shapes and a stroke for paths; `rect`/`roundedRect` accept `[x, y, width, height]`; `f.text(str, x, y, 68)` sets font size and `f.text(str, x, y, '#fff')` sets color.
 - **Screen-pixel widths**: GeoJSON, OSM, route, track, and marker stroke widths are screen pixels, independent of camera zoom.
@@ -51,19 +56,19 @@ Source: `packages/renderer/src/core/video.ts`
 
 A video is a pure function from time (seconds) to pixels.
 
-| Field       | Type                     | Description                                                                   |
-| ----------- | ------------------------ | ----------------------------------------------------------------------------- |
-| `name`      | `string`                 | Video name used for output filenames and error messages (default `'video'`).  |
-| `width`     | `number`                 | Canvas width in pixels (default 1920).                                        |
-| `height`    | `number`                 | Canvas height in pixels (default 1080).                                       |
-| `fps`       | `number`                 | Frames per second (default 60).                                               |
-| `duration`  | `number`                 | Duration in seconds.                                                          |
-| `theme?`    | `ThemeOverrides`         | Partial theme overrides merged over `defaultTheme`.                           |
-| `audio?`    | `string`                 | Audio file path relative to the video project directory (optional).           |
-| `markers?`  | `Record<string, number>` | Named timestamps in seconds for syncing animations to narration.              |
-| `camera?`   | `CameraKey[]`            | Camera track interpolated at `frame.time` and exposed as `frame.camera`.      |
-| `camera3d?` | `Camera3DTimedKey[]`     | 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. |
-| `render`    | `SceneLayer`             | Draw function, or a list of layers / `scene()` windows composed in order.     |
+| Field       | Type                     | Description                                                                                       |
+| ----------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `name`      | `string`                 | Video name used for output filenames and error messages (default `'video'`).                      |
+| `width`     | `number`                 | Canvas width in pixels (default 1920).                                                            |
+| `height`    | `number`                 | Canvas height in pixels (default 1080).                                                           |
+| `fps`       | `number`                 | Frames per second (default 60).                                                                   |
+| `duration`  | `number`                 | Duration in seconds.                                                                              |
+| `theme?`    | `ThemeOverrides`         | Partial theme overrides merged over `defaultTheme`.                                               |
+| `audio?`    | `string`                 | Audio file path relative to the video project directory (optional).                               |
+| `markers?`  | `Record<string, number>` | Named timestamps in seconds for syncing animations to narration (declare them with `timeline()`). |
+| `camera?`   | `CameraKey[]`            | Camera track interpolated at `frame.time` and exposed as `frame.camera`.                          |
+| `camera3d?` | `Camera3DTimedKey[]`     | 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`.                     |
+| `render`    | `SceneLayer`             | Draw function, or a list of layers / `scene()` windows composed in order.                         |
 
 ### `VideoOptions`
 

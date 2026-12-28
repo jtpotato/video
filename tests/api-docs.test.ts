@@ -252,6 +252,20 @@ describe('API docs parser — declarations', () => {
   });
 });
 
+describe('API docs parser — generic type aliases', () => {
+  test('keeps generic type parameters on type aliases', () => {
+    const mod = parseModule(
+      '/** Generic alias. */\nexport type Box<T extends string = string> = Record<T, number>;',
+    );
+    const alias = mod.exports.find((item) => item.kind === 'type');
+    expect(alias?.kind).toBe('type');
+    if (alias?.kind === 'type') {
+      expect(alias.generic).toBe('<T extends string = string>');
+      expect(alias.type).toBe('Record<T, number>');
+    }
+  });
+});
+
 describe('API docs parser — CLI flags', () => {
   test('parses CLI flag metadata arrays', () => {
     const flags = parseCliFlagArray(`[

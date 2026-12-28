@@ -81,6 +81,7 @@ video/
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
+│       │   │   ├── timeline.ts            # Code-declared timeline markers and relative-time resolution
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering

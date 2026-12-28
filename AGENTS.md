@@ -109,10 +109,8 @@ Always verify with `--check --sheet` before considering a visual change done:
 median/p95/mean/fps from timed `renderFrame` calls (readback and ffmpeg excluded). Options:
 `--save bench.json`, `--baseline bench.json --max-regression 10`, `--filter geojson,text
 --iterations 10 --samples 20`, `--json`, `--warmup n`, `--scale n`. Baseline comparison
-prints per-case median deltas, lists added/removed cases, and exits non-zero past
-`--max-regression <pct>`; compare on the same machine and scale. Programmatic helpers live
-at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBenchmarks`,
-`benchmarkVideo`).
+prints per-case median deltas and exits non-zero past `--max-regression <pct>`; compare on the
+same machine and scale. Programmatic helpers live at `@video/renderer/benchmark`.
 
 ## Project rules
 
@@ -142,15 +140,15 @@ exposed as `video-renderer`. **Full reference:** [docs/api/index.md](docs/api/in
 ### Compact API cheat sheet
 
 ```ts
-import { video } from '@video/renderer'; // the only import most videos need
+import { timeline, video } from '@video/renderer'; // usually the only imports
 
-import timeline from '../timeline.json';
+const cues = timeline({ intro: 0, zoomEurope: 2.4, drawRoute: 5, outro: ['drawRoute', 5.2] });
 
 export default video({
   duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
-  markers: timeline,
+  markers: cues,
   theme: { accent: '#58d5ff' }, // partial Theme override
-  audio: 'assets/audio.m4a', // optional; relative to the video project directory
+  audio: 'assets/audio.m4a', // optional; relative to the project dir
   camera: [
     // [time, value, ease?]; value = partial Camera | bbox | bounds
     [0, [-170, -60, 170, 75, 0.04]], // [west, south, east, north, padding?]
@@ -166,8 +164,8 @@ export default video({
 
 Times in `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, and `f.fade` accept
 seconds **or timeline marker names**. Layer functions and their `f` parameter are
-contextually typed, so no `Frame` or `VideoSpec` import is needed. See
-[`videos/map-starter/src/video.ts`](videos/map-starter/src/video.ts) for a full example.
+contextually typed, so no `Frame` or `VideoSpec` import is needed. Full example:
+[`videos/map-starter/src/video.ts`](videos/map-starter/src/video.ts).
 
 `f` methods:
 
@@ -226,12 +224,12 @@ Data fetching lives in `@video/data` (`packages/data`), keeping the renderer pur
 
 ### Timeline markers & audio sync
 
-Keep narration timestamps in `videos/<name>/timeline.json` and import it in `video.ts` as
-`markers` so they can be adjusted without touching animation code. Use `at(video, 'drawRoute')`
-for seconds (throws if missing), or prefer `f.at('drawRoute')` / `f.tween('drawRoute', 1.5)`
-inside a layer.
+Declare narration cues in code with `timeline({ name: seconds })` and pass the result as
+`video({ markers })`. Values are absolute seconds or `[name, offset]` relative to another
+marker (chains work; cycles throw). Reference markers by name in `f.at`, `f.tween`, scene
+windows, camera keys, and `at(video, name)`, or read `cues.drawRoute`.
 
-The browser preview shows scene tabs for multi-scene projects, marker buttons, play/pause
+The browser preview shows scene tabs, marker buttons, play/pause
 (`Space`), frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is passed
 to `mountPreview`, playback follows the audio element's clock. `renderVideo` (headless)
 muxes `video.audio` (or `--audio`) when the file exists, else falls back to silent video
@@ -261,7 +259,7 @@ with a warning.
    every workspace package.
 
 2. Register scenes in `scenes.json` (`{ "default": "arrival", "scenes": { "arrival": "src/video.ts", "walk": "src/walk.ts" } }`); without it the project falls back to `src/video.ts`. The generated preview imports every scene with a scene switcher; add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom `index.html` override.
-3. Add `timeline.json` with named timestamps and each scene file exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). Scenes are independent videos sharing `src/` modules; project scripts (`dev`, `build`, `still`, `render`, `verify`) run the whole project and the CLI iterates every registered scene.
+3. Declare timeline markers in code with `timeline({...})` and have each scene file export `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). Scenes are independent videos sharing `src/` modules; project scripts (`dev`, `build`, `still`, `render`, `verify`) run the whole project and the CLI iterates every registered scene.
 4. Add the folder name to `active` in `videos.json` (root scripts and CI only touch active projects), then `bun install`, `bun run ci`, and `bun run verify <name>`.
 
 ## Extending the library

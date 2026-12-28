@@ -148,19 +148,19 @@ function renderInterface(builder: DocBuilder, doc: InterfaceDoc): void {
   builder.table(['Field', 'Type', 'Description'], fieldRows(doc.fields));
 }
 
-function formatTypeAlias(name: string, type: string): string {
+function formatTypeAlias(name: string, type: string, generic = ''): string {
   const parts = splitTopLevel(type, '|');
   if (parts.length > 1 && type.length > 80) {
     const lines = parts.map((part) => `  | ${part}`);
-    return `type ${name} =\n${lines.join('\n')}`;
+    return `type ${name}${generic} =\n${lines.join('\n')}`;
   }
-  return `type ${name} = ${type}`;
+  return `type ${name}${generic} = ${type}`;
 }
 
 function renderType(builder: DocBuilder, doc: TypeDoc): void {
   builder.heading(3, `\`${doc.name}\``);
   renderDocBlock(builder, doc.doc);
-  builder.code('ts', formatTypeAlias(doc.name, doc.type));
+  builder.code('ts', formatTypeAlias(doc.name, doc.type, doc.generic));
 }
 
 function formatSignature(signature: string): string {
@@ -523,7 +523,7 @@ export function signatureLines(doc: ExportDoc): string[] {
     return interfaceSignature(doc);
   }
   if (doc.kind === 'type') {
-    return [`type ${doc.name} = ${normalizeWhitespace(doc.type)};`];
+    return [`type ${doc.name}${doc.generic ?? ''} = ${normalizeWhitespace(doc.type)};`];
   }
   if (doc.kind === 'function') {
     return functionSignature(doc);
