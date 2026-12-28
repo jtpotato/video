@@ -36,16 +36,24 @@ describe('frosted plate fallback', () => {
     });
     expect(drew).toBe(true);
     expect(calls.some((call) => call.name === 'drawImage')).toBe(false);
+    const shadowFill = calls.findIndex((call) => call.name === 'fill');
     const fillIndex = calls.findIndex((call) => call.name === 'fillRect');
+    const strokeIndex = calls.findIndex((call) => call.name === 'stroke');
     const textIndex = calls.findIndex((call) => call.name === 'fillText');
-    expect(fillIndex).toBeGreaterThanOrEqual(0);
-    expect(textIndex).toBeGreaterThan(fillIndex);
-    expect(calls.some((call) => call.name === 'stroke')).toBe(true);
+    expect(shadowFill).toBeGreaterThanOrEqual(0);
+    expect(fillIndex).toBeGreaterThan(shadowFill);
+    expect(strokeIndex).toBeGreaterThan(fillIndex);
+    expect(textIndex).toBeGreaterThan(strokeIndex);
+    expect(
+      writes.some(
+        (write) => write.name === 'globalCompositeOperation' && write.value === 'source-over',
+      ),
+    ).toBe(true);
     expect(
       writes.some(
         (write) => write.name === 'globalCompositeOperation' && write.value === 'destination-over',
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       writes.some((write) => write.name === 'fillStyle' && write.value === frame.theme.plate),
     ).toBe(true);
@@ -79,5 +87,30 @@ describe('frosted plate in Skia', () => {
     expect(Array.from(blurred.slice(outside, outside + 4))).toEqual([0, 0, 0, 255]);
     const inside = (100 * 300 + 100) * 4;
     expect(Array.from(blurred.slice(inside, inside + 4))).not.toEqual([0, 0, 0, 255]);
+  });
+
+  test('draws the shadow before the backdrop with source-over so it is visible', () => {
+    registerBundledFonts();
+    const render = (shadowBlur: number) => {
+      const canvas = createCanvas(300, 200);
+      const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 300, 200);
+      const frame = new Frame(ctx, { width: 300, height: 200, time: 0 });
+      frame.plate([80, 60, 140, 80], {
+        radius: 12,
+        blur: 0,
+        shadowBlur,
+        shadowOffsetY: 6,
+        borderWidth: 0,
+      });
+      return ctx.getImageData(0, 0, 300, 200).data;
+    };
+    const withShadow = render(16);
+    const withoutShadow = render(0);
+    const below = (150 * 300 + 150) * 4;
+    expect(withShadow[below]).toBeLessThan(withoutShadow[below]!);
+    const farOutside = (10 * 300 + 10) * 4;
+    expect(Array.from(withShadow.slice(farOutside, farOutside + 4))).toEqual([255, 255, 255, 255]);
   });
 });
