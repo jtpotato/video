@@ -2,6 +2,7 @@
 
 import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
+import { type DotCloudOptions, drawDotCloud } from '../draw/dots.ts';
 import {
   drawGroundLabels,
   type GroundLabel,
@@ -448,6 +449,15 @@ export class Frame {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /**
+   * Draw a deterministic cloud of dots scattered inside a circle.
+   *
+   * @param options Cloud center, radius, count, seed, color, size, and opacity.
+   */
+  dots(options: DotCloudOptions): void {
+    drawDotCloud(this.ctx, options, this.theme.foreground);
   }
 
   /**

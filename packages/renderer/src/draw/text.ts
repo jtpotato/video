@@ -18,6 +18,8 @@ export interface TextStyle {
   fontFamily?: string;
   /** Font weight (default 500). */
   fontWeight?: number | string;
+  /** Font style, e.g. `'italic'` for math or emphasis (default `'normal'`). */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
   /** Fill color (default `theme.foreground`). */
   color?: string;
   /** Horizontal alignment (default `'center'`). */
@@ -46,6 +48,11 @@ export interface TextStyle {
   strokeWidth?: number;
   /** Opacity multiplier (default 1). */
   alpha?: number;
+  /**
+   * Fraction of characters drawn, 0..1 (default 1). Useful for typewriter reveals;
+   * affects drawing only (measureText measures the full string).
+   */
+  reveal?: number;
 }
 
 /** A style object, a color string, or a bare font size in pixels. */
@@ -184,8 +191,9 @@ function fontStack(fontFamily: string): string {
 
 /** Build a CSS font string from a text style (default `500 48px sans-serif`). */
 export function fontString(style: Text = {}): string {
-  const { fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
-  return `${fontWeight ?? 500} ${fontSize ?? 48}px ${fontStack(fontFamily ?? 'sans-serif')}`;
+  const { fontStyle, fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
+  const stylePrefix = fontStyle && fontStyle !== 'normal' ? `${fontStyle} ` : '';
+  return `${stylePrefix}${fontWeight ?? 500} ${fontSize ?? 48}px ${fontStack(fontFamily ?? 'sans-serif')}`;
 }
 
 function readCtxString(ctx: CanvasRenderingContext2D, prop: string): string {
@@ -344,6 +352,15 @@ function drawSpacedLine(
   });
 }
 
+function revealedText(text: string, reveal: number | undefined): string {
+  if (reveal === undefined || reveal >= 1) {
+    return text;
+  }
+  const clamped = Math.min(1, Math.max(0, reveal));
+  const chars = Array.from(text);
+  return chars.slice(0, Math.ceil(chars.length * clamped)).join('');
+}
+
 /**
  * Draw (optionally wrapped) text at `(x, y)` using Canvas2D text options.
  *
@@ -359,12 +376,16 @@ export function drawText(
   style: Text = {},
 ): void {
   const resolved = resolveTextStyle(style);
+  const visible = revealedText(text, resolved.reveal);
+  if (visible === '') {
+    return;
+  }
   ctx.save();
   const nativeSpacing = applyTextStyle(ctx, resolved);
   const manualSpacing = nativeSpacing ? 0 : (resolved.letterSpacing ?? 0);
   const lines = resolved.maxWidth
-    ? wrapText(ctx, text, resolved.maxWidth, manualSpacing)
-    : text.split('\n');
+    ? wrapText(ctx, visible, resolved.maxWidth, manualSpacing)
+    : visible.split('\n');
   const step = (resolved.fontSize ?? 48) * (resolved.lineHeight ?? 1.25);
   const startY = y - ((lines.length - 1) * step) / 2;
   lines.forEach((line, index) => {

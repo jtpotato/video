@@ -91,6 +91,7 @@ video/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
+│       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels

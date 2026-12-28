@@ -1,7 +1,7 @@
-import { video } from '@video/renderer';
+import { slicePolyline, video } from '@video/renderer';
 import type { Vec2 } from '@video/renderer';
 
-import { at, slicePolyline, THEME } from './helpers';
+import { at, THEME } from './helpers';
 
 const TRIANGLE: Vec2[] = [at(-640, 160), at(-290, 160), at(-290, -40), at(-640, 160)];
 const EQUATION = at(250, 20);
@@ -20,6 +20,7 @@ export default video({
       f.text('a² + b² = c²', EQUATION[0], EQUATION[1], {
         size: 96,
         font: 'Georgia, "Times New Roman", serif',
+        fontStyle: 'italic',
         color: f.theme.foreground,
         alpha: progress,
       });

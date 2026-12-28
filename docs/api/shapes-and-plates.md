@@ -167,6 +167,93 @@ function drawArrow(
 | `to`      | `Vec2`                     | Tip point `[x, y]` in pixels.            |
 | `options` | `ArrowOptions`             | Style and arrowhead size. (default `{}`) |
 
+### `polylineLength`
+
+Total arc length of an open polyline in pixels.
+
+```ts
+function polylineLength(points: readonly Vec2[]): number
+```
+
+| Parameter | Type              | Description               |
+| --------- | ----------------- | ------------------------- |
+| `points`  | `readonly Vec2[]` | Ordered points in pixels. |
+
+### `slicePolyline`
+
+Clip an open polyline to the first `progress` fraction of its arc length.
+
+```ts
+function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[]
+```
+
+| Parameter  | Type              | Description                                           |
+| ---------- | ----------------- | ----------------------------------------------------- |
+| `points`   | `readonly Vec2[]` | Ordered points in pixels.                             |
+| `progress` | —                 | Fraction of the arc length to keep, 0..1 (default 1). |
+
+## Dot clouds
+
+Deterministic seeded scatter of dots inside a circle for decorative point clouds and particle fields.
+
+Source: `packages/renderer/src/draw/dots.ts`
+
+### `DotCloudOptions`
+
+Options for a deterministic cloud of dots scattered inside a circle.
+
+| Field     | Type     | Description                                                              |
+| --------- | -------- | ------------------------------------------------------------------------ |
+| `center`  | `Vec2`   | Cloud center in pixels.                                                  |
+| `radius`  | `number` | Cloud radius in pixels.                                                  |
+| `count?`  | `number` | Number of dots (default 64).                                             |
+| `seed?`   | `number` | Seed for the deterministic scatter (default 1).                          |
+| `color?`  | `string` | Dot color (default `theme.foreground`).                                  |
+| `size?`   | `number` | Base dot radius in pixels; each dot varies around it (default 4).        |
+| `alpha?`  | `number` | Opacity multiplier for the whole cloud, 0..1 (default 1).                |
+| `hollow?` | `number` | Fraction of the radius left empty around the center, 0..1 (default 0.1). |
+
+### `DotPlacement`
+
+One placed dot of a dot cloud.
+
+| Field    | Type     | Description                             |
+| -------- | -------- | --------------------------------------- |
+| `dx`     | `number` | Offset from the cloud center in pixels. |
+| `dy`     | `number` | Offset from the cloud center in pixels. |
+| `radius` | `number` | Dot radius in pixels.                   |
+| `alpha`  | `number` | Relative opacity, 0..1.                 |
+
+### `dotCloudPlacements`
+
+Compute a deterministic dot layout inside a circle (radial `sqrt` scatter).
+
+```ts
+function dotCloudPlacements(options: DotCloudOptions): DotPlacement[]
+```
+
+| Parameter | Type              | Description                                |
+| --------- | ----------------- | ------------------------------------------ |
+| `options` | `DotCloudOptions` | Cloud center, radius, and scatter options. |
+
+### `drawDotCloud`
+
+Draw a deterministic cloud of dots with one fill color and varied dot sizes/opacities.
+
+```ts
+function drawDotCloud(
+  ctx: CanvasRenderingContext2D,
+  options: DotCloudOptions,
+  defaultColor = '#ffffff',
+): void
+```
+
+| Parameter      | Type                       | Description                                                             |
+| -------------- | -------------------------- | ----------------------------------------------------------------------- |
+| `ctx`          | `CanvasRenderingContext2D` | Canvas2D context.                                                       |
+| `options`      | `DotCloudOptions`          | Cloud center, radius, and scatter options.                              |
+| `defaultColor` | —                          | Fallback dot color when `options.color` is unset. (default `'#ffffff'`) |
+
 ## Plates and place labels
 
 Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.

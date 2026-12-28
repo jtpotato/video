@@ -220,6 +220,18 @@ arrow(from: Vec2, to: Vec2, style: Shape = {}, headSize = 16): void
 | `style`    | `Shape` | Shape style or bare color string (stroke). (default `{}`) |
 | `headSize` | —       | Arrowhead length in pixels (default 16).                  |
 
+#### `Frame.dots`
+
+Draw a deterministic cloud of dots scattered inside a circle.
+
+```ts
+dots(options: DotCloudOptions): void
+```
+
+| Parameter | Type              | Description                                                  |
+| --------- | ----------------- | ------------------------------------------------------------ |
+| `options` | `DotCloudOptions` | Cloud center, radius, count, seed, color, size, and opacity. |
+
 #### `Frame.plate`
 
 Draw a frosted-glass plate over the canvas, then optional content on top.

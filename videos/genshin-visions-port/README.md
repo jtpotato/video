@@ -47,20 +47,33 @@ Motion Canvas components from `concise-motion-core` (`PointCloud`, `Spawner`, `s
   scale and fade the cloud.
 - **Spawner** — five labels spawn from the centre out to a 400px ring; collapse pulls them back in.
 - **fadeInFrom('bottom')** — an eased rise+fade entrance helper (`enter()`).
-- **CodeBlock** — a monospace typewriter with a block cursor; the prefix replacement becomes a
-  retype of the second line rather than a diff animation.
-- **LaTeX** — rendered as plain serif text with Unicode superscripts.
+- **CodeBlock** — the monospace typewriter now uses the renderer's `TextStyle.reveal` field with
+  a block cursor positioned by `measureText`; the prefix replacement retypes the second line
+  rather than animating a diff.
+- **LaTeX** — rendered as italic serif text with Unicode superscripts.
 
-## Library gauge findings (as of this port)
+## Library gauge
 
-- No LaTeX/math text renderer; Unicode superscripts work as a fallback.
-- No code-block or typewriter primitive; a scene-local monospace cursor sequence is required.
-- No point-cloud / spawner / relative-layout containers. The original `Rect layout wrap` row
-  becomes a hand-positioned 3×2 grid, and every element is drawn with absolute coordinates.
+Primitives added to `@video/renderer` while porting (used by the scenes above):
+
+- `TextStyle.fontStyle` (`'italic'` / `'oblique'`) and CSS font-style support in `fontString()`.
+- `TextStyle.reveal` (0..1): draw a leading fraction of a string for typewriter reveals.
+- `polylineLength()` and `slicePolyline()`: arc-length helpers for draw-on/undraw animations
+  (used for the triangle).
+- `f.dots(options)` / `drawDotCloud()` / `dotCloudPlacements()`: deterministic seeded dot clouds
+  with radial `sqrt` scatter, per-dot size/opacity variation, and a hollow-center option.
+
+Remaining friction/gaps:
+
+- No LaTeX/math renderer; Unicode superscripts work as a fallback.
+- No code-block primitive (syntax colours, edit diffs); the typewriter is still scene-local.
+- No spawner / relative-layout containers. The original `Rect layout wrap` row becomes a
+  hand-positioned 3×2 grid, and every element is drawn with absolute coordinates.
 - No scene-graph transform inheritance: scaling the Geo circle (label offset/text size) has to be
   recomputed along with the circle radius.
-- No text italic style; the equation uses a serif font stack instead.
+- Screen coordinates are top-left origin while the legacy Motion Canvas scenes use a centered
+  origin; every scene maps through `at(x, y)` (a general frame-center option could help).
 - `--check` treats the intentionally empty `wait` scene as `no-motion-start` (plus blank-frame
   warnings on scene in/out holds); every other scene verifies clean.
-- Rendering all ten scenes with `--check --sheet` is fast (~3.5s headless, including contact
-  sheets), so the renderer handled this content without any engine changes.
+- Rendering all ten scenes with `--check --sheet` is fast (~4.5s headless, including contact
+  sheets), so the renderer handled this content without performance work.

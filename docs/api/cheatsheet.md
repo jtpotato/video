@@ -72,6 +72,7 @@ class Frame {
   ellipse([x, y]: Vec2, [radiusX, radiusY]: Vec2, style: Shape = {}): void;
   line(from: Vec2, to: Vec2, style: Shape = {}): void;
   polyline(points: Vec2[], style: Shape = {}): void;
+  dots(options: DotCloudOptions): void;
   polygon(rings: Vec2[][], style: Shape = {}): void;
   arrow(from: Vec2, to: Vec2, style: Shape = {}, headSize = 16): void;
   text(text: string, x: number, y: number, style: Text = {}): void;
@@ -470,6 +471,26 @@ interface ArrowOptions {
   headSize?: number;
 }
 function drawArrow( ctx: CanvasRenderingContext2D, from: Vec2, to: Vec2, options: ArrowOptions = {}, ): void
+function polylineLength(points: readonly Vec2[]): number
+function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[]
+interface DotCloudOptions {
+  center: Vec2;
+  radius: number;
+  count?: number;
+  seed?: number;
+  color?: string;
+  size?: number;
+  alpha?: number;
+  hollow?: number;
+}
+interface DotPlacement {
+  dx: number;
+  dy: number;
+  radius: number;
+  alpha: number;
+}
+function dotCloudPlacements(options: DotCloudOptions): DotPlacement[]
+function drawDotCloud( ctx: CanvasRenderingContext2D, options: DotCloudOptions, defaultColor = '#ffffff', ): void
 interface PlateOptions {
   radius?: number;
   blur?: number;
@@ -560,6 +581,7 @@ interface TextStyle {
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic' | 'oblique';
   color?: string;
   align?: CanvasTextAlign;
   baseline?: CanvasTextBaseline;
@@ -574,6 +596,7 @@ interface TextStyle {
   strokeColor?: string;
   strokeWidth?: number;
   alpha?: number;
+  reveal?: number;
 }
 type Text = number | string | TextStyle;
 function clearMeasureCache(): void

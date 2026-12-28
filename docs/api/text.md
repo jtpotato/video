@@ -15,29 +15,31 @@ Source: `packages/renderer/src/draw/text.ts`
 
 Text style options; short aliases are resolved by `resolveTextStyle()`.
 
-| Field                    | Type                 | Description                                                              |
-| ------------------------ | -------------------- | ------------------------------------------------------------------------ |
-| `size?`                  | `number`             | Shorter alias for `fontSize`.                                            |
-| `font?`                  | `string`             | Shorter alias for `fontFamily`.                                          |
-| `weight?`                | `number \| string`   | Shorter alias for `fontWeight`.                                          |
-| `outline?`               | `number`             | Outline stroke width; `strokeColor` defaults to the theme background.    |
-| `fontSize?`              | `number`             | Font size in pixels (default 48).                                        |
-| `fontFamily?`            | `string`             | CSS font family stack (default `theme.fontSans`).                        |
-| `fontWeight?`            | `number \| string`   | Font weight (default 500).                                               |
-| `color?`                 | `string`             | Fill color (default `theme.foreground`).                                 |
-| `align?`                 | `CanvasTextAlign`    | Horizontal alignment (default `'center'`).                               |
-| `baseline?`              | `CanvasTextBaseline` | Vertical baseline (default `'middle'`).                                  |
-| `maxWidth?`              | `number`             | Wrap lines to this width in pixels.                                      |
-| `lineHeight?`            | `number`             | Line height multiplier when wrapping (default 1.25).                     |
-| `letterSpacing?`         | `number`             | Extra spacing between characters in pixels (default 0).                  |
-| `fontVariationSettings?` | `string`             | CSS `font-variation-settings`, e.g. `"'wght" 700'` (default `'normal'`). |
-| `fontFeatureSettings?`   | `string`             | CSS `font-feature-settings`, e.g. `"'liga" 0'` (default `'normal'`).     |
-| `wordSpacing?`           | `number \| string`   | Extra spacing between words in pixels or a CSS length (default `0px`).   |
-| `textRendering?`         | `string`             | Canvas `textRendering` hint (default `'auto'`).                          |
-| `lang?`                  | `string`             | BCP 47 language tag for language-specific shaping (default `'inherit'`). |
-| `strokeColor?`           | `string`             | Outline stroke color (default `theme.background` when `outline` is set). |
-| `strokeWidth?`           | `number`             | Outline stroke width in pixels.                                          |
-| `alpha?`                 | `number`             | Opacity multiplier (default 1).                                          |
+| Field                    | Type                                | Description                                                                                                                                 |
+| ------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `size?`                  | `number`                            | Shorter alias for `fontSize`.                                                                                                               |
+| `font?`                  | `string`                            | Shorter alias for `fontFamily`.                                                                                                             |
+| `weight?`                | `number \| string`                  | Shorter alias for `fontWeight`.                                                                                                             |
+| `outline?`               | `number`                            | Outline stroke width; `strokeColor` defaults to the theme background.                                                                       |
+| `fontSize?`              | `number`                            | Font size in pixels (default 48).                                                                                                           |
+| `fontFamily?`            | `string`                            | CSS font family stack (default `theme.fontSans`).                                                                                           |
+| `fontWeight?`            | `number \| string`                  | Font weight (default 500).                                                                                                                  |
+| `fontStyle?`             | `'normal' \| 'italic' \| 'oblique'` | Font style, e.g. `'italic'` for math or emphasis (default `'normal'`).                                                                      |
+| `color?`                 | `string`                            | Fill color (default `theme.foreground`).                                                                                                    |
+| `align?`                 | `CanvasTextAlign`                   | Horizontal alignment (default `'center'`).                                                                                                  |
+| `baseline?`              | `CanvasTextBaseline`                | Vertical baseline (default `'middle'`).                                                                                                     |
+| `maxWidth?`              | `number`                            | Wrap lines to this width in pixels.                                                                                                         |
+| `lineHeight?`            | `number`                            | Line height multiplier when wrapping (default 1.25).                                                                                        |
+| `letterSpacing?`         | `number`                            | Extra spacing between characters in pixels (default 0).                                                                                     |
+| `fontVariationSettings?` | `string`                            | CSS `font-variation-settings`, e.g. `"'wght" 700'` (default `'normal'`).                                                                    |
+| `fontFeatureSettings?`   | `string`                            | CSS `font-feature-settings`, e.g. `"'liga" 0'` (default `'normal'`).                                                                        |
+| `wordSpacing?`           | `number \| string`                  | Extra spacing between words in pixels or a CSS length (default `0px`).                                                                      |
+| `textRendering?`         | `string`                            | Canvas `textRendering` hint (default `'auto'`).                                                                                             |
+| `lang?`                  | `string`                            | BCP 47 language tag for language-specific shaping (default `'inherit'`).                                                                    |
+| `strokeColor?`           | `string`                            | Outline stroke color (default `theme.background` when `outline` is set).                                                                    |
+| `strokeWidth?`           | `number`                            | Outline stroke width in pixels.                                                                                                             |
+| `alpha?`                 | `number`                            | Opacity multiplier (default 1).                                                                                                             |
+| `reveal?`                | `number`                            | Fraction of characters drawn, 0..1 (default 1). Useful for typewriter reveals; affects drawing only (measureText measures the full string). |
 
 ### `Text`
 

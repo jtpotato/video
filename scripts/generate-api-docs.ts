@@ -64,6 +64,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'polyline',
       'polygon',
       'arrow',
+      'dots',
       'plate',
       'placeLabel',
     ],
@@ -177,6 +178,12 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Shape styles, rectangle normalization, path tracing, and arrow drawing. `Frame` wraps these as methods.',
     files: ['packages/renderer/src/draw/shapes.ts'],
+  },
+  {
+    title: 'Dot clouds',
+    intro:
+      'Deterministic seeded scatter of dots inside a circle for decorative point clouds and particle fields.',
+    files: ['packages/renderer/src/draw/dots.ts'],
   },
   {
     title: 'Text',
@@ -431,7 +438,7 @@ const PAGES: PageSpec[] = [
     title: 'Shapes and plates',
     summary:
       'Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.',
-    sections: ['Shapes', 'Plates and place labels', 'Attributions', 'Images'],
+    sections: ['Shapes', 'Dot clouds', 'Plates and place labels', 'Attributions', 'Images'],
   },
   {
     slug: 'text',

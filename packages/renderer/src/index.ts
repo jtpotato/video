@@ -12,6 +12,7 @@ export * from './core/video.ts';
 export * from './draw/attribution.ts';
 export * from './draw/bokeh.ts';
 export * from './draw/cache.ts';
+export * from './draw/dots.ts';
 export * from './draw/ground-labels.ts';
 export * from './draw/layer-cache.ts';
 export * from './draw/place-label.ts';

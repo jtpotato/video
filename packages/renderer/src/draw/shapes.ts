@@ -223,3 +223,72 @@ export function drawArrow(
   ctx.fillStyle = style.stroke ?? style.fill ?? '#ffffff';
   ctx.fill();
 }
+
+/**
+ * Total arc length of an open polyline in pixels.
+ *
+ * @param points Ordered points in pixels.
+ */
+export function polylineLength(points: readonly Vec2[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += Math.hypot(
+      points[index]![0] - points[index - 1]![0],
+      points[index]![1] - points[index - 1]![1],
+    );
+  }
+  return total;
+}
+
+function pointAtLength(points: readonly Vec2[], target: number): Vec2 | undefined {
+  let remaining = target;
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]!;
+    const b = points[index]!;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (remaining < length) {
+      const ratio = length === 0 ? 0 : remaining / length;
+      return [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio];
+    }
+    remaining -= length;
+  }
+  return undefined;
+}
+
+function walkPrefix(points: readonly Vec2[], target: number): Vec2[] {
+  const out: Vec2[] = [];
+  let walked = 0;
+  for (const point of points) {
+    if (out.length > 0) {
+      const previous = out[out.length - 1]!;
+      walked += Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+    }
+    if (walked > target) {
+      break;
+    }
+    out.push(point);
+  }
+  const tip = pointAtLength(points, target);
+  const last = out[out.length - 1];
+  if (tip && last && (tip[0] !== last[0] || tip[1] !== last[1])) {
+    out.push(tip);
+  }
+  return out;
+}
+
+/**
+ * Clip an open polyline to the first `progress` fraction of its arc length.
+ *
+ * @param points Ordered points in pixels.
+ * @param progress Fraction of the arc length to keep, 0..1 (default 1).
+ */
+export function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[] {
+  const clamped = Math.min(1, Math.max(0, progress));
+  if (clamped <= 0 || points.length === 0) {
+    return [];
+  }
+  if (clamped >= 1) {
+    return [...points];
+  }
+  return walkPrefix(points, polylineLength(points) * clamped);
+}
