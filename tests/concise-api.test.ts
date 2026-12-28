@@ -138,8 +138,8 @@ describe('basemapLayer', () => {
 describe('worldLayer', () => {
   test('draws clear, grid, countries, and borders in order', () => {
     const calls: string[] = [];
-    const countries = { type: 'FeatureCollection', features: [] };
-    const borders = { type: 'FeatureCollection', features: [] };
+    const countries = { type: 'FeatureCollection' as const, features: [] };
+    const borders = { type: 'FeatureCollection' as const, features: [] };
     const frame = {
       theme: { water: '#water', land: '#land', border: '#border' },
       clear: (color?: string) => calls.push(`clear:${color}`),
