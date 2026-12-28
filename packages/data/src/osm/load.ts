@@ -8,7 +8,7 @@
 import { type GeoJSONFeatureCollection, OSM_LAYERS, type OsmLayer } from '@video/renderer';
 
 import { OSM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
-import { type CacheOptions, loadCachedJson } from '../cache.ts';
+import { type CacheOptions, type FetchHint, loadCachedJson } from '../cache.ts';
 import {
   fetchOsm,
   fetchOsmRoute,
@@ -39,6 +39,14 @@ export interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   layers?: readonly OsmLayer[];
 }
 
+function fetchRequestOptions(
+  options: OsmDataCacheOptions,
+  hint: FetchHint,
+): OverpassRequestOptions {
+  const request = requestOptions(options);
+  return hint.cached ? { ...request, retries: 0 } : request;
+}
+
 function requestOptions(options: OsmDataCacheOptions): OverpassRequestOptions {
   return {
     endpoint: options.endpoint,
@@ -62,13 +70,15 @@ export async function loadOsmBasemap(
   bbox: OsmBBox,
   options: LoadOsmBasemapOptions,
 ): Promise<WithAttribution<GeoJSONFeatureCollection>> {
-  const request = requestOptions(options);
   const layers = options.layers ?? OSM_LAYERS;
   const spec = osmBasemapSpec(layers);
   const data = await loadCachedJson<CachedOsmBasemap>(
     'OSM basemap',
     { ...options, validate: matchesSpec(spec) },
-    async () => ({ ...(await fetchOsm(bbox, { ...request, layers })), osmSpec: spec }),
+    async (hint) => ({
+      ...(await fetchOsm(bbox, { ...fetchRequestOptions(options, hint), layers })),
+      osmSpec: spec,
+    }),
   );
   return withAttribution(data, [{ ...OSM_ATTRIBUTION }]);
 }
@@ -85,8 +95,8 @@ export async function loadOsmRoute(
   relationId: number,
   options: OsmDataCacheOptions,
 ): Promise<WithAttribution<OsmRoute>> {
-  const route = await loadCachedJson<OsmRoute>('OSM route', options, () =>
-    fetchOsmRoute(relationId, requestOptions(options)),
+  const route = await loadCachedJson<OsmRoute>('OSM route', options, (hint) =>
+    fetchOsmRoute(relationId, fetchRequestOptions(options, hint)),
   );
   return withAttribution(route, [{ ...OSM_ATTRIBUTION }]);
 }

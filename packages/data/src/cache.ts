@@ -164,7 +164,7 @@ async function loadBunCached<T>(
   runtime: BunRuntime,
   kind: string,
   options: CacheOptions,
-  fetchFresh: () => Promise<T>,
+  fetchFresh: CachedFetcher<T>,
 ): Promise<T> {
   const cached = await readBunCache(runtime, kind, options.cache);
   const usable = cached !== undefined && (!options.validate || options.validate(cached));
@@ -173,7 +173,7 @@ async function loadBunCached<T>(
   }
   let data: T;
   try {
-    data = await fetchFresh();
+    data = await fetchFresh({ cached: cached !== undefined });
   } catch (error) {
     if (cached !== undefined) {
       return staleFallback(kind, options, cached, error);
@@ -187,17 +187,27 @@ async function loadBunCached<T>(
   return data;
 }
 
+/** Hint passed to a cached loader's fresh-fetch callback. */
+export interface FetchHint {
+  /** True when a cached JSON file already exists on disk (possibly stale or refreshing). */
+  cached: boolean;
+}
+
+/** Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file. */
+export type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
+
 /**
  * Load JSON from a cache, fetching and writing it first when missing.
  *
  * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
  * @param options Cache location and refresh options.
- * @param fetchFresh Fetches fresh data from the upstream source.
+ * @param fetchFresh Fetches fresh data from the upstream source; `hint.cached` is true
+ * when a cache file already exists (loaders can shorten their retry budget then).
  */
 export async function loadCachedJson<T>(
   kind: string,
   options: CacheOptions,
-  fetchFresh: () => Promise<T>,
+  fetchFresh: CachedFetcher<T>,
 ): Promise<T> {
   const runtime = bunRuntime();
   if (!runtime) {

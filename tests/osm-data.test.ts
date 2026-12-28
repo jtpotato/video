@@ -359,3 +359,26 @@ describe('searchOsmRoutes', () => {
     expect(limited.map((match) => match.id)).toEqual([1]);
   });
 });
+
+test('uses one fetch attempt when a stale cache exists and refetch fails', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    writeFileSync(file, JSON.stringify({ type: 'FeatureCollection', features: [] }));
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    const original = console.warn;
+    console.warn = () => {};
+    try {
+      const data = await loadOsmBasemap(bbox, { cache: file, layers: ['water'], fetchImpl });
+      expect(data.features).toEqual([]);
+    } finally {
+      console.warn = original;
+    }
+    expect(calls).toBe(1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

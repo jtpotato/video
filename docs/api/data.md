@@ -113,6 +113,22 @@ function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions
 | `kind`    | `string`       | Human-readable data kind used in error messages (e.g. "OSM basemap"). |
 | `options` | `CacheOptions` | Cache URL and validation options.                                     |
 
+### `FetchHint`
+
+Hint passed to a cached loader's fresh-fetch callback.
+
+| Field    | Type      | Description                                                                         |
+| -------- | --------- | ----------------------------------------------------------------------------------- |
+| `cached` | `boolean` | True when a cached JSON file already exists on disk (possibly stale or refreshing). |
+
+### `CachedFetcher`
+
+Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file.
+
+```ts
+type CachedFetcher<T> = (hint: FetchHint) => Promise<T>
+```
+
 ### `loadCachedJson`
 
 Load JSON from a cache, fetching and writing it first when missing.
@@ -121,15 +137,15 @@ Load JSON from a cache, fetching and writing it first when missing.
 function loadCachedJson<T>(
   kind: string,
   options: CacheOptions,
-  fetchFresh: () => Promise<T>,
+  fetchFresh: CachedFetcher<T>,
 ): Promise<T>
 ```
 
-| Parameter    | Type               | Description                                                           |
-| ------------ | ------------------ | --------------------------------------------------------------------- |
-| `kind`       | `string`           | Human-readable data kind used in error messages (e.g. "OSM basemap"). |
-| `options`    | `CacheOptions`     | Cache location and refresh options.                                   |
-| `fetchFresh` | `() => Promise<T>` | Fetches fresh data from the upstream source.                          |
+| Parameter    | Type               | Description                                                                                                                                        |
+| ------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`       | `string`           | Human-readable data kind used in error messages (e.g. "OSM basemap").                                                                              |
+| `options`    | `CacheOptions`     | Cache location and refresh options.                                                                                                                |
+| `fetchFresh` | `CachedFetcher<T>` | Fetches fresh data from the upstream source; `hint.cached` is true when a cache file already exists (loaders can shorten their retry budget then). |
 
 ## Data: OSM loading
 

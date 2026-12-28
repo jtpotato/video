@@ -826,7 +826,11 @@ interface CacheOptions {
   label?: string;
 }
 function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
-function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: () => Promise<T>, ): Promise<T>
+interface FetchHint {
+  cached: boolean;
+}
+type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
+function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: CachedFetcher<T>, ): Promise<T>
 interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
