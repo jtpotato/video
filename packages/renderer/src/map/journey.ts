@@ -145,7 +145,7 @@ export interface ArrivalLegOptions {
   station?: Omit<StationOptions, 'location' | 'camera' | 'pulse' | 'label'>;
   /** Arrival stop place label. */
   label?: PlaceLabel;
-  /** Screen-pixel offset for the label (default `[0, -178]`). */
+  /** Screen-pixel offset for the label (default `[0, -150]`). */
   labelOffset?: Vec2;
   /** Pin style for the travelling marker. */
   pin?: PinStyle;
@@ -182,7 +182,7 @@ export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
       symbol: options.symbol ?? 'station',
       station,
       label,
-      labelOffset: options.labelOffset ?? [0, -178],
+      labelOffset: options.labelOffset ?? [0, -150],
       ...stop,
     },
   };
@@ -458,25 +458,32 @@ function drawTravellerTrain(
   draw: JourneyDraw,
   entry: ResolvedJourneyLeg,
   config: MarkerConfig,
+  fraction: number,
 ): Vec2 | undefined {
   return drawTrain(draw.frame, {
     ...config.train,
     points: entry.leg.points,
     camera: draw.camera,
-    progress: entry.fraction,
+    progress: fraction,
     alpha: (config.train?.alpha ?? 1) * draw.alpha,
   });
+}
+
+interface PinLanding {
+  screenOffset?: Vec2;
 }
 
 function drawTravellerPin(
   draw: JourneyDraw,
   config: MarkerConfig,
   location: LonLat,
+  landing: PinLanding,
 ): Vec2 | undefined {
   return drawPin(draw.frame, {
     ...config.pin,
     location,
     camera: draw.camera,
+    screenOffset: landing.screenOffset,
     alpha: (config.pin?.alpha ?? 1) * draw.alpha,
   });
 }
@@ -494,22 +501,130 @@ function drawTravellerBus(
   });
 }
 
-function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefined {
+interface StopAnchor {
+  at: Vec2;
+  symbol: JourneyStopSymbol;
+  radius: number;
+}
+
+function stopRadius(stop: JourneyStop, symbol: JourneyStopSymbol): number {
+  const radii: Record<JourneyStopSymbol, number> = {
+    station: stop.station?.radius ?? stop.station?.size ?? 13,
+    peak: stop.peak?.radius ?? 12,
+    bus: 0,
+    none: 0,
+  };
+  return radii[symbol];
+}
+
+function nearestAnchor(
+  at: Vec2 | undefined,
+  anchors: readonly StopAnchor[],
+): StopAnchor | undefined {
+  if (!at) {
+    return undefined;
+  }
+  let best: StopAnchor | undefined;
+  let bestDistance = Infinity;
+  for (const anchor of anchors) {
+    const distance = Math.hypot(anchor.at[0] - at[0], anchor.at[1] - at[1]);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = anchor;
+    }
+  }
+  return bestDistance <= 30 ? best : undefined;
+}
+
+function pinLanding(
+  frame: Frame,
+  camera: Camera,
+  location: LonLat,
+  anchors: readonly StopAnchor[],
+): PinLanding {
+  const anchor = nearestAnchor(frame.toScreen(lonLatToWorld(location), camera), anchors);
+  if (!anchor || anchor.symbol === 'none') {
+    return {};
+  }
+  return { screenOffset: [0, -(anchor.radius + 8)] };
+}
+
+interface BackOff {
+  frame: Frame;
+  camera: Camera;
+  points: LonLat[];
+  fraction: number;
+  endAnchor: Vec2;
+  clearance: number;
+}
+
+function backedFraction(backOff: BackOff): number {
+  const { frame, camera, points, fraction, endAnchor, clearance } = backOff;
+  const distance = (value: number) => {
+    const at = frame.toScreen(lonLatToWorld(pointAlongRoute(points, value)), camera);
+    return Math.hypot(at[0] - endAnchor[0], at[1] - endAnchor[1]);
+  };
+  if (distance(fraction) >= clearance) {
+    return fraction;
+  }
+  let low = 0;
+  let high = fraction;
+  for (let i = 0; i < 18; i++) {
+    const mid = (low + high) / 2;
+    if (distance(mid) >= clearance) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
+
+interface TravellerDraw {
+  draw: JourneyDraw;
+  active: ResolvedJourneyLeg;
+  config: MarkerConfig;
+  endpoint: StopAnchor | undefined;
+}
+
+function trainFraction({ draw, active, config, endpoint }: TravellerDraw): number {
+  if (!active.arrived || !endpoint) {
+    return active.fraction;
+  }
+  const clearance = (config.train?.length ?? 96) / 2 + endpoint.radius + 8;
+  return backedFraction({
+    frame: draw.frame,
+    camera: draw.camera,
+    points: active.leg.points,
+    fraction: active.fraction,
+    endAnchor: endpoint.at,
+    clearance,
+  });
+}
+
+function drawTraveller(
+  draw: JourneyDraw,
+  state: ResolvedJourney,
+  anchors: readonly StopAnchor[],
+): Vec2 | undefined {
   const active = state.legs[state.index];
   if (!active || !state.location) {
     return undefined;
   }
   const config = markerConfig(active.leg);
+  const endpoint = anchors[anchors.length - 1];
   if (config.kind === 'train') {
-    return drawTravellerTrain(draw, active, config);
+    const fraction = trainFraction({ draw, active, config, endpoint });
+    return drawTravellerTrain(draw, active, config, fraction);
   }
   if (config.kind === 'bus') {
     return drawTravellerBus(draw, config, state.location);
   }
-  if (config.kind === 'pin') {
-    return drawTravellerPin(draw, config, state.location);
+  if (config.kind !== 'pin') {
+    return undefined;
   }
-  return undefined;
+  const landing = pinLanding(draw.frame, draw.camera, state.location, anchors);
+  return drawTravellerPin(draw, config, state.location, landing);
 }
 
 interface StopDraw {
@@ -521,6 +636,7 @@ interface StopDraw {
   alpha: number;
   arrived: boolean;
   labelAlpha: number;
+  marker: MarkerConfig['kind'];
 }
 
 function stopLabelAlpha(
@@ -591,20 +707,40 @@ function drawPointStopSymbol(
   }
 }
 
-function drawStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): Vec2 {
+function stopAnchor(draw: StopDraw): Vec2 {
+  return draw.frame.toScreen(lonLatToWorld(draw.location), draw.camera);
+}
+
+function stopSymbolAlpha(draw: StopDraw, symbol: JourneyStopSymbol): number {
+  const base = (draw.stop.alpha ?? 1) * draw.alpha;
+  return symbol === 'peak' ? base * draw.labelAlpha : base;
+}
+
+function drawStopSymbolAt(
+  draw: StopDraw,
+  symbol: JourneyStopSymbol,
+  anchor: Vec2,
+  stopAlpha: number,
+): void {
   const { frame, stop } = draw;
   if (symbol === 'station') {
-    return drawStation(frame, {
+    drawStation(frame, {
       ...stop.station,
       location: draw.location,
       camera: draw.camera,
       pulse: stopPulse(frame, stop, symbol, draw.arrived),
       alpha: (stop.station?.alpha ?? 1) * stopAlpha,
     });
+    return;
   }
-  const anchor = frame.toScreen(lonLatToWorld(draw.location), draw.camera);
   drawPointStopSymbol(draw, symbol, stopAlpha, anchor);
-  return anchor;
+}
+
+function defaultLabelOffset(marker: MarkerConfig['kind']): Vec2 {
+  if (marker === 'pin') {
+    return [0, -150];
+  }
+  return marker === 'train' ? [0, -170] : [0, -92];
 }
 
 function drawStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
@@ -612,9 +748,10 @@ function drawStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
   if (!stop.label) {
     return;
   }
+  const offset = stop.labelOffset ?? defaultLabelOffset(draw.marker);
   drawPlaceLabel(draw.frame, anchor, stop.label, {
     ...stop.labelOptions,
-    offset: stop.labelOffset,
+    offset,
     alpha: stopAlpha * draw.labelAlpha,
   });
 }
@@ -638,6 +775,7 @@ function originStopDraw(
     alpha: draw.alpha,
     arrived: true,
     labelAlpha: 1,
+    marker: markerConfig(first).kind,
   };
 }
 
@@ -667,6 +805,7 @@ function collectStopDraws(
       alpha: draw.alpha,
       arrived: entry.arrived,
       labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
+      marker: markerConfig(entry.leg).kind,
     });
   }
   return list;
@@ -704,12 +843,20 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   for (const entry of state.legs) {
     drawLegPath(draw, entry);
   }
-  const at = drawTraveller(draw, state);
   const draws = collectStopDraws(draw, spec, state);
   const symbols = draws.map((entry) => stopSymbol(entry.stop, entry.mode));
-  const stops = draws.map((entry, index) =>
-    drawStopSymbol(entry, symbols[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
-  );
+  const anchors = draws.map((entry) => stopAnchor(entry));
+  const landing: StopAnchor[] = draws.map((entry, index) => ({
+    at: anchors[index]!,
+    symbol: symbols[index]!,
+    radius: stopRadius(entry.stop, symbols[index]!),
+  }));
+  const at = drawTraveller(draw, state, landing);
+  const stops = draws.map((entry, index) => {
+    const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
+    drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);
+    return anchors[index]!;
+  });
   draws.forEach((entry, index) =>
     drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
   );

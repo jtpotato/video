@@ -1,10 +1,10 @@
 /** @layout VideoSpec, video() factory, and renderFrame entry point */
 
-import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
+import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import { type Camera, type CameraKey, cameraKeyframes } from './camera.ts';
 import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
-import { Frame } from './frame.ts';
+import { Frame, type SafeInsets } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 import { resolveMarkerTime } from './timeline.ts';
 
@@ -88,6 +88,7 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     time,
     theme: video.theme,
     markers: video.markers,
+    safe: attributionSafe(video),
     camera: Array.isArray(video.camera)
       ? cameraKeyframes(time, video.camera, undefined, { width: video.width, height: video.height })
       : undefined,
@@ -116,6 +117,13 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
       cause: error,
     });
   }
+}
+
+function attributionSafe(video: VideoSpec): Partial<SafeInsets> | undefined {
+  if (video.attribution === undefined) {
+    return undefined;
+  }
+  return { bottom: ATTRIBUTION_STRIP };
 }
 
 function attributionItems(

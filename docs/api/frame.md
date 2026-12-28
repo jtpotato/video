@@ -29,17 +29,18 @@ export default video({
 
 **Properties**
 
-| Property           | Type                       | Description                                                     |
-| ------------------ | -------------------------- | --------------------------------------------------------------- |
-| `readonly ctx`     | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia).                  |
-| `readonly width`   | `number`                   | Canvas width in pixels.                                         |
-| `readonly height`  | `number`                   | Canvas height in pixels.                                        |
-| `readonly time`    | `number`                   | Current time in seconds.                                        |
-| `readonly theme`   | `Theme`                    | Resolved theme for this frame.                                  |
-| `readonly markers` | `Record<string, number>`   | Named timeline markers in seconds.                              |
-| `camera`           | `Camera`                   | Current camera; updated inside `withCamera()`.                  |
-| `camera3d`         | `Camera3D`                 | Current perspective 3D camera; updated inside `withCamera3d()`. |
-| `readonly size`    | `Size`                     | Current viewport size `{ width, height }`.                      |
+| Property           | Type                       | Description                                                                                 |
+| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `readonly ctx`     | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia).                                              |
+| `readonly width`   | `number`                   | Canvas width in pixels.                                                                     |
+| `readonly height`  | `number`                   | Canvas height in pixels.                                                                    |
+| `readonly time`    | `number`                   | Current time in seconds.                                                                    |
+| `readonly theme`   | `Theme`                    | Resolved theme for this frame.                                                              |
+| `readonly markers` | `Record<string, number>`   | Named timeline markers in seconds.                                                          |
+| `camera`           | `Camera`                   | Current camera; updated inside `withCamera()`.                                              |
+| `camera3d`         | `Camera3D`                 | Current perspective 3D camera; updated inside `withCamera3d()`.                             |
+| `readonly safe`    | `SafeInsets`               | Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). |
+| `readonly size`    | `Size`                     | Current viewport size `{ width, height }`.                                                  |
 
 ### Frame state and transforms
 
@@ -503,6 +504,19 @@ callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {
 | `text`    | `string`                               | Callout text.                                            |
 | `options` | `Omit<CalloutOptions, 'at' \| 'text'>` | Offset, color, size, and opacity options. (default `{}`) |
 
+#### `Frame.chip`
+
+Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
+
+```ts
+chip(text: string, options: ChipOptions = {}): void
+```
+
+| Parameter | Type          | Description                                                          |
+| --------- | ------------- | -------------------------------------------------------------------- |
+| `text`    | `string`      | Chip caption.                                                        |
+| `options` | `ChipOptions` | Corner, margin, dot color, size, and opacity options. (default `{}`) |
+
 #### `Frame.peakMarker`
 
 Draw a summit marker (white circle + ink triangle) at a lon/lat location.
@@ -780,16 +794,28 @@ bokeh(options: BokehOptions, draw: (scene: Frame) => void): void
 | `options` | `BokehOptions`           | Focus (depth in metres or a lon/lat location), range, and blur options. |
 | `draw`    | `(scene: Frame) => void` | Draws the scene to be depth-of-field composited.                        |
 
+### `SafeInsets`
+
+Screen-pixel insets from each canvas edge where labels and chips should not draw.
+
+| Field    | Type     | Description                                                          |
+| -------- | -------- | -------------------------------------------------------------------- |
+| `left`   | `number` | Inset in pixels from the left canvas edge.                           |
+| `top`    | `number` | Inset in pixels from the top canvas edge.                            |
+| `right`  | `number` | Inset in pixels from the right canvas edge.                          |
+| `bottom` | `number` | Inset in pixels from the bottom canvas edge (the attribution strip). |
+
 ### `FrameOptions`
 
 Options for constructing a `Frame` directly (normally `renderFrame` does this).
 
-| Field       | Type                     | Description                                                 |
-| ----------- | ------------------------ | ----------------------------------------------------------- |
-| `width`     | `number`                 | Canvas width in pixels.                                     |
-| `height`    | `number`                 | Canvas height in pixels.                                    |
-| `time`      | `number`                 | Current time in seconds.                                    |
-| `theme?`    | `ThemeOverrides`         | Partial theme overrides (default `defaultTheme`).           |
-| `camera?`   | `Camera`                 | Initial camera (default `identityCamera`).                  |
-| `camera3d?` | `Camera3D`               | Initial perspective 3D camera (default `identityCamera3D`). |
-| `markers?`  | `Record<string, number>` | Named timeline markers in seconds.                          |
+| Field       | Type                     | Description                                                      |
+| ----------- | ------------------------ | ---------------------------------------------------------------- |
+| `width`     | `number`                 | Canvas width in pixels.                                          |
+| `height`    | `number`                 | Canvas height in pixels.                                         |
+| `time`      | `number`                 | Current time in seconds.                                         |
+| `theme?`    | `ThemeOverrides`         | Partial theme overrides (default `defaultTheme`).                |
+| `camera?`   | `Camera`                 | Initial camera (default `identityCamera`).                       |
+| `camera3d?` | `Camera3D`               | Initial perspective 3D camera (default `identityCamera3D`).      |
+| `markers?`  | `Record<string, number>` | Named timeline markers in seconds.                               |
+| `safe?`     | `Partial<SafeInsets>`    | Partial safe-area inset overrides (default 40 px on every edge). |

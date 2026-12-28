@@ -26,10 +26,10 @@ describe('placeLabel plate', () => {
     );
     const fills = calls.filter((call) => call.name === 'fillText');
     expect(fills.map((call) => call.args[0])).toEqual(['별내별가람', 'ByeollaeByeolgaram']);
-    expect(fills[0]!.args.slice(1)).toEqual([500, 206]);
-    expect(fills[1]!.args.slice(1)).toEqual([500, 249]);
+    expect(fills[0]!.args.slice(1)).toEqual([500, 208]);
+    expect(fills[1]!.args.slice(1)).toEqual([500, 245]);
     const plate = calls.find((call) => call.name === 'fillRect')!;
-    expect(plate.args.slice(0, 4)).toEqual([500 - 118, 222 - 57, 236, 114]);
+    expect(plate.args.slice(0, 4)).toEqual([500 - 116, 222 - 50, 232, 100]);
     expect(calls.some((call) => call.name === 'stroke')).toBe(true);
     expect(writes).toContainEqual({ name: 'shadowColor', value: 'rgba(28, 36, 48, 0.18)' });
     expect(writes).toContainEqual({ name: 'shadowBlur', value: 16 });

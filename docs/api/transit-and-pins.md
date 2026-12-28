@@ -92,23 +92,24 @@ Options for the neutral drop shadow on a pin.
 
 Options for `drawPin()` / `f.pin()`.
 
-| Field          | Type                   | Description                                                                     |
-| -------------- | ---------------------- | ------------------------------------------------------------------------------- |
-| `location`     | `LonLat`               | Pin tip location in lon/lat degrees.                                            |
-| `camera?`      | `Camera`               | Camera to draw with (default `frame.camera`).                                   |
-| `size?`        | `number`               | Pin height in screen pixels (default 64).                                       |
-| `metres?`      | `number`               | Pin height in ground metres; overrides `size` and scales with camera zoom.      |
-| `color?`       | `string`               | Pin body color (default `theme.accent`).                                        |
-| `ring?`        | `string`               | Outline and avatar ring color (default `theme.foreground`).                     |
-| `ringWidth?`   | `number`               | Outline width in screen pixels (default pin height * 0.045, min 2).             |
-| `alpha?`       | `number`               | Opacity multiplier (default 1).                                                 |
-| `pulse?`       | `number`               | 0..1 expanding ring progress at the pin tip.                                    |
-| `glow?`        | `boolean`              | Soft shadow glow around the pin (default true; ignored when `shadow` is set).   |
-| `shadow?`      | `boolean \| PinShadow` | Soft neutral drop shadow instead of a colored glow (default off).               |
-| `image?`       | `CanvasImageSource`    | Avatar image center-cropped into the pin head; replaces the hole when it loads. |
-| `label?`       | `string`               | Optional label text.                                                            |
-| `labelOffset?` | `Vec2`                 | Screen-pixel offset for the label (default above the pin).                      |
-| `labelStyle?`  | `TextStyle`            | Text style overrides for the label.                                             |
+| Field           | Type                   | Description                                                                               |
+| --------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
+| `location`      | `LonLat`               | Pin tip location in lon/lat degrees.                                                      |
+| `camera?`       | `Camera`               | Camera to draw with (default `frame.camera`).                                             |
+| `size?`         | `number`               | Pin height in screen pixels (default 64).                                                 |
+| `metres?`       | `number`               | Pin height in ground metres; overrides `size` and scales with camera zoom.                |
+| `color?`        | `string`               | Pin body color (default `theme.accent`).                                                  |
+| `ring?`         | `string`               | Outline and avatar ring color (default `theme.foreground`).                               |
+| `ringWidth?`    | `number`               | Outline width in screen pixels (default pin height * 0.045, min 2).                       |
+| `alpha?`        | `number`               | Opacity multiplier (default 1).                                                           |
+| `pulse?`        | `number`               | 0..1 expanding ring progress at the pin tip.                                              |
+| `glow?`         | `boolean`              | Soft shadow glow around the pin (default true; ignored when `shadow` is set).             |
+| `shadow?`       | `boolean \| PinShadow` | Soft neutral drop shadow instead of a colored glow (default off).                         |
+| `image?`        | `CanvasImageSource`    | Avatar image center-cropped into the pin head; replaces the hole when it loads.           |
+| `label?`        | `string`               | Optional label text.                                                                      |
+| `labelOffset?`  | `Vec2`                 | Screen-pixel offset for the label (default above the pin).                                |
+| `screenOffset?` | `Vec2`                 | Screen-pixel offset applied to the pin anchor (used to stand a pin beside a stop symbol). |
+| `labelStyle?`   | `TextStyle`            | Text style overrides for the label.                                                       |
 
 ### `PinStyle`
 
@@ -130,6 +131,33 @@ function drawPin(frame: Frame, options: PinOptions): Vec2
 | --------- | ------------ | -------------------------------------------------------------------- |
 | `frame`   | `Frame`      | Current frame.                                                       |
 | `options` | `PinOptions` | Pin location, size, color, shadow, avatar, pulse, and label options. |
+
+### `ChipOptions`
+
+Options for `drawChip()` / `Frame.chip()`.
+
+| Field       | Type           | Description                                                 |
+| ----------- | -------------- | ----------------------------------------------------------- |
+| `position?` | `ChipPosition` | Screen corner to anchor the chip in (default `'top-left'`). |
+| `margin?`   | `number`       | Gap from the canvas edges in pixels (default 40).           |
+| `color?`    | `string`       | Leading dot color (default `theme.accent`).                 |
+| `fontSize?` | `number`       | Text size in pixels (default 26).                           |
+| `alpha?`    | `number`       | Opacity multiplier (default 1).                             |
+| `dot?`      | `boolean`      | Draw the leading accent dot (default true).                 |
+
+### `drawChip`
+
+Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
+
+```ts
+function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void
+```
+
+| Parameter | Type          | Description                                                          |
+| --------- | ------------- | -------------------------------------------------------------------- |
+| `frame`   | `Frame`       | Current frame.                                                       |
+| `text`    | `string`      | Chip caption.                                                        |
+| `options` | `ChipOptions` | Corner, margin, dot color, size, and opacity options. (default `{}`) |
 
 ### `RouteOptions`
 
@@ -255,7 +283,7 @@ Style overrides for the station code pill.
 | `stroke?`     | `string`           | Pill border color (default none).                                      |
 | `lineWidth?`  | `number`           | Pill border width in screen pixels (default 1.5 when `stroke` is set). |
 | `color?`      | `string`           | Text color (default `theme.background`).                               |
-| `fontSize?`   | `number`           | Code text size in pixels (default 15).                                 |
+| `fontSize?`   | `number`           | Code text size in pixels (default 20).                                 |
 | `fontWeight?` | `number \| string` | Code text weight (default 700).                                        |
 | `fontFamily?` | `string`           | Code text font family (default `theme.fontMono`).                      |
 

@@ -1050,23 +1050,28 @@ function labelStyle(frame: Frame, grid: GraticuleGrid) {
 }
 
 function drawLonLabels(frame: Frame, grid: GraticuleGrid): void {
-  const style = labelStyle(frame, grid);
+  const style = { ...labelStyle(frame, grid), baseline: 'bottom' as const };
+  const y = frame.height - frame.safe.bottom - 10;
+  const inset = frame.safe.left + 30;
   for (let lon = -180; lon <= 180; lon += grid.step) {
     const [sx] = frame.toScreen(lonLatToWorld([lon, 0] as LonLat), grid.camera);
-    if (sx > 30 && sx < frame.width - 30) {
+    if (sx > inset && sx < frame.width - frame.safe.right - 30) {
       const suffix = hemisphere(lon, 'W', 'E');
-      frame.text(`${Math.abs(lon)}°${suffix}`, sx, frame.height - 28, style);
+      frame.text(`${Math.abs(lon)}°${suffix}`, sx, y, style);
     }
   }
 }
 
 function drawLatLabels(frame: Frame, grid: GraticuleGrid): void {
   const style = { ...labelStyle(frame, grid), align: 'left' as const };
+  const x = frame.safe.left + 8;
+  const top = frame.safe.top + 20;
+  const bottom = frame.height - frame.safe.bottom - 20;
   for (let lat = -75; lat <= 75; lat += grid.step) {
     const [, sy] = frame.toScreen(lonLatToWorld([0, lat] as LonLat), grid.camera);
-    if (sy > 30 && sy < frame.height - 30) {
+    if (sy > top && sy < bottom) {
       const suffix = hemisphere(lat, 'S', 'N');
-      frame.text(`${Math.abs(lat)}°${suffix}`, 48, sy, style);
+      frame.text(`${Math.abs(lat)}°${suffix}`, x, sy, style);
     }
   }
 }
@@ -1082,6 +1087,10 @@ function graticuleKey(frame: Frame, grid: GraticuleGrid): string {
     frame.theme.fontSize.label,
     frame.theme.muted,
     frame.theme.fontSans,
+    frame.safe.left,
+    frame.safe.right,
+    frame.safe.top,
+    frame.safe.bottom,
   ].join('|');
 }
 

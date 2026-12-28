@@ -268,7 +268,7 @@ describe('arrivalLeg', () => {
       symbol: 'station',
       station: { code: 'A1' },
       label: { primary: 'Alpha', secondary: 'Alpha Stn' },
-      labelOffset: [0, -178],
+      labelOffset: [0, -150],
       pulse: false,
     });
   });

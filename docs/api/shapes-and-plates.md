@@ -310,20 +310,20 @@ Two-line place name lockup drawn inside a frosted plate.
 
 Options for `drawPlaceLabel()` and `Frame.placeLabel()`.
 
-| Field             | Type           | Description                                                      |
-| ----------------- | -------------- | ---------------------------------------------------------------- |
-| `offset?`         | `Vec2`         | Screen-pixel offset from the anchor point (default `[0, -120]`). |
-| `alpha?`          | `number`       | Overall opacity multiplier (default 1).                          |
-| `primaryStyle?`   | `TextStyle`    | Primary line style overrides.                                    |
-| `secondaryStyle?` | `TextStyle`    | Secondary line style overrides.                                  |
-| `paddingX?`       | `number`       | Horizontal padding inside the plate in pixels (default 28).      |
-| `paddingY?`       | `number`       | Vertical padding inside the plate in pixels (default 18).        |
-| `gap?`            | `number`       | Gap between the two lines in pixels (default 8).                 |
-| `plate?`          | `PlateOptions` | Plate options (radius, blur, tint, shadow, border).              |
+| Field             | Type           | Description                                                                                      |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------------------ |
+| `offset?`         | `Vec2`         | Screen-pixel offset from the anchor point (default `[0, -120]`), clamped to the frame safe area. |
+| `alpha?`          | `number`       | Overall opacity multiplier (default 1).                                                          |
+| `primaryStyle?`   | `TextStyle`    | Primary line style overrides.                                                                    |
+| `secondaryStyle?` | `TextStyle`    | Secondary line style overrides.                                                                  |
+| `paddingX?`       | `number`       | Horizontal padding inside the plate in pixels (default 26).                                      |
+| `paddingY?`       | `number`       | Vertical padding inside the plate in pixels (default 16).                                        |
+| `gap?`            | `number`       | Gap between the two lines in pixels (default 6).                                                 |
+| `plate?`          | `PlateOptions` | Plate options (radius, blur, tint, shadow, border).                                              |
 
 ### `drawPlaceLabel`
 
-Draw a frosted-plate stacked place label centered at `at` plus the configured offset.
+Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area.
 
 ```ts
 function drawPlaceLabel(
@@ -338,15 +338,16 @@ function drawPlaceLabel(
 
 One ground-anchored label in a 3D scene.
 
-| Field      | Type                | Description                                                                     |
-| ---------- | ------------------- | ------------------------------------------------------------------------------- |
-| `at`       | `LonLat`            | Location `[lon, lat]` in degrees.                                               |
-| `name`     | `string`            | Primary name shown on the map.                                                  |
-| `detail?`  | `string`            | Secondary text (transliteration, elevation, …).                                 |
-| `kind?`    | `'place' \| 'peak'` | `'place'` draws a dot and inline name; `'peak'` draws a summit marker and name. |
-| `group?`   | `string`            | Highlight group key; matches the active group to stay at full opacity.          |
-| `primary?` | `boolean`           | Draw the large plate card while the label's group is active.                    |
-| `offset?`  | `Vec2`              | Label offset in target-plane pixels, scaled with camera distance.               |
+| Field      | Type                | Description                                                                             |
+| ---------- | ------------------- | --------------------------------------------------------------------------------------- |
+| `at`       | `LonLat`            | Location `[lon, lat]` in degrees.                                                       |
+| `name`     | `string`            | Primary name shown on the map.                                                          |
+| `detail?`  | `string`            | Secondary text (transliteration, elevation, …).                                         |
+| `kind?`    | `'place' \| 'peak'` | `'place'` draws a dot and inline name; `'peak'` draws a summit marker and name.         |
+| `group?`   | `string`            | Highlight group key; matches the active group to stay at full opacity.                  |
+| `primary?` | `boolean`           | Draw the large plate card while the label's group is active.                            |
+| `major?`   | `boolean`           | Show a minor label outside the overview and outside its highlight group (default true). |
+| `offset?`  | `Vec2`              | Label offset in target-plane pixels, scaled with camera distance.                       |
 
 ### `GroundLabelsOptions`
 
@@ -357,7 +358,7 @@ Options for `drawGroundLabels()` / `f.groundLabels()`.
 | `active?`   | `string` | Currently emphasized highlight group key.                                            |
 | `weight?`   | `number` | Fade weight 0..1 of the active group (default 1).                                    |
 | `dim?`      | `number` | Alpha of peak labels outside the active group (default 0.42).                        |
-| `fontSize?` | `number` | Base font size in pixels at the target plane (default 21).                           |
+| `fontSize?` | `number` | Base font size in pixels at the target plane (default 26).                           |
 | `color?`    | `string` | Inline label color (default `theme.muted` for places, `theme.foreground` for peaks). |
 | `outline?`  | `string` | Inline label outline color (default `theme.background`).                             |
 
@@ -412,6 +413,14 @@ Corner where the credit line is anchored.
 type AttributionPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
 ```
 
+### `ATTRIBUTION_STRIP`
+
+Screen pixels reserved along the bottom of a frame that carries attribution.
+
+```ts
+const ATTRIBUTION_STRIP = 60
+```
+
 ### `AttributionOptions`
 
 Options for `drawAttribution()` and `Frame.attribution()`.
@@ -419,15 +428,16 @@ Options for `drawAttribution()` and `Frame.attribution()`.
 | Field           | Type                  | Description                                                                        |
 | --------------- | --------------------- | ---------------------------------------------------------------------------------- |
 | `position?`     | `AttributionPosition` | Screen corner to anchor the credit line in (default `'bottom-right'`).             |
-| `margin?`       | `number`              | Gap from the canvas edges in pixels (default 18).                                  |
-| `fontSize?`     | `number`              | Font size in pixels (default `theme.fontSize.label * 0.72`).                       |
+| `margin?`       | `number`              | Gap from the canvas edges in pixels (default 24).                                  |
+| `fontSize?`     | `number`              | Font size in pixels (default 17).                                                  |
 | `color?`        | `string`              | Text color (default `theme.muted`).                                                |
 | `alpha?`        | `number`              | Overall opacity multiplier (default 0.85).                                         |
 | `separator?`    | `string`              | Separator between entries (default `' · '`).                                       |
 | `maxWidth?`     | `number`              | Wrap the credit line to this width in pixels (default canvas width minus margins). |
 | `showLicence?`  | `boolean`             | Include each entry's licence in parentheses (default true).                        |
 | `outlineColor?` | `string`              | Outline color for legibility over maps (default `theme.background`).               |
-| `outlineWidth?` | `number`              | Outline width in pixels (default 3); 0 disables it.                                |
+| `outlineWidth?` | `number`              | Outline width in pixels (default 0); 0 disables it.                                |
+| `plate?`        | `boolean`             | Draw a frosted plate behind the credit line (default true).                        |
 
 ### `AttributedSource`
 
@@ -447,7 +457,7 @@ type AttributionItem = Attribution | readonly Attribution[] | AttributedSource |
 
 ### `drawAttribution`
 
-Draw a small credit line for one or more source attributions, anchored in a corner.
+Draw a compact credit line for one or more source attributions, anchored in a corner on a frosted plate (one size, one style, kept clear of the frame edges).
 
 Pass loaded data objects directly (`f.attribution(basemap, route)`), attribution entries, lists of entries, and an optional trailing `AttributionOptions` object. Duplicate entries are collapsed, and long lines wrap to the available width.
 

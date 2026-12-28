@@ -131,6 +131,7 @@ interface Face {
   lineWidth?: number;
   glow?: string;
   outline?: { color: string; lineWidth: number };
+  matched?: boolean;
 }
 
 interface UnitStyle {
@@ -141,6 +142,7 @@ interface UnitStyle {
   glow?: string;
   heightMetres: number;
   outline?: { color: string; lineWidth: number };
+  matched?: boolean;
 }
 
 interface RenderContext {
@@ -716,10 +718,15 @@ function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: Un
     lineWidth: style.lineWidth,
     glow: style.glow,
     outline: style.outline,
+    matched: style.matched,
   });
   if (context.walls && Math.abs(style.heightMetres) > 1e-6) {
     pushWalls(context, polygon, topZ, style);
   }
+}
+
+function faceRings(face: Face): Vec2[][] {
+  return face.matched ? face.rings.slice(0, 1) : face.rings;
 }
 
 function traceFace(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
@@ -737,7 +744,7 @@ function traceFace(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
 }
 
 function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number): void {
-  traceFace(ctx, face.rings);
+  traceFace(ctx, faceRings(face));
   ctx.globalAlpha = baseAlpha * face.alpha;
   ctx.fillStyle = face.fill;
   if (face.glow) {
@@ -756,15 +763,93 @@ function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number):
   }
 }
 
-function drawOutline(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number): void {
+function edgeKey(a: Vec2, b: Vec2): string {
+  const at = (p: Vec2) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
+  const ka = at(a);
+  const kb = at(b);
+  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+}
+
+function countMatchedEdges(faces: readonly Face[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const face of faces) {
+    if (!face.matched) {
+      continue;
+    }
+    for (const ring of faceRings(face)) {
+      ring.forEach((a, index) => {
+        const b = ring[(index + 1) % ring.length]!;
+        const key = edgeKey(a, b);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      });
+    }
+  }
+  return counts;
+}
+
+function traceBoundary(
+  ctx: CanvasRenderingContext2D,
+  rings: Vec2[][],
+  counts: Map<string, number>,
+): void {
+  ctx.beginPath();
+  for (const ring of rings) {
+    ring.forEach((a, index) => {
+      const b = ring[(index + 1) % ring.length]!;
+      if ((counts.get(edgeKey(a, b)) ?? 0) === 1) {
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+      }
+    });
+  }
+}
+
+const OUTLINE_MIN_AREA = 900;
+
+function screenArea(ring: Vec2[]): number {
+  let total = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    total += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(total) / 2;
+}
+
+function faceArea(face: Face): number {
+  return faceRings(face).reduce((sum, ring) => sum + screenArea(ring), 0);
+}
+
+function outlineWidth(face: Face): number {
   const outline = face.outline;
   if (!outline || outline.lineWidth <= 0) {
+    return 0;
+  }
+  if (face.matched && faceArea(face) < OUTLINE_MIN_AREA) {
+    return 0;
+  }
+  return outline.lineWidth;
+}
+
+function drawOutline(
+  ctx: CanvasRenderingContext2D,
+  face: Face,
+  baseAlpha: number,
+  shared?: Map<string, number>,
+): void {
+  const outline = face.outline;
+  const lineWidth = outlineWidth(face);
+  if (!outline || lineWidth <= 0) {
     return;
   }
-  traceFace(ctx, face.rings);
+  if (shared && face.matched) {
+    traceBoundary(ctx, faceRings(face), shared);
+  } else {
+    traceFace(ctx, faceRings(face));
+  }
   ctx.globalAlpha = baseAlpha * face.alpha;
   ctx.strokeStyle = outline.color;
-  ctx.lineWidth = outline.lineWidth;
+  ctx.lineWidth = lineWidth;
   if (face.glow) {
     ctx.shadowColor = face.glow;
     ctx.shadowBlur = 18;
@@ -823,6 +908,7 @@ function resolveUnitStyle(input: UnitInput): UnitStyle {
     glow: input.matched ? input.highlight?.glow : undefined,
     heightMetres: unitHeight(input, definition),
     outline,
+    matched: input.matched,
   };
 }
 
@@ -878,8 +964,9 @@ export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions
   for (const face of context.faces) {
     drawFace(ctx, face, baseAlpha);
   }
+  const shared = countMatchedEdges(context.faces);
   for (const face of context.faces) {
-    drawOutline(ctx, face, baseAlpha);
+    drawOutline(ctx, face, baseAlpha, shared);
   }
   ctx.restore();
 }
@@ -923,15 +1010,15 @@ function legendTextMetrics(
 ): LegendTextMetrics {
   const swatch = options.swatchSize ?? 18;
   const fontSize = options.fontSize ?? frame.theme.fontSize.label;
-  const rowHeight = swatch + 12;
-  const gap = 12;
+  const rowHeight = Math.max(swatch, Math.round(fontSize * 0.95)) + 10;
+  const gap = 14;
   const pad = 16;
   const maxLabel = Math.max(...labels.map((label) => frame.measureText(label, { fontSize })));
   const titleWidth = options.title
     ? frame.measureText(options.title, { fontSize: fontSize + 2 })
     : 0;
   const width = pad * 2 + swatch + gap + Math.max(maxLabel, titleWidth);
-  const titleHeight = options.title ? fontSize + 14 : 0;
+  const titleHeight = options.title ? fontSize + 18 : 0;
   const height = pad * 2 + titleHeight + labels.length * rowHeight;
   return { swatch, fontSize, rowHeight, gap, pad, titleHeight, width, height };
 }
@@ -974,13 +1061,30 @@ function makeLegendLayout(
   return { rows, categories, highlight: options.highlight, at, ...metrics };
 }
 
+function mixGrey(color: string, amount: number): string {
+  const rgb = parseHex(color);
+  if (!rgb) {
+    return color;
+  }
+  const grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  const mix = (value: number) => Math.round(value + (grey - value) * amount);
+  return `rgb(${mix(rgb[0])}, ${mix(rgb[1])}, ${mix(rgb[2])})`;
+}
+
 function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: number): void {
   const emphasized = layout.highlight === row.key;
-  frame.withAlpha(row.emphasized ? 1 : 0.35, () => {
-    frame.roundedRect([layout.at[0] + layout.pad, y, layout.swatch, layout.swatch], 4, {
-      fill: layout.categories[row.key]?.color ?? frame.theme.muted,
-      stroke: frame.theme.foreground,
-      lineWidth: emphasized ? 2.5 : 1,
+  const alphas = emphasized ? 1 : 0.45;
+  const rowAlpha = layout.highlight === undefined || row.emphasized ? 1 : 0.55;
+  frame.withAlpha(rowAlpha, () => {
+    frame.withAlpha(alphas, () => {
+      frame.roundedRect([layout.at[0] + layout.pad, y, layout.swatch, layout.swatch], 4, {
+        fill: mixGrey(
+          layout.categories[row.key]?.color ?? frame.theme.muted,
+          emphasized ? 0 : 0.45,
+        ),
+        stroke: emphasized ? frame.theme.foreground : 'rgba(0, 0, 0, 0)',
+        lineWidth: emphasized ? 2.5 : 0,
+      });
     });
     const x = layout.at[0] + layout.pad + layout.swatch + layout.gap;
     frame.text(row.label, x, y + layout.swatch / 2, {

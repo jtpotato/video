@@ -186,7 +186,7 @@ export interface StationCodeStyle {
   lineWidth?: number;
   /** Text color (default `theme.background`). */
   color?: string;
-  /** Code text size in pixels (default 15). */
+  /** Code text size in pixels (default 20). */
   fontSize?: number;
   /** Code text weight (default 700). */
   fontWeight?: number | string;
@@ -208,7 +208,7 @@ interface ResolvedCodeBadge {
 
 function resolveCodeBadge(frame: Frame, options: StationOptions, color: string): ResolvedCodeBadge {
   const style = options.codeStyle ?? {};
-  const fontSize = style.fontSize ?? 15;
+  const fontSize = style.fontSize ?? 20;
   const fontWeight = style.fontWeight ?? 700;
   const fontFamily = style.fontFamily ?? frame.theme.fontMono;
   return {
@@ -216,10 +216,10 @@ function resolveCodeBadge(frame: Frame, options: StationOptions, color: string):
     fontWeight,
     fontFamily,
     width: Math.max(
-      48,
-      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 22,
+      56,
+      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 26,
     ),
-    height: Math.round(fontSize * 1.75),
+    height: Math.round(fontSize * 1.7),
     fill: style.fill ?? color,
     stroke: style.stroke,
     lineWidth: style.lineWidth ?? 1.5,
@@ -230,9 +230,9 @@ function resolveCodeBadge(frame: Frame, options: StationOptions, color: string):
 function drawCodeBadge(frame: Frame, [x, y]: Vec2, options: StationOptions, color: string): void {
   const radius = options.radius ?? options.size ?? 13;
   const badge = resolveCodeBadge(frame, options, color);
-  const cx = x + radius + 34;
-  const cy = y - radius - 6;
-  frame.roundedRect([cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height], 8, {
+  const cx = x + radius * 0.7 + badge.width / 2;
+  const cy = y - radius * 0.7 - badge.height / 2;
+  frame.roundedRect([cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height], 9, {
     fill: badge.fill,
     ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),
   });
@@ -308,8 +308,8 @@ function drawStationPulse(frame: Frame, draw: StationDraw, pulse: number): void 
   const p = Math.max(0, Math.min(1, pulse));
   frame.circle(at, radius + p * 54, {
     stroke: color,
-    lineWidth: 3 * (1 - p) + 1,
-    alpha: (1 - p) * 0.75,
+    lineWidth: 4 * (1 - p) + 1.5,
+    alpha: (1 - p) * 0.9,
   });
 }
 
@@ -366,30 +366,27 @@ function drawTrainBody(frame: Frame, body: TrainBody): void {
   const { length, width, cars, color, glow } = body;
   const halfL = length / 2;
   const halfW = width / 2;
-  frame.roundedRect([-halfL, -halfW, length, width], width * 0.28, {
-    fill: color,
-    stroke: frame.theme.foreground,
-    lineWidth: 2.5,
+  const ink = 'rgba(92, 78, 64, 0.9)';
+  frame.roundedRect([-halfL, -halfW, length, width], width * 0.3, {
+    fill: '#fffcf6',
+    stroke: ink,
+    lineWidth: 2,
     ...(glow > 0 ? { shadowColor: color, shadowBlur: glow } : {}),
   });
-  frame.roundedRect([-halfL + 8, -halfW + 5, length - 16, width - 10], width * 0.16, {
-    fill: frame.theme.background,
-    alpha: 0.62,
+  frame.roundedRect([-halfL + 12, -width * 0.17, length - 26, width * 0.34], width * 0.12, {
+    fill: color,
+    alpha: 0.95,
   });
   for (let i = 1; i < cars; i++) {
     const x = -halfL + (length * i) / cars;
-    frame.line([x, -halfW + 2], [x, halfW - 2], {
-      stroke: frame.theme.background,
-      lineWidth: 3,
-      alpha: 0.8,
-    });
+    frame.line([x, -halfW + 3], [x, halfW - 3], { stroke: ink, lineWidth: 1.25, alpha: 0.55 });
   }
-  frame.roundedRect([halfL - 16, -halfW + 5, 9, width - 10], 3, {
-    fill: frame.theme.foreground,
-    alpha: 0.9,
+  frame.roundedRect([halfL - 19, -halfW + 5, 9, width - 10], 3, {
+    fill: ink,
+    alpha: 0.85,
   });
-  frame.circle([halfL - 4, -halfW + 7], 3, { fill: '#fff6c8' });
-  frame.circle([halfL - 4, halfW - 7], 3, { fill: '#fff6c8' });
+  frame.circle([halfL - 5, -halfW + 6], 2.5, { fill: '#ffe7a8' });
+  frame.circle([halfL - 5, halfW - 6], 2.5, { fill: '#ffe7a8' });
 }
 
 /** Options for `drawTrain()` / `f.train()`. */

@@ -15,7 +15,7 @@ export interface PlaceLabel {
 
 /** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
-  /** Screen-pixel offset from the anchor point (default `[0, -120]`). */
+  /** Screen-pixel offset from the anchor point (default `[0, -120]`), clamped to the frame safe area. */
   offset?: Vec2;
   /** Overall opacity multiplier (default 1). */
   alpha?: number;
@@ -23,11 +23,11 @@ export interface PlaceLabelOptions {
   primaryStyle?: TextStyle;
   /** Secondary line style overrides. */
   secondaryStyle?: TextStyle;
-  /** Horizontal padding inside the plate in pixels (default 28). */
+  /** Horizontal padding inside the plate in pixels (default 26). */
   paddingX?: number;
-  /** Vertical padding inside the plate in pixels (default 18). */
+  /** Vertical padding inside the plate in pixels (default 16). */
   paddingY?: number;
-  /** Gap between the two lines in pixels (default 8). */
+  /** Gap between the two lines in pixels (default 6). */
   gap?: number;
   /** Plate options (radius, blur, tint, shadow, border). */
   plate?: PlateOptions;
@@ -46,7 +46,7 @@ function labelStyles(
 } {
   const primary = mergeStyle(
     {
-      fontSize: 46,
+      fontSize: 40,
       weight: 800,
       fontFamily: '"Noto Sans KR", sans-serif',
       color: frame.theme.foreground,
@@ -55,7 +55,7 @@ function labelStyles(
   );
   const secondary = mergeStyle(
     {
-      fontSize: 24,
+      fontSize: 22,
       weight: 500,
       fontFamily: frame.theme.fontSans,
       color: frame.theme.muted,
@@ -72,11 +72,11 @@ function labelSize(
   styles: { primary: TextStyle; secondary: TextStyle },
   options: PlaceLabelOptions,
 ): { width: number; height: number; gap: number } {
-  const gap = options.gap ?? 8;
-  const padX = options.paddingX ?? 28;
-  const padY = options.paddingY ?? 18;
-  const primarySize = styles.primary.fontSize ?? 46;
-  const secondarySize = styles.secondary.fontSize ?? 24;
+  const gap = options.gap ?? 6;
+  const padX = options.paddingX ?? 26;
+  const padY = options.paddingY ?? 16;
+  const primarySize = styles.primary.fontSize ?? 40;
+  const secondarySize = styles.secondary.fontSize ?? 22;
   const width =
     Math.max(
       frame.measureText(label.primary, styles.primary),
@@ -86,20 +86,37 @@ function labelSize(
   return { width, height: primarySize + gap + secondarySize + padY * 2, gap };
 }
 
-/** Draw a frosted-plate stacked place label centered at `at` plus the configured offset. */
+function clampToSafe(frame: Frame, centre: Vec2, width: number, height: number): Vec2 {
+  const { safe } = frame;
+  const minX = safe.left + width / 2;
+  const maxX = frame.width - safe.right - width / 2;
+  const minY = safe.top + height / 2;
+  const maxY = frame.height - safe.bottom - height / 2;
+  const clamp = (value: number, lo: number, hi: number) =>
+    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, value));
+  return [clamp(centre[0], minX, maxX), clamp(centre[1], minY, maxY)];
+}
+
+function isOnScreen(frame: Frame, at: Vec2): boolean {
+  return at[0] >= 0 && at[0] <= frame.width && at[1] >= 0 && at[1] <= frame.height;
+}
+
+/** Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area. */
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,
   label: PlaceLabel,
   options: PlaceLabelOptions = {},
 ): void {
+  if (!isOnScreen(frame, at)) {
+    return;
+  }
   const styles = labelStyles(frame, options);
   const { width, height, gap } = labelSize(frame, label, styles, options);
   const [ox, oy] = options.offset ?? [0, -120];
-  const cx = at[0] + ox;
-  const cy = at[1] + oy;
-  const primarySize = styles.primary.fontSize ?? 46;
-  const secondarySize = styles.secondary.fontSize ?? 24;
+  const [cx, cy] = clampToSafe(frame, [at[0] + ox, at[1] + oy], width, height);
+  const primarySize = styles.primary.fontSize ?? 40;
+  const secondarySize = styles.secondary.fontSize ?? 22;
   frame.withAlpha(options.alpha ?? 1, () => {
     frame.plate(
       [cx - width / 2, cy - height / 2, width, height],

@@ -36,6 +36,12 @@ function at(video: VideoSpec, name: string): number
 ## [Frame](frame.md)
 
 ```ts
+interface SafeInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 interface FrameOptions {
   width: number;
   height: number;
@@ -44,6 +50,7 @@ interface FrameOptions {
   camera?: Camera;
   camera3d?: Camera3D;
   markers?: Record<string, number>;
+  safe?: Partial<SafeInsets>;
 }
 class Frame {
   readonly ctx: CanvasRenderingContext2D;
@@ -54,6 +61,7 @@ class Frame {
   readonly markers: Record<string, number>;
   camera: Camera;
   camera3d: Camera3D;
+  readonly safe: SafeInsets;
   readonly size: Size;
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame;
   at(name: string): number;
@@ -95,6 +103,7 @@ class Frame {
   route(points: LonLat[], options: Omit<RouteOptions, 'points'> = {}): void;
   marker( location: LonLat, label?: string | MarkerOptions, options: Omit<MarkerOptions, 'location' | 'label'> = {}, ): Vec2;
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void;
+  chip(text: string, options: ChipOptions = {}): void;
   peakMarker(location: LonLat, options: PeakMarkerOptions = {}): Vec2;
   groundLabels(labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void;
   pin( location: LonLat, label?: string | PinOptions, options: Omit<PinOptions, 'location' | 'label'> = {}, ): Vec2;
@@ -527,6 +536,7 @@ interface GroundLabel {
   kind?: 'place' | 'peak';
   group?: string;
   primary?: boolean;
+  major?: boolean;
   offset?: Vec2;
 }
 interface GroundLabelsOptions {
@@ -544,6 +554,7 @@ interface Attribution {
   licence?: string;
 }
 type AttributionPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+declare const ATTRIBUTION_STRIP;
 interface AttributionOptions {
   position?: AttributionPosition;
   margin?: number;
@@ -555,6 +566,7 @@ interface AttributionOptions {
   showLicence?: boolean;
   outlineColor?: string;
   outlineWidth?: number;
+  plate?: boolean;
 }
 interface AttributedSource {
   attribution: readonly Attribution[];
@@ -1035,10 +1047,20 @@ interface PinOptions {
   image?: CanvasImageSource;
   label?: string;
   labelOffset?: Vec2;
+  screenOffset?: Vec2;
   labelStyle?: TextStyle;
 }
 type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>;
 function drawPin(frame: Frame, options: PinOptions): Vec2
+interface ChipOptions {
+  position?: ChipPosition;
+  margin?: number;
+  color?: string;
+  fontSize?: number;
+  alpha?: number;
+  dot?: boolean;
+}
+function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void
 interface RouteOptions {
   points: LonLat[];
   camera?: Camera;

@@ -173,6 +173,8 @@ export interface PinOptions {
   label?: string;
   /** Screen-pixel offset for the label (default above the pin). */
   labelOffset?: Vec2;
+  /** Screen-pixel offset applied to the pin anchor (used to stand a pin beside a stop symbol). */
+  screenOffset?: Vec2;
   /** Text style overrides for the label. */
   labelStyle?: TextStyle;
 }
@@ -342,7 +344,9 @@ function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOption
  */
 export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
-  const at = locationToScreen(options.location, frame, camera);
+  const origin = locationToScreen(options.location, frame, camera);
+  const [ox, oy] = options.screenOffset ?? [0, 0];
+  const at: Vec2 = [origin[0] + ox, origin[1] + oy];
   const height = pinHeight(options, camera);
   frame.withAlpha(options.alpha ?? 1, () => {
     drawPinPulse(frame, at, height, options);
@@ -350,6 +354,105 @@ export function drawPin(frame: Frame, options: PinOptions): Vec2 {
     drawPinLabel(frame, at, height, options);
   });
   return at;
+}
+
+/** Corner where a HUD chip is anchored. */
+type ChipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/** Options for `drawChip()` / `Frame.chip()`. */
+export interface ChipOptions {
+  /** Screen corner to anchor the chip in (default `'top-left'`). */
+  position?: ChipPosition;
+  /** Gap from the canvas edges in pixels (default 40). */
+  margin?: number;
+  /** Leading dot color (default `theme.accent`). */
+  color?: string;
+  /** Text size in pixels (default 26). */
+  fontSize?: number;
+  /** Opacity multiplier (default 1). */
+  alpha?: number;
+  /** Draw the leading accent dot (default true). */
+  dot?: boolean;
+}
+
+/**
+ * Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
+ *
+ * @param frame Current frame.
+ * @param text Chip caption.
+ * @param options Corner, margin, dot color, size, and opacity options.
+ */
+export function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void {
+  const layout = chipLayout(frame, text, options);
+  frame.withAlpha(options.alpha ?? 1, () => {
+    frame.plate(
+      [layout.x, layout.y, layout.width, layout.height],
+      { radius: layout.height / 2, tintAlpha: 0.8, shadowBlur: 12, shadowOffsetY: 3 },
+      () => drawChipContent(frame, text, layout, options),
+    );
+  });
+}
+
+interface ChipLayout {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  padX: number;
+  dotRadius: number;
+  gap: number;
+  dot: boolean;
+  fontSize: number;
+}
+
+function chipLayout(frame: Frame, text: string, options: ChipOptions): ChipLayout {
+  const fontSize = options.fontSize ?? 26;
+  const margin = options.margin ?? 40;
+  const position = options.position ?? 'top-left';
+  const dot = options.dot !== false;
+  const dotRadius = 7;
+  const gap = 14;
+  const padX = 22;
+  const height = fontSize + 24;
+  const textWidth = frame.measureText(text, { fontSize, weight: 600 });
+  const width = padX * 2 + (dot ? dotRadius * 2 + gap : 0) + textWidth;
+  return {
+    x: position.endsWith('left') ? margin : frame.width - margin - width,
+    y: position.startsWith('top') ? margin : frame.height - margin - height,
+    width,
+    height,
+    padX,
+    dotRadius,
+    gap,
+    dot,
+    fontSize,
+  };
+}
+
+function drawChipContent(
+  frame: Frame,
+  text: string,
+  layout: ChipLayout,
+  options: ChipOptions,
+): void {
+  const left = layout.x + layout.padX;
+  if (layout.dot) {
+    frame.circle([left + layout.dotRadius, layout.y + layout.height / 2], layout.dotRadius, {
+      fill: options.color ?? frame.theme.accent,
+    });
+  }
+  frame.text(
+    text,
+    left + (layout.dot ? layout.dotRadius * 2 + layout.gap : 0),
+    layout.y + layout.height / 2,
+    {
+      fontSize: layout.fontSize,
+      weight: 600,
+      color: frame.theme.foreground,
+      align: 'left',
+      baseline: 'middle',
+    },
+  );
 }
 
 /** Options for `drawRoute()` / `f.route()`. */

@@ -47,7 +47,9 @@ import {
 import { drawOsm, drawPoints, type OsmOptions, type PointsOptions } from '../map/osm.ts';
 import {
   type CalloutOptions,
+  type ChipOptions,
   drawCallout,
+  drawChip,
   drawMarker,
   drawPeakMarker,
   drawPin,
@@ -97,6 +99,31 @@ import {
 import type { TimeRef } from './scene.ts';
 import { resolveMarkerTime } from './timeline.ts';
 
+/** Inset in screen pixels kept clear of map furniture (labels, graticule text, chips). */
+const DEFAULT_SAFE_INSET = 40;
+
+/** Screen-pixel insets from each canvas edge where labels and chips should not draw. */
+export interface SafeInsets {
+  /** Inset in pixels from the left canvas edge. */
+  left: number;
+  /** Inset in pixels from the top canvas edge. */
+  top: number;
+  /** Inset in pixels from the right canvas edge. */
+  right: number;
+  /** Inset in pixels from the bottom canvas edge (the attribution strip). */
+  bottom: number;
+}
+
+function resolveSafeInsets(safe: Partial<SafeInsets> | undefined): SafeInsets {
+  const fallback = safe === undefined ? {} : safe;
+  return {
+    left: fallback.left ?? DEFAULT_SAFE_INSET,
+    top: fallback.top ?? DEFAULT_SAFE_INSET,
+    right: fallback.right ?? DEFAULT_SAFE_INSET,
+    bottom: fallback.bottom ?? DEFAULT_SAFE_INSET,
+  };
+}
+
 /** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
 export interface FrameOptions {
   /** Canvas width in pixels. */
@@ -113,6 +140,8 @@ export interface FrameOptions {
   camera3d?: Camera3D;
   /** Named timeline markers in seconds. */
   markers?: Record<string, number>;
+  /** Partial safe-area inset overrides (default 40 px on every edge). */
+  safe?: Partial<SafeInsets>;
 }
 
 /**
@@ -150,6 +179,8 @@ export class Frame {
   camera: Camera;
   /** Current perspective 3D camera; updated inside `withCamera3d()`. */
   camera3d: Camera3D;
+  /** Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). */
+  readonly safe: SafeInsets;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.ctx = ctx;
@@ -160,6 +191,7 @@ export class Frame {
     this.markers = options.markers ?? {};
     this.camera = options.camera ?? { ...identityCamera };
     this.camera3d = options.camera3d ?? { ...identityCamera3D };
+    this.safe = resolveSafeInsets(options.safe);
   }
 
   /** Current viewport size `{ width, height }`. */
@@ -185,6 +217,7 @@ export class Frame {
       camera,
       camera3d: this.camera3d,
       markers: this.markers,
+      safe: this.safe,
     });
   }
 
@@ -717,6 +750,16 @@ export class Frame {
    */
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
     drawCallout(this, { ...options, at, text });
+  }
+
+  /**
+   * Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
+   *
+   * @param text Chip caption.
+   * @param options Corner, margin, dot color, size, and opacity options.
+   */
+  chip(text: string, options: ChipOptions = {}): void {
+    drawChip(this, text, options);
   }
 
   /**

@@ -55,8 +55,16 @@ describe('drawGroundLabels', () => {
     expect(drawn).toContain('서울 Seoul');
     expect(drawn).toContain('북한산');
     expect(drawn).toContain('Bukhansan · 836 m');
-    expect(drawn).toContain('인왕산');
     expect(calls.some((call) => call.name === 'arc')).toBe(true);
+  });
+
+  test('hides non-active peaks outside their group and reveals them when framed', () => {
+    const hidden = makeFrame();
+    hidden.frame.groundLabels(labels, { active: 'bukhansan' });
+    expect(texts(hidden.calls).join('')).not.toContain('인왕산');
+    const shown = makeFrame();
+    shown.frame.groundLabels(labels, { active: 'gwanaksan' });
+    expect(texts(shown.calls).join('')).toContain('인왕산');
   });
 
   test('skips anchors behind the camera', () => {

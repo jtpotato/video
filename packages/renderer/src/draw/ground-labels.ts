@@ -19,6 +19,8 @@ export interface GroundLabel {
   group?: string;
   /** Draw the large plate card while the label's group is active. */
   primary?: boolean;
+  /** Show a minor label outside the overview and outside its highlight group (default true). */
+  major?: boolean;
   /** Label offset in target-plane pixels, scaled with camera distance. */
   offset?: Vec2;
 }
@@ -31,7 +33,7 @@ export interface GroundLabelsOptions {
   weight?: number;
   /** Alpha of peak labels outside the active group (default 0.42). */
   dim?: number;
-  /** Base font size in pixels at the target plane (default 21). */
+  /** Base font size in pixels at the target plane (default 26). */
   fontSize?: number;
   /** Inline label color (default `theme.muted` for places, `theme.foreground` for peaks). */
   color?: string;
@@ -71,6 +73,103 @@ function labelState(label: GroundLabel, options: GroundLabelsOptions): LabelStat
   return { active: true, alpha: weight, primary: label.primary === true };
 }
 
+interface LabelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const LABEL_GAP = 6;
+
+function overlaps(a: LabelBox, b: LabelBox): boolean {
+  return (
+    a.x < b.x + b.width + LABEL_GAP &&
+    a.x + a.width + LABEL_GAP > b.x &&
+    a.y < b.y + b.height + LABEL_GAP &&
+    a.y + a.height + LABEL_GAP > b.y
+  );
+}
+
+function insideSafe(frame: Frame, box: LabelBox): boolean {
+  const { safe } = frame;
+  return (
+    box.x >= safe.left &&
+    box.y >= safe.top &&
+    box.x + box.width <= frame.width - safe.right &&
+    box.y + box.height <= frame.height - safe.bottom
+  );
+}
+
+function textBox(centre: Vec2, width: number, height: number): LabelBox {
+  return { x: centre[0] - width / 2, y: centre[1] - height / 2, width, height };
+}
+
+function clampBox(frame: Frame, box: LabelBox): LabelBox {
+  const { safe } = frame;
+  const x = Math.min(
+    Math.max(box.x, safe.left),
+    Math.max(safe.left, frame.width - safe.right - box.width),
+  );
+  const y = Math.min(
+    Math.max(box.y, safe.top),
+    Math.max(safe.top, frame.height - safe.bottom - box.height),
+  );
+  return { ...box, x, y };
+}
+
+function placeText(label: GroundLabel): string {
+  return label.detail ? `${label.name} ${label.detail}` : label.name;
+}
+
+function placeStyle(frame: Frame, options: GroundLabelsOptions, scale: number) {
+  return {
+    fontSize: (options.fontSize ?? 26) * scale,
+    weight: 500,
+    color: options.color ?? frame.theme.muted,
+    strokeColor: options.outline ?? frame.theme.background,
+    strokeWidth: 6 * scale,
+    align: 'center' as const,
+    baseline: 'bottom' as const,
+  };
+}
+
+interface Candidate {
+  label: GroundLabel;
+  anchor: Anchor;
+  state: LabelState;
+  priority: number;
+  index: number;
+}
+
+function candidatePriority(label: GroundLabel, state: LabelState): number {
+  if (state.active) {
+    return state.primary ? 5 : 4;
+  }
+  if (state.primary) {
+    return 3;
+  }
+  return label.kind === 'peak' ? 2 : 1;
+}
+
+function visibleInOverview(label: GroundLabel): boolean {
+  if (label.kind === 'peak') {
+    return label.primary === true;
+  }
+  return label.major !== false;
+}
+
+function boxForPlace(
+  frame: Frame,
+  label: GroundLabel,
+  anchor: Anchor,
+  options: GroundLabelsOptions,
+): LabelBox {
+  const style = placeStyle(frame, options, anchor.scale);
+  const width = frame.measureText(placeText(label), style);
+  return textBox([anchor.at[0], anchor.at[1] - 12 * anchor.scale], width, style.fontSize * 1.2);
+}
+
 function drawPlace(
   frame: Frame,
   label: GroundLabel,
@@ -78,82 +177,185 @@ function drawPlace(
   options: GroundLabelsOptions,
 ): void {
   const { at, scale } = anchor;
-  const fontSize = (options.fontSize ?? 21) * scale;
   frame.circle(at, 4 * scale, { fill: frame.theme.muted, alpha: 0.85 });
-  frame.text(
-    label.detail ? `${label.name} ${label.detail}` : label.name,
-    at[0],
-    at[1] - 12 * scale,
-    {
-      fontSize,
-      weight: 500,
-      color: options.color ?? frame.theme.muted,
-      strokeColor: options.outline ?? frame.theme.background,
-      strokeWidth: 6 * scale,
-      align: 'center',
-      baseline: 'bottom',
-    },
-  );
+  frame.text(placeText(label), at[0], at[1] - 12 * scale, placeStyle(frame, options, scale));
 }
 
-function drawPrimaryPeak(
-  frame: Frame,
-  label: GroundLabel,
-  anchor: Anchor,
-  state: LabelState,
-): void {
-  const { at, scale } = anchor;
+function primaryPlateLayout(label: GroundLabel, anchor: Anchor) {
+  const { scale } = anchor;
   const [ox, oy] = label.offset ?? [0, -132];
+  const centre: Vec2 = [anchor.at[0] + ox * scale, anchor.at[1] + oy * scale];
+  return { centre, primary: 40 * scale, secondary: 22 * scale, padX: 26 * scale, padY: 16 * scale };
+}
+
+function boxForPrimaryPeak(frame: Frame, label: GroundLabel, anchor: Anchor): LabelBox {
+  const layout = primaryPlateLayout(label, anchor);
+  const width =
+    Math.max(
+      frame.measureText(label.name, { fontSize: layout.primary, weight: 800 }),
+      frame.measureText(label.detail ?? '', {
+        fontSize: layout.secondary,
+        weight: 500,
+        letterSpacing: 2.6 * anchor.scale,
+      }),
+    ) +
+    layout.padX * 2;
+  const height = layout.primary + layout.secondary + 6 * anchor.scale + layout.padY * 2;
+  return textBox(layout.centre, width, height);
+}
+
+function drawPrimaryPeak(draw: PeakDraw, box: LabelBox): void {
+  const { frame, label, anchor, state } = draw;
+  const layout = primaryPlateLayout(label, anchor);
+  const { scale } = anchor;
+  const centre: Vec2 = [box.x + box.width / 2, box.y + box.height / 2];
   frame.placeLabel(
-    at,
+    centre,
     { primary: label.name, secondary: label.detail ?? '' },
     {
-      offset: [ox * scale, oy * scale],
+      offset: [0, 0],
       alpha: state.alpha,
-      paddingX: 28 * scale,
-      paddingY: 18 * scale,
-      gap: 8 * scale,
-      primaryStyle: { fontSize: 46 * scale },
-      secondaryStyle: { fontSize: 24 * scale, letterSpacing: 2.6 * scale },
+      paddingX: layout.padX,
+      paddingY: layout.padY,
+      gap: 6 * scale,
+      primaryStyle: { fontSize: layout.primary },
+      secondaryStyle: { fontSize: layout.secondary, letterSpacing: 2.6 * scale },
       plate: { radius: 16 * scale, shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
     },
   );
 }
 
-interface PeakStyle {
-  state: LabelState;
-  options: GroundLabelsOptions;
-}
-
-function drawPeakLabel(frame: Frame, label: GroundLabel, anchor: Anchor, style: PeakStyle): void {
-  const { at, scale } = anchor;
-  const { state, options } = style;
-  if (state.primary) {
-    drawPrimaryPeak(frame, label, anchor, state);
-    return;
-  }
-  const [ox, oy] = label.offset ?? [0, -44];
-  frame.text(label.name, at[0] + ox * scale, at[1] + oy * scale, {
-    fontSize: 26 * scale,
+function peakTextStyle(frame: Frame, options: GroundLabelsOptions, scale: number) {
+  return {
+    fontSize: 28 * scale,
     weight: 700,
     color: options.color ?? frame.theme.foreground,
     strokeColor: options.outline ?? frame.theme.background,
     strokeWidth: 6 * scale,
-    align: 'center',
-    alpha: state.alpha,
-  });
+    align: 'center' as const,
+  };
 }
 
-function drawPeak(
+function peakTextOffset(label: GroundLabel, anchor: Anchor): Vec2 {
+  const [ox, oy] = label.offset ?? [0, -44];
+  return [anchor.at[0] + ox * anchor.scale, anchor.at[1] + oy * anchor.scale];
+}
+
+function boxForPeakText(
   frame: Frame,
   label: GroundLabel,
   anchor: Anchor,
   options: GroundLabelsOptions,
+): LabelBox {
+  const style = peakTextStyle(frame, options, anchor.scale);
+  const width = frame.measureText(label.name, style);
+  const [x, y] = peakTextOffset(label, anchor);
+  return textBox([x, y], width, style.fontSize * 1.15);
+}
+
+interface PeakDraw {
+  frame: Frame;
+  label: GroundLabel;
+  anchor: Anchor;
+  state: LabelState;
+  options: GroundLabelsOptions;
+}
+
+function peakRadius(state: LabelState, anchor: Anchor): number {
+  const base = state.primary ? 13 : state.active ? 10 : 8;
+  return base * anchor.scale;
+}
+
+function drawPeakSymbol({ frame, anchor, state }: PeakDraw): void {
+  drawPeakMarker(frame, anchor.at, { alpha: state.alpha, radius: peakRadius(state, anchor) });
+}
+
+function drawPeak(draw: PeakDraw, box: LabelBox): void {
+  const { frame, label, anchor, state, options } = draw;
+  drawPeakSymbol(draw);
+  if (state.primary) {
+    drawPrimaryPeak(draw, box);
+    return;
+  }
+  const [x, y] = peakTextOffset(label, anchor);
+  frame.text(label.name, x, y, {
+    ...peakTextStyle(frame, options, anchor.scale),
+    alpha: state.alpha,
+  });
+}
+
+function labelBox(frame: Frame, candidate: Candidate, options: GroundLabelsOptions): LabelBox {
+  const { label, anchor, state } = candidate;
+  if (label.kind === 'peak') {
+    return state.primary
+      ? boxForPrimaryPeak(frame, label, anchor)
+      : boxForPeakText(frame, label, anchor, options);
+  }
+  return boxForPlace(frame, label, anchor, options);
+}
+
+function shouldShow(candidate: Candidate, overview: boolean): boolean {
+  if (candidate.state.active || candidate.state.primary) {
+    return true;
+  }
+  if (overview) {
+    return visibleInOverview(candidate.label);
+  }
+  return candidate.label.kind !== 'peak' && candidate.label.major !== false;
+}
+
+function drawCandidate(
+  frame: Frame,
+  candidate: Candidate,
+  options: GroundLabelsOptions,
+  placed: LabelBox[],
 ): void {
-  const state = labelState(label, options);
-  const radius = (state.primary ? 13 : state.active ? 10 : 8) * anchor.scale;
-  drawPeakMarker(frame, anchor.at, { alpha: state.alpha, radius });
-  drawPeakLabel(frame, label, anchor, { state, options });
+  const { label, anchor, state } = candidate;
+  const raw = labelBox(frame, candidate, options);
+  const box = label.kind === 'peak' && state.primary ? clampBox(frame, raw) : raw;
+  const fits = insideSafe(frame, box) && placed.every((other) => !overlaps(other, box));
+  if (label.kind === 'peak') {
+    drawPeak({ frame, label, anchor, state, options }, box);
+    if (!fits) {
+      return;
+    }
+  } else {
+    frame.circle(anchor.at, 4 * anchor.scale, { fill: frame.theme.muted, alpha: 0.85 });
+    if (!fits) {
+      return;
+    }
+    drawPlace(frame, label, anchor, options);
+  }
+  placed.push(box);
+}
+
+function collectCandidates(
+  frame: Frame,
+  labels: readonly GroundLabel[],
+  options: GroundLabelsOptions,
+): Candidate[] {
+  const overview = options.active === undefined || (options.weight ?? 1) <= 0.05;
+  const candidates: Candidate[] = [];
+  labels.forEach((label, index) => {
+    const anchor = anchorFor(frame, label.at);
+    if (!anchor) {
+      return;
+    }
+    const state = labelState(label, options);
+    const candidate: Candidate = {
+      label,
+      anchor,
+      state,
+      priority: candidatePriority(label, state),
+      index,
+    };
+    if (shouldShow(candidate, overview)) {
+      candidates.push(candidate);
+    } else if (label.kind === 'peak') {
+      drawPeakSymbol({ frame, label, anchor, state, options });
+    }
+  });
+  return candidates.sort((a, b) => b.priority - a.priority || a.index - b.index);
 }
 
 /**
@@ -177,15 +379,8 @@ export function drawGroundLabels(
   labels: readonly GroundLabel[],
   options: GroundLabelsOptions = {},
 ): void {
-  for (const label of labels) {
-    const anchor = anchorFor(frame, label.at);
-    if (!anchor) {
-      continue;
-    }
-    if (label.kind === 'peak') {
-      drawPeak(frame, label, anchor, options);
-    } else {
-      drawPlace(frame, label, anchor, options);
-    }
+  const placed: LabelBox[] = [];
+  for (const candidate of collectCandidates(frame, labels, options)) {
+    drawCandidate(frame, candidate, options, placed);
   }
 }

@@ -110,7 +110,7 @@ Options for `arrivalLeg()`.
 | `from?`        | `number`                                                             | Fraction of the path (0..1) where travel begins (default 0).   |
 | `station?`     | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse' \| 'label'>` | Station badge style for the arrival stop.                      |
 | `label?`       | `PlaceLabel`                                                         | Arrival stop place label.                                      |
-| `labelOffset?` | `Vec2`                                                               | Screen-pixel offset for the label (default `[0, -178]`).       |
+| `labelOffset?` | `Vec2`                                                               | Screen-pixel offset for the label (default `[0, -150]`).       |
 | `pin?`         | `PinStyle`                                                           | Pin style for the travelling marker.                           |
 | `mode?`        | `JourneyMode`                                                        | Travel mode (default `'rail'`).                                |
 | `ease?`        | `Easing`                                                             | Easing for travel progress (default `easeOutCubic`).           |

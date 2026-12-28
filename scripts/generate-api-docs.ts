@@ -89,6 +89,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'route',
       'marker',
       'callout',
+      'chip',
       'peakMarker',
       'pin',
       'track',
