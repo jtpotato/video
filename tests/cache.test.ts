@@ -340,7 +340,9 @@ describe('camera-tracking layer cache', () => {
     expect(draws).toBe(1);
     expect(drawCachedLayer(at(moved), 'track', { track: true }, draw)).toBe(true);
   });
+});
 
+describe('camera re-baking', () => {
   test('re-bakes when the pan leaves the overscan or the zoom outgrows maxUpscale', () => {
     clearLayerCache();
     let draws = 0;
@@ -356,8 +358,27 @@ describe('camera-tracking layer cache', () => {
     expect(drawCachedLayer(at(far), 'rebake', { track: true }, draw)).toBe(true);
     expect(draws).toBe(2);
     const zoomed = { ...camera, zoom: camera.zoom * 1.5 };
+    expect(drawCachedLayer(at(zoomed), 'rebake', { track: true }, draw)).toBe(false);
     expect(drawCachedLayer(at(zoomed), 'rebake', { track: true }, draw)).toBe(true);
     expect(draws).toBe(3);
+  });
+});
+
+describe('fast-moving camera tracking', () => {
+  test('returns false (caller draws directly) while moving, then re-bakes when the camera holds', () => {
+    clearLayerCache();
+    let draws = 0;
+    const draw = (layer: Frame) => {
+      draws++;
+      drawLayerContent(layer);
+    };
+    const at = (cam: typeof camera) => layerFrame(cam);
+    expect(drawCachedLayer(at(camera), 'fast', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(1);
+    const moved = { ...camera, x: camera.x + 10 };
+    expect(drawCachedLayer(at(moved), 'fast', { track: true }, draw)).toBe(false);
+    expect(drawCachedLayer(at(moved), 'fast', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(2);
   });
 });
 

@@ -7,7 +7,12 @@ import { createPath2D } from '../core/platform.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import { applyShapeStyle, type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
-import { buildSpatialIndex, querySpatialIndex, type SpatialIndex } from './spatial-index.ts';
+import {
+  buildSpatialIndex,
+  querySpatialIndex,
+  snapSpatialBounds,
+  type SpatialIndex,
+} from './spatial-index.ts';
 
 /** GeoJSON position `[lon, lat]` or `[lon, lat, altitude]` in degrees. */
 export type Position = [number, number] | [number, number, number];
@@ -127,6 +132,7 @@ interface PlannedFeature {
   layer: string | undefined;
   pointOnly: boolean;
   bounds: Bounds | null;
+  vertices: number;
 }
 
 interface VisiblePlan {
@@ -137,6 +143,7 @@ interface CompiledPlan {
   featureStyle?: FeatureStyle;
   featureStyleKeys: string[];
   features: PlannedFeature[];
+  vertices: number;
   index: SpatialIndex;
   marginPx: number;
   hasPoints: boolean;
@@ -332,34 +339,38 @@ function addUnitPoints(unit: DrawUnit, add: (p: Vec2) => void): void {
   }
 }
 
-function boundsOfUnits(units: DrawUnit[]): Bounds | null {
+function boundsOfUnits(units: DrawUnit[]): { bounds: Bounds; vertices: number } | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  let vertices = 0;
   const add = (p: Vec2): void => {
     minX = Math.min(minX, p[0]);
     maxX = Math.max(maxX, p[0]);
     minY = Math.min(minY, p[1]);
     maxY = Math.max(maxY, p[1]);
+    vertices++;
   };
   for (const unit of units) {
     addUnitPoints(unit, add);
   }
-  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+  return Number.isFinite(minX) ? { bounds: { minX, minY, maxX, maxY }, vertices } : null;
 }
 
 function planFeature(entry: FeatureEntry): PlannedFeature {
   const units: DrawUnit[] = [];
   collectGeometry(entry.geometry, units);
   const pointOnly = units.length > 0 && units.every((unit) => unit.kind === 'point');
+  const measured = boundsOfUnits(units);
   return {
     style: entry.style,
     key: entry.key,
     units,
     layer: entry.layer,
     pointOnly,
-    bounds: boundsOfUnits(units),
+    bounds: measured?.bounds ?? null,
+    vertices: measured?.vertices ?? 0,
   };
 }
 
@@ -382,6 +393,7 @@ function compilePlan(
     featureStyle,
     featureStyleKeys: entries.map((entry) => entry.key),
     features,
+    vertices: features.reduce((sum, feature) => sum + feature.vertices, 0),
     index,
     marginPx: features.reduce((max, feature) => Math.max(max, styleMarginPx(feature.style)), 0),
     hasPoints: features.some((feature) => feature.pointOnly),
@@ -418,7 +430,32 @@ function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureSty
 }
 
 const VISIBLE_PLAN_LIMIT = 8;
+const SNAP_MIN_VERTICES = 1024;
 const lodKeyCache = new WeakMap<object, string>();
+
+interface SelectionOptions {
+  camera: Camera;
+  margin: number;
+  cull: boolean | undefined;
+}
+
+/**
+ * Quantize the culling region of large datasets to the spatial index grid so nearby
+ * cameras reuse the cached visible plan and its compiled paths; small datasets keep
+ * exact per-view culling since rebuilding them is cheap.
+ */
+function visibleBounds(
+  plan: CompiledPlan,
+  frame: Frame,
+  options: SelectionOptions,
+): Bounds | undefined {
+  const { camera, margin, cull } = options;
+  if (cull === false) {
+    return undefined;
+  }
+  const raw = viewportBounds(frame, camera, margin);
+  return plan.vertices >= SNAP_MIN_VERTICES ? snapSpatialBounds(plan.index, raw) : raw;
+}
 
 function lodKey(lod: GeoJSONLod | undefined): string {
   if (!lod) {
@@ -932,7 +969,7 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
     const zoom = frame.camera.zoom;
     const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
     const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
-    const bounds = cull === false ? undefined : viewportBounds(frame, frame.camera, margin);
+    const bounds = visibleBounds(plan, frame, { camera: frame.camera, margin, cull });
     const visible = resolveVisiblePlan(plan, bounds, zoom, lod);
     const styleState = createStyleState(frame.ctx);
     const drawState: GroupDraw = {

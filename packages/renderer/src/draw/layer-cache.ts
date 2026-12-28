@@ -32,6 +32,8 @@ interface LayerEntry {
   surfaceHeight: number;
   bakeCamera?: Camera;
   lastCamera?: Camera;
+  /** True when the last call could not use the cache and rendered (baked or direct). */
+  lastMissed?: boolean;
   width: number;
   height: number;
 }
@@ -261,6 +263,7 @@ function blitIfCached(call: LayerCall, entry: LayerEntry): boolean {
     return false;
   }
   recordCamera(key, entry, camera);
+  entry.lastMissed = false;
   blitSurface(frame, window, options.alpha ?? 1);
   return true;
 }
@@ -271,8 +274,21 @@ function renderAndBlit(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) 
     return false;
   }
   recordCamera(key, entry, camera);
+  entry.lastMissed = true;
   blitSurface(frame, bakedWindow(entry, frame, camera, options)!, options.alpha ?? 1);
   return true;
+}
+
+function cameraHeld(entry: LayerEntry, camera: Camera): boolean {
+  return Boolean(entry.lastCamera) && cameraMatches(entry.lastCamera!, camera, 0.5, 0);
+}
+
+function trackMiss(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) => void): boolean {
+  if (entry.lastMissed && !cameraHeld(entry, call.camera)) {
+    recordCamera(call.key, entry, call.camera);
+    return false;
+  }
+  return renderAndBlit(call, entry, draw);
 }
 
 /**
@@ -281,10 +297,13 @@ function renderAndBlit(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) 
  * The first frame at a new camera draws directly (returns `false`, so the caller draws on
  * `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track`
  * the baked surface covers an overscanned region and follows a panning/zooming camera by
- * blitting a transformed window, re-baking only when the view leaves the region or zooms
- * in past `maxUpscale`; without `track` the cache is invalidated as soon as the camera
- * moves beyond `tolerance` / `zoomTolerance`. The cache is also invalidated when `key`
- * (data/style) or the viewport changes. Surface canvases are reused across re-bakes.
+ * blitting a transformed window, re-baking when the view leaves the region or zooms in
+ * past `maxUpscale`. A fast-moving camera that needs a new bake on two consecutive calls
+ * draws directly instead (returning `false`) until the camera holds still, so continuous
+ * zooming never pays the overscanned re-bake every frame. Without `track` the cache is
+ * invalidated as soon as the camera moves beyond `tolerance` / `zoomTolerance`. The cache
+ * is also invalidated when `key` (data/style) or the viewport changes. Surface canvases
+ * are reused across re-bakes.
  *
  * @param frame Current frame.
  * @param key Cache key identifying the layer content (data and style).
@@ -316,7 +335,7 @@ export function drawCachedLayer(
     return true;
   }
   if (options.track) {
-    return renderAndBlit(call, entry, draw);
+    return trackMiss(call, entry, draw);
   }
   if (!entry.lastCamera || !toleranceMatches(entry.lastCamera, camera, options)) {
     entry.lastCamera = camera;

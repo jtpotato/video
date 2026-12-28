@@ -85,7 +85,15 @@ function isGeometry(value: unknown): value is GeoJSONGeometry {
     return false;
   }
   if (value.type === 'GeometryCollection') {
-    return Array.isArray(value.geometries) && value.geometries.every(isGeometry);
+    if (!Array.isArray(value.geometries)) {
+      return false;
+    }
+    for (const child of value.geometries) {
+      if (!isGeometry(child)) {
+        return false;
+      }
+    }
+    return true;
   }
   return GEOMETRY_TYPES.has(value.type) && Array.isArray(value.coordinates);
 }
@@ -99,7 +107,15 @@ function isFeature(value: unknown): value is GeoJSONFeature {
 }
 
 function isFeatureArray(value: unknown): value is GeoJSONFeature[] {
-  return Array.isArray(value) && value.every(isFeature);
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  for (const entry of value) {
+    if (!isFeature(entry)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -201,11 +217,26 @@ function osmLod(options: OsmOptions): GeoJSONLod | undefined {
   return mergeLod(OSM_LOD, options.lod ?? {});
 }
 
+const stylesKeys = new WeakMap<object, string>();
+
+function stylesKey(styles: OsmOptions['styles']): string | null {
+  if (!styles) {
+    return null;
+  }
+  const cached = stylesKeys.get(styles);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const key = JSON.stringify(styles);
+  stylesKeys.set(styles, key);
+  return key;
+}
+
 function osmOptionsKey(options: OsmOptions): string {
   return JSON.stringify([
     options.variant ?? 'dark',
     options.layers ?? null,
-    options.styles ?? null,
+    stylesKey(options.styles),
     options.cull ?? true,
     options.cullMargin ?? null,
     osmLod(options) ?? null,

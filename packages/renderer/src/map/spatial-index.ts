@@ -188,3 +188,31 @@ export function querySpatialIndex(index: SpatialIndex, bounds: Bounds): number[]
   state.hits.sort((a, b) => a - b);
   return state.hits;
 }
+
+/**
+ * Expand world-space bounds outward to the spatial index grid's cell edges.
+ *
+ * Returns bounds that cover every feature intersecting `bounds` (the grid spans all
+ * indexed features). Used to quantize viewport culling so nearby cameras reuse the
+ * same cached feature plan; returns `bounds` unchanged when the index has no grid.
+ *
+ * @param index Spatial index from `buildSpatialIndex()`.
+ * @param bounds World-space query bounds.
+ */
+export function snapSpatialBounds(index: SpatialIndex, bounds: Bounds): Bounds {
+  const grid = index.grid;
+  if (!grid) {
+    return bounds;
+  }
+  const clampCell = (value: number, max: number): number => Math.max(0, Math.min(max, value));
+  const x0 = clampCell(Math.floor((bounds.minX - grid.originX) / grid.cellSize), grid.cols - 1);
+  const x1 = clampCell(Math.floor((bounds.maxX - grid.originX) / grid.cellSize), grid.cols - 1);
+  const y0 = clampCell(Math.floor((bounds.minY - grid.originY) / grid.cellSize), grid.rows - 1);
+  const y1 = clampCell(Math.floor((bounds.maxY - grid.originY) / grid.cellSize), grid.rows - 1);
+  return {
+    minX: grid.originX + x0 * grid.cellSize,
+    minY: grid.originY + y0 * grid.cellSize,
+    maxX: grid.originX + (x1 + 1) * grid.cellSize,
+    maxY: grid.originY + (y1 + 1) * grid.cellSize,
+  };
+}
