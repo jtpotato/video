@@ -4,12 +4,15 @@ import { loadOsmBasemap, loadWorldMap, type OsmLayer } from '@video/data';
 import {
   type CameraKey,
   easeInOutQuad,
+  type Easing,
   type Frame,
+  lonLatToWorld,
   pointAlongRoute,
   type ShapeStyle,
   type Vec2,
   video,
   WORLD_SIZE,
+  worldToLonLat,
 } from '@video/renderer';
 
 import timeline from '../ktx-timeline.json';
@@ -49,10 +52,10 @@ const routeStyle = {
 
 type View = [number, number, number, number, number];
 
-const SEOUL_VIEW: View = [126.88, 37.5, 127.06, 37.61, 0.12];
-const BUSAN_VIEW: View = [128.98, 35.06, 129.11, 35.17, 0.12];
-const PENINSULA_VIEW: View = [125.6, 34.2, 130.0, 39.2, 0.08];
-const TRACK_TIMES = [3.8, 4.9, 6.0, 7.1, 8.2, 9.3, 10.4, 11.4];
+const LINEAR: Easing = (t) => t;
+const CAMERA_STEP = 0.1;
+const CLOSE_SPAN = 0.32;
+const WIDE_SPAN = 2.6;
 
 function progressAt(time: number): number {
   const raw = Math.max(0, Math.min(1, (time - timeline.departSeoul) / travel));
@@ -64,19 +67,32 @@ function passTime(fraction: number): number {
   return timeline.departSeoul + raw * travel;
 }
 
-function followView(time: number): View {
-  const [lon, lat] = pointAlongRoute(ktxPath, progressAt(time));
-  return [lon - 1.5, lat - 0.8, lon + 1.5, lat + 0.8, 0.1];
+function spanAt(time: number): number {
+  const raw = Math.max(0, Math.min(1, (time - timeline.departSeoul) / travel));
+  return CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * raw) ** 2;
 }
 
-const camera: CameraKey[] = [
-  [0, SEOUL_VIEW],
-  [1.5, SEOUL_VIEW],
-  [2.9, PENINSULA_VIEW],
-  ...TRACK_TIMES.map((time): CameraKey => [time, followView(time)]),
-  [timeline.arriveBusan - 0.1, BUSAN_VIEW],
-  [DURATION, BUSAN_VIEW],
-];
+function viewAt(time: number): View {
+  const [lon, lat] = pointAlongRoute(ktxPath, progressAt(time));
+  const [wx, wy] = lonLatToWorld([lon, lat]);
+  const halfWidth = ((spanAt(time) / 360) * WORLD_SIZE) / 2;
+  const halfHeight = halfWidth * (9 / 16);
+  const [west] = worldToLonLat([wx - halfWidth, wy]);
+  const [east] = worldToLonLat([wx + halfWidth, wy]);
+  const [, north] = worldToLonLat([wx, wy - halfHeight]);
+  const [, south] = worldToLonLat([wx, wy + halfHeight]);
+  return [west, south, east, north, 0];
+}
+
+function glideCamera(): CameraKey[] {
+  const steps = Math.ceil(DURATION / CAMERA_STEP);
+  return Array.from({ length: steps + 1 }, (_, index) => {
+    const time = Math.min(DURATION, index * CAMERA_STEP);
+    return [time, viewAt(time), LINEAR];
+  });
+}
+
+const camera = glideCamera();
 
 const DETAIL_SPAN_MAX = 1.2;
 const DETAIL_SPAN_MIN = 0.42;
@@ -92,8 +108,8 @@ function drawWorld(f: Frame): void {
   if (alpha <= 0) {
     return;
   }
+  f.grid({ step: 1, alpha: 0.45 * alpha, labels: alpha > 0.5 });
   f.withAlpha(alpha, () => {
-    f.grid({ step: 1, alpha: 0.45, labels: true });
     f.geo(world.countries, { fill: f.theme.land });
     f.geo(world.borders, { stroke: f.theme.border, width: 1.3, alpha: 0.85 });
   });
