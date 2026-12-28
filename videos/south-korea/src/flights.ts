@@ -1,11 +1,16 @@
 /** @layout Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map */
 
-import { loadWorldMap } from '@video/data';
-import { type Frame, type LonLat, pointAlongRoute, video } from '@video/renderer';
+import { loadWorldMap } from "@video/data";
+import {
+  type Frame,
+  type LonLat,
+  pointAlongRoute,
+  video,
+} from "@video/renderer";
 
-import timeline from '../flights-timeline.json';
-import { flightTracks } from './data/flight-tracks.ts';
-import { flightPinStyle, stationStyle, theme, walkAmber } from './theme.ts';
+import timeline from "../flights-timeline.json";
+import { flightTracks } from "./data/flight-tracks.ts";
+import { flightPinStyle, stationStyle, theme, walkAmber } from "./theme.ts";
 
 export const world = await loadWorldMap();
 
@@ -21,65 +26,82 @@ export const legRoutes = {
 const legStyle = {
   color: walkAmber,
   width: 6,
-  casing: { color: '#ffffff', width: 12 },
+  casing: { color: "#ffffff", width: 12 },
   glow: false,
 };
 
 function drawWorld(f: Frame): void {
   f.clear(f.theme.water);
   f.grid({ step: 10, alpha: 0.55, labels: true });
-  f.geo(world.countries, { fill: f.theme.land, stroke: f.theme.border, width: 1.2 });
+  f.geo(world.countries, {
+    fill: f.theme.land,
+    stroke: f.theme.border,
+    width: 1.2,
+  });
   f.geo(world.borders, { stroke: f.theme.border, width: 1.4, alpha: 0.85 });
 }
 
 function drawAttributions(f: Frame): void {
   f.attribution(...world.attribution, {
-    text: 'Flight tracks: FlightAware ADS-B',
-    url: 'https://www.flightaware.com',
+    text: "Flight tracks: FlightAware ADS-B",
+    url: "https://www.flightaware.com",
   });
 }
 
 function drawLabels(f: Frame): void {
-  const melbourne = f.station(MEL, undefined, { ...stationStyle, code: 'YMML' });
-  const taipei = f.station(TPE, undefined, { ...stationStyle, code: 'RCTP' });
-  const incheon = f.station(ICN, undefined, { ...stationStyle, code: 'RKSI' });
+  const melbourne = f.station(MEL, undefined, {
+    ...stationStyle,
+    code: "YMML",
+  });
+  const taipei = f.station(TPE, undefined, { ...stationStyle, code: "RCTP" });
+  const incheon = f.station(ICN, undefined, { ...stationStyle, code: "RKSI" });
   f.placeLabel(
     melbourne,
-    { primary: 'Melbourne', secondary: 'YMML · Australia' },
+    { primary: "Melbourne", secondary: "YMML · MEL" },
     { offset: [0, 118] },
   );
   f.placeLabel(
     taipei,
-    { primary: 'Taipei', secondary: 'RCTP · Taiwan' },
-    { offset: [-210, -110], alpha: f.fade(timeline.arriveTpe - 1.4, undefined, 0.7) },
+    { primary: "Taipei", secondary: "RCTP · TPE" },
+    {
+      offset: [-210, -110],
+      alpha: f.fade(timeline.arriveTpe - 1.4, undefined, 0.7),
+    },
   );
   f.placeLabel(
     incheon,
-    { primary: 'Incheon', secondary: 'RKSI · South Korea' },
-    { offset: [0, -152], alpha: f.fade(timeline.arriveIcn - 1.2, undefined, 0.7) },
+    { primary: "Incheon", secondary: "RKSI · ICN" },
+    {
+      offset: [0, -152],
+      alpha: f.fade(timeline.arriveIcn - 1.2, undefined, 0.7),
+    },
   );
 }
 
 function drawLegCallouts(f: Frame, leg1: number, leg2: number): void {
   const first = f.screen(pointAlongRoute(legRoutes.melTpe, 0.42));
   const second = f.screen(pointAlongRoute(legRoutes.tpeIcn, 0.5));
-  f.callout(first, 'CI58 · YMML → RCTP', {
+  f.callout(first, "CI58 · YMML → RCTP", {
     offset: [-170, -120],
     color: walkAmber,
     size: 22,
-    alpha: f.fade(timeline.departMel + 0.8, timeline.arriveTpe - 0.4, 0.5) * Math.min(1, leg1 * 4),
+    alpha:
+      f.fade(timeline.departMel + 0.8, timeline.arriveTpe - 0.4, 0.5) *
+      Math.min(1, leg1 * 4),
   });
-  f.callout(second, 'CI160 · RCTP → RKSI', {
+  f.callout(second, "CI160 · RCTP → RKSI", {
     offset: [180, 90],
     color: walkAmber,
     size: 22,
-    alpha: f.fade(timeline.departTpe + 0.4, timeline.arriveIcn - 0.8, 0.5) * Math.min(1, leg2 * 4),
+    alpha:
+      f.fade(timeline.departTpe + 0.4, timeline.arriveIcn - 0.8, 0.5) *
+      Math.min(1, leg2 * 4),
   });
 }
 
 function drawFlights(f: Frame): void {
-  const leg1 = f.tween('departMel', timeline.arriveTpe - timeline.departMel);
-  const leg2 = f.tween('departTpe', timeline.arriveIcn - timeline.departTpe);
+  const leg1 = f.tween("departMel", timeline.arriveTpe - timeline.departMel);
+  const leg2 = f.tween("departTpe", timeline.arriveIcn - timeline.departTpe);
   if (leg1 > 0) {
     f.track(legRoutes.melTpe, { ...legStyle, progress: leg1 });
   }
@@ -96,7 +118,7 @@ function drawFlights(f: Frame): void {
 }
 
 export default video({
-  name: 'south-korea-flights',
+  name: "south-korea-flights",
   duration: 14.5,
   markers: timeline,
   theme,
