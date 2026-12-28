@@ -94,3 +94,30 @@ export function timeline<const T extends MarkerDeclaration>(
   );
   return Object.fromEntries(entries) as Timeline<keyof T & string>;
 }
+
+/**
+ * Resolve a time reference (seconds or a timeline marker name) against markers.
+ *
+ * Throws a descriptive error listing the available markers when a name is missing.
+ *
+ * @param ref Time in seconds or a marker name.
+ * @param markers Named timeline markers in seconds.
+ * @param context Optional owner name shown in the error (e.g. the video name).
+ */
+export function resolveMarkerTime(
+  ref: number | string,
+  markers: Record<string, number>,
+  context?: string,
+): number {
+  if (typeof ref === 'number') {
+    return ref;
+  }
+  const value = markers[ref];
+  if (value !== undefined) {
+    return value;
+  }
+  const available = Object.keys(markers);
+  const hint = available.length > 0 ? ` (available: ${available.join(', ')})` : '';
+  const where = context ? ` in ${context}` : '';
+  throw new Error(`Timeline marker "${ref}" is not defined${where}${hint}`);
+}

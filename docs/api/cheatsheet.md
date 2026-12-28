@@ -118,6 +118,7 @@ type MarkerTime = number | readonly [name: string, offset: number];
 type MarkerDeclaration = Record<string, MarkerTime>;
 type Timeline<K extends string = string> = Record<K, number> & Record<string, number>;
 function timeline<const T extends MarkerDeclaration>( declarations: T, ): Timeline<keyof T & string>
+function resolveMarkerTime( ref: number | string, markers: Record<string, number>, context?: string, ): number
 type TimeRef = number | string;
 interface RevealOptions {
   in?: TimeRef;

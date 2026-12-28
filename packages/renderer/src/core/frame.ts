@@ -94,6 +94,7 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { TimeRef } from './scene.ts';
+import { resolveMarkerTime } from './timeline.ts';
 
 /** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
 export interface FrameOptions {
@@ -186,13 +187,9 @@ export class Frame {
     });
   }
 
-  /** Look up a named timeline marker (throws a clear error if missing). */
+  /** Look up a named timeline marker (throws a clear error listing available markers). */
   at(name: string): number {
-    const value = this.markers[name];
-    if (value === undefined) {
-      throw new Error(`Timeline marker "${name}" is not defined`);
-    }
-    return value;
+    return resolveMarkerTime(name, this.markers);
   }
 
   /**

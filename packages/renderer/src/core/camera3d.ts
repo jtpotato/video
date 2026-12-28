@@ -10,6 +10,7 @@ import {
 } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
 import type { BBox, Size, Vec2 } from './camera.ts';
+import { resolveMarkerTime } from './timeline.ts';
 
 /** A 3D world point `[x, y, z]` in Web Mercator world pixels with `z` pointing up. */
 export type Vec3 = [number, number, number];
@@ -453,11 +454,7 @@ export function resolveCamera3DTimedKeys(
     if (typeof at === 'number') {
       return [at, value, ease] as Camera3DKey;
     }
-    const resolved = markers[at];
-    if (resolved === undefined) {
-      throw new Error(`Timeline marker "${at}" is not defined`);
-    }
-    return [resolved, value, ease] as Camera3DKey;
+    return [resolveMarkerTime(at, markers), value, ease] as Camera3DKey;
   });
 }
 

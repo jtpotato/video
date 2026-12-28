@@ -2,6 +2,7 @@
 
 import { type Easing, fadeWindow } from './animation.ts';
 import type { Frame } from './frame.ts';
+import { resolveMarkerTime } from './timeline.ts';
 
 /** A time in seconds, or the name of a timeline marker resolved via `frame.at()`. */
 export type TimeRef = number | string;
@@ -44,7 +45,7 @@ export type SceneWindow =
 export type SceneLayer = Scene | Draw | SceneWindow | SceneLayer[];
 
 function resolveTime(frame: Frame, ref: TimeRef): number {
-  return typeof ref === 'string' ? frame.at(ref) : ref;
+  return resolveMarkerTime(ref, frame.markers);
 }
 
 function isTimeRef(value: unknown): value is TimeRef {

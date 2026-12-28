@@ -71,6 +71,26 @@ function timeline<const T extends MarkerDeclaration>( declarations: T, ): Timeli
 | -------------- | ---- | -------------------------------------------------------------- |
 | `declarations` | `T`  | Marker names mapped to seconds or `[name, offset]` references. |
 
+### `resolveMarkerTime`
+
+Resolve a time reference (seconds or a timeline marker name) against markers.
+
+Throws a descriptive error listing the available markers when a name is missing.
+
+```ts
+function resolveMarkerTime(
+  ref: number | string,
+  markers: Record<string, number>,
+  context?: string,
+): number
+```
+
+| Parameter  | Type                     | Description                                                   |
+| ---------- | ------------------------ | ------------------------------------------------------------- |
+| `ref`      | `number \| string`       | Time in seconds or a marker name.                             |
+| `markers`  | `Record<string, number>` | Named timeline markers in seconds.                            |
+| `context?` | `string`                 | Optional owner name shown in the error (e.g. the video name). |
+
 ## Scenes and composition
 
 Scene windows, `sequence()`, and `reveal()` fade layers in and out on narration cues. Times accept seconds or timeline marker names.

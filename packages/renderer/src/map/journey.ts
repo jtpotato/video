@@ -4,6 +4,7 @@ import { clamp01, easeInOutCubic, type Easing, fadeWindow } from '../core/animat
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
+import { resolveMarkerTime } from '../core/timeline.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { cachedWorldGeometry } from './geometry-cache.ts';
 import {
@@ -184,14 +185,7 @@ function timeOf(
   if (ref === undefined) {
     return fallback;
   }
-  if (typeof ref === 'number') {
-    return ref;
-  }
-  const value = markers[ref];
-  if (value === undefined) {
-    throw new Error(`Timeline marker "${ref}" is not defined`);
-  }
-  return value;
+  return resolveMarkerTime(ref, markers);
 }
 
 function legTiming(leg: JourneyLeg, previousEnd: number, context: TimingContext): TimingWindow {

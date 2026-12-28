@@ -304,7 +304,7 @@ attribution(...items: AttributionItem[]): void
 
 #### `Frame.at`
 
-Look up a named timeline marker (throws a clear error if missing).
+Look up a named timeline marker (throws a clear error listing available markers).
 
 ```ts
 at(name: string): number

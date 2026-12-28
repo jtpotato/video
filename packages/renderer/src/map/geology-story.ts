@@ -8,6 +8,7 @@ import {
   fitCamera3DBounds,
 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
+import { resolveMarkerTime } from '../core/timeline.ts';
 import type { BokehOptions } from '../draw/bokeh.ts';
 import type { GroundLabel, GroundLabelsOptions } from '../draw/ground-labels.ts';
 import type { GeoJSON, GeoJSONFeature } from './geojson.ts';
@@ -171,17 +172,6 @@ const ARRIVAL_LEAD = 0.05;
 const HOLD_LEAD = 0.45;
 const DEFAULT_HOLD = 3.2;
 
-function resolveTime(at: number | string, markers: Record<string, number>): number {
-  if (typeof at === 'number') {
-    return at;
-  }
-  const resolved = markers[at];
-  if (resolved === undefined) {
-    throw new Error(`Timeline marker "${at}" is not defined`);
-  }
-  return resolved;
-}
-
 function smoothstep(value: number): number {
   const t = Math.min(1, Math.max(0, value));
   return t * t * (3 - 2 * t);
@@ -227,7 +217,7 @@ function resolveTargets(
   if (options.targets.length === 0) {
     throw new Error('geologyStory() needs at least one target');
   }
-  const starts = options.targets.map((target) => resolveTime(target.at, markers));
+  const starts = options.targets.map((target) => resolveMarkerTime(target.at, markers));
   for (let i = 1; i < starts.length; i++) {
     if (starts[i]! <= starts[i - 1]!) {
       throw new Error('geologyStory() targets must be declared in increasing time order');

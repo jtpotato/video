@@ -39,3 +39,12 @@ describe('timeline()', () => {
     expect(at(spec, 'arrive')).toBe(3);
   });
 });
+
+test('missing marker errors list the available marker names', () => {
+  const cues = timeline({ go: 1, arrive: 3 });
+  const { ctx } = createMockCtx();
+  const frame = new Frame(ctx, { width: 100, height: 100, time: 2, markers: cues });
+  expect(() => frame.at('arive')).toThrow('(available: go, arrive)');
+  const spec = video({ duration: 5, name: 'demo', markers: cues, render: () => {} });
+  expect(() => at(spec, 'arive')).toThrow('Timeline marker "arive" is not defined in demo');
+});

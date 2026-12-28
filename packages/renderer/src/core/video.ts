@@ -5,6 +5,7 @@ import { type CameraKey, cameraKeyframes } from './camera.ts';
 import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
+import { resolveMarkerTime } from './timeline.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
 /** A video is a pure function from time (seconds) to pixels. */
@@ -118,9 +119,5 @@ export function totalFrames(video: VideoSpec): number {
  * @param name Marker name.
  */
 export function at(video: VideoSpec, name: string): number {
-  const value = video.markers?.[name];
-  if (value === undefined) {
-    throw new Error(`Timeline marker "${name}" is not defined in ${video.name}`);
-  }
-  return value;
+  return resolveMarkerTime(name, video.markers ?? {}, video.name);
 }
