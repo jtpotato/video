@@ -622,19 +622,32 @@ export function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Fra
   const scale = options.maskScale ?? 0.125;
   const maskSize = dims(frame.width, frame.height, scale);
   const target = getScratch(frame.width, frame.height, maskSize.maskWidth, maskSize.maskHeight);
-  if (!target) {
-    draw(frame);
+  const plan = target ? planBokeh(frame, camera, options, target) : undefined;
+  if (!target || !plan || plan.maxAmount <= 0) {
+    drawWithAlpha(frame, options.alpha, draw);
     return;
   }
   renderScene(frame, target, camera, draw);
-  const plan = planBokeh(frame, camera, options, target);
   const { ctx } = frame;
   ctx.save();
   ctx.globalAlpha *= options.alpha ?? 1;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(target.scene.canvas, 0, 0, frame.width, frame.height);
-  if (plan.maxAmount > 0) {
-    compositeBokeh(frame, target, plan);
-  }
+  compositeBokeh(frame, target, plan);
   ctx.restore();
+}
+
+function drawWithAlpha(
+  frame: Frame,
+  alpha: number | undefined,
+  draw: (scene: Frame) => void,
+): void {
+  const { ctx } = frame;
+  ctx.save();
+  ctx.globalAlpha *= alpha ?? 1;
+  try {
+    draw(frame);
+  } finally {
+    ctx.restore();
+  }
 }

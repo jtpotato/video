@@ -151,6 +151,67 @@ export function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projec
   };
 }
 
+/** A projected 3D point filled in place by `Projector3D.project()`. */
+export interface ProjectedPoint3D {
+  /** Screen x in pixels (NaN when not visible). */
+  x: number;
+  /** Screen y in pixels (NaN when not visible). */
+  y: number;
+  /** Depth in front of the camera in world units (larger = farther). */
+  depth: number;
+}
+
+/** Reusable perspective projector bound to one camera and viewport. */
+export interface Projector3D {
+  /**
+   * Project a world point onto screen pixels into `out`.
+   *
+   * @param x World x in Web Mercator pixels.
+   * @param y World y in Web Mercator pixels.
+   * @param z World z (elevation) in Web Mercator pixels.
+   * @param out Target receiving screen position and depth.
+   * @returns `true` when the point is in front of the camera.
+   */
+  project(x: number, y: number, z: number, out: ProjectedPoint3D): boolean;
+}
+
+/**
+ * Create a reusable perspective projector for many points sharing a camera and viewport.
+ *
+ * Computes the camera basis once instead of per point, and writes into a caller-owned
+ * `out` object so projecting thousands of vertices allocates nothing.
+ *
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ */
+export function createProjector3D(camera: Camera3D, viewport: Size): Projector3D {
+  const basis = cameraBasis(camera, viewport);
+  const { target, forward, right, up, distance, focal } = basis;
+  const halfWidth = viewport.width / 2;
+  const halfHeight = viewport.height / 2;
+  return {
+    project(x: number, y: number, z: number, out: ProjectedPoint3D): boolean {
+      const rx = x - target[0];
+      const ry = y - target[1];
+      const rz = z - target[2];
+      const depth = rx * forward[0] + ry * forward[1] + rz * forward[2] + distance;
+      if (!(depth > 1e-4)) {
+        out.x = Number.NaN;
+        out.y = Number.NaN;
+        out.depth = depth;
+        return false;
+      }
+      const cx = rx * right[0] + ry * right[1] + rz * right[2];
+      const cy = rx * up[0] + ry * up[1] + rz * up[2];
+      const scale = focal / depth;
+      out.x = halfWidth + cx * scale;
+      out.y = halfHeight - cy * scale;
+      out.depth = depth;
+      return true;
+    },
+  };
+}
+
 /**
  * Perspective-project a lon/lat location at an elevation onto screen pixels.
  *

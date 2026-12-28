@@ -1,7 +1,13 @@
 /** @layout Geology layer: categorized GeoJSON units, highlights, extrusion, and legend */
 
 import type { Vec2 } from '../core/camera.ts';
-import { type Camera3D, project3D, type Vec3 } from '../core/camera3d.ts';
+import {
+  type Camera3D,
+  createProjector3D,
+  type ProjectedPoint3D,
+  type Projector3D,
+  type Vec3,
+} from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
 import { type LonLat, type LonLatBounds, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
@@ -123,7 +129,7 @@ interface HighlightSpec {
 }
 
 interface Face {
-  rings: Vec2[][];
+  rings: number[][];
   depth: number;
   fill: string;
   alpha: number;
@@ -148,6 +154,8 @@ interface UnitStyle {
 interface RenderContext {
   camera: Camera3D;
   viewport: { width: number; height: number };
+  projector: Projector3D;
+  point: ProjectedPoint3D;
   faces: Face[];
   walls: boolean;
   extrusionScale: number;
@@ -603,43 +611,61 @@ function wallShadeFactor(edge: Vec2, clockwise: boolean): number {
 }
 
 interface ProjectedRing {
-  points: Vec2[];
+  points: number[];
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
   depthSum: number;
 }
 
 function projectRing(
   ring: Vec2[],
   z: number,
-  camera: Camera3D,
-  viewport: { width: number; height: number },
+  projector: Projector3D,
+  point: ProjectedPoint3D,
 ): ProjectedRing | null {
-  const points: Vec2[] = [];
+  const points: number[] = [];
   let depthSum = 0;
-  for (const point of ring) {
-    const projected = project3D([point[0], point[1], z], camera, viewport);
-    if (!projected.visible) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const vertex of ring) {
+    if (!projector.project(vertex[0], vertex[1], z, point)) {
       return null;
     }
-    points.push([projected.x, projected.y]);
-    depthSum += projected.depth;
+    points.push(point.x, point.y);
+    depthSum += point.depth;
+    if (point.x < minX) {
+      minX = point.x;
+    }
+    if (point.x > maxX) {
+      maxX = point.x;
+    }
+    if (point.y < minY) {
+      minY = point.y;
+    }
+    if (point.y > maxY) {
+      maxY = point.y;
+    }
   }
-  return { points, depthSum };
+  return { points, minX, minY, maxX, maxY, depthSum };
 }
 
 function projectWall(
   corners: Vec3[],
-  camera: Camera3D,
-  viewport: { width: number; height: number },
-): { points: Vec2[]; depth: number } | null {
-  const points: Vec2[] = [];
+  projector: Projector3D,
+  point: ProjectedPoint3D,
+): { points: number[]; depth: number } | null {
+  const points: number[] = [];
   let depthSum = 0;
   for (const corner of corners) {
-    const projected = project3D(corner, camera, viewport);
-    if (!projected.visible) {
+    if (!projector.project(corner[0], corner[1], corner[2], point)) {
       return null;
     }
-    points.push([projected.x, projected.y]);
-    depthSum += projected.depth;
+    points.push(point.x, point.y);
+    depthSum += point.depth;
   }
   return { points, depth: depthSum / corners.length };
 }
@@ -660,7 +686,7 @@ function pushWall({ context, a, b, topZ, style, clockwise }: WallInput): void {
     [b[0], b[1], topZ],
     [a[0], a[1], topZ],
   ];
-  const projected = projectWall(corners, context.camera, context.viewport);
+  const projected = projectWall(corners, context.projector, context.point);
   if (!projected) {
     return;
   }
@@ -693,25 +719,75 @@ function pushWalls(
   }
 }
 
+function faceMargin(style: UnitStyle): number {
+  const outline = style.outline?.lineWidth ?? style.lineWidth;
+  const glow = style.glow ? 72 : 0;
+  return outline * 2 + glow + 2;
+}
+
+interface ProjectedPolygon {
+  rings: ProjectedRing[];
+  depthSum: number;
+  vertexCount: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+function projectPolygon(
+  polygon: CompiledPolygon,
+  context: RenderContext,
+  topZ: number,
+): ProjectedPolygon | null {
+  const result: ProjectedPolygon = {
+    rings: [],
+    depthSum: 0,
+    vertexCount: 0,
+    minX: Infinity,
+    minY: Infinity,
+    maxX: -Infinity,
+    maxY: -Infinity,
+  };
+  for (const ring of polygon.rings) {
+    const projected = projectRing(ring, topZ, context.projector, context.point);
+    if (!projected) {
+      return null;
+    }
+    result.rings.push(projected);
+    result.depthSum += projected.depthSum;
+    result.vertexCount += ring.length;
+    result.minX = Math.min(result.minX, projected.minX);
+    result.minY = Math.min(result.minY, projected.minY);
+    result.maxX = Math.max(result.maxX, projected.maxX);
+    result.maxY = Math.max(result.maxY, projected.maxY);
+  }
+  return result;
+}
+
+function polygonOffscreen(
+  projected: ProjectedPolygon,
+  context: RenderContext,
+  style: UnitStyle,
+): boolean {
+  const margin = faceMargin(style);
+  return (
+    projected.maxX < -margin ||
+    projected.minX > context.viewport.width + margin ||
+    projected.maxY < -margin ||
+    projected.minY > context.viewport.height + margin
+  );
+}
+
 function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: UnitStyle): void {
   const topZ = style.heightMetres * worldUnitsPerMetre(polygon.lat);
-  const rings: ProjectedRing[] = [];
-  let depthSum = 0;
-  for (const ring of polygon.rings) {
-    const projected = projectRing(ring, topZ, context.camera, context.viewport);
-    if (!projected) {
-      return;
-    }
-    rings.push(projected);
-    depthSum += projected.depthSum;
-  }
-  const vertexCount = rings.reduce((sum, ring) => sum + ring.points.length, 0);
-  if (vertexCount < 3) {
+  const projected = projectPolygon(polygon, context, topZ);
+  if (!projected || projected.vertexCount < 3 || polygonOffscreen(projected, context, style)) {
     return;
   }
   context.faces.push({
-    rings: rings.map((ring) => ring.points),
-    depth: depthSum / vertexCount,
+    rings: projected.rings.map((ring) => ring.points),
+    depth: projected.depthSum / projected.vertexCount,
     fill: style.color,
     alpha: style.alpha,
     stroke: style.stroke,
@@ -725,28 +801,59 @@ function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: Un
   }
 }
 
-function faceRings(face: Face): Vec2[][] {
+/** Flat projected rings `[x0, y0, x1, y1, ...]`; matched faces fill their outer ring only. */
+function faceRings(face: Face): number[][] {
   return face.matched ? face.rings.slice(0, 1) : face.rings;
 }
 
-function traceFace(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
+function traceFace(ctx: CanvasRenderingContext2D, rings: number[][]): void {
   ctx.beginPath();
   for (const ring of rings) {
-    if (ring.length === 0) {
+    if (ring.length < 2) {
       continue;
     }
-    ctx.moveTo(ring[0]![0], ring[0]![1]);
-    for (let i = 1; i < ring.length; i++) {
-      ctx.lineTo(ring[i]![0], ring[i]![1]);
+    ctx.moveTo(ring[0]!, ring[1]!);
+    for (let i = 2; i < ring.length; i += 2) {
+      ctx.lineTo(ring[i]!, ring[i + 1]!);
     }
     ctx.closePath();
   }
 }
 
-function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number): void {
+interface FaceState {
+  ctx: CanvasRenderingContext2D;
+  baseAlpha: number;
+  fill?: string;
+  stroke?: string;
+  alpha?: number;
+}
+
+function setFaceFill(state: FaceState, fill: string): void {
+  if (state.fill !== fill) {
+    state.ctx.fillStyle = fill;
+    state.fill = fill;
+  }
+}
+
+function setFaceStroke(state: FaceState, stroke: string): void {
+  if (state.stroke !== stroke) {
+    state.ctx.strokeStyle = stroke;
+    state.stroke = stroke;
+  }
+}
+
+function setFaceAlpha(state: FaceState, alpha: number): void {
+  if (state.alpha !== alpha) {
+    state.ctx.globalAlpha = alpha;
+    state.alpha = alpha;
+  }
+}
+
+function drawFace(state: FaceState, face: Face): void {
+  const { ctx } = state;
   traceFace(ctx, faceRings(face));
-  ctx.globalAlpha = baseAlpha * face.alpha;
-  ctx.fillStyle = face.fill;
+  setFaceAlpha(state, state.baseAlpha * face.alpha);
+  setFaceFill(state, face.fill);
   if (face.glow) {
     ctx.shadowColor = face.glow;
     ctx.shadowBlur = 24;
@@ -757,16 +864,26 @@ function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number):
     ctx.shadowBlur = 0;
   }
   if (face.stroke && !face.outline && (face.lineWidth ?? 0) > 0) {
-    ctx.strokeStyle = face.stroke;
+    setFaceStroke(state, face.stroke);
     ctx.lineWidth = face.lineWidth ?? 1;
     ctx.stroke();
   }
 }
 
-function edgeKey(a: Vec2, b: Vec2): string {
-  const at = (p: Vec2) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
-  const ka = at(a);
-  const kb = at(b);
+function ringEdges(ring: number[], visit: (i: number, j: number) => void): void {
+  const count = ring.length / 2;
+  for (let i = 0; i < count; i++) {
+    visit(i * 2, ((i + 1) % count) * 2);
+  }
+}
+
+function pointKey(ring: number[], index: number): string {
+  return `${Math.round(ring[index]! * 2)},${Math.round(ring[index + 1]! * 2)}`;
+}
+
+function edgeKey(ring: number[], i: number, j: number): string {
+  const ka = pointKey(ring, i);
+  const kb = pointKey(ring, j);
   return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
 }
 
@@ -777,9 +894,8 @@ function countMatchedEdges(faces: readonly Face[]): Map<string, number> {
       continue;
     }
     for (const ring of faceRings(face)) {
-      ring.forEach((a, index) => {
-        const b = ring[(index + 1) % ring.length]!;
-        const key = edgeKey(a, b);
+      ringEdges(ring, (i, j) => {
+        const key = edgeKey(ring, i, j);
         counts.set(key, (counts.get(key) ?? 0) + 1);
       });
     }
@@ -789,16 +905,15 @@ function countMatchedEdges(faces: readonly Face[]): Map<string, number> {
 
 function traceBoundary(
   ctx: CanvasRenderingContext2D,
-  rings: Vec2[][],
+  rings: number[][],
   counts: Map<string, number>,
 ): void {
   ctx.beginPath();
   for (const ring of rings) {
-    ring.forEach((a, index) => {
-      const b = ring[(index + 1) % ring.length]!;
-      if ((counts.get(edgeKey(a, b)) ?? 0) === 1) {
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(b[0], b[1]);
+    ringEdges(ring, (i, j) => {
+      if ((counts.get(edgeKey(ring, i, j)) ?? 0) === 1) {
+        ctx.moveTo(ring[i]!, ring[i + 1]!);
+        ctx.lineTo(ring[j]!, ring[j + 1]!);
       }
     });
   }
@@ -806,12 +921,12 @@ function traceBoundary(
 
 const OUTLINE_MIN_AREA = 900;
 
-function screenArea(ring: Vec2[]): number {
+function screenArea(ring: number[]): number {
+  const count = ring.length / 2;
   let total = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!;
-    const b = ring[(i + 1) % ring.length]!;
-    total += a[0] * b[1] - b[0] * a[1];
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    total += ring[i * 2]! * ring[j * 2 + 1]! - ring[j * 2]! * ring[i * 2 + 1]!;
   }
   return Math.abs(total) / 2;
 }
@@ -831,24 +946,20 @@ function outlineWidth(face: Face): number {
   return outline.lineWidth;
 }
 
-function drawOutline(
-  ctx: CanvasRenderingContext2D,
-  face: Face,
-  baseAlpha: number,
-  shared?: Map<string, number>,
-): void {
+function drawOutline(state: FaceState, face: Face, shared?: Map<string, number>): void {
   const outline = face.outline;
   const lineWidth = outlineWidth(face);
   if (!outline || lineWidth <= 0) {
     return;
   }
+  const { ctx } = state;
   if (shared && face.matched) {
     traceBoundary(ctx, faceRings(face), shared);
   } else {
     traceFace(ctx, faceRings(face));
   }
-  ctx.globalAlpha = baseAlpha * face.alpha;
-  ctx.strokeStyle = outline.color;
+  setFaceAlpha(state, state.baseAlpha * face.alpha);
+  setFaceStroke(state, outline.color);
   ctx.lineWidth = lineWidth;
   if (face.glow) {
     ctx.shadowColor = face.glow;
@@ -912,6 +1023,31 @@ function resolveUnitStyle(input: UnitInput): UnitStyle {
   };
 }
 
+interface FacePass {
+  frame: Frame;
+  options: GeologyOptions;
+  highlight?: HighlightSpec;
+  context: RenderContext;
+}
+
+function pushFeatureFaces(pass: FacePass, entry: CompiledFeature): void {
+  const { frame, options, highlight, context } = pass;
+  const category = resolveCategory(entry.feature, options.category);
+  const matched = highlight ? highlight.test(entry.feature, category) : false;
+  const style = resolveUnitStyle({
+    frame,
+    options,
+    feature: entry.feature,
+    category,
+    matched,
+    highlight,
+  });
+  style.heightMetres *= context.extrusionScale;
+  for (const polygon of entry.polygons) {
+    pushPolygon(context, polygon, style);
+  }
+}
+
 /**
  * Draw categorized GeoJSON geology polygons with a perspective 3D camera.
  *
@@ -933,40 +1069,30 @@ function resolveUnitStyle(input: UnitInput): UnitStyle {
  */
 export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void {
   const highlight = normalizeHighlight(options.highlight);
+  const camera = options.camera ?? frame.camera3d;
   const context: RenderContext = {
-    camera: options.camera ?? frame.camera3d,
+    camera,
     viewport: frame.size,
+    projector: createProjector3D(camera, frame.size),
+    point: { x: 0, y: 0, depth: 0 },
     faces: [],
     walls: options.walls !== false,
     extrusionScale: options.extrusionScale ?? 1,
   };
+  const pass: FacePass = { frame, options, highlight, context };
   for (const entry of compileGeology(data)) {
-    const category = resolveCategory(entry.feature, options.category);
-    const matched = highlight ? highlight.test(entry.feature, category) : false;
-    const input: UnitInput = {
-      frame,
-      options,
-      feature: entry.feature,
-      category,
-      matched,
-      highlight,
-    };
-    const style = resolveUnitStyle(input);
-    style.heightMetres *= context.extrusionScale;
-    for (const polygon of entry.polygons) {
-      pushPolygon(context, polygon, style);
-    }
+    pushFeatureFaces(pass, entry);
   }
   context.faces.sort((a, b) => b.depth - a.depth);
   const { ctx } = frame;
-  const baseAlpha = ctx.globalAlpha;
+  const state: FaceState = { ctx, baseAlpha: ctx.globalAlpha, alpha: ctx.globalAlpha };
   ctx.save();
   for (const face of context.faces) {
-    drawFace(ctx, face, baseAlpha);
+    drawFace(state, face);
   }
   const shared = countMatchedEdges(context.faces);
   for (const face of context.faces) {
-    drawOutline(ctx, face, baseAlpha, shared);
+    drawOutline(state, face, shared);
   }
   ctx.restore();
 }
