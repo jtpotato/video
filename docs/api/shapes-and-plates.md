@@ -342,24 +342,32 @@ Options for `drawAttribution()` and `Frame.attribution()`.
 | `outlineColor?` | `string`              | Outline color for legibility over maps (default `theme.background`).               |
 | `outlineWidth?` | `number`              | Outline width in pixels (default 3); 0 disables it.                                |
 
+### `AttributedSource`
+
+An object carrying an attribution list, such as data returned by `@video/data` loaders.
+
+| Field         | Type                     | Description                                 |
+| ------------- | ------------------------ | ------------------------------------------- |
+| `attribution` | `readonly Attribution[]` | Attribution entries attached to the source. |
+
 ### `AttributionItem`
 
-An attribution entry, a list of entries, or a trailing options object.
+An attribution entry, a list of entries, a data source carrying `attribution`, or a trailing options object.
 
 ```ts
-type AttributionItem = Attribution | readonly Attribution[] | AttributionOptions
+type AttributionItem = Attribution | readonly Attribution[] | AttributedSource | AttributionOptions
 ```
 
 ### `drawAttribution`
 
 Draw a small credit line for one or more source attributions, anchored in a corner.
 
-Pass attribution entries directly (`f.attribution(...data.attribution)`), lists of entries, and an optional trailing `AttributionOptions` object. Duplicate entries are collapsed, and long lines wrap to the available width.
+Pass loaded data objects directly (`f.attribution(basemap, route)`), attribution entries, lists of entries, and an optional trailing `AttributionOptions` object. Duplicate entries are collapsed, and long lines wrap to the available width.
 
 **Example**
 
 ```ts
-f.attribution(...basemap.attribution, { position: 'bottom-left' });
+f.attribution(basemap, route, { position: 'bottom-left' });
 ```
 
 ```ts

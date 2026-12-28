@@ -334,6 +334,8 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
   relative to other markers included), jump buttons in the preview, and automatic audio
   muxing on MP4 export.
 
+New to the library? Start with [docs/authoring.md](docs/authoring.md) — a blank page to a verified video checklist, common errors, and the helper cheat sheet.
+
 See [docs/api/index.md](docs/api/index.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
 for the agent workflow, conventions, and compact cheat sheet.
 

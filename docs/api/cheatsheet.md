@@ -534,7 +534,10 @@ interface AttributionOptions {
   outlineColor?: string;
   outlineWidth?: number;
 }
-type AttributionItem = Attribution | readonly Attribution[] | AttributionOptions;
+interface AttributedSource {
+  attribution: readonly Attribution[];
+}
+type AttributionItem = Attribution | readonly Attribution[] | AttributedSource | AttributionOptions;
 function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void
 type ImageSource = string | URL;
 function loadImage(source: ImageSource): Promise<CanvasImageSource>
