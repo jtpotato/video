@@ -804,6 +804,7 @@ interface RenderOptions {
   audio?: string;
   ffmpeg?: string;
   crf?: number;
+  preset?: string;
   workers?: number;
   entry?: string;
 }
@@ -816,6 +817,7 @@ interface EncodePlan {
   height: number;
   fps: number;
   crf: number;
+  preset: string;
   ffmpeg: string;
 }
 interface OutputPlan extends EncodePlan {

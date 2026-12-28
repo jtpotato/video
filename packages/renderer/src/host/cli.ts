@@ -54,7 +54,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       With no entry, runs every scene in the project scenes.json (or src/video.ts).';
 
 type FlagHandler = (args: Args, value: string) => void;
@@ -82,6 +82,9 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--crf': numFlag('--crf', (args, value) => {
     args.options.crf = value;
   }),
+  '--preset': (args, value) => {
+    args.options.preset = value;
+  },
   '--workers': numFlag('--workers', (args, value) => {
     args.options.workers = value;
   }),

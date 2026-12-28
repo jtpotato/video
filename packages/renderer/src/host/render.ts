@@ -32,6 +32,8 @@ export interface RenderOptions {
   ffmpeg?: string;
   /** H.264 CRF quality, lower is better (default 18). */
   crf?: number;
+  /** x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). */
+  preset?: string;
   /** Worker processes for parallel export (default auto; 0 = auto, 1 = single-process). */
   workers?: number;
   /** Video entry module path, required for parallel export (CLI passes the scene path). */
@@ -56,6 +58,8 @@ export interface EncodePlan {
   fps: number;
   /** H.264 CRF quality, lower is better. */
   crf: number;
+  /** x264 speed/compression preset. */
+  preset: string;
   /** ffmpeg executable. */
   ffmpeg: string;
 }
@@ -196,7 +200,7 @@ function videoEncodeArgs(plan: EncodePlan): string[] {
     '-c:v',
     'libx264',
     '-preset',
-    'fast',
+    plan.preset,
     '-crf',
     String(plan.crf),
     '-tune',
@@ -282,6 +286,7 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
     audioPath: resolveAudio(video, projectDir, options),
     ffmpeg: options.ffmpeg ?? 'ffmpeg',
     crf: options.crf ?? 18,
+    preset: options.preset ?? 'fast',
     scale,
     workers,
     entry: options.entry ? resolve(projectDir, options.entry) : undefined,
@@ -399,6 +404,7 @@ function buildJob(params: {
     height: plan.height,
     fps: plan.fps,
     crf: plan.crf,
+    preset: plan.preset,
     ffmpeg: plan.ffmpeg,
   };
 }

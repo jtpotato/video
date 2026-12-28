@@ -17,18 +17,19 @@ Source: `packages/renderer/src/host/render.ts`
 
 Options for `renderVideo()`.
 
-| Field       | Type     | Description                                                                        |
-| ----------- | -------- | ---------------------------------------------------------------------------------- |
-| `out?`      | `string` | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`).                 |
-| `start?`    | `number` | Start time in seconds (default 0).                                                 |
-| `duration?` | `number` | Override video duration in seconds.                                                |
-| `fps?`      | `number` | Override frames per second.                                                        |
-| `scale?`    | `number` | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                     |
-| `audio?`    | `string` | Override audio file (relative to `projectDir` or absolute).                        |
-| `ffmpeg?`   | `string` | ffmpeg executable (default `ffmpeg`).                                              |
-| `crf?`      | `number` | H.264 CRF quality, lower is better (default 18).                                   |
-| `workers?`  | `number` | Worker processes for parallel export (default auto; 0 = auto, 1 = single-process). |
-| `entry?`    | `string` | Video entry module path, required for parallel export (CLI passes the scene path). |
+| Field       | Type     | Description                                                                                     |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `out?`      | `string` | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`).                              |
+| `start?`    | `number` | Start time in seconds (default 0).                                                              |
+| `duration?` | `number` | Override video duration in seconds.                                                             |
+| `fps?`      | `number` | Override frames per second.                                                                     |
+| `scale?`    | `number` | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                                  |
+| `audio?`    | `string` | Override audio file (relative to `projectDir` or absolute).                                     |
+| `ffmpeg?`   | `string` | ffmpeg executable (default `ffmpeg`).                                                           |
+| `crf?`      | `number` | H.264 CRF quality, lower is better (default 18).                                                |
+| `preset?`   | `string` | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). |
+| `workers?`  | `number` | Worker processes for parallel export (default auto; 0 = auto, 1 = single-process).              |
+| `entry?`    | `string` | Video entry module path, required for parallel export (CLI passes the scene path).              |
 
 ### `FrameChunk`
 
@@ -49,6 +50,7 @@ Encoding parameters shared by the single-process and segment ffmpeg invocations.
 | `height` | `number` | Output height in pixels.            |
 | `fps`    | `number` | Frames per second.                  |
 | `crf`    | `number` | H.264 CRF quality, lower is better. |
+| `preset` | `string` | x264 speed/compression preset.      |
 | `ffmpeg` | `string` | ffmpeg executable.                  |
 
 ### `OutputPlan`
@@ -305,27 +307,28 @@ bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --ou
 
 Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).
 
-| Flag             | Value     | Description                                                                                                                                                          |
-| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                                    |
-| `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                                  |
-| `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                                   |
-| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                                  |
-| `--fps`          | `n`       | Override frames per second.                                                                                                                                          |
-| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                                     |
-| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                                     |
-| `--workers`      | `n`       | Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process. |
-| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                                 |
-| `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).       |
-| `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                                 |
-| `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).               |
-| `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                                   |
-| `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.                                                                 |
-| `--cols`         | `n`       | Contact sheet columns (default 3).                                                                                                                                   |
-| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                                                                                                    |
-| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                                                                                               |
-| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                                     |
-| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                             |
+| Flag             | Value     | Description                                                                                                                                                                                                   |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                                                                             |
+| `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                                                                           |
+| `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                                                                            |
+| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                                                                           |
+| `--fps`          | `n`       | Override frames per second.                                                                                                                                                                                   |
+| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                                                                              |
+| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                                                                              |
+| `--preset`       | `name`    | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). `veryfast` encodes ~30% faster with slightly smaller files and lower fidelity; `fast` is the quality default. |
+| `--workers`      | `n`       | Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process.                                          |
+| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                                                                          |
+| `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).                                                |
+| `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                                                                          |
+| `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).                                                        |
+| `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                                                                            |
+| `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.                                                                                                          |
+| `--cols`         | `n`       | Contact sheet columns (default 3).                                                                                                                                                                            |
+| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                                                                                                                                             |
+| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                                                                                                                                        |
+| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                                                                              |
+| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                                                                      |
 
 ### Dev server
 

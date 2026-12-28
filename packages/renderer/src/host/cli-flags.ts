@@ -48,6 +48,12 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     description: 'H.264 CRF quality, lower is better (default 18).',
   },
   {
+    flag: '--preset',
+    value: 'name',
+    description:
+      'x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). `veryfast` encodes ~30% faster with slightly smaller files and lower fidelity; `fast` is the quality default.',
+  },
+  {
     flag: '--workers',
     value: 'n',
     description:

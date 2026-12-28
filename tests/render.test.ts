@@ -34,6 +34,7 @@ const basePlan: OutputPlan = {
   height: 1080,
   fps: 60,
   crf: 18,
+  preset: 'fast',
   ffmpeg: 'ffmpeg',
   out: '/tmp/out.mp4',
 };
@@ -103,6 +104,13 @@ describe('ffmpeg encoding args', () => {
     expect(args[args.indexOf('-map') + 1]).toBe('0:v:0');
     expect(args).not.toContain('1:a:0');
     expect(args.at(-1)).toBe('/tmp/out.mp4');
+  });
+
+  test('preset option reaches single-process and segment encodes', () => {
+    const single = buildFFmpegArgs({ ...basePlan, preset: 'veryfast' });
+    expect(single[single.indexOf('-preset') + 1]).toBe('veryfast');
+    const segment = buildSegmentArgs({ ...basePlan, preset: 'veryfast' }, '/tmp/segment-0.mp4');
+    expect(segment[segment.indexOf('-preset') + 1]).toBe('veryfast');
   });
 
   test('single-process args map audio when present', () => {
