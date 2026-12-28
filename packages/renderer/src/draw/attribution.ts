@@ -36,7 +36,7 @@ export interface AttributionOptions {
   fontSize?: number;
   /** Text color (default `theme.muted`). */
   color?: string;
-  /** Overall opacity multiplier (default 0.85). */
+  /** Overall opacity multiplier (default 0.9). */
   alpha?: number;
   /** Separator between entries (default `' · '`). */
   separator?: string;
@@ -46,9 +46,9 @@ export interface AttributionOptions {
   showLicence?: boolean;
   /** Outline color for legibility over maps (default `theme.background`). */
   outlineColor?: string;
-  /** Outline width in pixels (default 0); 0 disables it. */
+  /** Outline width in pixels (default 2); 0 disables it. */
   outlineWidth?: number;
-  /** Draw a frosted plate behind the credit line (default true). */
+  /** Draw a frosted plate behind the credit line (default false). */
   plate?: boolean;
 }
 
@@ -136,8 +136,6 @@ interface CreditAnchor {
   y: number;
   width: number;
   height: number;
-  padX: number;
-  padY: number;
   step: number;
   align: CanvasTextAlign;
 }
@@ -149,13 +147,13 @@ function creditText(entries: Attribution[], options: AttributionOptions): string
 }
 
 function creditStyle(frame: Frame, options: AttributionOptions): TextStyle {
-  const outlineWidth = options.outlineWidth ?? 0;
+  const outlineWidth = options.outlineWidth ?? 2;
   const style: TextStyle = {
     fontSize: options.fontSize ?? ATTRIBUTION_FONT_SIZE,
     fontFamily: frame.theme.fontSans,
     fontWeight: 500,
     color: options.color ?? frame.theme.muted,
-    alpha: options.alpha ?? 0.95,
+    alpha: options.alpha ?? 0.9,
   };
   if (outlineWidth > 0) {
     style.strokeColor = options.outlineColor ?? frame.theme.background;
@@ -174,15 +172,13 @@ function creditAnchor(
   const position = options.position ?? 'bottom-right';
   const margin = options.margin ?? ATTRIBUTION_MARGIN;
   const align: CanvasTextAlign = position.endsWith('left') ? 'left' : 'right';
-  const padX = 14;
-  const padY = 9;
   const step = Math.round(fontSize * 1.3);
   const textWidth = Math.max(...lines.map((line) => frame.measureText(line, style)));
-  const width = textWidth + padX * 2;
-  const height = (lines.length - 1) * step + fontSize + padY * 2;
+  const width = textWidth;
+  const height = (lines.length - 1) * step + fontSize;
   const x = align === 'left' ? margin : frame.width - margin - width;
   const y = position.startsWith('top') ? margin : frame.height - margin - height;
-  return { x, y, width, height, padX, padY, step, align };
+  return { x, y, width, height, step, align };
 }
 
 function drawCreditLines(
@@ -191,10 +187,9 @@ function drawCreditLines(
   style: TextStyle,
   anchor: CreditAnchor,
 ): void {
-  const x =
-    anchor.align === 'left' ? anchor.x + anchor.padX : anchor.x + anchor.width - anchor.padX;
+  const x = anchor.align === 'left' ? anchor.x : anchor.x + anchor.width;
   lines.forEach((line, index) => {
-    frame.text(line, x, anchor.y + anchor.padY + index * anchor.step, {
+    frame.text(line, x, anchor.y + index * anchor.step, {
       ...style,
       align: anchor.align,
       baseline: 'top',
@@ -209,10 +204,13 @@ const CREDIT_PLATE = {
   shadowBlur: 10,
   shadowOffsetY: 2,
 } as const;
+const PLATE_PAD_X = 14;
+const PLATE_PAD_Y = 9;
 
 /**
  * Draw a compact credit line for one or more source attributions, anchored in a
- * corner on a frosted plate (one size, one style, kept clear of the frame edges).
+ * corner as plain muted text (one size, one style, kept clear of the frame edges).
+ * Pass `{ plate: true }` to draw it on a frosted plate instead.
  *
  * Pass loaded data objects directly (`f.attribution(basemap, route)`), attribution
  * entries, lists of entries, and an optional trailing `AttributionOptions` object.
@@ -233,11 +231,15 @@ export function drawAttribution(frame: Frame, items: readonly AttributionItem[])
   const maxWidth = options.maxWidth ?? frame.width - margin * 2 - 28;
   const lines = wrapCredit(frame, creditText(entries, options), maxWidth, style);
   const anchor = creditAnchor(frame, options, lines, style);
-  if (options.plate === false) {
+  if (options.plate !== true) {
     drawCreditLines(frame, lines, style, anchor);
     return;
   }
-  frame.plate([anchor.x, anchor.y, anchor.width, anchor.height], { ...CREDIT_PLATE }, () =>
-    drawCreditLines(frame, lines, style, anchor),
-  );
+  const rect: [number, number, number, number] = [
+    anchor.x - PLATE_PAD_X,
+    anchor.y - PLATE_PAD_Y,
+    anchor.width + PLATE_PAD_X * 2,
+    anchor.height + PLATE_PAD_Y * 2,
+  ];
+  frame.plate(rect, { ...CREDIT_PLATE }, () => drawCreditLines(frame, lines, style, anchor));
 }

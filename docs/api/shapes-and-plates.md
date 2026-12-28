@@ -431,13 +431,13 @@ Options for `drawAttribution()` and `Frame.attribution()`.
 | `margin?`       | `number`              | Gap from the canvas edges in pixels (default 24).                                  |
 | `fontSize?`     | `number`              | Font size in pixels (default 17).                                                  |
 | `color?`        | `string`              | Text color (default `theme.muted`).                                                |
-| `alpha?`        | `number`              | Overall opacity multiplier (default 0.85).                                         |
+| `alpha?`        | `number`              | Overall opacity multiplier (default 0.9).                                          |
 | `separator?`    | `string`              | Separator between entries (default `' · '`).                                       |
 | `maxWidth?`     | `number`              | Wrap the credit line to this width in pixels (default canvas width minus margins). |
 | `showLicence?`  | `boolean`             | Include each entry's licence in parentheses (default true).                        |
 | `outlineColor?` | `string`              | Outline color for legibility over maps (default `theme.background`).               |
-| `outlineWidth?` | `number`              | Outline width in pixels (default 0); 0 disables it.                                |
-| `plate?`        | `boolean`             | Draw a frosted plate behind the credit line (default true).                        |
+| `outlineWidth?` | `number`              | Outline width in pixels (default 2); 0 disables it.                                |
+| `plate?`        | `boolean`             | Draw a frosted plate behind the credit line (default false).                       |
 
 ### `AttributedSource`
 
@@ -457,7 +457,7 @@ type AttributionItem = Attribution | readonly Attribution[] | AttributedSource |
 
 ### `drawAttribution`
 
-Draw a compact credit line for one or more source attributions, anchored in a corner on a frosted plate (one size, one style, kept clear of the frame edges).
+Draw a compact credit line for one or more source attributions, anchored in a corner as plain muted text (one size, one style, kept clear of the frame edges). Pass `{ plate: true }` to draw it on a frosted plate instead.
 
 Pass loaded data objects directly (`f.attribution(basemap, route)`), attribution entries, lists of entries, and an optional trailing `AttributionOptions` object. Duplicate entries are collapsed, and long lines wrap to the available width.
 
