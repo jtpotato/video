@@ -185,7 +185,6 @@ import { loadOsmRoute } from '@video/data';
 
 const line4 = await loadOsmRoute(2718884, {
   cache: new URL('./data/route-2718884.json', import.meta.url),
-  url: '/src/data/route-2718884.json',
 });
 ```
 
@@ -196,6 +195,30 @@ bun packages/data/src/host/cli.ts osm \
   --route 2718884 \
   --out videos/<name>/src/data/line4.json
 ```
+
+### Finding a route relation
+
+When you don't know the relation id yet, search live Overpass by name, ref, or operator
+within a bbox:
+
+```ts
+import { loadOsmRoute, searchOsmRoutes } from '@video/data';
+
+const matches = await searchOsmRoutes({
+  bbox: [126.9, 35.0, 129.1, 37.6],
+  query: '경부선',
+});
+
+const ktx = await loadOsmRoute(matches[0]!.id, {
+  cache: new URL('./data/ktx-route.json', import.meta.url),
+});
+```
+
+Matches look like `{ id, name?, ref?, route, operator?, colour? }`, sorted by name (up to
+`limit`, default 10). The search checks `train`, `subway`, `light_rail`, `tram`, and
+`bus` by default; narrow it with `routes`. The search itself is a live Overpass query
+(no cache); once you have the id, the cached `loadOsmRoute()` keeps the scene working
+offline.
 
 Route relations have a direction: 2718884 runs Buramsan → Oido, while 4744311 runs Oido →
 Buramsan. The route JSON has the shape:

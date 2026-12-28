@@ -3,7 +3,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { loadOsmBasemap, loadOsmRoute, OSM_ATTRIBUTION, osmBasemapSpec } from '@video/data';
+import {
+  buildRouteSearchQuery,
+  loadOsmBasemap,
+  loadOsmRoute,
+  OSM_ATTRIBUTION,
+  osmBasemapSpec,
+  parseOsmRouteMatches,
+  searchOsmRoutes,
+} from '@video/data';
 
 const basemapResponse = {
   elements: [
@@ -303,5 +311,51 @@ describe('loadOsmRoute chaining', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+const routeSearchResponse = {
+  elements: [
+    {
+      type: 'relation',
+      id: 2,
+      tags: { type: 'route', route: 'subway', name: 'Beta Line', ref: 'BL', operator: 'SMRT' },
+    },
+    {
+      type: 'relation',
+      id: 1,
+      tags: { type: 'route', route: 'train', name: 'Alpha Line', ref: 'AL' },
+    },
+    { type: 'node', id: 5, tags: { route: 'subway' } },
+  ],
+};
+
+describe('searchOsmRoutes', () => {
+  test('builds a route-relation query with the bbox and type filter', () => {
+    const query = buildRouteSearchQuery(bbox, ['subway', 'train']);
+    expect(query).toContain('relation["type"="route"]["route"~"^(subway|train)$"]');
+    expect(query).toContain('(37.65,127.08,37.67,127.1)');
+  });
+
+  test('parses route relation metadata and skips non-relations', () => {
+    const matches = parseOsmRouteMatches(routeSearchResponse);
+    expect(matches).toHaveLength(2);
+    expect(matches[0]).toEqual({
+      id: 2,
+      route: 'subway',
+      name: 'Beta Line',
+      ref: 'BL',
+      operator: 'SMRT',
+    });
+  });
+
+  test('filters matches by query text, sorts by name, and respects limit', async () => {
+    const fetchImpl = jsonFetch(routeSearchResponse);
+    const all = await searchOsmRoutes({ bbox, fetchImpl });
+    expect(all.map((match) => match.id)).toEqual([1, 2]);
+    const found = await searchOsmRoutes({ bbox, query: 'smrt', fetchImpl });
+    expect(found.map((match) => match.id)).toEqual([2]);
+    const limited = await searchOsmRoutes({ bbox, fetchImpl, limit: 1 });
+    expect(limited.map((match) => match.id)).toEqual([1]);
   });
 });

@@ -74,6 +74,34 @@ export interface OsmRoute {
   stations: OsmRouteStation[];
 }
 
+/** An OSM transit route relation match returned by `searchOsmRoutes()`. */
+export interface OsmRouteMatch {
+  /** OSM relation id. */
+  id: number;
+  /** `name` tag, e.g. `Gyeongbu KTX: Seoul -> Busan`. */
+  name?: string;
+  /** `ref` tag, e.g. `4`. */
+  ref?: string;
+  /** `route` tag, e.g. `subway`, `train`, or `bus`. */
+  route: string;
+  /** `operator` tag. */
+  operator?: string;
+  /** `colour` tag. */
+  colour?: string;
+}
+
+/** Options for `searchOsmRoutes()`. */
+export interface OsmRouteSearchOptions extends OverpassRequestOptions {
+  /** Geographic area to search, `[west, south, east, north]` in degrees. */
+  bbox: OsmBBox;
+  /** Case-insensitive substring matched against `name`, `ref`, and `operator`. */
+  query?: string;
+  /** OSM `route` values to include (default `train`, `subway`, `light_rail`, `tram`, `bus`). */
+  routes?: readonly string[];
+  /** Maximum matches returned (default 10). */
+  limit?: number;
+}
+
 /** A slice of an `OsmRoute` between two stations. */
 export interface OsmRouteSegment {
   /** Ordered lon/lat path for the segment. */
@@ -91,6 +119,7 @@ const DEFAULT_RETRY_DELAY_MS = 1_000;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const COASTLINE_MARGIN = 0.25;
 const OSM_SPEC_VERSION = 2;
+const ROUTE_SEARCH_TYPES = ['train', 'subway', 'light_rail', 'tram', 'bus'] as const;
 
 const LAYER_QUERIES: Record<OsmLayer, string[]> = {
   ocean: ['way["natural"="coastline"]'],
@@ -1025,6 +1054,109 @@ export async function fetchOsm(
   const query = buildOsmQuery(bbox, layers);
   const response = await overpassRequest(query, options);
   return overpassToGeoJSON(response, { layers, bbox });
+}
+
+function routePattern(routes: readonly string[]): string {
+  if (routes.length === 0) {
+    throw new Error('At least one OSM route type is required');
+  }
+  return routes.map((route) => route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+}
+
+/**
+ * Build the Overpass QL query that searches transit route relations in a bbox.
+ *
+ * @param bbox Geographic area `[west, south, east, north]` in degrees.
+ * @param routes OSM `route` tag values to include.
+ */
+export function buildRouteSearchQuery(
+  bbox: OsmBBox,
+  routes: readonly string[] = ROUTE_SEARCH_TYPES,
+): string {
+  validateBbox(bbox);
+  return `[out:json][timeout:60];\nrelation["type"="route"]["route"~"^(${routePattern(routes)})$"]${overpassBox(bbox)};\nout tags;`;
+}
+
+function optionalTag(tags: OsmTags, key: string): string | undefined {
+  const value = tags[key];
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+function pickTag(tags: OsmTags, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = optionalTag(tags, key);
+    if (value) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function tagsToMatch(tags: OsmTags): Partial<OsmRouteMatch> {
+  const entries: [string, string | undefined][] = [
+    ['route', pickTag(tags, 'route')],
+    ['name', pickTag(tags, 'name', 'name:en')],
+    ['ref', pickTag(tags, 'ref')],
+    ['operator', pickTag(tags, 'operator')],
+    ['colour', pickTag(tags, 'colour', 'color')],
+  ];
+  const fields: Record<string, string> = {};
+  for (const [key, value] of entries) {
+    if (value) {
+      fields[key] = value;
+    }
+  }
+  return fields as Partial<OsmRouteMatch>;
+}
+
+function matchFromElement(element: OverpassElement): OsmRouteMatch | undefined {
+  if (element.type !== 'relation' || !element.tags) {
+    return undefined;
+  }
+  const fields = tagsToMatch(element.tags);
+  return fields.route ? { id: element.id, route: fields.route, ...fields } : undefined;
+}
+
+/**
+ * Extract route relation metadata from an Overpass search response.
+ *
+ * @param response Parsed Overpass JSON response.
+ */
+export function parseOsmRouteMatches(response: unknown): OsmRouteMatch[] {
+  const matches: OsmRouteMatch[] = [];
+  for (const element of parseOverpassResponse(response)) {
+    const match = matchFromElement(element);
+    if (match) {
+      matches.push(match);
+    }
+  }
+  return matches;
+}
+
+function matchQuery(match: OsmRouteMatch, query: string | undefined): boolean {
+  if (!query) {
+    return true;
+  }
+  return [match.name, match.ref, match.operator].some((value) =>
+    value?.toLowerCase().includes(query),
+  );
+}
+
+/**
+ * Search live Overpass for transit route relations by name, ref, or operator.
+ *
+ * Use the returned relation id with `loadOsmRoute()` to fetch the path and stations.
+ *
+ * @param options Search bbox, query text, route types, limit, and Overpass request options.
+ */
+export async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]> {
+  const query = buildRouteSearchQuery(options.bbox, options.routes);
+  const response = await overpassRequest(query, options);
+  const needle = options.query?.trim().toLowerCase() || undefined;
+  return parseOsmRouteMatches(response)
+    .filter((match) => matchQuery(match, needle))
+    .sort((a, b) => (a.name ?? a.ref ?? '').localeCompare(b.name ?? b.ref ?? ''))
+    .slice(0, Math.max(1, options.limit ?? 10));
 }
 
 /**

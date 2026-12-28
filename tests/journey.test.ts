@@ -257,7 +257,7 @@ describe('arrivalLeg', () => {
       from: 0.2,
       pin: { color: '#fff' },
       station: { code: 'A1' },
-      label: { primary: 'Alpha' },
+      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
       stop: { pulse: false },
     });
     expect(leg.mode).toBe('rail');
@@ -267,7 +267,7 @@ describe('arrivalLeg', () => {
     expect(leg.stop).toEqual({
       symbol: 'station',
       station: { code: 'A1' },
-      label: { primary: 'Alpha' },
+      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
       labelOffset: [0, -178],
       pulse: false,
     });

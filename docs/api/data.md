@@ -248,6 +248,32 @@ An ordered OSM transit route with its stations.
 | `path`     | `LonLat[]`          | Ordered lon/lat path along the route. |
 | `stations` | `OsmRouteStation[]` | Stations ordered along the path.      |
 
+### `OsmRouteMatch`
+
+An OSM transit route relation match returned by `searchOsmRoutes()`.
+
+| Field       | Type     | Description                                      |
+| ----------- | -------- | ------------------------------------------------ |
+| `id`        | `number` | OSM relation id.                                 |
+| `name?`     | `string` | `name` tag, e.g. `Gyeongbu KTX: Seoul -> Busan`. |
+| `ref?`      | `string` | `ref` tag, e.g. `4`.                             |
+| `route`     | `string` | `route` tag, e.g. `subway`, `train`, or `bus`.   |
+| `operator?` | `string` | `operator` tag.                                  |
+| `colour?`   | `string` | `colour` tag.                                    |
+
+### `OsmRouteSearchOptions`
+
+Options for `searchOsmRoutes()`.
+
+Extends `OverpassRequestOptions`.
+
+| Field     | Type                | Description                                                                             |
+| --------- | ------------------- | --------------------------------------------------------------------------------------- |
+| `bbox`    | `OsmBBox`           | Geographic area to search, `[west, south, east, north]` in degrees.                     |
+| `query?`  | `string`            | Case-insensitive substring matched against `name`, `ref`, and `operator`.               |
+| `routes?` | `readonly string[]` | OSM `route` values to include (default `train`, `subway`, `light_rail`, `tram`, `bus`). |
+| `limit?`  | `number`            | Maximum matches returned (default 10).                                                  |
+
 ### `OsmRouteSegment`
 
 A slice of an `OsmRoute` between two stations.
@@ -403,6 +429,48 @@ function fetchOsm(
 | --------- | ----------------- | ----------------------------------------------------------- |
 | `bbox`    | `OsmBBox`         | Geographic bounds in degrees.                               |
 | `options` | `OsmFetchOptions` | Endpoint, timeout, retry, and layer options. (default `{}`) |
+
+### `buildRouteSearchQuery`
+
+Build the Overpass QL query that searches transit route relations in a bbox.
+
+```ts
+function buildRouteSearchQuery(
+  bbox: OsmBBox,
+  routes: readonly string[] = ROUTE_SEARCH_TYPES,
+): string
+```
+
+| Parameter | Type                | Description                                                       |
+| --------- | ------------------- | ----------------------------------------------------------------- |
+| `bbox`    | `OsmBBox`           | Geographic area `[west, south, east, north]` in degrees.          |
+| `routes`  | `readonly string[]` | OSM `route` tag values to include. (default `ROUTE_SEARCH_TYPES`) |
+
+### `parseOsmRouteMatches`
+
+Extract route relation metadata from an Overpass search response.
+
+```ts
+function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]
+```
+
+| Parameter  | Type      | Description                    |
+| ---------- | --------- | ------------------------------ |
+| `response` | `unknown` | Parsed Overpass JSON response. |
+
+### `searchOsmRoutes`
+
+Search live Overpass for transit route relations by name, ref, or operator.
+
+Use the returned relation id with `loadOsmRoute()` to fetch the path and stations.
+
+```ts
+function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>
+```
+
+| Parameter | Type                    | Description                                                                |
+| --------- | ----------------------- | -------------------------------------------------------------------------- |
+| `options` | `OsmRouteSearchOptions` | Search bbox, query text, route types, limit, and Overpass request options. |
 
 ### `fetchOsmRoute`
 

@@ -857,6 +857,20 @@ interface OsmRoute {
   path: LonLat[];
   stations: OsmRouteStation[];
 }
+interface OsmRouteMatch {
+  id: number;
+  name?: string;
+  ref?: string;
+  route: string;
+  operator?: string;
+  colour?: string;
+}
+interface OsmRouteSearchOptions extends OverpassRequestOptions {
+  bbox: OsmBBox;
+  query?: string;
+  routes?: readonly string[];
+  limit?: number;
+}
 interface OsmRouteSegment {
   path: LonLat[];
   stations: OsmRouteStation[];
@@ -876,6 +890,9 @@ function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string
 function parseOsmRoute(response: unknown, relationId?: number): OsmRoute
 function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment
 function fetchOsm( bbox: OsmBBox, options: OsmFetchOptions = {}, ): Promise<GeoJSONFeatureCollection>
+function buildRouteSearchQuery( bbox: OsmBBox, routes: readonly string[] = ROUTE_SEARCH_TYPES, ): string
+function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]
+function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>
 function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}, ): Promise<OsmRoute>
 function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bbox: OsmBBox, ): GeoJSONGeometry | null
 type GeologyBBox = [west: number, south: number, east: number, north: number];
