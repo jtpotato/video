@@ -16,8 +16,14 @@ export interface OverpassRequestOptions {
   endpoint?: string;
   /** Request timeout in milliseconds (default 90000). */
   timeoutMs?: number;
+  /** Retries for transient failures: HTTP 429/502/503/504 and network errors (default 2). */
+  retries?: number;
+  /** Initial backoff delay in milliseconds, doubled per retry (default 1000). */
+  retryDelayMs?: number;
   /** Override fetch implementation (useful for tests). */
   fetchImpl?: typeof fetch;
+  /** Override sleep between retries (useful for tests). */
+  sleepImpl?: (ms: number) => Promise<void>;
 }
 
 export interface OsmFetchOptions extends OverpassRequestOptions {
@@ -39,9 +45,17 @@ export interface OsmRoute {
   stations: OsmRouteStation[];
 }
 
+export interface OsmRouteSegment {
+  path: LonLat[];
+  stations: OsmRouteStation[];
+}
+
 export const DEFAULT_OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const USER_AGENT = 'video-renderer-osm/0.1 (https://github.com/jtpotato/video)';
 const DEFAULT_TIMEOUT_MS = 90_000;
+const DEFAULT_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_MS = 1_000;
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 
 const LAYER_QUERIES: Record<OsmLayer, string[]> = {
   green: [
@@ -654,6 +668,63 @@ export function parseOsmRoute(response: unknown, relationId?: number): OsmRoute 
   return route;
 }
 
+function findRouteStation(
+  route: OsmRoute,
+  query: string,
+): { station: OsmRouteStation; index: number } {
+  const index = route.stations.findIndex(
+    (station) => station.code === query || station.name === query,
+  );
+  if (index < 0) {
+    const available = route.stations
+      .map((station) => (station.code ? `${station.code} ${station.name}` : station.name))
+      .join(', ');
+    const suffix = available ? ` (available: ${available})` : '';
+    throw new Error(`Station "${query}" not found on route "${route.name}"${suffix}`);
+  }
+  return { station: route.stations[index]!, index };
+}
+
+function nearestPathIndex(path: LonLat[], location: LonLat): number {
+  if (path.length === 0) {
+    throw new Error('Route has no path points');
+  }
+  const target = lonLatToWorld(location);
+  let bestIndex = 0;
+  let bestDistance = Infinity;
+  path.forEach((point, index) => {
+    const world = lonLatToWorld(point);
+    const distance = (world[0] - target[0]) ** 2 + (world[1] - target[1]) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
+    }
+  });
+  return bestIndex;
+}
+
+/**
+ * Slice a route between two stations (codes or names), inclusive, always running from `from` to `to`.
+ * Reverse direction slices the path backwards and reverses it so the result starts at `from`.
+ */
+export function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment {
+  const start = findRouteStation(route, from);
+  const end = findRouteStation(route, to);
+  const startVertex = nearestPathIndex(route.path, start.station.location);
+  const endVertex = nearestPathIndex(route.path, end.station.location);
+  const forward = startVertex <= endVertex;
+  const lowVertex = forward ? startVertex : endVertex;
+  const highVertex = forward ? endVertex : startVertex;
+  const path = route.path.slice(lowVertex, highVertex + 1);
+  const lowStation = Math.min(start.index, end.index);
+  const highStation = Math.max(start.index, end.index);
+  const stations = route.stations.slice(lowStation, highStation + 1);
+  return {
+    path: forward ? path : [...path].reverse(),
+    stations: forward ? stations : [...stations].reverse(),
+  };
+}
+
 function snippet(text: string): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
   return collapsed.length > 160 ? `${collapsed.slice(0, 157)}...` : collapsed;
@@ -695,13 +766,25 @@ function parseOverpassJson(text: string, endpoint: string): unknown {
   return parsed;
 }
 
-async function overpassRequest(query: string, options: OverpassRequestOptions): Promise<unknown> {
-  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  let response: Response;
+class TransientOverpassError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'TransientOverpassError';
+  }
+}
+
+function isTransientStatus(status: number): boolean {
+  return TRANSIENT_STATUSES.has(status);
+}
+
+async function postOverpass(
+  endpoint: string,
+  query: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch,
+): Promise<Response> {
   try {
-    response = await fetchImpl(endpoint, {
+    return await fetchImpl(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -711,15 +794,88 @@ async function overpassRequest(query: string, options: OverpassRequestOptions): 
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new Error(`Overpass request to ${endpoint} failed: ${describeError(error, timeoutMs)}`, {
-      cause: error,
-    });
+    throw new TransientOverpassError(
+      `Overpass request to ${endpoint} failed: ${describeError(error, timeoutMs)}`,
+      { cause: error },
+    );
   }
-  const text = await response.text();
+}
+
+async function readOverpassBody(
+  response: Response,
+  endpoint: string,
+  timeoutMs: number,
+): Promise<string> {
+  try {
+    return await response.text();
+  } catch (error) {
+    throw new TransientOverpassError(
+      `Overpass response from ${endpoint} failed: ${describeError(error, timeoutMs)}`,
+      { cause: error },
+    );
+  }
+}
+
+async function overpassAttempt(query: string, options: OverpassRequestOptions): Promise<unknown> {
+  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const response = await postOverpass(endpoint, query, timeoutMs, options.fetchImpl ?? fetch);
+  const text = await readOverpassBody(response, endpoint, timeoutMs);
   if (!response.ok) {
-    throw new Error(overpassHttpError(response.status, text));
+    const message = overpassHttpError(response.status, text);
+    if (isTransientStatus(response.status)) {
+      throw new TransientOverpassError(message);
+    }
+    throw new Error(message);
   }
   return parseOverpassJson(text, endpoint);
+}
+
+function retryCount(options: OverpassRequestOptions): number {
+  const retries = options.retries ?? DEFAULT_RETRIES;
+  if (!Number.isInteger(retries) || retries < 0) {
+    throw new Error(`Overpass retries must be a non-negative integer, got "${retries}"`);
+  }
+  return retries;
+}
+
+function retryDelay(options: OverpassRequestOptions): number {
+  const delay = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  if (!Number.isFinite(delay) || delay < 0) {
+    throw new Error(`Overpass retryDelayMs must be a non-negative number, got "${delay}"`);
+  }
+  return delay;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+}
+
+function exhaustedError(error: TransientOverpassError, attempts: number): Error {
+  const suffix = attempts > 1 ? ` (after ${attempts} attempts)` : '';
+  const message = `${error.message.replace(/\.$/, '')}${suffix}.`;
+  return new Error(message, { cause: error.cause ?? error });
+}
+
+async function overpassRequest(query: string, options: OverpassRequestOptions): Promise<unknown> {
+  const retries = retryCount(options);
+  const baseDelay = retryDelay(options);
+  const sleep = options.sleepImpl ?? defaultSleep;
+  let lastError: TransientOverpassError | undefined;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await overpassAttempt(query, options);
+    } catch (error) {
+      if (!(error instanceof TransientOverpassError)) {
+        throw error;
+      }
+      lastError = error;
+      if (attempt < retries) {
+        await sleep(baseDelay * 2 ** attempt);
+      }
+    }
+  }
+  throw exhaustedError(lastError!, retries + 1);
 }
 
 /** Fetch an OSM basemap for a bbox from Overpass and convert it to layer-tagged GeoJSON. */
@@ -749,11 +905,21 @@ interface OsmCliArgs {
   out?: string;
   layers?: string;
   endpoint?: string;
+  retries?: string;
 }
 
 const OSM_USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
-  '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
+  'Usage: bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]\n' +
+  '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]';
+
+const OSM_FLAGS: Record<string, keyof OsmCliArgs> = {
+  '--bbox': 'bbox',
+  '--route': 'route',
+  '--out': 'out',
+  '--layers': 'layers',
+  '--endpoint': 'endpoint',
+  '--retries': 'retries',
+};
 
 function parseOsmArgs(argv: string[]): OsmCliArgs {
   const args: OsmCliArgs = {};
@@ -763,21 +929,24 @@ function parseOsmArgs(argv: string[]): OsmCliArgs {
     if (value === undefined) {
       throw new Error(`Missing value for ${flag}\n${OSM_USAGE}`);
     }
-    if (flag === '--bbox') {
-      args.bbox = value;
-    } else if (flag === '--route') {
-      args.route = value;
-    } else if (flag === '--out') {
-      args.out = value;
-    } else if (flag === '--layers') {
-      args.layers = value;
-    } else if (flag === '--endpoint') {
-      args.endpoint = value;
-    } else {
+    const key = OSM_FLAGS[flag];
+    if (!key) {
       throw new Error(`Unknown osm flag: ${flag}\n${OSM_USAGE}`);
     }
+    args[key] = value;
   }
   return args;
+}
+
+function parseRetries(value: string | undefined): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const retries = Number(value);
+  if (!Number.isInteger(retries) || retries < 0) {
+    throw new Error(`Expected --retries to be a non-negative integer, got "${value}"`);
+  }
+  return retries;
 }
 
 function parseLayers(value: string | undefined): readonly OsmLayer[] {
@@ -817,7 +986,8 @@ function requireOut(args: OsmCliArgs): string {
 async function runBasemapFetch(bboxValue: string, args: OsmCliArgs, out: string): Promise<void> {
   const bbox = parseBbox(bboxValue);
   const layers = parseLayers(args.layers);
-  const data = await fetchOsm(bbox, { layers, endpoint: args.endpoint });
+  const retries = parseRetries(args.retries);
+  const data = await fetchOsm(bbox, { layers, endpoint: args.endpoint, retries });
   writeJson(out, data);
   console.log(`Wrote ${out} (${data.features.length} features: ${formatCounts(data)})`);
 }
@@ -827,7 +997,8 @@ async function runRouteFetch(routeValue: string, args: OsmCliArgs, out: string):
   if (!Number.isInteger(relationId) || relationId <= 0) {
     throw new Error(`Expected --route <relationId> to be a positive integer, got "${routeValue}"`);
   }
-  const route = await fetchOsmRoute(relationId, { endpoint: args.endpoint });
+  const retries = parseRetries(args.retries);
+  const route = await fetchOsmRoute(relationId, { endpoint: args.endpoint, retries });
   writeJson(out, route);
   console.log(`Wrote ${out} (${route.path.length} path points, ${route.stations.length} stations)`);
 }

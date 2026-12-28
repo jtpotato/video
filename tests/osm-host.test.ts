@@ -5,9 +5,12 @@ import {
   buildRouteQuery,
   classifyOsmTags,
   fetchOsm,
+  fetchOsmRoute,
+  type OsmRoute,
   overpassToGeoJSON,
   parseBbox,
   parseOsmRoute,
+  routeSegment,
 } from '@video/renderer/osm';
 
 const overpassFixture = {
@@ -213,6 +216,70 @@ describe('parseOsmRoute', () => {
   });
 });
 
+const middleRoute: OsmRoute = {
+  name: 'Test line',
+  ref: 'T',
+  path: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+  ],
+  stations: [
+    { name: 'A', location: [0, 0], code: '1' },
+    { name: 'B', location: [2, 0], code: '2' },
+    { name: 'C', location: [4, 0], code: '3' },
+  ],
+};
+
+describe('routeSegment forward', () => {
+  test('slices between stations by code or name, inclusive', () => {
+    const route = parseOsmRoute(routeFixture, 100);
+    const segment = routeSegment(route, '409', '408');
+    expect(segment.path).toEqual([
+      [127.08, 37.66],
+      [127.09, 37.67],
+    ]);
+    expect(segment.stations.map((station) => station.code)).toEqual(['409', '408']);
+    expect(routeSegment(route, 'Buramsan', 'ByeollaeByeolgaram').path).toEqual(segment.path);
+    const middle = routeSegment(middleRoute, '2', '3');
+    expect(middle.path).toEqual([
+      [2, 0],
+      [3, 0],
+      [4, 0],
+    ]);
+    expect(middle.stations.map((station) => station.name)).toEqual(['B', 'C']);
+  });
+});
+
+describe('routeSegment reverse and errors', () => {
+  test('reverses the path so it runs from from to to', () => {
+    const route = parseOsmRoute(routeFixture, 100);
+    const segment = routeSegment(route, '408', '409');
+    expect(segment.path).toEqual([
+      [127.09, 37.67],
+      [127.08, 37.66],
+    ]);
+    expect(segment.stations.map((station) => station.code)).toEqual(['408', '409']);
+    const middle = routeSegment(middleRoute, '3', '2');
+    expect(middle.path).toEqual([
+      [4, 0],
+      [3, 0],
+      [2, 0],
+    ]);
+    expect(middle.stations.map((station) => station.name)).toEqual(['C', 'B']);
+  });
+
+  test('throws clearly when a station is missing', () => {
+    const route = parseOsmRoute(routeFixture, 100);
+    expect(() => routeSegment(route, '999', '408')).toThrow(
+      /Station "999" not found on route "Line 4"/,
+    );
+    expect(() => routeSegment(route, '409', 'Nowhere')).toThrow(/Station "Nowhere"/);
+  });
+});
+
 describe('Overpass query builders', () => {
   test('builds bbox queries in Overpass order and route queries with member nodes', () => {
     const query = buildOsmQuery([127.05, 37.64, 127.14, 37.71], ['building', 'road_major']);
@@ -237,17 +304,110 @@ describe('fetchOsm errors', () => {
   test('reports rate limits, timeouts, and Overpass remarks clearly', async () => {
     const rateLimited = (async () =>
       new Response('busy', { status: 429 })) as unknown as typeof fetch;
-    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: rateLimited })).rejects.toThrow(/rate limit/i);
+    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: rateLimited, retries: 0 })).rejects.toThrow(
+      /rate limit/i,
+    );
     const timedOut = (async () => {
       throw new DOMException('timed out', 'TimeoutError');
     }) as unknown as typeof fetch;
-    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: timedOut })).rejects.toThrow(/timed out/);
+    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: timedOut, retries: 0 })).rejects.toThrow(
+      /timed out/,
+    );
     const remarked = (async () =>
       new Response(JSON.stringify({ remark: 'runtime error: Query timed out' }), {
         status: 200,
       })) as unknown as typeof fetch;
-    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: remarked })).rejects.toThrow(
+    await expect(fetchOsm([0, 0, 1, 1], { fetchImpl: remarked, retries: 0 })).rejects.toThrow(
       /Overpass query failed/,
     );
+  });
+});
+
+const okResponse = () => new Response(JSON.stringify({ elements: [] }), { status: 200 });
+
+describe('Overpass retries', () => {
+  test('retries transient statuses with exponential backoff', async () => {
+    const statuses = [429, 504];
+    let calls = 0;
+    const fetchImpl = (async () => {
+      const status = statuses[calls] ?? 200;
+      calls++;
+      return status === 200 ? okResponse() : new Response('busy', { status });
+    }) as unknown as typeof fetch;
+    const delays: number[] = [];
+    const data = await fetchOsm([0, 0, 1, 1], {
+      fetchImpl,
+      retryDelayMs: 100,
+      sleepImpl: async (ms) => {
+        delays.push(ms);
+      },
+    });
+    expect(data.features).toEqual([]);
+    expect(calls).toBe(3);
+    expect(delays).toEqual([100, 200]);
+  });
+
+  test('retries network errors and fetchOsmRoute shares the retry loop', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      if (calls === 1) {
+        throw new TypeError('fetch failed');
+      }
+      return new Response(JSON.stringify(routeFixture), { status: 200 });
+    }) as unknown as typeof fetch;
+    const route = await fetchOsmRoute(100, {
+      fetchImpl,
+      retryDelayMs: 0,
+      sleepImpl: async () => {},
+    });
+    expect(route.name).toBe('Line 4');
+    expect(calls).toBe(2);
+  });
+});
+
+describe('Overpass retry limits', () => {
+  test('gives up after the configured retries with a clear message', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response('busy', { status: 429 });
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchOsm([0, 0, 1, 1], {
+        fetchImpl,
+        retries: 2,
+        retryDelayMs: 0,
+        sleepImpl: async () => {},
+      }),
+    ).rejects.toThrow(/rate limit.*after 3 attempts/i);
+    expect(calls).toBe(3);
+  });
+
+  test('does not retry non-transient errors and validates retry options', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response('bad query', { status: 400 });
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchOsm([0, 0, 1, 1], { fetchImpl, retryDelayMs: 0, sleepImpl: async () => {} }),
+    ).rejects.toThrow(/HTTP 400/);
+    expect(calls).toBe(1);
+    await expect(fetchOsm([0, 0, 1, 1], { retries: -1 })).rejects.toThrow(/non-negative integer/);
+  });
+});
+
+describe('Overpass retries disabled', () => {
+  test('retries: 0 disables retries', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response('busy', { status: 504 });
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchOsm([0, 0, 1, 1], { fetchImpl, retries: 0, retryDelayMs: 0, sleepImpl: async () => {} }),
+    ).rejects.toThrow(/HTTP 504/);
+    expect(calls).toBe(1);
   });
 });
