@@ -20,7 +20,13 @@ import {
   line4,
   line4Full,
 } from '../videos/south-korea/src/data/line4.ts';
-import flightsVideo, { ICN, legRoutes, MEL, TPE } from '../videos/south-korea/src/flights.ts';
+import flightsVideo, {
+  flightCameraAt,
+  ICN,
+  legRoutes,
+  MEL,
+  TPE,
+} from '../videos/south-korea/src/flights.ts';
 import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -188,7 +194,7 @@ describe('south-korea walk pin', () => {
 const flightMarkers = flightsVideo.markers!;
 
 function flightsCameraAt(time: number) {
-  return cameraKeyframes(time, flightsVideo.camera!, undefined, viewport);
+  return flightCameraAt(time, viewport);
 }
 
 function renderFlights(time: number): { name: string; args: unknown[] }[] {
@@ -282,6 +288,24 @@ describe('south-korea flights pin', () => {
       expect(tip[0]).toBeCloseTo(expected[0], 3);
       expect(tip[1]).toBeCloseTo(expected[1], 3);
     }
+  });
+});
+
+describe('south-korea flights camera', () => {
+  test('follows the pin and keeps it inside the frame without locking it to centre', () => {
+    let offCentreFrames = 0;
+    for (let time = 0; time <= flightsVideo.duration; time += 0.25) {
+      const tip = flightsPinTip(time);
+      expect(tip[0]).toBeGreaterThan(viewport.width * 0.05);
+      expect(tip[0]).toBeLessThan(viewport.width * 0.95);
+      expect(tip[1]).toBeGreaterThan(viewport.height * 0.05);
+      expect(tip[1]).toBeLessThan(viewport.height * 0.95);
+      const offset = Math.hypot(tip[0] - viewport.width / 2, tip[1] - viewport.height / 2);
+      if (offset > 60) {
+        offCentreFrames++;
+      }
+    }
+    expect(offCentreFrames).toBeGreaterThan(10);
   });
 });
 

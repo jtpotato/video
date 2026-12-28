@@ -14,6 +14,13 @@ import { resolve } from 'node:path';
 import { resolvePreviewPage } from './page.ts';
 import { prefetchScenes } from './scenes.ts';
 
+function copyAssets(root: string, outdir: string): void {
+  const assetsDir = resolve(root, 'assets');
+  if (existsSync(assetsDir)) {
+    cpSync(assetsDir, resolve(outdir, 'assets'), { recursive: true });
+  }
+}
+
 function copyDataCaches(root: string, outdir: string): void {
   const dataDir = resolve(root, 'src/data');
   if (!existsSync(dataDir)) {
@@ -54,5 +61,6 @@ if (!result.success) {
 }
 
 copyDataCaches(root, outdirPath);
+copyAssets(root, outdirPath);
 
 console.log(`Built preview to ${outdirPath}`);
