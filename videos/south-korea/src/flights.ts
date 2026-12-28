@@ -138,23 +138,6 @@ function drawLabels(f: Frame): void {
   );
 }
 
-function drawLegChip(f: Frame, leg1: number, leg2: number): void {
-  const first = f.fade(cues.departMel + 0.5, cues.arriveTpe - 0.25, 0.35);
-  const second = f.fade(cues.departTpe + 0.25, cues.arriveIcn - 0.35, 0.35);
-  if (first > 0.01) {
-    f.chip('CI58 · YMML → RCTP', {
-      color: walkAmber,
-      alpha: first * Math.min(1, leg1 * 4),
-    });
-  }
-  if (second > 0.01) {
-    f.chip('CI160 · RCTP → RKSI', {
-      color: walkAmber,
-      alpha: second * Math.min(1, leg2 * 4),
-    });
-  }
-}
-
 function drawFlights(f: Frame, pose: FlightPose): void {
   const { leg1, leg2, at } = pose;
   if (leg1 > 0) {
@@ -164,7 +147,6 @@ function drawFlights(f: Frame, pose: FlightPose): void {
     f.track(legRoutes.tpeIcn, { ...legStyle, progress: leg2 });
   }
   drawLabels(f);
-  drawLegChip(f, leg1, leg2);
   f.pin(at, undefined, flightPinStyle);
 }
 

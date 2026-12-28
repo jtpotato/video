@@ -131,72 +131,15 @@ function basemapStyles(): Partial<Record<OsmLayer, ShapeStyle>> {
 
 const DETAIL_STYLES = basemapStyles();
 
-function rgba(hex: string, alpha: number): string {
-  const value = hex.replace('#', '');
-  const full =
-    value.length === 3
-      ? value
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : value;
-  const channel = (offset: number) => Number.parseInt(full.slice(offset, offset + 2), 16);
-  return `rgba(${channel(0)}, ${channel(2)}, ${channel(4)}, ${alpha})`;
-}
-
-function featherEdge(f: Frame, rect: [number, number, number, number], edge: number): void {
-  const [x, y, width, height] = rect;
-  const colour = f.theme.background;
-  const clear = rgba(colour, 0);
-  const { ctx } = f;
-  const strips: [number, number, number, number, [number, number, number, number]][] = [
-    [x, y, width, edge, [x, y, x, y + edge]],
-    [x, y + height - edge, width, edge, [x, y + height, x, y + height - edge]],
-    [x, y, edge, height, [x, y, x + edge, y]],
-    [x + width - edge, y, edge, height, [x + width, y, x + width - edge, y]],
-  ];
-  if (typeof ctx.createLinearGradient !== 'function') {
-    return;
-  }
-  for (const [sx, sy, sw, sh, [x0, y0, x1, y1]] of strips) {
-    const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-    if (!gradient || typeof gradient.addColorStop !== 'function') {
-      return;
-    }
-    gradient.addColorStop(0, colour);
-    gradient.addColorStop(1, clear);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(sx, sy, sw, sh);
-  }
-}
-
-function featherBasemap(f: Frame, bbox: [number, number, number, number]): void {
-  const [west, south, east, north] = bbox;
-  const [ax, ay] = f.toScreen(lonLatToWorld([west, north]));
-  const [bx, by] = f.toScreen(lonLatToWorld([east, south]));
-  const x = Math.min(ax, bx);
-  const y = Math.min(ay, by);
-  const width = Math.abs(bx - ax);
-  const height = Math.abs(by - ay);
-  if (!(width > 0) || !(height > 0)) {
-    return;
-  }
-  const edge = Math.min(140, width * 0.22, height * 0.22);
-  featherEdge(f, [x, y, width, height], edge);
-}
-
 function drawCityBasemaps(f: Frame): void {
   const alpha = detailAlpha(f);
   if (alpha <= 0) {
     return;
   }
   const pastDaejeon = progressAt(f.time) > ktxStops.daejeon.fraction;
-  const bbox = pastDaejeon ? BUSAN_BBOX : SEOUL_BBOX;
   const basemap = pastDaejeon ? busanBasemap : seoulBasemap;
   f.withAlpha(alpha, () => {
-    f.rect([0, 0, f.size.width, f.size.height], f.theme.background);
     f.osm(basemap, { variant: 'light', styles: DETAIL_STYLES });
-    featherBasemap(f, bbox);
   });
 }
 
@@ -215,13 +158,6 @@ function drawMidStation(f: Frame, stop: KtxStop, offset: Vec2): void {
     pulse: arrived ? f.pulse(1.8) : undefined,
   });
   f.placeLabel(anchor, { primary: stop.korean, secondary: stop.latin }, { offset, alpha });
-}
-
-function drawRouteChip(f: Frame): void {
-  f.chip('KTX 경부선 · 서울 → 부산', {
-    color: walkAmber,
-    alpha: f.fade(cues.departSeoul + 0.6, cues.arriveBusan - 0.6, 0.4),
-  });
 }
 
 function drawJourney(f: Frame): void {
@@ -250,7 +186,6 @@ function drawJourney(f: Frame): void {
   );
   drawMidStation(f, ktxStops.daejeon, STOP_LABEL_OFFSET);
   drawMidStation(f, ktxStops.dongdaegu, STOP_LABEL_OFFSET);
-  drawRouteChip(f);
 }
 
 export default video({

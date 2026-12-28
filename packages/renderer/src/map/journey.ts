@@ -469,21 +469,15 @@ function drawTravellerTrain(
   });
 }
 
-interface PinLanding {
-  screenOffset?: Vec2;
-}
-
 function drawTravellerPin(
   draw: JourneyDraw,
   config: MarkerConfig,
   location: LonLat,
-  landing: PinLanding,
 ): Vec2 | undefined {
   return drawPin(draw.frame, {
     ...config.pin,
     location,
     camera: draw.camera,
-    screenOffset: landing.screenOffset,
     alpha: (config.pin?.alpha ?? 1) * draw.alpha,
   });
 }
@@ -515,38 +509,6 @@ function stopRadius(stop: JourneyStop, symbol: JourneyStopSymbol): number {
     none: 0,
   };
   return radii[symbol];
-}
-
-function nearestAnchor(
-  at: Vec2 | undefined,
-  anchors: readonly StopAnchor[],
-): StopAnchor | undefined {
-  if (!at) {
-    return undefined;
-  }
-  let best: StopAnchor | undefined;
-  let bestDistance = Infinity;
-  for (const anchor of anchors) {
-    const distance = Math.hypot(anchor.at[0] - at[0], anchor.at[1] - at[1]);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = anchor;
-    }
-  }
-  return bestDistance <= 30 ? best : undefined;
-}
-
-function pinLanding(
-  frame: Frame,
-  camera: Camera,
-  location: LonLat,
-  anchors: readonly StopAnchor[],
-): PinLanding {
-  const anchor = nearestAnchor(frame.toScreen(lonLatToWorld(location), camera), anchors);
-  if (!anchor || anchor.symbol === 'none') {
-    return {};
-  }
-  return { screenOffset: [0, -(anchor.radius + 8)] };
 }
 
 interface BackOff {
@@ -623,8 +585,7 @@ function drawTraveller(
   if (config.kind !== 'pin') {
     return undefined;
   }
-  const landing = pinLanding(draw.frame, draw.camera, state.location, anchors);
-  return drawTravellerPin(draw, config, state.location, landing);
+  return drawTravellerPin(draw, config, state.location);
 }
 
 interface StopDraw {
@@ -846,12 +807,12 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   const draws = collectStopDraws(draw, spec, state);
   const symbols = draws.map((entry) => stopSymbol(entry.stop, entry.mode));
   const anchors = draws.map((entry) => stopAnchor(entry));
-  const landing: StopAnchor[] = draws.map((entry, index) => ({
+  const stopsMeta: StopAnchor[] = draws.map((entry, index) => ({
     at: anchors[index]!,
     symbol: symbols[index]!,
     radius: stopRadius(entry.stop, symbols[index]!),
   }));
-  const at = drawTraveller(draw, state, landing);
+  const at = drawTraveller(draw, state, stopsMeta);
   const stops = draws.map((entry, index) => {
     const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
     drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);

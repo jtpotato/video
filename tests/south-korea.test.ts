@@ -179,13 +179,11 @@ describe('south-korea walk pin', () => {
     const start = pinTip(renderWalk(0));
     const station = screenAt(byeollaeByeolgaram, 0);
     expect(start[0]).toBeCloseTo(station[0], 3);
-    expect(station[1] - start[1]).toBeGreaterThan(10);
-    expect(station[1] - start[1]).toBeLessThan(30);
+    expect(start[1]).toBeCloseTo(station[1], 3);
     const end = pinTip(renderWalk(walkArrives));
     const peak = screenAt(aegibongPeak, walkArrives);
     expect(end[0]).toBeCloseTo(peak[0], 3);
-    expect(peak[1] - end[1]).toBeGreaterThan(10);
-    expect(peak[1] - end[1]).toBeLessThan(30);
+    expect(end[1]).toBeCloseTo(peak[1], 3);
   });
 
   test('stays on the projected route mid-walk', () => {
@@ -326,7 +324,7 @@ describe('south-korea flights labels', () => {
       .join('');
   }
 
-  test('labels each city while it is on screen and shows one leg chip at a time', () => {
+  test('labels each city while it is on screen', () => {
     expect(flightsTexts(0.2)).toContain('Melbourne');
     expect(flightsTexts(0.2)).not.toContain('Taipei');
     expect(flightsTexts(flightsVideo.markers!.arriveTpe!)).toContain('Taipei');
@@ -339,11 +337,11 @@ describe('south-korea flights labels', () => {
     }
   });
 
-  test('shows the current leg as a HUD chip', () => {
+  test('draws no HUD route chip', () => {
     const leg1 = flightsVideo.markers!.departMel! + 2;
     const leg2 = flightsVideo.markers!.departTpe! + 2;
-    expect(flightsTexts(leg1)).toContain('CI58');
-    expect(flightsTexts(leg2)).toContain('CI160');
+    expect(flightsTexts(leg1)).not.toContain('CI58');
+    expect(flightsTexts(leg2)).not.toContain('CI160');
   });
 });
 
