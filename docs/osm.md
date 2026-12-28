@@ -25,9 +25,12 @@ bun packages/renderer/src/host/cli.ts osm \
 - `--endpoint <url>` — use another Overpass interpreter (default
   `https://overpass-api.de/api/interpreter`).
 - `--route <relationId>` — fetch a transit route instead of a basemap (see below).
+- `--retries <n>` — retry transient Overpass failures (HTTP 429/502/503/504 and network
+  errors) with exponential backoff (default 2 retries, 1s initial delay).
 
-Overpass rate limits (HTTP 429), timeouts (HTTP 502/503/504), and query errors are
-reported with clear messages; wait and retry or pass `--endpoint`.
+Overpass rate limits (HTTP 429) and timeouts (HTTP 502/503/504) are retried automatically;
+when retries are exhausted, or for query errors, the command reports a clear message.
+Pass `--endpoint <url>` to use another Overpass server.
 
 ### Layers
 
@@ -106,32 +109,41 @@ bun packages/renderer/src/host/cli.ts osm \
   --out videos/<name>/src/data/line4.json
 ```
 
-The route JSON has the shape:
+Route relations have a direction: 2718884 runs Buramsan → Oido, while 4744311 runs Oido →
+Buramsan. The route JSON has the shape:
 
 ```ts
 interface OsmRoute {
   name: string;
   ref: string;
-  colour?: string; // real-world line colour, e.g. "#009BCE"
+  colour?: string; // OSM colour tag, e.g. "#009BCE" (may differ from official branding)
   path: [lon: number, lat: number][]; // ordered along the relation's ways
   stations: { name: string; location: [lon, lat]; code?: string }[];
 }
 ```
 
-Use it directly with the transit helpers:
+OSM's `colour` tag is community-maintained and may differ from official branding (Line 4:
+OSM `#009BCE` vs official `#00A4E3`), so treat it as a starting point and verify hero lines
+against official sources.
+
+Use `routeSegment` to animate only part of a line, then draw it with the transit helpers:
 
 ```ts
+import { routeSegment } from '@video/renderer/osm';
+
 import line4 from './data/line4.json';
 
-f.arrival(line4.path, {
+const segment = routeSegment(line4, '409', '408');
+
+f.arrival(segment.path, {
   start: 'trainApproach',
   duration: 6,
-  label: line4.stations[line4.stations.length - 1]!.name,
+  label: segment.stations[segment.stations.length - 1]!.name,
   track: { width: 14, color: line4.colour },
 });
 f.points(
-  line4.stations.map((station) => station.location),
-  { radius: 5, labels: line4.stations.map((station) => station.name) },
+  segment.stations.map((station) => station.location),
+  { radius: 5, labels: segment.stations.map((station) => station.name) },
 );
 ```
 
@@ -139,8 +151,11 @@ f.points(
 
 Import host helpers from `@video/renderer/osm`:
 
-- `fetchOsm(bbox, { endpoint?, layers?, timeoutMs? })` → `FeatureCollection`
-- `fetchOsmRoute(relationId, { endpoint?, timeoutMs? })` → `OsmRoute`
+- `fetchOsm(bbox, { endpoint?, layers?, timeoutMs?, retries?, retryDelayMs? })` →
+  `FeatureCollection`
+- `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
+- `routeSegment(route, from, to)` → `{ path, stations }` sliced between two stations (codes
+  or names), inclusive, always running from `from` to `to`
 - `overpassToGeoJSON(response, { layers? })`, `parseOsmRoute(response, relationId?)`,
   `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
   `parseBbox(value)` — pure functions used by the CLI and unit tests (no network).

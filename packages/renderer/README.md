@@ -73,14 +73,16 @@ your own code.
 
 ## Entrypoints
 
-| Import                    | Contents                                                                                                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `@video/renderer`         | Browser-safe core: `VideoSpec`, `Frame`, animation, scenes, camera, shapes, text, themes, map projection and overlays |
-| `@video/renderer/preview` | `mountPreview` — interactive browser scrubber, frame stepping, marker buttons, audio sync                             |
-| `@video/renderer/render`  | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                     |
-| `@video/renderer/verify`  | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism and blank-frame checks                                     |
-| `@video/renderer/cli`     | CLI entrypoint (also available as the `video-renderer` binary)                                                        |
-| `@video/renderer/dev`     | `Bun.serve` live preview server (Bun-only)                                                                            |
+| Import                      | Contents                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `@video/renderer`           | Browser-safe core: `VideoSpec`, `Frame`, animation, scenes, camera, shapes, text, themes, map projection and overlays |
+| `@video/renderer/preview`   | `mountPreview` — interactive browser scrubber, frame stepping, marker buttons, audio sync                             |
+| `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                     |
+| `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism and blank-frame checks                                     |
+| `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                        |
+| `@video/renderer/dev`       | `Bun.serve` live preview server (Bun-only)                                                                            |
+| `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks            |
+| `@video/renderer/osm`       | Host-side Overpass fetchers (`fetchOsm`, `fetchOsmRoute`), `routeSegment`, and pure OSM/GeoJSON parsing helpers       |
 
 ## Documentation
 
@@ -88,7 +90,7 @@ your own code.
   — prerequisites, cloning the monorepo, and installing `@video/renderer`
 - [Repository README](https://github.com/jtpotato/video#readme) — commands,
   quick start, and modding guide
-- [Agents Guide / full API](https://github.com/jtpotato/video/blob/main/agents.md)
+- [Agents Guide / full API](https://github.com/jtpotato/video/blob/main/AGENTS.md)
 
 ## License
 
