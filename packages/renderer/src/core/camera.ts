@@ -3,21 +3,32 @@
 import { type LonLatBounds, lonLatToBounds } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
 
+/** A 2D point or vector `[x, y]` in world or screen pixels. */
 export type Vec2 = [number, number];
+/** Viewport or canvas size in pixels. */
 export interface Size {
+  /** Width in pixels. */
   width: number;
+  /** Height in pixels. */
   height: number;
 }
+/** Axis-aligned world-space bounding box. */
 export interface Bounds {
+  /** Minimum world x. */
   minX: number;
+  /** Minimum world y. */
   minY: number;
+  /** Maximum world x. */
   maxX: number;
+  /** Maximum world y. */
   maxY: number;
 }
 
 /** World-space camera: `(x, y)` is the world point at the center of the screen. */
 export interface Camera {
+  /** World x coordinate at the center of the screen. */
   x: number;
+  /** World y coordinate at the center of the screen. */
   y: number;
   /** Screen pixels per world unit. */
   zoom: number;
@@ -25,8 +36,10 @@ export interface Camera {
   rotation: number;
 }
 
+/** Identity camera centered at the world origin with zoom 1 and no rotation. */
 export const identityCamera: Camera = { x: 0, y: 0, zoom: 1, rotation: 0 };
 
+/** Project a world-space point to screen pixels under `camera` and `viewport`. */
 export function worldToScreen(point: Vec2, camera: Camera, viewport: Size): Vec2 {
   const dx = point[0] - camera.x;
   const dy = point[1] - camera.y;
@@ -38,6 +51,7 @@ export function worldToScreen(point: Vec2, camera: Camera, viewport: Size): Vec2
   ];
 }
 
+/** Unproject a screen-pixel point to world coordinates under `camera` and `viewport`. */
 export function screenToWorld(point: Vec2, camera: Camera, viewport: Size): Vec2 {
   const px = (point[0] - viewport.width / 2) / camera.zoom;
   const py = (point[1] - viewport.height / 2) / camera.zoom;
@@ -56,6 +70,7 @@ export function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewp
   ctx.translate(-camera.x, -camera.y);
 }
 
+/** Interpolate between two cameras; zoom interpolates geometrically. */
 export function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   // Interpolating zoom geometrically avoids jarring speed changes on map zooms.
   const zoom = Math.exp(
@@ -75,6 +90,7 @@ export type BBox = [west: number, south: number, east: number, north: number, pa
 /** A partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
 export type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox;
 
+/** A full camera keyframe `{ at, value, ease? }`. */
 export type CameraKeyframe = Keyframe<Partial<Camera>>;
 
 /** Compact `[at, value, ease?]` camera keyframe, or the `{ at, value, ease? }` form. */
@@ -109,7 +125,18 @@ function resolveKeys(frames: CameraKey[], viewport: Size, defaultEase: Easing): 
   return full.sort((a, b) => a.at - b.at);
 }
 
-/** Smoothly move a camera through a list of keyframes as a pure function of time. */
+/**
+ * Smoothly move a camera through a list of keyframes as a pure function of time.
+ *
+ * Each key's value can be a partial `Camera`, a `{ west, south, east, north, padding? }`
+ * geographic bounds object, or a `[west, south, east, north, padding?]` bbox. Partial
+ * cameras inherit unspecified fields from the previous key.
+ *
+ * @param time Current time in seconds.
+ * @param frames Camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form.
+ * @param defaultEase Easing used when a key omits `ease` (default `easeInOutCubic`).
+ * @param viewport Viewport used to fit geographic bounds (default 1920×1080).
+ */
 export function cameraKeyframes(
   time: number,
   frames: CameraKey[],
@@ -134,7 +161,13 @@ export function cameraKeyframes(
   return { ...full[full.length - 1]!.value };
 }
 
-/** Camera that centers and fits a world-space bounding box inside the viewport. */
+/**
+ * Camera that centers and fits a world-space bounding box inside the viewport.
+ *
+ * @param bounds World-space bounds to fit.
+ * @param viewport Viewport size in pixels.
+ * @param padding Fraction of the viewport kept as margin on each side (default 0.1).
+ */
 export function fitBounds(bounds: Bounds, viewport: Size, padding = 0.1): Camera {
   const width = Math.max(1e-6, bounds.maxX - bounds.minX);
   const height = Math.max(1e-6, bounds.maxY - bounds.minY);

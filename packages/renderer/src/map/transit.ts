@@ -64,6 +64,7 @@ function drawTies(frame: Frame, world: Vec2[], style: TieStyle): void {
   }
 }
 
+/** Options for the casing stroke under a rail track. */
 export interface TrackCasing {
   /** Casing stroke color (default `theme.background`). */
   color?: string;
@@ -71,10 +72,13 @@ export interface TrackCasing {
   width?: number;
 }
 
+/** Options for `drawTrack()` / `f.track()`. */
 export interface TrackOptions {
   /** Ordered lon/lat waypoints along the rail line. */
   points: LonLat[];
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
+  /** Rail line color (default `theme.border`). */
   color?: string;
   /** Rail line width in screen pixels (default 12). */
   width?: number;
@@ -86,6 +90,7 @@ export interface TrackOptions {
   tieSpacing?: number;
   /** Fraction of the track to reveal, 0..1 (default 1). */
   progress?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** Soft glow behind the rail line (default false). */
   glow?: boolean;
@@ -119,7 +124,12 @@ function drawTrackCasing(
   });
 }
 
-/** Draw a screen-space-width rail line along a lon/lat path; returns visible screen points. */
+/**
+ * Draw a screen-space-width rail line along a lon/lat path; returns visible screen points.
+ *
+ * @param frame Current frame.
+ * @param options Track waypoints, width, casing, ties, progress, and glow options.
+ */
 export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   const camera = options.camera ?? frame.camera;
   const world = trimPolyline(worldPath(options.points), options.progress ?? 1);
@@ -156,6 +166,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   return visible;
 }
 
+/** Style overrides for the station code pill. */
 export interface StationCodeStyle {
   /** Pill fill (default station color). */
   fill?: string;
@@ -165,7 +176,9 @@ export interface StationCodeStyle {
   lineWidth?: number;
   /** Text color (default `theme.background`). */
   color?: string;
+  /** Code text size in pixels (default 15). */
   fontSize?: number;
+  /** Code text weight (default 700). */
   fontWeight?: number | string;
   /** Code text font family (default `theme.fontMono`). */
   fontFamily?: string;
@@ -232,9 +245,13 @@ function drawStationLabel(frame: Frame, [x, y]: Vec2, options: StationOptions): 
   });
 }
 
+/** Options for `drawStation()` / `f.station()`. */
 export interface StationOptions {
+  /** Station location in lon/lat degrees. */
   location: LonLat;
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
+  /** Optional station label. */
   label?: string;
   /** Small line/station code badge, e.g. "408". */
   code?: string;
@@ -250,6 +267,7 @@ export interface StationOptions {
   radius?: number;
   /** Shorter alias for `radius`. */
   size?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** 0..1 expanding ring progress, e.g. `f.pulse(1.8)`. */
   pulse?: number;
@@ -259,7 +277,9 @@ export interface StationOptions {
   halo?: boolean;
   /** Code pill styling overrides. */
   codeStyle?: StationCodeStyle;
+  /** Screen-pixel offset for the label (default `[0, -46]`). */
   labelOffset?: Vec2;
+  /** Text style overrides for the label. */
   labelStyle?: TextStyle;
 }
 
@@ -294,7 +314,12 @@ function drawStationCore(frame: Frame, draw: StationDraw): void {
   frame.circle(at, radius * 0.34, { fill: options.dotColor ?? frame.theme.foreground });
 }
 
-/** Draw a transit station badge with optional pulse ring, code badge, and label. */
+/**
+ * Draw a transit station badge with optional pulse ring, code badge, and label.
+ *
+ * @param frame Current frame.
+ * @param options Station location, badge, pulse, code, and label options.
+ */
 export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
@@ -354,12 +379,15 @@ function drawTrainBody(frame: Frame, body: TrainBody): void {
   frame.circle([halfL - 4, halfW - 7], 3, { fill: '#fff6c8' });
 }
 
+/** Options for `drawTrain()` / `f.train()`. */
 export interface TrainOptions {
   /** Ordered lon/lat waypoints the train travels along. */
   points: LonLat[];
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
   /** Distance fraction along the path, 0..1. */
   progress: number;
+  /** Train body color (default `theme.accent`). */
   color?: string;
   /** Train length in screen pixels (default 96). */
   length?: number;
@@ -367,6 +395,7 @@ export interface TrainOptions {
   width?: number;
   /** Number of cars (default 2). */
   cars?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** Body glow radius in screen pixels (default 0, no glow). */
   glow?: number;
@@ -400,7 +429,12 @@ function sampleScreenPath(
   return { at, angle: Math.atan2(ahead[1] - at[1], ahead[0] - at[0]) };
 }
 
-/** Draw a top-down train oriented along a lon/lat path; returns its screen position. */
+/**
+ * Draw a top-down train oriented along a lon/lat path; returns its screen position.
+ *
+ * @param frame Current frame.
+ * @param options Train path, progress, size, car count, color, and glow options.
+ */
 export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined {
   const camera = options.camera ?? frame.camera;
   const sample = sampleScreenPath(options.points, options.progress, frame, camera);
@@ -419,6 +453,7 @@ export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined
   return sample.at;
 }
 
+/** Options for `drawArrival()` / `f.arrival()`. */
 export interface ArrivalOptions {
   /** Ordered lon/lat waypoints from the approach to the station (last point). */
   points: LonLat[];
@@ -426,9 +461,13 @@ export interface ArrivalOptions {
   start: TimeRef;
   /** Travel duration in seconds. */
   duration: number;
+  /** Easing function for travel (default `easeInOutCubic`). */
   ease?: Easing;
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
+  /** Station label. */
   label?: string;
+  /** Station code badge text. */
   code?: string;
   /** Pulse period in seconds after arrival; 0 disables (default 1.8). */
   arrivalPulse?: number;
@@ -436,12 +475,15 @@ export interface ArrivalOptions {
   stopBefore?: number;
   /** Fraction of the path (0..1) where the train begins (default 0). */
   from?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** Track style, or `false` to skip drawing the track (e.g. when the full line is drawn separately). */
   track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'> | false;
   /** Draw a moving location pin instead of a train; drawn beneath the station badge with its tip landing on the station. */
   pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse'>;
+  /** Train style overrides. */
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
+  /** Station style overrides. */
   station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
 }
 
@@ -517,6 +559,20 @@ function drawArrivalTrain(
  * One-call transit arrival: track + station + train (or pin) pulling in from `from` along the path.
  * Pass `track: false` to draw only the station and marker. Pins are drawn beneath the station
  * badge and ignore `stopBefore`, so the pin tip lands on the station center.
+ *
+ * @param frame Current frame.
+ * @param options Arrival path, timing, track, station, train, and pin options.
+ *
+ * @example
+ * ```ts
+ * f.arrival(line, {
+ *   start: 'arrive',
+ *   duration: 2.4,
+ *   label: 'ByeollaeByeolgaram',
+ *   code: '408',
+ *   track: { color: '#2f6fb0', width: 12, casing: true },
+ * });
+ * ```
  */
 export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const station = options.points[options.points.length - 1];

@@ -1,5 +1,17 @@
 #!/usr/bin/env node
-/** @layout CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch */
+/**
+ * @layout CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
+ *
+ * Render a video project from the command line: still PNGs, frame verification,
+ * contact sheets, full MP4 export, and OSM basemap/route fetching.
+ *
+ * ```bash
+ * bun packages/renderer/src/host/cli.ts src/video.ts --still 8
+ * bun packages/renderer/src/host/cli.ts src/video.ts --check --sheet
+ * bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
+ * bun packages/renderer/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
+ * ```
+ */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

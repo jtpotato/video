@@ -8,6 +8,7 @@ import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 
+/** Options for choosing sample times. */
 export interface SampleOptions {
   /** Explicit times in seconds; overrides automatic sampling. */
   times?: number[];
@@ -17,34 +18,52 @@ export interface SampleOptions {
   includeMarkers?: boolean;
 }
 
+/** One problem found while verifying a frame. */
 export interface VerifyIssue {
+  /** `'error'` fails verification; `'warning'` is informational. */
   severity: 'error' | 'warning';
+  /** Frame time in seconds. */
   time: number;
+  /** Issue category. */
   kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank';
+  /** Human-readable description. */
   message: string;
 }
 
+/** Result of `verifyVideo()`. */
 export interface VerifyReport {
   /** True when no errors were found (warnings do not fail verification). */
   ok: boolean;
+  /** Number of frames checked. */
   frames: number;
+  /** Sample times checked in seconds. */
   times: number[];
+  /** Issues found across all sampled frames. */
   issues: VerifyIssue[];
 }
 
+/** Options for `verifyVideo()`. */
 export interface VerifyOptions extends SampleOptions {
   /** Resolution multiplier for verification renders (default 1). */
   scale?: number;
 }
 
+/** Options for `contactSheet()`. */
 export interface ContactSheetOptions extends SampleOptions {
   /** Output PNG path relative to `projectDir` (default `output/contact-sheet.png`). */
   out?: string;
+  /** Number of columns in the grid (default 3). */
   columns?: number;
+  /** Tile width in pixels (default 480). */
   tileWidth?: number;
 }
 
-/** Evenly spaced samples plus timeline markers, deduplicated and in ascending order. */
+/**
+ * Evenly spaced samples plus timeline markers, deduplicated and in ascending order.
+ *
+ * @param video Video whose duration, fps, and markers are sampled.
+ * @param options Explicit times, sample count, and marker inclusion.
+ */
 export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[] {
   const last = Math.max(0, video.duration - 1 / video.fps);
   const raw: number[] = [];
@@ -170,6 +189,9 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
 /**
  * Verify sampled frames: render errors, non-finite coordinates/styles,
  * non-determinism, and uniform (accidentally blank) frames.
+ *
+ * @param video Video to verify.
+ * @param options Sample times and render scale.
  */
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
   registerBundledFonts();
@@ -263,6 +285,10 @@ function createSheetLayout(video: VideoSpec, options: ContactSheetOptions): Shee
 /**
  * Render sampled frames into a labeled PNG grid for fast visual inspection.
  * Intended as the primary way to check a whole timeline in one image.
+ *
+ * @param video Video to sample.
+ * @param projectDir Video project directory used to resolve `options.out`.
+ * @param options Sample times, output path, columns, and tile width.
  */
 export function contactSheet(
   video: VideoSpec,

@@ -57,12 +57,19 @@ import {
 } from './camera.ts';
 import type { TimeRef } from './scene.ts';
 
+/** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
 export interface FrameOptions {
+  /** Canvas width in pixels. */
   width: number;
+  /** Canvas height in pixels. */
   height: number;
+  /** Current time in seconds. */
   time: number;
+  /** Partial theme overrides (default `defaultTheme`). */
   theme?: ThemeOverrides;
+  /** Initial camera (default `identityCamera`). */
   camera?: Camera;
+  /** Named timeline markers in seconds. */
   markers?: Record<string, number>;
 }
 
@@ -72,14 +79,32 @@ export interface FrameOptions {
  * All methods delegate to Canvas2D, so the same video code runs in the browser
  * preview and in headless Skia rendering. Nothing in `Frame` stores animation
  * state: every frame is a pure function of `frame.time`.
+ *
+ * @example
+ * ```ts
+ * export default video({
+ *   duration: 6,
+ *   render: (f) => {
+ *     f.clear();
+ *     f.circle([f.width / 2, f.height / 2], 80, f.theme.accent);
+ *   },
+ * });
+ * ```
  */
 export class Frame {
+  /** Underlying Canvas2D context (browser or Skia). */
   readonly ctx: CanvasRenderingContext2D;
+  /** Canvas width in pixels. */
   readonly width: number;
+  /** Canvas height in pixels. */
   readonly height: number;
+  /** Current time in seconds. */
   readonly time: number;
+  /** Resolved theme for this frame. */
   readonly theme: Theme;
+  /** Named timeline markers in seconds. */
   readonly markers: Record<string, number>;
+  /** Current camera; updated inside `withCamera()`. */
   camera: Camera;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
@@ -92,6 +117,7 @@ export class Frame {
     this.camera = options.camera ?? { ...identityCamera };
   }
 
+  /** Current viewport size `{ width, height }`. */
   get size(): Size {
     return { width: this.width, height: this.height };
   }
@@ -105,7 +131,11 @@ export class Frame {
     return value;
   }
 
-  /** Reset the transform and paint the full canvas. */
+  /**
+   * Reset the transform and paint the full canvas.
+   *
+   * @param color Fill color (default `theme.background`).
+   */
   clear(color?: string): void {
     const { ctx } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -117,7 +147,12 @@ export class Frame {
     ctx.fillRect(0, 0, this.width, this.height);
   }
 
-  /** Draw inside a temporary alpha multiplier (composes with existing alpha). */
+  /**
+   * Draw inside a temporary alpha multiplier (composes with existing alpha).
+   *
+   * @param alpha Multiplier in 0..1.
+   * @param draw Callback that draws with the temporary alpha applied.
+   */
   withAlpha(alpha: number, draw: () => void): void {
     this.ctx.save();
     this.ctx.globalAlpha *= Math.max(0, Math.min(1, alpha));
@@ -128,7 +163,12 @@ export class Frame {
     }
   }
 
-  /** Draw in world coordinates using a camera transform. */
+  /**
+   * Draw in world coordinates using a camera transform.
+   *
+   * @param camera Camera to apply for the duration of `draw`.
+   * @param draw Callback that draws in world coordinates.
+   */
   withCamera(camera: Camera, draw: () => void): void {
     const previous = this.camera;
     this.ctx.save();
@@ -142,11 +182,22 @@ export class Frame {
     }
   }
 
-  /** Project a world-space point to screen pixels using `camera` (default current). */
+  /**
+   * Project a world-space point to screen pixels using `camera` (default current).
+   *
+   * @param point World-space point.
+   * @param camera Camera to project with (default `frame.camera`).
+   */
   toScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
     return worldToScreen(point, camera, this.size);
   }
 
+  /**
+   * Draw a rectangle (filled and/or stroked).
+   *
+   * @param rect Rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
+   * @param style Shape style or bare color string.
+   */
   rect(rect: RectLike, style: Shape = {}): void {
     const { x, y, width, height } = toRect(rect);
     const s = toShapeStyle(style);
@@ -162,6 +213,13 @@ export class Frame {
     ctx.restore();
   }
 
+  /**
+   * Draw a rounded rectangle with corner radius in pixels.
+   *
+   * @param rect Rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
+   * @param radius Corner radius in pixels.
+   * @param style Shape style or bare color string.
+   */
   roundedRect(rect: RectLike, radius: number, style: Shape = {}): void {
     const s = toShapeStyle(style);
     const { ctx } = this;
@@ -172,6 +230,13 @@ export class Frame {
     ctx.restore();
   }
 
+  /**
+   * Draw a circle centered at `[x, y]`.
+   *
+   * @param center Center point `[x, y]` in pixels.
+   * @param radius Radius in pixels.
+   * @param style Shape style or bare color string.
+   */
   circle([x, y]: Vec2, radius: number, style: Shape = {}): void {
     const s = toShapeStyle(style);
     const { ctx } = this;
@@ -183,6 +248,13 @@ export class Frame {
     ctx.restore();
   }
 
+  /**
+   * Draw an ellipse centered at `[x, y]` with radii `[radiusX, radiusY]`.
+   *
+   * @param center Center point `[x, y]` in pixels.
+   * @param radii Horizontal and vertical radii in pixels.
+   * @param style Shape style or bare color string.
+   */
   ellipse([x, y]: Vec2, [radiusX, radiusY]: Vec2, style: Shape = {}): void {
     const s = toShapeStyle(style);
     const { ctx } = this;
@@ -203,6 +275,13 @@ export class Frame {
     }
   }
 
+  /**
+   * Draw a straight line between two points.
+   *
+   * @param from Start point `[x, y]` in pixels.
+   * @param to End point `[x, y]` in pixels.
+   * @param style Shape style or bare color string (stroke).
+   */
   line(from: Vec2, to: Vec2, style: Shape = {}): void {
     const s = toShapeStyle(style, 'stroke');
     const { ctx } = this;
@@ -215,6 +294,12 @@ export class Frame {
     ctx.restore();
   }
 
+  /**
+   * Draw an open polyline through points.
+   *
+   * @param points Ordered points in pixels.
+   * @param style Shape style or bare color string (stroke).
+   */
   polyline(points: Vec2[], style: Shape = {}): void {
     const s = toShapeStyle(style, 'stroke');
     const { ctx } = this;
@@ -227,7 +312,12 @@ export class Frame {
     ctx.restore();
   }
 
-  /** Draw one or more polygon rings (first = outer, rest = holes). */
+  /**
+   * Draw one or more polygon rings (first = outer, rest = holes).
+   *
+   * @param rings Polygon rings in pixels; the first is the outer ring and the rest are holes.
+   * @param style Shape style or bare color string.
+   */
   polygon(rings: Vec2[][], style: Shape = {}): void {
     const s = toShapeStyle(style);
     const { ctx } = this;
@@ -243,6 +333,14 @@ export class Frame {
     ctx.restore();
   }
 
+  /**
+   * Draw an arrow from `from` to `to` with a triangular head.
+   *
+   * @param from Tail point `[x, y]` in pixels.
+   * @param to Tip point `[x, y]` in pixels.
+   * @param style Shape style or bare color string (stroke).
+   * @param headSize Arrowhead length in pixels (default 16).
+   */
   arrow(from: Vec2, to: Vec2, style: Shape = {}, headSize = 16): void {
     const s = toShapeStyle(style, 'stroke');
     this.ctx.save();
@@ -251,6 +349,14 @@ export class Frame {
     this.ctx.restore();
   }
 
+  /**
+   * Draw text at `(x, y)` using the theme font and optional wrapping/outline.
+   *
+   * @param text Text to draw; `\n` creates explicit line breaks.
+   * @param x Horizontal anchor in pixels.
+   * @param y Vertical anchor in pixels.
+   * @param style Text style, bare font size in pixels, or color string.
+   */
   text(text: string, x: number, y: number, style: Text = {}): void {
     drawText(this.ctx, text, [x, y], {
       fontFamily: this.theme.fontSans,
@@ -259,6 +365,12 @@ export class Frame {
     });
   }
 
+  /**
+   * Measure single-line text width in pixels using the same style resolution as `text()`.
+   *
+   * @param text Text to measure.
+   * @param style Text style, bare font size in pixels, or color string.
+   */
   measureText(text: string, style: Text = {}): number {
     return measureText(this.ctx, text, {
       fontFamily: this.theme.fontSans,
@@ -266,11 +378,24 @@ export class Frame {
     });
   }
 
-  /** Draw a frosted-glass plate over the canvas, then optional content on top. */
+  /**
+   * Draw a frosted-glass plate over the canvas, then optional content on top.
+   *
+   * @param rect Plate rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
+   * @param options Plate styling options.
+   * @param draw Optional callback that draws content on top of the plate.
+   */
   plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void {
     drawPlate(this, rect, options, draw);
   }
 
+  /**
+   * Draw a loaded image at `[x, y]`, optionally scaled to `size`.
+   *
+   * @param image Loaded image (see `loadImage()`).
+   * @param at Top-left position `[x, y]` in pixels.
+   * @param size Optional target size in pixels; omit to draw at natural size.
+   */
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void {
     if (size) {
       this.ctx.drawImage(image, x, y, size.width, size.height);
@@ -279,22 +404,46 @@ export class Frame {
     }
   }
 
-  /** Eased 0..1 progress starting at `start` (seconds or a marker name). */
+  /**
+   * Eased 0..1 progress starting at `start` (seconds or a marker name).
+   *
+   * @param start Start time in seconds or a timeline marker name.
+   * @param duration Duration in seconds.
+   * @param ease Easing function (default `easeInOutCubic`).
+   */
   tween(start: TimeRef, duration: number, ease?: Easing): number {
     return tween(this.time, this.timeOf(start), duration, ease);
   }
 
-  /** Eased 0..1 progress for the `index`-th item in a staggered list. */
+  /**
+   * Eased 0..1 progress for the `index`-th item in a staggered list.
+   *
+   * @param index Zero-based item index.
+   * @param start Start time of the first item in seconds or a timeline marker name.
+   * @param step Delay between consecutive items in seconds.
+   * @param duration Duration of each item's animation in seconds.
+   */
   stagger(index: number, start: TimeRef, step: number, duration: number): number {
     return stagger(this.time, { index, start: this.timeOf(start), step, duration });
   }
 
-  /** Repeating 0..1 pulse with an optional phase offset (seconds). */
+  /**
+   * Repeating 0..1 pulse with an optional phase offset (seconds).
+   *
+   * @param period Pulse period in seconds.
+   * @param offset Phase offset in seconds (default 0).
+   */
   pulse(period: number, offset = 0): number {
     return ((((this.time + offset) % period) + period) % period) / period;
   }
 
-  /** Fade opacity inside a window (seconds or marker names). */
+  /**
+   * Fade opacity inside a window (seconds or marker names).
+   *
+   * @param inAt Time when the fade-in starts (seconds or marker name).
+   * @param outAt Time when the fade-out starts; omit to stay visible to the end.
+   * @param duration Fade-in and fade-out duration in seconds (default 0.5).
+   */
   fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number {
     return fadeWindow(this.time, {
       inAt: this.timeOf(inAt),
@@ -308,37 +457,73 @@ export class Frame {
     return typeof ref === 'string' ? this.at(ref) : ref;
   }
 
-  /** Draw GeoJSON in world coordinates using the current camera. */
+  /**
+   * Draw GeoJSON in world coordinates using the current camera.
+   *
+   * @param data GeoJSON FeatureCollection, Feature, or geometry.
+   * @param style Style options; stroke widths are screen pixels.
+   */
   geo(data: GeoJSON, style: GeoJSONStyle = {}): void {
     drawGeoJSON(this, data, style);
   }
 
-  /** Draw a layer-tagged OSM basemap (FeatureCollection JSON) with built-in styles. */
+  /**
+   * Draw a layer-tagged OSM basemap (FeatureCollection JSON) with built-in styles.
+   *
+   * @param data OSM FeatureCollection JSON (e.g. from `fetchOsm()`).
+   * @param options Palette, layer filter, and per-layer style overrides.
+   */
   osm(data: unknown, options: OsmOptions = {}): void {
     drawOsm(this, data, options);
   }
 
-  /** Solve a walking route between two lon/lat points on GeoJSON line features. */
+  /**
+   * Solve a walking route between two lon/lat points on GeoJSON line features.
+   *
+   * @param data GeoJSON containing line features (e.g. an OSM basemap).
+   * @param from Start location `[lon, lat]` in degrees.
+   * @param to End location `[lon, lat]` in degrees.
+   * @param options Layer filter, merge tolerance, and snap distance.
+   */
   walkPath(data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}): PathResult {
     return walkPath(data, from, to, options);
   }
 
-  /** Draw lon/lat points as screen-constant circles with optional labels. */
+  /**
+   * Draw lon/lat points as screen-constant circles with optional labels.
+   *
+   * @param locations Locations `[lon, lat]` in degrees.
+   * @param options Circle, label, and camera options.
+   */
   points(locations: readonly LonLat[], options: PointsOptions = {}): Vec2[] {
     return drawPoints(this, locations, options);
   }
 
-  /** Draw a latitude/longitude graticule. */
+  /**
+   * Draw a latitude/longitude graticule.
+   *
+   * @param options Step, stroke, label, and camera options.
+   */
   grid(options: GraticuleOptions = {}): void {
     drawGraticule(this, options);
   }
 
-  /** Screen-space position of a `[lon, lat]` location. */
+  /**
+   * Screen-space position of a `[lon, lat]` location.
+   *
+   * @param location Location `[lon, lat]` in degrees.
+   */
   screen(location: LonLat): Vec2 {
     return locationToScreen(location, this);
   }
 
-  /** Draw a lon/lat route; the second argument can be a progress value or options. */
+  /**
+   * Draw a lon/lat route; the second argument can be a progress value or options.
+   *
+   * @param points Ordered lon/lat waypoints.
+   * @param progress Reveal fraction 0..1, or a full `RouteOptions` object.
+   * @param options Route options when `progress` is a number.
+   */
   route(
     points: LonLat[],
     progress: number | RouteOptions = 1,
@@ -348,7 +533,13 @@ export class Frame {
     drawRoute(this, { ...full, points });
   }
 
-  /** Draw a lon/lat marker; the second argument can be a label or options. */
+  /**
+   * Draw a lon/lat marker; the second argument can be a label or options.
+   *
+   * @param location Marker location `[lon, lat]` in degrees.
+   * @param label Label text, or a full `MarkerOptions` object.
+   * @param options Marker options when `label` is a string.
+   */
   marker(
     location: LonLat,
     label?: string | MarkerOptions,
@@ -358,12 +549,24 @@ export class Frame {
     return drawMarker(this, { ...full, location });
   }
 
-  /** Draw a screen-space callout anchored at `at`. */
+  /**
+   * Draw a screen-space callout anchored at `at`.
+   *
+   * @param at Anchor point `[x, y]` in screen pixels.
+   * @param text Callout text.
+   * @param options Offset, color, size, and opacity options.
+   */
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
     drawCallout(this, { ...options, at, text });
   }
 
-  /** Draw a location pin anchored at its tip; the second argument can be a label or options. */
+  /**
+   * Draw a location pin anchored at its tip; the second argument can be a label or options.
+   *
+   * @param location Pin tip location `[lon, lat]` in degrees.
+   * @param label Label text, or a full `PinOptions` object.
+   * @param options Pin options when `label` is a string.
+   */
   pin(
     location: LonLat,
     label?: string | PinOptions,
@@ -373,12 +576,23 @@ export class Frame {
     return drawPin(this, { ...full, location });
   }
 
-  /** Draw a rail track along lon/lat waypoints. */
+  /**
+   * Draw a rail track along lon/lat waypoints.
+   *
+   * @param points Ordered lon/lat waypoints along the rail line.
+   * @param options Width, casing, ties, progress, and glow options.
+   */
   track(points: LonLat[], options: Omit<TrackOptions, 'points'> = {}): Vec2[] {
     return drawTrack(this, { ...options, points });
   }
 
-  /** Draw a station badge at a lon/lat location. */
+  /**
+   * Draw a station badge at a lon/lat location.
+   *
+   * @param location Station location `[lon, lat]` in degrees.
+   * @param label Label text, or a full `StationOptions` object.
+   * @param options Station options when `label` is a string.
+   */
   station(
     location: LonLat,
     label?: string | StationOptions,
@@ -388,7 +602,13 @@ export class Frame {
     return drawStation(this, { ...full, location });
   }
 
-  /** Draw a top-down train at `progress` (0..1) along a lon/lat path. */
+  /**
+   * Draw a top-down train at `progress` (0..1) along a lon/lat path.
+   *
+   * @param points Ordered lon/lat waypoints the train travels along.
+   * @param progress Distance fraction along the path, 0..1.
+   * @param options Train size, car count, color, and glow options.
+   */
   train(
     points: LonLat[],
     progress: number,
@@ -397,7 +617,12 @@ export class Frame {
     return drawTrain(this, { ...options, points, progress });
   }
 
-  /** One-call arrival: rail track, station badge, and a train pulling in from `start`. */
+  /**
+   * One-call arrival: rail track, station badge, and a train pulling in from `start`.
+   *
+   * @param points Ordered lon/lat waypoints from the approach to the station (last point).
+   * @param options Timing, track, station, train, and pin options.
+   */
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2 {
     return drawArrival(this, { ...options, points });
   }

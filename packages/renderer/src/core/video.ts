@@ -6,12 +6,19 @@ import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
+/** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec {
+  /** Video name used for output filenames and error messages (default `'video'`). */
   name: string;
+  /** Canvas width in pixels (default 1920). */
   width: number;
+  /** Canvas height in pixels (default 1080). */
   height: number;
+  /** Frames per second (default 60). */
   fps: number;
+  /** Duration in seconds. */
   duration: number;
+  /** Partial theme overrides merged over `defaultTheme`. */
   theme?: ThemeOverrides;
   /** Audio file path relative to the video project directory (optional). */
   audio?: string;
@@ -31,11 +38,30 @@ export type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> 
   fps?: number;
 };
 
-/** Compact `VideoSpec` factory: 1920×1080 @ 60fps by default. */
+/**
+ * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
+ *
+ * @param options Video options; `name`, `width`, `height`, and `fps` are optional.
+ *
+ * @example
+ * ```ts
+ * import { video } from '@video/renderer';
+ *
+ * export default video({
+ *   duration: 12,
+ *   markers: { title: 0, highlight: 3.5 },
+ *   render: [
+ *     (f) => f.clear(),
+ *     ['title', (f) => f.text('Hello from video', 960, 540, 64)],
+ *   ],
+ * });
+ * ```
+ */
 export function video(options: VideoOptions): VideoSpec {
   return { name: 'video', width: 1920, height: 1080, fps: 60, ...options };
 }
 
+/** Render one frame of `video` at `time` into a Canvas2D context. */
 export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
   const frame = new Frame(ctx, {
     width: video.width,
@@ -59,19 +85,27 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
   }
 }
 
+/** Convert a frame index to seconds at `fps`. */
 export function frameToTime(frameIndex: number, fps: number): number {
   return frameIndex / fps;
 }
 
+/** Convert seconds to the nearest frame index at `fps`. */
 export function timeToFrame(time: number, fps: number): number {
   return Math.round(time * fps);
 }
 
+/** Total number of frames in `video` (`round(duration * fps)`). */
 export function totalFrames(video: VideoSpec): number {
   return Math.round(video.duration * video.fps);
 }
 
-/** Look up a named timeline marker (throws a clear error if missing). */
+/**
+ * Look up a named timeline marker (throws a clear error if missing).
+ *
+ * @param video Video whose `markers` are searched.
+ * @param name Marker name.
+ */
 export function at(video: VideoSpec, name: string): number {
   const value = video.markers?.[name];
   if (value === undefined) {

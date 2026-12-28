@@ -3,6 +3,7 @@
 import type { Frame } from '../core/frame.ts';
 import { type RectLike, roundedRectPath, toRect } from './shapes.ts';
 
+/** Options for `drawPlate()` / `frame.plate()`. */
 export interface PlateOptions {
   /** Corner radius in pixels (default 14). */
   radius?: number;
@@ -115,7 +116,14 @@ function drawPlateShadow(frame: Frame, geometry: PlateGeometry, options: PlateOp
   ctx.restore();
 }
 
-/** Draw a frosted-glass plate over the current canvas, then optional content on top. */
+/**
+ * Draw a frosted-glass plate over the current canvas, then optional content on top.
+ *
+ * @param frame Current frame.
+ * @param rect Plate rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
+ * @param options Plate styling options.
+ * @param draw Optional callback that draws content on top of the plate.
+ */
 export function drawPlate(
   frame: Frame,
   rect: RectLike,

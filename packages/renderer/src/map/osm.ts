@@ -19,7 +19,9 @@ export const OSM_LAYERS = [
   'rail',
 ] as const;
 
+/** One of the fixed OSM basemap layer names. */
 export type OsmLayer = (typeof OSM_LAYERS)[number];
+/** Built-in basemap palette variant: `'dark'` or `'light'`. */
 export type OsmVariant = 'dark' | 'light';
 
 /** Built-in basemap palettes: dark for night maps, light for a warm paper print look. */
@@ -79,7 +81,11 @@ function isFeatureArray(value: unknown): value is GeoJSONFeature[] {
   return Array.isArray(value) && value.every(isFeature);
 }
 
-/** Validate imported JSON as GeoJSON, throwing a clear error instead of casting. */
+/**
+ * Validate imported JSON as GeoJSON, throwing a clear error instead of casting.
+ *
+ * @param data Imported JSON value to validate.
+ */
 export function asGeoJSON(data: unknown): GeoJSON {
   if (!isRecord(data) || typeof data.type !== 'string') {
     throw new Error('Expected GeoJSON: an object with a "type" field');
@@ -102,6 +108,7 @@ export function asGeoJSON(data: unknown): GeoJSON {
   throw new Error(`Unsupported GeoJSON type "${data.type}"`);
 }
 
+/** Options for `drawOsm()` / `f.osm()`. */
 export interface OsmOptions {
   /** Built-in palette (default 'dark'). */
   variant?: OsmVariant;
@@ -109,6 +116,7 @@ export interface OsmOptions {
   layers?: readonly OsmLayer[];
   /** Per-layer style overrides merged over the palette. */
   styles?: Partial<Record<OsmLayer, ShapeStyle>>;
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
 }
 
@@ -133,7 +141,13 @@ function osmFeatureStyle(
   return override ? { ...base, ...override } : base;
 }
 
-/** Draw a layer-tagged OSM FeatureCollection with built-in dark/light styles. */
+/**
+ * Draw a layer-tagged OSM FeatureCollection with built-in dark/light styles.
+ *
+ * @param frame Current frame.
+ * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
+ * @param options Palette, layer filter, and per-layer style overrides.
+ */
 export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void {
   const geo = asGeoJSON(data);
   const palette = OSM_STYLES[options.variant ?? 'dark'];
@@ -143,7 +157,9 @@ export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): 
   });
 }
 
+/** Options for `drawPoints()` / `f.points()`. */
 export interface PointsOptions {
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
   /** Circle radius in screen pixels (default 5). */
   radius?: number;
@@ -153,16 +169,19 @@ export interface PointsOptions {
   color?: string;
   /** Explicit fill color; wins over `color`. */
   fill?: string;
+  /** Circle stroke color (default none). */
   stroke?: string;
   /** Stroke width in screen pixels (default 2). */
   lineWidth?: number;
   /** Shorter alias for `lineWidth`. */
   width?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** Optional label per point; undefined entries skip that label. */
   labels?: readonly (string | undefined)[];
   /** Screen-pixel offset for labels (default `[0, -(radius + 14)]`). */
   labelOffset?: Vec2;
+  /** Text style overrides for labels. */
   labelStyle?: TextStyle;
 }
 
@@ -199,7 +218,13 @@ function resolvePoints(frame: Frame, options: PointsOptions): ResolvedPoints {
   };
 }
 
-/** Draw lon/lat points as screen-constant circles with optional labels. */
+/**
+ * Draw lon/lat points as screen-constant circles with optional labels.
+ *
+ * @param frame Current frame.
+ * @param locations Locations `[lon, lat]` in degrees.
+ * @param options Circle, label, and camera options.
+ */
 export function drawPoints(
   frame: Frame,
   locations: readonly LonLat[],

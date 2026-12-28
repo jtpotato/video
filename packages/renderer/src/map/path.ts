@@ -3,14 +3,21 @@
 import type { Vec2 } from '../core/camera.ts';
 
 /** Position and heading of a point along a polyline. */
+/** Position and heading of a point along a polyline. */
 export interface PathSample {
+  /** Point on the polyline in the same space as the input. */
   at: Vec2;
   /** Radians; 0 points along +x (east on screen). */
   angle: number;
+  /** Unit tangent vector at the sample. */
   tangent: Vec2;
 }
 
-/** Cumulative arc length at each vertex, plus total length. */
+/**
+ * Cumulative arc length at each vertex, plus total length.
+ *
+ * @param points Ordered points in any consistent 2D space.
+ */
 export function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number } {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {
@@ -21,11 +28,13 @@ export function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: n
   return { lengths, total: lengths[lengths.length - 1] ?? 0 };
 }
 
+/** Fractional position of `target` within segment `index`. */
 export function fractionBetween(lengths: number[], index: number, target: number): number {
   const segment = lengths[index]! - lengths[index - 1]!;
   return segment > 0 ? (target - lengths[index - 1]!) / segment : 0;
 }
 
+/** Linearly interpolate between points `a` and `b` by `k`. */
 export function segmentPoint(a: Vec2, b: Vec2, k: number): Vec2 {
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
@@ -37,7 +46,12 @@ function tangentOf(a: Vec2, b: Vec2): Vec2 {
   return len > 0 ? [dx / len, dy / len] : [1, 0];
 }
 
-/** Trim a projected polyline to a fraction (0..1) of its total length. */
+/**
+ * Trim a projected polyline to a fraction (0..1) of its total length.
+ *
+ * @param points Ordered points in any consistent 2D space.
+ * @param progress Fraction of total length to keep, 0..1.
+ */
 export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
   if (points.length < 2 || progress <= 0) {
     return [];
@@ -58,7 +72,13 @@ export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
   return result;
 }
 
-/** Sample position and heading at an absolute arc length along a polyline. */
+/**
+ * Sample position and heading at an absolute arc length along a polyline.
+ *
+ * @param points Ordered points in any consistent 2D space.
+ * @param lengths Cumulative lengths from `cumulativeLengths(points)`.
+ * @param distance Arc length from the start.
+ */
 export function sampleAtLength(
   points: Vec2[],
   lengths: number[],
@@ -87,7 +107,12 @@ export function sampleAtLength(
   };
 }
 
-/** Sample position and heading at a fraction (0..1) of a polyline's length. */
+/**
+ * Sample position and heading at a fraction (0..1) of a polyline's length.
+ *
+ * @param points Ordered points in any consistent 2D space.
+ * @param progress Fraction of total length, 0..1.
+ */
 export function samplePath(points: Vec2[], progress: number): PathSample | undefined {
   const { lengths, total } = cumulativeLengths(points);
   return sampleAtLength(points, lengths, Math.max(0, Math.min(1, progress)) * total);

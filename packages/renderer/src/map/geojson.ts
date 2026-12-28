@@ -6,7 +6,9 @@ import type { Frame } from '../core/frame.ts';
 import { type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
+/** GeoJSON position `[lon, lat]` or `[lon, lat, altitude]` in degrees. */
 export type Position = [number, number] | [number, number, number];
+/** GeoJSON geometry object (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon, or GeometryCollection). */
 export type GeoJSONGeometry =
   | { type: 'Point'; coordinates: Position }
   | { type: 'MultiPoint'; coordinates: Position[] }
@@ -16,20 +18,30 @@ export type GeoJSONGeometry =
   | { type: 'MultiPolygon'; coordinates: Position[][][] }
   | { type: 'GeometryCollection'; geometries: GeoJSONGeometry[] };
 
+/** GeoJSON Feature with optional properties and a nullable geometry. */
 export interface GeoJSONFeature {
+  /** Always `'Feature'`. */
   type: 'Feature';
+  /** Optional feature id. */
   id?: string | number;
+  /** Arbitrary feature properties (e.g. `layer` for OSM data). */
   properties?: Record<string, unknown>;
+  /** Feature geometry, or `null` for an empty feature. */
   geometry: GeoJSONGeometry | null;
 }
 
+/** GeoJSON FeatureCollection. */
 export interface GeoJSONFeatureCollection {
+  /** Always `'FeatureCollection'`. */
   type: 'FeatureCollection';
+  /** Features in the collection. */
   features: GeoJSONFeature[];
 }
 
+/** Any GeoJSON value accepted by `drawGeoJSON()` and `f.geo()`. */
 export type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometry;
 
+/** Style options for `drawGeoJSON()` / `f.geo()`. */
 export interface GeoJSONStyle extends ShapeStyle {
   /** Apply this camera before drawing (otherwise caller must set the transform). */
   camera?: Camera;
@@ -132,7 +144,13 @@ function drawGeometry(
   }
 }
 
-/** Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry). */
+/**
+ * Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry).
+ *
+ * @param frame Current frame.
+ * @param data GeoJSON FeatureCollection, Feature, or geometry.
+ * @param style Style options; stroke widths are screen pixels.
+ */
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   const draw = () => {
     const zoom = frame.camera.zoom;
@@ -169,15 +187,21 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
   frame.withCamera(style.camera ?? frame.camera, draw);
 }
 
+/** Options for `drawGraticule()` / `f.grid()`. */
 export interface GraticuleOptions {
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
   /** Degrees between meridians/parallels (default 15). */
   step?: number;
+  /** Line color (default `theme.grid`). */
   stroke?: string;
+  /** Line width in screen pixels (default 1). */
   lineWidth?: number;
   /** Shorter alias for `lineWidth`. */
   width?: number;
+  /** Line opacity (default 0.7). */
   alpha?: number;
+  /** Draw degree labels along the edges (default false). */
   labels?: boolean;
 }
 
@@ -279,7 +303,12 @@ function drawLatLabels(frame: Frame, grid: GraticuleGrid): void {
   }
 }
 
-/** Draw a latitude/longitude grid with optional degree labels. */
+/**
+ * Draw a latitude/longitude grid with optional degree labels.
+ *
+ * @param frame Current frame.
+ * @param options Step, stroke, label, and camera options.
+ */
 export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
   const grid = resolveGrid(frame, options);
   const bounds = screenBounds(frame, grid.camera);

@@ -6,6 +6,7 @@ import type { Frame } from './frame.ts';
 /** A time in seconds, or the name of a timeline marker resolved via `frame.at()`. */
 export type TimeRef = number | string;
 
+/** Options for `reveal()` and `scene()` fade windows. */
 export interface RevealOptions {
   /** Time when the fade-in starts (seconds or marker name, default 0). */
   in?: TimeRef;
@@ -15,11 +16,15 @@ export interface RevealOptions {
   fadeIn?: number;
   /** Fade-out duration in seconds (default 0.5). */
   fadeOut?: number;
+  /** Easing function for fades (default `easeOutCubic`). */
   ease?: Easing;
 }
 
+/** A named, time-windowed draw layer. */
 export interface Scene extends RevealOptions {
+  /** Optional scene name for debugging. */
   name?: string;
+  /** Draw function called while the scene is visible. */
   draw: (frame: Frame) => void;
 }
 
@@ -69,7 +74,12 @@ function windowToScene(window: SceneWindow): Scene {
   };
 }
 
-/** Opacity of a reveal window at the current frame time. */
+/**
+ * Opacity of a reveal window at the current frame time.
+ *
+ * @param frame Current frame.
+ * @param options Fade window options.
+ */
 export function revealAlpha(frame: Frame, options: RevealOptions): number {
   const inAt = resolveTime(frame, options.in ?? 0);
   const outAt = options.out === undefined ? Infinity : resolveTime(frame, options.out);
@@ -85,6 +95,10 @@ export function revealAlpha(frame: Frame, options: RevealOptions): number {
 /**
  * Draw inside a timed fade window, skipping draw calls entirely when invisible.
  * This is the building block for elements that enter and leave on narration cues.
+ *
+ * @param frame Current frame.
+ * @param options Fade window options.
+ * @param draw Callback that draws the element.
  */
 export function reveal(frame: Frame, options: RevealOptions, draw: () => void): void {
   const alpha = revealAlpha(frame, options);
@@ -94,7 +108,13 @@ export function reveal(frame: Frame, options: RevealOptions, draw: () => void): 
   frame.withAlpha(alpha, draw);
 }
 
-/** Declare a time-windowed scene; accepts options or compact `(in, out?, draw)` arguments. */
+/**
+ * Declare a time-windowed scene; accepts options or compact `(in, out?, draw)` arguments.
+ *
+ * @param inAt Start time in seconds or a timeline marker name, or a `RevealOptions` object.
+ * @param outAt End time in seconds or a timeline marker name, or the draw function for the 2-argument form.
+ * @param draw Draw function for the scene.
+ */
 export function scene(inAt: TimeRef, draw: Draw): Scene;
 export function scene(inAt: TimeRef, outAt: TimeRef, draw: Draw): Scene;
 export function scene(options: RevealOptions & { name?: string }, draw: Draw): Scene;
@@ -136,6 +156,8 @@ function flatten(layers: SceneLayer[]): (Scene | Draw)[] {
  *   ),
  * };
  * ```
+ *
+ * @param layers Continuous draw functions, `scene()` layers, compact window tuples, or nested arrays.
  */
 export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
   const ordered = flatten(layers);

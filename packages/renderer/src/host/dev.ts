@@ -1,4 +1,13 @@
-/** @layout Live Bun preview server with generated page, HMR, and static assets */
+/**
+ * @layout Live Bun preview server with generated page, HMR, and static assets
+ *
+ * Serve a video project's preview page (custom `index.html` or generated) with
+ * Bun's dev server, hot reload, static assets, and bundled fonts.
+ *
+ * ```bash
+ * bun packages/renderer/src/host/dev.ts --port 5175
+ * ```
+ */
 
 import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';

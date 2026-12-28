@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { GlobalFonts } from '@napi-rs/canvas';
 
+/** Metadata for a bundled font file. */
 export interface BundledFont {
   /** Family name used in CSS font stacks and `fontFamily`. */
   family: string;

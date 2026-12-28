@@ -24,7 +24,11 @@ async function loadHeadlessImage(source: ImageSource): Promise<CanvasImageSource
   return (await canvas.loadImage(source)) as CanvasImageSource;
 }
 
-/** Load an image from a path or URL in both the browser preview and headless Skia rendering. */
+/**
+ * Load an image from a path or URL in both the browser preview and headless Skia rendering.
+ *
+ * @param source Path or URL to load.
+ */
 export async function loadImage(source: ImageSource): Promise<CanvasImageSource> {
   if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
     return loadBrowserImage(source);

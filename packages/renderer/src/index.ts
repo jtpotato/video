@@ -6,6 +6,7 @@ export * from './core/frame.ts';
 export * from './core/image.ts';
 export * from './core/scene.ts';
 export * from './core/video.ts';
+export * from './draw/plate.ts';
 export * from './draw/shapes.ts';
 export * from './draw/text.ts';
 export * from './draw/theme.ts';

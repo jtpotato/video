@@ -1,0 +1,210 @@
+/** @layout CLI flag metadata shared by the host scripts and the generated API reference */
+
+/** A CLI flag documented in the API reference. */
+export interface CliFlag {
+  /** Flag name including leading dashes, e.g. `--out`. */
+  flag: string;
+  /** Placeholder for the flag's value, e.g. `path`; omit for boolean flags. */
+  value?: string;
+  /** What the flag does, including defaults. */
+  description: string;
+}
+
+/** Flags accepted by `cli.ts [video.ts ...]` (the video renderer CLI). */
+export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--out',
+    value: 'path',
+    description:
+      'Output .mp4 path (default `output/<video.name>.mp4` for one scene, `output/<scene>.mp4` for multi-scene projects).',
+  },
+  {
+    flag: '--start',
+    value: 'seconds',
+    description: 'Start time in seconds (default 0).',
+  },
+  {
+    flag: '--duration',
+    value: 'seconds',
+    description: 'Override video duration in seconds.',
+  },
+  {
+    flag: '--fps',
+    value: 'n',
+    description: 'Override frames per second.',
+  },
+  {
+    flag: '--scale',
+    value: 'n',
+    description: 'Resolution multiplier, e.g. `0.5` for a quick draft (default 1).',
+  },
+  {
+    flag: '--crf',
+    value: 'n',
+    description: 'H.264 CRF quality, lower is better (default 18).',
+  },
+  {
+    flag: '--audio',
+    value: 'path',
+    description: 'Override audio file (relative to the project directory or absolute).',
+  },
+  {
+    flag: '--still',
+    value: 'seconds',
+    description:
+      'Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).',
+  },
+  {
+    flag: '--png',
+    value: 'path',
+    description:
+      'Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).',
+  },
+  {
+    flag: '--sheet',
+    description:
+      'Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).',
+  },
+  {
+    flag: '--sheet-out',
+    value: 'path',
+    description:
+      'Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).',
+  },
+  {
+    flag: '--check',
+    description:
+      'Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.',
+  },
+  {
+    flag: '--cols',
+    value: 'n',
+    description: 'Contact sheet columns (default 3).',
+  },
+  {
+    flag: '--tile',
+    value: 'n',
+    description: 'Contact sheet tile width in pixels (default 480).',
+  },
+  {
+    flag: '--samples',
+    value: 'n',
+    description: 'Number of evenly spaced contact-sheet samples (default 8; 0 disables).',
+  },
+  {
+    flag: '--times',
+    value: 'a,b,c',
+    description: 'Explicit contact-sheet sample times in seconds, comma-separated.',
+  },
+  {
+    flag: '--verify-scale',
+    value: 'n',
+    description: 'Resolution multiplier for `--check` renders (default 1).',
+  },
+];
+
+/** Flags accepted by `cli.ts osm ...`. */
+export const OSM_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--bbox',
+    value: 'w,s,e,n',
+    description: 'Basemap bounding box in degrees: west,south,east,north.',
+  },
+  {
+    flag: '--route',
+    value: 'relationId',
+    description: 'Fetch a transit route relation instead of a basemap.',
+  },
+  {
+    flag: '--out',
+    value: 'path',
+    description: 'Output JSON path (required).',
+  },
+  {
+    flag: '--layers',
+    value: 'a,b,c',
+    description: 'Only fetch these layers (default all `OSM_LAYERS`).',
+  },
+  {
+    flag: '--endpoint',
+    value: 'url',
+    description: 'Override the Overpass interpreter endpoint.',
+  },
+  {
+    flag: '--retries',
+    value: 'n',
+    description: 'Retries for transient Overpass failures (default 2).',
+  },
+];
+
+/** Flags accepted by `bench-cli.ts`. */
+export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--save',
+    value: 'path',
+    description: 'Save the benchmark report JSON to this path.',
+  },
+  {
+    flag: '--baseline',
+    value: 'path',
+    description: 'Compare against a saved baseline report.',
+  },
+  {
+    flag: '--max-regression',
+    value: 'pct',
+    description: 'Exit non-zero when the worst regression exceeds this percentage.',
+  },
+  {
+    flag: '--filter',
+    value: 'a,b',
+    description: 'Only run cases whose names include one of these substrings.',
+  },
+  {
+    flag: '--video',
+    value: 'video.ts',
+    description: 'Also benchmark a real video entry point.',
+  },
+  {
+    flag: '--iterations',
+    value: 'n',
+    description: 'Measured passes over the sample times (default 5).',
+  },
+  {
+    flag: '--warmup',
+    value: 'n',
+    description: 'Untimed warmup passes (default 2).',
+  },
+  {
+    flag: '--samples',
+    value: 'n',
+    description: 'Evenly spaced sample frames per pass (default 12).',
+  },
+  {
+    flag: '--scale',
+    value: 'n',
+    description: 'Canvas and Frame size multiplier (default 1).',
+  },
+  {
+    flag: '--json',
+    description: 'Print the report and comparison as JSON.',
+  },
+];
+
+/** Flags accepted by `dev.ts`. */
+export const DEV_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--port',
+    value: 'n',
+    description:
+      'Port to listen on (default 5174; also accepted as the first positional argument).',
+  },
+];
+
+/** Flags accepted by `build.ts`. */
+export const BUILD_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--outdir',
+    value: 'dir',
+    description: 'Output directory for the static preview bundle (default `dist`).',
+  },
+];

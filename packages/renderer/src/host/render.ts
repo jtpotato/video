@@ -11,6 +11,7 @@ import { type Canvas, createCanvas } from '@napi-rs/canvas';
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 
+/** Options for `renderVideo()`. */
 export interface RenderOptions {
   /** Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`). */
   out?: string;
@@ -161,7 +162,16 @@ async function streamFrames(params: {
   }
 }
 
-/** Render a video deterministically with Skia and encode it with ffmpeg. */
+/**
+ * Render a video deterministically with Skia and encode it with ffmpeg.
+ *
+ * Muxes `video.audio` (or `options.audio`) when the file exists; otherwise renders
+ * silent video with a warning. Returns the absolute output path.
+ *
+ * @param video Video to render.
+ * @param projectDir Video project directory used to resolve relative paths.
+ * @param options Output path, time range, fps, scale, audio, ffmpeg, and CRF options.
+ */
 export async function renderVideo(
   video: VideoSpec,
   projectDir: string,

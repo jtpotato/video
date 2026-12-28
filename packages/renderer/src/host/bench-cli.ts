@@ -1,5 +1,15 @@
 #!/usr/bin/env node
-/** @layout CLI wrapper for renderer benchmarks and baseline comparison */
+/**
+ * @layout CLI wrapper for renderer benchmarks and baseline comparison
+ *
+ * Run the built-in synthetic renderer benchmarks (or a real video) and compare
+ * median frame times against a saved baseline.
+ *
+ * ```bash
+ * bun packages/renderer/src/host/bench-cli.ts --save bench.json
+ * bun packages/renderer/src/host/bench-cli.ts --baseline bench.json --max-regression 10
+ * ```
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

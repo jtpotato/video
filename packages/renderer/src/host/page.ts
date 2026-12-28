@@ -5,6 +5,7 @@ import { basename, dirname, relative, resolve, sep } from 'node:path';
 
 import { loadSceneRegistry, type SceneDefinition } from './scenes.ts';
 
+/** Resolved preview HTML entry for a video project. */
 export interface PreviewPage {
   /** Absolute path to the HTML entry served or bundled by the host. */
   htmlPath: string;
@@ -12,8 +13,11 @@ export interface PreviewPage {
   generated: boolean;
 }
 
+/** Options for `previewPageHtml()`. */
 export interface PreviewPageOptions {
+  /** Page title. */
   title: string;
+  /** Module entry URL or path to load. */
   entry: string;
 }
 
@@ -27,7 +31,11 @@ function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
-/** Render the default preview HTML shell with a canvas and module entry. */
+/**
+ * Render the default preview HTML shell with a canvas and module entry.
+ *
+ * @param options Page title and module entry path.
+ */
 export function previewPageHtml(options: PreviewPageOptions): string {
   const title = escapeHtml(options.title);
   const entry = escapeHtml(options.entry);
@@ -113,7 +121,11 @@ function writeGeneratedEntry(root: string, cacheDir: string): string {
   return './entry.ts';
 }
 
-/** Resolve the preview HTML entry: custom index.html if present, else a generated page. */
+/**
+ * Resolve the preview HTML entry: custom index.html if present, else a generated multi-scene page.
+ *
+ * @param root Video project directory.
+ */
 export function resolvePreviewPage(root: string): PreviewPage {
   const custom = resolve(root, 'index.html');
   if (existsSync(custom)) {

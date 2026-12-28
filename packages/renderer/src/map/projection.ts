@@ -12,17 +12,30 @@ export const WORLD_SIZE = 4096;
 const MAX_LAT = 85.05112878;
 const EARTH_CIRCUMFERENCE = 40075016.686;
 
-/** World units per metre on the ground at `latitude` (Web Mercator scale). */
+/**
+ * World units per metre on the ground at `latitude` (Web Mercator scale).
+ *
+ * @param latitude Latitude in degrees.
+ */
 export function worldUnitsPerMetre(latitude: number): number {
   return WORLD_SIZE / (EARTH_CIRCUMFERENCE * Math.cos((latitude * Math.PI) / 180));
 }
 
-/** Screen pixels per metre on the ground at `latitude` under `camera`. */
+/**
+ * Screen pixels per metre on the ground at `latitude` under `camera`.
+ *
+ * @param camera Current camera.
+ * @param latitude Latitude in degrees.
+ */
 export function pixelsPerMetre(camera: Camera, latitude: number): number {
   return camera.zoom * worldUnitsPerMetre(latitude);
 }
 
-/** Convert lon/lat degrees to world pixels (Web Mercator). */
+/**
+ * Convert lon/lat degrees to world pixels (Web Mercator).
+ *
+ * @param location Location `[lon, lat]` in degrees.
+ */
 export function lonLatToWorld([lon, lat]: LonLat): Vec2 {
   const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
   const rad = (clampedLat * Math.PI) / 180;
@@ -31,7 +44,11 @@ export function lonLatToWorld([lon, lat]: LonLat): Vec2 {
   return [x, y];
 }
 
-/** Convert world pixels back to lon/lat degrees. */
+/**
+ * Convert world pixels back to lon/lat degrees.
+ *
+ * @param point World-space point `[x, y]`.
+ */
 export function worldToLonLat([x, y]: Vec2): LonLat {
   const lon = (x / WORLD_SIZE) * 360 - 180;
   const n = Math.PI - (2 * Math.PI * y) / WORLD_SIZE;
@@ -39,14 +56,23 @@ export function worldToLonLat([x, y]: Vec2): LonLat {
   return [lon, lat];
 }
 
+/** Geographic bounding box in degrees. */
 export interface LonLatBounds {
+  /** Western longitude in degrees. */
   west: number;
+  /** Southern latitude in degrees. */
   south: number;
+  /** Eastern longitude in degrees. */
   east: number;
+  /** Northern latitude in degrees. */
   north: number;
 }
 
-/** World-space bounding box for a geographic bounding box. */
+/**
+ * World-space bounding box for a geographic bounding box.
+ *
+ * @param bounds Geographic bounds in degrees.
+ */
 export function lonLatToBounds(bounds: LonLatBounds): Bounds {
   const topLeft = lonLatToWorld([bounds.west, bounds.north]);
   const bottomRight = lonLatToWorld([bounds.east, bounds.south]);
@@ -58,7 +84,13 @@ export function lonLatToBounds(bounds: LonLatBounds): Bounds {
   };
 }
 
-/** Convenience: camera centered on a lon/lat bounding box. */
+/**
+ * Convenience: camera centered on a lon/lat bounding box.
+ *
+ * @param bounds Geographic bounds in degrees.
+ * @param viewport Viewport size in pixels.
+ * @param padding Fraction of the viewport kept as margin on each side (default 0.1).
+ */
 export function cameraForBounds(
   bounds: LonLatBounds,
   viewport: { width: number; height: number },
@@ -115,7 +147,11 @@ function geometryPoints(geometry: GeoJSONGeometry): Vec2[] {
   return points;
 }
 
-/** Compute the world-space bounds of any GeoJSON geometry. */
+/**
+ * Compute the world-space bounds of any GeoJSON geometry.
+ *
+ * @param geometry GeoJSON geometry to measure.
+ */
 export function geometryBounds(geometry: GeoJSONGeometry): Bounds | null {
   return boundsOfPoints(geometryPoints(geometry));
 }

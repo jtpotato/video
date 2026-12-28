@@ -1,4 +1,15 @@
-/** @layout Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes */
+/**
+ * @layout Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+ *
+ * Fetch OSM basemaps and transit routes from Overpass, convert them to compact
+ * layer-tagged GeoJSON, and slice routes between stations.
+ *
+ * ```ts
+ * import { fetchOsm, fetchOsmRoute, routeSegment } from '@video/renderer/osm';
+ *
+ * const basemap = await fetchOsm([127.05, 37.64, 127.14, 37.71]);
+ * ```
+ */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -9,8 +20,10 @@ import { OSM_LAYERS, type OsmLayer } from '../map/osm.ts';
 import { cumulativeLengths } from '../map/path.ts';
 import { type LonLat, lonLatToWorld } from '../map/projection.ts';
 
+/** Geographic bounding box `[west, south, east, north]` in degrees. */
 export type OsmBBox = [west: number, south: number, east: number, north: number];
 
+/** Options for Overpass HTTP requests. */
 export interface OverpassRequestOptions {
   /** Overpass interpreter endpoint (default `https://overpass-api.de/api/interpreter`). */
   endpoint?: string;
@@ -26,30 +39,45 @@ export interface OverpassRequestOptions {
   sleepImpl?: (ms: number) => Promise<void>;
 }
 
+/** Options for `fetchOsm()`. */
 export interface OsmFetchOptions extends OverpassRequestOptions {
   /** Restrict the fetch to these layers (default all). */
   layers?: readonly OsmLayer[];
 }
 
+/** A station on an OSM route relation. */
 export interface OsmRouteStation {
+  /** Station name. */
   name: string;
+  /** Station location in lon/lat degrees. */
   location: LonLat;
+  /** Optional station code. */
   code?: string;
 }
 
+/** An ordered OSM transit route with its stations. */
 export interface OsmRoute {
+  /** Route name. */
   name: string;
+  /** Route reference code. */
   ref: string;
+  /** Optional route color from OSM tags. */
   colour?: string;
+  /** Ordered lon/lat path along the route. */
   path: LonLat[];
+  /** Stations ordered along the path. */
   stations: OsmRouteStation[];
 }
 
+/** A slice of an `OsmRoute` between two stations. */
 export interface OsmRouteSegment {
+  /** Ordered lon/lat path for the segment. */
   path: LonLat[];
+  /** Stations within the segment. */
   stations: OsmRouteStation[];
 }
 
+/** Default Overpass API interpreter endpoint. */
 export const DEFAULT_OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const USER_AGENT = 'video-renderer-osm/0.1 (https://github.com/jtpotato/video)';
 const DEFAULT_TIMEOUT_MS = 90_000;
@@ -137,7 +165,11 @@ function highwayLayer(highway: string | undefined): OsmLayer | undefined {
   return undefined;
 }
 
-/** Classify OSM tags into the fixed basemap layer taxonomy. */
+/**
+ * Classify OSM tags into the fixed basemap layer taxonomy.
+ *
+ * @param tags OSM element tags.
+ */
 export function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined {
   if (!tags) {
     return undefined;
@@ -175,7 +207,11 @@ function validateBbox(bbox: OsmBBox): void {
   }
 }
 
-/** Parse a `west,south,east,north` CLI value into a validated bbox. */
+/**
+ * Parse a `west,south,east,north` CLI value into a validated bbox.
+ *
+ * @param value Comma-separated bbox string.
+ */
 export function parseBbox(value: string): OsmBBox {
   const parts = value.split(',').map((part) => Number(part.trim()));
   if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) {
@@ -197,7 +233,12 @@ function validateLayers(layers: readonly OsmLayer[]): void {
   }
 }
 
-/** Build the Overpass QL query for a basemap bbox and layer subset. */
+/**
+ * Build the Overpass QL query for a basemap bbox and layer subset.
+ *
+ * @param bbox Geographic bounds in degrees.
+ * @param layers Layers to include (default all `OSM_LAYERS`).
+ */
 export function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_LAYERS): string {
   validateBbox(bbox);
   validateLayers(layers);
@@ -209,7 +250,11 @@ export function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_L
   return `[out:json][timeout:60];\n(\n  ${filters.join('\n  ')}\n);\nout body geom;`;
 }
 
-/** Build the Overpass QL query for a route relation plus its member node tags. */
+/**
+ * Build the Overpass QL query for a route relation plus its member node tags.
+ *
+ * @param relationId OSM relation id of the route.
+ */
 export function buildRouteQuery(relationId: number): string {
   if (!Number.isInteger(relationId) || relationId <= 0) {
     throw new Error(`Route relation id must be a positive integer, got "${relationId}"`);
@@ -441,11 +486,18 @@ function elementToFeature(
   return { type: 'Feature', properties: { layer }, geometry };
 }
 
+/** Options for `overpassToGeoJSON()`. */
 export interface OsmParseOptions {
+  /** Only include these layers (default all). */
   layers?: readonly OsmLayer[];
 }
 
-/** Convert an Overpass JSON response into a compact layer-tagged FeatureCollection. */
+/**
+ * Convert an Overpass JSON response into a compact layer-tagged FeatureCollection.
+ *
+ * @param response Parsed Overpass JSON response.
+ * @param options Layer filter.
+ */
 export function overpassToGeoJSON(
   response: unknown,
   options: OsmParseOptions = {},
@@ -647,7 +699,12 @@ function nodeIndex(elements: OverpassElement[]): Map<number, OverpassElement> {
   return nodes;
 }
 
-/** Parse an Overpass route relation response into an ordered path and station list. */
+/**
+ * Parse an Overpass route relation response into an ordered path and station list.
+ *
+ * @param response Parsed Overpass JSON response.
+ * @param relationId Optional relation id to select when multiple relations are present.
+ */
 export function parseOsmRoute(response: unknown, relationId?: number): OsmRoute {
   const elements = parseOverpassResponse(response);
   const relation = findRouteRelation(elements, relationId);
@@ -706,6 +763,10 @@ function nearestPathIndex(path: LonLat[], location: LonLat): number {
 /**
  * Slice a route between two stations (codes or names), inclusive, always running from `from` to `to`.
  * Reverse direction slices the path backwards and reverses it so the result starts at `from`.
+ *
+ * @param route Parsed OSM route.
+ * @param from Start station code or name.
+ * @param to End station code or name.
  */
 export function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment {
   const start = findRouteStation(route, from);
@@ -878,7 +939,12 @@ async function overpassRequest(query: string, options: OverpassRequestOptions): 
   throw exhaustedError(lastError!, retries + 1);
 }
 
-/** Fetch an OSM basemap for a bbox from Overpass and convert it to layer-tagged GeoJSON. */
+/**
+ * Fetch an OSM basemap for a bbox from Overpass and convert it to layer-tagged GeoJSON.
+ *
+ * @param bbox Geographic bounds in degrees.
+ * @param options Endpoint, timeout, retry, and layer options.
+ */
 export async function fetchOsm(
   bbox: OsmBBox,
   options: OsmFetchOptions = {},
@@ -889,7 +955,12 @@ export async function fetchOsm(
   return overpassToGeoJSON(response, { layers });
 }
 
-/** Fetch a route relation from Overpass as an ordered path plus stations. */
+/**
+ * Fetch a route relation from Overpass as an ordered path plus stations.
+ *
+ * @param relationId OSM relation id of the route.
+ * @param options Endpoint, timeout, and retry options.
+ */
 export async function fetchOsmRoute(
   relationId: number,
   options: OverpassRequestOptions = {},
@@ -1003,7 +1074,11 @@ async function runRouteFetch(routeValue: string, args: OsmCliArgs, out: string):
   console.log(`Wrote ${out} (${route.path.length} path points, ${route.stations.length} stations)`);
 }
 
-/** CLI entry for `cli.ts osm ...`; prints clear errors and sets a non-zero exit code. */
+/**
+ * CLI entry for `cli.ts osm ...`; prints clear errors and sets a non-zero exit code.
+ *
+ * @param argv Arguments after the `osm` subcommand.
+ */
 export async function runOsmCli(argv: string[]): Promise<void> {
   try {
     const args = parseOsmArgs(argv);

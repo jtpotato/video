@@ -2,6 +2,7 @@
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 
+/** Options for `mountPreview()` and `mountPreviewScenes()`. */
 export interface PreviewOptions {
   /** URL of an audio file to sync playback (optional). */
   audioUrl?: string;
@@ -11,21 +12,27 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
 }
 
+/** Handle returned by `mountPreview()` for tearing down the preview. */
 export interface PreviewHandle {
   /** Stop playback, remove controls and listeners, and release the canvas. */
   destroy(): void;
 }
 
+/** One named scene in a project preview. */
 export interface PreviewScene {
+  /** Scene name shown in the switcher and URL. */
   name: string;
+  /** Video rendered for this scene. */
   video: VideoSpec;
 }
 
+/** Options for `mountPreviewScenes()`. */
 export interface PreviewScenesOptions extends PreviewOptions {
   /** Scene shown when the URL has no valid `?scene=` parameter (default: first scene). */
   defaultScene?: string;
 }
 
+/** Handle returned by `mountPreviewScenes()` for switching and tearing down scenes. */
 export interface PreviewScenesHandle {
   /** Switch to a scene by name. */
   select(name: string): void;
@@ -307,7 +314,26 @@ function createTeardown(parts: TeardownParts): () => void {
   };
 }
 
-/** Mount an interactive browser preview with scrubbing, frame stepping and audio sync. */
+/**
+ * Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
+ *
+ * Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber,
+ * marker jump buttons, and optional audio-clock playback.
+ *
+ * @param canvas Canvas element to render into.
+ * @param video Video to preview.
+ * @param options Audio URL, marker overrides, and controls container.
+ *
+ * @example
+ * ```ts
+ * import { mountPreview } from '@video/renderer/preview';
+ * import video from './video.ts';
+ *
+ * const canvas = document.getElementById('stage') as HTMLCanvasElement;
+ * const preview = mountPreview(canvas, video);
+ * // later: preview.destroy();
+ * ```
+ */
 export function mountPreview(
   canvas: HTMLCanvasElement,
   video: VideoSpec,
@@ -443,7 +469,27 @@ function updateSceneTabs(switcher: SceneSwitcher | undefined, active: string): v
   }
 }
 
-/** Mount a project preview with scene tabs that swap the active video without reloading. */
+/**
+ * Mount a project preview with scene tabs that swap the active video without reloading.
+ *
+ * The selected scene is reflected in the URL as `?scene=<name>`; a single scene mounts
+ * without a switcher bar.
+ *
+ * @param canvas Canvas element to render into.
+ * @param scenes Named scenes to make available in the switcher.
+ * @param options Audio URL, marker overrides, controls container, and default scene.
+ *
+ * @example
+ * ```ts
+ * import { mountPreviewScenes } from '@video/renderer/preview';
+ *
+ * const canvas = document.getElementById('stage') as HTMLCanvasElement;
+ * mountPreviewScenes(canvas, [
+ *   { name: 'main', video: mainVideo },
+ *   { name: 'walk', video: walkVideo },
+ * ]);
+ * ```
+ */
 export function mountPreviewScenes(
   canvas: HTMLCanvasElement,
   scenes: PreviewScene[],

@@ -6,7 +6,13 @@ import type { TextStyle } from '../draw/text.ts';
 import { samplePath, trimPolyline } from './path.ts';
 import { type LonLat, lonLatToWorld, pixelsPerMetre, worldToLonLat } from './projection.ts';
 
-/** Screen-space position of a lon/lat location under `camera`. */
+/**
+ * Screen-space position of a lon/lat location under `camera`.
+ *
+ * @param location Location `[lon, lat]` in degrees.
+ * @param frame Current frame.
+ * @param camera Camera to project with (default `frame.camera`).
+ */
 export function locationToScreen(
   location: LonLat,
   frame: Frame,
@@ -15,15 +21,21 @@ export function locationToScreen(
   return frame.toScreen(lonLatToWorld(location), camera);
 }
 
+/** Options for `drawMarker()` / `f.marker()`. */
 export interface MarkerOptions {
+  /** Marker location in lon/lat degrees. */
   location: LonLat;
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
+  /** Optional label text. */
   label?: string;
+  /** Marker color (default `theme.accent`). */
   color?: string;
   /** Marker radius in screen pixels (default 10). */
   radius?: number;
   /** Shorter alias for `radius`. */
   size?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** 0..1 expanding ring progress, e.g. `pulse(time, 2)`. */
   pulse?: number;
@@ -31,10 +43,16 @@ export interface MarkerOptions {
   glow?: boolean;
   /** Screen-pixel offset for the label (default [0, -34]). */
   labelOffset?: Vec2;
+  /** Text style overrides for the label. */
   labelStyle?: TextStyle;
 }
 
-/** Draw a crisp screen-space marker (with optional pulse ring and label). */
+/**
+ * Draw a crisp screen-space marker (with optional pulse ring and label).
+ *
+ * @param frame Current frame.
+ * @param options Marker location, style, pulse, and label options.
+ */
 export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const [x, y] = locationToScreen(options.location, frame, camera);
@@ -72,6 +90,7 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   return [x, y];
 }
 
+/** Options for the neutral drop shadow on a pin. */
 export interface PinShadow {
   /** Shadow color (default `rgba(20, 28, 38, 0.22)`). */
   color?: string;
@@ -81,18 +100,23 @@ export interface PinShadow {
   offsetY?: number;
 }
 
+/** Options for `drawPin()` / `f.pin()`. */
 export interface PinOptions {
+  /** Pin tip location in lon/lat degrees. */
   location: LonLat;
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
   /** Pin height in screen pixels (default 64). */
   size?: number;
   /** Pin height in ground metres; overrides `size` and scales with camera zoom. */
   metres?: number;
+  /** Pin body color (default `theme.accent`). */
   color?: string;
   /** Outline and avatar ring color (default `theme.foreground`). */
   ring?: string;
   /** Outline width in screen pixels (default pin height * 0.045, min 2). */
   ringWidth?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
   /** 0..1 expanding ring progress at the pin tip. */
   pulse?: number;
@@ -102,9 +126,11 @@ export interface PinOptions {
   shadow?: boolean | PinShadow;
   /** Avatar image center-cropped into the pin head; replaces the hole when it loads. */
   image?: CanvasImageSource;
+  /** Optional label text. */
   label?: string;
   /** Screen-pixel offset for the label (default above the pin). */
   labelOffset?: Vec2;
+  /** Text style overrides for the label. */
   labelStyle?: TextStyle;
 }
 
@@ -262,7 +288,12 @@ function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOption
   });
 }
 
-/** Draw a location pin anchored at its tip at a lon/lat location. */
+/**
+ * Draw a location pin anchored at its tip at a lon/lat location.
+ *
+ * @param frame Current frame.
+ * @param options Pin location, size, color, shadow, avatar, pulse, and label options.
+ */
 export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
@@ -275,16 +306,21 @@ export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   return at;
 }
 
+/** Options for `drawRoute()` / `f.route()`. */
 export interface RouteOptions {
   /** Ordered lon/lat waypoints. */
   points: LonLat[];
+  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
   /** Fraction of the route to reveal, 0..1 (default 1). */
   progress?: number;
+  /** Route color (default `theme.accent`). */
   color?: string;
   /** Stroke width in screen pixels (default 6). */
   width?: number;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
+  /** Dash pattern in screen pixels. */
   lineDash?: number[];
   /** Draw a glowing dot at the leading edge. */
   head?: boolean;
@@ -294,7 +330,12 @@ function projectRoute(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
   return points.map((p) => locationToScreen(p, frame, camera));
 }
 
-/** Interpolate a lon/lat position along a route by projected distance fraction (0..1). */
+/**
+ * Interpolate a lon/lat position along a route by projected distance fraction (0..1).
+ *
+ * @param points Ordered lon/lat waypoints.
+ * @param progress Distance fraction along the route, 0..1.
+ */
 export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (points.length === 0) {
     return [0, 0];
@@ -312,7 +353,12 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
 }
 
-/** Draw an animated screen-space route between lon/lat waypoints. */
+/**
+ * Draw an animated screen-space route between lon/lat waypoints.
+ *
+ * @param frame Current frame.
+ * @param options Route waypoints, progress, style, and camera options.
+ */
 export function drawRoute(frame: Frame, options: RouteOptions): void {
   const camera = options.camera ?? frame.camera;
   const visible = trimPolyline(projectRoute(options.points, frame, camera), options.progress ?? 1);
@@ -349,20 +395,30 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
   });
 }
 
+/** Options for `drawCallout()` / `f.callout()`. */
 export interface CalloutOptions {
   /** Anchor point in screen pixels. */
   at: Vec2;
+  /** Callout text. */
   text: string;
   /** Screen-pixel offset of the callout box from the anchor (default [0, -110]). */
   offset?: Vec2;
+  /** Leader and border color (default `theme.accent`). */
   color?: string;
+  /** Opacity multiplier (default 1). */
   alpha?: number;
+  /** Text size in pixels (default `theme.fontSize.label`). */
   fontSize?: number;
   /** Shorter alias for `fontSize`. */
   size?: number;
 }
 
-/** Draw a screen-space label box connected to an anchor with a leader line. */
+/**
+ * Draw a screen-space label box connected to an anchor with a leader line.
+ *
+ * @param frame Current frame.
+ * @param options Anchor, text, offset, color, and size options.
+ */
 export function drawCallout(frame: Frame, options: CalloutOptions): void {
   const [ax, ay] = options.at;
   const [ox, oy] = options.offset ?? [0, -110];
