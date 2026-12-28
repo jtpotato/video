@@ -21,6 +21,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runOsmCli } from './osm.ts';
+import { registerHostPlatform } from './platform.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
 import {
   resolveCliScenes,
@@ -285,6 +286,7 @@ if (process.argv[2] === 'osm') {
   const multi = scenes.length > 1;
   assertSingleScenePaths(args, multi);
   registerBundledFonts();
+  registerHostPlatform();
   for (const scene of scenes) {
     await runScene(scene, args, multi);
   }

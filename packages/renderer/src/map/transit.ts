@@ -4,64 +4,54 @@ import type { Easing } from '../core/animation.ts';
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
+import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
+import {
+  cachedPolylinePath,
+  cachedTieSegments,
+  cachedWorldGeometry,
+  trimmedScreenPolyline,
+} from './geometry-cache.ts';
 import { drawPin, type PinOptions, pointAlongRoute } from './overlay.ts';
-import { cumulativeLengths, sampleAtLength, samplePath, trimPolyline } from './path.ts';
-import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
-
-/** Project a lon/lat path to world coordinates. */
-function worldPath(points: LonLat[]): Vec2[] {
-  return points.map((location) => lonLatToWorld(location));
-}
-
-/** Project world-space points to screen pixels. */
-function projectWorld(points: Vec2[], frame: Frame, camera: Camera): Vec2[] {
-  return points.map((point) => frame.toScreen(point, camera));
-}
+import { sampleAtLength } from './path.ts';
+import { type LonLat, lonLatToWorld } from './projection.ts';
 
 function locationToScreen(location: LonLat, frame: Frame, camera: Camera): Vec2 {
   return frame.toScreen(lonLatToWorld(location), camera);
-}
-
-function meanLatitude(points: LonLat[]): number {
-  if (points.length === 0) {
-    return 0;
-  }
-  return points.reduce((sum, [, lat]) => sum + lat, 0) / points.length;
 }
 
 interface TieStyle {
   camera: Camera;
   color: string;
   options: TrackOptions;
+  maxDistance: number;
 }
 
 /** Draw cross-ties anchored in world space so they stay fixed on the ground as the camera zooms. */
-function drawTies(frame: Frame, world: Vec2[], style: TieStyle): void {
-  const { camera, color, options } = style;
-  const metres = Math.max(1, options.tieSpacing ?? 20);
-  const step = metres * worldUnitsPerMetre(meanLatitude(options.points));
-  const { lengths, total } = cumulativeLengths(world);
-  const half = (options.width ?? 12) * 0.5 + 5;
-  for (let distance = step * 0.5; distance < total; distance += step) {
-    const sample = sampleAtLength(world, lengths, distance);
-    if (!sample) {
-      continue;
+function drawTies(frame: Frame, style: TieStyle): void {
+  const { camera, color, options, maxDistance } = style;
+  const spacing = Math.max(1, options.tieSpacing ?? 20);
+  const width = options.width ?? 12;
+  const segments = cachedTieSegments({
+    points: options.points,
+    camera,
+    viewport: frame.size,
+    spacing,
+    width,
+  });
+  const { ctx } = frame;
+  ctx.save();
+  applyShapeStyle(ctx, { stroke: color, lineWidth: 3, alpha: 0.55 });
+  for (const segment of segments) {
+    if (segment.distance >= maxDistance) {
+      break;
     }
-    const at = frame.toScreen(sample.at, camera);
-    const ahead = frame.toScreen(
-      [sample.at[0] + sample.tangent[0], sample.at[1] + sample.tangent[1]],
-      camera,
-    );
-    const angle = Math.atan2(ahead[1] - at[1], ahead[0] - at[0]);
-    const nx = -Math.sin(angle) * half;
-    const ny = Math.cos(angle) * half;
-    frame.line([at[0] - nx, at[1] - ny], [at[0] + nx, at[1] + ny], {
-      stroke: color,
-      lineWidth: 3,
-      alpha: 0.55,
-    });
+    ctx.beginPath();
+    ctx.moveTo(segment.from[0], segment.from[1]);
+    ctx.lineTo(segment.to[0], segment.to[1]);
+    ctx.stroke();
   }
+  ctx.restore();
 }
 
 /** Options for the casing stroke under a rail track. */
@@ -111,17 +101,33 @@ function resolveCasing(
   };
 }
 
-function drawTrackCasing(
-  frame: Frame,
-  visible: Vec2[],
-  casing: { color: string; width: number },
-): void {
-  frame.polyline(visible, {
-    stroke: casing.color,
-    lineWidth: casing.width,
-    lineCap: 'round',
-    lineJoin: 'round',
-  });
+interface TrackUnderStroke {
+  visible: Vec2[];
+  path?: Path2D;
+  color: string;
+  width: number;
+  casing?: { color: string; width: number };
+  glow: boolean;
+}
+
+function strokeTrackUnder(frame: Frame, stroke: TrackUnderStroke): void {
+  const { visible, path, color, width, casing, glow } = stroke;
+  if (glow) {
+    strokePolyline(
+      frame.ctx,
+      visible,
+      { stroke: color, lineWidth: width + 10, alpha: 0.14, shadowColor: color, shadowBlur: 14 },
+      path,
+    );
+  }
+  if (casing) {
+    strokePolyline(
+      frame.ctx,
+      visible,
+      { stroke: casing.color, lineWidth: casing.width, lineCap: 'round', lineJoin: 'round' },
+      path,
+    );
+  }
 }
 
 /**
@@ -132,38 +138,34 @@ function drawTrackCasing(
  */
 export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   const camera = options.camera ?? frame.camera;
-  const world = trimPolyline(worldPath(options.points), options.progress ?? 1);
-  if (world.length < 2) {
+  const progress = options.progress ?? 1;
+  const visible = trimmedScreenPolyline(options.points, frame, camera, progress);
+  if (visible.length < 2) {
     return [];
   }
-  const visible = projectWorld(world, frame, camera);
+  const geometry = cachedWorldGeometry(options.points);
   const color = options.color ?? frame.theme.border;
   const width = options.width ?? 12;
   const casing = resolveCasing(frame, options, width);
+  const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
   frame.withAlpha(options.alpha ?? 1, () => {
-    if (options.glow) {
-      frame.polyline(visible, {
-        stroke: color,
-        lineWidth: width + 10,
-        alpha: 0.14,
-        shadowColor: color,
-        shadowBlur: 14,
+    strokeTrackUnder(frame, { visible, path, color, width, casing, glow: options.glow ?? false });
+    if (options.ties) {
+      drawTies(frame, {
+        camera,
+        color,
+        options,
+        maxDistance: Math.min(1, progress) * geometry.total,
       });
     }
-    if (casing) {
-      drawTrackCasing(frame, visible, casing);
-    }
-    if (options.ties) {
-      drawTies(frame, world, { camera, color, options });
-    }
-    frame.polyline(visible, {
-      stroke: color,
-      lineWidth: width,
-      lineCap: 'round',
-      lineJoin: 'round',
-    });
+    strokePolyline(
+      frame.ctx,
+      visible,
+      { stroke: color, lineWidth: width, lineCap: 'round', lineJoin: 'round' },
+      path,
+    );
   });
-  return visible;
+  return visible.slice();
 }
 
 /** Style overrides for the station code pill. */
@@ -417,7 +419,12 @@ function sampleScreenPath(
   frame: Frame,
   camera: Camera,
 ): { at: Vec2; angle: number } | undefined {
-  const sample = samplePath(worldPath(points), progress);
+  const geometry = cachedWorldGeometry(points);
+  const sample = sampleAtLength(
+    geometry.world,
+    geometry.lengths,
+    Math.max(0, Math.min(1, progress)) * geometry.total,
+  );
   if (!sample) {
     return undefined;
   }
@@ -501,7 +508,7 @@ function travelProgress(frame: Frame, options: ArrivalOptions, progress: number)
   let end = 1;
   if (stopBefore > 0) {
     const camera = options.camera ?? frame.camera;
-    const total = cumulativeLengths(worldPath(options.points)).total;
+    const total = cachedWorldGeometry(options.points).total;
     if (total > 0) {
       end = Math.max(0, (total - stopBefore / camera.zoom) / total);
     }

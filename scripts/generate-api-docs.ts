@@ -45,7 +45,7 @@ interface EntryRow {
 const FRAME_GROUPS: FrameGroup[] = [
   {
     title: 'Frame state and transforms',
-    methods: ['clear', 'withAlpha', 'withCamera', 'toScreen'],
+    methods: ['clear', 'withAlpha', 'withCamera', 'toScreen', 'child'],
   },
   {
     title: 'Frame shapes and plates',
@@ -154,6 +154,16 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/core/image.ts'],
   },
   {
+    title: 'Caching and platform',
+    intro:
+      'Path2D, gradient/pattern, and offscreen static-layer caches shared by the browser preview and headless Skia. Hosts register their Path2D and canvas factories via `registerCanvasPlatform()`.',
+    files: [
+      'packages/renderer/src/core/platform.ts',
+      'packages/renderer/src/draw/cache.ts',
+      'packages/renderer/src/draw/layer-cache.ts',
+    ],
+  },
+  {
     title: 'Map projection and GeoJSON',
     intro:
       'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, and graticules. GeoJSON stroke widths are screen pixels.',
@@ -230,6 +240,11 @@ const SECTIONS: SectionSpec[] = [
     title: 'Host: fonts',
     intro: 'Bundled Noto font metadata and Skia registration.',
     files: ['packages/renderer/src/host/fonts.ts'],
+  },
+  {
+    title: 'Host: platform',
+    intro: 'Headless Skia registration for Path2D and offscreen canvas factories.',
+    files: ['packages/renderer/src/host/platform.ts'],
   },
   {
     title: 'Host: preview page',

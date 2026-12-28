@@ -2,8 +2,14 @@
 
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
-import { samplePath, trimPolyline } from './path.ts';
+import {
+  cachedPolylinePath,
+  cachedWorldGeometry,
+  trimmedScreenPolyline,
+} from './geometry-cache.ts';
+import { sampleAtLength } from './path.ts';
 import { type LonLat, lonLatToWorld, pixelsPerMetre, worldToLonLat } from './projection.ts';
 
 /**
@@ -363,10 +369,6 @@ export interface RouteOptions {
   head?: boolean;
 }
 
-function projectRoute(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
-  return points.map((p) => locationToScreen(p, frame, camera));
-}
-
 /**
  * Interpolate a lon/lat position along a route by projected distance fraction (0..1).
  *
@@ -383,10 +385,8 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (progress >= 1) {
     return points[points.length - 1]!;
   }
-  const sample = samplePath(
-    points.map((p) => lonLatToWorld(p)),
-    progress,
-  );
+  const geometry = cachedWorldGeometry(points);
+  const sample = sampleAtLength(geometry.world, geometry.lengths, progress * geometry.total);
   return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
 }
 
@@ -398,27 +398,29 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
  */
 export function drawRoute(frame: Frame, options: RouteOptions): void {
   const camera = options.camera ?? frame.camera;
-  const visible = trimPolyline(projectRoute(options.points, frame, camera), options.progress ?? 1);
+  const progress = options.progress ?? 1;
+  const visible = trimmedScreenPolyline(options.points, frame, camera, progress);
   if (visible.length < 2) {
     return;
   }
   const color = options.color ?? frame.theme.accent;
   const width = options.width ?? 6;
   const alpha = options.alpha ?? 1;
+  const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
 
   frame.withAlpha(alpha, () => {
-    frame.polyline(visible, {
-      stroke: color,
-      lineWidth: width + 8,
-      alpha: 0.18,
-      shadowColor: color,
-      shadowBlur: 20,
-    });
-    frame.polyline(visible, {
-      stroke: color,
-      lineWidth: width,
-      lineDash: options.lineDash,
-    });
+    strokePolyline(
+      frame.ctx,
+      visible,
+      { stroke: color, lineWidth: width + 8, alpha: 0.18, shadowColor: color, shadowBlur: 20 },
+      path,
+    );
+    strokePolyline(
+      frame.ctx,
+      visible,
+      { stroke: color, lineWidth: width, lineDash: options.lineDash },
+      path,
+    );
     if (options.head) {
       const head = visible[visible.length - 1]!;
       frame.circle(head, width * 1.5, {

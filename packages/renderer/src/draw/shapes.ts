@@ -119,7 +119,7 @@ export function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radiu
 }
 
 /** Trace an open polyline path on a Canvas2D context. */
-export function tracePolyline(ctx: CanvasRenderingContext2D, points: Vec2[]): void {
+export function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void {
   if (points.length === 0) {
     return;
   }
@@ -130,8 +130,41 @@ export function tracePolyline(ctx: CanvasRenderingContext2D, points: Vec2[]): vo
   }
 }
 
+/**
+ * Stroke a polyline using a prebuilt `Path2D` when available, falling back to tracing
+ * `points` on the context. Applies `style` inside save/restore like `Frame.polyline()`.
+ *
+ * @param ctx Canvas2D context.
+ * @param points Ordered points in pixels (used for the fallback path).
+ * @param style Stroke style or bare color string.
+ * @param path Optional cached `Path2D` for `points`.
+ */
+export function strokePolyline(
+  ctx: CanvasRenderingContext2D,
+  points: readonly Vec2[],
+  style: Shape = {},
+  path?: Path2D,
+): void {
+  const s = toShapeStyle(style, 'stroke');
+  if (!s.stroke || s.stroke === 'transparent') {
+    return;
+  }
+  ctx.save();
+  applyShapeStyle(ctx, s);
+  if (path) {
+    ctx.stroke(path);
+  } else {
+    tracePolyline(ctx, points);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Trace one or more closed polygon rings (first outer, rest holes). */
-export function tracePolygon(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
+export function tracePolygon(
+  ctx: CanvasRenderingContext2D,
+  rings: readonly (readonly Vec2[])[],
+): void {
   ctx.beginPath();
   for (const ring of rings) {
     if (ring.length === 0) {

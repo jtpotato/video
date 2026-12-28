@@ -125,6 +125,24 @@ export class Frame {
     return { width: this.width, height: this.height };
   }
 
+  /**
+   * Create a Frame bound to another 2D context with the same size, time, theme, markers,
+   * and camera (used for offscreen layer rendering).
+   *
+   * @param ctx Target 2D context.
+   * @param camera Camera for the new frame (default current camera).
+   */
+  child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame {
+    return new Frame(ctx, {
+      width: this.width,
+      height: this.height,
+      time: this.time,
+      theme: this.theme,
+      camera,
+      markers: this.markers,
+    });
+  }
+
   /** Look up a named timeline marker (throws a clear error if missing). */
   at(name: string): number {
     const value = this.markers[name];

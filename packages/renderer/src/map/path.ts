@@ -57,10 +57,30 @@ export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
     return [];
   }
   const { lengths, total } = cumulativeLengths(points);
-  if (total <= 0) {
+  return trimPolylineWithLengths(points, lengths, total, progress);
+}
+
+/**
+ * Trim a polyline to a fraction (0..1) using precomputed cumulative lengths.
+ *
+ * @param points Ordered points in any consistent 2D space.
+ * @param lengths Cumulative lengths from `cumulativeLengths(points)`.
+ * @param total Total arc length.
+ * @param progress Fraction of total length to keep, 0..1.
+ */
+export function trimPolylineWithLengths(
+  points: Vec2[],
+  lengths: number[],
+  total: number,
+  progress: number,
+): Vec2[] {
+  if (points.length < 2 || progress <= 0 || total <= 0) {
     return [];
   }
-  const target = Math.min(1, progress) * total;
+  if (progress >= 1) {
+    return points;
+  }
+  const target = progress * total;
   const result: Vec2[] = [points[0]!];
   for (let i = 1; i < points.length; i++) {
     if (lengths[i]! > target) {

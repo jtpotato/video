@@ -27,6 +27,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
     - [`Frame.withAlpha`](#framewithalpha)
     - [`Frame.withCamera`](#framewithcamera)
     - [`Frame.toScreen`](#frametoscreen)
+    - [`Frame.child`](#framechild)
   - [Frame shapes and plates](#frame-shapes-and-plates)
     - [`Frame.rect`](#framerect)
     - [`Frame.roundedRect`](#frameroundedrect)
@@ -137,6 +138,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`toRect`](#torect)
   - [`roundedRectPath`](#roundedrectpath)
   - [`tracePolyline`](#tracepolyline)
+  - [`strokePolyline`](#strokepolyline)
   - [`tracePolygon`](#tracepolygon)
   - [`ArrowOptions`](#arrowoptions)
   - [`drawArrow`](#drawarrow)
@@ -155,6 +157,31 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`loadImage`](#loadimage)
   - [`OptionalImageOptions`](#optionalimageoptions)
   - [`loadOptionalImage`](#loadoptionalimage)
+- [Caching and platform](#caching-and-platform)
+  - [`OffscreenSurface`](#offscreensurface)
+  - [`CanvasPlatform`](#canvasplatform)
+  - [`registerCanvasPlatform`](#registercanvasplatform)
+  - [`resetCanvasPlatform`](#resetcanvasplatform)
+  - [`createPath2D`](#createpath2d)
+  - [`createOffscreenSurface`](#createoffscreensurface)
+  - [`GradientStop`](#gradientstop)
+  - [`LinearGradientOptions`](#lineargradientoptions)
+  - [`RadialGradientOptions`](#radialgradientoptions)
+  - [`cachedLinearGradient`](#cachedlineargradient)
+  - [`cachedRadialGradient`](#cachedradialgradient)
+  - [`cachedPattern`](#cachedpattern)
+  - [`clearStyleCaches`](#clearstylecaches)
+  - [`dataId`](#dataid)
+  - [`cameraKey`](#camerakey-1)
+  - [`Path2DCache`](#path2dcache)
+    - [`Path2DCache.get`](#path2dcacheget)
+    - [`Path2DCache.clear`](#path2dcacheclear)
+  - [`polylinePath`](#polylinepath)
+  - [`polygonPath`](#polygonpath)
+  - [`LayerCacheOptions`](#layercacheoptions)
+  - [`drawCachedLayer`](#drawcachedlayer)
+  - [`clearLayerCache`](#clearlayercache)
+  - [`layerCacheSize`](#layercachesize)
 - [Map projection and GeoJSON](#map-projection-and-geojson)
   - [`LonLat`](#lonlat)
   - [`WORLD_SIZE`](#world_size)
@@ -210,6 +237,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`fractionBetween`](#fractionbetween)
   - [`segmentPoint`](#segmentpoint)
   - [`trimPolyline`](#trimpolyline)
+  - [`trimPolylineWithLengths`](#trimpolylinewithlengths)
   - [`sampleAtLength`](#sampleatlength)
   - [`samplePath`](#samplepath)
   - [`PathGraphOptions`](#pathgraphoptions)
@@ -319,6 +347,8 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`BundledFont`](#bundledfont)
   - [`bundledFonts`](#bundledfonts)
   - [`registerBundledFonts`](#registerbundledfonts)
+- [Host: platform](#host-platform)
+  - [`registerHostPlatform`](#registerhostplatform)
 - [Host: preview page](#host-preview-page)
   - [`PreviewPage`](#previewpage)
   - [`PreviewPageOptions`](#previewpageoptions)
@@ -571,6 +601,19 @@ toScreen(point: Vec2, camera: Camera = this.camera): Vec2
 | --------- | -------- | ------------------------------------------------ |
 | `point`   | `Vec2`   | World-space point.                               |
 | `camera`  | `Camera` | Camera to project with (default `frame.camera`). |
+
+#### `Frame.child`
+
+Create a Frame bound to another 2D context with the same size, time, theme, markers, and camera (used for offscreen layer rendering).
+
+```ts
+child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame
+```
+
+| Parameter | Type                       | Description                                        |
+| --------- | -------------------------- | -------------------------------------------------- |
+| `ctx`     | `CanvasRenderingContext2D` | Target 2D context.                                 |
+| `camera`  | `Camera`                   | Camera for the new frame (default current camera). |
 
 ### Frame shapes and plates
 
@@ -1801,15 +1844,35 @@ function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radius: numb
 Trace an open polyline path on a Canvas2D context.
 
 ```ts
-function tracePolyline(ctx: CanvasRenderingContext2D, points: Vec2[]): void
+function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void
 ```
+
+### `strokePolyline`
+
+Stroke a polyline using a prebuilt `Path2D` when available, falling back to tracing `points` on the context. Applies `style` inside save/restore like `Frame.polyline()`.
+
+```ts
+function strokePolyline(
+  ctx: CanvasRenderingContext2D,
+  points: readonly Vec2[],
+  style: Shape = {},
+  path?: Path2D,
+): void
+```
+
+| Parameter | Type                       | Description                                            |
+| --------- | -------------------------- | ------------------------------------------------------ |
+| `ctx`     | `CanvasRenderingContext2D` | Canvas2D context.                                      |
+| `points`  | `readonly Vec2[]`          | Ordered points in pixels (used for the fallback path). |
+| `style`   | `Shape`                    | Stroke style or bare color string. (default `{}`)      |
+| `path?`   | `Path2D`                   | Optional cached `Path2D` for `points`.                 |
 
 ### `tracePolygon`
 
 Trace one or more closed polygon rings (first outer, rest holes).
 
 ```ts
-function tracePolygon(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void
+function tracePolygon( ctx: CanvasRenderingContext2D, rings: readonly (readonly Vec2[])[], ): void
 ```
 
 ### `ArrowOptions`
@@ -2015,6 +2078,300 @@ function loadOptionalImage(
   source: ImageSource,
   options: OptionalImageOptions = {},
 ): Promise<CanvasImageSource | undefined>
+```
+
+## Caching and platform
+
+Path2D, gradient/pattern, and offscreen static-layer caches shared by the browser preview and headless Skia. Hosts register their Path2D and canvas factories via `registerCanvasPlatform()`.
+
+Source: `packages/renderer/src/core/platform.ts`, `packages/renderer/src/draw/cache.ts`, `packages/renderer/src/draw/layer-cache.ts`
+
+### `OffscreenSurface`
+
+Offscreen canvas and its 2D context.
+
+| Field    | Type                       | Description                                           |
+| -------- | -------------------------- | ----------------------------------------------------- |
+| `canvas` | `CanvasImageSource`        | Canvas usable as a `drawImage` / `drawCanvas` source. |
+| `ctx`    | `CanvasRenderingContext2D` | 2D context bound to the offscreen canvas.             |
+
+### `CanvasPlatform`
+
+Platform hooks supplied by the host (browser globals or headless Skia).
+
+| Field           | Type                                                  | Description                                                 |
+| --------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| `Path2D?`       | `new () => Path2D`                                    | `Path2D` constructor (browser global or `@napi-rs/canvas`). |
+| `createCanvas?` | `(width: number, height: number) => OffscreenSurface` | Create an offscreen canvas and its 2D context.              |
+
+### `registerCanvasPlatform`
+
+Register host Path2D and offscreen canvas factories; safe to call repeatedly.
+
+Browser hosts need not call this: `Path2D`, `OffscreenCanvas`, and `document` are detected automatically. Headless hosts (`@napi-rs/canvas`) register their constructors so caching works identically in preview and export.
+
+```ts
+function registerCanvasPlatform(platform: CanvasPlatform): void
+```
+
+| Parameter  | Type             | Description                                         |
+| ---------- | ---------------- | --------------------------------------------------- |
+| `platform` | `CanvasPlatform` | Path2D constructor and/or offscreen canvas factory. |
+
+### `resetCanvasPlatform`
+
+Clear host platform hooks (mainly for tests).
+
+```ts
+function resetCanvasPlatform(): void
+```
+
+### `createPath2D`
+
+Create a `Path2D`, or `undefined` when the host has no Path2D support.
+
+**Returns:** A new empty path, or `undefined` to fall back to context path tracing.
+
+```ts
+function createPath2D(): Path2D | undefined
+```
+
+### `createOffscreenSurface`
+
+Create an offscreen canvas and 2D context, or `undefined` when unavailable.
+
+```ts
+function createOffscreenSurface( width: number, height: number, ): OffscreenSurface | undefined
+```
+
+| Parameter | Type     | Description              |
+| --------- | -------- | ------------------------ |
+| `width`   | `number` | Canvas width in pixels.  |
+| `height`  | `number` | Canvas height in pixels. |
+
+### `GradientStop`
+
+One color stop in a cached gradient.
+
+| Field    | Type     | Description                          |
+| -------- | -------- | ------------------------------------ |
+| `offset` | `number` | Position along the gradient in 0..1. |
+| `color`  | `string` | CSS color at this stop.              |
+
+### `LinearGradientOptions`
+
+Linear gradient definition used as a cache key.
+
+| Field   | Type                      | Description                              |
+| ------- | ------------------------- | ---------------------------------------- |
+| `from`  | `Vec2`                    | Start point `[x0, y0]` in canvas pixels. |
+| `to`    | `Vec2`                    | End point `[x1, y1]` in canvas pixels.   |
+| `stops` | `readonly GradientStop[]` | Color stops in order.                    |
+
+### `RadialGradientOptions`
+
+Radial gradient definition used as a cache key.
+
+| Field         | Type                      | Description                                      |
+| ------------- | ------------------------- | ------------------------------------------------ |
+| `from`        | `Vec2`                    | Inner circle center `[x0, y0]` in canvas pixels. |
+| `innerRadius` | `number`                  | Inner circle radius in pixels.                   |
+| `to`          | `Vec2`                    | Outer circle center `[x1, y1]` in canvas pixels. |
+| `outerRadius` | `number`                  | Outer circle radius in pixels.                   |
+| `stops`       | `readonly GradientStop[]` | Color stops in order.                            |
+
+### `cachedLinearGradient`
+
+Return a cached linear gradient for `ctx`; repeated frames reuse the same object.
+
+```ts
+function cachedLinearGradient(
+  ctx: CanvasRenderingContext2D,
+  options: LinearGradientOptions,
+): CanvasGradient
+```
+
+| Parameter | Type                       | Description                               |
+| --------- | -------------------------- | ----------------------------------------- |
+| `ctx`     | `CanvasRenderingContext2D` | Canvas2D context the gradient belongs to. |
+| `options` | `LinearGradientOptions`    | Gradient endpoints and color stops.       |
+
+### `cachedRadialGradient`
+
+Return a cached radial gradient for `ctx`; repeated frames reuse the same object.
+
+```ts
+function cachedRadialGradient(
+  ctx: CanvasRenderingContext2D,
+  options: RadialGradientOptions,
+): CanvasGradient
+```
+
+| Parameter | Type                       | Description                               |
+| --------- | -------------------------- | ----------------------------------------- |
+| `ctx`     | `CanvasRenderingContext2D` | Canvas2D context the gradient belongs to. |
+| `options` | `RadialGradientOptions`    | Gradient circles and color stops.         |
+
+### `cachedPattern`
+
+Return a cached pattern for `ctx` keyed by the source image and repetition.
+
+```ts
+function cachedPattern(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  repetition: string = 'repeat',
+): CanvasPattern | null
+```
+
+| Parameter    | Type                       | Description                                       |
+| ------------ | -------------------------- | ------------------------------------------------- |
+| `ctx`        | `CanvasRenderingContext2D` | Canvas2D context the pattern belongs to.          |
+| `source`     | `CanvasImageSource`        | Image, canvas, or video used as the pattern tile. |
+| `repetition` | `string`                   | Tiling mode (default `'repeat'`).                 |
+
+### `clearStyleCaches`
+
+Drop all cached gradients and patterns (e.g. after changing a source image).
+
+```ts
+function clearStyleCaches(): void
+```
+
+### `dataId`
+
+Stable numeric id for an input object (array, GeoJSON, style) used in cache keys.
+
+```ts
+function dataId(value: object): number
+```
+
+| Parameter | Type     | Description         |
+| --------- | -------- | ------------------- |
+| `value`   | `object` | Object to identify. |
+
+### `cameraKey`
+
+Cache key for a camera and viewport; identical cameras produce identical keys.
+
+```ts
+function cameraKey(camera: Camera, width: number, height: number): string
+```
+
+| Parameter | Type     | Description                |
+| --------- | -------- | -------------------------- |
+| `camera`  | `Camera` | Camera state.              |
+| `width`   | `number` | Viewport width in pixels.  |
+| `height`  | `number` | Viewport height in pixels. |
+
+### `Path2DCache`
+
+Bounded LRU cache of `Path2D` objects keyed by data, camera, and progress.
+
+**Properties**
+
+| Property        | Type     | Description             |
+| --------------- | -------- | ----------------------- |
+| `readonly size` | `number` | Number of cached paths. |
+
+#### `Path2DCache.get`
+
+Return the cached path for `key`, building and storing it on a miss.
+
+```ts
+get(key: string, build: () => Path2D | undefined): Path2D | undefined
+```
+
+| Parameter | Type                        | Description                                                          |
+| --------- | --------------------------- | -------------------------------------------------------------------- |
+| `key`     | `string`                    | Cache key identifying the geometry and camera.                       |
+| `build`   | `() => Path2D \| undefined` | Builder returning a path, or `undefined` when Path2D is unavailable. |
+
+#### `Path2DCache.clear`
+
+Drop every cached path.
+
+```ts
+clear(): void
+```
+
+### `polylinePath`
+
+Build a `Path2D` for an open polyline, or `undefined` when Path2D is unavailable.
+
+```ts
+function polylinePath(points: readonly Vec2[]): Path2D | undefined
+```
+
+| Parameter | Type              | Description               |
+| --------- | ----------------- | ------------------------- |
+| `points`  | `readonly Vec2[]` | Ordered points in pixels. |
+
+### `polygonPath`
+
+Build a `Path2D` for closed polygon rings, or `undefined` when Path2D is unavailable.
+
+```ts
+function polygonPath(rings: readonly (readonly Vec2[])[]): Path2D | undefined
+```
+
+| Parameter | Type                           | Description                                        |
+| --------- | ------------------------------ | -------------------------------------------------- |
+| `rings`   | `readonly (readonly Vec2[])[]` | Polygon rings in pixels (first outer, rest holes). |
+
+### `LayerCacheOptions`
+
+Options for `drawCachedLayer()`.
+
+| Field            | Type     | Description                                                                |
+| ---------------- | -------- | -------------------------------------------------------------------------- |
+| `camera?`        | `Camera` | Camera the layer is drawn under (default `frame.camera`).                  |
+| `tolerance?`     | `number` | Max camera drift in screen pixels before re-rendering (default 0 = exact). |
+| `zoomTolerance?` | `number` | Max relative zoom drift before re-rendering (default 0 = exact).           |
+| `alpha?`         | `number` | Opacity multiplier applied when blitting the cached layer (default 1).     |
+
+### `drawCachedLayer`
+
+Draw a camera-dependent layer through an offscreen canvas cache.
+
+The first frame at a new camera draws directly (returns `false`, so the caller draws on `frame`); once the camera holds still (or stays within `tolerance`), the layer is rendered once into an offscreen canvas and blitted on later frames. The cache is invalidated when `key` changes (data/style change), the viewport changes, or the camera moves beyond the tolerance. With the default zero tolerance the output is a pure function of the camera.
+
+**Returns:** `true` when the layer was blitted from cache; `false` when the caller must draw.
+
+```ts
+function drawCachedLayer(
+  frame: Frame,
+  key: string,
+  options: LayerCacheOptions,
+  draw: (layer: Frame) => void,
+): boolean
+```
+
+| Parameter | Type                     | Description                                               |
+| --------- | ------------------------ | --------------------------------------------------------- |
+| `frame`   | `Frame`                  | Current frame.                                            |
+| `key`     | `string`                 | Cache key identifying the layer content (data and style). |
+| `options` | `LayerCacheOptions`      | Camera, tolerance, and alpha options.                     |
+| `draw`    | `(layer: Frame) => void` | Draws the layer into the frame passed to it.              |
+
+### `clearLayerCache`
+
+Drop cached layers, optionally only one key.
+
+```ts
+function clearLayerCache(key?: string): void
+```
+
+| Parameter | Type     | Description                                          |
+| --------- | -------- | ---------------------------------------------------- |
+| `key?`    | `string` | Layer key to drop; omit to clear every cached layer. |
+
+### `layerCacheSize`
+
+Number of layer cache entries currently retained.
+
+```ts
+function layerCacheSize(): number
 ```
 
 ## Map projection and GeoJSON
@@ -2672,6 +3029,26 @@ function trimPolyline(points: Vec2[], progress: number): Vec2[]
 | ---------- | -------- | ------------------------------------------ |
 | `points`   | `Vec2[]` | Ordered points in any consistent 2D space. |
 | `progress` | `number` | Fraction of total length to keep, 0..1.    |
+
+### `trimPolylineWithLengths`
+
+Trim a polyline to a fraction (0..1) using precomputed cumulative lengths.
+
+```ts
+function trimPolylineWithLengths(
+  points: Vec2[],
+  lengths: number[],
+  total: number,
+  progress: number,
+): Vec2[]
+```
+
+| Parameter  | Type       | Description                                          |
+| ---------- | ---------- | ---------------------------------------------------- |
+| `points`   | `Vec2[]`   | Ordered points in any consistent 2D space.           |
+| `lengths`  | `number[]` | Cumulative lengths from `cumulativeLengths(points)`. |
+| `total`    | `number`   | Total arc length.                                    |
+| `progress` | `number`   | Fraction of total length to keep, 0..1.              |
 
 ### `sampleAtLength`
 
@@ -3939,6 +4316,20 @@ Register the bundled Noto fonts with Skia; safe to call repeatedly.
 
 ```ts
 function registerBundledFonts(): void
+```
+
+## Host: platform
+
+Headless Skia registration for Path2D and offscreen canvas factories.
+
+Source: `packages/renderer/src/host/platform.ts`
+
+### `registerHostPlatform`
+
+Register `@napi-rs/canvas` Path2D and offscreen canvas factories with the renderer. Call once in headless hosts before rendering; safe to call repeatedly.
+
+```ts
+function registerHostPlatform(): void
 ```
 
 ## Host: preview page

@@ -12,6 +12,7 @@ import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
+import { registerHostPlatform } from './platform.ts';
 
 /** Options for `renderVideo()`. */
 export interface RenderOptions {
@@ -533,6 +534,7 @@ export async function renderVideo(
   options: RenderOptions = {},
 ): Promise<string> {
   registerBundledFonts();
+  registerHostPlatform();
   const plan = buildPlan(video, projectDir, options);
   mkdirSync(dirname(plan.out), { recursive: true });
   if (shouldRenderParallel(plan)) {

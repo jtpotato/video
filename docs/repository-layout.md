@@ -29,9 +29,12 @@ video/
 │       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
+│       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
+│       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
+│       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for static camera layers
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
@@ -48,6 +51,7 @@ video/
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
 │       │   │   ├── osm.ts                 # Host-side OSM CLI and re-exports of browser-safe Overpass fetch helpers
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
+│       │   │   ├── platform.ts            # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
 │       │   │   ├── render-worker.ts       # Child-process worker: renders one frame range and encodes an H.264 segment
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
@@ -55,6 +59,7 @@ video/
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines
