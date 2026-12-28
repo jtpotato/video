@@ -3,17 +3,18 @@
 A faithful port of the archived Motion Canvas project [`videos/genshin-visions`](../genshin-visions)
 onto the custom renderer, kept as a **library gauge**: it exercises a different visual language
 (typographic scenes, code typing, geometric diagrams, point clouds, distance demos) than the map
-videos. It is **not** an active video: the folder is excluded from `videos.json` and from the bun
-workspaces, and it has its own package name, `@video/genshin-visions-port`. The archived original
-stays untouched.
+videos. It is **not** an active video: the folder is absent from `videos.json`, so the root
+`build`/`dev`/`verify` scripts skip it, but it is a bun workspace (`@video/genshin-visions-port`)
+so `bun run --filter @video/genshin-visions-port <script>` works from the repo root. The archived
+original stays untouched.
 
 ## Running
 
 ```bash
+bun run --filter @video/genshin-visions-port dev        # preview (port 5177)
+bun run --filter @video/genshin-visions-port still
+bun run --filter @video/genshin-visions-port verify
 cd videos/genshin-visions-port
-bun ../../packages/renderer/src/host/dev.ts          # preview (port 5177)
-bun ../../packages/renderer/src/host/cli.ts --still 8
-bun ../../packages/renderer/src/host/cli.ts --check --sheet
 bun ../../packages/renderer/src/host/cli.ts --duration 2 --scale 0.5 --out output/draft.mp4
 ```
 

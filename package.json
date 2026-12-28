@@ -9,8 +9,7 @@
   "workspaces": [
     "packages/*",
     "videos/*",
-    "!videos/genshin-visions",
-    "!videos/genshin-visions-port"
+    "!videos/genshin-visions"
   ],
   "scripts": {
     "postinstall": "bun --filter @video/renderer build && bun --filter @video/data build",
