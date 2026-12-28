@@ -873,6 +873,16 @@ interface OsmOptions {
   lod?: GeoJSONLod | false;
 }
 function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void
+interface BakedOsmBasemap {
+  image: CanvasImageSource;
+  at: Vec2;
+  size: Size;
+}
+interface BakeOsmOptions extends OsmOptions {
+  width: number;
+  targetZoom?: number;
+}
+function bakeOsmBasemap( bbox: [west: number, south: number, east: number, north: number], data: unknown, options: BakeOsmOptions, ): BakedOsmBasemap | undefined
 interface PointsOptions {
   camera?: Camera;
   radius?: number;

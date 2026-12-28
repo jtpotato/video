@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { asGeoJSON, Frame, OSM_STYLES } from '@video/renderer';
+import {
+  asGeoJSON,
+  bakeOsmBasemap,
+  Frame,
+  lonLatToWorld,
+  OSM_STYLES,
+  registerCanvasPlatform,
+  resetCanvasPlatform,
+} from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -232,5 +240,29 @@ describe('f.points and GeoJSON point radius', () => {
     calls.length = 0;
     frame.geo({ type: 'Point', coordinates: [0, 0] });
     expect(calls.find((call) => call.name === 'arc')?.args[2]).toBeCloseTo(3, 6);
+  });
+});
+
+describe('bakeOsmBasemap', () => {
+  test('rasterizes into a world-space rectangle', () => {
+    const { ctx, calls } = createMockCtx();
+    registerCanvasPlatform({
+      createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx }),
+    });
+    const baked = bakeOsmBasemap([0, 0, 1, 1], osmDrawFixture, { variant: 'light', width: 200 });
+    resetCanvasPlatform();
+    const topLeft = lonLatToWorld([0, 1]);
+    const bottomRight = lonLatToWorld([1, 0]);
+    expect(baked?.at[0]).toBeCloseTo(topLeft[0]);
+    expect(baked?.at[1]).toBeCloseTo(topLeft[1]);
+    expect(baked?.size.width).toBeCloseTo(bottomRight[0] - topLeft[0]);
+    expect(baked?.size.height).toBeCloseTo(bottomRight[1] - topLeft[1]);
+    expect(calls.some((call) => call.name === 'fill')).toBe(true);
+  });
+
+  test('returns undefined without offscreen canvas support', () => {
+    resetCanvasPlatform();
+    const baked = bakeOsmBasemap([0, 0, 1, 1], osmDrawFixture, { variant: 'light', width: 200 });
+    expect(baked).toBeUndefined();
   });
 });

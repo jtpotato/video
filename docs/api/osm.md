@@ -128,6 +128,49 @@ function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void
 | `data`    | `unknown`    | OSM FeatureCollection JSON (validated with `asGeoJSON()`).           |
 | `options` | `OsmOptions` | Palette, layer filter, and per-layer style overrides. (default `{}`) |
 
+### `BakedOsmBasemap`
+
+A static raster of an OSM basemap, positioned in world space.
+
+| Field   | Type                | Description                                          |
+| ------- | ------------------- | ---------------------------------------------------- |
+| `image` | `CanvasImageSource` | Rasterized basemap canvas.                           |
+| `at`    | `Vec2`              | World-space top-left corner where the raster starts. |
+| `size`  | `Size`              | World-space size the raster covers.                  |
+
+### `BakeOsmOptions`
+
+Options for `bakeOsmBasemap()`.
+
+Extends `OsmOptions`.
+
+| Field         | Type     | Description                                                                                                                                              |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`       | `number` | Raster width in pixels; height follows the bounding box's world aspect.                                                                                  |
+| `targetZoom?` | `number` | Camera zoom the raster is expected to be drawn at (default: the bake zoom). Stroke widths are pre-scaled so they match normal live drawing at this zoom. |
+
+### `bakeOsmBasemap`
+
+Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
+
+Draw the result with `f.image(baked.image, baked.at, baked.size)` inside `f.withCamera()` so a static basemap costs one image blit per frame instead of re-rasterizing vector geometry as the camera zooms. Pass `targetZoom` so stroke widths and LOD match normal live drawing at the zoom the raster is shown at.
+
+**Returns:** The raster and its world-space placement, or `undefined` without offscreen canvas support.
+
+```ts
+function bakeOsmBasemap(
+  bbox: [west: number, south: number, east: number, north: number],
+  data: unknown,
+  options: BakeOsmOptions,
+): BakedOsmBasemap | undefined
+```
+
+| Parameter | Type                                                         | Description                                                            |
+| --------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `bbox`    | `[west: number, south: number, east: number, north: number]` | Geographic bounds `[west, south, east, north]` the raster covers.      |
+| `data`    | `unknown`                                                    | OSM FeatureCollection JSON (validated with `asGeoJSON()`).             |
+| `options` | `BakeOsmOptions`                                             | Palette, layer filter, style overrides, target zoom, and raster width. |
+
 ### `PointsOptions`
 
 Options for `drawPoints()` / `f.points()`.

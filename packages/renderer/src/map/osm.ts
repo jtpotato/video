@@ -1,7 +1,8 @@
 /** @layout OSM layer styles, basemap drawing, and screen-space point lists */
 
-import type { Camera, Vec2 } from '../core/camera.ts';
-import type { Frame } from '../core/frame.ts';
+import type { Bounds, Camera, Size, Vec2 } from '../core/camera.ts';
+import { Frame } from '../core/frame.ts';
+import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 import { dataId } from '../draw/cache.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
@@ -14,7 +15,7 @@ import {
   type GeoJSONLod,
 } from './geojson.ts';
 import { locationToScreen } from './overlay.ts';
-import type { LonLat } from './projection.ts';
+import { type LonLat, lonLatToBounds } from './projection.ts';
 
 /** Fixed OSM basemap layer taxonomy shared by the fetcher and `f.osm`. */
 export const OSM_LAYERS = [
@@ -304,6 +305,147 @@ export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): 
     return;
   }
   draw(frame);
+}
+
+/** A static raster of an OSM basemap, positioned in world space. */
+export interface BakedOsmBasemap {
+  /** Rasterized basemap canvas. */
+  image: CanvasImageSource;
+  /** World-space top-left corner where the raster starts. */
+  at: Vec2;
+  /** World-space size the raster covers. */
+  size: Size;
+}
+
+/** Options for `bakeOsmBasemap()`. */
+export interface BakeOsmOptions extends OsmOptions {
+  /** Raster width in pixels; height follows the bounding box's world aspect. */
+  width: number;
+  /**
+   * Camera zoom the raster is expected to be drawn at (default: the bake zoom).
+   * Stroke widths are pre-scaled so they match normal live drawing at this zoom.
+   */
+  targetZoom?: number;
+}
+
+function scaledStrokeStyle(style: ShapeStyle, scale: number): ShapeStyle {
+  if (scale === 1) {
+    return style;
+  }
+  const width = style.lineWidth ?? style.width;
+  return width === undefined ? style : { ...style, lineWidth: width * scale };
+}
+
+function scaledFeatureStyle(base: FeatureStyleFn, scale: number): FeatureStyleFn {
+  if (scale === 1) {
+    return base;
+  }
+  return (feature) => {
+    const style = base(feature);
+    return style ? scaledStrokeStyle(style, scale) : style;
+  };
+}
+
+function bakeCamera(bounds: Bounds, width: number): Camera {
+  return {
+    x: (bounds.minX + bounds.maxX) / 2,
+    y: (bounds.minY + bounds.maxY) / 2,
+    zoom: width / (bounds.maxX - bounds.minX),
+    rotation: 0,
+  };
+}
+
+interface BakedOsmDraw {
+  surface: OffscreenSurface;
+  size: Size;
+  geo: GeoJSON;
+  camera: Camera;
+  featureStyle: FeatureStyleFn;
+  lod: GeoJSONLod | undefined;
+}
+
+function drawBakedOsm(draw: BakedOsmDraw): void {
+  const frame = new Frame(draw.surface.ctx, {
+    width: draw.size.width,
+    height: draw.size.height,
+    time: 0,
+    camera: draw.camera,
+  });
+  drawGeoJSON(frame, draw.geo, {
+    camera: draw.camera,
+    featureStyle: draw.featureStyle,
+    cull: false,
+    lod: draw.lod,
+  });
+}
+
+/**
+ * Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
+ *
+ * Draw the result with `f.image(baked.image, baked.at, baked.size)` inside
+ * `f.withCamera()` so a static basemap costs one image blit per frame instead of
+ * re-rasterizing vector geometry as the camera zooms. Pass `targetZoom` so stroke
+ * widths and LOD match normal live drawing at the zoom the raster is shown at.
+ *
+ * @param bbox Geographic bounds `[west, south, east, north]` the raster covers.
+ * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
+ * @param options Palette, layer filter, style overrides, target zoom, and raster width.
+ * @returns The raster and its world-space placement, or `undefined` without offscreen canvas support.
+ */
+export function bakeOsmBasemap(
+  bbox: [west: number, south: number, east: number, north: number],
+  data: unknown,
+  options: BakeOsmOptions,
+): BakedOsmBasemap | undefined {
+  const geo = osmGeoJSON(data);
+  const palette = OSM_STYLES[options.variant ?? 'dark'];
+  const bounds = lonLatToBounds({ west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3] });
+  const width = Math.max(1, Math.round(options.width));
+  const height = Math.max(
+    1,
+    Math.round((width * (bounds.maxY - bounds.minY)) / (bounds.maxX - bounds.minX)),
+  );
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  const camera = bakeCamera(bounds, width);
+  const strokeScale = options.targetZoom === undefined ? 1 : camera.zoom / options.targetZoom;
+  const baseStyle = cachedOsmFeatureStyle(geo, palette, options, osmOptionsKey(options));
+  drawBakedOsm({
+    surface,
+    size: { width, height },
+    geo,
+    camera,
+    featureStyle: scaledFeatureStyle(baseStyle, strokeScale),
+    lod: bakeLod(options, strokeScale),
+  });
+  return {
+    image: surface.canvas as CanvasImageSource,
+    at: [bounds.minX, bounds.minY],
+    size: { width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY },
+  };
+}
+
+function scaleLodSizes(lod: GeoJSONLod, scale: number): GeoJSONLod {
+  const scaled: GeoJSONLod = {
+    minFeatureSize: lod.minFeatureSize === undefined ? undefined : lod.minFeatureSize * scale,
+    layerMinSize: lod.layerMinSize
+      ? Object.fromEntries(
+          Object.entries(lod.layerMinSize).map(([layer, size]) => [layer, size * scale]),
+        )
+      : undefined,
+    layerZooms: lod.layerZooms,
+  };
+  return scaled;
+}
+
+function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | undefined {
+  const lod = osmLod(options);
+  if (!lod || strokeScale === 1) {
+    return lod;
+  }
+  return scaleLodSizes(lod, 1 / strokeScale);
 }
 
 /** Options for `drawPoints()` / `f.points()`. */

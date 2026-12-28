@@ -2,6 +2,8 @@
 
 import { loadOsmBasemap, loadWorldMap, type OsmLayer } from '@video/data';
 import {
+  type BakedOsmBasemap,
+  bakeOsmBasemap,
   easeInOutQuad,
   type Frame,
   journeyCamera,
@@ -33,6 +35,10 @@ const DETAIL_LAYERS: readonly OsmLayer[] = [
 const REGION_LAYERS: readonly OsmLayer[] = ['ocean', 'green', 'water', 'road_major'];
 
 const DURATION = 11.55;
+const CLOSE_SPAN = 0.32;
+const WIDE_SPAN = 2.6;
+const DETAIL_SPAN_MAX = 0.95;
+const DETAIL_SPAN_MIN = 0.34;
 
 export const world = await loadWorldMap({ resolution: '50m' });
 const SEOUL_BBOX: [number, number, number, number] = [126.93, 37.52, 127.02, 37.58];
@@ -66,6 +72,62 @@ const DETAIL_STYLES = Object.fromEntries(
   DETAIL_LAYERS.map((layer) => [layer, { alpha: 1 }]),
 ) as Partial<Record<OsmLayer, ShapeStyle>>;
 
+type LonLatBBox = [west: number, south: number, east: number, north: number];
+
+// Baked rasters: the detailed map is sized for the closest arrival zoom with 2x
+// oversampling; the regional backdrop matches the widest fade viewport.
+function zoomForSpan(span: number): number {
+  return 1920 / ((span / 360) * 4096);
+}
+
+interface SpanBake {
+  bbox: LonLatBBox;
+  layers: readonly OsmLayer[];
+  span: number;
+  oversample?: number;
+}
+
+function bakeAtDataSpan(data: unknown, options: SpanBake): BakedOsmBasemap | undefined {
+  const { bbox, layers, span, oversample = 1 } = options;
+  const width = Math.ceil((1920 * (bbox[2] - bbox[0]) * oversample) / span);
+  return bakeOsmBasemap(bbox, data, {
+    variant: 'light',
+    layers,
+    width,
+    targetZoom: zoomForSpan(CLOSE_SPAN),
+  });
+}
+
+interface BakedCity {
+  region: BakedOsmBasemap | undefined;
+  regionBbox: LonLatBBox;
+  basemap: BakedOsmBasemap | undefined;
+}
+
+function bakeCity(
+  region: unknown,
+  regionBbox: LonLatBBox,
+  basemap: unknown,
+  basemapBbox: LonLatBBox,
+): BakedCity {
+  return {
+    region: bakeAtDataSpan(region, {
+      bbox: regionBbox,
+      layers: REGION_LAYERS,
+      span: DETAIL_SPAN_MAX,
+    }),
+    regionBbox,
+    basemap: bakeAtDataSpan(basemap, {
+      bbox: basemapBbox,
+      layers: DETAIL_LAYERS,
+      span: CLOSE_SPAN,
+    }),
+  };
+}
+
+export const seoulCity = bakeCity(seoulRegion, SEOUL_REGION_BBOX, seoulBasemap, SEOUL_BBOX);
+export const busanCity = bakeCity(busanRegion, BUSAN_REGION_BBOX, busanBasemap, BUSAN_BBOX);
+
 const routeStyle = {
   color: walkAmber,
   width: 8,
@@ -74,10 +136,6 @@ const routeStyle = {
 };
 
 const travel = cues.arriveBusan - cues.departSeoul;
-const CLOSE_SPAN = 0.32;
-const WIDE_SPAN = 2.6;
-const DETAIL_SPAN_MAX = 0.95;
-const DETAIL_SPAN_MIN = 0.34;
 
 const stationLabel = (stop: { korean: string; latin: string }) => ({
   primary: stop.korean,
@@ -112,13 +170,30 @@ function detailAlpha(f: Frame): number {
   return Math.max(0, Math.min(1, (DETAIL_SPAN_MAX - span) / (DETAIL_SPAN_MAX - DETAIL_SPAN_MIN)));
 }
 
-type RegionBBox = [west: number, south: number, east: number, north: number];
-
-function drawRegionLand(f: Frame, bbox: RegionBBox): void {
+function drawRegionLand(f: Frame, bbox: LonLatBBox): void {
   const [west, south, east, north] = bbox;
   const [left, top] = f.toScreen(lonLatToWorld([west, north]));
   const [right, bottom] = f.toScreen(lonLatToWorld([east, south]));
   f.rect([left, top, right - left, bottom - top], f.theme.land);
+}
+
+const SEOUL_CITY = { region: seoulRegion, basemap: seoulBasemap, baked: seoulCity };
+const BUSAN_CITY = {
+  region: busanRegion,
+  basemap: busanBasemap,
+  baked: busanCity,
+};
+
+function drawBakedCity(f: Frame, city: BakedCity): boolean {
+  if (!city.region || !city.basemap) {
+    return false;
+  }
+  const { region, basemap } = city;
+  f.withCamera(f.camera, () => {
+    f.image(region.image, region.at, region.size);
+    f.image(basemap.image, basemap.at, basemap.size);
+  });
+  return true;
 }
 
 function drawCityBasemaps(f: Frame): void {
@@ -127,13 +202,14 @@ function drawCityBasemaps(f: Frame): void {
     return;
   }
   const pastDaejeon = f.tween('departSeoul', travel, easeInOutQuad) > ktxStops.daejeon.fraction;
-  const region = pastDaejeon ? busanRegion : seoulRegion;
-  const regionBbox = pastDaejeon ? BUSAN_REGION_BBOX : SEOUL_REGION_BBOX;
-  const basemap = pastDaejeon ? busanBasemap : seoulBasemap;
+  const city = pastDaejeon ? BUSAN_CITY : SEOUL_CITY;
   f.withAlpha(alpha, () => {
-    drawRegionLand(f, regionBbox);
-    f.osm(region, { variant: 'light', styles: DETAIL_STYLES });
-    f.osm(basemap, { variant: 'light', styles: DETAIL_STYLES });
+    drawRegionLand(f, city.baked.regionBbox);
+    if (drawBakedCity(f, city.baked)) {
+      return;
+    }
+    f.osm(city.region, { variant: 'light', styles: DETAIL_STYLES });
+    f.osm(city.basemap, { variant: 'light', styles: DETAIL_STYLES });
   });
 }
 
