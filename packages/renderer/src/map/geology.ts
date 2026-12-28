@@ -42,7 +42,7 @@ export type GeologyHighlight =
       stroke?: string;
       /** Outline width in screen pixels for highlighted features (default 2.5). */
       lineWidth?: number;
-      /** Soft shadow glow color for highlighted top faces. */
+      /** Soft shadow glow color for highlighted top faces and their outline. */
       glow?: string;
     };
 
@@ -532,7 +532,15 @@ function drawOutline(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: numbe
   ctx.globalAlpha = baseAlpha * face.alpha;
   ctx.strokeStyle = outline.color;
   ctx.lineWidth = outline.lineWidth;
+  if (face.glow) {
+    ctx.shadowColor = face.glow;
+    ctx.shadowBlur = 18;
+  }
   ctx.stroke();
+  if (face.glow) {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+  }
 }
 
 function pickStroke(

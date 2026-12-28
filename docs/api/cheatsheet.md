@@ -264,7 +264,7 @@ interface GeologyCategory {
   stroke?: string;
   lineWidth?: number;
 }
-type GeologyHighlight = | string | { /** Category key to highlight. */ category?: string; /** Feature id to highlight. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; /** Opacity applied to non-highlighted features, 0..1 (default 0.2). */ dim?: number; /** Fill color override for highlighted features. */ color?: string; /** Extra extrusion in metres for highlighted features. */ lift?: number; /** Outline color for highlighted features. */ stroke?: string; /** Outline width in screen pixels for highlighted features (default 2.5). */ lineWidth?: number; /** Soft shadow glow color for highlighted top faces. */ glow?: string; };
+type GeologyHighlight = | string | { /** Category key to highlight. */ category?: string; /** Feature id to highlight. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; /** Opacity applied to non-highlighted features, 0..1 (default 0.2). */ dim?: number; /** Fill color override for highlighted features. */ color?: string; /** Extra extrusion in metres for highlighted features. */ lift?: number; /** Outline color for highlighted features. */ stroke?: string; /** Outline width in screen pixels for highlighted features (default 2.5). */ lineWidth?: number; /** Soft shadow glow color for highlighted top faces and their outline. */ glow?: string; };
 interface GeologyOptions {
   categories: Record<string, GeologyCategory>;
   camera?: Camera3D;

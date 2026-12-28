@@ -261,8 +261,8 @@ export const graniteRegions: GraniteRegion[] = [
     bounds: { west: 126.85, south: 37.48, east: 127.06, north: 37.72 },
     bokehRange: [7000, 13000],
     peaks: [
-      { name: '북한산', details: 'Bukhansan · 836 m', at: [126.977, 37.659], primary: true },
-      { name: '인왕산', details: 'Inwangsan · 338 m', at: [126.959, 37.587] },
+      { name: '북한산', details: 'Bukhansan · 836 m', at: [126.988, 37.658], primary: true },
+      { name: '인왕산', details: 'Inwangsan · 338 m', at: [126.958, 37.579] },
     ],
   },
   {
@@ -273,16 +273,10 @@ export const graniteRegions: GraniteRegion[] = [
     bounds: { west: 126.95, south: 37.5, east: 127.17, north: 37.76 },
     bokehRange: [10500, 9500],
     peaks: [
-      {
-        name: '불암산',
-        details: 'Bulamsan · 508 m',
-        at: [127.094, 37.664],
-        primary: true,
-        labelOffset: [110, -165],
-      },
-      { name: '도봉산', details: 'Dobongsan · 740 m', at: [127.015, 37.699] },
-      { name: '수락산', details: 'Suraksan · 638 m', at: [127.082, 37.699] },
-      { name: '용마산', details: 'Yongmasan · 348 m', at: [127.097, 37.571] },
+      { name: '불암산', details: 'Bulamsan · 508 m', at: [127.111, 37.698], primary: true },
+      { name: '도봉산', details: 'Dobongsan · 740 m', at: [127.015, 37.7] },
+      { name: '수락산', details: 'Suraksan · 638 m', at: [127.085, 37.698] },
+      { name: '용마산', details: 'Yongmasan · 348 m', at: [127.055, 37.573] },
     ],
   },
   {
@@ -293,8 +287,13 @@ export const graniteRegions: GraniteRegion[] = [
     bounds: { west: 126.86, south: 37.39, east: 127.05, north: 37.55 },
     bokehRange: [5000, 5000],
     peaks: [
-      { name: '관악산', details: 'Gwanaksan · 629 m', at: [126.965, 37.44], primary: true },
-      { name: '삼성산', details: 'Samseongsan · 480 m', at: [126.938, 37.435] },
+      { name: '관악산', details: 'Gwanaksan · 629 m', at: [126.965, 37.445], primary: true },
+      {
+        name: '삼성산',
+        details: 'Samseongsan · 480 m',
+        at: [126.945, 37.435],
+        labelOffset: [0, 30],
+      },
     ],
   },
   {
@@ -305,6 +304,21 @@ export const graniteRegions: GraniteRegion[] = [
     bokehRange: [17000, 22000],
     peaks: [],
   },
+];
+
+/** Every mountain labelled on the map, with the granite region that highlights it. */
+export interface Mountain extends GranitePeak {
+  /** Granite region key that highlights this peak (undefined for non-granite hills). */
+  region?: string;
+}
+
+export const mountains: Mountain[] = [
+  ...graniteRegions.flatMap((region) =>
+    region.peaks.map((peak) => ({ ...peak, region: region.key })),
+  ),
+  { name: '남산', details: 'Namsan · 262 m', at: [126.988, 37.551], labelOffset: [0, 30] },
+  { name: '청계산', details: 'Cheonggyesan · 618 m', at: [127.055, 37.408] },
+  { name: '남한산성', details: 'Namhansanseong · 480 m', at: [127.181, 37.479] },
 ];
 
 /** Look up a granite region by its key. */

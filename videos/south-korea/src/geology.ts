@@ -21,6 +21,8 @@ import {
   graniteRegion,
   legendEntries,
   lithology,
+  type Mountain,
+  mountains,
   type Town,
   towns,
 } from './geology-data.ts';
@@ -30,9 +32,11 @@ export const DURATION = 18.6;
 const VIEWPORT = { width: 1920, height: 1080 };
 const HIGHLIGHT_DIM = 0.5;
 const HIGHLIGHT_STROKE = '#ffffff';
+const HIGHLIGHT_GLOW = 'rgba(255, 255, 255, 0.9)';
 const HIGHLIGHT_LINE_WIDTH = 4;
 const DEFAULT_BOKEH_RANGE: [number, number] = [14000, 16000];
 const BOKEH_FALLOFF = 8000;
+const DIM_MOUNTAIN_ALPHA = 0.42;
 const FADE_IN = 0.55;
 const FADE_OUT = 0.5;
 
@@ -126,6 +130,7 @@ function highlightOption(state: GraniteHighlightState): GeologyHighlight {
     dim: 1 - (1 - HIGHLIGHT_DIM) * weight,
     stroke: HIGHLIGHT_STROKE,
     lineWidth: HIGHLIGHT_LINE_WIDTH * weight,
+    glow: HIGHLIGHT_GLOW,
   };
   return region.where
     ? { ...weighted, where: region.where }
@@ -157,12 +162,7 @@ export function drawGeologyMap(f: Frame): void {
   });
 }
 
-function drawPrimaryPeak(
-  f: Frame,
-  peak: GraniteRegion['peaks'][number],
-  anchor: Anchor,
-  weight: number,
-): void {
+function drawPrimaryPeak(f: Frame, peak: Mountain, anchor: Anchor, weight: number): void {
   const { at, scale } = anchor;
   const [ox, oy] = peak.labelOffset ?? [0, -132];
   f.placeLabel(
@@ -181,40 +181,49 @@ function drawPrimaryPeak(
   );
 }
 
-function drawSummitLabel(
-  f: Frame,
-  peak: GraniteRegion['peaks'][number],
-  anchor: Anchor,
-  weight: number,
-): void {
-  if (peak.primary) {
-    drawPrimaryPeak(f, peak, anchor, weight);
+function drawSummitLabel(f: Frame, peak: Mountain, anchor: Anchor, style: MountainStyle): void {
+  if (style.primary) {
+    drawPrimaryPeak(f, peak, anchor, style.weight);
     return;
   }
   const { at, scale } = anchor;
-  f.text(peak.name, at[0], at[1] - 44 * scale, {
+  const [ox, oy] = peak.labelOffset ?? [0, -44];
+  f.text(peak.name, at[0] + ox * scale, at[1] + oy * scale, {
     fontSize: 26 * scale,
     weight: 700,
     color: f.theme.foreground,
     strokeColor: paper,
     strokeWidth: 6,
     align: 'center',
-    alpha: weight,
+    alpha: style.weight,
   });
 }
 
-function drawSummit(f: Frame, region: GraniteRegion, weight: number): void {
-  for (const peak of region.peaks) {
-    const anchor = groundAnchor(f, peak.at);
-    if (!anchor) {
-      continue;
-    }
-    f.peakMarker(anchor.at, {
-      alpha: weight,
-      radius: (peak.primary ? 13 : 10) * anchor.scale,
-    });
-    drawSummitLabel(f, peak, anchor, weight);
+interface MountainStyle {
+  weight: number;
+  active: boolean;
+  primary: boolean;
+}
+
+function mountainStyle(mountain: Mountain, state?: GraniteHighlightState): MountainStyle {
+  const active = state !== undefined && state.weight > 0.01 && mountain.region === state.region.key;
+  if (!active) {
+    return { weight: DIM_MOUNTAIN_ALPHA, active: false, primary: false };
   }
+  return { weight: state.weight, active: true, primary: mountain.primary === true };
+}
+
+function drawMountain(f: Frame, mountain: Mountain, state?: GraniteHighlightState): void {
+  const anchor = groundAnchor(f, mountain.at);
+  if (!anchor) {
+    return;
+  }
+  const style = mountainStyle(mountain, state);
+  f.peakMarker(anchor.at, {
+    alpha: style.weight,
+    radius: (style.primary ? 13 : style.active ? 10 : 8) * anchor.scale,
+  });
+  drawSummitLabel(f, mountain, anchor, style);
 }
 
 function drawTown(f: Frame, town: Town): void {
@@ -255,20 +264,18 @@ function drawRingTitle(f: Frame, weight: number): void {
   );
 }
 
-/** Screen-space layer: title, town names, summit markers, place labels, and ring caption. */
+/** Screen-space layer: title, town names, mountain labels, and ring caption. */
 export function drawAnnotations(f: Frame): void {
   drawTitle(f);
   for (const town of towns) {
     drawTown(f, town);
   }
   const state = highlightAt(f.time);
-  if (!state || state.weight <= 0.01) {
-    return;
+  for (const mountain of mountains) {
+    drawMountain(f, mountain, state);
   }
-  if (state.region.key === 'granites') {
+  if (state && state.weight > 0.01 && state.region.key === 'granites') {
     drawRingTitle(f, state.weight);
-  } else {
-    drawSummit(f, state.region, state.weight);
   }
 }
 

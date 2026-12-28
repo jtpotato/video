@@ -519,6 +519,30 @@ describe('south-korea geology scene', () => {
   });
 });
 
+describe('south-korea geology mountains', () => {
+  test('labels every mountain in the overview', () => {
+    const texts = renderGeology(0.5)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    for (const label of [
+      '북한산',
+      '인왕산',
+      '도봉산',
+      '수락산',
+      '불암산',
+      '용마산',
+      '관악산',
+      '삼성산',
+      '남산',
+      '청계산',
+      '남한산성',
+    ]) {
+      expect(joined).toContain(label);
+    }
+  });
+});
+
 describe('south-korea geology towns and Bulamsan', () => {
   test('highlights Bulamsan with the place label and labels nearby towns', () => {
     const texts = renderGeology(geologyMarkers.seoulgranite! + 1.5)
