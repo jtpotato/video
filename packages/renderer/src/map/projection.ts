@@ -1,6 +1,6 @@
 /** @layout Web Mercator projection, bounds, and camera fitting */
 
-import { type Bounds, fitBounds, type Vec2 } from '../core/camera.ts';
+import { type Bounds, type Camera, fitBounds, type Vec2 } from '../core/camera.ts';
 import type { GeoJSONGeometry } from './geojson.ts';
 
 /** `[longitude, latitude]` in degrees. */
@@ -10,6 +10,17 @@ export type LonLat = [number, number];
 export const WORLD_SIZE = 4096;
 
 const MAX_LAT = 85.05112878;
+const EARTH_CIRCUMFERENCE = 40075016.686;
+
+/** World units per metre on the ground at `latitude` (Web Mercator scale). */
+export function worldUnitsPerMetre(latitude: number): number {
+  return WORLD_SIZE / (EARTH_CIRCUMFERENCE * Math.cos((latitude * Math.PI) / 180));
+}
+
+/** Screen pixels per metre on the ground at `latitude` under `camera`. */
+export function pixelsPerMetre(camera: Camera, latitude: number): number {
+  return camera.zoom * worldUnitsPerMetre(latitude);
+}
 
 /** Convert lon/lat degrees to world pixels (Web Mercator). */
 export function lonLatToWorld([lon, lat]: LonLat): Vec2 {

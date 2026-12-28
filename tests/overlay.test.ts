@@ -3,11 +3,14 @@ import { describe, expect, test } from 'bun:test';
 import {
   drawCallout,
   drawMarker,
+  drawPin,
   drawRoute,
   Frame,
   locationToScreen,
   type LonLat,
+  pixelsPerMetre,
   pointAlongRoute,
+  type Vec2,
   WORLD_SIZE,
 } from '@video/renderer';
 
@@ -21,13 +24,22 @@ const route: LonLat[] = [
   [20, 0],
 ];
 
-function makeFrame(time = 0): {
+function makeFrame(
+  time = 0,
+  cam = camera,
+): {
   frame: Frame;
   calls: { name: string; args: unknown[] }[];
   writes: { name: string; value: unknown }[];
 } {
   const { ctx, calls, writes } = createMockCtx();
-  return { frame: new Frame(ctx, { ...viewport, time, camera }), calls, writes };
+  return { frame: new Frame(ctx, { ...viewport, time, camera: cam }), calls, writes };
+}
+
+function pinHeight(calls: { name: string; args: unknown[] }[]): number {
+  const tip = calls.find((c) => c.name === 'moveTo')!.args as Vec2;
+  const head = calls.find((c) => c.name === 'arc')!.args as number[];
+  return tip[1] - (head[1]! - head[2]!);
 }
 
 describe('pointAlongRoute', () => {
@@ -84,5 +96,35 @@ describe('screen-space overlays', () => {
     expect(calls.some((c) => c.name === 'lineTo' && c.args[0] === 500)).toBe(true);
     expect(calls.some((c) => c.name === 'quadraticCurveTo')).toBe(true);
     expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
+  });
+});
+
+describe('pin', () => {
+  test('drawPin anchors at the projected location and draws body, hole, pulse and label', () => {
+    const { frame, calls, writes } = makeFrame();
+    const at = drawPin(frame, { location: [0, 0], label: 'Pin', pulse: 0.5 });
+    expect(at).toEqual(locationToScreen([0, 0], frame, camera));
+    expect(calls.filter((c) => c.name === 'bezierCurveTo')).toHaveLength(2);
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(3); // pulse, head, hole
+    expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
+    expect(writes.some((w) => w.name === 'shadowBlur' && (w.value as number) > 0)).toBe(true);
+  });
+
+  test('metres scales pin height with camera zoom', () => {
+    const near = makeFrame(0, { ...camera, zoom: 4 });
+    drawPin(near.frame, { location: [0, 0], metres: 100 });
+    const far = makeFrame(0, { ...camera, zoom: 2 });
+    drawPin(far.frame, { location: [0, 0], metres: 100 });
+    const nearHeight = pinHeight(near.calls);
+    const farHeight = pinHeight(far.calls);
+    expect(farHeight).toBeCloseTo(100 * pixelsPerMetre(camera, 0), 6);
+    expect(nearHeight / farHeight).toBeCloseTo(2, 6);
+  });
+
+  test('size sets screen height and glow is opt-out', () => {
+    const { frame, calls, writes } = makeFrame();
+    drawPin(frame, { location: [0, 0], size: 80, glow: false });
+    expect(pinHeight(calls)).toBeCloseTo(80, 6);
+    expect(writes.some((w) => w.name === 'shadowBlur' && (w.value as number) > 0)).toBe(false);
   });
 });

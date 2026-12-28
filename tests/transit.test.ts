@@ -309,6 +309,40 @@ describe('arrival from', () => {
   });
 });
 
+describe('arrival pin option', () => {
+  test('drawArrival draws a moving pin instead of a train', () => {
+    const start = makeFrame(0);
+    drawArrival(start.frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      from: 0.5,
+      track: false,
+      pin: { size: 80 },
+    });
+    expect(start.calls.some((c) => c.name === 'rotate')).toBe(false);
+    expect(start.calls.some((c) => c.name === 'bezierCurveTo')).toBe(true);
+    const expectedStart = start.frame.screen(pointAlongRoute(westToEast, 0.5));
+    const startTip = start.calls.find((c) => c.name === 'moveTo')!.args;
+    expect(startTip[0] as number).toBeCloseTo(expectedStart[0], 3);
+    expect(startTip[1] as number).toBeCloseTo(expectedStart[1], 3);
+
+    const end = makeFrame(4);
+    drawArrival(end.frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      from: 0.5,
+      track: false,
+      pin: { size: 80 },
+    });
+    const station = end.frame.screen(westToEast[2]!);
+    const endTip = end.calls.find((c) => c.name === 'moveTo')!.args;
+    expect(endTip[0] as number).toBeCloseTo(station[0], 3);
+    expect(endTip[1] as number).toBeCloseTo(station[1], 3);
+  });
+});
+
 describe('frame-bound transit helpers', () => {
   test('track, station, train and arrival delegate with marker names', () => {
     const { frame, calls } = makeFrame(3, { depart: 1 });

@@ -4,7 +4,7 @@ import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { cumulativeLengths, fractionBetween, segmentPoint, trimPolyline } from './path.ts';
-import { type LonLat, lonLatToWorld } from './projection.ts';
+import { type LonLat, lonLatToWorld, pixelsPerMetre } from './projection.ts';
 
 /** Screen-space position of a lon/lat location under `camera`. */
 export function locationToScreen(
@@ -70,6 +70,107 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
     }
   });
   return [x, y];
+}
+
+export interface PinOptions {
+  location: LonLat;
+  camera?: Camera;
+  /** Pin height in screen pixels (default 64). */
+  size?: number;
+  /** Pin height in ground metres; overrides `size` and scales with camera zoom. */
+  metres?: number;
+  color?: string;
+  alpha?: number;
+  /** 0..1 expanding ring progress at the pin tip. */
+  pulse?: number;
+  /** Soft shadow glow around the pin (default true). */
+  glow?: boolean;
+  label?: string;
+  /** Screen-pixel offset for the label (default above the pin). */
+  labelOffset?: Vec2;
+  labelStyle?: TextStyle;
+}
+
+function pinHeight(options: PinOptions, camera: Camera): number {
+  if (options.metres !== undefined) {
+    return options.metres * pixelsPerMetre(camera, options.location[1]);
+  }
+  return options.size ?? 64;
+}
+
+function tracePin(ctx: CanvasRenderingContext2D, [x, y]: Vec2, height: number): void {
+  const radius = height * 0.34;
+  const centerY = y - height + radius;
+  const spread = radius * 0.6;
+  const drop = (height - radius) * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.bezierCurveTo(x - radius * 0.25, y - drop, x - radius, centerY + spread, x - radius, centerY);
+  ctx.arc(x, centerY, radius, Math.PI, 0, false);
+  ctx.bezierCurveTo(x + radius, centerY + spread, x + radius * 0.25, y - drop, x, y);
+  ctx.closePath();
+}
+
+function drawPinBody(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
+  const { ctx } = frame;
+  const color = options.color ?? frame.theme.accent;
+  const radius = height * 0.34;
+  const centerY = at[1] - height + radius;
+  const glow = options.glow !== false;
+  ctx.save();
+  tracePin(ctx, at, height);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = frame.theme.foreground;
+  ctx.lineWidth = Math.max(2, height * 0.045);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  ctx.shadowColor = glow ? color : 'transparent';
+  ctx.shadowBlur = glow ? height * 0.22 : 0;
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  frame.circle([at[0], centerY], radius * 0.42, { fill: frame.theme.background });
+}
+
+function drawPinPulse(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
+  if (options.pulse === undefined) {
+    return;
+  }
+  const p = Math.max(0, Math.min(1, options.pulse));
+  const radius = height * 0.34;
+  frame.circle(at, radius * (0.5 + p * 2.2), {
+    stroke: options.color ?? frame.theme.accent,
+    lineWidth: Math.max(1, height * 0.03) * (1 - p) + 1,
+    alpha: (1 - p) * 0.7,
+  });
+}
+
+function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
+  if (!options.label) {
+    return;
+  }
+  const [ox, oy] = options.labelOffset ?? [0, -height - 16];
+  frame.text(options.label, at[0] + ox, at[1] + oy, {
+    fontSize: frame.theme.fontSize.label,
+    color: frame.theme.foreground,
+    strokeColor: frame.theme.background,
+    strokeWidth: 6,
+    ...options.labelStyle,
+  });
+}
+
+/** Draw a location pin anchored at its tip at a lon/lat location. */
+export function drawPin(frame: Frame, options: PinOptions): Vec2 {
+  const camera = options.camera ?? frame.camera;
+  const at = locationToScreen(options.location, frame, camera);
+  const height = pinHeight(options, camera);
+  frame.withAlpha(options.alpha ?? 1, () => {
+    drawPinPulse(frame, at, height, options);
+    drawPinBody(frame, at, height, options);
+    drawPinLabel(frame, at, height, options);
+  });
+  return at;
 }
 
 export interface RouteOptions {

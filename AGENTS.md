@@ -152,13 +152,13 @@ contextually typed, so no `Frame` or `VideoSpec` import is needed. See
 
 `f` methods:
 
-| Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                             |
-| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                                                                                                                                                                                                                                      |
-| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                                                                               |
-| Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
-| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                           |
+| Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                                                                            |
+| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                                                                                                                                                                                                                                                                                     |
+| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.pin([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
+| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                                                                          |
 
 Style shorthands (full option objects work everywhere too):
 
@@ -177,12 +177,14 @@ Style shorthands (full option objects work everywhere too):
 - Transit: `f.track(points, { color, width, progress, alpha, ties?, tieSpacing?, glow? })`
   draws one thick rail line (ties opt-in, spaced in metres and world-anchored; glow off by
   default). `f.station(location, label?, { code, radius, pulse?, halo?, glow? })` draws a
-  badge (halo/glow opt-in). `f.train(points, progress, { length, width, cars, glow? })`
-  draws a top-down train (glow default 0). `f.arrival(points, options)` draws track +
-  station + train from `from` (0..1, default 0) to the end, stopping `stopBefore` screen
-  px short, then pulsing; options also include `start`, `duration`, `ease`, `arrivalPulse`,
-  `label`, `code`, `track` (`false` skips the track stroke), `train`, `station`.
-  `f.marker` accepts `glow: false`.
+  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, pulse?,
+glow?, labelOffset?, labelStyle? })` draws a location pin anchored at its tip; `metres`
+  sets ground height so it scales with camera zoom. `f.train(points, progress, { length,
+width, cars, glow? })` draws a top-down train (glow default 0). `f.arrival(points,
+options)` draws track + station + train (or `pin`) from `from` (0..1, default 0) to the
+  end, stopping `stopBefore` screen px short, then pulsing; options also include `start`,
+  `duration`, `ease`, `arrivalPulse`, `label`, `code`, `track` (`false` skips the track
+  stroke), `pin`, `train`, `station`. `f.marker` accepts `glow: false`.
 
 Scene windows in `render` (composed in draw order, faded automatically, skipped when
 opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),

@@ -143,6 +143,10 @@ describe('frame-bound map helpers', () => {
     const calloutFrame = makeFrame();
     calloutFrame.frame.callout([500, 400], 'Hello', { offset: [0, -100] });
     expect(calloutFrame.calls.some((c) => c.name === 'quadraticCurveTo')).toBe(true);
+
+    const pinFrame = makeFrame();
+    expect(pinFrame.frame.pin([0, 0], 'Origin')).toEqual(locationToScreen([0, 0], pinFrame.frame));
+    expect(pinFrame.calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
   });
 });
 

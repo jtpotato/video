@@ -5,10 +5,9 @@ import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { drawPin, type PinOptions, pointAlongRoute } from './overlay.ts';
 import { cumulativeLengths, sampleAtLength, samplePath, trimPolyline } from './path.ts';
-import { type LonLat, lonLatToWorld, WORLD_SIZE } from './projection.ts';
-
-const EARTH_CIRCUMFERENCE = 40075016.686;
+import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
 
 /** Project a lon/lat path to world coordinates. */
 function worldPath(points: LonLat[]): Vec2[] {
@@ -27,11 +26,6 @@ function projectPath(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
 
 function locationToScreen(location: LonLat, frame: Frame, camera: Camera): Vec2 {
   return frame.toScreen(lonLatToWorld(location), camera);
-}
-
-/** World units per metre on the ground at `latitude` (Web Mercator scale). */
-function worldUnitsPerMetre(latitude: number): number {
-  return WORLD_SIZE / (EARTH_CIRCUMFERENCE * Math.cos((latitude * Math.PI) / 180));
 }
 
 function meanLatitude(points: LonLat[]): number {
@@ -307,6 +301,8 @@ export interface ArrivalOptions {
   alpha?: number;
   /** Track style, or `false` to skip drawing the track (e.g. when the full line is drawn separately). */
   track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'> | false;
+  /** Draw a moving location pin instead of a train. */
+  pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse'>;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
   station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
 }
@@ -346,9 +342,35 @@ function drawArrivalTrack(frame: Frame, options: ArrivalOptions, alpha: number):
   });
 }
 
+function drawArrivalMarker(
+  frame: Frame,
+  options: ArrivalOptions,
+  progress: number,
+  alpha: number,
+): void {
+  const travel = travelProgress(frame, options, progress);
+  if (options.pin) {
+    drawPin(frame, {
+      ...options.pin,
+      location: pointAlongRoute(options.points, travel),
+      camera: options.camera,
+      alpha: alphaScale(options.pin.alpha, alpha),
+    });
+    return;
+  }
+  const train = options.train ?? {};
+  drawTrain(frame, {
+    ...train,
+    points: options.points,
+    camera: options.camera,
+    progress: travel,
+    alpha: alphaScale(train.alpha, alpha),
+  });
+}
+
 /**
- * One-call transit arrival: track + station + train pulling in from `from` along the path.
- * Pass `track: false` to draw only the station and train.
+ * One-call transit arrival: track + station + train (or pin) pulling in from `from` along the path.
+ * Pass `track: false` to draw only the station and marker.
  */
 export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const station = options.points[options.points.length - 1];
@@ -357,7 +379,6 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   }
   const progress = frame.tween(options.start, options.duration, options.ease);
   const alpha = alphaScale(options.alpha);
-  const train = options.train ?? {};
   const stop = options.station ?? {};
   drawArrivalTrack(frame, options, alpha);
   const at = drawStation(frame, {
@@ -369,12 +390,6 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
     pulse: arrivalPulse(frame, options.arrivalPulse ?? 1.8, progress),
     alpha: alphaScale(stop.alpha, alpha),
   });
-  drawTrain(frame, {
-    ...train,
-    points: options.points,
-    camera: options.camera,
-    progress: travelProgress(frame, options, progress),
-    alpha: alphaScale(train.alpha, alpha),
-  });
+  drawArrivalMarker(frame, options, progress, alpha);
   return at;
 }

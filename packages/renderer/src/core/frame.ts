@@ -26,9 +26,11 @@ import {
   type CalloutOptions,
   drawCallout,
   drawMarker,
+  drawPin,
   drawRoute,
   locationToScreen,
   type MarkerOptions,
+  type PinOptions,
   type RouteOptions,
 } from '../map/overlay.ts';
 import type { LonLat } from '../map/projection.ts';
@@ -351,6 +353,16 @@ export class Frame {
   /** Draw a screen-space callout anchored at `at`. */
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
     drawCallout(this, { ...options, at, text });
+  }
+
+  /** Draw a location pin anchored at its tip; the second argument can be a label or options. */
+  pin(
+    location: LonLat,
+    label?: string | PinOptions,
+    options: Omit<PinOptions, 'location' | 'label'> = {},
+  ): Vec2 {
+    const full = typeof label === 'string' ? { ...options, label } : (label ?? options);
+    return drawPin(this, { ...full, location });
   }
 
   /** Draw a rail track along lon/lat waypoints. */
