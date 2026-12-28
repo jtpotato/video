@@ -3,7 +3,29 @@ name: CI
 on:
   push:
     branches: [main]
+    paths:
+      - 'packages/renderer/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'docs/**'
+      - '.github/workflows/ci.yml'
+      - 'package.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - 'tsconfig*.json'
+      - '.bun-version'
   pull_request:
+    paths:
+      - 'packages/renderer/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'docs/**'
+      - '.github/workflows/ci.yml'
+      - 'package.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - 'tsconfig*.json'
+      - '.bun-version'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,9 +44,5 @@ jobs:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
-      - uses: actions/cache@v4
-        with:
-          path: videos/*/src/data/*.json
-          key: osm-data-${{ runner.os }}-${{ hashFiles('videos/*/src/data/*.ts', 'packages/renderer/src/osm/**') }}
       - run: bun install --frozen-lockfile
-      - run: bun run ci
+      - run: bun run ci:renderer

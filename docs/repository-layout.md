@@ -118,6 +118,7 @@ video/
 ├── tests/                                 # bun test suite (unit + Skia smoke checks)
 ├── tsconfig.base.json                     # Shared strict TS options (including the "bun" condition)
 ├── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
+├── tsconfig.renderer.json                 # Renderer-only typecheck used by GitHub CI (excludes videos)
 └── videos.json                            # Active video projects included in root scripts and CI
 ```
 

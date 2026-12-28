@@ -49,7 +49,7 @@ and root scripts; extend `@video/renderer` instead.
 | Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per project (~30ms)                  |
 | Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for npm/Node              |
 | Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview server with scene switcher + HMR       |
-| CI       | `.github/workflows/ci.yml`            | Bun version + dependency cache; checks in parallel         |
+| CI       | `.github/workflows/ci.yml`            | Renderer-only checks; videos excluded from CI              |
 
 ## Commands
 
@@ -57,13 +57,11 @@ From the repository root:
 
 ```bash
 bun install                 # install workspaces + build @video/renderer/dist
-bun run ci                  # build, then lint + typecheck + test + verify in parallel (~1.2s)
+bun run ci                  # full local check: build, lint, typecheck, test, verify active videos
+bun run ci:renderer         # renderer-only checks (what GitHub CI runs; no videos)
 bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets + layout + API docs
-bun run lint:agents         # AGENTS.md line (<300) + token (<=5000) budgets
-bun run lint:layout         # docs/repository-layout.md is up to date
-bun run lint:api            # docs/api.md is up to date
-bun run docs:layout         # regenerate docs/repository-layout.md
-bun run docs:api            # regenerate docs/api.md from renderer JSDoc
+bun run lint:agents/layout/api  # AGENTS.md budgets / layout doc / API doc checks
+bun run docs:layout / docs:api  # regenerate docs/repository-layout.md / docs/api.md
 bun run lint:fix            # bun lint --fix + bun fmt + regenerate layout + API docs
 bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
 bun run active              # list active videos from videos.json
@@ -73,8 +71,10 @@ bun run verify --all        # every workspace video, active or not
 
 Root scripts (`dev`, `still`, `render`, `verify`, `build`) only touch `videos.json`'s
 `active` projects; `bun run <action> <project>` runs one project; `--all` runs every
-workspace video. CI covers active videos. Commands are project-level: `dev` serves one
-preview with a scene switcher, and `still`/`render`/`verify` process every scene.
+workspace video. GitHub CI runs only `bun run ci:renderer` (renderer build, lint,
+typecheck, tests — no videos built or verified); `bun run ci` covers active videos
+locally. Commands are project-level: `dev` serves one preview with a scene switcher, and
+`still`/`render`/`verify` process every scene.
 
 Direct CLI (from a video directory, e.g. `videos/map-starter`):
 `bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every scene in

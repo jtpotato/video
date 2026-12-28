@@ -195,7 +195,10 @@ at the repo root:
   `bun run still buramsan --still 8`.
 - `bun --filter @video/<name> <script>` still works for one-off runs.
 
-`bun run ci` builds and verifies active videos only. After renderer changes, run
+`bun run ci` builds and verifies active videos only. GitHub CI runs only
+`bun run ci:renderer` (renderer package, scripts, tests and docs — nothing under
+`videos/`), so video projects can keep local data and assets that CI never fetches.
+After renderer changes, run
 `bun run build --all && bun run verify --all` to check every video, including
 inactive reference projects like `map-starter`.
 
@@ -211,6 +214,7 @@ inactive reference projects like `map-starter`.
 | `bun run build [project]`   | Build `@video/renderer` and static preview bundles for active projects (or one project) |
 | `bun run active`            | List active video projects from `videos.json`                                           |
 | `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel   |
+| `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`)   |
 | `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                       |
 | `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                       |
 | `bun run test`              | `bun test` unit and Skia smoke checks                                                   |
@@ -360,7 +364,7 @@ bun run verify map-starter
 ```
 
 Use conventional commit messages (`feat(renderer): ...`, `fix(map): ...`,
-`docs: ...`). CI runs the same checks on every push and pull request.
+`docs: ...`). CI runs the renderer-only checks (`bun run ci:renderer`) on paths outside `videos/`.
 
 ## License
 

@@ -23,6 +23,7 @@ const NOTES: Record<string, string> = {
   'packages/renderer/tsconfig.build.json': 'Emits dist ESM + .d.ts for npm/Node',
   'tsconfig.base.json': 'Shared strict TS options (including the "bun" condition)',
   'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
+  'tsconfig.renderer.json': 'Renderer-only typecheck used by GitHub CI (excludes videos)',
   'videos.json': 'Active video projects included in root scripts and CI',
   'videos/buramsan/scenes.json':
     'Scene registry: named video entries and the default preview scene',

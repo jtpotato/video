@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "bun"]
+  },
+  "include": ["packages/renderer/src", "tests", "scripts"],
+  "exclude": [
+    "tests/active-videos.test.ts",
+    "tests/buramsan.test.ts",
+    "tests/pathfind.test.ts",
+    "tests/verify.test.ts",
+    "**/node_modules",
+    "**/.bun-cache",
+    "**/dist",
+    "**/output"
+  ]
+}

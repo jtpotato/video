@@ -108,4 +108,6 @@ script, `bun lint` invokes the built-in linter (no recursion). Use
 ## Verification
 
 Run `bun run ci` from the repository root. It checks lint, types, tests, preview
-builds, and frame verification in parallel.
+builds, and frame verification in parallel. GitHub CI runs only `bun run ci:renderer`
+(renderer package, scripts, tests, and docs); `videos/` never builds or fetches data
+in CI, so use `bun run ci` locally for video changes.
