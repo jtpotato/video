@@ -30,10 +30,10 @@ See [docs/repository-layout.md](docs/repository-layout.md) — auto-generated tr
 `@layout` notes on important files. After adding/renaming files, run `bun run docs:layout`
 (CI checks with `bun run lint:layout`).
 
-Distribution: **clone it (or use it as a GitHub template) and edit the source** — videos
-and renderer evolve together. `@video/renderer` is not published to npm; other projects
-consume a local checkout via a `file:`/path dependency. `"bun"`/`"development"` exports map
-to `src/*.ts`; other conditions to `dist/*.js` + `.d.ts` (built by `bun install`).
+Distribution: **clone it and edit the source** — videos and renderer evolve together.
+`@video/renderer` is not published to npm; other projects consume a local checkout via a
+`file:` dependency. `"bun"`/`"development"` exports map to `src/*.ts`; other conditions to
+`dist/*.js` + `.d.ts` (built by `bun install`).
 
 Legacy: `videos/genshin-visions` is archived and excluded from workspaces, lint, typecheck,
 and root scripts; extend `@video/renderer` instead.
