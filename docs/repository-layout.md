@@ -84,6 +84,7 @@ video/
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
+│       │   │   ├── projector3d.ts         # Internal perspective projection helpers for many points sharing one camera
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
 │       │   │   ├── timeline.ts            # Code-declared timeline markers and relative-time resolution
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point

@@ -1,14 +1,9 @@
 /** @layout Geology layer: categorized GeoJSON units, highlights, extrusion, and legend */
 
 import type { Vec2 } from '../core/camera.ts';
-import {
-  type Camera3D,
-  createProjector3D,
-  type ProjectedPoint3D,
-  type Projector3D,
-  type Vec3,
-} from '../core/camera3d.ts';
+import { type Camera3D, type Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
+import { createProjector3D, type ProjectedPoint3D, type Projector3D } from '../core/projector3d.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
 import { type LonLat, type LonLatBounds, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
 
