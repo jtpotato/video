@@ -97,6 +97,20 @@ describe('drawGeology highlight', () => {
   });
 });
 
+describe('drawGeology highlight outline', () => {
+  test('draws the highlight outline on top of adjacent faces', () => {
+    const { frame } = makeSkiaFrame();
+    frame.geology(twoUnits(), {
+      categories,
+      camera,
+      highlight: { category: 'granite', stroke: '#00ff00', lineWidth: 12, dim: 1 },
+    });
+    const border = frame.screen3d([126.98, 37.55], 0, camera);
+    const pixel = sample(frame.ctx, border);
+    expect(pixel.slice(0, 3)).toEqual([0, 255, 0]);
+  });
+});
+
 describe('drawGeology highlight matching', () => {
   test('highlights a feature matched by properties, id, or predicate', () => {
     const data: GeoJSON = {

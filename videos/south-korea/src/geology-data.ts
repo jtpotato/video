@@ -24,9 +24,6 @@ export const SCENE_EXTENT: LonLatBounds = {
   north: 37.8,
 };
 
-/** Base extrusion in metres given to every Jurassic granite pluton. */
-export const GRANITE_EXTRUDE = 240;
-
 export const geology = await loadGeology(SEOUL_BBOX, dataCache('geology.json'));
 export const terrain = await loadTerrain(SEOUL_BBOX, dataCache('terrain.json'));
 
@@ -36,32 +33,28 @@ export const geologyAttributions = [...geology.attribution, ...terrain.attributi
 /** Rock-unit palette: named Jurassic granites warm and saturated, basement and cover muted. */
 export const geologyCategories: Record<string, GeologyCategory> = {
   Jbgr: {
-    label: 'Jbgr · Bukhansan biotite granite',
+    label: 'Bukhansan biotite granite',
     color: '#df6a7d',
     stroke: '#ffffff',
     lineWidth: 1.6,
-    extrude: GRANITE_EXTRUDE,
   },
   Jsgr: {
-    label: 'Jsgr · Seoul granite',
+    label: 'Seoul granite',
     color: '#e39a45',
     stroke: '#ffffff',
     lineWidth: 1.6,
-    extrude: GRANITE_EXTRUDE,
   },
   Jdgr: {
-    label: 'Jdgr · Daebo granite',
+    label: 'Daebo granite',
     color: '#8b6cc9',
     stroke: '#ffffff',
     lineWidth: 1.6,
-    extrude: GRANITE_EXTRUDE,
   },
   granite: {
     label: 'Other Jurassic granites',
     color: '#d8a4be',
     stroke: '#ffffff',
     lineWidth: 1.4,
-    extrude: GRANITE_EXTRUDE,
   },
   gneiss: { label: 'Precambrian gneiss', color: '#d4ccb8', stroke: 'rgba(28, 36, 48, 0.22)' },
   alluvium: { label: 'Alluvium & fill', color: '#ece1c7', stroke: 'rgba(28, 36, 48, 0.16)' },
@@ -211,6 +204,8 @@ export interface GranitePeak {
   at: LonLat;
   /** Primary summit of the region (gets the large place label). */
   primary?: boolean;
+  /** Label offset in target-plane pixels (scaled with camera distance). */
+  labelOffset?: [number, number];
 }
 
 /** A granite region the story highlights in turn, with its camera framing. */
@@ -226,9 +221,35 @@ export interface GraniteRegion {
   focus: LonLat;
   /** Geographic bounds the 3D camera frames for this region. */
   bounds: LonLatBounds;
+  /** Depth-of-field sharp band `[near, far]` half-widths in metres covering the unit. */
+  bokehRange: [number, number];
   /** Summits labelled while the region is highlighted. */
   peaks: GranitePeak[];
 }
+
+/** A nearby town label drawn on the geology map. */
+export interface Town {
+  /** Korean name. */
+  name: string;
+  /** Latin transliteration. */
+  detail: string;
+  /** Town center in lon/lat degrees. */
+  at: LonLat;
+}
+
+/** Towns around Seoul labelled on the geology map. */
+export const towns: Town[] = [
+  { name: '서울', detail: 'Seoul', at: [126.978, 37.566] },
+  { name: '의정부', detail: 'Uijeongbu', at: [127.047, 37.738] },
+  { name: '남양주', detail: 'Namyangju', at: [127.216, 37.636] },
+  { name: '구리', detail: 'Guri', at: [127.13, 37.594] },
+  { name: '하남', detail: 'Hanam', at: [127.214, 37.539] },
+  { name: '성남', detail: 'Seongnam', at: [127.137, 37.42] },
+  { name: '과천', detail: 'Gwacheon', at: [126.988, 37.429] },
+  { name: '광명', detail: 'Gwangmyeong', at: [126.866, 37.479] },
+  { name: '부천', detail: 'Bucheon', at: [126.783, 37.504] },
+  { name: '고양', detail: 'Goyang', at: [126.833, 37.658] },
+];
 
 /** Granite regions highlighted one at a time, ordered clockwise around Seoul. */
 export const graniteRegions: GraniteRegion[] = [
@@ -238,6 +259,7 @@ export const graniteRegions: GraniteRegion[] = [
     legendKey: 'Jbgr',
     focus: [126.961, 37.617],
     bounds: { west: 126.85, south: 37.48, east: 127.06, north: 37.72 },
+    bokehRange: [7000, 13000],
     peaks: [
       { name: '북한산', details: 'Bukhansan · 836 m', at: [126.977, 37.659], primary: true },
       { name: '인왕산', details: 'Inwangsan · 338 m', at: [126.959, 37.587] },
@@ -249,10 +271,17 @@ export const graniteRegions: GraniteRegion[] = [
     legendKey: 'Jsgr',
     focus: [127.065, 37.646],
     bounds: { west: 126.95, south: 37.5, east: 127.17, north: 37.76 },
+    bokehRange: [10500, 9500],
     peaks: [
-      { name: '도봉산', details: 'Dobongsan · 740 m', at: [127.015, 37.699], primary: true },
+      {
+        name: '불암산',
+        details: 'Bulamsan · 508 m',
+        at: [127.094, 37.664],
+        primary: true,
+        labelOffset: [110, -165],
+      },
+      { name: '도봉산', details: 'Dobongsan · 740 m', at: [127.015, 37.699] },
       { name: '수락산', details: 'Suraksan · 638 m', at: [127.082, 37.699] },
-      { name: '불암산', details: 'Bulamsan · 508 m', at: [127.094, 37.664] },
       { name: '용마산', details: 'Yongmasan · 348 m', at: [127.097, 37.571] },
     ],
   },
@@ -262,6 +291,7 @@ export const graniteRegions: GraniteRegion[] = [
     legendKey: 'Jdgr',
     focus: [126.956, 37.44],
     bounds: { west: 126.86, south: 37.39, east: 127.05, north: 37.55 },
+    bokehRange: [5000, 5000],
     peaks: [
       { name: '관악산', details: 'Gwanaksan · 629 m', at: [126.965, 37.44], primary: true },
       { name: '삼성산', details: 'Samseongsan · 480 m', at: [126.938, 37.435] },
@@ -272,6 +302,7 @@ export const graniteRegions: GraniteRegion[] = [
     where: isGraniteFeature,
     focus: [127.0, 37.57],
     bounds: { west: 126.86, south: 37.37, east: 127.17, north: 37.77 },
+    bokehRange: [17000, 22000],
     peaks: [],
   },
 ];

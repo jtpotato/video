@@ -137,6 +137,44 @@ function projectLocation3D(
 | `camera`    | `Camera3D`  | Perspective camera.                           |
 | `viewport`  | `Size`      | Viewport size in pixels.                      |
 
+### `projectScale3D`
+
+Projected screen pixels per world unit at a 3D world point.
+
+Multiply a world-space length by this to get its screen size at that depth. Returns 0 when the point is at or behind the camera plane.
+
+```ts
+function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number
+```
+
+| Parameter  | Type       | Description                                            |
+| ---------- | ---------- | ------------------------------------------------------ |
+| `point`    | `Vec3`     | World point `[x, y, z]` in Web Mercator pixels (z up). |
+| `camera`   | `Camera3D` | Perspective camera.                                    |
+| `viewport` | `Size`     | Viewport size in pixels.                               |
+
+### `locationScale3D`
+
+Screen-size factor at a lon/lat anchor relative to the camera target plane.
+
+A component designed at a size in pixels on the target plane keeps its world size when multiplied by this factor: nearer points return > 1, farther points < 1. Returns 0 when the anchor is at or behind the camera plane.
+
+```ts
+function locationScale3D(
+  location: LonLat,
+  elevation: Elevation,
+  camera: Camera3D,
+  viewport: Size,
+): number
+```
+
+| Parameter   | Type        | Description                                   |
+| ----------- | ----------- | --------------------------------------------- |
+| `location`  | `LonLat`    | Location `[lon, lat]` in degrees.             |
+| `elevation` | `Elevation` | Elevation above ground in metres (default 0). |
+| `camera`    | `Camera3D`  | Perspective camera.                           |
+| `viewport`  | `Size`      | Viewport size in pixels.                      |
+
 ### `Camera3DValue`
 
 Partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit.

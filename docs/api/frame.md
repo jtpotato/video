@@ -643,6 +643,35 @@ screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Pro
 | `elevation` | —          | Elevation above ground in metres (default 0).     |
 | `camera`    | `Camera3D` | Perspective 3D camera (default `frame.camera3d`). |
 
+#### `Frame.scale3d`
+
+Screen-size factor at a lon/lat anchor relative to the 3D camera target plane.
+
+Multiply pixel sizes, offsets, and padding of a map-anchored component by this so it keeps its world size as the perspective camera moves (1 at the target plane, > 1 nearer, < 1 farther, 0 behind the camera).
+
+```ts
+scale3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): number
+```
+
+| Parameter   | Type       | Description                                       |
+| ----------- | ---------- | ------------------------------------------------- |
+| `location`  | `LonLat`   | Location `[lon, lat]` in degrees.                 |
+| `elevation` | —          | Elevation above ground in metres (default 0).     |
+| `camera`    | `Camera3D` | Perspective 3D camera (default `frame.camera3d`). |
+
+#### `Frame.toScale3d`
+
+Projected screen pixels per world unit at a 3D world point (0 behind the camera).
+
+```ts
+toScale3d(point: [number, number, number], camera: Camera3D = this.camera3d): number
+```
+
+| Parameter | Type                       | Description                                                 |
+| --------- | -------------------------- | ----------------------------------------------------------- |
+| `point`   | `[number, number, number]` | World point `[x, y, z]` in Web Mercator pixels with `z` up. |
+| `camera`  | `Camera3D`                 | Perspective 3D camera (default `frame.camera3d`).           |
+
 #### `Frame.camera3dAt`
 
 Evaluate an inline 3D camera track at `frame.time`; `at` accepts marker names.

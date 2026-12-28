@@ -508,11 +508,33 @@ describe('south-korea geology scene', () => {
       '관악산',
       'Gwanaksan · 629 m',
       '삼성산',
+      '서울 Seoul',
       'Bedrock geology',
-      'Jdgr · Daebo granite',
+      'Daebo granite',
       'KIGAM',
     ]) {
       expect(joined).toContain(label);
     }
+    expect(joined).not.toContain('Jdgr');
+  });
+});
+
+describe('south-korea geology towns and Bulamsan', () => {
+  test('highlights Bulamsan with the place label and labels nearby towns', () => {
+    const texts = renderGeology(geologyMarkers.seoulgranite! + 1.5)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    for (const label of [
+      '불암산',
+      'Bulamsan · 508 m',
+      '도봉산',
+      '수락산',
+      '용마산',
+      '서울 Seoul',
+    ]) {
+      expect(joined).toContain(label);
+    }
+    expect(joined).not.toContain('Jsgr');
   });
 });

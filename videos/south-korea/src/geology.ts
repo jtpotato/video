@@ -6,7 +6,9 @@ import {
   fitCamera3DBounds,
   type Frame,
   type GeologyHighlight,
+  type LonLat,
   type LonLatBounds,
+  type Vec2,
   video,
 } from '@video/renderer';
 
@@ -15,18 +17,22 @@ import {
   categoryForFeature,
   geologyAttributions,
   geologyCategories,
-  GRANITE_EXTRUDE,
   type GraniteRegion,
   graniteRegion,
   legendEntries,
   lithology,
+  type Town,
+  towns,
 } from './geology-data.ts';
 import { paper, theme } from './theme.ts';
 
 export const DURATION = 18.6;
 const VIEWPORT = { width: 1920, height: 1080 };
-const LIFT_METRES = 950;
 const HIGHLIGHT_DIM = 0.5;
+const HIGHLIGHT_STROKE = '#ffffff';
+const HIGHLIGHT_LINE_WIDTH = 4;
+const DEFAULT_BOKEH_RANGE: [number, number] = [14000, 16000];
+const BOKEH_FALLOFF = 8000;
 const FADE_IN = 0.55;
 const FADE_OUT = 0.5;
 
@@ -41,6 +47,11 @@ interface RegionWindow {
   region: GraniteRegion;
   start: number;
   end: number;
+}
+
+interface Anchor {
+  at: Vec2;
+  scale: number;
 }
 
 /** Granite regions in story order (clockwise around Seoul), each with its time window. */
@@ -113,18 +124,30 @@ function highlightOption(state: GraniteHighlightState): GeologyHighlight {
   const { region, weight } = state;
   const weighted = {
     dim: 1 - (1 - HIGHLIGHT_DIM) * weight,
-    lift: LIFT_METRES * weight,
+    stroke: HIGHLIGHT_STROKE,
+    lineWidth: HIGHLIGHT_LINE_WIDTH * weight,
   };
   return region.where
     ? { ...weighted, where: region.where }
     : { ...weighted, category: region.category };
 }
 
-/** Bokeh-composited bedrock map: base units dim and lift the active granite pluton. */
+/** Project a ground anchor and its world-size screen factor (0 hides off-camera anchors). */
+function groundAnchor(f: Frame, location: LonLat): Anchor | undefined {
+  const projected = f.screen3d(location, 0);
+  const scale = f.scale3d(location, 0);
+  if (!projected.visible || !(scale > 0)) {
+    return undefined;
+  }
+  return { at: [projected.x, projected.y], scale };
+}
+
+/** Bokeh-composited bedrock map: base units dim and the active granite gets a white edge. */
 export function drawGeologyMap(f: Frame): void {
   const state = highlightAt(f.time);
   const focus = state ? { focus: state.region.focus } : {};
-  f.bokeh({ ...focus, range: [0.32, 0.4], falloff: 0.75, maxBlur: 8 }, (scene) => {
+  const range = state ? state.region.bokehRange : DEFAULT_BOKEH_RANGE;
+  f.bokeh({ ...focus, range, falloff: BOKEH_FALLOFF, maxBlur: 8 }, (scene) => {
     scene.clear(scene.theme.background);
     scene.geology(lithology, {
       categories: geologyCategories,
@@ -134,36 +157,82 @@ export function drawGeologyMap(f: Frame): void {
   });
 }
 
+function drawPrimaryPeak(
+  f: Frame,
+  peak: GraniteRegion['peaks'][number],
+  anchor: Anchor,
+  weight: number,
+): void {
+  const { at, scale } = anchor;
+  const [ox, oy] = peak.labelOffset ?? [0, -132];
+  f.placeLabel(
+    at,
+    { primary: peak.name, secondary: peak.details },
+    {
+      offset: [ox * scale, oy * scale],
+      alpha: weight,
+      paddingX: 28 * scale,
+      paddingY: 18 * scale,
+      gap: 8 * scale,
+      primaryStyle: { fontSize: 46 * scale },
+      secondaryStyle: { fontSize: 24 * scale, letterSpacing: 2.6 * scale },
+      plate: { radius: 16 * scale, shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
+    },
+  );
+}
+
+function drawSummitLabel(
+  f: Frame,
+  peak: GraniteRegion['peaks'][number],
+  anchor: Anchor,
+  weight: number,
+): void {
+  if (peak.primary) {
+    drawPrimaryPeak(f, peak, anchor, weight);
+    return;
+  }
+  const { at, scale } = anchor;
+  f.text(peak.name, at[0], at[1] - 44 * scale, {
+    fontSize: 26 * scale,
+    weight: 700,
+    color: f.theme.foreground,
+    strokeColor: paper,
+    strokeWidth: 6,
+    align: 'center',
+    alpha: weight,
+  });
+}
+
 function drawSummit(f: Frame, region: GraniteRegion, weight: number): void {
-  const top = GRANITE_EXTRUDE + LIFT_METRES * weight;
   for (const peak of region.peaks) {
-    const projected = f.screen3d(peak.at, top);
-    if (!projected.visible) {
+    const anchor = groundAnchor(f, peak.at);
+    if (!anchor) {
       continue;
     }
-    const at: [number, number] = [projected.x, projected.y];
-    f.peakMarker(at, { alpha: weight, radius: peak.primary ? 13 : 10 });
-    if (peak.primary) {
-      f.placeLabel(
-        at,
-        { primary: peak.name, secondary: peak.details },
-        {
-          offset: [0, -132],
-          alpha: weight,
-        },
-      );
-    } else {
-      f.text(peak.name, at[0], at[1] - 44, {
-        fontSize: 26,
-        weight: 700,
-        color: f.theme.foreground,
-        strokeColor: paper,
-        strokeWidth: 6,
-        align: 'center',
-        alpha: weight,
-      });
-    }
+    f.peakMarker(anchor.at, {
+      alpha: weight,
+      radius: (peak.primary ? 13 : 10) * anchor.scale,
+    });
+    drawSummitLabel(f, peak, anchor, weight);
   }
+}
+
+function drawTown(f: Frame, town: Town): void {
+  const anchor = groundAnchor(f, town.at);
+  if (!anchor) {
+    return;
+  }
+  const { at, scale } = anchor;
+  f.circle(at, 4 * scale, { fill: f.theme.muted, alpha: 0.85 });
+  f.text(`${town.name} ${town.detail}`, at[0], at[1] - 12 * scale, {
+    fontSize: 21 * scale,
+    weight: 500,
+    color: f.theme.muted,
+    strokeColor: paper,
+    strokeWidth: 6,
+    align: 'center',
+    baseline: 'bottom',
+  });
 }
 
 function drawTitle(f: Frame): void {
@@ -186,9 +255,12 @@ function drawRingTitle(f: Frame, weight: number): void {
   );
 }
 
-/** Screen-space layer: title, summit markers, place labels, and the granite ring caption. */
+/** Screen-space layer: title, town names, summit markers, place labels, and ring caption. */
 export function drawAnnotations(f: Frame): void {
   drawTitle(f);
+  for (const town of towns) {
+    drawTown(f, town);
+  }
   const state = highlightAt(f.time);
   if (!state || state.weight <= 0.01) {
     return;

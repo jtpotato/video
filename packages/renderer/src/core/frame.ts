@@ -78,9 +78,11 @@ import {
   camera3DKeyframes,
   type Camera3DTimedKey,
   identityCamera3D,
+  locationScale3D,
   locationToWorld3D,
   project3D,
   type Projection3D,
+  projectScale3D,
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { TimeRef } from './scene.ts';
@@ -281,6 +283,31 @@ export class Frame {
    */
   screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D {
     return project3D(locationToWorld3D(location, elevation), camera, this.size);
+  }
+
+  /**
+   * Screen-size factor at a lon/lat anchor relative to the 3D camera target plane.
+   *
+   * Multiply pixel sizes, offsets, and padding of a map-anchored component by this so
+   * it keeps its world size as the perspective camera moves (1 at the target plane,
+   * > 1 nearer, < 1 farther, 0 behind the camera).
+   *
+   * @param location Location `[lon, lat]` in degrees.
+   * @param elevation Elevation above ground in metres (default 0).
+   * @param camera Perspective 3D camera (default `frame.camera3d`).
+   */
+  scale3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): number {
+    return locationScale3D(location, elevation, camera, this.size);
+  }
+
+  /**
+   * Projected screen pixels per world unit at a 3D world point (0 behind the camera).
+   *
+   * @param point World point `[x, y, z]` in Web Mercator pixels with `z` up.
+   * @param camera Perspective 3D camera (default `frame.camera3d`).
+   */
+  toScale3d(point: [number, number, number], camera: Camera3D = this.camera3d): number {
+    return projectScale3D(point, camera, this.size);
   }
 
   /**

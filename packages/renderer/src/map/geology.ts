@@ -130,6 +130,7 @@ interface Face {
   stroke?: string;
   lineWidth?: number;
   glow?: string;
+  outline?: { color: string; lineWidth: number };
 }
 
 interface UnitStyle {
@@ -139,6 +140,7 @@ interface UnitStyle {
   lineWidth: number;
   glow?: string;
   heightMetres: number;
+  outline?: { color: string; lineWidth: number };
 }
 
 interface RenderContext {
@@ -480,6 +482,7 @@ function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: Un
     stroke: style.stroke,
     lineWidth: style.lineWidth,
     glow: style.glow,
+    outline: style.outline,
   });
   if (context.walls && Math.abs(style.heightMetres) > 1e-6) {
     pushWalls(context, polygon, topZ, style);
@@ -513,11 +516,23 @@ function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number):
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
   }
-  if (face.stroke && (face.lineWidth ?? 0) > 0) {
+  if (face.stroke && !face.outline && (face.lineWidth ?? 0) > 0) {
     ctx.strokeStyle = face.stroke;
     ctx.lineWidth = face.lineWidth ?? 1;
     ctx.stroke();
   }
+}
+
+function drawOutline(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number): void {
+  const outline = face.outline;
+  if (!outline || outline.lineWidth <= 0) {
+    return;
+  }
+  traceFace(ctx, face.rings);
+  ctx.globalAlpha = baseAlpha * face.alpha;
+  ctx.strokeStyle = outline.color;
+  ctx.lineWidth = outline.lineWidth;
+  ctx.stroke();
 }
 
 function pickStroke(
@@ -556,13 +571,17 @@ function unitHeight(input: UnitInput, definition: GeologyCategory | undefined): 
 function resolveUnitStyle(input: UnitInput): UnitStyle {
   const definition = input.category ? input.options.categories[input.category] : undefined;
   const color = unitColor(input, definition);
+  const stroke = pickStroke(input, definition, color);
+  const lineWidth = pickLineWidth(input, definition);
+  const outline = input.matched && lineWidth > 0 ? { color: stroke, lineWidth } : undefined;
   return {
     color,
     alpha: unitAlpha(input),
-    stroke: pickStroke(input, definition, color),
-    lineWidth: pickLineWidth(input, definition),
+    stroke,
+    lineWidth,
     glow: input.matched ? input.highlight?.glow : undefined,
     heightMetres: unitHeight(input, definition),
+    outline,
   };
 }
 
@@ -617,6 +636,9 @@ export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions
   ctx.save();
   for (const face of context.faces) {
     drawFace(ctx, face, baseAlpha);
+  }
+  for (const face of context.faces) {
+    drawOutline(ctx, face, baseAlpha);
   }
   ctx.restore();
 }

@@ -63,6 +63,8 @@ class Frame {
   withCamera3d(camera: Camera3D, draw: () => void): void;
   toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D;
   screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D;
+  scale3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): number;
+  toScale3d(point: [number, number, number], camera: Camera3D = this.camera3d): number;
   camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D;
   rect(rect: RectLike, style: Shape = {}): void;
   roundedRect(rect: RectLike, radius: number, style: Shape = {}): void;
@@ -236,6 +238,8 @@ interface Projection3D {
 }
 function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D
 function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): Projection3D
+function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number
+function locationScale3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): number
 type Camera3DValue = Partial<Camera3D> | (LonLatBounds & { padding?: number }) | BBox;
 type Camera3DKeyframe = Keyframe<Camera3DValue> & { value: Camera3DValue };
 type Camera3DKey = Camera3DKeyframe | [at: number, value: Camera3DValue, ease?: Easing];

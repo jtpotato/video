@@ -167,6 +167,48 @@ export function projectLocation3D(
   return project3D(locationToWorld3D(location, elevation), camera, viewport);
 }
 
+/**
+ * Projected screen pixels per world unit at a 3D world point.
+ *
+ * Multiply a world-space length by this to get its screen size at that depth.
+ * Returns 0 when the point is at or behind the camera plane.
+ *
+ * @param point World point `[x, y, z]` in Web Mercator pixels (z up).
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ */
+export function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number {
+  const basis = cameraBasis(camera, viewport);
+  const rx = point[0] - basis.target[0];
+  const ry = point[1] - basis.target[1];
+  const rz = point[2] - basis.target[2];
+  const depth =
+    rx * basis.forward[0] + ry * basis.forward[1] + rz * basis.forward[2] + basis.distance;
+  return depth > 1e-4 ? basis.focal / depth : 0;
+}
+
+/**
+ * Screen-size factor at a lon/lat anchor relative to the camera target plane.
+ *
+ * A component designed at a size in pixels on the target plane keeps its world size when
+ * multiplied by this factor: nearer points return > 1, farther points < 1. Returns 0
+ * when the anchor is at or behind the camera plane.
+ *
+ * @param location Location `[lon, lat]` in degrees.
+ * @param elevation Elevation above ground in metres (default 0).
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ */
+export function locationScale3D(
+  location: LonLat,
+  elevation: Elevation,
+  camera: Camera3D,
+  viewport: Size,
+): number {
+  const scale = projectScale3D(locationToWorld3D(location, elevation), camera, viewport);
+  return scale > 0 ? scale / Math.max(1e-9, camera.zoom) : 0;
+}
+
 /** Partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
 export type Camera3DValue = Partial<Camera3D> | (LonLatBounds & { padding?: number }) | BBox;
 

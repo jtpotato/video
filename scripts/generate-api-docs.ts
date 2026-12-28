@@ -103,6 +103,8 @@ const FRAME_GROUPS: FrameGroup[] = [
       'withCamera3d',
       'toScreen3d',
       'screen3d',
+      'scale3d',
+      'toScale3d',
       'camera3dAt',
       'geology',
       'geologyLegend',

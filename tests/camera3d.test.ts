@@ -8,9 +8,11 @@ import {
   Frame,
   identityCamera3D,
   lerpCamera3D,
+  locationScale3D,
   lonLatToWorld,
   project3D,
   projectLocation3D,
+  projectScale3D,
   renderFrame,
   resolveCamera3DTimedKeys,
   video,
@@ -82,6 +84,27 @@ describe('project3D depth', () => {
     const behind = project3D([tx, ty + 3000, 0], steep, viewport);
     expect(behind.visible).toBe(false);
     expect(Number.isNaN(behind.x)).toBe(true);
+  });
+});
+
+describe('project3D scale by depth', () => {
+  test('scale is relative to the target plane and grows nearer the camera', () => {
+    const [tx, ty] = lonLatToWorld(seoul);
+    expect(projectScale3D([tx, ty, 0], base, viewport)).toBeCloseTo(base.zoom, 6);
+    expect(locationScale3D(seoul, 0, base, viewport)).toBeCloseTo(1, 6);
+    const tilted = { ...base, pitch: 60 };
+    const south = locationScale3D([126.98, 37.45], 0, tilted, viewport);
+    const north = locationScale3D([126.98, 37.65], 0, tilted, viewport);
+    expect(south).toBeGreaterThan(1);
+    expect(north).toBeLessThan(1);
+    expect(locationScale3D(seoul, 1500, tilted, viewport)).toBeGreaterThan(1);
+  });
+
+  test('scale is zero behind the camera', () => {
+    const [tx, ty] = lonLatToWorld(seoul);
+    const steep = { ...base, pitch: 85, zoom: 1 };
+    expect(project3D([tx, ty + 3000, 0], steep, viewport).visible).toBe(false);
+    expect(projectScale3D([tx, ty + 3000, 0], steep, viewport)).toBe(0);
   });
 });
 
@@ -235,5 +258,13 @@ describe('Frame 3D camera methods', () => {
       expect(frame.screen3d(seoul, 0).x).toBeCloseTo(960, 6);
     });
     expect(frame.camera3d.heading).toBe(0);
+  });
+
+  test('scale3d and toScale3d report the projected scale at an anchor', () => {
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 1920, height: 1080, time: 0, camera3d: { ...base } });
+    const [wx, wy] = lonLatToWorld(seoul);
+    expect(frame.scale3d(seoul, 0)).toBeCloseTo(1, 6);
+    expect(frame.toScale3d([wx, wy, 0])).toBeCloseTo(base.zoom, 6);
   });
 });
