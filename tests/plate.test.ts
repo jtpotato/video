@@ -123,3 +123,11 @@ describe('frosted plate in Skia', () => {
     expect(Array.from(withShadow.slice(farOutside, farOutside + 4))).toEqual([255, 255, 255, 255]);
   });
 });
+
+describe('frosted plate determinism', () => {
+  test('reuses the blur scratch canvas deterministically across renders', () => {
+    const first = renderPlate(12);
+    const second = renderPlate(12);
+    expect(Buffer.compare(Buffer.from(first), Buffer.from(second))).toBe(0);
+  });
+});

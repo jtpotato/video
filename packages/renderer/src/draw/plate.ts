@@ -193,36 +193,50 @@ function blurBackdropDirect(frame: Frame, geometry: PlateGeometry, blur: number)
   return true;
 }
 
+function hasCanvasSource(ctx: CanvasRenderingContext2D): boolean {
+  const source = ctx.canvas as unknown;
+  return typeof source === 'object' && source !== null;
+}
+
+function blurIntoScratch(
+  sctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  region: { sx: number; sy: number; sw: number; sh: number },
+  target: { dw: number; dh: number; sigma: number },
+): void {
+  const { dw, dh, sigma } = target;
+  sctx.clearRect(0, 0, dw, dh);
+  if (detectFilterSupport()) {
+    (sctx as FilterContext).filter = `blur(${sigma}px)`;
+    sctx.drawImage(source, region.sx, region.sy, region.sw, region.sh, 0, 0, dw, dh);
+    (sctx as FilterContext).filter = 'none';
+    return;
+  }
+  sctx.drawImage(source, region.sx, region.sy, region.sw, region.sh, 0, 0, dw, dh);
+  blurScratch(sctx, dw, dh, sigma);
+}
+
 function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): boolean {
   const { ctx } = frame;
   if (blur <= 0) {
     return false;
   }
-  const source = ctx.canvas as unknown;
-  if (typeof source !== 'object' || source === null) {
+  if (!hasCanvasSource(ctx)) {
     return blurBackdropDirect(frame, geometry, blur);
   }
-  const { sx, sy, sw, sh } = backdropRegion(frame, geometry, blur);
-  if (sw <= 0 || sh <= 0) {
+  const region = backdropRegion(frame, geometry, blur);
+  if (region.sw <= 0 || region.sh <= 0) {
     return false;
   }
   const scale = blur >= 8 ? BLUR_SCALE : SMALL_BLUR_SCALE;
-  const dw = Math.max(1, Math.round(sw * scale));
-  const dh = Math.max(1, Math.round(sh * scale));
+  const dw = Math.max(1, Math.round(region.sw * scale));
+  const dh = Math.max(1, Math.round(region.sh * scale));
   const target = getScratch(dw, dh);
   if (!target) {
     return blurBackdropDirect(frame, geometry, blur);
   }
-  const { ctx: sctx } = target;
-  if (detectFilterSupport()) {
-    (sctx as FilterContext).filter = `blur(${blur * scale}px)`;
-    sctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, dw, dh);
-    (sctx as FilterContext).filter = 'none';
-  } else {
-    sctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, dw, dh);
-    blurScratch(sctx, dw, dh, blur * scale);
-  }
-  ctx.drawImage(target.canvas, 0, 0, dw, dh, sx, sy, sw, sh);
+  blurIntoScratch(target.ctx, ctx.canvas, region, { dw, dh, sigma: blur * scale });
+  ctx.drawImage(target.canvas, 0, 0, dw, dh, region.sx, region.sy, region.sw, region.sh);
   return true;
 }
 
