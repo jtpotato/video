@@ -1,11 +1,11 @@
-/** @layout Scene-local OSM basemap simplification for the ktx city close-ups */
+/** @layout GeoJSON basemap simplification (Douglas-Peucker) and building filtering */
 
 import type {
   GeoJSONFeature,
   GeoJSONFeatureCollection,
   GeoJSONGeometry,
   Position,
-} from '@video/renderer';
+} from './geojson.ts';
 
 /** Options for `simplifyBasemap()`. */
 export interface SimplifyBasemapOptions {

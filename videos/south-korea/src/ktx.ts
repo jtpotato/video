@@ -9,6 +9,7 @@ import {
   lonLatToWorld,
   pointAlongRoute,
   type ShapeStyle,
+  simplifyBasemap,
   timeline,
   type Vec2,
   video,
@@ -17,7 +18,6 @@ import {
 } from '@video/renderer';
 
 import { ktxPath, ktxRoute, type KtxStop, ktxStops } from './data/ktx.ts';
-import { simplifyBasemap } from './data/simplify.ts';
 import { stationStyle, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({

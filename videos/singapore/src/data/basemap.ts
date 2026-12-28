@@ -1,8 +1,7 @@
 /** @layout Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU) */
 
 import { loadOsmBasemap, type OsmLayer } from '@video/data';
-
-import { simplifyBasemap } from './simplify.ts';
+import { simplifyBasemap } from '@video/renderer';
 
 const LAYERS: readonly OsmLayer[] = [
   'green',

@@ -700,6 +700,11 @@ interface GraticuleOptions {
   labels?: boolean;
 }
 function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void
+interface SimplifyBasemapOptions {
+  tolerance?: number;
+  minBuildingSize?: number;
+}
+function simplifyBasemap<T extends GeoJSONFeatureCollection>( data: T, options: SimplifyBasemapOptions = {}, ): T
 interface PathSample {
   at: Vec2;
   angle: number;

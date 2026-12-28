@@ -9,9 +9,9 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 
 ## Map projection and GeoJSON
 
-Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.
+Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing and basemap simplification, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.
 
-Source: `packages/renderer/src/map/projection.ts`, `packages/renderer/src/map/geodesic.ts`, `packages/renderer/src/map/geojson.ts`
+Source: `packages/renderer/src/map/projection.ts`, `packages/renderer/src/map/geodesic.ts`, `packages/renderer/src/map/geojson.ts`, `packages/renderer/src/map/simplify.ts`
 
 ### `LonLat`
 
@@ -289,6 +289,33 @@ function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void
 | --------- | ------------------ | ------------------------------------------------------- |
 | `frame`   | `Frame`            | Current frame.                                          |
 | `options` | `GraticuleOptions` | Step, stroke, label, and camera options. (default `{}`) |
+
+### `SimplifyBasemapOptions`
+
+Options for `simplifyBasemap()`.
+
+| Field              | Type     | Description                                                                                 |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------- |
+| `tolerance?`       | `number` | Douglas–Peucker tolerance in degrees (default 0.00005).                                     |
+| `minBuildingSize?` | `number` | Drop building polygons whose bounding box is smaller than this in degrees (default 0.0001). |
+
+### `simplifyBasemap`
+
+Reduce OSM basemap geometry for a scene with a bounded closest zoom.
+
+Buildings smaller than `minBuildingSize` (sub-pixel at the closest camera) are dropped and rings/lines are simplified with Douglas–Peucker.
+
+```ts
+function simplifyBasemap<T extends GeoJSONFeatureCollection>(
+  data: T,
+  options: SimplifyBasemapOptions = {},
+): T
+```
+
+| Parameter | Type                     | Description                                                                  |
+| --------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `data`    | `T`                      | OSM FeatureCollection from `loadOsmBasemap()`.                               |
+| `options` | `SimplifyBasemapOptions` | Simplification tolerance and minimum building footprint size. (default `{}`) |
 
 ## Path sampling and pathfinding
 

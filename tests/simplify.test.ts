@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { GeoJSONFeature, GeoJSONFeatureCollection } from '@video/renderer';
-
-import { simplifyBasemap } from '../videos/south-korea/src/data/simplify.ts';
+import {
+  type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
+  simplifyBasemap,
+} from '@video/renderer';
 
 function collection(
   features: GeoJSONFeature[],
