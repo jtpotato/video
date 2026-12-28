@@ -105,6 +105,17 @@ than Bun's built-in linter. Inside our `"lint": "bun lint && bun fmt --check"`
 script, `bun lint` invokes the built-in linter (no recursion). Use
 `bun lint --no-script` to force the built-in linter from any context.
 
+## Video checks
+
+`bun run verify [project]` runs the renderer's frame verification (`--check`
+in `packages/renderer/src/host/cli.ts`), which renders the timeline twice and
+reports render errors, non-finite values, non-determinism, and blank frames. It
+also runs the **no motion at the start** check: frames are sampled across the
+first 0.5 seconds and compared pixel-by-pixel; if every sampled frame is
+identical (within a 4-level rounding tolerance) verification fails with a
+`no-motion-start` error. Tune or disable the check with `startMotionWindow` /
+`startMotionSamples` on `verifyVideo()`.
+
 ## Verification
 
 Run `bun run ci` from the repository root. It checks lint, types, tests, preview

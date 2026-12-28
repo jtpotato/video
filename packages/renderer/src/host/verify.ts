@@ -26,7 +26,7 @@ export interface VerifyIssue {
   /** Frame time in seconds. */
   time: number;
   /** Issue category. */
-  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank';
+  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start';
   /** Human-readable description. */
   message: string;
 }
@@ -47,6 +47,10 @@ export interface VerifyReport {
 export interface VerifyOptions extends SampleOptions {
   /** Resolution multiplier for verification renders (default 1). */
   scale?: number;
+  /** Seconds of the opening checked for motion (default 0.5; 0 disables the check). */
+  startMotionWindow?: number;
+  /** Number of frames sampled across the opening window (default 6). */
+  startMotionSamples?: number;
 }
 
 /** Options for `contactSheet()`. */
@@ -202,12 +206,61 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
   }
 }
 
+const DEFAULT_START_MOTION_WINDOW = 0.5;
+const DEFAULT_START_MOTION_SAMPLES = 6;
+
+function startMotionTimes(video: VideoSpec, window: number, samples: number): number[] {
+  const last = Math.max(0, video.duration - 1 / video.fps);
+  const end = Math.min(window, last);
+  const count = Math.max(2, Math.round(samples));
+  return Array.from({ length: count }, (_, index) => (end * index) / (count - 1));
+}
+
+/**
+ * Fail when every sampled frame across the opening window is identical, i.e. the
+ * video starts frozen with no motion at t=0.
+ */
+function checkStartMotion(
+  video: VideoSpec,
+  window: number,
+  samples: number,
+  issues: VerifyIssue[],
+): void {
+  const canvas = createCanvas(video.width, video.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const times = startMotionTimes(video, window, samples);
+  let previous: Buffer | undefined;
+  let moved = false;
+  for (const time of times) {
+    try {
+      renderFrame(video, ctx, time);
+    } catch (error) {
+      issues.push(renderIssue(time, error));
+      return;
+    }
+    const data = canvas.data();
+    if (previous && !framesMatch(previous, data)) {
+      moved = true;
+    }
+    previous = data;
+  }
+  if (!moved) {
+    issues.push({
+      severity: 'error',
+      time: 0,
+      kind: 'no-motion-start',
+      message: `No motion at the start: frames from 0.00s to ${times.at(-1)!.toFixed(2)}s are identical`,
+    });
+  }
+}
+
 /**
  * Verify sampled frames: render errors, non-finite coordinates/styles,
- * non-determinism, and uniform (accidentally blank) frames.
+ * non-determinism, uniform (accidentally blank) frames, and no motion at the
+ * start of the video.
  *
  * @param video Video to verify.
- * @param options Sample times and render scale.
+ * @param options Sample times, render scale, and start-motion window.
  */
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
   registerBundledFonts();
@@ -228,6 +281,15 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
   const issues: VerifyIssue[] = [];
   for (const time of times) {
     verifyFrame(state, time, issues);
+  }
+  const window = options.startMotionWindow ?? DEFAULT_START_MOTION_WINDOW;
+  if (window > 0) {
+    checkStartMotion(
+      video,
+      window,
+      options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
+      issues,
+    );
   }
   return {
     ok: !issues.some((issue) => issue.severity === 'error'),

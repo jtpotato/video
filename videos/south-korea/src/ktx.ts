@@ -29,7 +29,7 @@ const DETAIL_LAYERS: readonly OsmLayer[] = [
   'road_path',
 ];
 
-const DURATION = 15.2;
+const DURATION = 11.55;
 
 export const world = await loadWorldMap({ resolution: '50m' });
 export const seoulBasemap = await loadOsmBasemap([126.93, 37.52, 127.02, 37.58], {

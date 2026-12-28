@@ -169,7 +169,7 @@ function drawFlights(f: Frame, pose: FlightPose): void {
 
 export default video({
   name: 'south-korea-flights',
-  duration: 14.5,
+  duration: 11.35,
   markers: timeline,
   theme,
   render: [

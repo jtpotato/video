@@ -30,7 +30,7 @@ function drawArrival(f: Frame): void {
 
 export default video({
   name: 'south-korea',
-  duration: 9.5,
+  duration: 7.35,
   markers: timeline,
   theme,
   camera: [

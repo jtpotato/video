@@ -30,7 +30,6 @@ import flightsVideo, {
   MEL,
   TPE,
 } from '../videos/south-korea/src/flights.ts';
-import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import {
   categoryForFeature,
   clipLithology,
@@ -38,6 +37,7 @@ import {
   SCENE_EXTENT,
 } from '../videos/south-korea/src/geology-data.ts';
 import geologyVideo, { highlightAt } from '../videos/south-korea/src/geology.ts';
+import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 

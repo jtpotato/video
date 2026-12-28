@@ -23,7 +23,7 @@ import {
 } from './geology-data.ts';
 import { paper, theme } from './theme.ts';
 
-export const DURATION = 19;
+export const DURATION = 18.6;
 const VIEWPORT = { width: 1920, height: 1080 };
 const LIFT_METRES = 950;
 const HIGHLIGHT_DIM = 0.5;

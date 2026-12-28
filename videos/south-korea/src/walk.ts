@@ -50,7 +50,7 @@ function drawWalkScene(f: Frame): void {
 
 export default video({
   name: 'south-korea-walk',
-  duration: 9,
+  duration: 6.95,
   markers: timeline,
   theme,
   camera: [

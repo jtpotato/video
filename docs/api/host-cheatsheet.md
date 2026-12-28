@@ -130,7 +130,7 @@ interface SampleOptions {
 interface VerifyIssue {
   severity: 'error' | 'warning';
   time: number;
-  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank';
+  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start';
   message: string;
 }
 interface VerifyReport {
@@ -141,6 +141,8 @@ interface VerifyReport {
 }
 interface VerifyOptions extends SampleOptions {
   scale?: number;
+  startMotionWindow?: number;
+  startMotionSamples?: number;
 }
 interface ContactSheetOptions extends SampleOptions {
   out?: string;

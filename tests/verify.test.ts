@@ -73,6 +73,34 @@ describe('verifyVideo', () => {
   });
 });
 
+describe('start motion check', () => {
+  test('fails a video with a static opening window', () => {
+    const report = verifyVideo(
+      testVideo((frame) => {
+        frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
+        frame.circle([32, 32], 8, { fill: frame.theme.accent });
+      }),
+      { times: [0, 1] },
+    );
+    expect(report.ok).toBe(false);
+    const motion = report.issues.filter((issue) => issue.kind === 'no-motion-start');
+    expect(motion.length).toBeGreaterThan(0);
+    expect(motion[0]!.severity).toBe('error');
+  });
+
+  test('passes a video that is already moving at the start', () => {
+    const report = verifyVideo(
+      testVideo((frame) => {
+        frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
+        frame.circle([frame.time * 20, 32], 8, { fill: frame.theme.accent });
+      }),
+      { times: [0, 1] },
+    );
+    expect(report.issues).toEqual([]);
+    expect(report.ok).toBe(true);
+  });
+});
+
 describe('map-starter verification', () => {
   test('renders deterministically across sampled frames', () => {
     const report = verifyVideo(mapStarter, { times: [0, 5.5, 8.2], scale: 0.25 });

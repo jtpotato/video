@@ -211,12 +211,12 @@ Options for choosing sample times.
 
 One problem found while verifying a frame.
 
-| Field      | Type                                                              | Description                                                 |
-| ---------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
-| `severity` | `'error' \| 'warning'`                                            | `'error'` fails verification; `'warning'` is informational. |
-| `time`     | `number`                                                          | Frame time in seconds.                                      |
-| `kind`     | `'render-error' \| 'non-finite' \| 'nondeterministic' \| 'blank'` | Issue category.                                             |
-| `message`  | `string`                                                          | Human-readable description.                                 |
+| Field      | Type                                                                                   | Description                                                 |
+| ---------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `severity` | `'error' \| 'warning'`                                                                 | `'error'` fails verification; `'warning'` is informational. |
+| `time`     | `number`                                                                               | Frame time in seconds.                                      |
+| `kind`     | `'render-error' \| 'non-finite' \| 'nondeterministic' \| 'blank' \| 'no-motion-start'` | Issue category.                                             |
+| `message`  | `string`                                                                               | Human-readable description.                                 |
 
 ### `VerifyReport`
 
@@ -235,9 +235,11 @@ Options for `verifyVideo()`.
 
 Extends `SampleOptions`.
 
-| Field    | Type     | Description                                                 |
-| -------- | -------- | ----------------------------------------------------------- |
-| `scale?` | `number` | Resolution multiplier for verification renders (default 1). |
+| Field                 | Type     | Description                                                                    |
+| --------------------- | -------- | ------------------------------------------------------------------------------ |
+| `scale?`              | `number` | Resolution multiplier for verification renders (default 1).                    |
+| `startMotionWindow?`  | `number` | Seconds of the opening checked for motion (default 0.5; 0 disables the check). |
+| `startMotionSamples?` | `number` | Number of frames sampled across the opening window (default 6).                |
 
 ### `ContactSheetOptions`
 
@@ -266,16 +268,16 @@ function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]
 
 ### `verifyVideo`
 
-Verify sampled frames: render errors, non-finite coordinates/styles, non-determinism, and uniform (accidentally blank) frames.
+Verify sampled frames: render errors, non-finite coordinates/styles, non-determinism, uniform (accidentally blank) frames, and no motion at the start of the video.
 
 ```ts
 function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport
 ```
 
-| Parameter | Type            | Description                                   |
-| --------- | --------------- | --------------------------------------------- |
-| `video`   | `VideoSpec`     | Video to verify.                              |
-| `options` | `VerifyOptions` | Sample times and render scale. (default `{}`) |
+| Parameter | Type            | Description                                                         |
+| --------- | --------------- | ------------------------------------------------------------------- |
+| `video`   | `VideoSpec`     | Video to verify.                                                    |
+| `options` | `VerifyOptions` | Sample times, render scale, and start-motion window. (default `{}`) |
 
 ### `contactSheet`
 
