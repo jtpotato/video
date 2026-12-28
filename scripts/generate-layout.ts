@@ -28,7 +28,6 @@ const NOTES: Record<string, string> = {
   'videos/south-korea/scenes.json':
     'Scene registry: named video entries and the default preview scene',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
-  'videos/map-starter/timeline.json': 'Named audio-sync markers (seconds)',
   'docs/repository-layout.md':
     'Generated file tree with descriptions from @layout comments (do not edit by hand)',
 };

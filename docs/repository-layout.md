@@ -141,7 +141,7 @@ video/
 │   │   ├── src/
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
 │   │   ├── package.json                   # Reference video scripts and dependencies
-│   │   └── timeline.json                  # Named audio-sync markers (seconds)
+│   │   └── timeline.json
 │   ├── south-korea/
 │   │   ├── src/
 │   │   │   ├── data/

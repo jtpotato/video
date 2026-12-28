@@ -116,7 +116,7 @@ camera track, and tweens, and draws through Canvas2D. Two hosts supply that cont
 flowchart TD
   subgraph Source["Video project — videos/&lt;name&gt;/"]
     Spec["src/video.ts<br/>video({ duration, markers, camera, render })"]
-    Markers["timeline.json<br/>named timestamps"]
+    Markers["timeline({ ... })<br/>markers declared in code"]
     Page["Generated preview page<br/>(optional index.html / src/main.ts)"]
     Markers -.->|"f.at · f.tween · f.fade"| Spec
   end
@@ -325,8 +325,9 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
   `f.geo`, and future geology/DEM/flight sources live behind the same cache; see
   [docs/osm.md](docs/osm.md). Drawing stays pure in `@video/renderer` (`f.osm`,
   `f.points`, built-in dark/light styles).
-- **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
-  preview, and automatic audio muxing on MP4 export.
+- **Timeline & audio** — named markers declared in code with `timeline()` (offsets
+  relative to other markers included), jump buttons in the preview, and automatic audio
+  muxing on MP4 export.
 
 See [docs/api/index.md](docs/api/index.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
 for the agent workflow, conventions, and compact cheat sheet.
@@ -336,7 +337,7 @@ for the agent workflow, conventions, and compact cheat sheet.
 The intended workflow is to edit one codebase, not to work around a dependency:
 
 1. **Video-specific code** goes in `videos/<name>/src/` (`video.ts`, other scene
-   files, `data/`, `timeline.json`) and `videos/<name>/scenes.json`.
+   files, `data/`) and `videos/<name>/scenes.json`.
 2. **Reusable capabilities** go in `packages/renderer/src/` (drawing, animation,
    camera, geographic helpers) or `packages/data/src/` (fetching, caching, data
    preparation) with TypeScript types, JSDoc, and tests in `tests/`. The renderer never

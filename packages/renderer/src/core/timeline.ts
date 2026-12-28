@@ -59,7 +59,8 @@ function resolveMarker(name: string, context: TimelineContext): number {
  * Returns a plain `Record<string, number>` of markers in seconds, ready for
  * `video({ markers })`. Declare each marker as absolute seconds, or as `[name, offset]`
  * to place it relative to another declared marker (chains and negative offsets work;
- * cycles throw). Reference markers by name from `f.at`, `f.tween`, `f.stagger`,
+ * cycles throw); for expressions spanning several markers, compute a `const` first and
+ * pass it in. Reference markers by name from `f.at`, `f.tween`, `f.stagger`,
  * `f.fade`, scene windows, `camera` / `camera3d` keys, and journey starts — or read the
  * typed values directly off the returned object.
  *
