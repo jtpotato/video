@@ -71,6 +71,7 @@ describe('API docs generator — page layout', () => {
       'cheatsheet.md',
       'data.md',
       'frame.md',
+      'geology-stories.md',
       'host-cheatsheet.md',
       'host-cli.md',
       'host-preview.md',

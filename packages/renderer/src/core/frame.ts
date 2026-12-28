@@ -2,6 +2,11 @@
 
 import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
+import {
+  drawGroundLabels,
+  type GroundLabel,
+  type GroundLabelsOptions,
+} from '../draw/ground-labels.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
@@ -713,6 +718,16 @@ export class Frame {
   /** Draw a summit marker (white circle + ink triangle) at a screen-space point. */
   peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void {
     drawPeakMarker(this, at, options);
+  }
+
+  /**
+   * Draw ground-anchored labels (towns, peaks) projected through the 3D camera.
+   *
+   * @param labels Labels with lon/lat anchors, names, and optional details.
+   * @param options Active highlight group, dim, color, and font options.
+   */
+  groundLabels(labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void {
+    drawGroundLabels(this, labels, options);
   }
 
   /**

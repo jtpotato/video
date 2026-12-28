@@ -17,6 +17,7 @@ video/
 │   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
 │   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── geology-stories.md             # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-cheatsheet.md             # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
 │   │   ├── host-cli.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -40,6 +41,7 @@ video/
 │   ├── data/
 │   │   ├── src/
 │   │   │   ├── geology/
+│   │   │   │   ├── categories.ts          # Built-in KIGAM rock categories, palette, and feature classifier
 │   │   │   │   ├── fetch.ts               # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
 │   │   │   │   ├── index.ts               # Browser-safe public API: KIGAM geology fetch, cached loader, granite set, unit summaries
 │   │   │   │   ├── load.ts                # Cached KIGAM geology loader with attribution
@@ -88,6 +90,7 @@ video/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
+│       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
@@ -113,6 +116,7 @@ video/
 │       │   ├── map/
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── geology-story.ts       # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
 │       │   │   ├── geology.ts             # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
@@ -154,7 +158,7 @@ video/
 │   │   │   │   └── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
 │   │   │   ├── avatar.ts
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
-│   │   │   ├── geology-data.ts            # Seoul bedrock geology + terrain data, rock palette, and highlighted granite regions
+│   │   │   ├── geology-data.ts
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes

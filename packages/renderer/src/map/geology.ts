@@ -4,7 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import { type Camera3D, project3D, type Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
-import { lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
+import { type LonLat, type LonLatBounds, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
 
 /** Definition of one geology category (rock unit). */
 export interface GeologyCategory {
@@ -225,6 +225,239 @@ function compileGeology(data: GeoJSON): CompiledFeature[] {
   });
   geologyCache.set(data, compiled);
   return compiled;
+}
+
+/** Selector matching geology features by category key, predicate, id, or properties. */
+export type GeologySelector =
+  | string
+  | ((feature: GeoJSONFeature) => boolean)
+  | {
+      /** Category key to match. */
+      category?: string;
+      /** Feature id to match. */
+      id?: string | number;
+      /** Feature properties that must all match. */
+      match?: Record<string, unknown>;
+      /** Custom predicate; wins over the other selectors. */
+      where?: (feature: GeoJSONFeature) => boolean;
+    };
+
+/** Options for `geologyBounds()` / `geologyRegion()`. */
+export interface GeologyBoundsOptions {
+  /** Restrict to features matching this selector (default: all features). */
+  select?: GeologySelector;
+  /** Property name or resolver for a feature's category (same as `GeologyOptions.category`). */
+  classify?: GeologyOptions['category'];
+  /**
+   * Keep only features whose bounds center lies within `radiusKm` of this location,
+   * e.g. one pluton of a unit that crops out in several places across the map.
+   */
+  around?: LonLat;
+  /** Search radius in kilometres around `around` (default: unlimited). */
+  radiusKm?: number;
+}
+
+/** Geographic bounds and center of a set of geology features. */
+interface GeologyRegion {
+  /** Geographic bounds in degrees. */
+  bounds: LonLatBounds;
+  /** Bounds center `[lon, lat]` in degrees. */
+  center: LonLat;
+}
+
+/**
+ * Turn a `GeologySelector` into a feature predicate.
+ *
+ * @param selector Category key, predicate, function, or selector object.
+ * @param classify Category resolver (same as `GeologyOptions.category`).
+ */
+export function geologyWhere(
+  selector: GeologySelector = {},
+  classify?: GeologyOptions['category'],
+): (feature: GeoJSONFeature) => boolean {
+  if (typeof selector === 'function') {
+    return selector;
+  }
+  if (typeof selector === 'string') {
+    return (feature) => resolveCategory(feature, classify) === selector;
+  }
+  return (feature) => {
+    if (selector.where) {
+      return selector.where(feature);
+    }
+    if (
+      selector.category !== undefined &&
+      resolveCategory(feature, classify) !== selector.category
+    ) {
+      return false;
+    }
+    if (selector.id !== undefined && feature.id !== selector.id) {
+      return false;
+    }
+    return selector.match === undefined || matchProperties(feature.properties, selector.match);
+  };
+}
+
+function visitCoordinates(value: unknown, visit: (position: Position) => void): void {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  if (typeof value[0] === 'number') {
+    visit(value as Position);
+    return;
+  }
+  for (const child of value) {
+    visitCoordinates(child, visit);
+  }
+}
+
+function geometryBounds(geometry: GeoJSONGeometry | null): LonLatBounds | undefined {
+  if (!geometry) {
+    return undefined;
+  }
+  if (geometry.type === 'GeometryCollection') {
+    let combined: LonLatBounds | undefined;
+    for (const child of geometry.geometries) {
+      const bounds = geometryBounds(child);
+      if (!bounds) {
+        continue;
+      }
+      combined = combined
+        ? {
+            west: Math.min(combined.west, bounds.west),
+            south: Math.min(combined.south, bounds.south),
+            east: Math.max(combined.east, bounds.east),
+            north: Math.max(combined.north, bounds.north),
+          }
+        : bounds;
+    }
+    return combined;
+  }
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  visitCoordinates(geometry.coordinates, (position) => {
+    const [lon = 0, lat = 0] = position;
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  });
+  return west <= east ? { west, south, east, north } : undefined;
+}
+
+function mergeBounds(a: LonLatBounds | undefined, b: LonLatBounds): LonLatBounds {
+  if (!a) {
+    return b;
+  }
+  return {
+    west: Math.min(a.west, b.west),
+    south: Math.min(a.south, b.south),
+    east: Math.max(a.east, b.east),
+    north: Math.max(a.north, b.north),
+  };
+}
+
+function featureInRadius(featureBounds: LonLatBounds, options: GeologyBoundsOptions): boolean {
+  if (!options.around) {
+    return true;
+  }
+  const center: LonLat = [
+    (featureBounds.west + featureBounds.east) / 2,
+    (featureBounds.south + featureBounds.north) / 2,
+  ];
+  return distanceKm(options.around, center) <= (options.radiusKm ?? 10);
+}
+
+/**
+ * Geographic bounds of the geology features matching a selector, measured directly
+ * from their geometry. Use this to frame the camera on a rock unit or region, or as
+ * the `focus` for bokeh, instead of hand-writing bounds.
+ *
+ * @param data Geology GeoJSON (FeatureCollection, Feature, or geometry).
+ * @param options Selector and category resolver.
+ *
+ * @example
+ * const bounds = geologyBounds(units, { select: 'Jbgr' });
+ */
+export function geologyBounds(
+  data: GeoJSON,
+  options: GeologyBoundsOptions = {},
+): LonLatBounds | undefined {
+  const where = geologyWhere(options.select, options.classify);
+  let bounds: LonLatBounds | undefined;
+  for (const feature of toFeatures(data)) {
+    if (!where(feature)) {
+      continue;
+    }
+    const featureBounds = geometryBounds(feature.geometry);
+    if (featureBounds && featureInRadius(featureBounds, options)) {
+      bounds = mergeBounds(bounds, featureBounds);
+    }
+  }
+  return bounds;
+}
+
+function distanceKm(a: LonLat, b: LonLat): number {
+  const kmPerLat = 110.574;
+  const kmPerLon = 111.32 * Math.cos(((a[1] + b[1]) * Math.PI) / 360);
+  return Math.hypot((a[0] - b[0]) * kmPerLon, (a[1] - b[1]) * kmPerLat);
+}
+
+/**
+ * Bounds and center of the geology features matching a selector.
+ *
+ * @param data Geology GeoJSON (FeatureCollection, Feature, or geometry).
+ * @param options Selector and category resolver.
+ *
+ * @example
+ * const region = geologyRegion(units, { select: 'Jbgr' });
+ * const camera = fitCamera3DBounds(region.bounds, viewport, { pitch: 55 });
+ */
+export function geologyRegion(
+  data: GeoJSON,
+  options: GeologyBoundsOptions = {},
+): GeologyRegion | undefined {
+  const bounds = geologyBounds(data, options);
+  if (!bounds) {
+    return undefined;
+  }
+  return {
+    bounds,
+    center: [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2],
+  };
+}
+
+/**
+ * Clip geology features to a geographic extent (features overlapping the extent are kept).
+ *
+ * @param data Geology GeoJSON (FeatureCollection or Feature).
+ * @param extent Geographic extent in degrees.
+ */
+export function clipGeology(data: GeoJSON, extent: LonLatBounds): GeoJSON {
+  const overlaps = (feature: GeoJSONFeature): boolean => {
+    const bounds = geometryBounds(feature.geometry);
+    if (!bounds) {
+      return false;
+    }
+    return !(
+      bounds.east < extent.west ||
+      bounds.west > extent.east ||
+      bounds.north < extent.south ||
+      bounds.south > extent.north
+    );
+  };
+  if (data.type === 'FeatureCollection') {
+    return { type: 'FeatureCollection', features: data.features.filter(overlaps) };
+  }
+  if (data.type === 'Feature') {
+    return {
+      type: 'FeatureCollection',
+      features: overlaps(data) ? [data] : [],
+    };
+  }
+  return data;
 }
 
 function defaultCategory(feature: GeoJSONFeature): string | undefined {

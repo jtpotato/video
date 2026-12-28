@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
 import {
+  boundsDepthBand,
   cameraTargetDepth,
   createCamera3D,
   depthBlurAmount,
@@ -162,5 +163,22 @@ describe('drawBokeh options and fallback', () => {
     );
     const sharp = ctx.getImageData(0, 0, 1, 1).data;
     expect(sharp[3]).toBe(255);
+  });
+});
+
+describe('bounds focus', () => {
+  test('derives the sharp band from the projected depth span of bounds', () => {
+    const bounds = { west: 126.97, south: 37.54, east: 126.99, north: 37.56 };
+    const band = boundsDepthBand(bounds, camera, viewport)!;
+    expect(band.focus).toBeCloseTo(depthToLocation([126.98, 37.55], camera, viewport), 6);
+    expect(band.near).toBeLessThan(band.focus);
+    expect(band.far).toBeGreaterThan(band.focus);
+    const settings = resolveDepthBlurSettings(band.focus, [
+      band.focus - band.near,
+      band.far - band.focus,
+    ]);
+    expect(depthBlurAmount(band.focus, settings)).toBe(0);
+    expect(depthBlurAmount(band.near + 1, settings)).toBe(0);
+    expect(depthBlurAmount(band.far - 1, settings)).toBe(0);
   });
 });

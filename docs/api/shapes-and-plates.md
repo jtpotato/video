@@ -171,7 +171,7 @@ function drawArrow(
 
 Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.
 
-Source: `packages/renderer/src/draw/plate.ts`, `packages/renderer/src/draw/place-label.ts`
+Source: `packages/renderer/src/draw/plate.ts`, `packages/renderer/src/draw/place-label.ts`, `packages/renderer/src/draw/ground-labels.ts`
 
 ### `PlateOptions`
 
@@ -246,6 +246,60 @@ function drawPlaceLabel(
   options: PlaceLabelOptions = {},
 ): void
 ```
+
+### `GroundLabel`
+
+One ground-anchored label in a 3D scene.
+
+| Field      | Type                | Description                                                                     |
+| ---------- | ------------------- | ------------------------------------------------------------------------------- |
+| `at`       | `LonLat`            | Location `[lon, lat]` in degrees.                                               |
+| `name`     | `string`            | Primary name shown on the map.                                                  |
+| `detail?`  | `string`            | Secondary text (transliteration, elevation, …).                                 |
+| `kind?`    | `'place' \| 'peak'` | `'place'` draws a dot and inline name; `'peak'` draws a summit marker and name. |
+| `group?`   | `string`            | Highlight group key; matches the active group to stay at full opacity.          |
+| `primary?` | `boolean`           | Draw the large plate card while the label's group is active.                    |
+| `offset?`  | `Vec2`              | Label offset in target-plane pixels, scaled with camera distance.               |
+
+### `GroundLabelsOptions`
+
+Options for `drawGroundLabels()` / `f.groundLabels()`.
+
+| Field       | Type     | Description                                                                          |
+| ----------- | -------- | ------------------------------------------------------------------------------------ |
+| `active?`   | `string` | Currently emphasized highlight group key.                                            |
+| `weight?`   | `number` | Fade weight 0..1 of the active group (default 1).                                    |
+| `dim?`      | `number` | Alpha of peak labels outside the active group (default 0.42).                        |
+| `fontSize?` | `number` | Base font size in pixels at the target plane (default 21).                           |
+| `color?`    | `string` | Inline label color (default `theme.muted` for places, `theme.foreground` for peaks). |
+| `outline?`  | `string` | Inline label outline color (default `theme.background`).                             |
+
+### `drawGroundLabels`
+
+Draw ground-anchored labels in a 3D scene: each label projects its lon/lat location through the camera, scales with depth, and skips anchors that are off-camera. Peak labels belonging to the `active` highlight group stay emphasized while the others dim; place labels always draw at full opacity.
+
+**Example**
+
+```ts
+f.groundLabels([
+  { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
+  { at: [126.988, 37.658], name: '북한산', detail: 'Bukhansan · 836 m', kind: 'peak', group: 'bukhansan', primary: true },
+]);
+```
+
+```ts
+function drawGroundLabels(
+  frame: Frame,
+  labels: readonly GroundLabel[],
+  options: GroundLabelsOptions = {},
+): void
+```
+
+| Parameter | Type                     | Description                                                |
+| --------- | ------------------------ | ---------------------------------------------------------- |
+| `frame`   | `Frame`                  | Current frame.                                             |
+| `labels`  | `readonly GroundLabel[]` | Ground labels to draw.                                     |
+| `options` | `GroundLabelsOptions`    | Active group, dim, color, and font options. (default `{}`) |
 
 ## Attributions
 

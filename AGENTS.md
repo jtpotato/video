@@ -14,7 +14,7 @@ prompt: workflow, conventions, and the compact API cheat sheet.
 ## Why this stack
 
 - **Custom TypeScript renderer (`@video/renderer`)**: map views need smooth camera pan/zoom
-  and animated overlays, so we own camera, timeline, projection, and drawing.
+  and animated overlays.
 - **TypeScript**: strict compiler feedback; Canvas2D is shared by browser preview and headless Skia.
 - **One draw path, two hosts**: `Frame` wraps Canvas2D — `<canvas>` in the browser,
   `@napi-rs/canvas` (Skia) piped as RGBA into `ffmpeg` offline; video code is host-agnostic.
@@ -28,13 +28,11 @@ See [docs/repository-layout.md](docs/repository-layout.md) — auto-generated tr
 `@layout` notes on important files. After adding/renaming files, run `bun run docs:layout`
 (CI checks with `bun run lint:layout`).
 
-Distribution: **clone it and edit the source** — videos and renderer evolve together.
-`@video/renderer` is not published to npm; other projects consume a local checkout via a
-`file:` dependency. `"bun"`/`"development"` exports map to `src/*.ts`; other conditions to
-`dist/*.js` + `.d.ts` (built by `bun install`).
+Distribution: **clone it and edit the source** — `@video/renderer` is not published to npm
+(consume a local checkout via `file:`). `"bun"`/`"development"` exports map to `src/*.ts`,
+other conditions to `dist/*.js` + `.d.ts` (built by `bun install`).
 
-Legacy: `videos/genshin-visions` is archived and excluded from workspaces, lint, typecheck,
-and root scripts; extend `@video/renderer` instead.
+Legacy: `videos/genshin-visions` is archived (excluded everywhere).
 
 ## Fast toolchain
 
@@ -221,6 +219,7 @@ Data fetching lives in `@video/data` (`packages/data`), keeping the renderer pur
 `loadTerrain` (terrarium tiles) auto-fetch and cache data (gitignored
 `videos/*/src/data/*.json`) with `attribution` credits; see [docs/osm.md](docs/osm.md) and
 [docs/geology-terrain.md](docs/geology-terrain.md). The renderer never imports it.
+Geology scenes: `geologyStory()` derives camera, bokeh focus, and legend from declarations; `kigamCategories`/`kigamCategory` are built in.
 
 ### Timeline markers & audio sync
 

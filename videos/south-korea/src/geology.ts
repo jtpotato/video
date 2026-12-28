@@ -1,32 +1,23 @@
 /** @layout Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted */
 
 import {
-  type Camera3D,
-  type Camera3DTimedKey,
-  fitCamera3DBounds,
-  type Frame,
-  type GeologyHighlight,
-  type LonLat,
-  type LonLatBounds,
-  timeline,
-  type Vec2,
-  video,
-} from '@video/renderer';
+  isGraniteFeature,
+  kigamCategories,
+  kigamCategory,
+  loadGeology,
+  loadTerrain,
+} from '@video/data';
+import { geologyStory, type GroundLabel, timeline, video } from '@video/renderer';
 
-import {
-  categoryForFeature,
-  geologyAttributions,
-  geologyCategories,
-  type GraniteRegion,
-  graniteRegion,
-  legendEntries,
-  lithology,
-  type Mountain,
-  mountains,
-  type Town,
-  towns,
-} from './geology-data.ts';
-import { paper, theme } from './theme.ts';
+import { dataCache } from './data/cache.ts';
+import { theme } from './theme.ts';
+
+const SEOUL_BBOX: [number, number, number, number] = [126.6, 37.35, 127.35, 37.85];
+export const SCENE_EXTENT = { west: 126.8, south: 37.35, east: 127.22, north: 37.8 };
+const DURATION = 18.6;
+
+const geology = await loadGeology(SEOUL_BBOX, dataCache('geology.json'));
+const terrain = await loadTerrain(SEOUL_BBOX, dataCache('terrain.json'));
 
 const cues = timeline({
   bukhansan: 1.8,
@@ -35,260 +26,162 @@ const cues = timeline({
   granites: 15.4,
 });
 
-export const DURATION = 18.6;
-const VIEWPORT = { width: 1920, height: 1080 };
-const HIGHLIGHT_DIM = 0.5;
-const HIGHLIGHT_STROKE = '#ffffff';
-const HIGHLIGHT_GLOW = 'rgba(255, 255, 255, 0.9)';
-const HIGHLIGHT_LINE_WIDTH = 4;
-const DEFAULT_BOKEH_RANGE: [number, number] = [14000, 16000];
-const BOKEH_FALLOFF = 8000;
-const DIM_MOUNTAIN_ALPHA = 0.42;
-const FADE_IN = 0.55;
-const FADE_OUT = 0.5;
-
-const OVERVIEW_BOUNDS: LonLatBounds = {
-  west: 126.87,
-  south: 37.4,
-  east: 127.15,
-  north: 37.74,
-};
-
-interface RegionWindow {
-  region: GraniteRegion;
-  start: number;
-  end: number;
-}
-
-interface Anchor {
-  at: Vec2;
-  scale: number;
-}
-
-/** Granite regions in story order (clockwise around Seoul), each with its time window. */
-export const regionSchedule: RegionWindow[] = [
-  { region: graniteRegion('bukhansan'), start: cues.bukhansan, end: cues.seoulgranite },
-  { region: graniteRegion('seoulgranite'), start: cues.seoulgranite, end: cues.gwanaksan },
-  { region: graniteRegion('gwanaksan'), start: cues.gwanaksan, end: cues.granites },
-  { region: graniteRegion('granites'), start: cues.granites, end: DURATION },
+const towns: GroundLabel[] = [
+  { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
+  { at: [127.047, 37.738], name: '의정부', detail: 'Uijeongbu' },
+  { at: [127.216, 37.636], name: '남양주', detail: 'Namyangju' },
+  { at: [127.13, 37.594], name: '구리', detail: 'Guri' },
+  { at: [127.214, 37.539], name: '하남', detail: 'Hanam' },
+  { at: [127.137, 37.42], name: '성남', detail: 'Seongnam' },
+  { at: [126.988, 37.429], name: '과천', detail: 'Gwacheon' },
+  { at: [126.866, 37.479], name: '광명', detail: 'Gwangmyeong' },
+  { at: [126.783, 37.504], name: '부천', detail: 'Bucheon' },
+  { at: [126.833, 37.658], name: '고양', detail: 'Goyang' },
 ];
 
-/** Highlight state at a moment: which granite region is up and how strongly (0..1). */
-export interface GraniteHighlightState {
-  region: GraniteRegion;
-  weight: number;
-}
-
-function smoothstep(value: number): number {
-  const t = Math.min(1, Math.max(0, value));
-  return t * t * (3 - 2 * t);
-}
-
-/** Fade envelope for one scheduled region: 0 outside its window, 1 in the middle. */
-function windowWeight(time: number, window: RegionWindow): number {
-  if (time < window.start || time > window.end) {
-    return 0;
-  }
-  const fadeIn = smoothstep((time - window.start) / FADE_IN);
-  const fadeOut =
-    window.end >= DURATION ? 1 : 1 - smoothstep((time - (window.end - FADE_OUT)) / FADE_OUT);
-  return Math.min(fadeIn, fadeOut);
-}
-
-/**
- * Active granite highlight at `time`: the region in its scheduled window and its fade
- * weight, or `undefined` while the base map is shown alone (the intro).
- */
-export function highlightAt(time: number): GraniteHighlightState | undefined {
-  for (const window of regionSchedule) {
-    const weight = windowWeight(time, window);
-    if (weight > 0) {
-      return { region: window.region, weight };
-    }
-  }
-  return undefined;
-}
-
-function view(bounds: LonLatBounds, pitch: number, heading: number): Camera3D {
-  return fitCamera3DBounds(bounds, VIEWPORT, { pitch, heading, padding: 0.1 });
-}
-
-const BUKHANSAN = graniteRegion('bukhansan').bounds;
-const SEOUL_GRANITE = graniteRegion('seoulgranite').bounds;
-const GWANAKSAN = graniteRegion('gwanaksan').bounds;
-const GRANITES = graniteRegion('granites').bounds;
-
-/** 3D camera flight: tilt in from the overview, orbit each highlighted pluton, zoom back out. */
-export const camera3dKeys: Camera3DTimedKey[] = [
-  [0, view(OVERVIEW_BOUNDS, 32, -56)],
-  [cues.bukhansan - 0.05, view(BUKHANSAN, 55, -44)],
-  [cues.seoulgranite - 0.45, view(BUKHANSAN, 56, -22)],
-  [cues.seoulgranite + 0.05, view(SEOUL_GRANITE, 55, 4)],
-  [cues.gwanaksan - 0.45, view(SEOUL_GRANITE, 56, 26)],
-  [cues.gwanaksan + 0.05, view(GWANAKSAN, 54, 8)],
-  [cues.granites - 0.45, view(GWANAKSAN, 55, -14)],
-  [cues.granites + 0.2, view(GRANITES, 48, 10)],
-  [DURATION, view(GRANITES, 42, 34)],
+const peaks: GroundLabel[] = [
+  {
+    at: [126.988, 37.658],
+    name: '북한산',
+    detail: 'Bukhansan · 836 m',
+    kind: 'peak',
+    group: 'bukhansan',
+    primary: true,
+  },
+  {
+    at: [126.958, 37.579],
+    name: '인왕산',
+    detail: 'Inwangsan · 338 m',
+    kind: 'peak',
+    group: 'bukhansan',
+  },
+  {
+    at: [127.111, 37.698],
+    name: '불암산',
+    detail: 'Bulamsan · 508 m',
+    kind: 'peak',
+    group: 'seoulgranite',
+    primary: true,
+  },
+  {
+    at: [127.015, 37.7],
+    name: '도봉산',
+    detail: 'Dobongsan · 740 m',
+    kind: 'peak',
+    group: 'seoulgranite',
+  },
+  {
+    at: [127.085, 37.698],
+    name: '수락산',
+    detail: 'Suraksan · 638 m',
+    kind: 'peak',
+    group: 'seoulgranite',
+  },
+  {
+    at: [127.055, 37.573],
+    name: '용마산',
+    detail: 'Yongmasan · 348 m',
+    kind: 'peak',
+    group: 'seoulgranite',
+  },
+  {
+    at: [126.965, 37.445],
+    name: '관악산',
+    detail: 'Gwanaksan · 629 m',
+    kind: 'peak',
+    group: 'gwanaksan',
+    primary: true,
+  },
+  {
+    at: [126.945, 37.435],
+    name: '삼성산',
+    detail: 'Samseongsan · 480 m',
+    kind: 'peak',
+    group: 'gwanaksan',
+    offset: [0, 30],
+  },
+  { at: [126.988, 37.551], name: '남산', detail: 'Namsan · 262 m', kind: 'peak', offset: [0, 30] },
+  { at: [127.055, 37.408], name: '청계산', detail: 'Cheonggyesan · 618 m', kind: 'peak' },
+  { at: [127.181, 37.479], name: '남한산성', detail: 'Namhansanseong · 480 m', kind: 'peak' },
 ];
 
-function highlightOption(state: GraniteHighlightState): GeologyHighlight {
-  const { region, weight } = state;
-  const weighted = {
-    dim: 1 - (1 - HIGHLIGHT_DIM) * weight,
-    stroke: HIGHLIGHT_STROKE,
-    lineWidth: HIGHLIGHT_LINE_WIDTH * weight,
-    glow: HIGHLIGHT_GLOW,
-  };
-  return region.where
-    ? { ...weighted, where: region.where }
-    : { ...weighted, category: region.category };
-}
-
-/** Project a ground anchor and its world-size screen factor (0 hides off-camera anchors). */
-function groundAnchor(f: Frame, location: LonLat): Anchor | undefined {
-  const projected = f.screen3d(location, 0);
-  const scale = f.scale3d(location, 0);
-  if (!projected.visible || !(scale > 0)) {
-    return undefined;
-  }
-  return { at: [projected.x, projected.y], scale };
-}
-
-/** Bokeh-composited bedrock map: base units dim and the active granite gets a white edge. */
-export function drawGeologyMap(f: Frame): void {
-  const state = highlightAt(f.time);
-  const focus = state ? { focus: state.region.focus } : {};
-  const range = state ? state.region.bokehRange : DEFAULT_BOKEH_RANGE;
-  f.bokeh({ ...focus, range, falloff: BOKEH_FALLOFF, maxBlur: 8 }, (scene) => {
-    scene.clear(scene.theme.background);
-    scene.geology(lithology, {
-      categories: geologyCategories,
-      category: categoryForFeature,
-      highlight: state ? highlightOption(state) : undefined,
-    });
-  });
-}
-
-function drawPrimaryPeak(f: Frame, peak: Mountain, anchor: Anchor, weight: number): void {
-  const { at, scale } = anchor;
-  const [ox, oy] = peak.labelOffset ?? [0, -132];
-  f.placeLabel(
-    at,
-    { primary: peak.name, secondary: peak.details },
+export const story = geologyStory({
+  data: geology.lithology,
+  categories: kigamCategories,
+  classify: kigamCategory,
+  extent: SCENE_EXTENT,
+  markers: cues,
+  duration: DURATION,
+  overview: { bounds: SCENE_EXTENT, pitch: 32, heading: -56 },
+  style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
+  bokeh: { maxBlur: 8 },
+  targets: [
     {
-      offset: [ox * scale, oy * scale],
-      alpha: weight,
-      paddingX: 28 * scale,
-      paddingY: 18 * scale,
-      gap: 8 * scale,
-      primaryStyle: { fontSize: 46 * scale },
-      secondaryStyle: { fontSize: 24 * scale, letterSpacing: 2.6 * scale },
-      plate: { radius: 16 * scale, shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
+      key: 'bukhansan',
+      at: 'bukhansan',
+      select: 'Jbgr',
+      around: '북한산',
+      radiusKm: 11,
+      padding: 0.3,
+      pitch: 55,
+      heading: -44,
+      orbit: 22,
     },
-  );
-}
-
-function drawSummitLabel(f: Frame, peak: Mountain, anchor: Anchor, style: MountainStyle): void {
-  if (style.primary) {
-    drawPrimaryPeak(f, peak, anchor, style.weight);
-    return;
-  }
-  const { at, scale } = anchor;
-  const [ox, oy] = peak.labelOffset ?? [0, -44];
-  f.text(peak.name, at[0] + ox * scale, at[1] + oy * scale, {
-    fontSize: 26 * scale,
-    weight: 700,
-    color: f.theme.foreground,
-    strokeColor: paper,
-    strokeWidth: 6,
-    align: 'center',
-    alpha: style.weight,
-  });
-}
-
-interface MountainStyle {
-  weight: number;
-  active: boolean;
-  primary: boolean;
-}
-
-function mountainStyle(mountain: Mountain, state?: GraniteHighlightState): MountainStyle {
-  const active = state !== undefined && state.weight > 0.01 && mountain.region === state.region.key;
-  if (!active) {
-    return { weight: DIM_MOUNTAIN_ALPHA, active: false, primary: false };
-  }
-  return { weight: state.weight, active: true, primary: mountain.primary === true };
-}
-
-function drawMountain(f: Frame, mountain: Mountain, state?: GraniteHighlightState): void {
-  const anchor = groundAnchor(f, mountain.at);
-  if (!anchor) {
-    return;
-  }
-  const style = mountainStyle(mountain, state);
-  f.peakMarker(anchor.at, {
-    alpha: style.weight,
-    radius: (style.primary ? 13 : style.active ? 10 : 8) * anchor.scale,
-  });
-  drawSummitLabel(f, mountain, anchor, style);
-}
-
-function drawTown(f: Frame, town: Town): void {
-  const anchor = groundAnchor(f, town.at);
-  if (!anchor) {
-    return;
-  }
-  const { at, scale } = anchor;
-  f.circle(at, 4 * scale, { fill: f.theme.muted, alpha: 0.85 });
-  f.text(`${town.name} ${town.detail}`, at[0], at[1] - 12 * scale, {
-    fontSize: 21 * scale,
-    weight: 500,
-    color: f.theme.muted,
-    strokeColor: paper,
-    strokeWidth: 6,
-    align: 'center',
-    baseline: 'bottom',
-  });
-}
-
-/** Screen-space layer: town names and mountain labels. */
-export function drawAnnotations(f: Frame): void {
-  for (const town of towns) {
-    drawTown(f, town);
-  }
-  const state = highlightAt(f.time);
-  for (const mountain of mountains) {
-    drawMountain(f, mountain, state);
-  }
-}
-
-/** Frosted legend in the corner, emphasizing whichever rock unit is highlighted. */
-export function drawLegend(f: Frame): void {
-  const state = highlightAt(f.time);
-  const highlighted = state && state.weight > 0.5 ? state.region.legendKey : undefined;
-  const alpha = f.fade(0.2, undefined, 0.6);
-  f.geologyLegend(geologyCategories, {
-    entries: legendEntries,
-    highlight: highlighted,
-    position: 'bottom-left',
+    {
+      key: 'seoulgranite',
+      at: 'seoulgranite',
+      select: 'Jsgr',
+      around: '불암산',
+      radiusKm: 14,
+      padding: 0.26,
+      pitch: 55,
+      heading: 4,
+      orbit: 22,
+    },
+    {
+      key: 'gwanaksan',
+      at: 'gwanaksan',
+      select: 'Jdgr',
+      around: '관악산',
+      radiusKm: 8,
+      padding: 0.32,
+      pitch: 54,
+      heading: 8,
+      orbit: -22,
+    },
+    {
+      key: 'granites',
+      at: 'granites',
+      select: isGraniteFeature,
+      padding: 0.02,
+      pitch: 48,
+      heading: 10,
+      orbit: 24,
+      endPitch: 42,
+    },
+  ],
+  labels: [...towns, ...peaks],
+  legend: {
     title: 'Bedrock geology',
+    position: 'bottom-left',
     margin: 36,
     swatchSize: 16,
     fontSize: 21,
-    alpha,
-  });
-}
+    fade: [0.2, 0.6],
+  },
+});
 
 export default video({
   name: 'south-korea-geology',
   duration: DURATION,
   markers: cues,
   theme,
-  camera3d: camera3dKeys,
+  camera3d: story.camera3d,
   render: [
-    drawGeologyMap,
-    drawAnnotations,
-    drawLegend,
-    (f) => f.attribution(...geologyAttributions, { maxWidth: 1160, margin: 24 }),
+    story.drawMap,
+    story.drawLabels,
+    story.drawLegend,
+    (f) =>
+      f.attribution(...geology.attribution, ...terrain.attribution, { maxWidth: 1160, margin: 24 }),
   ],
 });

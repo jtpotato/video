@@ -685,6 +685,19 @@ camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D
 | `keys`    | `Camera3DTimedKey[]` | 3D camera keyframes with seconds or marker names. |
 | `ease?`   | `Easing`             | Default easing for keys without their own.        |
 
+#### `Frame.groundLabels`
+
+Draw ground-anchored labels (towns, peaks) projected through the 3D camera.
+
+```ts
+groundLabels(labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void
+```
+
+| Parameter | Type                     | Description                                                          |
+| --------- | ------------------------ | -------------------------------------------------------------------- |
+| `labels`  | `readonly GroundLabel[]` | Labels with lon/lat anchors, names, and optional details.            |
+| `options` | `GroundLabelsOptions`    | Active highlight group, dim, color, and font options. (default `{}`) |
+
 #### `Frame.geology`
 
 Draw categorized geology polygons with the perspective 3D camera.

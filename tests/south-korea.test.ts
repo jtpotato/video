@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
+import { isGraniteFeature, kigamCategory } from '@video/data';
 import {
   camera3DKeyframes,
   cameraForBounds,
   cameraKeyframes,
+  clipGeology,
   drawArrival,
   Frame,
   type GeoJSONFeature,
@@ -30,13 +32,7 @@ import flightsVideo, {
   MEL,
   TPE,
 } from '../videos/south-korea/src/flights.ts';
-import {
-  categoryForFeature,
-  clipLithology,
-  graniteRegion,
-  SCENE_EXTENT,
-} from '../videos/south-korea/src/geology-data.ts';
-import geologyVideo, { highlightAt } from '../videos/south-korea/src/geology.ts';
+import geologyVideo, { SCENE_EXTENT, story } from '../videos/south-korea/src/geology.ts';
 import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -424,17 +420,15 @@ describe('south-korea geology schedule', () => {
 
   test('highlights granite regions in clockwise story order with fades', () => {
     const { bukhansan, seoulgranite, gwanaksan, granites } = geologyMarkers;
-    expect(highlightAt(bukhansan! - 0.5)).toBeUndefined();
-    expect(highlightAt(bukhansan! + 0.6)).toEqual({
-      region: graniteRegion('bukhansan'),
-      weight: 1,
-    });
-    expect(highlightAt(seoulgranite! + 1.5)?.region.key).toBe('seoulgranite');
-    expect(highlightAt(gwanaksan! + 1.5)?.region.key).toBe('gwanaksan');
-    expect(highlightAt(granites! + 1.5)?.region.key).toBe('granites');
-    expect(highlightAt(seoulgranite!)).toBeUndefined();
-    expect(highlightAt(seoulgranite! - 0.2)?.weight).toBeLessThan(1);
-    expect(highlightAt(seoulgranite! - 0.2)?.weight).toBeGreaterThan(0);
+    expect(story.activeAt(bukhansan! - 0.5)).toBeUndefined();
+    expect(story.activeAt(bukhansan! + 0.6)?.weight).toBe(1);
+    expect(story.activeAt(bukhansan! + 0.6)?.target.key).toBe('bukhansan');
+    expect(story.activeAt(seoulgranite! + 1.5)?.target.key).toBe('seoulgranite');
+    expect(story.activeAt(gwanaksan! + 1.5)?.target.key).toBe('gwanaksan');
+    expect(story.activeAt(granites! + 1.5)?.target.key).toBe('granites');
+    expect(story.activeAt(seoulgranite!)).toBeUndefined();
+    expect(story.activeAt(seoulgranite! - 0.2)?.weight).toBeLessThan(1);
+    expect(story.activeAt(seoulgranite! - 0.2)?.weight).toBeGreaterThan(0);
   });
 });
 
@@ -445,14 +439,16 @@ describe('south-korea geology classification', () => {
       properties: { code, era },
       geometry: null,
     });
-    expect(categoryForFeature(feature('Jbgr', '현생누대 중생대 쥐라기'))).toBe('Jbgr');
-    expect(categoryForFeature(feature('Jsgr', '현생누대 중생대 쥐라기'))).toBe('Jsgr');
-    expect(categoryForFeature(feature('Jdgr', '현생누대 중생대 쥐라기'))).toBe('Jdgr');
-    expect(categoryForFeature(feature('Jgbgr', '현생누대 중생대 쥐라기'))).toBe('granite');
-    expect(categoryForFeature(feature('Qa', '현생누대 신생대 제4기'))).toBe('alluvium');
-    expect(categoryForFeature(feature('수계', '시대 미상'))).toBe('water');
-    expect(categoryForFeature(feature('PCEbgn', '선캄브리아시대'))).toBe('gneiss');
-    expect(categoryForFeature(feature('Kct', '현생누대 중생대 백악기'))).toBe('other');
+    expect(kigamCategory(feature('Jbgr', '현생누대 중생대 쥐라기'))).toBe('Jbgr');
+    expect(kigamCategory(feature('Jsgr', '현생누대 중생대 쥐라기'))).toBe('Jsgr');
+    expect(kigamCategory(feature('Jdgr', '현생누대 중생대 쥐라기'))).toBe('Jdgr');
+    expect(kigamCategory(feature('Jgbgr', '현생누대 중생대 쥐라기'))).toBe('granite');
+    expect(kigamCategory(feature('Qa', '현생누대 신생대 제4기'))).toBe('alluvium');
+    expect(kigamCategory(feature('수계', '시대 미상'))).toBe('water');
+    expect(kigamCategory(feature('PCEbgn', '선캄브리아시대'))).toBe('gneiss');
+    expect(kigamCategory(feature('Kct', '현생누대 중생대 백악기'))).toBe('other');
+    expect(isGraniteFeature(feature('Jbgr', '현생누대 중생대 쥐라기'))).toBe(true);
+    expect(isGraniteFeature(feature('Qa', '현생누대 신생대 제4기'))).toBe(false);
   });
 });
 
@@ -474,14 +470,17 @@ describe('south-korea geology clipping', () => {
         ],
       },
     });
-    const clipped = clipLithology(
+    const clipped = clipGeology(
       {
         type: 'FeatureCollection',
         features: [polygon(126.9, 37.5, 127.0, 37.6), polygon(126.6, 37.8, 126.7, 37.85)],
       },
       SCENE_EXTENT,
     );
-    expect(clipped.features).toHaveLength(1);
+    expect(clipped.type).toBe('FeatureCollection');
+    if (clipped.type === 'FeatureCollection') {
+      expect(clipped.features).toHaveLength(1);
+    }
   });
 });
 
@@ -489,7 +488,7 @@ describe('south-korea geology scene', () => {
   test('tilts and pushes the 3D camera toward the highlighted pluton', () => {
     const intro = geologyCameraAt(0.1);
     const bukhansan = geologyCameraAt(geologyMarkers.bukhansan! + 1.5);
-    const bounds = graniteRegion('bukhansan').bounds;
+    const bounds = story.targets.find((target) => target.key === 'bukhansan')!.bounds;
     expect(intro.pitch).toBeLessThan(bukhansan.pitch);
     expect(bukhansan.pitch).toBeGreaterThan(50);
     expect(bukhansan.zoom).toBeGreaterThan(intro.zoom);

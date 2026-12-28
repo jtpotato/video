@@ -106,6 +106,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'scale3d',
       'toScale3d',
       'camera3dAt',
+      'groundLabels',
       'geology',
       'geologyLegend',
       'bokeh',
@@ -185,7 +186,11 @@ const SECTIONS: SectionSpec[] = [
     title: 'Plates and place labels',
     intro:
       'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.',
-    files: ['packages/renderer/src/draw/plate.ts', 'packages/renderer/src/draw/place-label.ts'],
+    files: [
+      'packages/renderer/src/draw/plate.ts',
+      'packages/renderer/src/draw/place-label.ts',
+      'packages/renderer/src/draw/ground-labels.ts',
+    ],
   },
   {
     title: 'Attributions',
@@ -221,8 +226,14 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Geology layer',
     intro:
-      'Categorized GeoJSON geology units with a palette and legend, per-unit highlights (dim others, emphasize the selected unit), and optional metric elevation extrusion with shaded side walls and painter depth sorting.',
+      'Categorized GeoJSON geology units with a palette and legend, per-unit highlights (dim others, emphasize the selected unit), optional metric elevation extrusion with shaded side walls and painter depth sorting, and bounds helpers that measure the extent of selected units from the data.',
     files: ['packages/renderer/src/map/geology.ts'],
+  },
+  {
+    title: 'Geology stories',
+    intro:
+      'Declarative geology scenes: declare categories, highlighted targets, labels, and legend options; `geologyStory()` derives bounds, camera keys, highlight fades, automatic bokeh focus, and the emphasized legend entry.',
+    files: ['packages/renderer/src/map/geology-story.ts'],
   },
   {
     title: 'OSM basemaps and points',
@@ -317,6 +328,7 @@ const SECTIONS: SectionSpec[] = [
       'packages/data/src/geology/fetch.ts',
       'packages/data/src/geology/load.ts',
       'packages/data/src/geology/units.ts',
+      'packages/data/src/geology/categories.ts',
     ],
   },
   {
@@ -395,8 +407,15 @@ const PAGES: PageSpec[] = [
     slug: 'camera-3d-and-geology',
     title: '3D camera and geology',
     summary:
-      'Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, and the legend.',
+      'Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, bounds helpers, and the legend.',
     sections: ['Camera 3D', 'Geology layer', 'Bokeh and depth of field'],
+  },
+  {
+    slug: 'geology-stories',
+    title: 'Geology stories',
+    summary:
+      'Declarative geology scenes: targets, labels, legend, derived bounds and camera keys, scheduled highlights, and automatic bokeh focus.',
+    sections: ['Geology stories'],
   },
   {
     slug: 'theme',

@@ -8,7 +8,7 @@ import {
 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
-import type { LonLat } from '../map/projection.ts';
+import type { LonLat, LonLatBounds } from '../map/projection.ts';
 
 /** Focus target given as a lon/lat location with optional elevation in metres. */
 export interface BokehFocusLocation {
@@ -21,18 +21,43 @@ export interface BokehFocusLocation {
 }
 
 /**
- * Focus target for `drawBokeh()` / `f.bokeh()`: camera-space depth in metres from the
- * camera, a `[lon, lat]` location at ground, or a `{ lon, lat, elevation? }` object.
+ * Focus target given as geographic bounds: the focus depth is the bounds center's depth
+ * and the sharp band spans the projected ground depth of the bounds corners.
  */
-export type BokehFocus = number | LonLat | BokehFocusLocation;
+export interface BokehFocusBounds {
+  /** Geographic bounds of the region that should stay sharp. */
+  bounds: LonLatBounds;
+  /** Extra sharp margin on each side as a fraction of the focus depth (default 0.1). */
+  margin?: number;
+}
+
+/**
+ * Focus target for `drawBokeh()` / `f.bokeh()`: camera-space depth in metres from the
+ * camera, a `[lon, lat]` location at ground, a `{ lon, lat, elevation? }` object, or
+ * geographic bounds `{ west, south, east, north }` (or `{ bounds, margin? }`) whose
+ * projected depth span becomes the sharp band automatically.
+ */
+export type BokehFocus = number | LonLat | BokehFocusLocation | BokehFocusBounds | LonLatBounds;
+
+/** Depth value and sharp band of a focal region, in metres from the camera. */
+export interface DepthBand {
+  /** Focus depth in metres from the camera. */
+  focus: number;
+  /** Nearest sharp depth in metres. */
+  near: number;
+  /** Farthest sharp depth in metres. */
+  far: number;
+}
 
 /** Options for `drawBokeh()` / `f.bokeh()`. */
 export interface BokehOptions {
   /** Perspective camera used for depth (default `frame.camera3d`). */
   camera?: Camera3D;
   /**
-   * Focus point: depth in metres from the camera, `[lon, lat]` at ground, or
-   * `{ lon, lat, elevation? }`. Defaults to the camera target.
+   * Focus point: depth in metres from the camera, `[lon, lat]` at ground,
+   * `{ lon, lat, elevation? }`, or geographic bounds whose projected depth span sets
+   * the sharp band (pass a geology region's bounds to focus a highlight). Defaults to
+   * the camera target.
    */
   focus?: BokehFocus;
   /**
@@ -163,21 +188,84 @@ function getBlurSurface(
   return created;
 }
 
-function resolveFocusMetres(
+/**
+ * Projected camera-space depth band of a geographic bounds region: the focus is the
+ * bounds center's depth and the band spans the ground depths of the bounds corners.
+ * Use this to focus bokeh on a rock unit or any other geographic region.
+ *
+ * @param bounds Geographic bounds in degrees.
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ * @param margin Extra sharp margin on each side as a fraction of the focus depth (default 0.1).
+ */
+export function boundsDepthBand(
+  bounds: LonLatBounds,
+  camera: Camera3D,
+  viewport: SurfaceSize,
+  margin = 0.1,
+): DepthBand | undefined {
+  const center: LonLat = [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2];
+  const focus = depthToLocation(center, camera, viewport, 0);
+  if (!Number.isFinite(focus)) {
+    return undefined;
+  }
+  const corners: LonLat[] = [
+    [bounds.west, bounds.south],
+    [bounds.east, bounds.south],
+    [bounds.east, bounds.north],
+    [bounds.west, bounds.north],
+  ];
+  const depths = corners.map((corner) => depthToLocation(corner, camera, viewport, 0));
+  if (depths.some((depth) => !Number.isFinite(depth))) {
+    return undefined;
+  }
+  const pad = Math.max(0, margin) * focus;
+  return {
+    focus,
+    near: Math.min(focus, ...depths) - pad,
+    far: Math.max(focus, ...depths) + pad,
+  };
+}
+
+interface ResolvedFocus {
+  focus: number;
+  range?: [number, number];
+}
+
+function boundsFocus(
+  bounds: LonLatBounds,
+  margin: number | undefined,
+  camera: Camera3D,
+  viewport: SurfaceSize,
+): ResolvedFocus {
+  const band = boundsDepthBand(bounds, camera, viewport, margin);
+  if (!band) {
+    return { focus: cameraTargetDepth(camera, viewport) };
+  }
+  return { focus: band.focus, range: [band.focus - band.near, band.far - band.focus] };
+}
+
+function resolveFocus(
   focus: BokehFocus | undefined,
   camera: Camera3D,
   viewport: SurfaceSize,
-): number {
+): ResolvedFocus {
   if (focus === undefined) {
-    return cameraTargetDepth(camera, viewport);
+    return { focus: cameraTargetDepth(camera, viewport) };
   }
   if (typeof focus === 'number') {
-    return Math.max(1e-6, focus);
+    return { focus: Math.max(1e-6, focus) };
   }
   if (Array.isArray(focus)) {
-    return depthToLocation(focus, camera, viewport, 0);
+    return { focus: depthToLocation(focus, camera, viewport, 0) };
   }
-  return depthToLocation([focus.lon, focus.lat], camera, viewport, focus.elevation ?? 0);
+  if ('bounds' in focus) {
+    return boundsFocus(focus.bounds, focus.margin, camera, viewport);
+  }
+  if ('west' in focus) {
+    return boundsFocus(focus, undefined, camera, viewport);
+  }
+  return { focus: depthToLocation([focus.lon, focus.lat], camera, viewport, focus.elevation ?? 0) };
 }
 
 /**
@@ -475,8 +563,12 @@ function planBokeh(
   if (levels <= 0) {
     return { levels: 0, amounts: new Float32Array(0), maxAmount: 0 };
   }
-  const focus = resolveFocusMetres(options.focus, camera, frame.size);
-  const settings = resolveDepthBlurSettings(focus, options.range, options.falloff);
+  const resolved = resolveFocus(options.focus, camera, frame.size);
+  const settings = resolveDepthBlurSettings(
+    resolved.focus,
+    options.range ?? resolved.range,
+    options.falloff,
+  );
   const blur = computeBlurAmounts(camera, frame, settings, {
     width: target.maskWidth,
     height: target.maskHeight,

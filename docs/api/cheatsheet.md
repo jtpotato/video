@@ -94,6 +94,7 @@ class Frame {
   marker( location: LonLat, label?: string | MarkerOptions, options: Omit<MarkerOptions, 'location' | 'label'> = {}, ): Vec2;
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void;
   peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void;
+  groundLabels(labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void;
   pin( location: LonLat, label?: string | PinOptions, options: Omit<PinOptions, 'location' | 'label'> = {}, ): Vec2;
   track(points: LonLat[], options: Omit<TrackOptions, 'points'> = {}): Vec2[];
   station( location: LonLat, label?: string | StationOptions, options: Omit<StationOptions, 'location' | 'label'> = {}, ): Vec2;
@@ -294,6 +295,17 @@ interface GeologyLegendOptions {
   fontSize?: number;
   alpha?: number;
 }
+type GeologySelector = | string | ((feature: GeoJSONFeature) => boolean) | { /** Category key to match. */ category?: string; /** Feature id to match. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; };
+interface GeologyBoundsOptions {
+  select?: GeologySelector;
+  classify?: GeologyOptions['category'];
+  around?: LonLat;
+  radiusKm?: number;
+}
+function geologyWhere( selector: GeologySelector = {}, classify?: GeologyOptions['category'], ): (feature: GeoJSONFeature) => boolean
+function geologyBounds( data: GeoJSON, options: GeologyBoundsOptions = {}, ): LonLatBounds | undefined
+function geologyRegion( data: GeoJSON, options: GeologyBoundsOptions = {}, ): GeologyRegion | undefined
+function clipGeology(data: GeoJSON, extent: LonLatBounds): GeoJSON
 function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void
 function drawGeologyLegend( frame: Frame, categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void
 interface BokehFocusLocation {
@@ -301,7 +313,16 @@ interface BokehFocusLocation {
   lat: number;
   elevation?: number;
 }
-type BokehFocus = number | LonLat | BokehFocusLocation;
+interface BokehFocusBounds {
+  bounds: LonLatBounds;
+  margin?: number;
+}
+type BokehFocus = number | LonLat | BokehFocusLocation | BokehFocusBounds | LonLatBounds;
+interface DepthBand {
+  focus: number;
+  near: number;
+  far: number;
+}
 interface BokehOptions {
   camera?: Camera3D;
   focus?: BokehFocus;
@@ -318,10 +339,66 @@ interface DepthBlurSettings {
   farRange: number;
   falloff: number;
 }
+function boundsDepthBand( bounds: LonLatBounds, camera: Camera3D, viewport: SurfaceSize, margin = 0.1, ): DepthBand | undefined
 function resolveDepthBlurSettings( focus: number, range?: number | [number, number], falloff?: number, ): DepthBlurSettings
 function depthBlurAmount(depthMetres: number, settings: DepthBlurSettings): number
 function depthBlurWeight(amount: number, level: number, levels: number): number
 function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Frame) => void): void
+```
+
+## [Geology stories](geology-stories.md)
+
+```ts
+interface GeologyTarget {
+  key: string;
+  at: number | string;
+  select: GeologySelector;
+  around?: LonLat | string;
+  radiusKm?: number;
+  legend?: string;
+  pitch?: number;
+  heading?: number;
+  orbit?: number;
+  endPitch?: number;
+  padding?: number;
+  style?: Partial<GeologyHighlightStyle>;
+}
+interface GeologyStoryOptions {
+  data: GeoJSON;
+  categories: Record<string, GeologyCategory>;
+  classify?: GeologyOptions['category'];
+  extent?: LonLatBounds;
+  targets: GeologyTarget[];
+  markers?: Record<string, number>;
+  duration?: number;
+  viewport?: Size;
+  fade?: [number, number];
+  overview?: GeologyOverview;
+  style?: Partial<GeologyHighlightStyle>;
+  bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
+  labels?: readonly GroundLabel[];
+  labelStyle?: GroundLabelsOptions;
+  legend?: (GeologyLegendOptions & { fade?: [start: number, duration?: number] }) | false;
+}
+interface ResolvedGeologyTarget {
+  key: string;
+  start: number;
+  end: number;
+  bounds: LonLatBounds;
+  center: LonLat;
+  where: (feature: GeoJSONFeature) => boolean;
+  legend?: string;
+  target: GeologyTarget;
+}
+interface GeologyStory {
+  targets: ResolvedGeologyTarget[];
+  camera3d: Camera3DTimedKey[];
+  activeAt(time: number): GeologyHighlightState | undefined;
+  drawMap(f: Frame): void;
+  drawLabels(f: Frame): void;
+  drawLegend(f: Frame): void;
+}
+function geologyStory(options: GeologyStoryOptions): GeologyStory
 ```
 
 ## [Theme](theme.md)
@@ -417,6 +494,24 @@ interface PlaceLabelOptions {
   plate?: PlateOptions;
 }
 function drawPlaceLabel( frame: Frame, at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}, ): void
+interface GroundLabel {
+  at: LonLat;
+  name: string;
+  detail?: string;
+  kind?: 'place' | 'peak';
+  group?: string;
+  primary?: boolean;
+  offset?: Vec2;
+}
+interface GroundLabelsOptions {
+  active?: string;
+  weight?: number;
+  dim?: number;
+  fontSize?: number;
+  color?: string;
+  outline?: string;
+}
+function drawGroundLabels( frame: Frame, labels: readonly GroundLabel[], options: GroundLabelsOptions = {}, ): void
 interface Attribution {
   text: string;
   url?: string;
@@ -789,6 +884,9 @@ interface GeologyUnitSummary {
   granite: boolean;
 }
 function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]
+declare const kigamCategories: Record<string, GeologyCategory>;
+function kigamCategory(feature: GeoJSONFeature): string
+function isGraniteFeature(feature: GeoJSONFeature): boolean
 type TerrainBBox = [west: number, south: number, east: number, north: number];
 interface TerrainGrid {
   bbox: TerrainBBox;

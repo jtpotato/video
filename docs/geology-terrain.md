@@ -52,3 +52,75 @@ Seoul bbox `[126.6, 37.35, 127.35, 37.85]` yields 1,719 lithology polygons and 2
   256 on the longest side (`size`, `cols`, `rows`, `zoom`, `tileUrl` override).
 - **Sampling**: `sampleTerrain(grid, lon, lat)` bilinearly interpolates metres (clamped to
   the grid bounds).
+
+## Declarative geology scenes
+
+A geology scene is a list of declarations: categories (palette + classifier), targets
+(a category or predicate to highlight at a timeline marker), labels, and legend options.
+`geologyStory()` derives the rest: each target's bounds and center from the matching
+polygons, 3D camera keys via `fitCamera3DBounds`, highlight fade windows, automatic
+bokeh focus on the active target's projected depth, and the highlighted legend entry.
+
+```ts
+import { kigamCategories, kigamCategory, loadGeology } from '@video/data';
+import { geologyStory, type GroundLabel, timeline, video } from '@video/renderer';
+
+const geology = await loadGeology([126.6, 37.35, 127.35, 37.85], {
+  cache: new URL('./data/geology.json', import.meta.url),
+  url: '/src/data/geology.json',
+});
+const cues = timeline({ granite: 2, gneiss: 6 });
+
+const labels: GroundLabel[] = [
+  { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
+  {
+    at: [126.988, 37.658],
+    name: '북한산',
+    detail: 'Bukhansan · 836 m',
+    kind: 'peak',
+    group: 'granite',
+    primary: true,
+  },
+];
+
+const story = geologyStory({
+  data: geology.lithology,
+  categories: kigamCategories,
+  classify: kigamCategory,
+  markers: cues,
+  duration: 10,
+  targets: [
+    {
+      key: 'granite',
+      at: 'granite',
+      select: 'Jbgr',
+      around: '북한산',
+      radiusKm: 11,
+      pitch: 55,
+      heading: -44,
+    },
+    { key: 'gneiss', at: 'gneiss', select: 'gneiss', pitch: 50, heading: 0 },
+  ],
+  labels,
+  legend: { title: 'Bedrock geology' },
+});
+
+export default video({
+  duration: 10,
+  markers: cues,
+  camera3d: story.camera3d,
+  render: [story.drawMap, story.drawLabels, story.drawLegend],
+});
+```
+
+How it fits together:
+
+- `geologyBounds` / `geologyRegion` measure bounds from the FeatureCollection by selector;
+  `around` + `radiusKm` pick one pluton of a unit that crops out in several places.
+- `f.bokeh({ focus: bounds })` focuses at the bounds center depth and sets the sharp band
+  to the projected ground-depth span of the bounds corners — no metre bands to pick.
+- `f.groundLabels(labels, { active })` projects towns and peaks through `camera3d`, scales
+  with depth, and emphasizes the active label group.
+- `kigamCategories` / `kigamCategory` / `isGraniteFeature` are built-in `@video/data`
+  defaults for KIGAM 1:50,000 lithology. See `videos/south-korea/src/geology.ts` for the
+  full scene (five highlighted regions, towns and summits, framed legend).

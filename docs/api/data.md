@@ -427,7 +427,7 @@ function assembleOceanGeometry(
 
 KIGAM 1:50,000 digital geologic map via the Geo Big Data Open Platform WFS: compact lithology polygons and faults, simplification, granite unit set, unit summarisation, and cached loading with attribution. See [docs/geology-terrain.md](../geology-terrain.md).
 
-Source: `packages/data/src/geology/fetch.ts`, `packages/data/src/geology/load.ts`, `packages/data/src/geology/units.ts`
+Source: `packages/data/src/geology/fetch.ts`, `packages/data/src/geology/load.ts`, `packages/data/src/geology/units.ts`, `packages/data/src/geology/categories.ts`
 
 ### `GeologyBBox`
 
@@ -596,6 +596,67 @@ function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary
 | Parameter   | Type                       | Description                                                                       |
 | ----------- | -------------------------- | --------------------------------------------------------------------------------- |
 | `lithology` | `GeoJSONFeatureCollection` | Lithology FeatureCollection returned by `loadGeology()` or `fetchKigamGeology()`. |
+
+### `kigamCategories`
+
+Built-in rock palette for KIGAM 1:50,000 lithology data, keyed by the categories returned by `kigamCategory()`. Named Jurassic granites are warm and saturated, basement and cover units muted; entries are in legend order.
+
+```ts
+const kigamCategories: Record<string, GeologyCategory> = {
+  Jbgr: {
+    label: 'Bukhansan biotite granite',
+    color: '#df6a7d',
+    stroke: '#ffffff',
+    lineWidth: 1.6,
+  },
+  Jsgr: {
+    label: 'Seoul granite',
+    color: '#e39a45',
+    stroke: '#ffffff',
+    lineWidth: 1.6,
+  },
+  Jdgr: {
+    label: 'Daebo granite',
+    color: '#8b6cc9',
+    stroke: '#ffffff',
+    lineWidth: 1.6,
+  },
+  granite: {
+    label: 'Other Jurassic granites',
+    color: '#d8a4be',
+    stroke: '#ffffff',
+    lineWidth: 1.4,
+  },
+  gneiss: { label: 'Precambrian gneiss', color: '#d4ccb8', stroke: 'rgba(28, 36, 48, 0.22)' },
+  alluvium: { label: 'Alluvium & fill', color: '#ece1c7', stroke: 'rgba(28, 36, 48, 0.16)' },
+  water: { label: 'Water', color: '#b9d3df', stroke: 'rgba(28, 36, 48, 0.14)' },
+  other: { label: 'Other rocks', color: '#c2b8a4', stroke: 'rgba(28, 36, 48, 0.2)' },
+}
+```
+
+### `kigamCategory`
+
+Classify a KIGAM lithology feature into one of the `kigamCategories` keys: the three named Jurassic granites, other Jurassic granites, water, Quaternary alluvium/fill, Precambrian gneiss, or everything else.
+
+```ts
+function kigamCategory(feature: GeoJSONFeature): string
+```
+
+| Parameter | Type             | Description                                           |
+| --------- | ---------------- | ----------------------------------------------------- |
+| `feature` | `GeoJSONFeature` | Lithology feature with `{ code, era, … }` properties. |
+
+### `isGraniteFeature`
+
+Whether a KIGAM lithology feature belongs to one of the granite units.
+
+```ts
+function isGraniteFeature(feature: GeoJSONFeature): boolean
+```
+
+| Parameter | Type             | Description                               |
+| --------- | ---------------- | ----------------------------------------- |
+| `feature` | `GeoJSONFeature` | Lithology feature with a `code` property. |
 
 ## Data: terrain
 

@@ -317,8 +317,13 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
 - **Camera** — `[time, value, ease?]` keyframes with partial cameras or
   `[west, south, east, north, padding?]` bboxes, interpolated geometrically.
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
-  `f.placeLabel`, `f.peakMarker`, `f.screen`, `f.track`, `f.station`, `f.train`, `f.arrival`
-  plus Web Mercator projection and screen-pixel stroke widths.
+  `f.placeLabel`, `f.peakMarker`, `f.groundLabels`, `f.screen`, `f.track`, `f.station`,
+  `f.train`, `f.arrival` plus Web Mercator projection and screen-pixel stroke widths.
+- **Geology** — `f.geology`, `f.geologyLegend`, `f.bokeh` (auto-focus from bounds), and the
+  declarative `geologyStory()` builder: declare targets (`select`, `around`, `pitch`),
+  labels, and legend; it derives bounds, camera keys, highlight fades, and bokeh focus from
+  the data. Built-in KIGAM categories come from `@video/data`; see
+  [docs/geology-terrain.md](docs/geology-terrain.md).
 - **Data** — `@video/data` fetches and prepares data in renderer-compatible shapes:
   `loadOsmBasemap` / `loadOsmRoute` auto-fetch and cache basemaps and transit routes
   (gitignored JSON), `loadWorldMap()` decodes the bundled world-atlas TopoJSON for

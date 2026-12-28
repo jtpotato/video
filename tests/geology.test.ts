@@ -2,11 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
 import {
+  type Camera3D,
+  clipGeology,
   createCamera3D,
   drawGeology,
   Frame,
   type GeoJSON,
   type GeoJSONFeature,
+  geologyBounds,
+  geologyRegion,
+  geologyStory,
 } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -272,5 +277,133 @@ describe('drawGeologyLegend', () => {
     const alignments = writes.filter((write) => write.name === 'textAlign').map((w) => w.value);
     expect(alignments.length).toBeGreaterThanOrEqual(3);
     expect(alignments.every((value) => value === 'left')).toBe(true);
+  });
+});
+
+describe('geologyBounds and geologyRegion', () => {
+  test('measures bounds and center from features matching a selector', () => {
+    const data = twoUnits();
+    expect(geologyBounds(data, { select: 'granite' })).toEqual({
+      west: 126.96,
+      south: 37.54,
+      east: 126.98,
+      north: 37.56,
+    });
+    const region = geologyRegion(data, { select: { match: { unit: 'schist' } } });
+    expect(region?.center[0]).toBeCloseTo(126.99, 6);
+    expect(region?.center[1]).toBeCloseTo(37.55, 6);
+    const byPredicate = geologyRegion(data, {
+      select: (feature) => feature.properties?.unit === 'granite',
+    });
+    expect(byPredicate?.bounds.east).toBeCloseTo(126.98, 6);
+    expect(geologyRegion(data, { select: 'missing' })).toBeUndefined();
+  });
+
+  test('restricts bounds to features within a radius of around', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('near', 'granite', [126.96, 37.54, 126.98, 37.56]),
+        boxFeature('far', 'granite', [127.2, 37.54, 127.22, 37.56]),
+      ],
+    };
+    const bounds = geologyBounds(data, {
+      select: 'granite',
+      around: [126.97, 37.55],
+      radiusKm: 10,
+    });
+    expect(bounds).toEqual({ west: 126.96, south: 37.54, east: 126.98, north: 37.56 });
+    expect(geologyBounds(data, { select: 'granite', around: [126.97, 37.55] })).toEqual(bounds);
+  });
+});
+
+describe('clipGeology', () => {
+  test('keeps features overlapping the extent and drops the rest', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56]),
+        boxFeature('b', 'granite', [127.2, 37.54, 127.22, 37.56]),
+      ],
+    };
+    const clipped = clipGeology(data, { west: 126.9, south: 37.5, east: 127.0, north: 37.6 });
+    expect(clipped.type).toBe('FeatureCollection');
+    if (clipped.type === 'FeatureCollection') {
+      expect(clipped.features.map((feature) => feature.id)).toEqual(['a']);
+    }
+  });
+});
+
+const storyLabels = [
+  {
+    at: [126.97, 37.55] as [number, number],
+    name: 'Granite peak',
+    kind: 'peak' as const,
+    group: 'granite',
+    primary: true,
+  },
+];
+
+function makeStory() {
+  return geologyStory({
+    data: twoUnits(),
+    categories,
+    markers: { granite: 2, schist: 5 },
+    duration: 8,
+    viewport: { width: 400, height: 300 },
+    targets: [
+      { key: 'granite', at: 'granite', select: 'granite', pitch: 50, heading: 10 },
+      { key: 'schist', at: 'schist', select: 'schist', pitch: 55, heading: 0 },
+    ],
+    labels: storyLabels,
+    legend: { title: 'Bedrock' },
+  });
+}
+
+describe('geologyStory schedule', () => {
+  test('derives target bounds, camera keys, and highlight schedule', () => {
+    const story = makeStory();
+    expect(story.targets.map((target) => target.key)).toEqual(['granite', 'schist']);
+    expect(story.targets[0]!.bounds).toEqual({
+      west: 126.96,
+      south: 37.54,
+      east: 126.98,
+      north: 37.56,
+    });
+    expect(story.targets[1]!.legend).toBe('schist');
+    expect(story.camera3d.length).toBeGreaterThanOrEqual(4);
+    expect(story.activeAt(1.5)).toBeUndefined();
+    expect(story.activeAt(2.6)?.target.key).toBe('granite');
+    expect(story.activeAt(3)?.weight).toBe(1);
+    expect(story.activeAt(4.9)?.target.key).toBe('granite');
+    expect(story.activeAt(5.6)?.target.key).toBe('schist');
+  });
+});
+
+describe('geologyStory layers', () => {
+  test('draws the active layers with labels and legend', () => {
+    const story = makeStory();
+    const { ctx, calls } = createMockCtx();
+    const key = story.camera3d[1]!;
+    const camera = (Array.isArray(key) ? key[1] : key.value) as Camera3D;
+    const frame = new Frame(ctx, { width: 400, height: 300, time: 3, camera3d: camera });
+    story.drawMap(frame);
+    story.drawLabels(frame);
+    story.drawLegend(frame);
+    const texts = calls
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]));
+    expect(texts).toContain('Granite peak');
+    expect(texts.some((text) => text.includes('Bedrock'))).toBe(true);
+  });
+
+  test('throws when a target matches no features', () => {
+    expect(() =>
+      geologyStory({
+        data: twoUnits(),
+        categories,
+        targets: [{ key: 'missing', at: 1, select: 'nope' }],
+      }),
+    ).toThrow('matched no features');
   });
 });
