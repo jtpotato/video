@@ -364,10 +364,9 @@ function wayGeometry(points: LonLat[]): GeoJSONGeometry | null {
 
 function appendWay(path: LonLat[], way: LonLat[]): void {
   const end = path[path.length - 1]!;
-  const forward = closeEnough(end, way[0]!);
-  const reversed = !forward && closeEnough(end, way[way.length - 1]!);
+  const reversed = distanceBetween(end, way[way.length - 1]!) < distanceBetween(end, way[0]!);
   const points = reversed ? [...way].reverse() : way;
-  const startIndex = forward || reversed ? 1 : 0;
+  const startIndex = closeEnough(end, points[0]!) ? 1 : 0;
   for (let i = startIndex; i < points.length; i++) {
     path.push(points[i]!);
   }
@@ -519,10 +518,6 @@ export function overpassToGeoJSON(
 }
 
 function findNextSegment(remaining: LonLat[][], end: LonLat): number {
-  const next = remaining[0];
-  if (next && (closeEnough(end, next[0]!) || closeEnough(end, next[next.length - 1]!))) {
-    return 0;
-  }
   let best = -1;
   let bestDistance = 0.01;
   remaining.forEach((segment, index) => {

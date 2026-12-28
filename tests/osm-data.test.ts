@@ -161,6 +161,45 @@ describe('loadOsmBasemap errors', () => {
   });
 });
 
+const gappedRouteResponse = {
+  elements: [
+    {
+      type: 'relation',
+      id: 101,
+      tags: { type: 'route', route: 'train', name: 'Gapped line' },
+      members: [
+        {
+          type: 'way',
+          ref: 20,
+          role: '',
+          geometry: [
+            { lat: 37.0, lon: 127.0 },
+            { lat: 37.0, lon: 127.1 },
+          ],
+        },
+        {
+          type: 'way',
+          ref: 21,
+          role: '',
+          geometry: [
+            { lat: 37.0004, lon: 127.1004 },
+            { lat: 37.0, lon: 127.2 },
+          ],
+        },
+        {
+          type: 'way',
+          ref: 22,
+          role: '',
+          geometry: [
+            { lat: 37.0, lon: 127.3 },
+            { lat: 37.0, lon: 127.2 },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 describe('loadOsmRoute', () => {
   test('fetches and caches a route relation when missing', async () => {
     const { dir, file } = tempCache('route.json');
@@ -191,6 +230,23 @@ describe('loadOsmRoute', () => {
       ]);
       expect(counter.calls).toBe(1);
       expect(first).toEqual(second);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmRoute chaining', () => {
+  test('joins gapped ways by nearest endpoint and reverses them when needed', async () => {
+    const { dir, file } = tempCache('route.json');
+    try {
+      const route = await loadOsmRoute(101, {
+        cache: file,
+        fetchImpl: jsonFetch(gappedRouteResponse),
+      });
+      expect(route.path[0]).toEqual([127.0, 37.0]);
+      expect(route.path.at(-1)).toEqual([127.3, 37.0]);
+      expect(route.path).toHaveLength(5);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
