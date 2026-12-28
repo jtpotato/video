@@ -31,6 +31,16 @@ export interface PlaceLabelOptions {
   gap?: number;
   /** Plate options (radius, blur, tint, shadow, border). */
   plate?: PlateOptions;
+  /** Map-scale override (default derived from the camera zoom). */
+  scale?: number;
+}
+
+function scaleStyle(style: TextStyle, scale: number): TextStyle {
+  return {
+    ...style,
+    fontSize: (style.fontSize ?? 40) * scale,
+    ...(style.letterSpacing === undefined ? {} : { letterSpacing: style.letterSpacing * scale }),
+  };
 }
 
 function mergeStyle(base: TextStyle, override: TextStyle | undefined): TextStyle {
@@ -40,6 +50,7 @@ function mergeStyle(base: TextStyle, override: TextStyle | undefined): TextStyle
 function labelStyles(
   frame: Frame,
   options: PlaceLabelOptions,
+  scale: number,
 ): {
   primary: TextStyle;
   secondary: TextStyle;
@@ -63,20 +74,26 @@ function labelStyles(
     },
     options.secondaryStyle,
   );
-  return { primary, secondary };
+  return { primary: scaleStyle(primary, scale), secondary: scaleStyle(secondary, scale) };
+}
+
+interface LabelLayout {
+  styles: { primary: TextStyle; secondary: TextStyle };
+  options: PlaceLabelOptions;
+  scale: number;
 }
 
 function labelSize(
   frame: Frame,
   label: PlaceLabel,
-  styles: { primary: TextStyle; secondary: TextStyle },
-  options: PlaceLabelOptions,
+  layout: LabelLayout,
 ): { width: number; height: number; gap: number } {
-  const gap = options.gap ?? 6;
-  const padX = options.paddingX ?? 26;
-  const padY = options.paddingY ?? 16;
-  const primarySize = styles.primary.fontSize ?? 40;
-  const secondarySize = styles.secondary.fontSize ?? 22;
+  const { styles, options, scale } = layout;
+  const gap = (options.gap ?? 6) * scale;
+  const padX = (options.paddingX ?? 26) * scale;
+  const padY = (options.paddingY ?? 16) * scale;
+  const primarySize = styles.primary.fontSize ?? 40 * scale;
+  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
   const width =
     Math.max(
       frame.measureText(label.primary, styles.primary),
@@ -101,7 +118,10 @@ function isOnScreen(frame: Frame, at: Vec2): boolean {
   return at[0] >= 0 && at[0] <= frame.width && at[1] >= 0 && at[1] <= frame.height;
 }
 
-/** Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area. */
+/**
+ * Draw a frosted-plate stacked place label centered at `at` plus the configured offset,
+ * clamped inside the safe area. Text, padding, and offset scale with the camera zoom.
+ */
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,
@@ -111,20 +131,21 @@ export function drawPlaceLabel(
   if (!isOnScreen(frame, at)) {
     return;
   }
-  const styles = labelStyles(frame, options);
-  const { width, height, gap } = labelSize(frame, label, styles, options);
+  const scale = options.scale ?? frame.mapScale;
+  const styles = labelStyles(frame, options, scale);
+  const { width, height, gap } = labelSize(frame, label, { styles, options, scale });
   const [ox, oy] = options.offset ?? [0, -120];
-  const [cx, cy] = clampToSafe(frame, [at[0] + ox, at[1] + oy], width, height);
-  const primarySize = styles.primary.fontSize ?? 40;
-  const secondarySize = styles.secondary.fontSize ?? 22;
+  const [cx, cy] = clampToSafe(frame, [at[0] + ox * scale, at[1] + oy * scale], width, height);
+  const primarySize = styles.primary.fontSize ?? 40 * scale;
+  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
   frame.withAlpha(options.alpha ?? 1, () => {
     frame.plate(
       [cx - width / 2, cy - height / 2, width, height],
       {
-        radius: 16,
+        radius: 16 * scale,
         shadowColor: 'rgba(28, 36, 48, 0.18)',
-        shadowBlur: 16,
-        shadowOffsetY: 5,
+        shadowBlur: 16 * scale,
+        shadowOffsetY: 5 * scale,
         ...options.plate,
       },
       () => {

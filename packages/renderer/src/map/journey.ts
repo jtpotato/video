@@ -7,7 +7,7 @@ import {
   type Easing,
   fadeWindow,
 } from '../core/animation.ts';
-import type { Camera, Vec2 } from '../core/camera.ts';
+import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
 import { resolveMarkerTime } from '../core/timeline.ts';
@@ -568,27 +568,40 @@ function stopSymbol(stop: JourneyStop, mode: JourneyMode): JourneyStopSymbol {
   return stop.symbol ?? defaultStopSymbol(mode);
 }
 
+function drawPeakStop(draw: StopDraw, stopAlpha: number, anchor: Vec2): void {
+  const scale = mapScale(draw.camera);
+  const peak = draw.stop.peak;
+  drawPeakMarker(draw.frame, anchor, {
+    ...peak,
+    radius: (peak?.radius ?? 12) * scale,
+    lineWidth: (peak?.lineWidth ?? 3.5) * scale,
+    alpha: (peak?.alpha ?? 1) * stopAlpha,
+  });
+}
+
+function drawBusStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): void {
+  const { frame, stop } = draw;
+  drawBusStop(frame, {
+    ...stop.bus,
+    location: draw.location,
+    camera: draw.camera,
+    pulse: stopPulse(frame, stop, symbol, draw.arrived),
+    alpha: (stop.bus?.alpha ?? 1) * stopAlpha,
+  });
+}
+
 function drawPointStopSymbol(
   draw: StopDraw,
   symbol: JourneyStopSymbol,
   stopAlpha: number,
   anchor: Vec2,
 ): void {
-  const { frame, stop } = draw;
   if (symbol === 'peak') {
-    drawPeakMarker(frame, anchor, {
-      ...stop.peak,
-      alpha: (stop.peak?.alpha ?? 1) * stopAlpha,
-    });
+    drawPeakStop(draw, stopAlpha, anchor);
+    return;
   }
   if (symbol === 'bus') {
-    drawBusStop(frame, {
-      ...stop.bus,
-      location: draw.location,
-      camera: draw.camera,
-      pulse: stopPulse(frame, stop, symbol, draw.arrived),
-      alpha: (stop.bus?.alpha ?? 1) * stopAlpha,
-    });
+    drawBusStopSymbol(draw, symbol, stopAlpha);
   }
 }
 
@@ -638,6 +651,7 @@ function drawStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
     ...stop.labelOptions,
     offset,
     alpha: stopAlpha * draw.labelAlpha,
+    scale: stop.labelOptions?.scale ?? mapScale(draw.camera),
   });
 }
 

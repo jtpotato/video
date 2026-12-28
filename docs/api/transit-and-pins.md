@@ -47,7 +47,7 @@ Options for `drawMarker()` / `f.marker()`.
 
 ### `drawMarker`
 
-Draw a crisp screen-space marker (with optional pulse ring and label).
+Draw a crisp marker (with optional pulse ring and label); radius, label, and offsets scale with the camera zoom.
 
 ```ts
 function drawMarker(frame: Frame, options: MarkerOptions): Vec2
@@ -189,7 +189,7 @@ function pointAlongRoute(points: LonLat[], progress: number): LonLat
 
 ### `drawRoute`
 
-Draw an animated screen-space route between lon/lat waypoints.
+Draw an animated route between lon/lat waypoints; width and dash scale with zoom.
 
 ```ts
 function drawRoute(frame: Frame, options: RouteOptions): void
@@ -321,7 +321,7 @@ type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code
 
 ### `drawStation`
 
-Draw a transit station badge with optional pulse ring, code badge, and label.
+Draw a transit station badge with optional pulse ring, code badge, and label. Badge size, code pill, label, and offsets scale with the camera zoom.
 
 ```ts
 function drawStation(frame: Frame, options: StationOptions): Vec2
@@ -376,7 +376,7 @@ Options for `drawBus()` and `drawBusStop()`.
 
 ### `drawBus`
 
-Draw a circular bus marker glyph at a lon/lat location; returns its screen position.
+Draw a circular bus marker glyph at a lon/lat location; returns its screen position. Badge size scales with the camera zoom.
 
 ```ts
 function drawBus(frame: Frame, options: BusOptions): Vec2
@@ -389,7 +389,7 @@ function drawBus(frame: Frame, options: BusOptions): Vec2
 
 ### `drawBusStop`
 
-Draw a rounded square bus-stop badge at a lon/lat location; returns its screen position.
+Draw a rounded square bus-stop badge at a lon/lat location; returns its screen position. Badge size scales with the camera zoom.
 
 ```ts
 function drawBusStop(frame: Frame, options: BusOptions): Vec2

@@ -5,6 +5,7 @@ import {
   cameraKeyframes,
   Frame,
   type LonLat,
+  mapScale,
   renderFrame,
   type Vec2,
   type VideoSpec,
@@ -248,7 +249,8 @@ describe('singapore bus scene', () => {
   });
 
   test('draws the dashed bus route and labels Pioneer and NTU', () => {
-    const { calls } = renderScene(busVideo, busVideo.duration - 0.1);
+    const time = busVideo.duration - 0.1;
+    const { calls } = renderScene(busVideo, time);
     const joined = texts(calls);
     for (const label of [
       'Pioneer',
@@ -259,6 +261,7 @@ describe('singapore bus scene', () => {
     ]) {
       expect(joined).toContain(label);
     }
-    expect(calls).toContainEqual({ name: 'setLineDash', args: [[18, 12]] });
+    const scale = mapScale(cameraAt(busVideo, time));
+    expect(calls).toContainEqual({ name: 'setLineDash', args: [[18 * scale, 12 * scale]] });
   });
 });

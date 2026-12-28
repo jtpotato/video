@@ -167,25 +167,27 @@ describe('track', () => {
 
   test('casing draws a wider underlay stroke beneath the rail line', () => {
     const { frame, calls, writes } = makeFrame();
+    const scale = frame.mapScale;
     drawTrack(frame, { points: westToEast, width: 12, color: '#00A4E3', casing: true });
     expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(2);
     expect(hasGlow(writes)).toBe(false);
     expect(writes).toContainEqual({ name: 'strokeStyle', value: '#0b1020' });
-    expect(writes).toContainEqual({ name: 'lineWidth', value: 18 });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 18 * scale });
     expect(writes).toContainEqual({ name: 'strokeStyle', value: '#00A4E3' });
-    expect(writes).toContainEqual({ name: 'lineWidth', value: 12 });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 12 * scale });
     const casingIndex = writes.findIndex((w) => w.name === 'strokeStyle' && w.value === '#0b1020');
     const railIndex = writes.findIndex((w) => w.name === 'strokeStyle' && w.value === '#00A4E3');
     expect(casingIndex).toBeLessThan(railIndex);
 
     const custom = makeFrame();
+    const customScale = custom.frame.mapScale;
     drawTrack(custom.frame, {
       points: westToEast,
       width: 10,
       casing: { color: '#ffffff', width: 20 },
     });
     expect(custom.writes).toContainEqual({ name: 'strokeStyle', value: '#ffffff' });
-    expect(custom.writes).toContainEqual({ name: 'lineWidth', value: 20 });
+    expect(custom.writes).toContainEqual({ name: 'lineWidth', value: 20 * customScale });
   });
 });
 
@@ -266,11 +268,12 @@ describe('station styling', () => {
         fontWeight: 600,
       },
     });
+    const scale = frame.mapScale;
     expect(writes).toContainEqual({ name: 'fillStyle', value: '#ffffff' });
     expect(writes).toContainEqual({ name: 'strokeStyle', value: '#00A4E3' });
-    expect(writes).toContainEqual({ name: 'lineWidth', value: 3.5 });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 3.5 * scale });
     expect(writes).toContainEqual({ name: 'strokeStyle', value: '#c9c4b8' });
-    expect(writes).toContainEqual({ name: 'lineWidth', value: 1.5 });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 1.5 * scale });
     expect(writes).toContainEqual({ name: 'fillStyle', value: '#1c2430' });
     expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
     expect(hasGlow(writes)).toBe(false);
@@ -451,7 +454,9 @@ describe('arrival pin alignment', () => {
       pin: { size: 80 },
     });
     const pinBody = calls.findIndex((c) => c.name === 'bezierCurveTo');
-    const stationBadge = calls.findIndex((c) => c.name === 'arc' && c.args[2] === 13);
+    const stationBadge = calls.findIndex(
+      (c) => c.name === 'arc' && c.args[2] === 13 * frame.mapScale,
+    );
     expect(pinBody).toBeGreaterThanOrEqual(0);
     expect(stationBadge).toBeGreaterThan(pinBody);
   });

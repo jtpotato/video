@@ -1,6 +1,6 @@
 /** @layout Routes, markers, and callouts in lon/lat or screen space */
 
-import type { Camera, Vec2 } from '../core/camera.ts';
+import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
@@ -53,47 +53,57 @@ export interface MarkerOptions {
   labelStyle?: TextStyle;
 }
 
+function drawMarkerLabel(frame: Frame, at: Vec2, options: MarkerOptions, scale: number): void {
+  if (!options.label) {
+    return;
+  }
+  const [x, y] = at;
+  const [ox, oy] = options.labelOffset ?? [0, -34];
+  const style = options.labelStyle ?? {};
+  frame.text(options.label, x + ox * scale, y + oy * scale, {
+    ...style,
+    fontSize: (style.fontSize ?? frame.theme.fontSize.label) * scale,
+    color: style.color ?? frame.theme.foreground,
+    strokeColor: style.strokeColor ?? frame.theme.background,
+    strokeWidth: (style.strokeWidth ?? 6) * scale,
+  });
+}
+
 /**
- * Draw a crisp screen-space marker (with optional pulse ring and label).
+ * Draw a crisp marker (with optional pulse ring and label); radius, label, and
+ * offsets scale with the camera zoom.
  *
  * @param frame Current frame.
  * @param options Marker location, style, pulse, and label options.
  */
 export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
-  const [x, y] = locationToScreen(options.location, frame, camera);
+  const at = locationToScreen(options.location, frame, camera);
+  const [x, y] = at;
   const color = options.color ?? frame.theme.accent;
-  const radius = options.radius ?? options.size ?? 10;
+  const scale = mapScale(camera);
+  const radius = (options.radius ?? options.size ?? 10) * scale;
   const alpha = options.alpha ?? 1;
 
   frame.withAlpha(alpha, () => {
     if (options.pulse !== undefined) {
       const p = Math.max(0, Math.min(1, options.pulse));
-      frame.circle([x, y], radius + p * 48, {
+      frame.circle(at, radius + p * 48 * scale, {
         stroke: color,
-        lineWidth: 3 * (1 - p) + 1,
+        lineWidth: (3 * (1 - p) + 1) * scale,
         alpha: (1 - p) * 0.7,
       });
     }
-    frame.circle([x, y], radius * 1.9, { fill: color, alpha: 0.22 });
-    frame.circle([x, y], radius, {
+    frame.circle(at, radius * 1.9, { fill: color, alpha: 0.22 });
+    frame.circle(at, radius, {
       fill: color,
       stroke: frame.theme.foreground,
-      lineWidth: 3,
-      ...(options.glow !== false ? { shadowColor: color, shadowBlur: 18 } : {}),
+      lineWidth: 3 * scale,
+      ...(options.glow !== false ? { shadowColor: color, shadowBlur: 18 * scale } : {}),
     });
-    if (options.label) {
-      const [ox, oy] = options.labelOffset ?? [0, -34];
-      frame.text(options.label, x + ox, y + oy, {
-        fontSize: frame.theme.fontSize.label,
-        color: frame.theme.foreground,
-        strokeColor: frame.theme.background,
-        strokeWidth: 6,
-        ...options.labelStyle,
-      });
-    }
+    drawMarkerLabel(frame, [x, y], options, scale);
   });
-  return [x, y];
+  return at;
 }
 
 /** Options for `drawPeakMarker()` and `Frame.peakMarker()`. */
@@ -496,8 +506,55 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
 }
 
+interface RouteStroke {
+  frame: Frame;
+  visible: Vec2[];
+  path?: Path2D;
+  color: string;
+  width: number;
+  lineDash?: number[];
+  head: boolean;
+  scale: number;
+}
+
+function drawRouteStroke(stroke: RouteStroke): void {
+  const { frame, visible, path, color, width, lineDash, head, scale } = stroke;
+  strokePolyline(
+    frame.ctx,
+    visible,
+    {
+      stroke: color,
+      lineWidth: width + 8 * scale,
+      alpha: 0.18,
+      shadowColor: color,
+      shadowBlur: 20 * scale,
+    },
+    path,
+  );
+  strokePolyline(
+    frame.ctx,
+    visible,
+    {
+      stroke: color,
+      lineWidth: width,
+      lineDash: lineDash?.map((dash) => dash * scale),
+    },
+    path,
+  );
+  if (!head) {
+    return;
+  }
+  frame.circle(visible[visible.length - 1]!, width * 1.5, {
+    fill: frame.theme.foreground,
+    stroke: color,
+    lineWidth: 4 * scale,
+    shadowColor: color,
+    shadowBlur: 24 * scale,
+  });
+}
+
 /**
- * Draw an animated screen-space route between lon/lat waypoints.
+ * Draw an animated route between lon/lat waypoints; width and dash scale with zoom.
  *
  * @param frame Current frame.
  * @param options Route waypoints, progress, style, and camera options.
@@ -509,34 +566,19 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
   if (visible.length < 2) {
     return;
   }
-  const color = options.color ?? frame.theme.accent;
-  const width = options.width ?? 6;
-  const alpha = options.alpha ?? 1;
+  const scale = mapScale(camera);
   const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
-
-  frame.withAlpha(alpha, () => {
-    strokePolyline(
-      frame.ctx,
+  frame.withAlpha(options.alpha ?? 1, () => {
+    drawRouteStroke({
+      frame,
       visible,
-      { stroke: color, lineWidth: width + 8, alpha: 0.18, shadowColor: color, shadowBlur: 20 },
       path,
-    );
-    strokePolyline(
-      frame.ctx,
-      visible,
-      { stroke: color, lineWidth: width, lineDash: options.lineDash },
-      path,
-    );
-    if (options.head) {
-      const head = visible[visible.length - 1]!;
-      frame.circle(head, width * 1.5, {
-        fill: frame.theme.foreground,
-        stroke: color,
-        lineWidth: 4,
-        shadowColor: color,
-        shadowBlur: 24,
-      });
-    }
+      color: options.color ?? frame.theme.accent,
+      width: (options.width ?? 6) * scale,
+      lineDash: options.lineDash,
+      head: options.head === true,
+      scale,
+    });
   });
 }
 

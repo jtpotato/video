@@ -29,18 +29,19 @@ export default video({
 
 **Properties**
 
-| Property           | Type                       | Description                                                                                 |
-| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------- |
-| `readonly ctx`     | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia).                                              |
-| `readonly width`   | `number`                   | Canvas width in pixels.                                                                     |
-| `readonly height`  | `number`                   | Canvas height in pixels.                                                                    |
-| `readonly time`    | `number`                   | Current time in seconds.                                                                    |
-| `readonly theme`   | `Theme`                    | Resolved theme for this frame.                                                              |
-| `readonly markers` | `Record<string, number>`   | Named timeline markers in seconds.                                                          |
-| `camera`           | `Camera`                   | Current camera; updated inside `withCamera()`.                                              |
-| `camera3d`         | `Camera3D`                 | Current perspective 3D camera; updated inside `withCamera3d()`.                             |
-| `readonly safe`    | `SafeInsets`               | Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). |
-| `readonly size`    | `Size`                     | Current viewport size `{ width, height }`.                                                  |
+| Property            | Type                       | Description                                                                                 |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `readonly ctx`      | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia).                                              |
+| `readonly width`    | `number`                   | Canvas width in pixels.                                                                     |
+| `readonly height`   | `number`                   | Canvas height in pixels.                                                                    |
+| `readonly time`     | `number`                   | Current time in seconds.                                                                    |
+| `readonly theme`    | `Theme`                    | Resolved theme for this frame.                                                              |
+| `readonly markers`  | `Record<string, number>`   | Named timeline markers in seconds.                                                          |
+| `camera`            | `Camera`                   | Current camera; updated inside `withCamera()`.                                              |
+| `camera3d`          | `Camera3D`                 | Current perspective 3D camera; updated inside `withCamera3d()`.                             |
+| `readonly safe`     | `SafeInsets`               | Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). |
+| `readonly size`     | `Size`                     | Current viewport size `{ width, height }`.                                                  |
+| `readonly mapScale` | `number`                   | Zoom-derived scale factor for world-anchored map sprites and labels.                        |
 
 ### Frame state and transforms
 

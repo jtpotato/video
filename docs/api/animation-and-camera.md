@@ -308,6 +308,20 @@ Apply a camera transform to a Canvas2D context (call inside save/restore).
 function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size): void
 ```
 
+### `mapScale`
+
+Scale factor for world-anchored map sprites and labels at `camera.zoom`.
+
+Grows gently as the camera zooms in and shrinks as it zooms out, clamped so markers stay legible on wide views without turning into giant slabs up close.
+
+```ts
+function mapScale(camera: Camera): number
+```
+
+| Parameter | Type     | Description                         |
+| --------- | -------- | ----------------------------------- |
+| `camera`  | `Camera` | Camera whose zoom drives the scale. |
+
 ### `lerpCamera`
 
 Interpolate between two cameras; zoom interpolates geometrically.

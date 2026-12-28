@@ -1,7 +1,7 @@
 /** @layout Rail tracks, stations, and animated trains along lon/lat paths */
 
 import type { Easing } from '../core/animation.ts';
-import type { Camera, Vec2 } from '../core/camera.ts';
+import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
@@ -25,13 +25,14 @@ interface TieStyle {
   color: string;
   options: TrackOptions;
   maxDistance: number;
+  scale: number;
 }
 
 /** Draw cross-ties anchored in world space so they stay fixed on the ground as the camera zooms. */
 function drawTies(frame: Frame, style: TieStyle): void {
-  const { camera, color, options, maxDistance } = style;
+  const { camera, color, options, maxDistance, scale } = style;
   const spacing = Math.max(1, options.tieSpacing ?? 20);
-  const width = options.width ?? 12;
+  const width = (options.width ?? 12) * scale;
   const segments = cachedTieSegments({
     points: options.points,
     camera,
@@ -41,7 +42,7 @@ function drawTies(frame: Frame, style: TieStyle): void {
   });
   const { ctx } = frame;
   ctx.save();
-  applyShapeStyle(ctx, { stroke: color, lineWidth: 3, alpha: 0.55 });
+  applyShapeStyle(ctx, { stroke: color, lineWidth: 3 * scale, alpha: 0.55 });
   for (const segment of segments) {
     if (segment.distance >= maxDistance) {
       break;
@@ -92,6 +93,7 @@ function resolveCasing(
   frame: Frame,
   options: TrackOptions,
   width: number,
+  scale: number,
 ): { color: string; width: number } | undefined {
   if (!options.casing) {
     return undefined;
@@ -99,7 +101,7 @@ function resolveCasing(
   const casing = typeof options.casing === 'object' ? options.casing : {};
   return {
     color: casing.color ?? frame.theme.background,
-    width: casing.width ?? width + 6,
+    width: casing.width === undefined ? width + 6 * scale : casing.width * scale,
   };
 }
 
@@ -147,8 +149,9 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   }
   const geometry = cachedWorldGeometry(options.points);
   const color = options.color ?? frame.theme.border;
-  const width = options.width ?? 12;
-  const casing = resolveCasing(frame, options, width);
+  const scale = mapScale(camera);
+  const width = (options.width ?? 12) * scale;
+  const casing = resolveCasing(frame, options, width, scale);
   const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
   frame.withAlpha(options.alpha ?? 1, () => {
     strokeTrackUnder(frame, { visible, path, color, width, casing, glow: options.glow ?? false });
@@ -158,6 +161,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
         color,
         options,
         maxDistance: Math.min(1, progress) * geometry.total,
+        scale,
       });
     }
     strokePolyline(
@@ -168,7 +172,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
         lineWidth: width,
         lineCap: 'round',
         lineJoin: 'round',
-        ...(options.lineDash ? { lineDash: options.lineDash } : {}),
+        ...(options.lineDash ? { lineDash: options.lineDash.map((dash) => dash * scale) } : {}),
       },
       path,
     );
@@ -206,9 +210,14 @@ interface ResolvedCodeBadge {
   color: string;
 }
 
-function resolveCodeBadge(frame: Frame, options: StationOptions, color: string): ResolvedCodeBadge {
+function resolveCodeBadge(
+  frame: Frame,
+  options: StationOptions,
+  color: string,
+  scale: number,
+): ResolvedCodeBadge {
   const style = options.codeStyle ?? {};
-  const fontSize = style.fontSize ?? 20;
+  const fontSize = (style.fontSize ?? 20) * scale;
   const fontWeight = style.fontWeight ?? 700;
   const fontFamily = style.fontFamily ?? frame.theme.fontMono;
   return {
@@ -216,26 +225,31 @@ function resolveCodeBadge(frame: Frame, options: StationOptions, color: string):
     fontWeight,
     fontFamily,
     width: Math.max(
-      56,
-      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 26,
+      56 * scale,
+      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 26 * scale,
     ),
     height: Math.round(fontSize * 1.7),
     fill: style.fill ?? color,
     stroke: style.stroke,
-    lineWidth: style.lineWidth ?? 1.5,
+    lineWidth: (style.lineWidth ?? 1.5) * scale,
     color: style.color ?? frame.theme.background,
   };
 }
 
-function drawCodeBadge(frame: Frame, [x, y]: Vec2, options: StationOptions, color: string): void {
-  const radius = options.radius ?? options.size ?? 13;
-  const badge = resolveCodeBadge(frame, options, color);
+function drawCodeBadge(frame: Frame, draw: StationDraw): void {
+  const { at, radius, color, options, scale } = draw;
+  const [x, y] = at;
+  const badge = resolveCodeBadge(frame, options, color, scale);
   const cx = x + radius * 0.7 + badge.width / 2;
   const cy = y - radius * 0.7 - badge.height / 2;
-  frame.roundedRect([cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height], 9, {
-    fill: badge.fill,
-    ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),
-  });
+  frame.roundedRect(
+    [cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height],
+    9 * scale,
+    {
+      fill: badge.fill,
+      ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),
+    },
+  );
   frame.text(options.code!, cx, cy, {
     fontSize: badge.fontSize,
     weight: badge.fontWeight,
@@ -244,14 +258,16 @@ function drawCodeBadge(frame: Frame, [x, y]: Vec2, options: StationOptions, colo
   });
 }
 
-function drawStationLabel(frame: Frame, [x, y]: Vec2, options: StationOptions): void {
+function drawStationLabel(frame: Frame, at: Vec2, options: StationOptions, scale: number): void {
+  const [x, y] = at;
   const [ox, oy] = options.labelOffset ?? [0, -46];
-  frame.text(options.label!, x + ox, y + oy, {
-    fontSize: frame.theme.fontSize.label,
-    color: frame.theme.foreground,
-    strokeColor: frame.theme.background,
-    strokeWidth: 6,
-    ...options.labelStyle,
+  const style = options.labelStyle ?? {};
+  frame.text(options.label!, x + ox * scale, y + oy * scale, {
+    ...style,
+    fontSize: (style.fontSize ?? frame.theme.fontSize.label) * scale,
+    color: style.color ?? frame.theme.foreground,
+    strokeColor: style.strokeColor ?? frame.theme.background,
+    strokeWidth: (style.strokeWidth ?? 6) * scale,
   });
 }
 
@@ -301,34 +317,36 @@ interface StationDraw {
   radius: number;
   color: string;
   options: StationOptions;
+  scale: number;
 }
 
 function drawStationPulse(frame: Frame, draw: StationDraw, pulse: number): void {
-  const { at, radius, color } = draw;
+  const { at, radius, color, scale } = draw;
   const p = Math.max(0, Math.min(1, pulse));
-  frame.circle(at, radius + p * 54, {
+  frame.circle(at, radius + p * 54 * scale, {
     stroke: color,
-    lineWidth: 4 * (1 - p) + 1.5,
+    lineWidth: (4 * (1 - p) + 1.5) * scale,
     alpha: (1 - p) * 0.9,
   });
 }
 
 function drawStationCore(frame: Frame, draw: StationDraw): void {
-  const { at, radius, color, options } = draw;
+  const { at, radius, color, options, scale } = draw;
   if (options.halo) {
     frame.circle(at, radius * 1.9, { fill: color, alpha: 0.2 });
   }
   frame.circle(at, radius, {
     fill: options.fill ?? frame.theme.background,
     stroke: color,
-    lineWidth: options.ringWidth ?? 4,
-    ...(options.glow ? { shadowColor: color, shadowBlur: 16 } : {}),
+    lineWidth: (options.ringWidth ?? 4) * scale,
+    ...(options.glow ? { shadowColor: color, shadowBlur: 16 * scale } : {}),
   });
   frame.circle(at, radius * 0.34, { fill: options.dotColor ?? frame.theme.foreground });
 }
 
 /**
  * Draw a transit station badge with optional pulse ring, code badge, and label.
+ * Badge size, code pill, label, and offsets scale with the camera zoom.
  *
  * @param frame Current frame.
  * @param options Station location, badge, pulse, code, and label options.
@@ -337,18 +355,19 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
   const color = options.color ?? frame.theme.accent;
-  const radius = options.radius ?? options.size ?? 13;
-  const draw: StationDraw = { at, radius, color, options };
+  const scale = mapScale(camera);
+  const radius = (options.radius ?? options.size ?? 13) * scale;
+  const draw: StationDraw = { at, radius, color, options, scale };
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
       drawStationPulse(frame, draw, options.pulse);
     }
     drawStationCore(frame, draw);
     if (options.code) {
-      drawCodeBadge(frame, at, options, color);
+      drawCodeBadge(frame, draw);
     }
     if (options.label) {
-      drawStationLabel(frame, at, options);
+      drawStationLabel(frame, at, options, scale);
     }
   });
   return at;
@@ -456,12 +475,14 @@ export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined
   if (!sample) {
     return undefined;
   }
+  const scale = mapScale(camera);
   const body = resolveTrainBody(frame, options);
   frame.withAlpha(options.alpha ?? 1, () => {
     const { ctx } = frame;
     ctx.save();
     ctx.translate(sample.at[0], sample.at[1]);
     ctx.rotate(sample.angle);
+    ctx.scale(scale, scale);
     drawTrainBody(frame, body);
     ctx.restore();
   });
@@ -489,14 +510,15 @@ interface BusBurst {
   radius: number;
   color: string;
   pulse: number;
+  scale: number;
 }
 
 function drawBusBurst(frame: Frame, burst: BusBurst): void {
-  const { at, radius, color, pulse } = burst;
+  const { at, radius, color, pulse, scale } = burst;
   const p = Math.max(0, Math.min(1, pulse));
-  frame.circle(at, radius + p * 54, {
+  frame.circle(at, radius + p * 54 * scale, {
     stroke: color,
-    lineWidth: 3 * (1 - p) + 1,
+    lineWidth: (3 * (1 - p) + 1) * scale,
     alpha: (1 - p) * 0.75,
   });
 }
@@ -519,12 +541,12 @@ function drawBusGlyph(frame: Frame, at: Vec2, s: number, colors: BusGlyphColors)
   frame.circle([x + s * 0.38, y + s * 0.2], s * 0.1, { fill: windows });
 }
 
-function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions): void {
+function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions, scale: number): void {
   const color = options.color ?? frame.theme.accent;
-  const half = (options.size ?? 46) / 2;
+  const half = ((options.size ?? 46) / 2) * scale;
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
-      drawBusBurst(frame, { at, radius: half, color, pulse: options.pulse });
+      drawBusBurst(frame, { at, radius: half, color, pulse: options.pulse, scale });
     }
     frame.circle(at, half, {
       fill: frame.theme.background,
@@ -537,6 +559,7 @@ function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions): void {
 
 /**
  * Draw a circular bus marker glyph at a lon/lat location; returns its screen position.
+ * Badge size scales with the camera zoom.
  *
  * @param frame Current frame.
  * @param options Bus location, size, color, alpha, and pulse options.
@@ -544,21 +567,24 @@ function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions): void {
 export function drawBus(frame: Frame, options: BusOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
-  drawBusMarker(frame, at, options);
+  drawBusMarker(frame, at, options, mapScale(camera));
   return at;
 }
 
-function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions): void {
+function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions, scale: number): void {
   const color = options.color ?? frame.theme.accent;
-  const half = (options.size ?? 28) / 2;
+  const half = ((options.size ?? 28) / 2) * scale;
   const [x, y] = at;
+  const pad = 3 * scale;
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
-      drawBusBurst(frame, { at, radius: half * 1.5, color, pulse: options.pulse });
+      drawBusBurst(frame, { at, radius: half * 1.5, color, pulse: options.pulse, scale });
     }
-    frame.roundedRect([x - half - 3, y - half - 3, (half + 3) * 2, (half + 3) * 2], half * 0.62, {
-      fill: frame.theme.background,
-    });
+    frame.roundedRect(
+      [x - half - pad, y - half - pad, (half + pad) * 2, (half + pad) * 2],
+      half * 0.62,
+      { fill: frame.theme.background },
+    );
     frame.roundedRect([x - half, y - half, half * 2, half * 2], half * 0.5, { fill: color });
     drawBusGlyph(frame, at, half * 0.62, { body: frame.theme.background, windows: color });
   });
@@ -566,6 +592,7 @@ function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions): void {
 
 /**
  * Draw a rounded square bus-stop badge at a lon/lat location; returns its screen position.
+ * Badge size scales with the camera zoom.
  *
  * @param frame Current frame.
  * @param options Stop location, size, color, alpha, and pulse options.
@@ -573,7 +600,7 @@ function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions): void {
 export function drawBusStop(frame: Frame, options: BusOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
-  drawBusStopBadge(frame, at, options);
+  drawBusStopBadge(frame, at, options, mapScale(camera));
   return at;
 }
 

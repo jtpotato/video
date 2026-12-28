@@ -70,6 +70,24 @@ export function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewp
   ctx.translate(-camera.x, -camera.y);
 }
 
+const MAP_SCALE_REFERENCE_ZOOM = 480;
+const MAP_SCALE_EXPONENT = 0.35;
+const MAP_SCALE_MIN = 0.62;
+const MAP_SCALE_MAX = 1.1;
+
+/**
+ * Scale factor for world-anchored map sprites and labels at `camera.zoom`.
+ *
+ * Grows gently as the camera zooms in and shrinks as it zooms out, clamped so
+ * markers stay legible on wide views without turning into giant slabs up close.
+ *
+ * @param camera Camera whose zoom drives the scale.
+ */
+export function mapScale(camera: Camera): number {
+  const raw = (Math.max(camera.zoom, 1e-6) / MAP_SCALE_REFERENCE_ZOOM) ** MAP_SCALE_EXPONENT;
+  return Math.min(MAP_SCALE_MAX, Math.max(MAP_SCALE_MIN, raw));
+}
+
 /** Interpolate between two cameras; zoom interpolates geometrically. */
 export function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   // Interpolating zoom geometrically avoids jarring speed changes on map zooms.

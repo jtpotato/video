@@ -227,7 +227,8 @@ describe('drawJourney bus mode', () => {
         stop: { label: { primary: 'NTU', secondary: 'Nanyang' } },
       },
     ]);
-    expect(calls).toContainEqual({ name: 'setLineDash', args: [[18, 12]] });
+    const scale = frame.mapScale;
+    expect(calls).toContainEqual({ name: 'setLineDash', args: [[18 * scale, 12 * scale]] });
     expect(result.at).toBeDefined();
     expect(result.stops).toHaveLength(1);
     expect(labelText(calls)).toContain('NTU');

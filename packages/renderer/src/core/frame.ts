@@ -80,6 +80,7 @@ import {
   applyCamera,
   type Camera,
   identityCamera,
+  mapScale,
   type Size,
   type Vec2,
   worldToScreen,
@@ -197,6 +198,11 @@ export class Frame {
   /** Current viewport size `{ width, height }`. */
   get size(): Size {
     return { width: this.width, height: this.height };
+  }
+
+  /** Zoom-derived scale factor for world-anchored map sprites and labels. */
+  get mapScale(): number {
+    return mapScale(this.camera);
   }
 
   /**
@@ -770,7 +776,12 @@ export class Frame {
    */
   peakMarker(location: LonLat, options: PeakMarkerOptions = {}): Vec2 {
     const at = locationToScreen(location, this);
-    drawPeakMarker(this, at, options);
+    const scale = this.mapScale;
+    drawPeakMarker(this, at, {
+      ...options,
+      radius: (options.radius ?? 12) * scale,
+      lineWidth: (options.lineWidth ?? 3.5) * scale,
+    });
     return at;
   }
 

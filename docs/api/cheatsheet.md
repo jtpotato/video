@@ -63,6 +63,7 @@ class Frame {
   camera3d: Camera3D;
   readonly safe: SafeInsets;
   readonly size: Size;
+  readonly mapScale: number;
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame;
   at(name: string): number;
   clear(color?: string): void;
@@ -224,6 +225,7 @@ declare const identityCamera: Camera;
 function worldToScreen(point: Vec2, camera: Camera, viewport: Size): Vec2
 function screenToWorld(point: Vec2, camera: Camera, viewport: Size): Vec2
 function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size): void
+function mapScale(camera: Camera): number
 function lerpCamera(a: Camera, b: Camera, t: number): Camera
 type BBox = [west: number, south: number, east: number, north: number, padding?: number];
 type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox;
@@ -527,6 +529,7 @@ interface PlaceLabelOptions {
   paddingY?: number;
   gap?: number;
   plate?: PlateOptions;
+  scale?: number;
 }
 function drawPlaceLabel( frame: Frame, at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}, ): void
 interface GroundLabel {

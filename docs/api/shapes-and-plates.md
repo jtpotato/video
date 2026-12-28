@@ -320,10 +320,11 @@ Options for `drawPlaceLabel()` and `Frame.placeLabel()`.
 | `paddingY?`       | `number`       | Vertical padding inside the plate in pixels (default 16).                                        |
 | `gap?`            | `number`       | Gap between the two lines in pixels (default 6).                                                 |
 | `plate?`          | `PlateOptions` | Plate options (radius, blur, tint, shadow, border).                                              |
+| `scale?`          | `number`       | Map-scale override (default derived from the camera zoom).                                       |
 
 ### `drawPlaceLabel`
 
-Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area.
+Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area. Text, padding, and offset scale with the camera zoom.
 
 ```ts
 function drawPlaceLabel(

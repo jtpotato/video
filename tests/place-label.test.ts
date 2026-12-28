@@ -4,7 +4,7 @@ import { Frame, lightPrintTheme } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
-function makeFrame() {
+function makeFrame(zoom = 480) {
   const { ctx, calls, writes } = createMockCtx();
   Object.defineProperty(ctx, 'letterSpacing', { value: '0px', writable: true });
   const frame = new Frame(ctx, {
@@ -12,6 +12,7 @@ function makeFrame() {
     height: 800,
     time: 0,
     theme: lightPrintTheme,
+    camera: { x: 0, y: 0, zoom, rotation: 0 },
   });
   return { frame, calls, writes };
 }
@@ -60,5 +61,26 @@ describe('placeLabel options', () => {
     const plate = calls.find((call) => call.name === 'fillRect')!;
     expect(plate.args.slice(2, 4)).toEqual([50 + 20, 30 + 4 + 18 + 12]);
     expect(writes).toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+  });
+});
+
+describe('placeLabel zoom scaling', () => {
+  test('scales text, plate, and offset with the camera zoom', () => {
+    const near = makeFrame(4000);
+    near.frame.placeLabel(
+      [500, 400],
+      { primary: 'Seoul', secondary: '서울' },
+      { offset: [0, -100] },
+    );
+    const far = makeFrame(64);
+    far.frame.placeLabel(
+      [500, 400],
+      { primary: 'Seoul', secondary: '서울' },
+      { offset: [0, -100] },
+    );
+    const nearPlate = near.calls.find((call) => call.name === 'fillRect')!.args;
+    const farPlate = far.calls.find((call) => call.name === 'fillRect')!.args;
+    expect((nearPlate[3] as number) / (farPlate[3] as number)).toBeGreaterThan(1.4);
+    expect(near.frame.mapScale).toBeGreaterThan(far.frame.mapScale);
   });
 });
