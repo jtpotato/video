@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { loadWorldMap } from '@video/data';
+import { loadWorldMap, NATURAL_EARTH_ATTRIBUTION } from '@video/data';
 
 describe('loadWorldMap', () => {
   test('returns GeoJSON countries, borders, and land for the renderer', async () => {
@@ -10,5 +10,11 @@ describe('loadWorldMap', () => {
     expect(borders.type).toBe('MultiLineString');
     expect(land.type).toBe('FeatureCollection');
     expect(land.features.length).toBeGreaterThan(0);
+  });
+
+  test('credits Natural Earth', async () => {
+    const map = await loadWorldMap();
+    expect(map.attribution).toEqual([NATURAL_EARTH_ATTRIBUTION]);
+    expect(map.attribution[0]!.licence).toBe('Public domain');
   });
 });

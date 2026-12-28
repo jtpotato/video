@@ -521,13 +521,21 @@ interface CacheOptions {
   label?: string;
 }
 function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: () => Promise<T>, ): Promise<T>
+interface Attribution {
+  text: string;
+  url?: string;
+  licence?: string;
+}
+type WithAttribution = T & { /** Upstream source credits for this data. */ attribution: Attribution[]; };
+function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
+declare const OSM_ATTRIBUTION: Attribution;
 interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   layers?: readonly OsmLayer[];
 }
-function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<GeoJSONFeatureCollection>
-function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<OsmRoute>
+function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
+function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<WithAttribution<OsmRoute>>
 type OsmBBox = [west: number, south: number, east: number, north: number];
 interface OverpassRequestOptions {
   endpoint?: string;
@@ -570,6 +578,83 @@ function parseOsmRoute(response: unknown, relationId?: number): OsmRoute
 function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment
 function fetchOsm( bbox: OsmBBox, options: OsmFetchOptions = {}, ): Promise<GeoJSONFeatureCollection>
 function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}, ): Promise<OsmRoute>
+type GeologyBBox = [west: number, south: number, east: number, north: number];
+interface GeologyUnitProperties {
+  code: string;
+  era?: string;
+  lithology?: string;
+  rock?: string;
+  sheet?: string;
+  sheetId?: string;
+  symnum?: string;
+}
+interface GeologyFaultProperties {
+  kind?: string;
+  dip?: number;
+  note?: string;
+  sheet?: string;
+}
+interface GeologyData {
+  lithology: GeoJSONFeatureCollection;
+  faults: GeoJSONFeatureCollection;
+}
+interface KigamFetchOptions {
+  simplifyMetres?: number;
+  endpoint?: string;
+  fetchImpl?: typeof fetch;
+}
+declare const KIGAM_WFS_ENDPOINT;
+declare const KIGAM_LITHO_LAYER;
+declare const KIGAM_FAULT_LAYER;
+function fetchKigamGeology( bbox: GeologyBBox, options: KigamFetchOptions = {}, ): Promise<GeologyData>
+declare const KIGAM_ATTRIBUTION: Attribution;
+interface LoadGeologyOptions extends CacheOptions, KigamFetchOptions {
+}
+function loadGeology( bbox: GeologyBBox, options: LoadGeologyOptions, ): Promise<WithAttribution<GeologyData>>
+declare const GRANITE_UNIT_CODES: readonly string[];
+function isGraniteUnit(code: string | undefined): boolean
+interface GeologyUnitSummary {
+  code: string;
+  era?: string;
+  lithology?: string;
+  rock?: string;
+  sheets: string[];
+  areaKm2: number;
+  granite: boolean;
+}
+function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]
+type TerrainBBox = [west: number, south: number, east: number, north: number];
+interface TerrainGrid {
+  bbox: TerrainBBox;
+  cols: number;
+  rows: number;
+  heights: number[];
+  min: number;
+  max: number;
+}
+interface TerrainFetchOptions {
+  zoom?: number;
+  size?: number;
+  cols?: number;
+  rows?: number;
+  tileUrl?: string;
+  fetchImpl?: typeof fetch;
+}
+declare const TERRARIUM_TILE_URL;
+function fetchTerrainGrid( bbox: TerrainBBox, options: TerrainFetchOptions = {}, ): Promise<TerrainGrid>
+function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number
+declare const TERRAIN_ATTRIBUTION: Attribution;
+interface LoadTerrainOptions extends CacheOptions, TerrainFetchOptions {
+}
+function loadTerrain( bbox: TerrainBBox, options: LoadTerrainOptions, ): Promise<WithAttribution<TerrainGrid>>
+interface DecodedPng {
+  width: number;
+  height: number;
+  channels: 3 | 4;
+  data: Uint8Array;
+}
+function decodePng(bytes: Uint8Array): Promise<DecodedPng>
+declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
 type WorldResolution = '110m' | '50m';
 interface WorldMapOptions {
   resolution?: WorldResolution;
@@ -579,7 +664,7 @@ interface WorldMap {
   borders: GeoJSONGeometry;
   land: GeoJSONFeatureCollection;
 }
-function loadWorldMap(options: WorldMapOptions = {}): Promise<WorldMap>
+function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>
 ```
 
 ## [Transit, pins, and overlays](transit-and-pins.md)

@@ -21,7 +21,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | [Caching and platform](caching-and-platform.md)    | Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.            |
 | [Map and GeoJSON](map-and-geo.md)                  | Web Mercator projection, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.                    |
 | [OSM basemaps and points](osm.md)                  | OSM layer taxonomy, dark/light palettes, basemap drawing, and points.                                                  |
-| [Data library](data.md)                            | `@video/data`: cached OSM basemaps and routes, Overpass fetch/conversion, world-atlas maps, and the data fetch CLI.    |
+| [Data library](data.md)                            | `@video/data`: cached OSM, geology, terrain, world-atlas loaders, Overpass fetch, and the data fetch CLI.              |
 | [Transit, pins, and overlays](transit-and-pins.md) | Routes, markers, pins, callouts, rail tracks, station badges, trains, and arrivals.                                    |
 | [Journeys](journeys.md)                            | Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.                               |
 | [Host: preview](host-preview.md)                   | Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.       |

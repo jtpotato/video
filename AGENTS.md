@@ -219,10 +219,10 @@ shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPalette`, `printSt
 Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
 helpers are exported too; see [docs/api/index.md](docs/api/index.md) for signatures and option fields.
 Data fetching lives in `@video/data` (`packages/data`), keeping the renderer pure drawing:
-`loadWorldMap()` returns world-atlas countries/borders/land for `f.geo`; `loadOsmBasemap` /
-`loadOsmRoute` auto-fetch and cache OSM data (gitignored `videos/*/src/data/*.json`), then
-draw with `f.osm` / `f.points` — see [docs/osm.md](docs/osm.md). New sources (geology,
-DEM, flights) reuse `packages/data/src/cache.ts`; the renderer never imports `@video/data`.
+`loadWorldMap()`, `loadOsmBasemap` / `loadOsmRoute`, `loadGeology` (KIGAM 1:50k WFS) and
+`loadTerrain` (terrarium tiles) auto-fetch and cache data (gitignored
+`videos/*/src/data/*.json`) with `attribution` credits; see [docs/osm.md](docs/osm.md) and
+[docs/geology-terrain.md](docs/geology-terrain.md). The renderer never imports it.
 
 ### Timeline markers & audio sync
 

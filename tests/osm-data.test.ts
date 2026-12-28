@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { loadOsmBasemap, loadOsmRoute } from '@video/data';
+import { loadOsmBasemap, loadOsmRoute, OSM_ATTRIBUTION } from '@video/data';
 
 const basemapResponse = {
   elements: [
@@ -66,6 +66,11 @@ function tempCache(name: string): { dir: string; file: string } {
   return { dir, file: join(dir, name) };
 }
 
+function storedJson(data: object): Record<string, unknown> {
+  const { attribution: _attribution, ...rest } = data as { attribution?: unknown };
+  return rest;
+}
+
 function jsonFetch(payload: unknown, counter?: { calls: number }): typeof fetch {
   return (async () => {
     if (counter) {
@@ -87,7 +92,7 @@ describe('loadOsmBasemap cache', () => {
         return new Response('{}');
       }) as unknown as typeof fetch;
       const data = await loadOsmBasemap(bbox, { cache: file, fetchImpl });
-      expect(data).toEqual(cached);
+      expect(data).toEqual({ ...cached, attribution: [OSM_ATTRIBUTION] });
       expect(called).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -104,8 +109,9 @@ describe('loadOsmBasemap cache', () => {
       });
       expect(data.features).toHaveLength(1);
       expect(data.features[0]!.properties?.layer).toBe('water');
+      expect(data.attribution).toEqual([OSM_ATTRIBUTION]);
       expect(existsSync(file)).toBe(true);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(data);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(storedJson(data));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -123,7 +129,8 @@ describe('loadOsmBasemap refresh', () => {
         fetchImpl: jsonFetch(basemapResponse),
       });
       expect(data.features).toHaveLength(2);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(data);
+      expect(data.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(storedJson(data));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -168,7 +175,8 @@ describe('loadOsmRoute', () => {
       expect(route.name).toBe('Line 4');
       expect(route.path).toHaveLength(2);
       expect(route.stations.map((station) => station.code)).toEqual(['409', '408']);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(route);
+      expect(route.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(storedJson(route));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

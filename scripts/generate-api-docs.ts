@@ -244,6 +244,12 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/data/src/cache.ts'],
   },
   {
+    title: 'Data: attribution',
+    intro:
+      'Upstream credit metadata attached to every loader result, so scenes render source credits straight from the loaded data.',
+    files: ['packages/data/src/attribution.ts'],
+  },
+  {
     title: 'Data: OSM loading',
     intro:
       'Auto-fetching cached OSM basemap and route loaders. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.',
@@ -254,6 +260,27 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Overpass queries, GeoJSON conversion, route parsing, and route slicing. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
     files: ['packages/data/src/osm/fetch.ts'],
+  },
+  {
+    title: 'Data: geology',
+    intro:
+      'KIGAM 1:50,000 digital geologic map via the Geo Big Data Open Platform WFS: compact lithology polygons and faults, simplification, granite unit set, unit summarisation, and cached loading with attribution. See [docs/geology-terrain.md](../geology-terrain.md).',
+    files: [
+      'packages/data/src/geology/fetch.ts',
+      'packages/data/src/geology/load.ts',
+      'packages/data/src/geology/units.ts',
+    ],
+  },
+  {
+    title: 'Data: terrain',
+    intro:
+      'Terrain elevation grids from Mapzen/AWS terrarium tiles: minimal PNG decoding, grid resampling, bilinear sampling, and cached loading with attribution.',
+    files: [
+      'packages/data/src/terrain/fetch.ts',
+      'packages/data/src/terrain/grid.ts',
+      'packages/data/src/terrain/load.ts',
+      'packages/data/src/terrain/png.ts',
+    ],
   },
   {
     title: 'Data: world map',
@@ -359,8 +386,16 @@ const PAGES: PageSpec[] = [
     slug: 'data',
     title: 'Data library',
     summary:
-      '`@video/data`: cached OSM basemaps and routes, Overpass fetch/conversion, world-atlas maps, and the data fetch CLI.',
-    sections: ['Data: caching', 'Data: OSM loading', 'Data: Overpass fetch', 'Data: world map'],
+      '`@video/data`: cached OSM, geology, terrain, world-atlas loaders, Overpass fetch, and the data fetch CLI.',
+    sections: [
+      'Data: caching',
+      'Data: attribution',
+      'Data: OSM loading',
+      'Data: Overpass fetch',
+      'Data: geology',
+      'Data: terrain',
+      'Data: world map',
+    ],
     cli: ['OSM fetch CLI'],
   },
   {

@@ -15,6 +15,9 @@ gitignored; a fresh clone fetches it automatically on first run.
 - New data sources (geology/DEM, flight tracks) live in `packages/data/src/` with the same
   cached loader in `packages/data/src/cache.ts`, a fetch/prepare function returning
   renderer-compatible values, and the same disk/HTTP cache semantics.
+- Every cached loader returns its data with an `attribution` list (`Attribution` = `{ text,
+url?, licence? }`) crediting the upstream source; see
+  [docs/geology-terrain.md](geology-terrain.md) for the geology and terrain loaders.
 
 ## Auto-fetching cached data (recommended)
 
@@ -35,6 +38,9 @@ const route = await loadOsmRoute(2718884, {
   cache: new URL('./data/route-2718884.json', import.meta.url),
   url: '/src/data/route-2718884.json',
 });
+
+basemap.attribution; // [{ text: '© OpenStreetMap contributors', url, licence: 'ODbL 1.0' }]
+route.attribution; // OSM_ATTRIBUTION
 ```
 
 - **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:` URL.
@@ -253,8 +259,15 @@ export default video({
 Browser-safe data helpers exported from `@video/data` (and `@video/data/osm`):
 
 - `loadOsmBasemap(bbox, { cache, url?, layers?, refresh?, endpoint?, timeoutMs?, retries?,
-retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection`
-- `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute`
+retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection` + `attribution`
+- `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute` +
+  `attribution`
+- `loadGeology(bbox, { cache, url?, refresh?, simplifyMetres?, endpoint?, fetchImpl? })` →
+  cached `{ lithology, faults }` + KIGAM `attribution`; `summarizeUnits(lithology)` →
+  legend, `GRANITE_UNIT_CODES` / `isGraniteUnit(code)`
+- `loadTerrain(bbox, { cache, url?, refresh?, zoom?, size?, cols?, rows?, tileUrl?,
+fetchImpl? })` → cached `TerrainGrid` + terrain `attribution`; `sampleTerrain(grid, lon,
+lat)` → metres
 - `fetchOsm(bbox, { endpoint?, layers?, timeoutMs?, retries?, retryDelayMs? })` →
   `FeatureCollection`
 - `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
@@ -263,7 +276,10 @@ retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection`
 - `overpassToGeoJSON(response, { layers? })`, `parseOsmRoute(response, relationId?)`,
   `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
   `parseBbox(value)` — pure functions used by the CLI and unit tests (no network)
-- `loadWorldMap({ resolution? })` → `{ countries, borders, land }`
+- `loadWorldMap({ resolution? })` → `{ countries, borders, land }` + Natural Earth
+  `attribution`
+- `OSM_ATTRIBUTION`, `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`, `TERRAIN_ATTRIBUTION`
+  — shared credit constants; `Attribution` / `WithAttribution<T>` types
 - `loadCachedJson(kind, options, fetchFresh)` — shared JSON cache for new data sources.
 
 Drawing helpers exported from `@video/renderer`:
