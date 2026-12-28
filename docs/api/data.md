@@ -95,8 +95,23 @@ Options shared by cached JSON loaders.
 | `cache`     | `string \| URL`              | Cache file path or URL (Bun) / fallback URL (browser). Paths under `src/data/` are served at `/src/data/<file>` in the browser preview automatically.              |
 | `url?`      | `string`                     | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`). |
 | `refresh?`  | `boolean`                    | Refetch from the network even when the cache exists (default false; Bun only).                                                                                     |
-| `validate?` | `(data: unknown) => boolean` | Refetch when this returns false for an existing cached value (Bun only).                                                                                           |
+| `validate?` | `(data: unknown) => boolean` | Refetch when this returns false for an existing cached value (Bun: refetch; browser: ask the dev server to refetch).                                               |
 | `label?`    | `string`                     | Human-readable label used in errors (default derived from the cache path).                                                                                         |
+
+### `loadBrowserCachedJson`
+
+Load cached JSON in the browser, refreshing stale caches through the host dev server.
+
+When `validate` rejects the fetched file, the loader POSTs the same URL so the renderer dev server can re-run the scene loaders in Bun (which refetch stale data), then returns the regenerated JSON. Static hosts without the refresh endpoint fall back to the stale cache with a warning.
+
+```ts
+function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
+```
+
+| Parameter | Type           | Description                                                           |
+| --------- | -------------- | --------------------------------------------------------------------- |
+| `kind`    | `string`       | Human-readable data kind used in error messages (e.g. "OSM basemap"). |
+| `options` | `CacheOptions` | Cache URL and validation options.                                     |
 
 ### `loadCachedJson`
 
