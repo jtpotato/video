@@ -41,16 +41,16 @@ features there; add reusable capabilities to `@video/renderer` instead.
 
 ## Fast toolchain
 
-| Concern  | Tool                                   | Why                                                                    |
-| -------- | -------------------------------------- | ---------------------------------------------------------------------- |
-| Runtime  | Bun (pinned in `.bun-version`)         | Runs TypeScript directly; built-in test runner, bundler and dev server |
-| Lint/fmt | Bun built-in (`bunfig.toml`)           | `bun lint` + `bun fmt` (~30ms), no extra dev dependency                |
-| Types    | TypeScript 7 native (`tsconfig.json`)  | One root typecheck across all active packages, tests and scripts       |
-| Tests    | `bun test` (`tests/`)                  | Zero config, zero extra dependencies (~300ms)                          |
-| Build    | `bun build ./index.html --outdir dist` | Static preview bundle per video (~30ms), no Vite                       |
-| Library  | `tsc -p tsconfig.build.json`           | Emits `@video/renderer` ESM + `.d.ts` into `dist/` for npm/Node        |
-| Dev      | `packages/renderer/src/host/dev.ts`    | `Bun.serve` HTML bundle with live bundling + HMR + static assets       |
-| CI       | `.github/workflows/ci.yml`             | Bun version + dependency cache; all checks in parallel                 |
+| Concern  | Tool                                  | Why                                                                    |
+| -------- | ------------------------------------- | ---------------------------------------------------------------------- |
+| Runtime  | Bun (pinned in `.bun-version`)        | Runs TypeScript directly; built-in test runner, bundler and dev server |
+| Lint/fmt | Bun built-in (`bunfig.toml`)          | `bun lint` + `bun fmt` (~30ms), no extra dev dependency                |
+| Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across all active packages, tests and scripts       |
+| Tests    | `bun test` (`tests/`)                 | Zero config, zero extra dependencies (~300ms)                          |
+| Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per video (~30ms), no Vite                       |
+| Library  | `tsc -p tsconfig.build.json`          | Emits `@video/renderer` ESM + `.d.ts` into `dist/` for npm/Node        |
+| Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview page (generated or custom) + HMR + static assets   |
+| CI       | `.github/workflows/ci.yml`            | Bun version + dependency cache; all checks in parallel                 |
 
 ## Commands
 
@@ -117,7 +117,7 @@ live at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`,
 ## Library API (`@video/renderer`)
 
 Use the **compact API** for video code: one import, `f` for the frame, no repeated
-`frame.time` / helper arguments. Host helpers live at `@video/renderer/{preview,render,verify,cli,dev,benchmark,osm}`;
+`frame.time` / helper arguments. Host helpers live at `@video/renderer/{preview,render,verify,cli,dev,build,benchmark,osm}`;
 the CLI is also exposed as `video-renderer`.
 
 ### Compact API cheat sheet
@@ -246,7 +246,7 @@ frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is pa
      "type": "module",
      "scripts": {
        "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
-       "build": "bun build ./index.html --outdir dist --minify",
+       "build": "bun ../../packages/renderer/src/host/build.ts",
        "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
        "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 0",
        "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
@@ -258,8 +258,8 @@ frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is pa
    Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package `tsconfig.json` —
    the root `tsconfig.json` and `bunfig.toml` cover every active package automatically.
 
-2. Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts` calling
-   `mountPreview(canvas, video)` from `@video/renderer/preview`.
+2. The preview page is generated from `src/video.ts`; add `src/main.ts` only for preview
+   options (e.g. `audioUrl`), or a custom `index.html` to override the generated page.
 3. Add `timeline.json` with named timestamps and `src/video.ts` exporting
    `video({ duration, markers, render })` as default. Put video-specific data/helpers in
    `src/` (e.g. `src/data/`, `src/scenes/`).

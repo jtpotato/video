@@ -54,12 +54,14 @@ export default video({
 });
 ```
 
-Add `index.html` with `<canvas id="stage"></canvas>` and `src/main.ts`:
+The preview page is generated from `src/video.ts` — no `index.html` or `src/main.ts`
+needed. Add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom
+`index.html` to override the generated page:
 
 ```ts
 import { mountPreview } from '@video/renderer/preview';
 
-import { video } from './video.ts';
+import video from './video.ts';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 mountPreview(canvas, video, {
@@ -76,7 +78,7 @@ A minimal `package.json` for a standalone video project:
   "type": "module",
   "scripts": {
     "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
-    "build": "bun build ./index.html --outdir dist --minify",
+    "build": "bun ../../packages/renderer/src/host/build.ts",
     "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 3.5",
     "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
     "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
@@ -101,7 +103,7 @@ flowchart TD
   subgraph Source["Video project — videos/&lt;name&gt;/"]
     Spec["src/video.ts<br/>video({ duration, markers, camera, render })"]
     Markers["timeline.json<br/>named timestamps"]
-    Page["index.html + src/main.ts"]
+    Page["Generated preview page<br/>(optional index.html / src/main.ts)"]
     Markers -.->|"f.at · f.tween · f.fade"| Spec
   end
 

@@ -1,10 +1,12 @@
-/** @layout Live Bun preview server with HTML bundling and static assets */
+/** @layout Live Bun preview server with generated page, HMR, and static assets */
 
 import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** Serve a video's index.html as a live Bun-bundled preview, plus static assets. */
+import { resolvePreviewPage } from './page.ts';
+
+/** Serve a video's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
 const args = process.argv.slice(2);
 const portText = args[0] === '--port' ? args[1] : (args[0] ?? '5174');
 const port = Number(portText);
@@ -14,7 +16,8 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 
 const root = process.cwd();
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
-const { default: page } = await import(pathToFileURL(resolve(root, 'index.html')).href);
+const { htmlPath } = resolvePreviewPage(root);
+const { default: page } = await import(pathToFileURL(htmlPath).href);
 
 function serveFont(pathname: string): Response {
   const file = resolve(fontsDir, basename(pathname));

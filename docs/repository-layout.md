@@ -40,10 +40,12 @@ video/
 │       │   │   ├── bench-cli.ts           # CLI wrapper for renderer benchmarks and baseline comparison
 │       │   │   ├── benchmark-cases.ts     # Synthetic benchmark workloads
 │       │   │   ├── benchmark.ts           # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── build.ts               # Build a video's preview page into a static dist bundle
 │       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
-│       │   │   ├── dev.ts                 # Live Bun preview server with HTML bundling and static assets
+│       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
 │       │   │   ├── osm.ts                 # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+│       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
@@ -70,18 +72,14 @@ video/
 │   │   │   │   ├── basemap.json
 │   │   │   │   ├── line4-full.ts          # Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene
 │   │   │   │   └── line4.ts               # OSM Line 4 (Jinjeop Line) alignment coordinates
-│   │   │   ├── main.ts                    # Mounts the interactive preview on the canvas
 │   │   │   └── video.ts                   # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
-│   │   ├── index.html                     # Browser preview page for the Buramsan arrival scene
 │   │   ├── package.json
 │   │   └── timeline.json
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── world.ts               # Loads world-atlas TopoJSON into countries and borders
-│   │   │   ├── main.ts                    # Mounts the interactive preview on the canvas
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
-│   │   ├── index.html                     # Browser preview page for the reference video
 │   │   ├── package.json                   # Reference video scripts and dependencies
 │   │   └── timeline.json                  # Named audio-sync markers (seconds)
 │   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend

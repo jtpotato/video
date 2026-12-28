@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
-    "build": "bun build ./index.html --outdir dist --minify",
+    "build": "bun ../../packages/renderer/src/host/build.ts",
     "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
     "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 6",
     "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"

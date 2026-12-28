@@ -80,7 +80,8 @@ your own code.
 | `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                     |
 | `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism and blank-frame checks                                     |
 | `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                        |
-| `@video/renderer/dev`       | `Bun.serve` live preview server (Bun-only)                                                                            |
+| `@video/renderer/dev`       | `Bun.serve` live preview server with generated page + HMR (Bun-only)                                                  |
+| `@video/renderer/build`     | Static preview bundle builder for a video project (Bun-only)                                                          |
 | `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks            |
 | `@video/renderer/osm`       | Host-side Overpass fetchers (`fetchOsm`, `fetchOsmRoute`), `routeSegment`, and pure OSM/GeoJSON parsing helpers       |
 
