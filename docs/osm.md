@@ -150,6 +150,13 @@ f.points(
 Pass `track: false` to `f.arrival` to draw only the station and train, e.g. when the whole
 line is highlighted separately with `f.track(fullRoute.path, { color, width: 14 })`.
 
+For a flat print-style transit map, pass `casing: true` (or `{ color, width }`) to
+`f.track` to draw a wider underlay stroke beneath the line, and use the station/pin style
+options instead of glows: `f.station(location, label, { fill, dotColor, ringWidth,
+codeStyle })` and `f.pin(location, { color, ring, ringWidth, glow: false, shadow })`.
+`f.osm(data, { variant: 'light' })` pairs with a warm paper `theme.background` such as
+`#f4f2ec`.
+
 ## Programmatic API
 
 Import host helpers from `@video/renderer/osm`:
