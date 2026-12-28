@@ -22,7 +22,7 @@ export const OSM_LAYERS = [
 export type OsmLayer = (typeof OSM_LAYERS)[number];
 export type OsmVariant = 'dark' | 'light';
 
-/** Built-in basemap palettes; the dark palette matches the buramsan look. */
+/** Built-in basemap palettes: dark for night maps, light for a warm paper print look. */
 export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
   dark: {
     green: { fill: '#13352d' },
@@ -34,13 +34,13 @@ export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
     rail: { stroke: '#3f5f82', lineWidth: 1.6, alpha: 0.7 },
   },
   light: {
-    green: { fill: '#cfe6d2' },
-    water: { stroke: '#5b9ec4', lineWidth: 2.5, alpha: 0.9 },
-    building: { fill: '#d9dde3', alpha: 0.9 },
-    road_major: { stroke: '#8a94a6', lineWidth: 4.5, alpha: 0.9 },
-    road_minor: { stroke: '#b3bcc9', lineWidth: 2.2, alpha: 0.9 },
-    road_path: { stroke: '#c9d0da', lineWidth: 1.2, alpha: 0.8 },
-    rail: { stroke: '#9aa3b2', lineWidth: 1.6, alpha: 0.8 },
+    green: { fill: '#dbe7d5' },
+    water: { fill: '#d8e4ec', stroke: '#a9c6d8', lineWidth: 2.2, alpha: 1 },
+    building: { fill: '#e6e3dc', alpha: 1 },
+    road_major: { stroke: '#ffffff', lineWidth: 5, alpha: 1 },
+    road_minor: { stroke: '#ffffff', lineWidth: 2.2, alpha: 0.9 },
+    road_path: { stroke: '#d8d3c8', lineWidth: 1.2, alpha: 0.9 },
+    rail: { stroke: '#b0aa9f', lineWidth: 1.6, alpha: 0.9 },
   },
 };
 

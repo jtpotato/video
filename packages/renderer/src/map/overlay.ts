@@ -72,6 +72,15 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   return [x, y];
 }
 
+export interface PinShadow {
+  /** Shadow color (default `rgba(20, 28, 38, 0.22)`). */
+  color?: string;
+  /** Shadow blur radius in screen pixels (default pin height * 0.16). */
+  blur?: number;
+  /** Vertical shadow offset in screen pixels (default pin height * 0.05). */
+  offsetY?: number;
+}
+
 export interface PinOptions {
   location: LonLat;
   camera?: Camera;
@@ -80,11 +89,17 @@ export interface PinOptions {
   /** Pin height in ground metres; overrides `size` and scales with camera zoom. */
   metres?: number;
   color?: string;
+  /** Outline and avatar ring color (default `theme.foreground`). */
+  ring?: string;
+  /** Outline width in screen pixels (default pin height * 0.045, min 2). */
+  ringWidth?: number;
   alpha?: number;
   /** 0..1 expanding ring progress at the pin tip. */
   pulse?: number;
-  /** Soft shadow glow around the pin (default true). */
+  /** Soft shadow glow around the pin (default true; ignored when `shadow` is set). */
   glow?: boolean;
+  /** Soft neutral drop shadow instead of a colored glow (default off). */
+  shadow?: boolean | PinShadow;
   /** Avatar image center-cropped into the pin head; replaces the hole when it loads. */
   image?: CanvasImageSource;
   label?: string;
@@ -168,10 +183,29 @@ function drawPinAvatar(frame: Frame, at: Vec2, height: number, options: PinOptio
   );
   ctx.restore();
   frame.circle([at[0], centerY], avatarRadius, {
-    stroke: options.color ?? frame.theme.accent,
-    lineWidth: Math.max(2, height * 0.045),
+    stroke: options.ring ?? options.color ?? frame.theme.accent,
+    lineWidth: options.ringWidth ?? Math.max(2, height * 0.045),
   });
   return true;
+}
+
+function applyPinShadow(frame: Frame, height: number, options: PinOptions): void {
+  const { ctx } = frame;
+  if (options.shadow) {
+    const shadow = typeof options.shadow === 'object' ? options.shadow : {};
+    ctx.shadowColor = shadow.color ?? 'rgba(20, 28, 38, 0.22)';
+    ctx.shadowBlur = shadow.blur ?? height * 0.16;
+    ctx.shadowOffsetY = shadow.offsetY ?? height * 0.05;
+    return;
+  }
+  if (options.glow !== false) {
+    ctx.shadowColor = options.color ?? frame.theme.accent;
+    ctx.shadowBlur = height * 0.22;
+    return;
+  }
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
 }
 
 function drawPinBody(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
@@ -179,18 +213,21 @@ function drawPinBody(frame: Frame, at: Vec2, height: number, options: PinOptions
   const color = options.color ?? frame.theme.accent;
   const radius = height * 0.34;
   const centerY = at[1] - height + radius;
-  const glow = options.glow !== false;
+  const ringColor = options.ring ?? frame.theme.foreground;
+  const ringWidth = options.ringWidth ?? Math.max(2, height * 0.045);
   ctx.save();
   tracePin(ctx, at, height);
   ctx.fillStyle = color;
-  ctx.strokeStyle = frame.theme.foreground;
-  ctx.lineWidth = Math.max(2, height * 0.045);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.setLineDash([]);
-  ctx.shadowColor = glow ? color : 'transparent';
-  ctx.shadowBlur = glow ? height * 0.22 : 0;
+  applyPinShadow(frame, height, options);
   ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = ringWidth;
   ctx.stroke();
   ctx.restore();
   if (!drawPinAvatar(frame, at, height, options)) {

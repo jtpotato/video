@@ -69,6 +69,13 @@ function drawTies(frame: Frame, world: Vec2[], style: TieStyle): void {
   }
 }
 
+export interface TrackCasing {
+  /** Casing stroke color (default `theme.background`). */
+  color?: string;
+  /** Casing stroke width in screen pixels (default rail width + 6). */
+  width?: number;
+}
+
 export interface TrackOptions {
   /** Ordered lon/lat waypoints along the rail line. */
   points: LonLat[];
@@ -76,6 +83,8 @@ export interface TrackOptions {
   color?: string;
   /** Rail line width in screen pixels (default 12). */
   width?: number;
+  /** Draw a casing stroke underneath the rail line, like a printed transit map (default false). */
+  casing?: boolean | TrackCasing;
   /** Draw cross-ties anchored in world space (default false). */
   ties?: boolean;
   /** Spacing between ties in metres along the ground (default 20). */
@@ -85,6 +94,34 @@ export interface TrackOptions {
   alpha?: number;
   /** Soft glow behind the rail line (default false). */
   glow?: boolean;
+}
+
+function resolveCasing(
+  frame: Frame,
+  options: TrackOptions,
+  width: number,
+): { color: string; width: number } | undefined {
+  if (!options.casing) {
+    return undefined;
+  }
+  const casing = typeof options.casing === 'object' ? options.casing : {};
+  return {
+    color: casing.color ?? frame.theme.background,
+    width: casing.width ?? width + 6,
+  };
+}
+
+function drawTrackCasing(
+  frame: Frame,
+  visible: Vec2[],
+  casing: { color: string; width: number },
+): void {
+  frame.polyline(visible, {
+    stroke: casing.color,
+    lineWidth: casing.width,
+    lineCap: 'round',
+    lineJoin: 'round',
+  });
 }
 
 /** Draw a screen-space-width rail line along a lon/lat path; returns visible screen points. */
@@ -97,6 +134,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   const visible = projectWorld(world, frame, camera);
   const color = options.color ?? frame.theme.border;
   const width = options.width ?? 12;
+  const casing = resolveCasing(frame, options, width);
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.glow) {
       frame.polyline(visible, {
@@ -106,6 +144,9 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
         shadowColor: color,
         shadowBlur: 14,
       });
+    }
+    if (casing) {
+      drawTrackCasing(frame, visible, casing);
     }
     if (options.ties) {
       drawTies(frame, world, { camera, color, options });
@@ -120,16 +161,68 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   return visible;
 }
 
+export interface StationCodeStyle {
+  /** Pill fill (default station color). */
+  fill?: string;
+  /** Pill border color (default none). */
+  stroke?: string;
+  /** Pill border width in screen pixels (default 1.5 when `stroke` is set). */
+  lineWidth?: number;
+  /** Text color (default `theme.background`). */
+  color?: string;
+  fontSize?: number;
+  fontWeight?: number | string;
+  /** Code text font family (default `theme.fontMono`). */
+  fontFamily?: string;
+}
+
+interface ResolvedCodeBadge {
+  fontSize: number;
+  fontWeight: number | string;
+  fontFamily: string;
+  width: number;
+  height: number;
+  fill: string;
+  stroke?: string;
+  lineWidth: number;
+  color: string;
+}
+
+function resolveCodeBadge(frame: Frame, options: StationOptions, color: string): ResolvedCodeBadge {
+  const style = options.codeStyle ?? {};
+  const fontSize = style.fontSize ?? 15;
+  const fontWeight = style.fontWeight ?? 700;
+  const fontFamily = style.fontFamily ?? frame.theme.fontMono;
+  return {
+    fontSize,
+    fontWeight,
+    fontFamily,
+    width: Math.max(
+      48,
+      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 22,
+    ),
+    height: Math.round(fontSize * 1.75),
+    fill: style.fill ?? color,
+    stroke: style.stroke,
+    lineWidth: style.lineWidth ?? 1.5,
+    color: style.color ?? frame.theme.background,
+  };
+}
+
 function drawCodeBadge(frame: Frame, [x, y]: Vec2, options: StationOptions, color: string): void {
   const radius = options.radius ?? options.size ?? 13;
+  const badge = resolveCodeBadge(frame, options, color);
   const cx = x + radius + 34;
   const cy = y - radius - 6;
-  frame.roundedRect([cx - 24, cy - 13, 48, 26], 8, { fill: color });
+  frame.roundedRect([cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height], 8, {
+    fill: badge.fill,
+    ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),
+  });
   frame.text(options.code!, cx, cy, {
-    fontSize: 15,
-    weight: 700,
-    fontFamily: frame.theme.fontMono,
-    color: frame.theme.background,
+    fontSize: badge.fontSize,
+    weight: badge.fontWeight,
+    fontFamily: badge.fontFamily,
+    color: badge.color,
   });
 }
 
@@ -150,7 +243,14 @@ export interface StationOptions {
   label?: string;
   /** Small line/station code badge, e.g. "408". */
   code?: string;
+  /** Ring and accent color (default `theme.accent`). */
   color?: string;
+  /** Core fill (default `theme.background`). */
+  fill?: string;
+  /** Center dot color (default `theme.foreground`). */
+  dotColor?: string;
+  /** Ring stroke width in screen pixels (default 4). */
+  ringWidth?: number;
   /** Core radius in screen pixels (default 13). */
   radius?: number;
   /** Shorter alias for `radius`. */
@@ -162,8 +262,41 @@ export interface StationOptions {
   glow?: boolean;
   /** Translucent halo behind the core (default false). */
   halo?: boolean;
+  /** Code pill styling overrides. */
+  codeStyle?: StationCodeStyle;
   labelOffset?: Vec2;
   labelStyle?: TextStyle;
+}
+
+interface StationDraw {
+  at: Vec2;
+  radius: number;
+  color: string;
+  options: StationOptions;
+}
+
+function drawStationPulse(frame: Frame, draw: StationDraw, pulse: number): void {
+  const { at, radius, color } = draw;
+  const p = Math.max(0, Math.min(1, pulse));
+  frame.circle(at, radius + p * 54, {
+    stroke: color,
+    lineWidth: 3 * (1 - p) + 1,
+    alpha: (1 - p) * 0.75,
+  });
+}
+
+function drawStationCore(frame: Frame, draw: StationDraw): void {
+  const { at, radius, color, options } = draw;
+  if (options.halo) {
+    frame.circle(at, radius * 1.9, { fill: color, alpha: 0.2 });
+  }
+  frame.circle(at, radius, {
+    fill: options.fill ?? frame.theme.background,
+    stroke: color,
+    lineWidth: options.ringWidth ?? 4,
+    ...(options.glow ? { shadowColor: color, shadowBlur: 16 } : {}),
+  });
+  frame.circle(at, radius * 0.34, { fill: options.dotColor ?? frame.theme.foreground });
 }
 
 /** Draw a transit station badge with optional pulse ring, code badge, and label. */
@@ -172,25 +305,12 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const at = locationToScreen(options.location, frame, camera);
   const color = options.color ?? frame.theme.accent;
   const radius = options.radius ?? options.size ?? 13;
+  const draw: StationDraw = { at, radius, color, options };
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
-      const p = Math.max(0, Math.min(1, options.pulse));
-      frame.circle(at, radius + p * 54, {
-        stroke: color,
-        lineWidth: 3 * (1 - p) + 1,
-        alpha: (1 - p) * 0.75,
-      });
+      drawStationPulse(frame, draw, options.pulse);
     }
-    if (options.halo) {
-      frame.circle(at, radius * 1.9, { fill: color, alpha: 0.2 });
-    }
-    frame.circle(at, radius, {
-      fill: frame.theme.background,
-      stroke: color,
-      lineWidth: 4,
-      ...(options.glow ? { shadowColor: color, shadowBlur: 16 } : {}),
-    });
-    frame.circle(at, radius * 0.34, { fill: frame.theme.foreground });
+    drawStationCore(frame, draw);
     if (options.code) {
       drawCodeBadge(frame, at, options, color);
     }

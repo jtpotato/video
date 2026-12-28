@@ -129,6 +129,28 @@ describe('pin', () => {
   });
 });
 
+describe('pin styling', () => {
+  test('ring and neutral shadow replace the colored glow', () => {
+    const { frame, writes } = makeFrame();
+    drawPin(frame, {
+      location: [0, 0],
+      size: 100,
+      color: '#e8a33d',
+      ring: '#ffffff',
+      ringWidth: 5,
+      glow: false,
+      shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 14, offsetY: 4 },
+    });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#ffffff' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 5 });
+    expect(writes).toContainEqual({ name: 'shadowColor', value: 'rgba(28, 36, 48, 0.22)' });
+    expect(writes).toContainEqual({ name: 'shadowBlur', value: 14 });
+    expect(writes).toContainEqual({ name: 'shadowOffsetY', value: 4 });
+    const blurWrites = writes.filter((w) => w.name === 'shadowBlur');
+    expect(blurWrites[blurWrites.length - 1]!.value).toBe(0);
+  });
+});
+
 describe('pin image', () => {
   test('image center-crops an avatar into the pin head and replaces the hole', () => {
     const { frame, calls } = makeFrame();
@@ -153,5 +175,13 @@ describe('pin image', () => {
     drawPin(frame, { location: [0, 0], size: 100, image });
     expect(calls.some((c) => c.name === 'drawImage')).toBe(false);
     expect(calls.filter((c) => c.name === 'arc')).toHaveLength(2); // head + hole
+  });
+
+  test('avatar ring follows the ring option', () => {
+    const { frame, writes } = makeFrame();
+    const image = { width: 100, height: 100 } as unknown as CanvasImageSource;
+    drawPin(frame, { location: [0, 0], size: 100, color: '#e8a33d', ring: '#ffffff', image });
+    const ringWrites = writes.filter((w) => w.name === 'strokeStyle' && w.value === '#ffffff');
+    expect(ringWrites.length).toBeGreaterThanOrEqual(2); // pin outline + avatar ring
   });
 });

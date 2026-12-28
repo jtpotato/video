@@ -100,6 +100,51 @@ describe('f.osm', () => {
   });
 });
 
+const waterAndRoadFixture = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { layer: 'water' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { layer: 'road_major' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+    },
+  ],
+};
+
+describe('f.osm light palette', () => {
+  test('fills water polygons and keeps white roads on a light ground', () => {
+    const { frame, writes } = makeFrame();
+    frame.osm(waterAndRoadFixture, { variant: 'light' });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: OSM_STYLES.light.water.fill });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: OSM_STYLES.light.water.stroke });
+    expect(writes).toContainEqual({
+      name: 'strokeStyle',
+      value: OSM_STYLES.light.road_major.stroke,
+    });
+  });
+});
+
 describe('f.points and GeoJSON point radius', () => {
   test('draws screen-constant circles with optional labels', () => {
     const { frame, calls, writes } = makeFrame({ x: 0, y: 0, zoom: 2, rotation: 0 });

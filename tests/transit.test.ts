@@ -136,6 +136,29 @@ describe('track', () => {
     expect(glowing.calls.filter((c) => c.name === 'stroke')).toHaveLength(2);
     expect(hasGlow(glowing.writes)).toBe(true);
   });
+
+  test('casing draws a wider underlay stroke beneath the rail line', () => {
+    const { frame, calls, writes } = makeFrame();
+    drawTrack(frame, { points: westToEast, width: 12, color: '#00A4E3', casing: true });
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(2);
+    expect(hasGlow(writes)).toBe(false);
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#0b1020' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 18 });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#00A4E3' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 12 });
+    const casingIndex = writes.findIndex((w) => w.name === 'strokeStyle' && w.value === '#0b1020');
+    const railIndex = writes.findIndex((w) => w.name === 'strokeStyle' && w.value === '#00A4E3');
+    expect(casingIndex).toBeLessThan(railIndex);
+
+    const custom = makeFrame();
+    drawTrack(custom.frame, {
+      points: westToEast,
+      width: 10,
+      casing: { color: '#ffffff', width: 20 },
+    });
+    expect(custom.writes).toContainEqual({ name: 'strokeStyle', value: '#ffffff' });
+    expect(custom.writes).toContainEqual({ name: 'lineWidth', value: 20 });
+  });
 });
 
 describe('world-anchored ties', () => {
@@ -194,6 +217,35 @@ describe('station', () => {
     drawStation(decorated.frame, { location: westToEast[2]!, halo: true, glow: true });
     expect(decorated.calls.filter((c) => c.name === 'arc')).toHaveLength(3); // halo, core, center
     expect(hasGlow(decorated.writes)).toBe(true);
+  });
+});
+
+describe('station styling', () => {
+  test('fill, dot, ring width and code pill are configurable', () => {
+    const { frame, calls, writes } = makeFrame();
+    drawStation(frame, {
+      location: westToEast[2]!,
+      code: '408',
+      color: '#00A4E3',
+      fill: '#ffffff',
+      dotColor: '#1c2430',
+      ringWidth: 3.5,
+      codeStyle: {
+        fill: '#ffffff',
+        stroke: '#c9c4b8',
+        lineWidth: 1.5,
+        color: '#1c2430',
+        fontWeight: 600,
+      },
+    });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#ffffff' });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#00A4E3' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 3.5 });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#c9c4b8' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 1.5 });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#1c2430' });
+    expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
+    expect(hasGlow(writes)).toBe(false);
   });
 });
 

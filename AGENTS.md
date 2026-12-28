@@ -174,10 +174,10 @@ Style shorthands (full option objects work everywhere too):
   `letterSpacing`, `strokeColor`, `strokeWidth`, `alpha`.
 - `MarkerOptions.size` aliases `radius`; `CalloutOptions.size` and
   `GraticuleOptions.width` alias `fontSize` / `lineWidth`.
-- Transit: `f.track(points, { color, width, progress, alpha, ties?, tieSpacing?, glow? })`
-  draws one thick rail line (ties opt-in, spaced in metres and world-anchored; glow off by
-  default). `f.station(location, label?, { code, radius, pulse?, halo?, glow? })` draws a
-  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, pulse?, glow?, image?,
+- Transit: `f.track(points, { color, width, progress, alpha, casing?, ties?, tieSpacing?, glow? })`
+  draws one thick rail line (casing/ties opt-in, spaced in metres and world-anchored; glow off by
+  default). `f.station(location, label?, { code, radius, fill?, dotColor?, ringWidth?, codeStyle?, pulse?, halo?, glow? })` draws a
+  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, ring?, ringWidth?, pulse?, glow?, shadow?, image?,
 labelOffset?, labelStyle? })` draws a location pin anchored at its tip; `metres` scales with camera
   zoom and `image` center-crops an avatar into the pin head (replaces the hole). `f.train(points,
 progress, { length, width, cars, glow? })` draws a top-down train (glow default 0). `f.arrival(points,
