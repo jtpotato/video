@@ -22,7 +22,7 @@ const busJourney = journeyLayer(
     points: route.points,
     start: 'depart',
     end: 'arrive',
-    path: { color: busAmber },
+    path: { color: busAmber, casing: { color: '#ffffff', width: 15 } },
     marker: { kind: 'bus', bus: { color: busAmber } },
     stop: {
       label: { primary: 'Nanyang Technological University', secondary: 'NTU · Nanyang Avenue' },
