@@ -20,4 +20,8 @@ singleQuote = true
 semi = true
 trailingComma = "all"
 sortImports = true
-ignorePatterns = ["videos/genshin-visions/**", "videos/buramsan/src/data/basemap.json"]
+ignorePatterns = [
+  "videos/genshin-visions/**",
+  "videos/buramsan/src/data/basemap.json",
+  "docs/api.md",
+]

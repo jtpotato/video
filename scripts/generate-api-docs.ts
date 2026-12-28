@@ -1,0 +1,559 @@
+/** @layout Generates the comprehensive API reference from renderer JSDoc */
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  type ClassDoc,
+  type CliFlagDoc,
+  type DocBlock,
+  type ExportDoc,
+  parseCliFlagArray,
+  type ParsedModule,
+  parseModule,
+} from './api-docs/parse.ts';
+import {
+  DocBuilder,
+  type FrameGroup,
+  renderCliFlagsTable,
+  renderEntryPointsTable,
+  renderExport,
+  renderFrameExport,
+  renderModuleHeader,
+  slugify,
+} from './api-docs/render.ts';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const OUT = 'docs/api.md';
+const CLI_FLAGS_FILE = 'packages/renderer/src/host/cli-flags.ts';
+
+interface SectionSpec {
+  title: string;
+  intro: string;
+  files: string[];
+  frameGroups?: FrameGroup[];
+}
+
+interface EntryRow {
+  entry: string;
+  source: string;
+  section: string;
+  anchor: string;
+}
+
+const FRAME_GROUPS: FrameGroup[] = [
+  {
+    title: 'Frame state and transforms',
+    methods: ['clear', 'withAlpha', 'withCamera', 'toScreen'],
+  },
+  {
+    title: 'Frame shapes and plates',
+    methods: [
+      'rect',
+      'roundedRect',
+      'circle',
+      'ellipse',
+      'line',
+      'polyline',
+      'polygon',
+      'arrow',
+      'plate',
+    ],
+  },
+  {
+    title: 'Frame text and images',
+    methods: ['text', 'measureText', 'image'],
+  },
+  {
+    title: 'Frame time and animation',
+    methods: ['at', 'tween', 'stagger', 'pulse', 'fade'],
+  },
+  {
+    title: 'Frame map overlays',
+    methods: [
+      'geo',
+      'osm',
+      'walkPath',
+      'points',
+      'grid',
+      'screen',
+      'route',
+      'marker',
+      'callout',
+      'pin',
+      'track',
+      'station',
+      'train',
+      'arrival',
+    ],
+  },
+];
+
+const SECTIONS: SectionSpec[] = [
+  {
+    title: 'video() and VideoSpec',
+    intro:
+      'The compact entry point: `video()` fills 1920×1080 @ 60fps defaults and returns a `VideoSpec`; `renderFrame()` draws one frame as a pure function of time.',
+    files: ['packages/renderer/src/core/video.ts'],
+  },
+  {
+    title: 'Frame',
+    intro:
+      'The drawing surface passed to every layer. Methods are grouped by area below; properties are listed first. All methods delegate to Canvas2D, so the same video code runs in the browser preview and in headless Skia rendering.',
+    files: ['packages/renderer/src/core/frame.ts'],
+    frameGroups: FRAME_GROUPS,
+  },
+  {
+    title: 'Scenes and composition',
+    intro:
+      'Scene windows, `sequence()`, and `reveal()` fade layers in and out on narration cues. Times accept seconds or timeline marker names.',
+    files: ['packages/renderer/src/core/scene.ts'],
+  },
+  {
+    title: 'Animation and easing',
+    intro:
+      'Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods.',
+    files: ['packages/renderer/src/core/animation.ts'],
+  },
+  {
+    title: 'Camera',
+    intro:
+      'World-space camera, keyframe interpolation, and world/screen transforms. Zoom interpolates geometrically to avoid jarring speed changes.',
+    files: ['packages/renderer/src/core/camera.ts'],
+  },
+  {
+    title: 'Theme',
+    intro:
+      'Theme colors, font stacks, and type scale. Pass partial overrides via `video({ theme })` or `createTheme()`.',
+    files: ['packages/renderer/src/draw/theme.ts'],
+  },
+  {
+    title: 'Shapes',
+    intro:
+      'Shape styles, rectangle normalization, path tracing, and arrow drawing. `Frame` wraps these as methods.',
+    files: ['packages/renderer/src/draw/shapes.ts'],
+  },
+  {
+    title: 'Text',
+    intro:
+      'Text style resolution, font strings, wrapping, drawing, and measurement. `Frame.text()` and `Frame.measureText()` apply the theme font and colors.',
+    files: ['packages/renderer/src/draw/text.ts'],
+  },
+  {
+    title: 'Plates',
+    intro:
+      'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable.',
+    files: ['packages/renderer/src/draw/plate.ts'],
+  },
+  {
+    title: 'Images',
+    intro: 'Host-agnostic image loading for browser preview and headless Skia.',
+    files: ['packages/renderer/src/core/image.ts'],
+  },
+  {
+    title: 'Map projection and GeoJSON',
+    intro:
+      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, and graticules. GeoJSON stroke widths are screen pixels.',
+    files: ['packages/renderer/src/map/projection.ts', 'packages/renderer/src/map/geojson.ts'],
+  },
+  {
+    title: 'OSM basemaps and points',
+    intro:
+      'Fixed OSM layer taxonomy, built-in dark/light palettes, basemap drawing, and screen-constant point lists. See [docs/osm.md](osm.md) for the fetch workflow and layer table.',
+    files: ['packages/renderer/src/map/osm.ts'],
+  },
+  {
+    title: 'Overlays: routes, markers, pins, and callouts',
+    intro:
+      'Screen-space overlays anchored to lon/lat locations: routes, markers, location pins, and callouts.',
+    files: ['packages/renderer/src/map/overlay.ts'],
+  },
+  {
+    title: 'Path sampling and pathfinding',
+    intro:
+      'Arc-length sampling and trimming for projected polylines, plus a walkable graph and shortest-path solver over GeoJSON line features.',
+    files: ['packages/renderer/src/map/path.ts', 'packages/renderer/src/map/pathfind.ts'],
+  },
+  {
+    title: 'Transit: tracks, stations, trains, and arrivals',
+    intro:
+      'Rail tracks, station badges, top-down trains, and one-call arrivals along lon/lat paths.',
+    files: ['packages/renderer/src/map/transit.ts'],
+  },
+  {
+    title: 'Host: preview',
+    intro:
+      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas.',
+    files: ['packages/renderer/src/host/preview.ts'],
+  },
+  {
+    title: 'Host: render',
+    intro: 'Headless Skia + ffmpeg MP4 export.',
+    files: ['packages/renderer/src/host/render.ts'],
+  },
+  {
+    title: 'Host: verify',
+    intro: 'Frame verification and labeled contact-sheet generation.',
+    files: ['packages/renderer/src/host/verify.ts'],
+  },
+  {
+    title: 'Host: benchmark',
+    intro:
+      'Renderer performance benchmarks, statistics, baseline comparison, and built-in synthetic workloads.',
+    files: [
+      'packages/renderer/src/host/benchmark.ts',
+      'packages/renderer/src/host/benchmark-cases.ts',
+    ],
+  },
+  {
+    title: 'Host: OSM',
+    intro:
+      'Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes. See [docs/osm.md](osm.md) for the CLI workflow and layer table.',
+    files: ['packages/renderer/src/host/osm.ts'],
+  },
+  {
+    title: 'Host: fonts',
+    intro: 'Bundled Noto font metadata and Skia registration.',
+    files: ['packages/renderer/src/host/fonts.ts'],
+  },
+  {
+    title: 'Host: preview page',
+    intro: 'Generated preview page resolution used by the dev server and static build.',
+    files: ['packages/renderer/src/host/page.ts'],
+  },
+];
+
+const CLI_FILES = [
+  'packages/renderer/src/host/cli.ts',
+  'packages/renderer/src/host/dev.ts',
+  'packages/renderer/src/host/build.ts',
+  'packages/renderer/src/host/bench-cli.ts',
+];
+
+const ENTRY_SECTIONS: Record<string, string> = {
+  '.': 'video() and VideoSpec',
+  './preview': 'Host: preview',
+  './render': 'Host: render',
+  './verify': 'Host: verify',
+  './cli': 'CLI reference',
+  './dev': 'CLI reference',
+  './build': 'CLI reference',
+  './benchmark': 'Host: benchmark',
+  './osm': 'Host: OSM',
+};
+
+const QUICK_START = `
+A video is a default-exported \`VideoSpec\` in \`videos/<name>/src/video.ts\`. The compact API uses one import and a single \`f\` frame argument:
+
+\`\`\`ts
+import { video } from '@video/renderer';
+
+import timeline from '../timeline.json';
+
+export default video({
+  duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
+  markers: timeline,
+  theme: { accent: '#58d5ff' }, // partial Theme override
+  audio: 'assets/audio.m4a', // optional; relative to the video project directory
+  camera: [
+    // [time, value, ease?]; value = partial Camera | bbox | bounds
+    [0, [-170, -60, 170, 75, 0.04]], // [west, south, east, north, padding?]
+    ['zoomEurope', { x: 900, y: 400, zoom: 2 }],
+  ],
+  render: [
+    (f) => f.clear(), // always-on layer
+    [0.2, 'outro', (f) => f.text('Title', 90, 110, 68)], // [in, out, draw, fade?]
+    ['drawRoute', (f) => f.route(route, f.tween('drawRoute', 2.6))],
+  ],
+});
+\`\`\`
+`;
+
+const CONVENTIONS = `
+- **Pure function of time**: \`render(frame)\` draws everything from \`frame.time\`; never accumulate state or call \`Math.random()\` at render time.
+- **Times**: \`camera\`, scene windows, \`f.at\`, \`f.tween\`, \`f.stagger\`, and \`f.fade\` accept seconds or timeline marker names.
+- **Scene windows**: \`(f) => ...\` is always on; \`[in, draw]\` fades in at \`in\`; \`[in, out, draw]\` fades out starting at \`out\`; \`[in, out, draw, [fadeIn, fadeOut]]\` sets explicit fades. \`scene()\`, \`sequence()\`, and \`reveal()\` are also exported.
+- **Style shorthands**: a bare color string is a fill for closed shapes and a stroke for paths; \`rect\`/\`roundedRect\` accept \`[x, y, width, height]\`; \`f.text(str, x, y, 68)\` sets font size and \`f.text(str, x, y, '#fff')\` sets color.
+- **Screen-pixel widths**: GeoJSON, OSM, route, track, and marker stroke widths are screen pixels, independent of camera zoom.
+- **Two hosts, one draw path**: \`@video/renderer\` core is browser-safe; Node and Skia imports live only in \`src/host/\`.
+`;
+
+function allSectionFiles(): string[] {
+  return SECTIONS.flatMap((section) => section.files);
+}
+
+function requireDescription(file: string, name: string, doc: DocBlock): void {
+  if (!doc.description.trim()) {
+    throw new Error(`Missing JSDoc description for ${file} export ${name}`);
+  }
+}
+
+function validateExport(file: string, doc: ExportDoc): void {
+  if (doc.kind === 'reexport') {
+    return;
+  }
+  requireDescription(file, doc.name, doc.doc);
+  if (doc.kind === 'interface') {
+    for (const field of doc.fields) {
+      requireDescription(file, `${doc.name}.${field.name}`, field.doc);
+    }
+  }
+  if (doc.kind === 'class') {
+    for (const property of doc.properties) {
+      requireDescription(file, `${doc.name}.${property.name}`, property.doc);
+    }
+    for (const method of doc.methods) {
+      requireDescription(file, `${doc.name}.${method.name}`, method.doc);
+    }
+  }
+}
+
+function validateModule(file: string, mod: ParsedModule): void {
+  for (const doc of mod.exports) {
+    validateExport(file, doc);
+  }
+}
+
+function parseFile(file: string): ParsedModule {
+  return parseModule(readFileSync(resolve(ROOT, file), 'utf8'));
+}
+
+function loadModules(): Map<string, ParsedModule> {
+  const modules = new Map<string, ParsedModule>();
+  const files = [...allSectionFiles(), ...CLI_FILES, CLI_FLAGS_FILE];
+  for (const file of files) {
+    const mod = parseFile(file);
+    validateModule(file, mod);
+    modules.set(file, mod);
+  }
+  return modules;
+}
+
+function checkIndexCoverage(): void {
+  const source = readFileSync(resolve(ROOT, 'packages/renderer/src/index.ts'), 'utf8');
+  const covered = new Set(allSectionFiles());
+  for (const match of source.matchAll(/export \* from '\.\/(.+?)';/g)) {
+    const file = `packages/renderer/src/${match[1]}`;
+    if (!covered.has(file)) {
+      throw new Error(`index.ts re-exports ${file}, which is not covered by a docs section`);
+    }
+  }
+}
+
+function checkPackageExportsCoverage(): void {
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/renderer/package.json'), 'utf8')) as {
+    exports: Record<string, { bun?: string } | string>;
+  };
+  const covered = new Set(['packages/renderer/src/index.ts', ...allSectionFiles(), ...CLI_FILES]);
+  for (const [entry, target] of Object.entries(pkg.exports)) {
+    if (entry === './package.json') {
+      continue;
+    }
+    const bun = typeof target === 'string' ? target : target.bun;
+    if (!bun) {
+      continue;
+    }
+    const file = `packages/renderer/${bun.replace(/^\.\//, '')}`;
+    if (!covered.has(file)) {
+      throw new Error(`package.json export ${entry} (${file}) is not covered by the API docs`);
+    }
+  }
+}
+
+function entryPointRows(): EntryRow[] {
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/renderer/package.json'), 'utf8')) as {
+    exports: Record<string, { bun?: string } | string>;
+  };
+  const rows: EntryRow[] = [];
+  for (const [entry, target] of Object.entries(pkg.exports)) {
+    if (entry === './package.json') {
+      continue;
+    }
+    const bun = typeof target === 'string' ? target : target.bun;
+    if (!bun) {
+      continue;
+    }
+    const source = `packages/renderer/${bun.replace(/^\.\//, '')}`;
+    const section = ENTRY_SECTIONS[entry] ?? 'API reference';
+    rows.push({ entry, source, section, anchor: slugify(section) });
+  }
+  return rows;
+}
+
+function getModule(modules: Map<string, ParsedModule>, file: string): ParsedModule {
+  const mod = modules.get(file);
+  if (!mod) {
+    throw new Error(`Missing parsed module: ${file}`);
+  }
+  return mod;
+}
+
+function renderFrameClasses(builder: DocBuilder, mods: ParsedModule[], groups: FrameGroup[]): void {
+  for (const mod of mods) {
+    for (const doc of mod.exports) {
+      if (doc.kind === 'class' && doc.name === 'Frame') {
+        renderFrameExport(builder, doc as ClassDoc, groups);
+      }
+    }
+  }
+}
+
+function renderSection(
+  builder: DocBuilder,
+  section: SectionSpec,
+  modules: Map<string, ParsedModule>,
+): void {
+  builder.heading(2, section.title);
+  builder.paragraph(section.intro);
+  builder.paragraph(`Source: ${section.files.map((file) => `\`${file}\``).join(', ')}`);
+  const mods = section.files.map((file) => getModule(modules, file));
+  if (section.frameGroups) {
+    renderFrameClasses(builder, mods, section.frameGroups);
+  }
+  for (const mod of mods) {
+    for (const doc of mod.exports) {
+      if (section.frameGroups && doc.kind === 'class' && doc.name === 'Frame') {
+        continue;
+      }
+      renderExport(builder, doc);
+    }
+  }
+}
+
+function extractCliFlags(mod: ParsedModule): Map<string, CliFlagDoc[]> {
+  const flags = new Map<string, CliFlagDoc[]>();
+  for (const doc of mod.exports) {
+    if (doc.kind === 'const' && doc.name.endsWith('_CLI_FLAGS')) {
+      flags.set(doc.name, parseCliFlagArray(doc.value));
+    }
+  }
+  return flags;
+}
+
+interface CliSpec {
+  title: string;
+  file: string;
+  flags: string;
+  note: string;
+}
+
+const CLI_SPECS: CliSpec[] = [
+  {
+    title: 'Video renderer CLI',
+    file: 'packages/renderer/src/host/cli.ts',
+    flags: 'VIDEO_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/cli.ts <video.ts> [flags]` or `bunx video-renderer <video.ts> [flags]`.',
+  },
+  {
+    title: 'OSM fetch CLI',
+    file: 'packages/renderer/src/host/osm.ts',
+    flags: 'OSM_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path`. See [docs/osm.md](osm.md).',
+  },
+  {
+    title: 'Benchmark CLI',
+    file: 'packages/renderer/src/host/bench-cli.ts',
+    flags: 'BENCH_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/bench-cli.ts [flags]` or `bun run bench -- [flags]`.',
+  },
+  {
+    title: 'Dev server',
+    file: 'packages/renderer/src/host/dev.ts',
+    flags: 'DEV_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/dev.ts [--port n]`.',
+  },
+  {
+    title: 'Static preview build',
+    file: 'packages/renderer/src/host/build.ts',
+    flags: 'BUILD_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/build.ts [--outdir dir]`.',
+  },
+];
+
+function renderCliReference(
+  builder: DocBuilder,
+  modules: Map<string, ParsedModule>,
+  cliFlags: Map<string, CliFlagDoc[]>,
+): void {
+  builder.heading(2, 'CLI reference');
+  builder.paragraph(
+    'Host scripts accept the flags below. Run them from a video project directory (or pass the video entry path).',
+  );
+  for (const spec of CLI_SPECS) {
+    builder.heading(3, spec.title);
+    const mod = modules.get(spec.file);
+    if (mod) {
+      renderModuleHeader(builder, mod.header);
+    }
+    builder.paragraph(spec.note);
+    const flags = cliFlags.get(spec.flags);
+    if (!flags) {
+      throw new Error(`Missing CLI flag metadata: ${spec.flags}`);
+    }
+    renderCliFlagsTable(builder, flags);
+  }
+}
+
+function renderBody(modules: Map<string, ParsedModule>): DocBuilder {
+  const builder = new DocBuilder();
+  builder.heading(2, 'Quick start');
+  builder.raw(QUICK_START);
+  builder.heading(3, 'Conventions');
+  builder.raw(CONVENTIONS);
+  builder.heading(2, 'Package entry points');
+  renderEntryPointsTable(builder, entryPointRows());
+  for (const section of SECTIONS) {
+    renderSection(builder, section, modules);
+  }
+  const cliFlagsModule = modules.get(CLI_FLAGS_FILE);
+  if (!cliFlagsModule) {
+    throw new Error(`Missing ${CLI_FLAGS_FILE}`);
+  }
+  renderCliReference(builder, modules, extractCliFlags(cliFlagsModule));
+  return builder;
+}
+
+/** Render the complete API reference as Markdown. */
+export function generateApiDocs(): string {
+  checkIndexCoverage();
+  checkPackageExportsCoverage();
+  const modules = loadModules();
+  const body = renderBody(modules);
+  const header = [
+    '# API reference — `@video/renderer`',
+    '',
+    '<!-- @layout Generated API reference from renderer JSDoc (do not edit by hand) -->',
+    '<!-- Generated by scripts/generate-api-docs.ts — do not edit by hand. -->',
+    '',
+    'Comprehensive reference for the public API of `@video/renderer` and its host entry points, generated from the TypeScript source and JSDoc in `packages/renderer/src/`. It covers signatures, option fields, defaults, behavior, examples, and CLI flags.',
+    '',
+    'Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fails when this file is stale.',
+    '',
+    '## Contents',
+    '',
+    body.tocMarkdown(),
+    '',
+  ].join('\n');
+  return `${header}\n${body.content()}`;
+}
+
+function main(): void {
+  const expected = generateApiDocs();
+  const outPath = resolve(ROOT, OUT);
+  if (process.argv.includes('--check')) {
+    const actual = readFileSync(outPath, 'utf8');
+    if (actual !== expected) {
+      console.error(`${OUT} is out of date. Run "bun run docs:api" to regenerate it.`);
+      process.exit(1);
+    }
+    console.log(`${OUT}: up to date`);
+    return;
+  }
+  writeFileSync(outPath, expected);
+  console.log(`Wrote ${OUT}`);
+}
+
+if (import.meta.main) {
+  main();
+}

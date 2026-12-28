@@ -9,6 +9,7 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── docs/
+│   ├── api.md                             # Generated API reference from renderer JSDoc (do not edit by hand)
 │   ├── installation.md
 │   ├── linting.md
 │   ├── osm.md
@@ -40,6 +41,7 @@ video/
 │       │   │   ├── benchmark-cases.ts     # Synthetic benchmark workloads
 │       │   │   ├── benchmark.ts           # Benchmark runner, statistics, and baseline reports
 │       │   │   ├── build.ts               # Build a video's preview page into a static dist bundle
+│       │   │   ├── cli-flags.ts           # CLI flag metadata shared by the host scripts and the generated API reference
 │       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
 │       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
@@ -63,8 +65,12 @@ video/
 │       ├── package.json                   # Exports, bin, build scripts, and dependencies
 │       └── tsconfig.build.json            # Emits dist ESM + .d.ts for npm/Node
 ├── scripts/
+│   ├── api-docs/
+│   │   ├── parse.ts                       # Lightweight TypeScript declaration and JSDoc scanner for API docs
+│   │   └── render.ts                      # Markdown renderer for the generated API reference
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
+│   ├── generate-api-docs.ts               # Generates the comprehensive API reference from renderer JSDoc
 │   ├── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
 │   └── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
 ├── videos/
