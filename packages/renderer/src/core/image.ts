@@ -36,6 +36,7 @@ export async function loadImage(source: ImageSource): Promise<CanvasImageSource>
   return loadHeadlessImage(source);
 }
 
+/** Options for `loadOptionalImage()`. */
 export interface OptionalImageOptions {
   /** Label used in the fallback warning (default `Image`). */
   label?: string;

@@ -90,6 +90,7 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   return [x, y];
 }
 
+/** Options for `drawPeakMarker()` and `Frame.peakMarker()`. */
 export interface PeakMarkerOptions {
   /** Marker radius in screen pixels (default 12). */
   radius?: number;

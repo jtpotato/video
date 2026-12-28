@@ -1,0 +1,192 @@
+import { describe, expect, test } from 'bun:test';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { loadOsmBasemap, loadOsmRoute } from '@video/renderer';
+
+const basemapResponse = {
+  elements: [
+    {
+      type: 'way',
+      id: 1,
+      tags: { natural: 'water' },
+      geometry: [
+        { lat: 37.66, lon: 127.1 },
+        { lat: 37.661, lon: 127.101 },
+      ],
+    },
+    {
+      type: 'way',
+      id: 2,
+      tags: { highway: 'residential' },
+      geometry: [
+        { lat: 37.66, lon: 127.1 },
+        { lat: 37.661, lon: 127.101 },
+      ],
+    },
+  ],
+};
+
+const routeResponse = {
+  elements: [
+    {
+      type: 'relation',
+      id: 100,
+      tags: { type: 'route', route: 'subway', name: 'Line 4', ref: '4' },
+      members: [
+        { type: 'node', ref: 1, role: 'stop', lat: 37.66, lon: 127.08 },
+        {
+          type: 'way',
+          ref: 10,
+          role: '',
+          geometry: [
+            { lat: 37.66, lon: 127.08 },
+            { lat: 37.67, lon: 127.09 },
+          ],
+        },
+        { type: 'node', ref: 2, role: 'stop', lat: 37.67, lon: 127.09 },
+      ],
+    },
+    { type: 'node', id: 1, lat: 37.66, lon: 127.08, tags: { name: 'Buramsan', ref: '409' } },
+    {
+      type: 'node',
+      id: 2,
+      lat: 37.67,
+      lon: 127.09,
+      tags: { name: 'ByeollaeByeolgaram', ref: '408' },
+    },
+  ],
+};
+
+const bbox: [number, number, number, number] = [127.08, 37.65, 127.1, 37.67];
+
+function tempCache(name: string): { dir: string; file: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'video-osm-data-'));
+  return { dir, file: join(dir, name) };
+}
+
+function jsonFetch(payload: unknown, counter?: { calls: number }): typeof fetch {
+  return (async () => {
+    if (counter) {
+      counter.calls++;
+    }
+    return new Response(JSON.stringify(payload), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+
+describe('loadOsmBasemap cache', () => {
+  test('reads an existing cache without fetching', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      const cached = { type: 'FeatureCollection' as const, features: [] };
+      writeFileSync(file, JSON.stringify(cached));
+      let called = false;
+      const fetchImpl = (async () => {
+        called = true;
+        return new Response('{}');
+      }) as unknown as typeof fetch;
+      const data = await loadOsmBasemap(bbox, { cache: file, fetchImpl });
+      expect(data).toEqual(cached);
+      expect(called).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('fetches, filters layers, and writes the cache when missing', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      const data = await loadOsmBasemap(bbox, {
+        cache: file,
+        layers: ['water'],
+        fetchImpl: jsonFetch(basemapResponse),
+      });
+      expect(data.features).toHaveLength(1);
+      expect(data.features[0]!.properties?.layer).toBe('water');
+      expect(existsSync(file)).toBe(true);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(data);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmBasemap refresh', () => {
+  test('refresh refetches over an existing cache', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      writeFileSync(file, JSON.stringify({ type: 'FeatureCollection', features: [] }));
+      const data = await loadOsmBasemap(bbox, {
+        cache: file,
+        refresh: true,
+        fetchImpl: jsonFetch(basemapResponse),
+      });
+      expect(data.features).toHaveLength(2);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(data);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmBasemap errors', () => {
+  test('reports offline fetch failures with the cache path and no cache written', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      const fetchImpl = (async () => {
+        throw new TypeError('fetch failed');
+      }) as unknown as typeof fetch;
+      await expect(loadOsmBasemap(bbox, { cache: file, retries: 0, fetchImpl })).rejects.toThrow(
+        /Failed to fetch OSM basemap.*Check your network connection/,
+      );
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects invalid cached JSON with a clear message', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      writeFileSync(file, 'not json');
+      await expect(loadOsmBasemap(bbox, { cache: file })).rejects.toThrow(/not valid JSON/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmRoute', () => {
+  test('fetches and caches a route relation when missing', async () => {
+    const { dir, file } = tempCache('route.json');
+    try {
+      const route = await loadOsmRoute(100, {
+        cache: file,
+        fetchImpl: jsonFetch(routeResponse),
+      });
+      expect(route.name).toBe('Line 4');
+      expect(route.path).toHaveLength(2);
+      expect(route.stations.map((station) => station.code)).toEqual(['409', '408']);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(route);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('deduplicates concurrent loads for the same cache path', async () => {
+    const { dir, file } = tempCache('route.json');
+    try {
+      const counter = { calls: 0 };
+      const options = { cache: file, fetchImpl: jsonFetch(routeResponse, counter) };
+      const [first, second] = await Promise.all([
+        loadOsmRoute(100, options),
+        loadOsmRoute(100, options),
+      ]);
+      expect(counter.calls).toBe(1);
+      expect(first).toEqual(second);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

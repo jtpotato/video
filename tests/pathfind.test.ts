@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { buildPathGraph, Frame, groundDistanceMetres, solvePath, walkPath } from '@video/renderer';
 
-import basemap from '../videos/buramsan/src/data/basemap.json';
+import { basemap } from '../videos/buramsan/src/data/basemap.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const A: [number, number] = [127.0, 37.66];

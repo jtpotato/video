@@ -46,7 +46,7 @@ video/
 │       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
 │       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
-│       │   │   ├── osm.ts                 # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+│       │   │   ├── osm.ts                 # Host-side OSM CLI and re-exports of browser-safe Overpass fetch helpers
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
@@ -60,6 +60,9 @@ video/
 │       │   │   ├── pathfind.ts            # GeoJSON path graph construction and shortest-path solving
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
+│       │   ├── osm/
+│       │   │   ├── data.ts                # Auto-fetching cached OSM data loader for basemaps and routes
+│       │   │   └── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md
@@ -78,11 +81,10 @@ video/
 │   ├── buramsan/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   ├── basemap.json
-│   │   │   │   ├── line4-full.ts
+│   │   │   │   ├── basemap.ts
+│   │   │   │   ├── cache.ts
 │   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
-│   │   │   ├── labels.ts
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the buramsan scenes
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the buramsan scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map

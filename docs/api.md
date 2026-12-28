@@ -37,6 +37,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
     - [`Frame.polygon`](#framepolygon)
     - [`Frame.arrow`](#framearrow)
     - [`Frame.plate`](#frameplate)
+    - [`Frame.placeLabel`](#frameplacelabel)
   - [Frame text and images](#frame-text-and-images)
     - [`Frame.text`](#frametext)
     - [`Frame.measureText`](#framemeasuretext)
@@ -57,6 +58,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
     - [`Frame.route`](#frameroute)
     - [`Frame.marker`](#framemarker)
     - [`Frame.callout`](#framecallout)
+    - [`Frame.peakMarker`](#framepeakmarker)
     - [`Frame.pin`](#framepin)
     - [`Frame.track`](#frametrack)
     - [`Frame.station`](#framestation)
@@ -120,6 +122,11 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`defaultTheme`](#defaulttheme)
   - [`ThemeOverrides`](#themeoverrides)
   - [`createTheme`](#createtheme)
+  - [`lightPrintPalette`](#lightprintpalette)
+  - [`lightPrintTheme`](#lightprinttheme)
+  - [`printCodeStyle`](#printcodestyle)
+  - [`printStationStyle`](#printstationstyle)
+  - [`printPinStyle`](#printpinstyle)
 - [Shapes](#shapes)
   - [`ShapeStyle`](#shapestyle)
   - [`Shape`](#shape)
@@ -137,12 +144,17 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`TextStyle`](#textstyle)
   - [`Text`](#text-1)
   - [`resolveTextStyle`](#resolvetextstyle)
-- [Plates](#plates)
+- [Plates and place labels](#plates-and-place-labels)
   - [`PlateOptions`](#plateoptions)
   - [`drawPlate`](#drawplate)
+  - [`PlaceLabel`](#placelabel)
+  - [`PlaceLabelOptions`](#placelabeloptions)
+  - [`drawPlaceLabel`](#drawplacelabel)
 - [Images](#images)
   - [`ImageSource`](#imagesource)
   - [`loadImage`](#loadimage)
+  - [`OptionalImageOptions`](#optionalimageoptions)
+  - [`loadOptionalImage`](#loadoptionalimage)
 - [Map projection and GeoJSON](#map-projection-and-geojson)
   - [`LonLat`](#lonlat)
   - [`WORLD_SIZE`](#world_size)
@@ -173,10 +185,17 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`drawOsm`](#drawosm)
   - [`PointsOptions`](#pointsoptions)
   - [`drawPoints`](#drawpoints)
+- [OSM data loading](#osm-data-loading)
+  - [`OsmDataCacheOptions`](#osmdatacacheoptions)
+  - [`LoadOsmBasemapOptions`](#loadosmbasemapoptions)
+  - [`loadOsmBasemap`](#loadosmbasemap)
+  - [`loadOsmRoute`](#loadosmroute)
 - [Overlays: routes, markers, pins, and callouts](#overlays-routes-markers-pins-and-callouts)
   - [`locationToScreen`](#locationtoscreen)
   - [`MarkerOptions`](#markeroptions)
   - [`drawMarker`](#drawmarker)
+  - [`PeakMarkerOptions`](#peakmarkeroptions)
+  - [`drawPeakMarker`](#drawpeakmarker)
   - [`PinShadow`](#pinshadow)
   - [`PinOptions`](#pinoptions)
   - [`drawPin`](#drawpin)
@@ -229,6 +248,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`ResolvedScene`](#resolvedscene)
   - [`SceneOutputPaths`](#sceneoutputpaths)
   - [`loadSceneRegistry`](#loadsceneregistry)
+  - [`prefetchScenes`](#prefetchscenes)
   - [`resolveCliScenes`](#resolvecliscenes)
   - [`sceneOutputPaths`](#sceneoutputpaths-1)
 - [Host: render](#host-render)
@@ -261,6 +281,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`formatComparison`](#formatcomparison)
   - [`createDefaultCases`](#createdefaultcases)
 - [Host: OSM](#host-osm)
+  - [`runOsmCli`](#runosmcli)
   - [`OsmBBox`](#osmbbox)
   - [`OverpassRequestOptions`](#overpassrequestoptions)
   - [`OsmFetchOptions`](#osmfetchoptions)
@@ -270,6 +291,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`DEFAULT_OVERPASS_ENDPOINT`](#default_overpass_endpoint)
   - [`classifyOsmTags`](#classifyosmtags)
   - [`parseBbox`](#parsebbox)
+  - [`validateLayers`](#validatelayers)
   - [`buildOsmQuery`](#buildosmquery)
   - [`buildRouteQuery`](#buildroutequery)
   - [`OsmParseOptions`](#osmparseoptions)
@@ -278,7 +300,6 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`routeSegment`](#routesegment)
   - [`fetchOsm`](#fetchosm)
   - [`fetchOsmRoute`](#fetchosmroute)
-  - [`runOsmCli`](#runosmcli)
 - [Host: fonts](#host-fonts)
   - [`BundledFont`](#bundledfont)
   - [`bundledFonts`](#bundledfonts)
@@ -662,6 +683,14 @@ plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void
 | `options` | `PlateOptions` | Plate styling options. (default `{}`)                                    |
 | `draw?`   | `() => void`   | Optional callback that draws content on top of the plate.                |
 
+#### `Frame.placeLabel`
+
+Draw a frosted-plate stacked place label anchored at a screen-space point.
+
+```ts
+placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void
+```
+
 ### Frame text and images
 
 #### `Frame.text`
@@ -901,6 +930,14 @@ callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {
 | `at`      | `Vec2`                                 | Anchor point `[x, y]` in screen pixels.                  |
 | `text`    | `string`                               | Callout text.                                            |
 | `options` | `Omit<CalloutOptions, 'at' \| 'text'>` | Offset, color, size, and opacity options. (default `{}`) |
+
+#### `Frame.peakMarker`
+
+Draw a summit marker (white circle + ink triangle) at a screen-space point.
+
+```ts
+peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void
+```
 
 #### `Frame.pin`
 
@@ -1570,6 +1607,85 @@ Merge partial theme overrides over `defaultTheme`.
 function createTheme(overrides: ThemeOverrides = {}): Theme
 ```
 
+### `lightPrintPalette`
+
+Warm paper, ink, and muted blue palette for light print-style maps.
+
+```ts
+const lightPrintPalette = {
+  paper: '#f4f2ec',
+  ink: '#1c2430',
+  muted: '#6f7680',
+  border: '#c9c4b8',
+  grid: '#e2ded4',
+  water: '#d8e4ec',
+  accent: '#00A4E3',
+  amber: '#d98a2b',
+} as const
+```
+
+### `lightPrintTheme`
+
+Light print theme preset: warm paper ground, ink foreground, muted blue accent.
+
+```ts
+const lightPrintTheme: ThemeOverrides = {
+  background: lightPrintPalette.paper,
+  water: lightPrintPalette.water,
+  land: lightPrintPalette.paper,
+  border: lightPrintPalette.border,
+  foreground: lightPrintPalette.ink,
+  muted: lightPrintPalette.muted,
+  accent: lightPrintPalette.accent,
+  grid: lightPrintPalette.grid,
+  plate: '#ffffff',
+  plateBorder: 'rgba(28, 36, 48, 0.14)',
+}
+```
+
+### `printCodeStyle`
+
+Station code pill for light print maps: white pill, hairline border, ink text.
+
+```ts
+const printCodeStyle: StationCodeStyle = {
+  fill: '#ffffff',
+  stroke: lightPrintPalette.border,
+  lineWidth: 1.5,
+  color: lightPrintPalette.ink,
+  fontWeight: 600,
+}
+```
+
+### `printStationStyle`
+
+Flat print station badge: white fill, colored ring, ink dot, print code pill.
+
+```ts
+const printStationStyle: Omit< StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse' > = {
+  radius: 14,
+  color: lightPrintPalette.accent,
+  fill: '#ffffff',
+  dotColor: lightPrintPalette.ink,
+  ringWidth: 4,
+  codeStyle: printCodeStyle,
+}
+```
+
+### `printPinStyle`
+
+Flat print pin: white ring, neutral drop shadow, no glow.
+
+```ts
+const printPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+  color: lightPrintPalette.amber,
+  ring: '#ffffff',
+  ringWidth: 5,
+  glow: false,
+  shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
+}
+```
+
 ## Shapes
 
 Shape styles, rectangle normalization, path tracing, and arrow drawing. `Frame` wraps these as methods.
@@ -1760,11 +1876,11 @@ function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle
 | `style`      | `Text` | Style object, bare font size in pixels, or color string. (default `{}`)   |
 | `background` | —      | Theme background used as the default outline color (default `'#0b1020'`). |
 
-## Plates
+## Plates and place labels
 
-Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable.
+Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.
 
-Source: `packages/renderer/src/draw/plate.ts`
+Source: `packages/renderer/src/draw/plate.ts`, `packages/renderer/src/draw/place-label.ts`
 
 ### `PlateOptions`
 
@@ -1803,6 +1919,43 @@ function drawPlate(
 | `options` | `PlateOptions` | Plate styling options. (default `{}`)                                    |
 | `draw?`   | `() => void`   | Optional callback that draws content on top of the plate.                |
 
+### `PlaceLabel`
+
+Two-line place name lockup drawn inside a frosted plate.
+
+| Field       | Type     | Description                                                |
+| ----------- | -------- | ---------------------------------------------------------- |
+| `primary`   | `string` | Primary line, e.g. a local-script place name.              |
+| `secondary` | `string` | Secondary line, e.g. a Latin transliteration or elevation. |
+
+### `PlaceLabelOptions`
+
+Options for `drawPlaceLabel()` and `Frame.placeLabel()`.
+
+| Field             | Type           | Description                                                      |
+| ----------------- | -------------- | ---------------------------------------------------------------- |
+| `offset?`         | `Vec2`         | Screen-pixel offset from the anchor point (default `[0, -120]`). |
+| `alpha?`          | `number`       | Overall opacity multiplier (default 1).                          |
+| `primaryStyle?`   | `TextStyle`    | Primary line style overrides.                                    |
+| `secondaryStyle?` | `TextStyle`    | Secondary line style overrides.                                  |
+| `paddingX?`       | `number`       | Horizontal padding inside the plate in pixels (default 28).      |
+| `paddingY?`       | `number`       | Vertical padding inside the plate in pixels (default 18).        |
+| `gap?`            | `number`       | Gap between the two lines in pixels (default 8).                 |
+| `plate?`          | `PlateOptions` | Plate options (radius, blur, tint, shadow, border).              |
+
+### `drawPlaceLabel`
+
+Draw a frosted-plate stacked place label centered at `at` plus the configured offset.
+
+```ts
+function drawPlaceLabel(
+  frame: Frame,
+  at: Vec2,
+  label: PlaceLabel,
+  options: PlaceLabelOptions = {},
+): void
+```
+
 ## Images
 
 Host-agnostic image loading for browser preview and headless Skia.
@@ -1828,6 +1981,26 @@ function loadImage(source: ImageSource): Promise<CanvasImageSource>
 | Parameter | Type          | Description          |
 | --------- | ------------- | -------------------- |
 | `source`  | `ImageSource` | Path or URL to load. |
+
+### `OptionalImageOptions`
+
+Options for `loadOptionalImage()`.
+
+| Field      | Type                       | Description                                              |
+| ---------- | -------------------------- | -------------------------------------------------------- |
+| `label?`   | `string`                   | Label used in the fallback warning (default `Image`).    |
+| `onError?` | `(error: unknown) => void` | Called with the load error instead of logging a warning. |
+
+### `loadOptionalImage`
+
+Load an image, returning `undefined` with a warning when it is missing or fails to load.
+
+```ts
+function loadOptionalImage(
+  source: ImageSource,
+  options: OptionalImageOptions = {},
+): Promise<CanvasImageSource | undefined>
+```
 
 ## Map projection and GeoJSON
 
@@ -2196,6 +2369,54 @@ function drawPoints(
 | `locations` | `readonly LonLat[]` | Locations `[lon, lat]` in degrees.                |
 | `options`   | `PointsOptions`     | Circle, label, and camera options. (default `{}`) |
 
+## OSM data loading
+
+Auto-fetching cached OSM basemap and route loader. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.
+
+Source: `packages/renderer/src/osm/data.ts`
+
+### `OsmDataCacheOptions`
+
+Options for cached OSM data loading (`loadOsmBasemap()` and `loadOsmRoute()`).
+
+Extends `OverpassRequestOptions`.
+
+| Field      | Type            | Description                                                                                    |
+| ---------- | --------------- | ---------------------------------------------------------------------------------------------- |
+| `cache`    | `string \| URL` | Cache file path or URL (Bun) / fallback URL (browser).                                         |
+| `url?`     | `string`        | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL). |
+| `refresh?` | `boolean`       | Refetch from Overpass even when the cache exists (default false; Bun only).                    |
+| `label?`   | `string`        | Human-readable label used in errors (default derived from the cache path).                     |
+
+### `LoadOsmBasemapOptions`
+
+Options for `loadOsmBasemap()`.
+
+Extends `OsmDataCacheOptions`.
+
+| Field     | Type                  | Description                                       |
+| --------- | --------------------- | ------------------------------------------------- |
+| `layers?` | `readonly OsmLayer[]` | Restrict the fetch to these layers (default all). |
+
+### `loadOsmBasemap`
+
+Load a cached OSM basemap, fetching it from Overpass and writing the cache when missing.
+
+```ts
+function loadOsmBasemap(
+  bbox: OsmBBox,
+  options: LoadOsmBasemapOptions,
+): Promise<GeoJSONFeatureCollection>
+```
+
+### `loadOsmRoute`
+
+Load a cached OSM route relation, fetching it from Overpass and writing the cache when missing.
+
+```ts
+function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<OsmRoute>
+```
+
 ## Overlays: routes, markers, pins, and callouts
 
 Screen-space overlays anchored to lon/lat locations: routes, markers, location pins, and callouts.
@@ -2246,6 +2467,26 @@ function drawMarker(frame: Frame, options: MarkerOptions): Vec2
 | --------- | --------------- | ------------------------------------------------- |
 | `frame`   | `Frame`         | Current frame.                                    |
 | `options` | `MarkerOptions` | Marker location, style, pulse, and label options. |
+
+### `PeakMarkerOptions`
+
+Options for `drawPeakMarker()` and `Frame.peakMarker()`.
+
+| Field        | Type     | Description                                                         |
+| ------------ | -------- | ------------------------------------------------------------------- |
+| `radius?`    | `number` | Marker radius in screen pixels (default 12).                        |
+| `alpha?`     | `number` | Overall opacity multiplier (default 1).                             |
+| `fill?`      | `string` | Circle fill color (default `#ffffff`).                              |
+| `color?`     | `string` | Circle stroke and triangle fill color (default `theme.foreground`). |
+| `lineWidth?` | `number` | Circle stroke width in screen pixels (default 3.5).                 |
+
+### `drawPeakMarker`
+
+Draw a summit marker: a white circle with an ink triangle at a screen-space point.
+
+```ts
+function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void
+```
 
 ### `PinShadow`
 
@@ -2922,6 +3163,14 @@ function loadSceneRegistry(root: string): SceneRegistry
 | --------- | -------- | ------------------------ |
 | `root`    | `string` | Video project directory. |
 
+### `prefetchScenes`
+
+Import every registered scene entry so top-level data loaders can fetch and cache before bundling.
+
+```ts
+function prefetchScenes(root: string): Promise<void>
+```
+
 ### `resolveCliScenes`
 
 Resolve CLI entries (or the project's registry when no entries are given) to scenes.
@@ -3276,9 +3525,21 @@ function createDefaultCases(): BenchmarkCase[]
 
 ## Host: OSM
 
-Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes. See [docs/osm.md](osm.md) for the CLI workflow and layer table.
+Overpass fetch, GeoJSON conversion, route slicing, and the `cli.ts osm` command. See [docs/osm.md](osm.md) for the CLI workflow, auto-fetch cache, and layer table.
 
-Source: `packages/renderer/src/host/osm.ts`
+Source: `packages/renderer/src/host/osm.ts`, `packages/renderer/src/osm/fetch.ts`
+
+### `runOsmCli`
+
+CLI entry for `cli.ts osm ...`; prints clear errors and sets a non-zero exit code.
+
+```ts
+function runOsmCli(argv: string[]): Promise<void>
+```
+
+| Parameter | Type       | Description                           |
+| --------- | ---------- | ------------------------------------- |
+| `argv`    | `string[]` | Arguments after the `osm` subcommand. |
 
 ### `OsmBBox`
 
@@ -3373,6 +3634,14 @@ function parseBbox(value: string): OsmBBox
 | Parameter | Type     | Description                  |
 | --------- | -------- | ---------------------------- |
 | `value`   | `string` | Comma-separated bbox string. |
+
+### `validateLayers`
+
+Validate that every layer name is in the fixed OSM layer taxonomy.
+
+```ts
+function validateLayers(layers: readonly OsmLayer[]): void
+```
 
 ### `buildOsmQuery`
 
@@ -3481,18 +3750,6 @@ function fetchOsmRoute(
 | ------------ | ------------------------ | ---------------------------------------------------- |
 | `relationId` | `number`                 | OSM relation id of the route.                        |
 | `options`    | `OverpassRequestOptions` | Endpoint, timeout, and retry options. (default `{}`) |
-
-### `runOsmCli`
-
-CLI entry for `cli.ts osm ...`; prints clear errors and sets a non-zero exit code.
-
-```ts
-function runOsmCli(argv: string[]): Promise<void>
-```
-
-| Parameter | Type       | Description                           |
-| --------- | ---------- | ------------------------------------- |
-| `argv`    | `string[]` | Arguments after the `osm` subcommand. |
 
 ## Host: fonts
 
@@ -3618,13 +3875,7 @@ Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx v
 
 ### OSM fetch CLI
 
-Fetch OSM basemaps and transit routes from Overpass, convert them to compact layer-tagged GeoJSON, and slice routes between stations.
-
-```ts
-import { fetchOsm, fetchOsmRoute, routeSegment } from '@video/renderer/osm';
-
-const basemap = await fetchOsm([127.05, 37.64, 127.14, 37.71]);
-```
+The browser-safe fetch, parse, and auto-caching loader live in `src/osm/`; this host entry adds the `cli.ts osm ...` command and re-exports the full API for `@video/renderer/osm`.
 
 Usage: `bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path`. See [docs/osm.md](osm.md).
 

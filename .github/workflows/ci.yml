@@ -22,5 +22,9 @@ jobs:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
+      - uses: actions/cache@v4
+        with:
+          path: videos/*/src/data/*.json
+          key: osm-data-${{ runner.os }}-${{ hashFiles('videos/*/src/data/*.ts', 'packages/renderer/src/osm/**') }}
       - run: bun install --frozen-lockfile
       - run: bun run ci

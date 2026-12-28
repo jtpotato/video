@@ -2,9 +2,8 @@
 
 import { type Frame, printStationStyle } from '@video/renderer';
 
-import basemap from './data/basemap.json';
-import { line4Full } from './data/line4-full.ts';
-import { buramsanStation } from './data/line4.ts';
+import { basemap } from './data/basemap.ts';
+import { buramsanStation, line4Full } from './data/line4.ts';
 import { line4Blue, paper } from './theme.ts';
 
 export function drawBasemap(f: Frame): void {

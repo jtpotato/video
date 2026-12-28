@@ -12,9 +12,13 @@ import {
   walkPath,
 } from '@video/renderer';
 
-import basemap from '../videos/buramsan/src/data/basemap.json';
-import { line4Full } from '../videos/buramsan/src/data/line4-full.ts';
-import { buramsanStation, byeollaeByeolgaram, line4 } from '../videos/buramsan/src/data/line4.ts';
+import { basemap } from '../videos/buramsan/src/data/basemap.ts';
+import {
+  buramsanStation,
+  byeollaeByeolgaram,
+  line4,
+  line4Full,
+} from '../videos/buramsan/src/data/line4.ts';
 import walkVideo from '../videos/buramsan/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 

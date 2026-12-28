@@ -121,9 +121,9 @@ at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBench
 - **Commit directly to main**; do not open pull requests unless Joel asks for one.
 - **Never commit image assets**: `.gitignore` uses a single `assets/` pattern (every folder
   named `assets` anywhere); code must fall back gracefully when a local asset is absent.
-- **Never commit easily-regenerated or large data files**: the library should auto-fetch
-  and cache missing data instead of requiring manual setup commands (ease of use: the
-  library should just work).
+- **Never commit easily-regenerated or large data files** (e.g. `videos/*/src/data/*.json`):
+  the library should auto-fetch and cache missing data instead of requiring manual setup
+  commands (ease of use: the library should just work).
 - **Renderer changes: benchmark before/after** (`bun run bench --save baseline.json`, then
   `bun run bench --baseline baseline.json --max-regression 10`) so rendering never regresses.
 - **Engine changes: change the renderer directly** — don't wait or work around it. The API
@@ -173,13 +173,13 @@ contextually typed, so no `Frame` or `VideoSpec` import is needed. See
 
 `f` methods:
 
-| Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                                                                            |
-| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`, `f.plate(rect, options?, draw?)`                                                                                                                                                                                                                                                                                                                                   |
-| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.pin([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
-| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                                                                          |
+| Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                                                                                                          |
+| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`, `f.plate(rect, options?, draw?)`                                                                                                                                                                                                                                                                                                                                                                 |
+| Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`, `f.placeLabel(at, { primary, secondary }, options?)`                                                                                                                                                                                                                                                                                                                                                                                      |
+| Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.pin([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.peakMarker(at, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
+| State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                                                                                                        |
 
 Style shorthands (full option objects work everywhere too):
 
@@ -215,14 +215,16 @@ explicit fades, or `scene(in, out?, draw)` /
 Noto Sans KR), `fontMono` (Noto Sans Mono), `fontSize: { title, heading, body, label }`.
 Bundled OFL fonts live in `packages/renderer/fonts/` (registered headless, served at `/fonts/`
 in preview); `f.plate` draws a frosted-glass backdrop (blurred canvas + tint, hairline border,
-shadow; fill fallback).
+shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPalette`, `printStationStyle`,
+`printPinStyle`, `printCodeStyle`; `loadOptionalImage(source, opts?)` loads an image with a fallback warning.
 
 Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
 helpers are exported too; see [docs/api.md](docs/api.md) for signatures and option fields.
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
 (`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.
-For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): one fetch command plus
-`f.osm` / `f.points`.
+For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): `loadOsmBasemap` /
+`loadOsmRoute` auto-fetch and cache missing data (gitignored `videos/*/src/data/*.json`),
+then draw with `f.osm` / `f.points`.
 
 ### Timeline markers & audio sync
 
@@ -292,7 +294,5 @@ logical milestones: library primitive added, demo scene working, docs updated, b
 - Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,
   `docs: ...`, `chore: ...`), imperative mood, and explain non-obvious choices in the body
   when helpful.
-- **Always include the commit trailer** `Co-authored-by: OpenCode
-<opencode-agent[bot]@https://github.com>` (e.g. `git commit -m "feat(map): add overlays
-... \n\nCo-authored-by: OpenCode <opencode-agent[bot]@https://github.com>"`).
+- **Always include the commit trailer** `Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>`.
 - The repository on GitHub is `jtpotato/video` (renamed from `videos-2024`).

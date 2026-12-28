@@ -5,3 +5,4 @@ output
 subtitles/
 assets/
 *.local
+videos/*/src/data/*.json

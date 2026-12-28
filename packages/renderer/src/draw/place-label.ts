@@ -5,6 +5,7 @@ import type { Frame } from '../core/frame.ts';
 import type { PlateOptions } from './plate.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
 
+/** Two-line place name lockup drawn inside a frosted plate. */
 export interface PlaceLabel {
   /** Primary line, e.g. a local-script place name. */
   primary: string;
@@ -12,6 +13,7 @@ export interface PlaceLabel {
   secondary: string;
 }
 
+/** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
   /** Screen-pixel offset from the anchor point (default `[0, -120]`). */
   offset?: Vec2;

@@ -14,6 +14,7 @@ import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
+import { prefetchScenes } from './scenes.ts';
 
 /** Serve a project's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
 function flagValue(args: string[], flag: string): string | undefined {
@@ -34,6 +35,7 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 
 const root = process.cwd();
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
+await prefetchScenes(root);
 const { htmlPath } = resolvePreviewPage(root);
 const { default: page } = await import(pathToFileURL(htmlPath).href);
 

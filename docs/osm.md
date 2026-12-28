@@ -1,10 +1,49 @@
 # OSM basemaps and routes
 
-`@video/renderer` ships a fixed OSM layer taxonomy, built-in dark/light styles, and a
-host-side Overpass fetcher, so a new map video is one command to fetch data and one line
-to draw it.
+`@video/renderer` ships a fixed OSM layer taxonomy, built-in dark/light styles, and an
+auto-fetching Overpass loader, so a new map video is one import and one line to draw it.
+Fetched data is cached as JSON under `videos/<name>/src/data/` and gitignored; a fresh
+clone fetches it automatically on first run.
 
-## Fetch a basemap
+## Auto-fetching cached data (recommended)
+
+Use `loadOsmBasemap()` and `loadOsmRoute()` from `@video/renderer` (also re-exported from
+`@video/renderer/osm`). They read the local cache file when present; when it is missing
+they fetch from Overpass, write the cache, and continue — no manual setup step.
+
+```ts
+import { loadOsmBasemap, loadOsmRoute } from '@video/renderer';
+
+const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
+  cache: new URL('./data/basemap.json', import.meta.url), // Bun cache file
+  url: '/src/data/basemap.json', // browser preview URL
+  layers: ['green', 'water', 'building', 'road_major', 'road_minor', 'road_path'],
+});
+
+const route = await loadOsmRoute(2718884, {
+  cache: new URL('./data/route-2718884.json', import.meta.url),
+  url: '/src/data/route-2718884.json',
+});
+```
+
+- **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:` URL.
+  Missing caches are fetched from Overpass with retries and written as compact JSON.
+  `refresh: true` refetches even when a cache exists; delete the file to refetch.
+- **Browser preview**: the dev server and static build import every scene entry first, so
+  the Bun host fetches missing caches before bundling; the browser loader then fetches the
+  cached JSON from `url` (the dev server serves project files, and `build` copies
+  `src/data/*.json` into `dist/src/data/`).
+- **Offline / fetch failure**: throws a clear error naming the cache path and suggesting a
+  network retry; an invalid cached JSON file reports the parse error and asks you to delete
+  it.
+- **Git**: `videos/*/src/data/*.json` is ignored. Commit the small loader/derivation
+  modules (e.g. `basemap.ts`, `line4.ts`, `cache.ts`), not the fetched JSON.
+- **CI**: CI fetches on demand (Overpass retries are built in) and caches
+  `videos/*/src/data/*.json` in GitHub Actions keyed by the data spec files. If Overpass is
+  unavailable on a cold cache, CI fails with the loader's clear error; this tradeoff keeps
+  large generated data out of git.
+
+## Fetch a basemap manually
 
 From the repository root (or any directory, with the path adjusted):
 
@@ -48,9 +87,12 @@ become `Polygon`/`MultiPolygon` with holes.
 ## Draw a basemap
 
 ```ts
-import { video } from '@video/renderer';
+import { loadOsmBasemap, video } from '@video/renderer';
 
-import basemap from './data/basemap.json';
+const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
+  cache: new URL('./data/basemap.json', import.meta.url),
+  url: '/src/data/basemap.json',
+});
 
 export default video({
   duration: 10,
@@ -100,6 +142,17 @@ returns their screen positions. Options: `radius`/`size`, `color`/`fill`, `strok
 `lineWidth`/`width`, `alpha`, `labels`, `labelOffset`, `labelStyle`, `camera`.
 
 ## Fetch a transit route
+
+```ts
+import { loadOsmRoute } from '@video/renderer';
+
+const line4 = await loadOsmRoute(2718884, {
+  cache: new URL('./data/route-2718884.json', import.meta.url),
+  url: '/src/data/route-2718884.json',
+});
+```
+
+Or fetch manually with the CLI:
 
 ```bash
 bun packages/renderer/src/host/cli.ts osm \
@@ -157,7 +210,14 @@ codeStyle })` and `f.pin(location, { color, ring, ringWidth, glow: false, shadow
 
 ## Programmatic API
 
-Import host helpers from `@video/renderer/osm`:
+Browser-safe helpers exported from `@video/renderer` (and `@video/renderer/osm`):
+
+- `loadOsmBasemap(bbox, { cache, url?, layers?, refresh?, endpoint?, timeoutMs?, retries?,
+retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection`
+- `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute`
+- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints` — drawing helpers.
+
+Host helpers from `@video/renderer/osm`:
 
 - `fetchOsm(bbox, { endpoint?, layers?, timeoutMs?, retries?, retryDelayMs? })` →
   `FeatureCollection`
@@ -167,6 +227,3 @@ Import host helpers from `@video/renderer/osm`:
 - `overpassToGeoJSON(response, { layers? })`, `parseOsmRoute(response, relationId?)`,
   `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
   `parseBbox(value)` — pure functions used by the CLI and unit tests (no network).
-
-Browser-safe drawing helpers are exported from `@video/renderer`: `OSM_LAYERS`,
-`OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`.

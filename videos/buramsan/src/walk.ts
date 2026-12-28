@@ -3,7 +3,7 @@
 import { type Frame, type LonLat, pointAlongRoute, video, walkPath } from '@video/renderer';
 
 import timeline from '../walk-timeline.json';
-import basemap from './data/basemap.json';
+import { basemap } from './data/basemap.ts';
 import { byeollaeByeolgaram } from './data/line4.ts';
 import { drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme, walkAmber } from './theme.ts';

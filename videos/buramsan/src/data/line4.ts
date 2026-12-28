@@ -1,11 +1,30 @@
-import type { LonLat } from '@video/renderer';
+import { loadOsmRoute, type LonLat } from '@video/renderer';
 
-import { line4Full } from './line4-full.ts';
+import { dataCache } from './cache.ts';
+
+const [jinjeopToSadang, buramsanToOido] = await Promise.all([
+  loadOsmRoute(13938877, dataCache('route-13938877.json')),
+  loadOsmRoute(2718884, dataCache('route-2718884.json')),
+]);
 
 /** Index of Buramsan (409) in the full Jinjeop -> Oido alignment. */
 const BURAMSAN_INDEX = 114;
 /** Index of ByeollaeByeolgaram (408) in the full Jinjeop -> Oido alignment. */
 const BYEOLLAE_BYEOLGARAM_INDEX = 53;
+
+/**
+ * Whole Line 4 track from Jinjeop (405) to Oido (456), combined from two OSM route relations:
+ * - 13938877 "수도권 전철 4호선: 진접 → 사당" (Jinjeop -> Sadang)
+ * - 2718884 "수도권 전철 4호선: 불암산 → 오이도" (Buramsan -> Oido)
+ *
+ * The Jinjeop -> Sadang relation continues past Buramsan; keep its prefix up to the
+ * Buramsan vertex (index 114) and append the Buramsan -> Oido relation, which starts at
+ * the same vertex.
+ */
+export const line4Full: LonLat[] = [
+  ...jinjeopToSadang!.path.slice(0, BURAMSAN_INDEX),
+  ...buramsanToOido!.path,
+];
 
 /** Buramsan (409) station location on the OSM alignment. */
 export const buramsanStation: LonLat = line4Full[BURAMSAN_INDEX]!;

@@ -2,6 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /** One scene entry in a project's `scenes.json` registry. */
 export interface SceneDefinition {
@@ -117,6 +118,19 @@ export function loadSceneRegistry(root: string): SceneRegistry {
 
 function entrySceneName(entry: string): string {
   return basename(entry, extname(entry));
+}
+
+/** Import every registered scene entry so top-level data loaders can fetch and cache before bundling. */
+export async function prefetchScenes(root: string): Promise<void> {
+  const registryPath = resolve(root, REGISTRY_FILE);
+  const fallbackEntry = resolve(root, DEFAULT_ENTRY);
+  if (!existsSync(registryPath) && !existsSync(fallbackEntry)) {
+    return;
+  }
+  const registry = loadSceneRegistry(root);
+  for (const scene of registry.scenes) {
+    await import(pathToFileURL(resolve(root, scene.entry)).href);
+  }
 }
 
 /**

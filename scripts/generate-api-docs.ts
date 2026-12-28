@@ -59,6 +59,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'polygon',
       'arrow',
       'plate',
+      'placeLabel',
     ],
   },
   {
@@ -81,6 +82,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'route',
       'marker',
       'callout',
+      'peakMarker',
       'pin',
       'track',
       'station',
@@ -141,10 +143,10 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/draw/text.ts'],
   },
   {
-    title: 'Plates',
+    title: 'Plates and place labels',
     intro:
-      'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable.',
-    files: ['packages/renderer/src/draw/plate.ts'],
+      'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.',
+    files: ['packages/renderer/src/draw/plate.ts', 'packages/renderer/src/draw/place-label.ts'],
   },
   {
     title: 'Images',
@@ -162,6 +164,12 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Fixed OSM layer taxonomy, built-in dark/light palettes, basemap drawing, and screen-constant point lists. See [docs/osm.md](osm.md) for the fetch workflow and layer table.',
     files: ['packages/renderer/src/map/osm.ts'],
+  },
+  {
+    title: 'OSM data loading',
+    intro:
+      'Auto-fetching cached OSM basemap and route loader. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.',
+    files: ['packages/renderer/src/osm/data.ts'],
   },
   {
     title: 'Overlays: routes, markers, pins, and callouts',
@@ -215,8 +223,8 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Host: OSM',
     intro:
-      'Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes. See [docs/osm.md](osm.md) for the CLI workflow and layer table.',
-    files: ['packages/renderer/src/host/osm.ts'],
+      'Overpass fetch, GeoJSON conversion, route slicing, and the `cli.ts osm` command. See [docs/osm.md](osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
+    files: ['packages/renderer/src/host/osm.ts', 'packages/renderer/src/osm/fetch.ts'],
   },
   {
     title: 'Host: fonts',

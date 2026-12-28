@@ -8,9 +8,25 @@
  * ```
  */
 
+import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { resolvePreviewPage } from './page.ts';
+import { prefetchScenes } from './scenes.ts';
+
+function copyDataCaches(root: string, outdir: string): void {
+  const dataDir = resolve(root, 'src/data');
+  if (!existsSync(dataDir)) {
+    return;
+  }
+  const target = resolve(outdir, 'src/data');
+  mkdirSync(target, { recursive: true });
+  for (const name of readdirSync(dataDir)) {
+    if (name.endsWith('.json')) {
+      cpSync(resolve(dataDir, name), resolve(target, name));
+    }
+  }
+}
 
 const args = process.argv.slice(2);
 const outdirFlag = args.indexOf('--outdir');
@@ -20,6 +36,7 @@ if (!outdir) {
 }
 
 const root = process.cwd();
+await prefetchScenes(root);
 const { htmlPath } = resolvePreviewPage(root);
 const outdirPath = resolve(root, outdir);
 const result = await Bun.build({
@@ -35,5 +52,7 @@ if (!result.success) {
   }
   throw new Error('Preview build failed');
 }
+
+copyDataCaches(root, outdirPath);
 
 console.log(`Built preview to ${outdirPath}`);
