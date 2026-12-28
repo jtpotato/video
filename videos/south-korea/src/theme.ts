@@ -1,6 +1,6 @@
 /** @layout Shared light print theme, palette, and pin styling for the south-korea scenes */
 
-import type { PinOptions, StationOptions, ThemeOverrides } from '@video/renderer';
+import type { PinStyle, StationStyle, ThemeOverrides } from '@video/renderer';
 import {
   lightPrintPalette,
   lightPrintTheme,
@@ -16,18 +16,15 @@ export const paper = lightPrintPalette.paper;
 
 export const theme: ThemeOverrides = lightPrintTheme;
 
-export const stationStyle: Omit<
-  StationOptions,
-  'location' | 'camera' | 'label' | 'code' | 'pulse'
-> = printStationStyle;
+export const stationStyle: StationStyle = printStationStyle;
 
-export const pinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+export const pinStyle: PinStyle = {
   ...printPinStyle,
   metres: 160,
   image: avatar,
 };
 
-export const flightPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+export const flightPinStyle: PinStyle = {
   ...pinStyle,
   metres: undefined,
   size: 76,

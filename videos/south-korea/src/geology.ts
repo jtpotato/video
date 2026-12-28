@@ -9,15 +9,18 @@ import {
 } from '@video/data';
 import { geologyStory, type GroundLabel, timeline, video } from '@video/renderer';
 
-import { dataCache } from './data/cache.ts';
 import { theme } from './theme.ts';
 
 const SEOUL_BBOX: [number, number, number, number] = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT = { west: 126.8, south: 37.35, east: 127.22, north: 37.8 };
 const DURATION = 18.6;
 
-const geology = await loadGeology(SEOUL_BBOX, dataCache('geology.json'));
-const terrain = await loadTerrain(SEOUL_BBOX, dataCache('terrain.json'));
+const geology = await loadGeology(SEOUL_BBOX, {
+  cache: new URL('./data/geology.json', import.meta.url),
+});
+const terrain = await loadTerrain(SEOUL_BBOX, {
+  cache: new URL('./data/terrain.json', import.meta.url),
+});
 
 const cues = timeline({
   bukhansan: 1.8,

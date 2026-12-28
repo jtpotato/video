@@ -13,24 +13,22 @@ const cues = timeline({
 });
 
 function drawJourney(f: Frame): void {
-  f.journey([
-    {
-      mode: 'rail',
-      points: pioneerApproach,
-      start: 'approach',
-      duration: cues.arrive - cues.approach,
-      from: 0.3,
-      ease: easeOutCubic,
-      path: false,
-      marker: { pin: pinStyle },
-      stop: {
-        symbol: 'station',
-        station: { ...stationStyle, code: 'EW28', color: ewlGreen },
-        label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
-        labelOffset: [0, -178],
-      },
+  f.journey({
+    mode: 'rail',
+    points: pioneerApproach,
+    start: 'approach',
+    duration: cues.arrive - cues.approach,
+    from: 0.3,
+    ease: easeOutCubic,
+    path: false,
+    marker: { pin: pinStyle },
+    stop: {
+      symbol: 'station',
+      station: { ...stationStyle, code: 'EW28', color: ewlGreen },
+      label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
+      labelOffset: [0, -178],
     },
-  ]);
+  });
 }
 
 export default video({

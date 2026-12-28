@@ -13,23 +13,21 @@ const cues = timeline({
 });
 
 function drawJourney(f: Frame): void {
-  f.journey([
-    {
-      mode: 'rail',
-      points: telApproach,
-      start: 'approach',
-      duration: cues.arrive - cues.approach,
-      ease: easeOutCubic,
-      path: false,
-      marker: { pin: pinStyle },
-      stop: {
-        symbol: 'station',
-        station: { ...stationStyle, code: 'TE18', color: telBrown },
-        label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
-        labelOffset: [0, -178],
-      },
+  f.journey({
+    mode: 'rail',
+    points: telApproach,
+    start: 'approach',
+    duration: cues.arrive - cues.approach,
+    ease: easeOutCubic,
+    path: false,
+    marker: { pin: pinStyle },
+    stop: {
+      symbol: 'station',
+      station: { ...stationStyle, code: 'TE18', color: telBrown },
+      label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
+      labelOffset: [0, -178],
     },
-  ]);
+  });
 }
 
 export default video({

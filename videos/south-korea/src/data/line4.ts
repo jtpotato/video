@@ -1,10 +1,8 @@
 import { loadOsmRoute, type LonLat } from '@video/data';
 
-import { dataCache } from './cache.ts';
-
 const [jinjeopToSadang, buramsanToOido] = await Promise.all([
-  loadOsmRoute(13938877, dataCache('route-13938877.json')),
-  loadOsmRoute(2718884, dataCache('route-2718884.json')),
+  loadOsmRoute(13938877, { cache: new URL('./route-13938877.json', import.meta.url) }),
+  loadOsmRoute(2718884, { cache: new URL('./route-2718884.json', import.meta.url) }),
 ]);
 
 /** Source attributions for the two OSM route relations. */

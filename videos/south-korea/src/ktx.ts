@@ -16,7 +16,6 @@ import {
   worldToLonLat,
 } from '@video/renderer';
 
-import { dataCache } from './data/cache.ts';
 import { ktxPath, ktxRoute, type KtxStop, ktxStops } from './data/ktx.ts';
 import { simplifyBasemap } from './data/simplify.ts';
 import { stationStyle, theme, walkAmber } from './theme.ts';
@@ -41,13 +40,13 @@ const DURATION = 11.55;
 export const world = await loadWorldMap({ resolution: '50m' });
 export const seoulBasemap = simplifyBasemap(
   await loadOsmBasemap([126.93, 37.52, 127.02, 37.58], {
-    ...dataCache('ktx-seoul-basemap.json'),
+    cache: new URL('./data/ktx-seoul-basemap.json', import.meta.url),
     layers: DETAIL_LAYERS,
   }),
 );
 export const busanBasemap = simplifyBasemap(
   await loadOsmBasemap([129.0, 35.08, 129.1, 35.15], {
-    ...dataCache('ktx-busan-basemap.json'),
+    cache: new URL('./data/ktx-busan-basemap.json', import.meta.url),
     layers: DETAIL_LAYERS,
   }),
 );
@@ -174,22 +173,20 @@ function drawRouteCallout(f: Frame): void {
 
 function drawJourney(f: Frame): void {
   f.journey(
-    [
-      {
-        mode: 'rail',
-        points: ktxPath,
-        start: 'departSeoul',
-        duration: travel,
-        ease: easeInOutQuad,
-        path: routeStyle,
-        marker: { kind: 'train', train: { color: walkAmber, length: 74, width: 24, cars: 4 } },
-        stop: {
-          station: stationStyle,
-          label: { primary: ktxStops.busan.korean, secondary: ktxStops.busan.latin },
-          labelOffset: [0, -150],
-        },
+    {
+      mode: 'rail',
+      points: ktxPath,
+      start: 'departSeoul',
+      duration: travel,
+      ease: easeInOutQuad,
+      path: routeStyle,
+      marker: { kind: 'train', train: { color: walkAmber, length: 74, width: 24, cars: 4 } },
+      stop: {
+        station: stationStyle,
+        label: { primary: ktxStops.busan.korean, secondary: ktxStops.busan.latin },
+        labelOffset: [0, -150],
       },
-    ],
+    },
     {
       origin: {
         symbol: 'station',

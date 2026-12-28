@@ -1,7 +1,5 @@
 import { loadOsmBasemap, type OsmLayer } from '@video/data';
 
-import { dataCache } from './cache.ts';
-
 const BBOX: [west: number, south: number, east: number, north: number] = [
   127.05, 37.64, 127.14, 37.71,
 ];
@@ -16,6 +14,6 @@ const LAYERS: readonly OsmLayer[] = [
 ];
 
 export const basemap = await loadOsmBasemap(BBOX, {
-  ...dataCache('basemap.json'),
+  cache: new URL('./basemap.json', import.meta.url),
   layers: LAYERS,
 });

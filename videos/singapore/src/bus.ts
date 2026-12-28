@@ -13,28 +13,25 @@ const cues = timeline({
 });
 
 const busLayers = ['road_major', 'road_minor'] as const;
-const route = walkPath(westBasemap, pioneerStation, ntuCampus, { layers: busLayers });
-
-if (!route.connected) {
-  throw new Error(`No bus route from Pioneer to NTU (${route.reason ?? 'unknown'})`);
-}
+const route = walkPath(westBasemap, pioneerStation, ntuCampus, {
+  layers: busLayers,
+  require: true,
+});
 
 function drawBusJourney(f: Frame): void {
   f.journey(
-    [
-      {
-        mode: 'bus',
-        points: route.points,
-        start: 'depart',
-        duration: cues.arrive - cues.depart,
-        path: { color: busAmber, width: 9, casing: { color: '#ffffff', width: 15 } },
-        marker: { kind: 'bus', bus: { color: busAmber } },
-        stop: {
-          label: { primary: 'Nanyang Technological University', secondary: 'NTU · Nanyang Avenue' },
-          labelOffset: [0, -140],
-        },
+    {
+      mode: 'bus',
+      points: route.points,
+      start: 'depart',
+      duration: cues.arrive - cues.depart,
+      path: { color: busAmber, width: 9, casing: { color: '#ffffff', width: 15 } },
+      marker: { kind: 'bus', bus: { color: busAmber } },
+      stop: {
+        label: { primary: 'Nanyang Technological University', secondary: 'NTU · Nanyang Avenue' },
+        labelOffset: [0, -140],
       },
-    ],
+    },
     {
       origin: {
         symbol: 'station',

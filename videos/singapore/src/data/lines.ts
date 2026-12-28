@@ -2,12 +2,10 @@
 
 import { loadOsmRoute, type LonLat, type OsmRoute, routeSegment } from '@video/data';
 
-import { dataCache } from './cache.ts';
-
 const [nsl, ewl, tel] = await Promise.all([
-  loadOsmRoute(2312797, dataCache('route-2312797.json')),
-  loadOsmRoute(2312796, dataCache('route-2312796.json')),
-  loadOsmRoute(2383439, dataCache('route-2383439.json')),
+  loadOsmRoute(2312797, { cache: new URL('./route-2312797.json', import.meta.url) }),
+  loadOsmRoute(2312796, { cache: new URL('./route-2312796.json', import.meta.url) }),
+  loadOsmRoute(2383439, { cache: new URL('./route-2383439.json', import.meta.url) }),
 ]);
 
 /** Source attributions for the OSM route relations. */

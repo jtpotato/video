@@ -15,31 +15,24 @@ const cues = timeline({
 const aegibongPeak: LonLat = [127.100058, 37.661156];
 const walk = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, {
   layers: ['road_path', 'road_minor'],
+  require: true,
 });
-
-if (!walk.connected) {
-  throw new Error(
-    `No walking route from ByeollaeByeolgaram to Aegibong (${walk.reason ?? 'unknown'})`,
-  );
-}
 
 function drawWalkScene(f: Frame): void {
   f.journey(
-    [
-      {
-        mode: 'walk',
-        points: walk.points,
-        start: 'walkStart',
-        duration: cues.walkArrives - cues.walkStart,
-        path: { color: walkAmber, width: 7, casing: { color: '#ffffff', width: 13 } },
-        marker: { pin: pinStyle },
-        stop: {
-          symbol: 'peak',
-          label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
-          labelOffset: [0, -178],
-        },
+    {
+      mode: 'walk',
+      points: walk.points,
+      start: 'walkStart',
+      duration: cues.walkArrives - cues.walkStart,
+      path: { color: walkAmber, width: 7, casing: { color: '#ffffff', width: 13 } },
+      marker: { pin: pinStyle },
+      stop: {
+        symbol: 'peak',
+        label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+        labelOffset: [0, -178],
       },
-    ],
+    },
     {
       origin: {
         symbol: 'station',

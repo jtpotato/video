@@ -3,13 +3,13 @@
 import { loadOsmRoute, type LonLat } from '@video/data';
 import { cumulativeLengths, lonLatToWorld } from '@video/renderer';
 
-import { dataCache } from './cache.ts';
-
 /**
  * OSM relation 11214334 "경부선 KTX: 서울 → 부산" — the KTX service over the Gyeongbu
  * high-speed line (Seoul → Daejeon → Dongdaegu → Busan, 417 km).
  */
-export const ktxRoute = await loadOsmRoute(11214334, dataCache('ktx-route.json'));
+export const ktxRoute = await loadOsmRoute(11214334, {
+  cache: new URL('./ktx-route.json', import.meta.url),
+});
 
 /** Ordered lon/lat alignment from Seoul Station to Busan Station. */
 export const ktxPath: LonLat[] = ktxRoute.path;

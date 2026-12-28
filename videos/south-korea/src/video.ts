@@ -12,24 +12,22 @@ const cues = timeline({
 });
 
 function drawArrival(f: Frame): void {
-  f.journey([
-    {
-      mode: 'rail',
-      points: line4,
-      start: 'trainApproach',
-      duration: cues.trainArrives - cues.trainApproach,
-      from: 0.58,
-      ease: easeOutCubic,
-      path: false,
-      marker: { pin: pinStyle },
-      stop: {
-        symbol: 'station',
-        station: { ...stationStyle, code: '408' },
-        label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
-        labelOffset: [0, -178],
-      },
+  f.journey({
+    mode: 'rail',
+    points: line4,
+    start: 'trainApproach',
+    duration: cues.trainArrives - cues.trainApproach,
+    from: 0.58,
+    ease: easeOutCubic,
+    path: false,
+    marker: { pin: pinStyle },
+    stop: {
+      symbol: 'station',
+      station: { ...stationStyle, code: '408' },
+      label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+      labelOffset: [0, -178],
     },
-  ]);
+  });
 }
 
 export default video({
