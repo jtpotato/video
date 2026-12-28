@@ -128,3 +128,30 @@ describe('pin', () => {
     expect(writes.some((w) => w.name === 'shadowBlur' && (w.value as number) > 0)).toBe(false);
   });
 });
+
+describe('pin image', () => {
+  test('image center-crops an avatar into the pin head and replaces the hole', () => {
+    const { frame, calls } = makeFrame();
+    const image = { width: 200, height: 100 } as unknown as CanvasImageSource;
+    const at = drawPin(frame, { location: [0, 0], size: 100, image });
+    expect(at).toEqual(locationToScreen([0, 0], frame, camera));
+    const drawImage = calls.find((c) => c.name === 'drawImage');
+    expect(drawImage).toBeDefined();
+    const args = drawImage!.args as number[];
+    expect(args.slice(1, 5)).toEqual([50, 0, 100, 100]);
+    const head = calls.find((c) => c.name === 'arc')!.args as number[];
+    expect(args[5]! + args[7]! / 2).toBeCloseTo(head[0]!, 6);
+    expect(args[6]! + args[8]! / 2).toBeCloseTo(head[1]!, 6);
+    expect(args[7]).toBeCloseTo(args[8]!, 6);
+    expect(calls.some((c) => c.name === 'clip')).toBe(true);
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(3); // head, clip, ring
+  });
+
+  test('image with zero dimensions falls back to the plain pin hole', () => {
+    const { frame, calls } = makeFrame();
+    const image = { width: 0, height: 0 } as unknown as CanvasImageSource;
+    drawPin(frame, { location: [0, 0], size: 100, image });
+    expect(calls.some((c) => c.name === 'drawImage')).toBe(false);
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(2); // head + hole
+  });
+});

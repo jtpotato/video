@@ -85,6 +85,8 @@ export interface PinOptions {
   pulse?: number;
   /** Soft shadow glow around the pin (default true). */
   glow?: boolean;
+  /** Avatar image center-cropped into the pin head; replaces the hole when it loads. */
+  image?: CanvasImageSource;
   label?: string;
   /** Screen-pixel offset for the label (default above the pin). */
   labelOffset?: Vec2;
@@ -111,6 +113,67 @@ function tracePin(ctx: CanvasRenderingContext2D, [x, y]: Vec2, height: number): 
   ctx.closePath();
 }
 
+interface ImageLike {
+  naturalWidth?: number;
+  naturalHeight?: number;
+  videoWidth?: number;
+  videoHeight?: number;
+  width?: number | { baseVal?: { value?: number } };
+  height?: number | { baseVal?: { value?: number } };
+}
+
+function imageLength(value: ImageLike['width']): number {
+  if (typeof value === 'number') {
+    return value;
+  }
+  return value?.baseVal?.value ?? 0;
+}
+
+function imageDimensions(image: CanvasImageSource): { width: number; height: number } {
+  const source = image as unknown as ImageLike;
+  return {
+    width: source.naturalWidth || source.videoWidth || imageLength(source.width),
+    height: source.naturalHeight || source.videoHeight || imageLength(source.height),
+  };
+}
+
+function drawPinAvatar(frame: Frame, at: Vec2, height: number, options: PinOptions): boolean {
+  const image = options.image;
+  if (!image) {
+    return false;
+  }
+  const { width, height: imageHeight } = imageDimensions(image);
+  const side = Math.min(width, imageHeight);
+  if (!(side > 0)) {
+    return false;
+  }
+  const radius = height * 0.34;
+  const centerY = at[1] - height + radius;
+  const avatarRadius = radius * 0.78;
+  const { ctx } = frame;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(at[0], centerY, avatarRadius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(
+    image,
+    (width - side) / 2,
+    (imageHeight - side) / 2,
+    side,
+    side,
+    at[0] - avatarRadius,
+    centerY - avatarRadius,
+    avatarRadius * 2,
+    avatarRadius * 2,
+  );
+  ctx.restore();
+  frame.circle([at[0], centerY], avatarRadius, {
+    stroke: options.color ?? frame.theme.accent,
+    lineWidth: Math.max(2, height * 0.045),
+  });
+  return true;
+}
+
 function drawPinBody(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
   const { ctx } = frame;
   const color = options.color ?? frame.theme.accent;
@@ -130,7 +193,9 @@ function drawPinBody(frame: Frame, at: Vec2, height: number, options: PinOptions
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-  frame.circle([at[0], centerY], radius * 0.42, { fill: frame.theme.background });
+  if (!drawPinAvatar(frame, at, height, options)) {
+    frame.circle([at[0], centerY], radius * 0.42, { fill: frame.theme.background });
+  }
 }
 
 function drawPinPulse(frame: Frame, at: Vec2, height: number, options: PinOptions): void {

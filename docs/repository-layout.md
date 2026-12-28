@@ -21,6 +21,7 @@ video/
 │       │   │   ├── animation.ts        # Easing functions, tweens, fades, staggers, and pulses
 │       │   │   ├── camera.ts           # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── frame.ts            # Frame: compact Canvas2D drawing surface bound to time
+│       │   │   ├── image.ts            # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── scene.ts            # Scene windows, sequence composition, and reveal helpers
 │       │   │   └── video.ts            # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/

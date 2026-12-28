@@ -3,6 +3,7 @@
 export * from './core/animation.ts';
 export * from './core/camera.ts';
 export * from './core/frame.ts';
+export * from './core/image.ts';
 export * from './core/scene.ts';
 export * from './core/video.ts';
 export * from './draw/shapes.ts';
