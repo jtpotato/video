@@ -55,7 +55,11 @@ export interface PathResult {
 }
 
 /** Options for `walkPath()` (graph construction plus endpoint snapping). */
-export type WalkPathOptions = PathGraphOptions & SolvePathOptions;
+export type WalkPathOptions = PathGraphOptions &
+  SolvePathOptions & {
+    /** Throw a descriptive error instead of returning `connected: false` (default false). */
+    require?: boolean;
+  };
 
 interface GraphBuilder {
   nodes: LonLat[];
@@ -472,5 +476,22 @@ export function walkPath(
   to: LonLat,
   options: WalkPathOptions = {},
 ): PathResult {
-  return solvePath(cachedGraph(data, options), from, to, options);
+  const result = solvePath(cachedGraph(data, options), from, to, options);
+  if (options.require && !result.connected) {
+    throw routeNotFound(options, from, to, result);
+  }
+  return result;
+}
+
+function routeNotFound(
+  options: WalkPathOptions,
+  from: LonLat,
+  to: LonLat,
+  result: PathResult,
+): Error {
+  const layers = options.layers ? ` over layers ${options.layers.join(', ')}` : '';
+  const snap = options.snapDistance ?? 250;
+  return new Error(
+    `No connected route from [${from.join(', ')}] to [${to.join(', ')}]${layers}: ${result.reason ?? 'unknown'}. Check both endpoints are within ${snap} m of the selected line features.`,
+  );
 }

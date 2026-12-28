@@ -177,6 +177,9 @@ export interface PinOptions {
   labelStyle?: TextStyle;
 }
 
+/** Reusable pin style without the per-call location, label, camera, and pulse. */
+export type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>;
+
 function pinHeight(options: PinOptions, camera: Camera): number {
   if (options.metres !== undefined) {
     return options.metres * pixelsPerMetre(camera, options.location[1]);

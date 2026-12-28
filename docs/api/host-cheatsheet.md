@@ -139,7 +139,7 @@ interface SampleOptions {
 interface VerifyIssue {
   severity: 'error' | 'warning';
   time: number;
-  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start';
+  kind: | 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start' | 'marker-out-of-range';
   message: string;
 }
 interface VerifyReport {

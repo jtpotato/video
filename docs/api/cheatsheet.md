@@ -102,9 +102,10 @@ class Frame {
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2;
   bus(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
   busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
+  journey(leg: JourneyLeg, options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
   journey(options: JourneyOptions): JourneyResult;
   journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
-  journey( legsOrOptions: JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
+  journey( legOrLegsOrOptions: JourneyLeg | JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
   geology(data: GeoJSON, options: GeologyOptions): void;
   geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void;
   bokeh(options: BokehOptions, draw: (scene: Frame) => void): void;
@@ -428,8 +429,8 @@ function createTheme(overrides: ThemeOverrides = {}): Theme
 declare const lightPrintPalette;
 declare const lightPrintTheme: ThemeOverrides;
 declare const printCodeStyle: StationCodeStyle;
-declare const printStationStyle: Omit< StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse' >;
-declare const printPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'>;
+declare const printStationStyle: StationStyle;
+declare const printPinStyle: PinStyle;
 ```
 
 ## [Shapes and plates](shapes-and-plates.md)
@@ -541,6 +542,7 @@ interface OptionalImageOptions {
   label?: string;
   onError?: (error: unknown) => void;
 }
+function loadProjectImage( name: string, metaUrl: string | URL, options: OptionalImageOptions = {}, ): Promise<CanvasImageSource | undefined>
 function loadOptionalImage( source: ImageSource, options: OptionalImageOptions = {}, ): Promise<CanvasImageSource | undefined>
 ```
 
@@ -731,7 +733,7 @@ interface PathResult {
   endSnapMetres: number;
   reason?: PathFailure;
 }
-type WalkPathOptions = PathGraphOptions & SolvePathOptions;
+type WalkPathOptions = PathGraphOptions & SolvePathOptions & { /** Throw a descriptive error instead of returning `connected: false` (default false). */ require?: boolean; };
 function groundDistanceMetres(a: LonLat, b: LonLat): number
 function buildPathGraph(data: unknown, options: PathGraphOptions = {}): PathGraph
 function solvePath( graph: PathGraph, from: LonLat, to: LonLat, options: SolvePathOptions = {}, ): PathResult
@@ -980,6 +982,7 @@ interface PinOptions {
   labelOffset?: Vec2;
   labelStyle?: TextStyle;
 }
+type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>;
 function drawPin(frame: Frame, options: PinOptions): Vec2
 interface RouteOptions {
   points: LonLat[];
@@ -1049,6 +1052,7 @@ interface StationOptions {
   labelOffset?: Vec2;
   labelStyle?: TextStyle;
 }
+type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
 function drawStation(frame: Frame, options: StationOptions): Vec2
 interface TrainOptions {
   points: LonLat[];
@@ -1111,7 +1115,7 @@ interface JourneyStop {
   alpha?: number;
   pulse?: number | false;
 }
-type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
+type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: PinStyle; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
 interface JourneyLeg {
   mode: JourneyMode;
   points: LonLat[];

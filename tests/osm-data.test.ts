@@ -185,6 +185,35 @@ describe('loadOsmBasemap errors', () => {
   });
 });
 
+test('falls back to a stale cache when refetching fails', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    writeFileSync(file, JSON.stringify({ type: 'FeatureCollection', features: [] }));
+    const fetchImpl = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const data = await loadOsmBasemap(bbox, {
+        cache: file,
+        layers: ['water'],
+        retries: 0,
+        fetchImpl,
+      });
+      expect(data.features).toEqual([]);
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings.some((warning) => warning.includes('Falling back to cached OSM basemap'))).toBe(
+      true,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const gappedRouteResponse = {
   elements: [
     {

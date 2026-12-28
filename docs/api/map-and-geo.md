@@ -459,7 +459,7 @@ Result of `solvePath()` / `walkPath()`.
 Options for `walkPath()` (graph construction plus endpoint snapping).
 
 ```ts
-type WalkPathOptions = PathGraphOptions & SolvePathOptions
+type WalkPathOptions = PathGraphOptions & SolvePathOptions & { /** Throw a descriptive error instead of returning `connected: false` (default false). */ require?: boolean; }
 ```
 
 ### `groundDistanceMetres`

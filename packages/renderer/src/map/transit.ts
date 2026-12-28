@@ -293,6 +293,9 @@ export interface StationOptions {
   labelStyle?: TextStyle;
 }
 
+/** Reusable station style without the per-call location, label, code, camera, and pulse. */
+export type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+
 interface StationDraw {
   at: Vec2;
   radius: number;

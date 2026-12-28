@@ -110,6 +110,14 @@ Options for `drawPin()` / `f.pin()`.
 | `labelOffset?` | `Vec2`                 | Screen-pixel offset for the label (default above the pin).                      |
 | `labelStyle?`  | `TextStyle`            | Text style overrides for the label.                                             |
 
+### `PinStyle`
+
+Reusable pin style without the per-call location, label, camera, and pulse.
+
+```ts
+type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>
+```
+
 ### `drawPin`
 
 Draw a location pin anchored at its tip at a lon/lat location.
@@ -274,6 +282,14 @@ Options for `drawStation()` / `f.station()`.
 | `codeStyle?`   | `StationCodeStyle` | Code pill styling overrides.                            |
 | `labelOffset?` | `Vec2`             | Screen-pixel offset for the label (default `[0, -46]`). |
 | `labelStyle?`  | `TextStyle`        | Text style overrides for the label.                     |
+
+### `StationStyle`
+
+Reusable station style without the per-call location, label, code, camera, and pulse.
+
+```ts
+type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>
+```
 
 ### `drawStation`
 

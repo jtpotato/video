@@ -44,6 +44,29 @@ export interface OptionalImageOptions {
   onError?: (error: unknown) => void;
 }
 
+/**
+ * Load an image from the video project's `assets/` folder.
+ *
+ * Call from a module directly inside `src/` (e.g. `src/avatar.ts`); the browser
+ * preview resolves `/assets/<name>` and headless rendering resolves `../assets/<name>`
+ * relative to `metaUrl`. Returns `undefined` with a warning when the asset is absent.
+ *
+ * @param name File name inside the project's `assets/` folder.
+ * @param metaUrl The calling module's `import.meta.url`.
+ * @param options Optional label for the fallback warning and a custom error hook.
+ */
+export async function loadProjectImage(
+  name: string,
+  metaUrl: string | URL,
+  options: OptionalImageOptions = {},
+): Promise<CanvasImageSource | undefined> {
+  const source =
+    typeof document !== 'undefined'
+      ? new URL(`/assets/${name}`, document.baseURI).href
+      : new URL(`../assets/${name}`, metaUrl);
+  return loadOptionalImage(source, options);
+}
+
 /** Load an image, returning `undefined` with a warning when it is missing or fails to load. */
 export async function loadOptionalImage(
   source: ImageSource,

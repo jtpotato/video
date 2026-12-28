@@ -62,6 +62,11 @@ export type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> 
  * ```
  */
 export function video(options: VideoOptions): VideoSpec {
+  if (!Number.isFinite(options.duration) || options.duration <= 0) {
+    throw new Error(
+      `video() duration must be a positive number of seconds, got ${String(options.duration)}`,
+    );
+  }
   return { name: 'video', width: 1920, height: 1080, fps: 60, ...options };
 }
 

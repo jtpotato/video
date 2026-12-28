@@ -129,7 +129,7 @@ const printCodeStyle: StationCodeStyle = {
 Flat print station badge: white fill, colored ring, ink dot, print code pill.
 
 ```ts
-const printStationStyle: Omit< StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse' > = {
+const printStationStyle: StationStyle = {
   radius: 14,
   color: lightPrintPalette.accent,
   fill: '#ffffff',
@@ -144,7 +144,7 @@ const printStationStyle: Omit< StationOptions, 'location' | 'camera' | 'label' |
 Flat print pin: white ring, neutral drop shadow, no glow.
 
 ```ts
-const printPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+const printPinStyle: PinStyle = {
   color: lightPrintPalette.amber,
   ring: '#ffffff',
   ringWidth: 5,

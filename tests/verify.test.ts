@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { VideoSpec } from '@video/renderer';
+import { video, type VideoSpec } from '@video/renderer';
 import { sampleTimes, verifyVideo } from '@video/renderer/verify';
 
 import mapStarter from '../videos/map-starter/src/video.ts';
@@ -98,6 +98,20 @@ describe('start motion check', () => {
     );
     expect(report.issues).toEqual([]);
     expect(report.ok).toBe(true);
+  });
+});
+
+describe('video spec checks', () => {
+  test('video() rejects non-positive durations', () => {
+    expect(() => video({ duration: 0, render: () => {} })).toThrow(
+      'duration must be a positive number',
+    );
+  });
+
+  test('verifyVideo reports timeline markers outside the video duration', () => {
+    const report = verifyVideo({ ...testVideo(() => {}), markers: { late: 3 } }, { times: [0] });
+    expect(report.ok).toBe(false);
+    expect(report.issues.some((issue) => issue.kind === 'marker-out-of-range')).toBe(true);
   });
 });
 

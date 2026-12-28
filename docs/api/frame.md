@@ -612,20 +612,22 @@ busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2
 
 #### `Frame.journey`
 
-Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
+Draw a single-leg journey: progressive leg path, a travelling marker, and stop labels.
 
 ```ts
+journey(leg: JourneyLeg, options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
 journey(options: JourneyOptions): JourneyResult;
 journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
 journey(
-  legsOrOptions: JourneyLeg[] | JourneyOptions,
+  legOrLegsOrOptions: JourneyLeg | JourneyLeg[] | JourneyOptions,
   options: Omit<JourneyOptions, 'legs'> = {},
 ): JourneyResult;
 ```
 
-| Parameter | Type             | Description                 |
-| --------- | ---------------- | --------------------------- |
-| `options` | `JourneyOptions` | Full journey specification. |
+| Parameter  | Type                           | Description                                                |
+| ---------- | ------------------------------ | ---------------------------------------------------------- |
+| `leg`      | `JourneyLeg`                   | The journey leg.                                           |
+| `options?` | `Omit<JourneyOptions, 'legs'>` | Journey start, camera, progress, opacity, and origin stop. |
 
 ### Frame 3D camera and geology
 

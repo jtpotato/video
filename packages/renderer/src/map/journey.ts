@@ -12,6 +12,7 @@ import {
   drawPin,
   type PeakMarkerOptions,
   type PinOptions,
+  type PinStyle,
   pointAlongRoute,
 } from './overlay.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
@@ -77,7 +78,7 @@ export type JourneyMarkerStyle =
       /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */
       kind?: 'pin' | 'train' | 'bus';
       /** Pin style used when kind is `'pin'`. */
-      pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+      pin?: PinStyle;
       /** Train style used when kind is `'train'`. */
       train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
       /** Bus marker style used when kind is `'bus'`. */

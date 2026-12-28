@@ -8,9 +8,15 @@
 
 /** Options shared by cached JSON loaders. */
 export interface CacheOptions {
-  /** Cache file path or URL (Bun) / fallback URL (browser). */
+  /**
+   * Cache file path or URL (Bun) / fallback URL (browser). Paths under `src/data/`
+   * are served at `/src/data/<file>` in the browser preview automatically.
+   */
   cache: string | URL;
-  /** URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL). */
+  /**
+   * URL to fetch the cached JSON from in the browser (default: `cache` when it is an
+   * http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).
+   */
   url?: string;
   /** Refetch from the network even when the cache exists (default false; Bun only). */
   refresh?: boolean;
@@ -64,15 +70,26 @@ async function readBunCache(
   }
 }
 
+function projectDataUrl(cache: string | URL): string | undefined {
+  const href = (typeof cache === 'string' ? cache : cache.href).replaceAll('\\', '/');
+  const marker = '/src/data/';
+  const index = href.lastIndexOf(marker);
+  return index >= 0 ? href.slice(index) : undefined;
+}
+
 function browserCacheUrl(options: CacheOptions): string | undefined {
   if (options.url) {
     return options.url;
   }
   if (options.cache instanceof URL) {
     const protocol = options.cache.protocol;
-    return protocol === 'http:' || protocol === 'https:' ? options.cache.href : undefined;
+    if (protocol === 'http:' || protocol === 'https:') {
+      return options.cache.href;
+    }
+  } else if (/^https?:\/\//.test(options.cache)) {
+    return options.cache;
   }
-  return /^https?:\/\//.test(options.cache) ? options.cache : undefined;
+  return projectDataUrl(options.cache);
 }
 
 async function fetchBrowserCache(kind: string, options: CacheOptions): Promise<unknown> {
@@ -91,22 +108,31 @@ async function fetchBrowserCache(kind: string, options: CacheOptions): Promise<u
   return response.json();
 }
 
+function staleFallback<T>(kind: string, options: CacheOptions, cached: unknown, error: unknown): T {
+  console.warn(
+    `Falling back to cached ${kind} at ${cacheLabel(options.cache)}: refetch failed (${errorMessage(error)}). Run with refresh: true once online to update it.`,
+  );
+  return cached as T;
+}
+
 async function loadBunCached<T>(
   runtime: BunRuntime,
   kind: string,
   options: CacheOptions,
   fetchFresh: () => Promise<T>,
 ): Promise<T> {
-  if (!options.refresh) {
-    const cached = await readBunCache(runtime, kind, options.cache);
-    if (cached !== undefined && (!options.validate || options.validate(cached))) {
-      return cached as T;
-    }
+  const cached = await readBunCache(runtime, kind, options.cache);
+  const usable = cached !== undefined && (!options.validate || options.validate(cached));
+  if (usable && !options.refresh) {
+    return cached as T;
   }
   let data: T;
   try {
     data = await fetchFresh();
   } catch (error) {
+    if (cached !== undefined) {
+      return staleFallback(kind, options, cached, error);
+    }
     throw new Error(
       `Failed to fetch ${kind} and no cache exists at ${cacheLabel(options.cache)}. Check your network connection and retry. (${errorMessage(error)})`,
       { cause: error },

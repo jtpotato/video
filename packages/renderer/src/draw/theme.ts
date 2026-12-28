@@ -1,7 +1,7 @@
 /** @layout Default theme, light print preset, and partial theme overrides */
 
-import type { PinOptions } from '../map/overlay.ts';
-import type { StationCodeStyle, StationOptions } from '../map/transit.ts';
+import type { PinStyle } from '../map/overlay.ts';
+import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
 
 /** Theme colors, fonts, and type scale used by `Frame` and the drawing helpers. */
 export interface Theme {
@@ -114,10 +114,7 @@ export const printCodeStyle: StationCodeStyle = {
 };
 
 /** Flat print station badge: white fill, colored ring, ink dot, print code pill. */
-export const printStationStyle: Omit<
-  StationOptions,
-  'location' | 'camera' | 'label' | 'code' | 'pulse'
-> = {
+export const printStationStyle: StationStyle = {
   radius: 14,
   color: lightPrintPalette.accent,
   fill: '#ffffff',
@@ -127,7 +124,7 @@ export const printStationStyle: Omit<
 };
 
 /** Flat print pin: white ring, neutral drop shadow, no glow. */
-export const printPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+export const printPinStyle: PinStyle = {
   color: lightPrintPalette.amber,
   ring: '#ffffff',
   ringWidth: 5,

@@ -818,6 +818,13 @@ export class Frame {
   }
 
   /**
+   * Draw a single-leg journey: progressive leg path, a travelling marker, and stop labels.
+   *
+   * @param leg The journey leg.
+   * @param options Journey start, camera, progress, opacity, and origin stop.
+   */
+  journey(leg: JourneyLeg, options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
+  /**
    * Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
    *
    * @param options Full journey specification.
@@ -831,10 +838,14 @@ export class Frame {
    */
   journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
   journey(
-    legsOrOptions: JourneyLeg[] | JourneyOptions,
+    legOrLegsOrOptions: JourneyLeg | JourneyLeg[] | JourneyOptions,
     options: Omit<JourneyOptions, 'legs'> = {},
   ): JourneyResult {
-    const spec = Array.isArray(legsOrOptions) ? { ...options, legs: legsOrOptions } : legsOrOptions;
+    const spec = Array.isArray(legOrLegsOrOptions)
+      ? { ...options, legs: legOrLegsOrOptions }
+      : 'legs' in legOrLegsOrOptions
+        ? legOrLegsOrOptions
+        : { ...options, legs: [legOrLegsOrOptions] };
     return drawJourney(this, spec);
   }
 

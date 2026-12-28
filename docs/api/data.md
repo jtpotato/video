@@ -90,13 +90,13 @@ Source: `packages/data/src/cache.ts`
 
 Options shared by cached JSON loaders.
 
-| Field       | Type                         | Description                                                                                    |
-| ----------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `cache`     | `string \| URL`              | Cache file path or URL (Bun) / fallback URL (browser).                                         |
-| `url?`      | `string`                     | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL). |
-| `refresh?`  | `boolean`                    | Refetch from the network even when the cache exists (default false; Bun only).                 |
-| `validate?` | `(data: unknown) => boolean` | Refetch when this returns false for an existing cached value (Bun only).                       |
-| `label?`    | `string`                     | Human-readable label used in errors (default derived from the cache path).                     |
+| Field       | Type                         | Description                                                                                                                                                        |
+| ----------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cache`     | `string \| URL`              | Cache file path or URL (Bun) / fallback URL (browser). Paths under `src/data/` are served at `/src/data/<file>` in the browser preview automatically.              |
+| `url?`      | `string`                     | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`). |
+| `refresh?`  | `boolean`                    | Refetch from the network even when the cache exists (default false; Bun only).                                                                                     |
+| `validate?` | `(data: unknown) => boolean` | Refetch when this returns false for an existing cached value (Bun only).                                                                                           |
+| `label?`    | `string`                     | Human-readable label used in errors (default derived from the cache path).                                                                                         |
 
 ### `loadCachedJson`
 

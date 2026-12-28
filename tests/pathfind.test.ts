@@ -176,6 +176,12 @@ describe('walkPath and f.walkPath', () => {
     expect(second).toEqual(expected);
   });
 
+  test('require throws a descriptive error when no route connects', () => {
+    expect(() => walkPath(network, A, [140, 0], { layers: walkLayers, require: true })).toThrow(
+      /No connected route.*over layers/,
+    );
+  });
+
   test('f.walkPath delegates to walkPath', () => {
     const { ctx } = createMockCtx();
     const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });

@@ -26,7 +26,13 @@ export interface VerifyIssue {
   /** Frame time in seconds. */
   time: number;
   /** Issue category. */
-  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start';
+  kind:
+    | 'render-error'
+    | 'non-finite'
+    | 'nondeterministic'
+    | 'blank'
+    | 'no-motion-start'
+    | 'marker-out-of-range';
   /** Human-readable description. */
   message: string;
 }
@@ -254,10 +260,21 @@ function checkStartMotion(
   }
 }
 
+function markerIssues(video: VideoSpec): VerifyIssue[] {
+  return Object.entries(video.markers ?? {})
+    .filter(([, at]) => at < 0 || at > video.duration)
+    .map(([name, at]) => ({
+      severity: 'error' as const,
+      time: Math.max(0, Math.min(video.duration, at)),
+      kind: 'marker-out-of-range' as const,
+      message: `Marker "${name}" at ${at}s is outside the video duration (0–${video.duration}s)`,
+    }));
+}
+
 /**
  * Verify sampled frames: render errors, non-finite coordinates/styles,
- * non-determinism, uniform (accidentally blank) frames, and no motion at the
- * start of the video.
+ * non-determinism, uniform (accidentally blank) frames, markers outside the
+ * video duration, and no motion at the start of the video.
  *
  * @param video Video to verify.
  * @param options Sample times, render scale, and start-motion window.
@@ -278,7 +295,7 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
     ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
   };
   const times = sampleTimes(video, options);
-  const issues: VerifyIssue[] = [];
+  const issues: VerifyIssue[] = markerIssues(video);
   for (const time of times) {
     verifyFrame(state, time, issues);
   }

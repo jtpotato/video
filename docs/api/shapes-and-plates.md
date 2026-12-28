@@ -401,6 +401,26 @@ Options for `loadOptionalImage()`.
 | `label?`   | `string`                   | Label used in the fallback warning (default `Image`).    |
 | `onError?` | `(error: unknown) => void` | Called with the load error instead of logging a warning. |
 
+### `loadProjectImage`
+
+Load an image from the video project's `assets/` folder.
+
+Call from a module directly inside `src/` (e.g. `src/avatar.ts`); the browser preview resolves `/assets/<name>` and headless rendering resolves `../assets/<name>` relative to `metaUrl`. Returns `undefined` with a warning when the asset is absent.
+
+```ts
+function loadProjectImage(
+  name: string,
+  metaUrl: string | URL,
+  options: OptionalImageOptions = {},
+): Promise<CanvasImageSource | undefined>
+```
+
+| Parameter | Type                   | Description                                                                     |
+| --------- | ---------------------- | ------------------------------------------------------------------------------- |
+| `name`    | `string`               | File name inside the project's `assets/` folder.                                |
+| `metaUrl` | `string \| URL`        | The calling module's `import.meta.url`.                                         |
+| `options` | `OptionalImageOptions` | Optional label for the fallback warning and a custom error hook. (default `{}`) |
+
 ### `loadOptionalImage`
 
 Load an image, returning `undefined` with a warning when it is missing or fails to load.

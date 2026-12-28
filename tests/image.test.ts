@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { loadImage, loadOptionalImage } from '@video/renderer';
+import { loadImage, loadOptionalImage, loadProjectImage } from '@video/renderer';
 
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -61,5 +61,22 @@ describe('loadOptionalImage', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('loadProjectImage', () => {
+  test('loadProjectImage resolves the project assets folder and warns when missing', async () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const missing = await loadProjectImage('missing.png', import.meta.url, {
+        label: 'Avatar image',
+      });
+      expect(missing).toBeUndefined();
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings[0]).toContain('Avatar image not loaded');
   });
 });
