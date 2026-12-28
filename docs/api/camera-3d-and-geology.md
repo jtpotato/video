@@ -117,6 +117,39 @@ function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D
 | `camera`   | `Camera3D` | Perspective camera.                                    |
 | `viewport` | `Size`     | Viewport size in pixels.                               |
 
+### `ProjectedPoint3D`
+
+A projected 3D point filled in place by `Projector3D.project()`.
+
+| Field   | Type     | Description                                                     |
+| ------- | -------- | --------------------------------------------------------------- |
+| `x`     | `number` | Screen x in pixels (NaN when not visible).                      |
+| `y`     | `number` | Screen y in pixels (NaN when not visible).                      |
+| `depth` | `number` | Depth in front of the camera in world units (larger = farther). |
+
+### `Projector3D`
+
+Reusable perspective projector bound to one camera and viewport.
+
+| Field                                                             | Type      | Description                                          |
+| ----------------------------------------------------------------- | --------- | ---------------------------------------------------- |
+| `project(x: number, y: number, z: number, out: ProjectedPoint3D)` | `boolean` | Project a world point onto screen pixels into `out`. |
+
+### `createProjector3D`
+
+Create a reusable perspective projector for many points sharing a camera and viewport.
+
+Computes the camera basis once instead of per point, and writes into a caller-owned `out` object so projecting thousands of vertices allocates nothing.
+
+```ts
+function createProjector3D(camera: Camera3D, viewport: Size): Projector3D
+```
+
+| Parameter  | Type       | Description              |
+| ---------- | ---------- | ------------------------ |
+| `camera`   | `Camera3D` | Perspective camera.      |
+| `viewport` | `Size`     | Viewport size in pixels. |
+
 ### `projectLocation3D`
 
 Perspective-project a lon/lat location at an elevation onto screen pixels.

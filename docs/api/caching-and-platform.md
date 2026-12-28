@@ -262,7 +262,7 @@ Options for `drawCachedLayer()`.
 
 Draw a camera-dependent layer through an offscreen canvas cache.
 
-The first frame at a new camera draws directly (returns `false`, so the caller draws on `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track` the baked surface covers an overscanned region and follows a panning/zooming camera by blitting a transformed window, re-baking only when the view leaves the region or zooms in past `maxUpscale`; without `track` the cache is invalidated as soon as the camera moves beyond `tolerance` / `zoomTolerance`. The cache is also invalidated when `key` (data/style) or the viewport changes. Surface canvases are reused across re-bakes.
+The first frame at a new camera draws directly (returns `false`, so the caller draws on `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track` the baked surface covers an overscanned region and follows a panning/zooming camera by blitting a transformed window, re-baking when the view leaves the region or zooms in past `maxUpscale`. A fast-moving camera that needs a new bake on two consecutive calls draws directly instead (returning `false`) until the camera holds still, so continuous zooming never pays the overscanned re-bake every frame. Without `track` the cache is invalidated as soon as the camera moves beyond `tolerance` / `zoomTolerance`. The cache is also invalidated when `key` (data/style) or the viewport changes. Surface canvases are reused across re-bakes.
 
 **Returns:** `true` when the layer was blitted from cache; `false` when the caller must draw.
 

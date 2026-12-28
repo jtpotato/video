@@ -257,6 +257,15 @@ interface Projection3D {
   visible: boolean;
 }
 function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D
+interface ProjectedPoint3D {
+  x: number;
+  y: number;
+  depth: number;
+}
+interface Projector3D {
+  project(x: number, y: number, z: number, out: ProjectedPoint3D): boolean;
+}
+function createProjector3D(camera: Camera3D, viewport: Size): Projector3D
 function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): Projection3D
 function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number
 function locationScale3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): number

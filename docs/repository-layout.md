@@ -142,6 +142,7 @@ video/
 │   │   ├── parse.ts                       # Lightweight TypeScript declaration and JSDoc scanner for API docs
 │   │   └── render.ts                      # Markdown renderer for the generated API reference
 │   ├── bench-ktx-zoom.ts                  # Repeatable benchmark for ktx city-zoom frame time
+│   ├── bench-scenes.ts                    # Repeatable benchmark for the active video scenes
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
 │   ├── generate-api-docs.ts               # Generates the comprehensive API reference from renderer JSDoc
