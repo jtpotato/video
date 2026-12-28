@@ -55,8 +55,8 @@ export default video({
   theme,
   camera: [
     [0, [127.098, 37.663, 127.124, 37.675, 0.1]],
-    [timeline.walkStart - 0.4, [127.098, 37.663, 127.124, 37.675, 0.1]],
-    [timeline.walkStart + 1.4, [127.095, 37.655, 127.122, 37.674, 0.1]],
+    [timeline.walkStart, [127.098, 37.663, 127.124, 37.675, 0.1]],
+    [timeline.walkArrives, [127.095, 37.655, 127.122, 37.674, 0.1]],
   ],
   render: [drawBasemap, drawLine4, drawWalkScene, drawAttributions],
 });
