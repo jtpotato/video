@@ -92,6 +92,7 @@ video/
 │       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
+│       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
@@ -126,12 +127,15 @@ video/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts
 │   │   │   │   ├── cache.ts
+│   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
 │   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
+│   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
+│   │   ├── flights-timeline.json
 │   │   ├── package.json
 │   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
 │   │   ├── timeline.json

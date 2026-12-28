@@ -19,6 +19,7 @@ import {
   line4,
   line4Full,
 } from '../videos/south-korea/src/data/line4.ts';
+import flightsVideo, { ICN, legRoutes, MEL, TPE } from '../videos/south-korea/src/flights.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -179,5 +180,117 @@ describe('south-korea walk pin', () => {
       layers: walkLayers,
     }).points.map((point) => frame.screen(point));
     expect(distanceToPolyline(tip, route)).toBeLessThan(1e-3);
+  });
+});
+
+const flightMarkers = flightsVideo.markers!;
+
+function flightsCameraAt(time: number) {
+  return cameraKeyframes(time, flightsVideo.camera!, undefined, viewport);
+}
+
+function renderFlights(time: number): { name: string; args: unknown[] }[] {
+  const { ctx, calls } = createMockCtx();
+  renderFrame(flightsVideo, ctx, time);
+  return calls;
+}
+
+function flightsPinTip(time: number): Vec2 {
+  const calls = renderFlights(time);
+  for (let i = calls.length - 1; i >= 0; i--) {
+    if (calls[i]!.name !== 'bezierCurveTo') {
+      continue;
+    }
+    for (let j = i - 1; j >= 0; j--) {
+      if (calls[j]!.name === 'moveTo') {
+        return calls[j]!.args as Vec2;
+      }
+    }
+  }
+  throw new Error('Pin tip not found');
+}
+
+function projectFlightsRoute(route: LonLat[], time: number): Vec2[] {
+  const frame = new Frame(createMockCtx().ctx, {
+    ...viewport,
+    time,
+    camera: flightsCameraAt(time),
+  });
+  return route.map((point) => frame.screen(point));
+}
+
+function flightsScreenAt(location: LonLat, time: number): Vec2 {
+  const frame = new Frame(createMockCtx().ctx, {
+    ...viewport,
+    time,
+    camera: flightsCameraAt(time),
+  });
+  return frame.screen(location);
+}
+
+describe('south-korea flights markers and tracks', () => {
+  test('declares ordered flight markers and a duration past arrival', () => {
+    const { departMel, arriveTpe, departTpe, arriveIcn } = flightMarkers;
+    expect(departMel!).toBeGreaterThan(0);
+    expect(arriveTpe!).toBeGreaterThan(departMel!);
+    expect(departTpe!).toBeGreaterThan(arriveTpe!);
+    expect(arriveIcn!).toBeGreaterThan(departTpe!);
+    expect(flightsVideo.duration).toBeGreaterThan(arriveIcn!);
+  });
+
+  test('uses real tracks that start at MEL, stop at TPE, and end at ICN', () => {
+    expect(legRoutes.melTpe[0]).toEqual(MEL);
+    expect(legRoutes.melTpe.at(-1)).toEqual(TPE);
+    expect(legRoutes.tpeIcn[0]).toEqual(TPE);
+    expect(legRoutes.tpeIcn.at(-1)).toEqual(ICN);
+    expect(legRoutes.melTpe.length).toBeGreaterThan(100);
+    expect(legRoutes.tpeIcn.length).toBeGreaterThan(40);
+    expect(Math.min(...legRoutes.melTpe.map(([, lat]) => lat))).toBeLessThan(-37);
+    expect(Math.max(...legRoutes.melTpe.map(([, lat]) => lat))).toBeCloseTo(25.08, 1);
+    expect(Math.max(...legRoutes.tpeIcn.map(([, lat]) => lat))).toBeCloseTo(37.46, 1);
+  });
+});
+
+describe('south-korea flights pin', () => {
+  test('stays on each drawn flight track', () => {
+    const leg1At =
+      flightMarkers.departMel! + (flightMarkers.arriveTpe! - flightMarkers.departMel!) * 0.4;
+    const leg2At =
+      flightMarkers.departTpe! + (flightMarkers.arriveIcn! - flightMarkers.departTpe!) * 0.4;
+    const tip1 = flightsPinTip(leg1At);
+    expect(distanceToPolyline(tip1, projectFlightsRoute(legRoutes.melTpe, leg1At))).toBeLessThan(
+      1e-3,
+    );
+    const tip2 = flightsPinTip(leg2At);
+    expect(distanceToPolyline(tip2, projectFlightsRoute(legRoutes.tpeIcn, leg2At))).toBeLessThan(
+      1e-3,
+    );
+  });
+
+  test('lands at Melbourne, Taipei, and Incheon', () => {
+    const finalTime = flightsVideo.duration - 0.2;
+    const checks: [number, LonLat][] = [
+      [0, MEL],
+      [flightMarkers.arriveTpe!, TPE],
+      [finalTime, ICN],
+    ];
+    for (const [time, location] of checks) {
+      const tip = flightsPinTip(time);
+      const expected = flightsScreenAt(location, time);
+      expect(tip[0]).toBeCloseTo(expected[0], 3);
+      expect(tip[1]).toBeCloseTo(expected[1], 3);
+    }
+  });
+});
+
+describe('south-korea flights labels', () => {
+  test('labels Melbourne, Taipei, Incheon, and both flight legs', () => {
+    const texts = renderFlights(flightsVideo.duration - 0.2)
+      .filter((call) => call.name === 'fillText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    for (const label of ['Melbourne', 'Taipei', 'Incheon', 'MEL', 'TPE', 'ICN', 'CI58', 'CI160']) {
+      expect(joined).toContain(label);
+    }
   });
 });
