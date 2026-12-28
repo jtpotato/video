@@ -31,6 +31,7 @@ video/
 │   │   ├── theme.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── transit-and-pins.md            # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   └── video-and-spec.md              # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   ├── authoring.md
 │   ├── geology-terrain.md
 │   ├── installation.md
 │   ├── linting.md
@@ -125,6 +126,7 @@ video/
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines
 │       │   │   ├── pathfind.ts            # GeoJSON path graph construction and shortest-path solving
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
+│       │   │   ├── simplify.ts            # GeoJSON basemap simplification (Douglas-Peucker) and building filtering
 │       │   │   ├── spatial-index.ts       # Uniform-grid spatial index for culling GeoJSON features
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
@@ -151,9 +153,7 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts             # Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
-│   │   │   │   ├── cache.ts
 │   │   │   │   ├── lines.ts               # OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines
-│   │   │   │   ├── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
 │   │   │   │   └── stations.ts            # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── avatar.ts
 │   │   │   ├── bus.ts                     # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
@@ -167,11 +167,9 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts
-│   │   │   │   ├── cache.ts
 │   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
 │   │   │   │   ├── ktx.ts                 # Gyeongbu high-speed railway (KTX Seoul → Busan) alignment and station positions
-│   │   │   │   ├── line4.ts
-│   │   │   │   └── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
+│   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
