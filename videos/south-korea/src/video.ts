@@ -1,6 +1,6 @@
 /** @layout Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map */
 
-import { type Frame, linear, video } from '@video/renderer';
+import { easeOutCubic, type Frame, video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import { line4 } from './data/line4.ts';
@@ -15,7 +15,7 @@ function drawArrival(f: Frame): void {
       start: 'trainApproach',
       duration: timeline.trainArrives - timeline.trainApproach,
       from: 0.58,
-      ease: linear,
+      ease: easeOutCubic,
       path: false,
       marker: { pin: pinStyle },
       stop: {
