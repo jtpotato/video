@@ -9,6 +9,10 @@ export interface Theme {
   land: string;
   border: string;
   grid: string;
+  /** Neutral tint for frosted-glass plates (ink on dark themes, white on light). */
+  plate: string;
+  /** Hairline border for frosted-glass plates. */
+  plateBorder: string;
   fontSans: string;
   fontMono: string;
   fontSize: {
@@ -28,8 +32,10 @@ export const defaultTheme: Theme = {
   land: '#1d2b4a',
   border: '#3c527c',
   grid: '#26375b',
-  fontSans: '"Inter", "Helvetica Neue", Arial, sans-serif',
-  fontMono: '"JetBrains Mono", "SF Mono", Menlo, monospace',
+  plate: '#0b1020',
+  plateBorder: 'rgba(255, 255, 255, 0.22)',
+  fontSans: '"Noto Sans", "Noto Sans KR", sans-serif',
+  fontMono: '"Noto Sans Mono", monospace',
   fontSize: {
     title: 84,
     heading: 56,

@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { registerBundledFonts } from './fonts.ts';
 import { runOsmCli } from './osm.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
 import { contactSheet, type ContactSheetOptions, verifyVideo } from './verify.ts';
@@ -157,6 +158,7 @@ if (process.argv[2] === 'osm') {
     );
   }
   const projectDir = findProjectDir(entryPath);
+  registerBundledFonts();
 
   if (still !== undefined) {
     const canvas = createCanvas(video.width, video.height);

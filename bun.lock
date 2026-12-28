@@ -5,6 +5,7 @@
     "": {
       "name": "video",
       "devDependencies": {
+        "@napi-rs/canvas": "^1.2.1",
         "@types/bun": "1.5.0",
         "@types/node": "22.20.8",
         "@video/renderer": "workspace:*",

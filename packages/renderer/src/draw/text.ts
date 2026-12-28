@@ -21,6 +21,8 @@ export interface TextStyle {
   maxWidth?: number;
   /** Line height multiplier when wrapping (default 1.25). */
   lineHeight?: number;
+  /** Extra spacing between characters in pixels (default 0). */
+  letterSpacing?: number;
   strokeColor?: string;
   strokeWidth?: number;
   alpha?: number;
@@ -29,14 +31,42 @@ export interface TextStyle {
 /** A style object, a color string, or a bare font size in pixels. */
 export type Text = number | string | TextStyle;
 
+type SpacingContext = CanvasRenderingContext2D & { letterSpacing?: string };
+
+const GENERIC_FAMILIES = new Set([
+  'serif',
+  'sans-serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'system-ui',
+  'ui-serif',
+  'ui-sans-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'emoji',
+  'math',
+  'fangsong',
+]);
+
+const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
+
+function setIfDefined<K extends keyof TextStyle>(
+  target: TextStyle,
+  key: K,
+  value: TextStyle[K] | undefined,
+): void {
+  if (value !== undefined) {
+    target[key] = value;
+  }
+}
+
 function resolveObjectStyle(style: TextStyle, background: string): TextStyle {
-  const { size, font, weight, outline, ...rest } = style;
-  const resolved: TextStyle = {
-    ...rest,
-    fontSize: rest.fontSize ?? size,
-    fontFamily: rest.fontFamily ?? font,
-    fontWeight: rest.fontWeight ?? weight,
-  };
+  const { size, font, weight, outline, fontSize, fontFamily, fontWeight, ...rest } = style;
+  const resolved: TextStyle = { ...rest };
+  setIfDefined(resolved, 'fontSize', fontSize ?? size);
+  setIfDefined(resolved, 'fontFamily', fontFamily ?? font);
+  setIfDefined(resolved, 'fontWeight', fontWeight ?? weight);
   if (outline !== undefined) {
     resolved.strokeWidth = rest.strokeWidth ?? outline;
     resolved.strokeColor = rest.strokeColor ?? background;
@@ -55,20 +85,48 @@ export function resolveTextStyle(style: Text = {}, background = '#0b1020'): Text
   return resolveObjectStyle(style, background);
 }
 
+function quoteFamily(family: string): string {
+  const trimmed = family.trim();
+  if (trimmed === '') {
+    return '';
+  }
+  const quoted =
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"));
+  if (quoted || GENERIC_FAMILIES.has(trimmed.toLowerCase()) || SINGLE_IDENTIFIER.test(trimmed)) {
+    return trimmed;
+  }
+  return `"${trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function fontStack(fontFamily: string): string {
+  return fontFamily
+    .split(',')
+    .map(quoteFamily)
+    .filter((family) => family !== '')
+    .join(', ');
+}
+
 export function fontString(style: Text = {}): string {
   const { fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
-  return `${fontWeight ?? 500} ${fontSize ?? 48}px ${fontFamily ?? 'sans-serif'}`;
+  return `${fontWeight ?? 500} ${fontSize ?? 48}px ${fontStack(fontFamily ?? 'sans-serif')}`;
 }
 
 /** Word-wrap text to `maxWidth`, preserving explicit newlines. */
-export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+export function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  letterSpacing = 0,
+): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     const words = paragraph.split(/(\s+)/);
     let line = '';
     for (const word of words) {
       const candidate = line + word;
-      if (line !== '' && ctx.measureText(candidate).width > maxWidth) {
+      const width = ctx.measureText(candidate).width + letterSpacing * candidate.length;
+      if (line !== '' && width > maxWidth) {
         lines.push(line.trimEnd());
         line = word.trimStart();
       } else {
@@ -80,7 +138,15 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return lines;
 }
 
-function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): void {
+function hasNativeLetterSpacing(ctx: CanvasRenderingContext2D): boolean {
+  return 'letterSpacing' in ctx;
+}
+
+function setNativeLetterSpacing(ctx: CanvasRenderingContext2D, spacing: number): void {
+  (ctx as SpacingContext).letterSpacing = `${spacing}px`;
+}
+
+function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): boolean {
   ctx.font = fontString(style);
   ctx.textAlign = style.align ?? 'center';
   ctx.textBaseline = style.baseline ?? 'middle';
@@ -88,6 +154,11 @@ function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): void {
   if (style.alpha !== undefined) {
     ctx.globalAlpha *= style.alpha;
   }
+  if (!hasNativeLetterSpacing(ctx)) {
+    return false;
+  }
+  setNativeLetterSpacing(ctx, style.letterSpacing ?? 0);
+  return true;
 }
 
 function drawLine(
@@ -105,6 +176,33 @@ function drawLine(
   ctx.fillText(line, x, y);
 }
 
+function drawSpacedLine(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  [x, y]: Vec2,
+  style: TextStyle,
+): void {
+  const chars = Array.from(line);
+  if (chars.length === 0) {
+    return;
+  }
+  const spacing = style.letterSpacing ?? 0;
+  const widths = chars.map((char) => ctx.measureText(char).width);
+  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * chars.length;
+  const align = style.align ?? 'center';
+  let cursor = x;
+  if (align === 'center') {
+    cursor = x - total / 2;
+  } else if (align === 'right' || align === 'end') {
+    cursor = x - total;
+  }
+  ctx.textAlign = 'left';
+  chars.forEach((char, index) => {
+    drawLine(ctx, char, [cursor, y], style);
+    cursor += widths[index]! + spacing;
+  });
+}
+
 /** Draw (optionally wrapped) text at `(x, y)` using Canvas2D text options. */
 export function drawText(
   ctx: CanvasRenderingContext2D,
@@ -114,10 +212,37 @@ export function drawText(
 ): void {
   const resolved = resolveTextStyle(style);
   ctx.save();
-  applyTextStyle(ctx, resolved);
-  const lines = resolved.maxWidth ? wrapText(ctx, text, resolved.maxWidth) : text.split('\n');
+  const nativeSpacing = applyTextStyle(ctx, resolved);
+  const manualSpacing = nativeSpacing ? 0 : (resolved.letterSpacing ?? 0);
+  const lines = resolved.maxWidth
+    ? wrapText(ctx, text, resolved.maxWidth, manualSpacing)
+    : text.split('\n');
   const step = (resolved.fontSize ?? 48) * (resolved.lineHeight ?? 1.25);
   const startY = y - ((lines.length - 1) * step) / 2;
-  lines.forEach((line, i) => drawLine(ctx, line, [x, startY + i * step], resolved));
+  lines.forEach((line, index) => {
+    const at: Vec2 = [x, startY + index * step];
+    if (manualSpacing !== 0) {
+      drawSpacedLine(ctx, line, at, resolved);
+    } else {
+      drawLine(ctx, line, at, resolved);
+    }
+  });
   ctx.restore();
+}
+
+/** Measure single-line text width, including `letterSpacing` when set. */
+export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
+  const resolved = resolveTextStyle(style);
+  const spacing = resolved.letterSpacing ?? 0;
+  ctx.save();
+  ctx.font = fontString(resolved);
+  if (hasNativeLetterSpacing(ctx)) {
+    setNativeLetterSpacing(ctx, spacing);
+    const width = ctx.measureText(text).width;
+    ctx.restore();
+    return width;
+  }
+  const width = ctx.measureText(text).width + spacing * Array.from(text).length;
+  ctx.restore();
+  return width;
 }

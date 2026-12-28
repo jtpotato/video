@@ -27,6 +27,7 @@
   "files": [
     "dist",
     "src",
+    "fonts",
     "LICENSE",
     "README.md"
   ],

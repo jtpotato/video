@@ -155,7 +155,7 @@ contextually typed, so no `Frame` or `VideoSpec` import is needed. See
 | Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                                                                            |
-| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`                                                                                                                                                                                                                                                                                                                                                                     |
+| Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`, `f.plate(rect, options?, draw?)`                                                                                                                                                                                                                                                                                                                                   |
 | Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, progressOrOptions, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.pin([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
 | State  | `f.clear(color?)`, `f.withAlpha(a, draw)`, `f.withCamera(camera, draw)`, `f.toScreen(point, camera?)`, `f.image(source, at, size?)`, `f.size`, `f.theme`, `f.camera`, `f.ctx`                                                                                                                                                                                                                                                                                          |
@@ -171,7 +171,7 @@ Style shorthands (full option objects work everywhere too):
 - `TextStyle`: `f.text(str, x, y, 68)` sets `fontSize`; `size`, `font`, `weight`, `outline`
   alias `fontSize`, `fontFamily`, `fontWeight`, and stroke outline (default
   `theme.background`). Also `color`, `align`, `baseline`, `maxWidth`, `lineHeight`,
-  `strokeColor`, `strokeWidth`, `alpha`.
+  `letterSpacing`, `strokeColor`, `strokeWidth`, `alpha`.
 - `MarkerOptions.size` aliases `radius`; `CalloutOptions.size` and
   `GraticuleOptions.width` alias `fontSize` / `lineWidth`.
 - Transit: `f.track(points, { color, width, progress, alpha, ties?, tieSpacing?, glow? })`
@@ -193,9 +193,11 @@ explicit fades, or `scene(in, out?, draw)` /
 `scene({ name?, in?, out?, fadeIn?, fadeOut?, ease? }, draw)` for named scenes.
 `sequence(...layers)` and `reveal(frame, options, draw)` also work.
 
-`theme`: `createTheme(overrides)` returns a `Theme` with `background`, `foreground`,
-`muted`, `accent`, `water`, `land`, `border`, `grid`, `fontSans`, `fontMono`, and
-`fontSize: { title, heading, body, label }`.
+`theme`: `createTheme(overrides)` returns a `Theme` with `background`, `foreground`, `muted`,
+`accent`, `water`, `land`, `border`, `grid`, `plate`, `plateBorder`, `fontSans` (Noto Sans +
+Noto Sans KR), `fontMono` (Noto Sans Mono), `fontSize: { title, heading, body, label }`.
+Bundled OFL fonts live in `packages/renderer/fonts/` (registered headless, served at `/fonts/`
+in preview); `f.plate` draws a frosted-glass backdrop (blurred canvas + tint, hairline border, shadow; fill fallback).
 
 ### Low-level functions (still exported)
 
@@ -217,8 +219,7 @@ custom easing:
   are in **screen pixels** (divided by `camera.zoom`).
 
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
-(`feature()` for countries, `mesh()` for shared borders) and passes it to `f.geo`. Copy
-that pattern for offline vector maps — no external map service.
+(`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.
 
 For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): one fetch command plus `f.osm` / `f.points`.
 
@@ -231,9 +232,8 @@ inside a layer.
 
 The browser preview shows a clickable button for every marker, plus play/pause (`Space`),
 frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is passed to
-`mountPreview`, playback follows the audio element's clock. `renderVideo` (headless)
-automatically muxes `video.audio` (or `--audio`) if the file exists, and falls back to
-silent video with a warning if it does not.
+`mountPreview`, playback follows the audio element's clock. `renderVideo` (headless) muxes
+`video.audio` (or `--audio`) when the file exists, else falls back to silent video with a warning.
 
 ## Creating a new video project
 

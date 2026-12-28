@@ -9,6 +9,7 @@ import type { Writable } from 'node:stream';
 import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
+import { registerBundledFonts } from './fonts.ts';
 
 export interface RenderOptions {
   /** Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`). */
@@ -166,6 +167,7 @@ export async function renderVideo(
   projectDir: string,
   options: RenderOptions = {},
 ): Promise<string> {
+  registerBundledFonts();
   const plan = buildPlan(video, projectDir, options);
   mkdirSync(dirname(plan.out), { recursive: true });
   const { child, finished } = spawnFFmpeg(plan);

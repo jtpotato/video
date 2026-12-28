@@ -11,6 +11,35 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
 }
 
+const FONT_FACES = [
+  { family: 'Noto Sans', file: 'NotoSans-Variable.ttf' },
+  { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf' },
+  { family: 'Noto Sans Mono', file: 'NotoSansMono-Variable.ttf' },
+];
+
+function injectFontFaces(): void {
+  if (typeof document === 'undefined' || document.getElementById('video-renderer-fonts')) {
+    return;
+  }
+  const style = document.createElement('style');
+  style.id = 'video-renderer-fonts';
+  style.textContent = FONT_FACES.map(
+    ({ family, file }) =>
+      `@font-face{font-family:"${family}";src:url("/fonts/${file}") format("truetype");font-weight:100 900;font-style:normal;font-display:swap;}`,
+  ).join('\n');
+  document.head.append(style);
+}
+
+function whenFontsReady(draw: () => void): void {
+  if (typeof document === 'undefined' || !document.fonts) {
+    return;
+  }
+  const loads = FONT_FACES.map(({ family }) => document.fonts.load(`500 16px "${family}"`));
+  void Promise.all(loads)
+    .then(() => draw())
+    .catch(() => {});
+}
+
 interface Clock {
   time: number;
   playing: boolean;
@@ -187,6 +216,7 @@ export function mountPreview(
   video: VideoSpec,
   options: PreviewOptions = {},
 ): void {
+  injectFontFaces();
   const ctx = prepareCanvas(canvas, video);
   const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
   const scrub = createScrubber(video);
@@ -216,5 +246,6 @@ export function mountPreview(
     requestAnimationFrame(tick);
   };
   clock.draw();
+  whenFontsReady(clock.draw);
   requestAnimationFrame(tick);
 }

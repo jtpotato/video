@@ -125,7 +125,12 @@ function drawCodeBadge(frame: Frame, [x, y]: Vec2, options: StationOptions, colo
   const cx = x + radius + 34;
   const cy = y - radius - 6;
   frame.roundedRect([cx - 24, cy - 13, 48, 26], 8, { fill: color });
-  frame.text(options.code!, cx, cy, { fontSize: 15, weight: 700, color: frame.theme.background });
+  frame.text(options.code!, cx, cy, {
+    fontSize: 15,
+    weight: 700,
+    fontFamily: frame.theme.fontMono,
+    color: frame.theme.background,
+  });
 }
 
 function drawStationLabel(frame: Frame, [x, y]: Vec2, options: StationOptions): void {

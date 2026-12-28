@@ -7,86 +7,95 @@
 video/
 ├── .github/
 │   ├── workflows/
-│   │   └── ci.yml                      # Parallel CI checks (build, lint, typecheck, test, verify)
-│   └── dependabot.yml                  # Automated dependency updates
+│   │   └── ci.yml                         # Parallel CI checks (build, lint, typecheck, test, verify)
+│   └── dependabot.yml                     # Automated dependency updates
 ├── docs/
-│   ├── installation.md                 # Prerequisites and setup options
-│   ├── linting.md                      # Lint/format rules, migration writeup, and benchmarks
-│   ├── osm.md                          # OSM basemap and route fetch workflow
-│   └── repository-layout.md            # Generated file tree with header-comment descriptions (do not edit by hand)
+│   ├── installation.md                    # Prerequisites and setup options
+│   ├── linting.md                         # Lint/format rules, migration writeup, and benchmarks
+│   ├── osm.md                             # OSM basemap and route fetch workflow
+│   └── repository-layout.md               # Generated file tree with header-comment descriptions (do not edit by hand)
 ├── packages/
 │   └── renderer/
+│       ├── fonts/
+│       │   ├── NotoSans-Variable.ttf
+│       │   ├── NotoSansKR-Variable.ttf
+│       │   ├── NotoSansMono-Variable.ttf
+│       │   ├── OFL-NotoSans.txt
+│       │   ├── OFL-NotoSansKR.txt
+│       │   └── OFL-NotoSansMono.txt
 │       ├── src/
 │       │   ├── core/
-│       │   │   ├── animation.ts        # Easing functions, tweens, fades, staggers, and pulses
-│       │   │   ├── camera.ts           # Camera type, keyframe interpolation, and world/screen transforms
-│       │   │   ├── frame.ts            # Frame: compact Canvas2D drawing surface bound to time
-│       │   │   ├── image.ts            # Host-agnostic image loading for browser preview and headless Skia
-│       │   │   ├── scene.ts            # Scene windows, sequence composition, and reveal helpers
-│       │   │   └── video.ts            # VideoSpec, video() factory, and renderFrame entry point
+│       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, and pulses
+│       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
+│       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
+│       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
+│       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
+│       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
-│       │   │   ├── shapes.ts           # Canvas2D shape styles and path helpers
-│       │   │   ├── text.ts             # Text style resolution and Canvas2D text drawing
-│       │   │   └── theme.ts            # Default theme and partial theme overrides
+│       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
+│       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
+│       │   │   ├── text.ts                # Text style resolution and Canvas2D text drawing
+│       │   │   └── theme.ts               # Default theme and partial theme overrides
 │       │   ├── host/
-│       │   │   ├── bench-cli.ts        # CLI wrapper for renderer benchmarks and baseline comparison
-│       │   │   ├── benchmark-cases.ts  # Synthetic benchmark workloads
-│       │   │   ├── benchmark.ts        # Benchmark runner, statistics, and baseline reports
-│       │   │   ├── cli.ts              # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
-│       │   │   ├── dev.ts              # Live Bun preview server with HTML bundling and static assets
-│       │   │   ├── osm.ts              # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
-│       │   │   ├── preview.ts          # Interactive browser preview: scrub, step, marker buttons, audio sync
-│       │   │   ├── render.ts           # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
-│       │   │   └── verify.ts           # Frame verification and labeled contact-sheet generation
+│       │   │   ├── bench-cli.ts           # CLI wrapper for renderer benchmarks and baseline comparison
+│       │   │   ├── benchmark-cases.ts     # Synthetic benchmark workloads
+│       │   │   ├── benchmark.ts           # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
+│       │   │   ├── dev.ts                 # Live Bun preview server with HTML bundling and static assets
+│       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
+│       │   │   ├── osm.ts                 # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+│       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync
+│       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
+│       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
-│       │   │   ├── geojson.ts          # GeoJSON and graticule rendering in world coordinates
-│       │   │   ├── osm.ts              # OSM layer styles, basemap drawing, and screen-space point lists
-│       │   │   ├── overlay.ts          # Routes, markers, and callouts in lon/lat or screen space
-│       │   │   ├── path.ts             # Arc-length sampling and trimming helpers for projected polylines
-│       │   │   ├── projection.ts       # Web Mercator projection, bounds, and camera fitting
-│       │   │   └── transit.ts          # Rail tracks, stations, and animated trains along lon/lat paths
-│       │   └── index.ts                # Browser-safe public API re-exporting core, draw, and map
+│       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
+│       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
+│       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines
+│       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
+│       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
+│       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
-│       ├── README.md                   # Package README for @video/renderer
-│       ├── package.json                # Exports, bin, build scripts, and dependencies
-│       └── tsconfig.build.json         # Emits dist ESM + .d.ts for npm/Node
+│       ├── README.md                      # Package README for @video/renderer
+│       ├── package.json                   # Exports, bin, build scripts, and dependencies
+│       └── tsconfig.build.json            # Emits dist ESM + .d.ts for npm/Node
 ├── scripts/
-│   ├── check-agents-lines.ts           # Enforces the AGENTS.md line budget
-│   ├── check-agents-tokens.ts          # Enforces the AGENTS.md token budget
-│   └── generate-layout.ts              # Generates the repository layout doc from file header comments
+│   ├── check-agents-lines.ts              # Enforces the AGENTS.md line budget
+│   ├── check-agents-tokens.ts             # Enforces the AGENTS.md token budget
+│   └── generate-layout.ts                 # Generates the repository layout doc from file header comments
 ├── videos/
 │   ├── buramsan/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.json
-│   │   │   │   ├── line4-full.ts       # Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene
-│   │   │   │   └── line4.ts            # OSM Line 4 (Jinjeop Line) alignment coordinates
-│   │   │   ├── main.ts                 # Mounts the interactive preview on the canvas
-│   │   │   └── video.ts                # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
-│   │   ├── index.html                  # Browser preview page for the Buramsan arrival scene
+│   │   │   │   ├── line4-full.ts          # Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene
+│   │   │   │   └── line4.ts               # OSM Line 4 (Jinjeop Line) alignment coordinates
+│   │   │   ├── main.ts                    # Mounts the interactive preview on the canvas
+│   │   │   └── video.ts                   # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
+│   │   ├── index.html                     # Browser preview page for the Buramsan arrival scene
 │   │   ├── package.json
 │   │   └── timeline.json
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── world.ts            # Loads world-atlas TopoJSON into countries and borders
-│   │   │   ├── main.ts                 # Mounts the interactive preview on the canvas
-│   │   │   └── video.ts                # Reference VideoSpec: world map, camera track, route, markers
-│   │   ├── index.html                  # Browser preview page for the reference video
-│   │   ├── package.json                # Reference video scripts and dependencies
-│   │   └── timeline.json               # Named audio-sync markers (seconds)
-│   └── genshin-visions/                # LEGACY, FROZEN Motion Canvas project — do not extend
-├── .bun-version                        # Pinned Bun version for CI and local setup
-├── .gitignore                          # Ignored build output, caches, and local files
-├── AGENTS.md                           # Agent guide: API reference, workflow, and commit conventions
+│   │   │   │   └── world.ts               # Loads world-atlas TopoJSON into countries and borders
+│   │   │   ├── main.ts                    # Mounts the interactive preview on the canvas
+│   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
+│   │   ├── index.html                     # Browser preview page for the reference video
+│   │   ├── package.json                   # Reference video scripts and dependencies
+│   │   └── timeline.json                  # Named audio-sync markers (seconds)
+│   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
+├── .bun-version                           # Pinned Bun version for CI and local setup
+├── .gitignore                             # Ignored build output, caches, and local files
+├── AGENTS.md                              # Agent guide: API reference, workflow, and commit conventions
 ├── LICENSE
-├── README.md                           # Project overview, quick start, and rendering diagram
-├── bun.lock                            # Locked dependency versions
-├── bunfig.toml                         # Bun lint and format rules (Power of 10 in spirit)
-├── package.json                        # Workspaces, scripts, and devDependencies
-├── tests/                              # bun test suite (unit + Skia smoke checks)
-├── tsconfig.base.json                  # Shared strict TS options (including the "bun" condition)
-└── tsconfig.json                       # Single root typecheck across active packages, videos, and tests
+├── README.md                              # Project overview, quick start, and rendering diagram
+├── bun.lock                               # Locked dependency versions
+├── bunfig.toml                            # Bun lint and format rules (Power of 10 in spirit)
+├── package.json                           # Workspaces, scripts, and devDependencies
+├── tests/                                 # bun test suite (unit + Skia smoke checks)
+├── tsconfig.base.json                     # Shared strict TS options (including the "bun" condition)
+└── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
 ```
 
 ## Keeping this in sync

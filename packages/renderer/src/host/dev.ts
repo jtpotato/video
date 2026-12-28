@@ -1,8 +1,8 @@
 /** @layout Live Bun preview server with HTML bundling and static assets */
 
 import { existsSync, statSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Serve a video's index.html as a live Bun-bundled preview, plus static assets. */
 const args = process.argv.slice(2);
@@ -13,7 +13,16 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 }
 
 const root = process.cwd();
+const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
 const { default: page } = await import(pathToFileURL(resolve(root, 'index.html')).href);
+
+function serveFont(pathname: string): Response {
+  const file = resolve(fontsDir, basename(pathname));
+  if (existsSync(file) && statSync(file).isFile()) {
+    return new Response(Bun.file(file));
+  }
+  return new Response('Not found', { status: 404 });
+}
 
 const server = Bun.serve({
   port,
@@ -21,6 +30,9 @@ const server = Bun.serve({
   routes: { '/': page },
   fetch(request) {
     const pathname = new URL(request.url).pathname;
+    if (pathname.startsWith('/fonts/')) {
+      return serveFont(pathname);
+    }
     const file = resolve(root, `.${pathname}`);
     if (file.startsWith(root + sep) && existsSync(file) && statSync(file).isFile()) {
       return new Response(Bun.file(file));

@@ -66,7 +66,7 @@ describe('compact styles', () => {
   test('text accepts a bare size, short aliases, and outline', () => {
     const { frame } = makeFrame();
     frame.text('Big', 10, 20, 72);
-    expect(frame.ctx.font).toBe('500 72px "Inter", "Helvetica Neue", Arial, sans-serif');
+    expect(frame.ctx.font).toBe('500 72px "Noto Sans", "Noto Sans KR", sans-serif');
 
     frame.text('Styled', 10, 20, {
       size: 32,

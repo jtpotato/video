@@ -1,5 +1,6 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
+import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
   applyShapeStyle,
   drawArrow,
@@ -12,7 +13,7 @@ import {
   tracePolygon,
   tracePolyline,
 } from '../draw/shapes.ts';
-import { drawText, fontString, resolveTextStyle, type Text } from '../draw/text.ts';
+import { drawText, measureText, resolveTextStyle, type Text } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
 import {
   drawGeoJSON,
@@ -258,14 +259,15 @@ export class Frame {
   }
 
   measureText(text: string, style: Text = {}): number {
-    this.ctx.save();
-    this.ctx.font = fontString({
+    return measureText(this.ctx, text, {
       fontFamily: this.theme.fontSans,
       ...resolveTextStyle(style),
     });
-    const width = this.ctx.measureText(text).width;
-    this.ctx.restore();
-    return width;
+  }
+
+  /** Draw a frosted-glass plate over the canvas, then optional content on top. */
+  plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void {
+    drawPlate(this, rect, options, draw);
   }
 
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void {

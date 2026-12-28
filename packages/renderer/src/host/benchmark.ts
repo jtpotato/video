@@ -7,6 +7,7 @@ import { createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { createDefaultCases } from './benchmark-cases.ts';
+import { registerBundledFonts } from './fonts.ts';
 
 export interface BenchmarkCase {
   name: string;
@@ -185,6 +186,7 @@ export function runBenchmarks(
   cases: BenchmarkCase[],
   options: BenchmarkOptions = {},
 ): BenchmarkReport {
+  registerBundledFonts();
   const resolved = resolveOptions(options);
   return {
     createdAt: new Date().toISOString(),

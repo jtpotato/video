@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 
 import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { registerBundledFonts } from './fonts.ts';
 
 export interface SampleOptions {
   /** Explicit times in seconds; overrides automatic sampling. */
@@ -171,6 +172,7 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
  * non-determinism, and uniform (accidentally blank) frames.
  */
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
+  registerBundledFonts();
   const scale = options.scale ?? 1;
   const width = Math.max(1, Math.round(video.width * scale));
   const height = Math.max(1, Math.round(video.height * scale));
@@ -267,6 +269,7 @@ export function contactSheet(
   projectDir: string,
   options: ContactSheetOptions = {},
 ): { path: string; times: number[] } {
+  registerBundledFonts();
   const times = sampleTimes(video, options);
   const layout = createSheetLayout(video, options);
   const rows = Math.max(1, Math.ceil(times.length / layout.columns));
