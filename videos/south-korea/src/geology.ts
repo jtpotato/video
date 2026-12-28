@@ -1,12 +1,6 @@
 /** @layout Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted */
 
-import {
-  isGraniteFeature,
-  kigamCategories,
-  kigamCategory,
-  loadGeology,
-  loadTerrain,
-} from '@video/data';
+import { isGraniteFeature, kigamCategories, kigamCategory, loadGeology } from '@video/data';
 import { geologyStory, type GroundLabel, timeline, video } from '@video/renderer';
 
 import { theme } from './theme.ts';
@@ -18,9 +12,6 @@ const DURATION = 18.6;
 const geology = await loadGeology(SEOUL_BBOX, {
   cache: new URL('./data/geology.json', import.meta.url),
 });
-const terrain = await loadTerrain(SEOUL_BBOX, {
-  cache: new URL('./data/terrain.json', import.meta.url),
-});
 
 const cues = timeline({
   bukhansan: 1.8,
@@ -31,13 +22,13 @@ const cues = timeline({
 
 const towns: GroundLabel[] = [
   { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
-  { at: [127.047, 37.738], name: '의정부', detail: 'Uijeongbu' },
+  { at: [127.047, 37.738], name: '의정부', detail: 'Uijeongbu', major: false },
   { at: [127.216, 37.636], name: '남양주', detail: 'Namyangju' },
-  { at: [127.13, 37.594], name: '구리', detail: 'Guri' },
-  { at: [127.214, 37.539], name: '하남', detail: 'Hanam' },
+  { at: [127.13, 37.594], name: '구리', detail: 'Guri', major: false },
+  { at: [127.214, 37.539], name: '하남', detail: 'Hanam', major: false },
   { at: [127.137, 37.42], name: '성남', detail: 'Seongnam' },
-  { at: [126.988, 37.429], name: '과천', detail: 'Gwacheon' },
-  { at: [126.866, 37.479], name: '광명', detail: 'Gwangmyeong' },
+  { at: [126.988, 37.429], name: '과천', detail: 'Gwacheon', major: false },
+  { at: [126.866, 37.479], name: '광명', detail: 'Gwangmyeong', major: false },
   { at: [126.783, 37.504], name: '부천', detail: 'Bucheon' },
   { at: [126.833, 37.658], name: '고양', detail: 'Goyang' },
 ];
@@ -101,9 +92,8 @@ const peaks: GroundLabel[] = [
     detail: 'Samseongsan · 480 m',
     kind: 'peak',
     group: 'gwanaksan',
-    offset: [0, 30],
   },
-  { at: [126.988, 37.551], name: '남산', detail: 'Namsan · 262 m', kind: 'peak', offset: [0, 30] },
+  { at: [126.988, 37.551], name: '남산', detail: 'Namsan · 262 m', kind: 'peak' },
   { at: [127.055, 37.408], name: '청계산', detail: 'Cheonggyesan · 618 m', kind: 'peak' },
   { at: [127.181, 37.479], name: '남한산성', detail: 'Namhansanseong · 480 m', kind: 'peak' },
 ];
@@ -115,7 +105,7 @@ export const story = geologyStory({
   extent: SCENE_EXTENT,
   markers: cues,
   duration: DURATION,
-  overview: { bounds: SCENE_EXTENT, pitch: 32, heading: -56 },
+  overview: { bounds: SCENE_EXTENT, pitch: 32, heading: -56, padding: 0.1 },
   style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
   bokeh: { maxBlur: 8 },
   targets: [
@@ -168,8 +158,8 @@ export const story = geologyStory({
     title: 'Bedrock geology',
     position: 'bottom-left',
     margin: 36,
-    swatchSize: 16,
-    fontSize: 21,
+    swatchSize: 18,
+    fontSize: 24,
     fade: [0.2, 0.6],
   },
 });
@@ -179,7 +169,11 @@ export default video({
   duration: DURATION,
   markers: cues,
   theme,
-  attribution: [geology, terrain, { maxWidth: 1160, margin: 24 }],
+  attribution: [
+    { text: 'Geology: KIGAM 1:50,000', licence: 'CC BY-NC' },
+    { text: 'Terrain: Mapzen / SRTM' },
+    { text: 'Natural Earth' },
+  ],
   camera3d: story.camera3d,
   render: [story.drawMap, story.drawLabels, story.drawLegend],
 });

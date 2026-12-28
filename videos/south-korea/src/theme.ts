@@ -27,5 +27,5 @@ export const pinStyle: PinStyle = {
 export const flightPinStyle: PinStyle = {
   ...pinStyle,
   metres: undefined,
-  size: 76,
+  size: 88,
 };

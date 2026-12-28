@@ -45,8 +45,8 @@ function stopAlongPath(korean: string, latin: string, location: LonLat): KtxStop
 
 /** Main stations along the KTX ride (coordinates from the OSM stop nodes). */
 export const ktxStops = {
-  seoul: stopAlongPath('서울', 'Seoul Station', [126.9707, 37.5547]),
+  seoul: stopAlongPath('서울', 'Seoul', [126.9707, 37.5547]),
   daejeon: stopAlongPath('대전', 'Daejeon', [127.43611, 36.33054]),
   dongdaegu: stopAlongPath('동대구', 'Dongdaegu', [128.63003, 35.87993]),
-  busan: stopAlongPath('부산', 'Busan Station', [129.0422, 35.115]),
+  busan: stopAlongPath('부산', 'Busan', [129.0422, 35.115]),
 } as const;

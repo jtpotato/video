@@ -19,6 +19,12 @@ const walk = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, {
 });
 
 function drawWalkScene(f: Frame): void {
+  f.track(walk.points, {
+    color: walkAmber,
+    width: 7,
+    casing: { color: '#ffffff', width: 13 },
+    alpha: 0.2,
+  });
   f.journey(
     {
       mode: 'walk',
@@ -30,7 +36,6 @@ function drawWalkScene(f: Frame): void {
       stop: {
         symbol: 'peak',
         label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
-        labelOffset: [0, -178],
       },
     },
     {
@@ -38,8 +43,7 @@ function drawWalkScene(f: Frame): void {
         symbol: 'station',
         pulse: false,
         station: { ...stationStyle, code: '408' },
-        label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
-        labelOffset: [0, -178],
+        label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
       },
     },
   );

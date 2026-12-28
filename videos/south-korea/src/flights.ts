@@ -11,6 +11,7 @@ import {
   type Size,
   timeline,
   tween,
+  type Vec2,
   video,
 } from '@video/renderer';
 
@@ -111,16 +112,19 @@ function drawWorld(f: Frame): void {
   f.geo(world.borders, { stroke: f.theme.border, width: 1.4, alpha: 0.85 });
 }
 
+const PLATE_ABOVE: Vec2 = [0, -172];
+const PLATE_BELOW: Vec2 = [0, 88];
+
 function drawLabels(f: Frame): void {
   const melbourne = f.station(MEL, undefined, stationStyle);
   const taipei = f.station(TPE, undefined, stationStyle);
   const incheon = f.station(ICN, undefined, stationStyle);
-  f.placeLabel(melbourne, { primary: 'Melbourne', secondary: 'YMML' }, { offset: [0, 118] });
+  f.placeLabel(melbourne, { primary: 'Melbourne', secondary: 'YMML' }, { offset: PLATE_BELOW });
   f.placeLabel(
     taipei,
     { primary: 'Taipei', secondary: 'RCTP' },
     {
-      offset: [-210, -110],
+      offset: PLATE_ABOVE,
       alpha: f.fade(cues.arriveTpe - 1.4, undefined, 0.7),
     },
   );
@@ -128,27 +132,27 @@ function drawLabels(f: Frame): void {
     incheon,
     { primary: 'Incheon', secondary: 'RKSI' },
     {
-      offset: [0, -152],
+      offset: PLATE_ABOVE,
       alpha: f.fade(cues.arriveIcn - 1.2, undefined, 0.7),
     },
   );
 }
 
-function drawLegCallouts(f: Frame, leg1: number, leg2: number): void {
-  const first = f.screen(pointAlongRoute(legRoutes.melTpe, 0.42));
-  const second = f.screen(pointAlongRoute(legRoutes.tpeIcn, 0.5));
-  f.callout(first, 'CI58 · YMML → RCTP', {
-    offset: [-170, -120],
-    color: walkAmber,
-    size: 22,
-    alpha: f.fade(cues.departMel + 0.8, cues.arriveTpe - 0.4, 0.5) * Math.min(1, leg1 * 4),
-  });
-  f.callout(second, 'CI160 · RCTP → RKSI', {
-    offset: [180, 90],
-    color: walkAmber,
-    size: 22,
-    alpha: f.fade(cues.departTpe + 0.4, cues.arriveIcn - 0.8, 0.5) * Math.min(1, leg2 * 4),
-  });
+function drawLegChip(f: Frame, leg1: number, leg2: number): void {
+  const first = f.fade(cues.departMel + 0.5, cues.arriveTpe - 0.25, 0.35);
+  const second = f.fade(cues.departTpe + 0.25, cues.arriveIcn - 0.35, 0.35);
+  if (first > 0.01) {
+    f.chip('CI58 · YMML → RCTP', {
+      color: walkAmber,
+      alpha: first * Math.min(1, leg1 * 4),
+    });
+  }
+  if (second > 0.01) {
+    f.chip('CI160 · RCTP → RKSI', {
+      color: walkAmber,
+      alpha: second * Math.min(1, leg2 * 4),
+    });
+  }
 }
 
 function drawFlights(f: Frame, pose: FlightPose): void {
@@ -160,7 +164,7 @@ function drawFlights(f: Frame, pose: FlightPose): void {
     f.track(legRoutes.tpeIcn, { ...legStyle, progress: leg2 });
   }
   drawLabels(f);
-  drawLegCallouts(f, leg1, leg2);
+  drawLegChip(f, leg1, leg2);
   f.pin(at, undefined, flightPinStyle);
 }
 

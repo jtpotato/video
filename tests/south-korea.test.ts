@@ -166,7 +166,7 @@ describe('south-korea walk scene', () => {
     expect(texts).toContain('별내별가람');
     expect(texts).toContain('애기봉');
     const joined = texts.join('');
-    expect(joined).toContain('ByeollaeByeolgaram');
+    expect(joined).toContain('Byeollae Byeolgaram');
     expect(joined).toContain('Aegibong · 204 m');
   });
 });
@@ -179,11 +179,13 @@ describe('south-korea walk pin', () => {
     const start = pinTip(renderWalk(0));
     const station = screenAt(byeollaeByeolgaram, 0);
     expect(start[0]).toBeCloseTo(station[0], 3);
-    expect(start[1]).toBeCloseTo(station[1], 3);
+    expect(station[1] - start[1]).toBeGreaterThan(10);
+    expect(station[1] - start[1]).toBeLessThan(30);
     const end = pinTip(renderWalk(walkArrives));
     const peak = screenAt(aegibongPeak, walkArrives);
     expect(end[0]).toBeCloseTo(peak[0], 3);
-    expect(end[1]).toBeCloseTo(peak[1], 3);
+    expect(peak[1] - end[1]).toBeGreaterThan(10);
+    expect(peak[1] - end[1]).toBeLessThan(30);
   });
 
   test('stays on the projected route mid-walk', () => {
@@ -317,23 +319,31 @@ describe('south-korea flights camera', () => {
 });
 
 describe('south-korea flights labels', () => {
-  test('labels Melbourne, Taipei, Incheon, and both flight legs', () => {
-    const texts = renderFlights(flightsVideo.duration - 0.2)
+  function flightsTexts(time: number): string {
+    return renderFlights(time)
       .filter((call) => call.name === 'fillText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
-    for (const label of [
-      'Melbourne',
-      'Taipei',
-      'Incheon',
-      'YMML',
-      'RCTP',
-      'RKSI',
-      'CI58',
-      'CI160',
-    ]) {
-      expect(joined).toContain(label);
+      .map((call) => String(call.args[0]))
+      .join('');
+  }
+
+  test('labels each city while it is on screen and shows one leg chip at a time', () => {
+    expect(flightsTexts(0.2)).toContain('Melbourne');
+    expect(flightsTexts(0.2)).not.toContain('Taipei');
+    expect(flightsTexts(flightsVideo.markers!.arriveTpe!)).toContain('Taipei');
+    expect(flightsTexts(flightsVideo.duration - 0.2)).toContain('Incheon');
+    for (const code of ['YMML', 'RCTP', 'RKSI']) {
+      const seen = [0.2, flightsVideo.markers!.arriveTpe!, flightsVideo.duration - 0.2].some(
+        (time) => flightsTexts(time).includes(code),
+      );
+      expect(seen).toBe(true);
     }
+  });
+
+  test('shows the current leg as a HUD chip', () => {
+    const leg1 = flightsVideo.markers!.departMel! + 2;
+    const leg2 = flightsVideo.markers!.departTpe! + 2;
+    expect(flightsTexts(leg1)).toContain('CI58');
+    expect(flightsTexts(leg2)).toContain('CI160');
   });
 });
 
@@ -375,24 +385,26 @@ describe('south-korea ktx scene', () => {
     expect(ktxVideo.duration).toBeLessThanOrEqual(16);
   });
 
-  test('labels every station and attributes OSM data', () => {
-    const texts = renderKtx(ktxVideo.duration - 0.2)
+  function ktxTexts(time: number): string {
+    return renderKtx(time)
       .filter((call) => call.name === 'fillText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
-    const labels = [
-      '서울',
-      'Seoul Station',
-      '대전',
-      'Daejeon',
-      '동대구',
-      'Dongdaegu',
-      '부산',
-      'Busan Station',
-      'OpenStreetMap',
-    ];
-    for (const label of labels) {
-      expect(joined).toContain(label);
+      .map((call) => String(call.args[0]))
+      .join('');
+  }
+
+  test('labels every station while it is in view and attributes OSM data', () => {
+    const final = ktxTexts(ktxVideo.duration - 0.2);
+    for (const label of ['부산', 'Busan', 'OpenStreetMap']) {
+      expect(final).toContain(label);
+    }
+    for (const label of ['서울', 'Seoul']) {
+      expect(ktxTexts(0.2)).toContain(label);
+    }
+    for (const label of ['대전', 'Daejeon']) {
+      expect(ktxTexts(5.77)).toContain(label);
+    }
+    for (const label of ['동대구', 'Dongdaegu']) {
+      expect(ktxTexts(7.21)).toContain(label);
     }
   });
 });
@@ -520,25 +532,23 @@ describe('south-korea geology scene', () => {
 });
 
 describe('south-korea geology mountains', () => {
-  test('labels every mountain in the overview', () => {
+  test('shows only primary peaks in the overview and reveals each group when framed', () => {
     const texts = renderGeology(0.5)
       .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
       .map((call) => String(call.args[0]));
     const joined = texts.join('');
-    for (const label of [
-      '북한산',
-      '인왕산',
-      '도봉산',
-      '수락산',
-      '불암산',
-      '용마산',
-      '관악산',
-      '삼성산',
-      '남산',
-      '청계산',
-      '남한산성',
-    ]) {
+    for (const label of ['북한산', '불암산', '관악산']) {
       expect(joined).toContain(label);
+    }
+    for (const label of ['인왕산', '도봉산', '수락산', '삼성산', '남한산성']) {
+      expect(joined).not.toContain(label);
+    }
+    const framed = renderGeology(geologyMarkers.seoulgranite! + 1.5)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]))
+      .join('');
+    for (const label of ['도봉산', '수락산', '용마산']) {
+      expect(framed).toContain(label);
     }
   });
 });

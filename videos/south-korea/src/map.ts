@@ -8,7 +8,13 @@ import { line4Blue, paper } from './theme.ts';
 
 export function drawBasemap(f: Frame): void {
   f.clear(f.theme.background);
-  f.osm(basemap, { variant: 'light' });
+  f.osm(basemap, {
+    variant: 'light',
+    styles: {
+      building: { fill: '#dfdbd1' },
+      road_path: { stroke: '#cec8bb' },
+    },
+  });
 }
 
 export const attributions = [basemap, line4Attributions] as const;

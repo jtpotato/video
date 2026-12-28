@@ -20,14 +20,14 @@ function drawArrival(f: Frame): void {
       from: 0.58,
       pin: pinStyle,
       station: { ...stationStyle, code: '408' },
-      label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+      label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
     }),
   );
 }
 
 export default video({
   name: 'south-korea',
-  duration: 7.35,
+  duration: 7.95,
   markers: cues,
   theme,
   attribution: attributions,
