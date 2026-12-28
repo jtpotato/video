@@ -343,6 +343,40 @@ describe('arrival pin option', () => {
   });
 });
 
+describe('arrival pin alignment', () => {
+  test('stopBefore does not offset a pin: the tip lands on the station center', () => {
+    const { frame, calls } = makeFrame(4);
+    drawArrival(frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      stopBefore: 120,
+      track: false,
+      pin: { size: 80 },
+    });
+    const station = frame.screen(westToEast[2]!);
+    const tip = calls.find((c) => c.name === 'moveTo')!.args;
+    expect(tip[0] as number).toBeCloseTo(station[0], 3);
+    expect(tip[1] as number).toBeCloseTo(station[1], 3);
+  });
+
+  test('drawArrival draws the pin beneath the station badge', () => {
+    const { frame, calls } = makeFrame(4);
+    drawArrival(frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      track: false,
+      code: '408',
+      pin: { size: 80 },
+    });
+    const pinBody = calls.findIndex((c) => c.name === 'bezierCurveTo');
+    const stationBadge = calls.findIndex((c) => c.name === 'arc' && c.args[2] === 13);
+    expect(pinBody).toBeGreaterThanOrEqual(0);
+    expect(stationBadge).toBeGreaterThan(pinBody);
+  });
+});
+
 describe('frame-bound transit helpers', () => {
   test('track, station, train and arrival delegate with marker names', () => {
     const { frame, calls } = makeFrame(3, { depart: 1 });

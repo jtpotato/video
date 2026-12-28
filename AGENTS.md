@@ -177,14 +177,14 @@ Style shorthands (full option objects work everywhere too):
 - Transit: `f.track(points, { color, width, progress, alpha, ties?, tieSpacing?, glow? })`
   draws one thick rail line (ties opt-in, spaced in metres and world-anchored; glow off by
   default). `f.station(location, label?, { code, radius, pulse?, halo?, glow? })` draws a
-  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, pulse?,
-glow?, labelOffset?, labelStyle? })` draws a location pin anchored at its tip; `metres`
-  sets ground height so it scales with camera zoom. `f.train(points, progress, { length,
-width, cars, glow? })` draws a top-down train (glow default 0). `f.arrival(points,
-options)` draws track + station + train (or `pin`) from `from` (0..1, default 0) to the
-  end, stopping `stopBefore` screen px short, then pulsing; options also include `start`,
-  `duration`, `ease`, `arrivalPulse`, `label`, `code`, `track` (`false` skips the track
-  stroke), `pin`, `train`, `station`. `f.marker` accepts `glow: false`.
+  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, pulse?, glow?, image?,
+labelOffset?, labelStyle? })` draws a location pin anchored at its tip; `metres` scales with camera
+  zoom and `image` center-crops an avatar into the pin head (replaces the hole). `f.train(points,
+progress, { length, width, cars, glow? })` draws a top-down train (glow default 0). `f.arrival(points,
+options)` draws track + station + train (or `pin`) from `from` (0..1, default 0) to the end,
+  stopping a train `stopBefore` screen px short (ignored for `pin`, whose tip lands on the station
+  beneath the badge), then pulsing; options also include `start`, `duration`, `ease`, `arrivalPulse`,
+  `label`, `code`, `track` (`false` skips the track stroke), `pin`, `train`, `station`. `f.marker` accepts `glow: false`.
 
 Scene windows in `render` (composed in draw order, faded automatically, skipped when
 opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),

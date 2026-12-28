@@ -294,14 +294,14 @@ export interface ArrivalOptions {
   code?: string;
   /** Pulse period in seconds after arrival; 0 disables (default 1.8). */
   arrivalPulse?: number;
-  /** Screen pixels to stop short of the station marker (default 0). */
+  /** Screen pixels to stop a train short of the station marker (default 0). Ignored when `pin` is set so the pin tip lands on the station. */
   stopBefore?: number;
   /** Fraction of the path (0..1) where the train begins (default 0). */
   from?: number;
   alpha?: number;
   /** Track style, or `false` to skip drawing the track (e.g. when the full line is drawn separately). */
   track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'> | false;
-  /** Draw a moving location pin instead of a train. */
+  /** Draw a moving location pin instead of a train; drawn beneath the station badge with its tip landing on the station. */
   pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse'>;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
   station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
@@ -317,7 +317,7 @@ function arrivalPulse(frame: Frame, period: number, progress: number): number | 
 
 function travelProgress(frame: Frame, options: ArrivalOptions, progress: number): number {
   const from = Math.max(0, Math.min(1, options.from ?? 0));
-  const stopBefore = options.stopBefore ?? 0;
+  const stopBefore = options.pin ? 0 : (options.stopBefore ?? 0);
   let end = 1;
   if (stopBefore > 0) {
     const camera = options.camera ?? frame.camera;
@@ -342,35 +342,43 @@ function drawArrivalTrack(frame: Frame, options: ArrivalOptions, alpha: number):
   });
 }
 
-function drawArrivalMarker(
+function drawArrivalPin(
   frame: Frame,
   options: ArrivalOptions,
   progress: number,
   alpha: number,
 ): void {
-  const travel = travelProgress(frame, options, progress);
-  if (options.pin) {
-    drawPin(frame, {
-      ...options.pin,
-      location: pointAlongRoute(options.points, travel),
-      camera: options.camera,
-      alpha: alphaScale(options.pin.alpha, alpha),
-    });
+  if (!options.pin) {
     return;
   }
+  drawPin(frame, {
+    ...options.pin,
+    location: pointAlongRoute(options.points, travelProgress(frame, options, progress)),
+    camera: options.camera,
+    alpha: alphaScale(options.pin.alpha, alpha),
+  });
+}
+
+function drawArrivalTrain(
+  frame: Frame,
+  options: ArrivalOptions,
+  progress: number,
+  alpha: number,
+): void {
   const train = options.train ?? {};
   drawTrain(frame, {
     ...train,
     points: options.points,
     camera: options.camera,
-    progress: travel,
+    progress: travelProgress(frame, options, progress),
     alpha: alphaScale(train.alpha, alpha),
   });
 }
 
 /**
  * One-call transit arrival: track + station + train (or pin) pulling in from `from` along the path.
- * Pass `track: false` to draw only the station and marker.
+ * Pass `track: false` to draw only the station and marker. Pins are drawn beneath the station
+ * badge and ignore `stopBefore`, so the pin tip lands on the station center.
  */
 export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const station = options.points[options.points.length - 1];
@@ -381,6 +389,7 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const alpha = alphaScale(options.alpha);
   const stop = options.station ?? {};
   drawArrivalTrack(frame, options, alpha);
+  drawArrivalPin(frame, options, progress, alpha);
   const at = drawStation(frame, {
     ...stop,
     location: station,
@@ -390,6 +399,8 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
     pulse: arrivalPulse(frame, options.arrivalPulse ?? 1.8, progress),
     alpha: alphaScale(stop.alpha, alpha),
   });
-  drawArrivalMarker(frame, options, progress, alpha);
+  if (!options.pin) {
+    drawArrivalTrain(frame, options, progress, alpha);
+  }
   return at;
 }
