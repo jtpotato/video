@@ -74,7 +74,7 @@ your own code.
 | Import                      | Contents                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `@video/renderer`           | Browser-safe core: `VideoSpec`, `Frame`, animation, scenes, camera, shapes, text, themes, map projection and overlays |
-| `@video/renderer/preview`   | `mountPreview` — interactive browser scrubber, frame stepping, marker buttons, audio sync                             |
+| `@video/renderer/preview`   | `mountPreview`, `mountPreviewScenes` — browser scrubber, frame stepping, markers, audio sync, scene switcher          |
 | `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                     |
 | `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism and blank-frame checks                                     |
 | `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                        |

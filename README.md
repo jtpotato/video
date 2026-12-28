@@ -54,8 +54,11 @@ export default video({
 });
 ```
 
-The preview page is generated from `src/video.ts` — no `index.html` or `src/main.ts`
-needed. Add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom
+The preview page is generated from the project's scene registry — no `index.html` or
+`src/main.ts` needed. A project's scenes live in `scenes.json` (a map of scene names
+to video entry files, plus an optional `default`); a project without one falls back
+to `src/video.ts`. The preview server shows a scene switcher for multi-scene projects.
+Add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom
 `index.html` to override the generated page:
 
 ```ts
@@ -79,13 +82,17 @@ A minimal `package.json` for a standalone video project:
   "scripts": {
     "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
     "build": "bun ../../packages/renderer/src/host/build.ts",
-    "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 3.5",
-    "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
-    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
+    "still": "bun ../../packages/renderer/src/host/cli.ts --still 3.5",
+    "render": "bun ../../packages/renderer/src/host/cli.ts",
+    "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
   },
   "dependencies": { "@video/renderer": "workspace:*" }
 }
 ```
+
+Project scripts run the whole project: `dev` serves one preview with a scene
+switcher, `build` bundles every scene, and `still` / `render` / `verify` process
+every scene in `scenes.json` (or `src/video.ts` when there is no registry).
 
 Then `bun install` and `bun run dev`. Add the folder name to `active` in
 [`videos.json`](videos.json) to include it in root scripts and CI; otherwise run it
@@ -108,9 +115,11 @@ Root scripts only run **active** videos. The active set is the `active` array in
 - `bun run active` prints the active projects.
 - Run one project on demand (active or not): `bun run dev buramsan`,
   `bun run verify map-starter`, or `bun run dev -- buramsan`.
-- Run one scene of a project: `bun run dev buramsan/walk` runs the project's
-  `dev:walk` script. Scene scripts are named `<action>:<scene>` in the project's
-  `package.json`; unprefixed scripts are the default scene.
+- Scenes are per project, not per command: `bun run dev buramsan` starts one
+  preview server and the page has tabs to switch between the project's scenes
+  (`arrival`, `walk`) without reloading. Scenes are declared in
+  `videos/<name>/scenes.json`; `still`, `render`, and `verify` process every scene
+  in the registry.
 - `--all` runs every workspace video: `bun run verify --all`, `bun run build --all`.
 - Extra flags after the target are forwarded to the project script:
   `bun run still buramsan --still 8`.
@@ -184,7 +193,7 @@ From the repository root:
 | `bun run dev`                            | Run preview servers for active videos                                                 |
 | `bun run verify`                         | Frame checks + contact sheets for active videos                                       |
 | `bun run active`                         | List active video projects from `videos.json`                                         |
-| `bun run dev <project>[/<scene>]`        | Run one project's preview server (or scene)                                           |
+| `bun run dev <project>`                  | Run one project's preview server with its scene switcher                              |
 | `bun run verify --all`                   | Frame checks + contact sheets for every workspace video                               |
 | `bun run bench`                          | Renderer performance benchmarks with baseline comparison                              |
 | `bun --filter @video/map-starter dev`    | Run one video's preview server                                                        |
@@ -192,11 +201,12 @@ From the repository root:
 | `bun --filter @video/map-starter render` | Render the full MP4                                                                   |
 
 Direct CLI (from a video directory, or with `bunx video-renderer` when installed
-as a package):
+as a package). With no entry it runs every scene in the project's `scenes.json`
+(or `src/video.ts`); pass one or more entry files to target specific scenes:
 
 ```bash
-bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 8
-bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet
+bun ../../packages/renderer/src/host/cli.ts --still 8
+bun ../../packages/renderer/src/host/cli.ts --check --sheet
 bun ../../packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
 bun ../../packages/renderer/src/host/cli.ts src/video.ts --start 3 --duration 4 --fps 30 --crf 20
 bun ../../packages/renderer/src/host/cli.ts src/video.ts --audio assets/audio.m4a
@@ -206,11 +216,15 @@ Useful flags: `--still <s>` (writes `output/still-<s>.png` or `--png <path>`),
 `--sheet` (contact sheet with `--samples`, `--cols`, `--tile`, `--times`),
 `--check` (determinism / non-finite / blank-frame checks, `--verify-scale`), and
 `--out`, `--start`, `--duration`, `--fps`, `--scale`, `--crf`, `--audio`.
+Multi-scene projects include the scene name in default outputs
+(`output/contact-sheet-<scene>.png`, `output/still-<scene>-<s>.png`,
+`output/<scene>.mp4`); explicit `--png`, `--sheet-out`, and `--out` require a
+single scene.
 
 Always run `--check --sheet` before considering a visual change done: it renders
 sampled frames plus every named timeline marker into
-`output/contact-sheet.png`, and fails on render errors, non-finite numbers, or
-non-determinism.
+`output/contact-sheet.png` (or `output/contact-sheet-<scene>.png` per scene), and
+fails on render errors, non-finite numbers, or non-determinism.
 
 ## API at a glance
 
@@ -245,8 +259,8 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
    tooling in `host/`. Update `AGENTS.md` when you add public API.
 3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
-   edits to `packages/renderer/src` are picked up immediately), and check the whole
-   timeline with `bun run verify <name>`.
+   switch scenes with the tabs in the preview; edits to `packages/renderer/src` are
+   picked up immediately), and check every scene with `bun run verify <name>`.
 4. **Keep the two hosts in sync**: `@video/renderer` core must stay browser-safe
    (no Node imports or `@napi-rs/canvas`), avoid Canvas2D APIs that differ
    between browsers and Skia (e.g. `ctx.roundRect` — use `draw/shapes.ts`), and

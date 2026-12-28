@@ -9,32 +9,28 @@ in the same commit / branch and immediately use it.
 
 ## Why this stack
 
-- **Custom TypeScript renderer (`@video/renderer`)**, not an off-the-shelf framework: map
-  views need smooth camera pan/zoom and animated geographic overlays, so we own camera,
-  timeline, projection, and drawing primitives.
-- **TypeScript**: strict compiler feedback makes AI-authored code reliable and refactorable;
-  Canvas2D is shared by the browser preview and headless Skia rendering.
+- **Custom TypeScript renderer (`@video/renderer`)**: map views need smooth camera pan/zoom
+  and animated overlays, so we own camera, timeline, projection, and drawing.
+- **TypeScript**: strict compiler feedback; Canvas2D is shared by browser preview and headless Skia.
 - **One draw path, two hosts**: `Frame` wraps Canvas2D — `<canvas>` in the browser,
   `@napi-rs/canvas` (Skia) piped as RGBA into `ffmpeg` offline; video code is host-agnostic.
-- **Pure function of time**: `render(frame)` draws everything from `frame.time` with no
-  accumulated state, so any frame renders in isolation for scrubbing, still checks, and
-  deterministic 60fps export.
-- **Bun workspaces**: `@video/renderer` is linked via `workspace:*`; editing the library
-  changes all videos immediately.
+- **Pure function of time**: `render(frame)` draws from `frame.time` with no state, so any
+  frame renders in isolation for scrubbing, stills, and deterministic 60fps export.
+- **Bun workspaces**: `@video/renderer` links via `workspace:*`; library edits reach all videos immediately.
 
 ## Repository layout
 
-See [docs/repository-layout.md](docs/repository-layout.md) — an auto-generated file tree
-with optional `@layout` descriptions on important files. After adding or renaming files,
-run `bun run docs:layout` (CI checks it with `bun run lint:layout`).
+See [docs/repository-layout.md](docs/repository-layout.md) — auto-generated tree with optional
+`@layout` notes on important files. After adding/renaming files, run `bun run docs:layout`
+(CI checks with `bun run lint:layout`).
 
-Distribution: primary use is **clone it (or use it as a GitHub template) and edit the
-source** — videos and renderer evolve together in one commit. `@video/renderer` is also
-publishable: `"bun"`/`"development"` exports map to `src/*.ts`; other conditions to
-`dist/*.js` + `.d.ts` (built by `bun install` / `prepublishOnly`).
+Distribution: **clone it (or use it as a GitHub template) and edit the source** — videos
+and renderer evolve together. `@video/renderer` is also publishable: `"bun"`/`"development"`
+exports map to `src/*.ts`; other conditions to `dist/*.js` + `.d.ts` (built by `bun install` /
+`prepublishOnly`).
 
-Legacy: `videos/genshin-visions` is archived and excluded from workspaces, linting,
-typechecking, and root scripts. Do not add features there; extend `@video/renderer` instead.
+Legacy: `videos/genshin-visions` is archived and excluded from workspaces, lint, typecheck,
+and root scripts; extend `@video/renderer` instead.
 
 ## Fast toolchain
 
@@ -61,20 +57,21 @@ bun run lint:agents         # AGENTS.md line (<300) + token (<=5000) budgets
 bun run lint:fix            # bun lint --fix + bun fmt
 bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
 bun run active              # list active videos from videos.json
-bun run dev [project[/scene]]  # active videos by default; one project/scene on demand
+bun run dev [project]       # active videos by default; one project on demand
 bun run verify --all        # every workspace video, active or not
 bun --filter @video/map-starter dev|still|render  # preview, single PNG frame, full MP4
 ```
 
 Root scripts (`dev`, `still`, `render`, `verify`, `build`) only touch `videos.json`'s
-`active` projects; `bun run <action> <project>[/<scene>]` runs one project or its
-`<action>:<scene>` script; `--all` runs every workspace video. CI covers active videos.
+`active` projects; `bun run <action> <project>` runs one project; `--all` runs every
+workspace video. CI covers active videos. Commands are project-level: `dev` serves one
+preview with a scene switcher, and `still`/`render`/`verify` process every scene.
 
 Direct CLI (from a video directory, e.g. `videos/map-starter`):
-`bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 8` (also `--duration 2
---scale 0.5 --out output/draft.mp4`, `--start 3 --duration 4 --fps 30 --crf 20`,
-`--audio assets/audio.m4a`). `--still <seconds>` writes `output/still-<seconds>.png` (or
-`--png <path>`) without ffmpeg.
+`bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every scene in
+`scenes.json` or `src/video.ts`; also `--duration 2 --scale 0.5 --out output/draft.mp4`,
+`--start 3 --duration 4 --fps 30 --crf 20`, `--audio assets/audio.m4a`). `--still <s>`
+writes `output/still-<s>.png` (or `--png <path>`) without ffmpeg.
 
 ### Lint rules (Power of 10 in spirit)
 
@@ -229,10 +226,11 @@ Keep narration timestamps in `videos/<name>/timeline.json` and import it in `vid
 for seconds (throws if missing), or prefer `f.at('drawRoute')` / `f.tween('drawRoute', 1.5)`
 inside a layer.
 
-The browser preview shows a clickable button for every marker, plus play/pause (`Space`),
-frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is passed to
-`mountPreview`, playback follows the audio element's clock. `renderVideo` (headless) muxes
-`video.audio` (or `--audio`) when the file exists, else falls back to silent video with a warning.
+The browser preview shows scene tabs for multi-scene projects, marker buttons, play/pause
+(`Space`), frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is passed
+to `mountPreview`, playback follows the audio element's clock. `renderVideo` (headless)
+muxes `video.audio` (or `--audio`) when the file exists, else falls back to silent video
+with a warning.
 
 ## Creating a new video project
 
@@ -246,19 +244,19 @@ frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is pa
      "scripts": {
        "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
        "build": "bun ../../packages/renderer/src/host/build.ts",
-       "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
-       "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 0",
-       "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
+       "render": "bun ../../packages/renderer/src/host/cli.ts",
+       "still": "bun ../../packages/renderer/src/host/cli.ts --still 0",
+       "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
      },
      "dependencies": { "@video/renderer": "workspace:*" }
    }
    ```
 
-   Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package `tsconfig.json` —
-   root configs cover every workspace package.
+   Pick a free port for `dev`. No `vite` or per-package `tsconfig.json` — root configs cover
+   every workspace package.
 
-2. The preview page is generated from `src/video.ts` (or `--entry <scene.ts>`); add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom `index.html` to override it.
-3. Add `timeline.json` with named timestamps and `src/video.ts` exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). A project can hold multiple independent scene videos sharing `src/` modules; add `<action>:<scene>` scripts (e.g. `verify:walk`), unprefixed = default.
+2. Register scenes in `scenes.json` (`{ "default": "arrival", "scenes": { "arrival": "src/video.ts", "walk": "src/walk.ts" } }`); without it the project falls back to `src/video.ts`. The generated preview imports every scene with a scene switcher; add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom `index.html` override.
+3. Add `timeline.json` with named timestamps and each scene file exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). Scenes are independent videos sharing `src/` modules; project scripts (`dev`, `build`, `still`, `render`, `verify`) run the whole project and the CLI iterates every registered scene.
 4. Add the folder name to `active` in `videos.json` (root scripts and CI only touch active projects), then `bun install`, `bun run ci`, and `bun run verify <name>`.
 
 ## Extending the library
