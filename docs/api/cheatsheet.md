@@ -428,6 +428,12 @@ interface LonLatBounds {
 function lonLatToBounds(bounds: LonLatBounds): Bounds
 function cameraForBounds( bounds: LonLatBounds, viewport: { width: number; height: number }, padding = 0.1, )
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
+function greatCircleDistanceMetres(from: LonLat, to: LonLat): number
+interface GreatCircleOptions {
+  steps?: number;
+  spacingMetres?: number;
+}
+function greatCircleRoute( from: LonLat, to: LonLat, options: GreatCircleOptions = {}, ): LonLat[]
 type Position = [number, number] | [number, number, number];
 type GeoJSONGeometry = | { type: 'Point'; coordinates: Position } | { type: 'MultiPoint'; coordinates: Position[] } | { type: 'LineString'; coordinates: Position[] } | { type: 'MultiLineString'; coordinates: Position[][] } | { type: 'Polygon'; coordinates: Position[][] } | { type: 'MultiPolygon'; coordinates: Position[][][] } | { type: 'GeometryCollection'; geometries: GeoJSONGeometry[] };
 interface GeoJSONFeature {

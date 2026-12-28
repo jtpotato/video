@@ -179,8 +179,12 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Map projection and GeoJSON',
     intro:
-      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, and graticules. GeoJSON stroke widths are screen pixels.',
-    files: ['packages/renderer/src/map/projection.ts', 'packages/renderer/src/map/geojson.ts'],
+      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.',
+    files: [
+      'packages/renderer/src/map/projection.ts',
+      'packages/renderer/src/map/geodesic.ts',
+      'packages/renderer/src/map/geojson.ts',
+    ],
   },
   {
     title: 'OSM basemaps and points',
@@ -358,7 +362,7 @@ const PAGES: PageSpec[] = [
     slug: 'map-and-geo',
     title: 'Map and GeoJSON',
     summary:
-      'Web Mercator projection, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
+      'Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
     sections: ['Map projection and GeoJSON', 'Path sampling and pathfinding'],
   },
   {

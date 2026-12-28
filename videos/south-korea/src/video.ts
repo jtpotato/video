@@ -8,23 +8,23 @@ import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme } from './theme.ts';
 
 function drawArrival(f: Frame): void {
-  const at = f.arrival(line4, {
-    start: 'trainApproach',
-    duration: timeline.trainArrives - timeline.trainApproach,
-    from: 0.58,
-    code: '408',
-    track: false,
-    pin: pinStyle,
-    station: stationStyle,
-  });
-  f.placeLabel(
-    at,
-    { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+  f.journey([
     {
-      offset: [0, -178],
-      alpha: f.fade(timeline.trainArrives - 0.35, undefined, 0.6),
+      mode: 'rail',
+      points: line4,
+      start: 'trainApproach',
+      duration: timeline.trainArrives - timeline.trainApproach,
+      from: 0.58,
+      path: false,
+      marker: { pin: pinStyle },
+      stop: {
+        symbol: 'station',
+        station: { ...stationStyle, code: '408' },
+        label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+        labelOffset: [0, -178],
+      },
     },
-  );
+  ]);
 }
 
 export default video({

@@ -2,6 +2,7 @@
   "default": "arrival",
   "scenes": {
     "arrival": "src/video.ts",
-    "walk": "src/walk.ts"
+    "walk": "src/walk.ts",
+    "flights": "src/flights.ts"
   }
 }

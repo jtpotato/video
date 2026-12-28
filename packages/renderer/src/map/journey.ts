@@ -486,31 +486,29 @@ function drawStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: nu
   return anchor;
 }
 
-function drawStop(draw: StopDraw): Vec2 {
-  const symbol = stopSymbol(draw.stop, draw.mode);
-  const stopAlpha = (draw.stop.alpha ?? 1) * draw.alpha;
-  const anchor = drawStopSymbol(draw, symbol, stopAlpha);
-  if (draw.stop.label) {
-    drawPlaceLabel(draw.frame, anchor, draw.stop.label, {
-      ...draw.stop.labelOptions,
-      offset: draw.stop.labelOffset,
-      alpha: stopAlpha * draw.labelAlpha,
-    });
+function drawStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
+  const { stop } = draw;
+  if (!stop.label) {
+    return;
   }
-  return anchor;
+  drawPlaceLabel(draw.frame, anchor, stop.label, {
+    ...stop.labelOptions,
+    offset: stop.labelOffset,
+    alpha: stopAlpha * draw.labelAlpha,
+  });
 }
 
-function drawOriginStop(
+function originStopDraw(
   draw: JourneyDraw,
   spec: JourneyOptions,
   state: ResolvedJourney,
-): Vec2 | undefined {
+): StopDraw | undefined {
   const first = spec.legs[0];
   const origin = spec.origin;
   if (!first || !origin) {
     return undefined;
   }
-  return drawStop({
+  return {
     frame: draw.frame,
     camera: draw.camera,
     location: first.points[0] ?? state.location ?? [0, 0],
@@ -519,11 +517,19 @@ function drawOriginStop(
     alpha: draw.alpha,
     arrived: true,
     labelAlpha: 1,
-  });
+  };
 }
 
-function drawLegStops(draw: JourneyDraw, spec: JourneyOptions, state: ResolvedJourney): Vec2[] {
-  const stops: Vec2[] = [];
+function collectStopDraws(
+  draw: JourneyDraw,
+  spec: JourneyOptions,
+  state: ResolvedJourney,
+): StopDraw[] {
+  const list: StopDraw[] = [];
+  const origin = originStopDraw(draw, spec, state);
+  if (origin) {
+    list.push(origin);
+  }
   const explicit = spec.progress !== undefined;
   for (const entry of state.legs) {
     const stop = entry.leg.stop;
@@ -531,20 +537,18 @@ function drawLegStops(draw: JourneyDraw, spec: JourneyOptions, state: ResolvedJo
     if (!stop || !last) {
       continue;
     }
-    stops.push(
-      drawStop({
-        frame: draw.frame,
-        camera: draw.camera,
-        location: last,
-        stop,
-        mode: entry.leg.mode,
-        alpha: draw.alpha,
-        arrived: entry.arrived,
-        labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
-      }),
-    );
+    list.push({
+      frame: draw.frame,
+      camera: draw.camera,
+      location: last,
+      stop,
+      mode: entry.leg.mode,
+      alpha: draw.alpha,
+      arrived: entry.arrived,
+      labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
+    });
   }
-  return stops;
+  return list;
 }
 
 /**
@@ -580,11 +584,13 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
     drawLegPath(draw, entry);
   }
   const at = drawTraveller(draw, state);
-  const stops: Vec2[] = [];
-  const origin = drawOriginStop(draw, spec, state);
-  if (origin) {
-    stops.push(origin);
-  }
-  stops.push(...drawLegStops(draw, spec, state));
+  const draws = collectStopDraws(draw, spec, state);
+  const symbols = draws.map((entry) => stopSymbol(entry.stop, entry.mode));
+  const stops = draws.map((entry, index) =>
+    drawStopSymbol(entry, symbols[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
+  );
+  draws.forEach((entry, index) =>
+    drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
+  );
   return { state, at, stops };
 }
