@@ -125,10 +125,10 @@ function drawLabels(f: Frame): void {
   });
   const taipei = f.station(TPE, undefined, { ...stationStyle, code: 'RCTP' });
   const incheon = f.station(ICN, undefined, { ...stationStyle, code: 'RKSI' });
-  f.placeLabel(melbourne, { primary: 'Melbourne', secondary: 'YMML · MEL' }, { offset: [0, 118] });
+  f.placeLabel(melbourne, { primary: 'Melbourne', secondary: 'YMML' }, { offset: [0, 118] });
   f.placeLabel(
     taipei,
-    { primary: 'Taipei', secondary: 'RCTP · TPE' },
+    { primary: 'Taipei', secondary: 'RCTP' },
     {
       offset: [-210, -110],
       alpha: f.fade(cues.arriveTpe - 1.4, undefined, 0.7),
@@ -136,7 +136,7 @@ function drawLabels(f: Frame): void {
   );
   f.placeLabel(
     incheon,
-    { primary: 'Incheon', secondary: 'RKSI · ICN' },
+    { primary: 'Incheon', secondary: 'RKSI' },
     {
       offset: [0, -152],
       alpha: f.fade(cues.arriveIcn - 1.2, undefined, 0.7),
