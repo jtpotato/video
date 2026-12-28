@@ -295,13 +295,12 @@ Host scripts accept the flags below. Run them from a video project directory (or
 
 ### Video renderer CLI
 
-Render a video project from the command line: still PNGs, frame verification, contact sheets, full MP4 export, and OSM basemap/route fetching.
+Render a video project from the command line: still PNGs, frame verification, contact sheets, and full MP4 export.
 
 ```bash
 bun packages/renderer/src/host/cli.ts src/video.ts --still 8
 bun packages/renderer/src/host/cli.ts src/video.ts --check --sheet
 bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
-bun packages/renderer/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
 ```
 
 Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).

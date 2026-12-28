@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * @layout CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
+ * @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export
  *
  * Render a video project from the command line: still PNGs, frame verification,
- * contact sheets, full MP4 export, and OSM basemap/route fetching.
+ * contact sheets, and full MP4 export.
  *
  * ```bash
  * bun packages/renderer/src/host/cli.ts src/video.ts --still 8
  * bun packages/renderer/src/host/cli.ts src/video.ts --check --sheet
  * bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
- * bun packages/renderer/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
  * ```
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +19,6 @@ import { createCanvas } from '@napi-rs/canvas';
 
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
-import { runOsmCli } from './osm.ts';
 import { registerHostPlatform } from './platform.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
 import {
@@ -57,9 +55,7 @@ function numberArg(value: string, flag: string): number {
 
 const USAGE =
   'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
-  '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
-  '       bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
-  '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
+  '       With no entry, runs every scene in the project scenes.json (or src/video.ts).';
 
 type FlagHandler = (args: Args, value: string) => void;
 
@@ -276,9 +272,7 @@ async function runScene(scene: ResolvedScene, args: Args, multi: boolean): Promi
   await runRender(context);
 }
 
-if (process.argv[2] === 'osm') {
-  await runOsmCli(process.argv.slice(3));
-} else if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+if (process.argv[2] === '--help' || process.argv[2] === '-h') {
   console.log(USAGE);
 } else {
   const args = parseArgs(process.argv.slice(2));

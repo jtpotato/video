@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'packages/renderer/**'
+      - 'packages/data/**'
       - 'scripts/**'
       - 'tests/**'
       - 'docs/**'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'packages/renderer/**'
+      - 'packages/data/**'
       - 'scripts/**'
       - 'tests/**'
       - 'docs/**'

@@ -21,4 +21,3 @@ export * from './map/path.ts';
 export * from './map/pathfind.ts';
 export * from './map/projection.ts';
 export * from './map/transit.ts';
-export * from './osm/data.ts';

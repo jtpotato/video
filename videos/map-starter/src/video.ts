@@ -1,9 +1,11 @@
 /** @layout Reference VideoSpec: world map, camera track, route, markers */
 
+import { loadWorldMap } from '@video/data';
 import { video } from '@video/renderer';
 
 import timeline from '../timeline.json';
-import { borders, countries } from './data/world.ts';
+
+const { borders, countries } = await loadWorldMap();
 
 const route: [number, number][] = [
   [-0.1276, 51.5072], // London

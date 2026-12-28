@@ -6,9 +6,9 @@ import {
   BENCH_CLI_FLAGS,
   BUILD_CLI_FLAGS,
   DEV_CLI_FLAGS,
-  OSM_CLI_FLAGS,
   VIDEO_CLI_FLAGS,
 } from '../packages/renderer/src/host/cli-flags.ts';
+import { OSM_CLI_FLAGS } from '../packages/data/src/host/cli-flags.ts';
 import { parseCliFlagArray, parseJsDoc, parseModule } from '../scripts/api-docs/parse.ts';
 import { generateApiDocs } from '../scripts/generate-api-docs.ts';
 
@@ -68,9 +68,9 @@ describe('API docs generator — page layout', () => {
       'benchmark.md',
       'caching-and-platform.md',
       'cheatsheet.md',
+      'data.md',
       'frame.md',
       'host-cli.md',
-      'host-osm.md',
       'host-preview.md',
       'index.md',
       'map-and-geo.md',
@@ -124,7 +124,7 @@ describe('API docs generator — navigation', () => {
 describe('API docs generator — core', () => {
   test('includes core sections and entries', () => {
     const doc = allDocs();
-    expect(page('index.md')).toContain('# API reference — `@video/renderer`');
+    expect(page('index.md')).toContain('# API reference — `@video/renderer` and `@video/data`');
     expect(page('index.md')).toContain('## Pages');
     expect(page('index.md')).toContain('## Package entry points');
     expect(page('video-and-spec.md')).toContain('## Quick start');
@@ -262,9 +262,9 @@ describe('CLI flag metadata', () => {
     const videoFlags = new Set(VIDEO_CLI_FLAGS.map((flag) => flag.flag));
     const osmFlags = new Set(OSM_CLI_FLAGS.map((flag) => flag.flag));
     for (const flag of sourceFlags('packages/renderer/src/host/cli.ts')) {
-      expect(videoFlags.has(flag) || osmFlags.has(flag)).toBe(true);
+      expect(videoFlags.has(flag)).toBe(true);
     }
-    for (const flag of sourceFlags('packages/renderer/src/host/osm.ts')) {
+    for (const flag of sourceFlags('packages/data/src/host/cli.ts')) {
       expect(osmFlags.has(flag)).toBe(true);
     }
     for (const flag of sourceFlags('packages/renderer/src/host/bench-cli.ts')) {

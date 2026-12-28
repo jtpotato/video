@@ -80,12 +80,6 @@
       "types": "./dist/host/benchmark.d.ts",
       "default": "./dist/host/benchmark.js"
     },
-    "./osm": {
-      "bun": "./src/host/osm.ts",
-      "development": "./src/host/osm.ts",
-      "types": "./dist/host/osm.d.ts",
-      "default": "./dist/host/osm.js"
-    },
     "./package.json": "./package.json"
   },
   "scripts": {

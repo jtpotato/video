@@ -5,17 +5,23 @@
  * layer-tagged GeoJSON, and slice routes between stations.
  *
  * ```ts
- * import { fetchOsm, fetchOsmRoute, routeSegment } from '@video/renderer/osm';
+ * import { fetchOsm, fetchOsmRoute, routeSegment } from '@video/data';
  *
  * const basemap = await fetchOsm([127.05, 37.64, 127.14, 37.71]);
  * ```
  */
 
-import type { Vec2 } from '../core/camera.ts';
-import type { GeoJSONFeature, GeoJSONFeatureCollection, GeoJSONGeometry } from '../map/geojson.ts';
-import { OSM_LAYERS, type OsmLayer } from '../map/osm.ts';
-import { cumulativeLengths } from '../map/path.ts';
-import { type LonLat, lonLatToWorld } from '../map/projection.ts';
+import {
+  cumulativeLengths,
+  type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
+  type GeoJSONGeometry,
+  type LonLat,
+  lonLatToWorld,
+  OSM_LAYERS,
+  type OsmLayer,
+  type Vec2,
+} from '@video/renderer';
 
 /** Geographic bounding box `[west, south, east, north]` in degrees. */
 export type OsmBBox = [west: number, south: number, east: number, north: number];

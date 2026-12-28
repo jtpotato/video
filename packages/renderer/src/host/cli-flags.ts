@@ -113,40 +113,6 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
-/** Flags accepted by `cli.ts osm ...`. */
-export const OSM_CLI_FLAGS: readonly CliFlag[] = [
-  {
-    flag: '--bbox',
-    value: 'w,s,e,n',
-    description: 'Basemap bounding box in degrees: west,south,east,north.',
-  },
-  {
-    flag: '--route',
-    value: 'relationId',
-    description: 'Fetch a transit route relation instead of a basemap.',
-  },
-  {
-    flag: '--out',
-    value: 'path',
-    description: 'Output JSON path (required).',
-  },
-  {
-    flag: '--layers',
-    value: 'a,b,c',
-    description: 'Only fetch these layers (default all `OSM_LAYERS`).',
-  },
-  {
-    flag: '--endpoint',
-    value: 'url',
-    description: 'Override the Overpass interpreter endpoint.',
-  },
-  {
-    flag: '--retries',
-    value: 'n',
-    description: 'Retries for transient Overpass failures (default 2).',
-  },
-];
-
 /** Flags accepted by `bench-cli.ts`. */
 export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   {

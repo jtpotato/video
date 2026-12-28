@@ -11,12 +11,7 @@
     "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
   },
   "dependencies": {
-    "@video/renderer": "workspace:*",
-    "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2"
-  },
-  "devDependencies": {
-    "@types/topojson-client": "^3.1.5",
-    "@types/topojson-specification": "^1.0.5"
+    "@video/data": "workspace:*",
+    "@video/renderer": "workspace:*"
   }
 }

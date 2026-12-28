@@ -180,12 +180,6 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/map/osm.ts'],
   },
   {
-    title: 'OSM data loading',
-    intro:
-      'Auto-fetching cached OSM basemap and route loader. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.',
-    files: ['packages/renderer/src/osm/data.ts'],
-  },
-  {
     title: 'Overlays: routes, markers, pins, and callouts',
     intro:
       'Screen-space overlays anchored to lon/lat locations: routes, markers, location pins, and callouts.',
@@ -235,10 +229,28 @@ const SECTIONS: SectionSpec[] = [
     ],
   },
   {
-    title: 'Host: OSM',
+    title: 'Data: caching',
     intro:
-      'Overpass fetch, GeoJSON conversion, route slicing, and the `cli.ts osm` command. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
-    files: ['packages/renderer/src/host/osm.ts', 'packages/renderer/src/osm/fetch.ts'],
+      'Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview.',
+    files: ['packages/data/src/cache.ts'],
+  },
+  {
+    title: 'Data: OSM loading',
+    intro:
+      'Auto-fetching cached OSM basemap and route loaders. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.',
+    files: ['packages/data/src/osm/load.ts'],
+  },
+  {
+    title: 'Data: Overpass fetch',
+    intro:
+      'Overpass queries, GeoJSON conversion, route parsing, and route slicing. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
+    files: ['packages/data/src/osm/fetch.ts'],
+  },
+  {
+    title: 'Data: world map',
+    intro:
+      'Bundled world-atlas TopoJSON decoded with topojson-client into countries, shared borders, and land for `f.geo()`.',
+    files: ['packages/data/src/world.ts'],
   },
   {
     title: 'Host: fonts',
@@ -262,6 +274,7 @@ const CLI_FILES = [
   'packages/renderer/src/host/dev.ts',
   'packages/renderer/src/host/build.ts',
   'packages/renderer/src/host/bench-cli.ts',
+  'packages/data/src/host/cli.ts',
 ];
 
 const PAGES: PageSpec[] = [
@@ -329,10 +342,17 @@ const PAGES: PageSpec[] = [
   },
   {
     slug: 'osm',
-    title: 'OSM basemaps and data',
+    title: 'OSM basemaps and points',
+    summary: 'OSM layer taxonomy, dark/light palettes, basemap drawing, and points.',
+    sections: ['OSM basemaps and points'],
+  },
+  {
+    slug: 'data',
+    title: 'Data library',
     summary:
-      'OSM layer taxonomy, dark/light palettes, basemap drawing, points, and the auto-fetching cached loader.',
-    sections: ['OSM basemaps and points', 'OSM data loading'],
+      '`@video/data`: cached OSM basemaps and routes, Overpass fetch/conversion, world-atlas maps, and the data fetch CLI.',
+    sections: ['Data: caching', 'Data: OSM loading', 'Data: Overpass fetch', 'Data: world map'],
+    cli: ['OSM fetch CLI'],
   },
   {
     slug: 'transit-and-pins',
@@ -359,13 +379,6 @@ const PAGES: PageSpec[] = [
     cli: ['Video renderer CLI', 'Dev server', 'Static preview build'],
   },
   {
-    slug: 'host-osm',
-    title: 'Host: OSM',
-    summary: 'Overpass fetch, GeoJSON conversion, route slicing, and the `osm` CLI command.',
-    sections: ['Host: OSM'],
-    cli: ['OSM fetch CLI'],
-  },
-  {
     slug: 'benchmark',
     title: 'Host: benchmark',
     summary:
@@ -375,17 +388,27 @@ const PAGES: PageSpec[] = [
   },
 ];
 
-const ENTRY_PAGES: Record<string, string> = {
-  '.': 'video-and-spec',
-  './preview': 'host-preview',
-  './render': 'host-cli',
-  './verify': 'host-cli',
-  './cli': 'host-cli',
-  './dev': 'host-cli',
-  './build': 'host-cli',
-  './benchmark': 'benchmark',
-  './osm': 'host-osm',
-};
+const PACKAGES: Array<{ dir: string; name: string; pages: Record<string, string> }> = [
+  {
+    dir: 'packages/renderer',
+    name: '@video/renderer',
+    pages: {
+      '.': 'video-and-spec',
+      './preview': 'host-preview',
+      './render': 'host-cli',
+      './verify': 'host-cli',
+      './cli': 'host-cli',
+      './dev': 'host-cli',
+      './build': 'host-cli',
+      './benchmark': 'benchmark',
+    },
+  },
+  {
+    dir: 'packages/data',
+    name: '@video/data',
+    pages: { '.': 'data', './osm': 'data', './world': 'data', './cli': 'data' },
+  },
+];
 
 const QUICK_START = `
 A video is a default-exported \`VideoSpec\` in \`videos/<name>/src/video.ts\`. The compact API uses one import and a single \`f\` frame argument:
@@ -465,7 +488,12 @@ function parseFile(file: string): ParsedModule {
 
 function loadModules(): Map<string, ParsedModule> {
   const modules = new Map<string, ParsedModule>();
-  const files = [...allSectionFiles(), ...CLI_FILES, CLI_FLAGS_FILE];
+  const files = [
+    ...allSectionFiles(),
+    ...CLI_FILES,
+    CLI_FLAGS_FILE,
+    'packages/data/src/host/cli-flags.ts',
+  ];
   for (const file of files) {
     const mod = parseFile(file);
     validateModule(file, mod);
@@ -474,22 +502,37 @@ function loadModules(): Map<string, ParsedModule> {
   return modules;
 }
 
-function checkIndexCoverage(): void {
-  const source = readFileSync(resolve(ROOT, 'packages/renderer/src/index.ts'), 'utf8');
+function expandsToCovered(file: string, covered: Set<string>): boolean {
+  if (covered.has(file)) {
+    return true;
+  }
+  if (!file.endsWith('/index.ts') || !existsSync(resolve(ROOT, file))) {
+    return false;
+  }
+  const source = readFileSync(resolve(ROOT, file), 'utf8');
+  const dir = file.slice(0, -'/index.ts'.length);
+  const targets = [...source.matchAll(/export (?:type )?\* from '\.\/(.+?)';/g)].map(
+    (match) => `${dir}/${match[1]}`,
+  );
+  return targets.length > 0 && targets.every((target) => expandsToCovered(target, covered));
+}
+
+function checkIndexCoverage(pkg: { dir: string }): void {
+  const source = readFileSync(resolve(ROOT, `${pkg.dir}/src/index.ts`), 'utf8');
   const covered = new Set(allSectionFiles());
   for (const match of source.matchAll(/export \* from '\.\/(.+?)';/g)) {
-    const file = `packages/renderer/src/${match[1]}`;
-    if (!covered.has(file)) {
-      throw new Error(`index.ts re-exports ${file}, which is not covered by a docs section`);
+    const file = `${pkg.dir}/src/${match[1]}`;
+    if (!expandsToCovered(file, covered)) {
+      throw new Error(`${pkg.dir}/src/index.ts re-exports ${file}, not covered by docs sections`);
     }
   }
 }
 
-function checkPackageExportsCoverage(): void {
-  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/renderer/package.json'), 'utf8')) as {
-    exports: Record<string, { bun?: string } | string>;
-  };
-  const covered = new Set(['packages/renderer/src/index.ts', ...allSectionFiles(), ...CLI_FILES]);
+function checkPackageExportsCoverage(pkgSpec: (typeof PACKAGES)[number]): void {
+  const pkg = JSON.parse(
+    readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8'),
+  ) as { exports: Record<string, { bun?: string } | string> };
+  const covered = new Set([...allSectionFiles(), ...CLI_FILES]);
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (entry === './package.json') {
       continue;
@@ -498,8 +541,8 @@ function checkPackageExportsCoverage(): void {
     if (!bun) {
       continue;
     }
-    const file = `packages/renderer/${bun.replace(/^\.\//, '')}`;
-    if (!covered.has(file)) {
+    const file = `${pkgSpec.dir}/${bun.replace(/^\.\//, '')}`;
+    if (!expandsToCovered(file, covered)) {
       throw new Error(`package.json export ${entry} (${file}) is not covered by the API docs`);
     }
   }
@@ -530,21 +573,25 @@ function findCliSpec(title: string): CliSpec {
 }
 
 function entryPointRows(): EntryPointRow[] {
-  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/renderer/package.json'), 'utf8')) as {
-    exports: Record<string, { bun?: string } | string>;
-  };
   const rows: EntryPointRow[] = [];
-  for (const [entry, target] of Object.entries(pkg.exports)) {
-    if (entry === './package.json') {
-      continue;
+  for (const pkgSpec of PACKAGES) {
+    const pkg = JSON.parse(
+      readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8'),
+    ) as { exports: Record<string, { bun?: string } | string> };
+    for (const [entry, target] of Object.entries(pkg.exports)) {
+      if (entry === './package.json') {
+        continue;
+      }
+      const bun = typeof target === 'string' ? target : target.bun;
+      if (!bun) {
+        continue;
+      }
+      const source = `${pkgSpec.dir}/${bun.replace(/^\.\//, '')}`;
+      const slug = pkgSpec.pages[entry] ?? 'index';
+      const page = findPage(slug);
+      const label = entry === '.' ? pkgSpec.name : `${pkgSpec.name}/${entry.slice(2)}`;
+      rows.push({ entry: label, source, title: page.title, page: page.slug });
     }
-    const bun = typeof target === 'string' ? target : target.bun;
-    if (!bun) {
-      continue;
-    }
-    const source = `packages/renderer/${bun.replace(/^\.\//, '')}`;
-    const page = findPage(ENTRY_PAGES[entry] ?? 'index');
-    rows.push({ entry, source, title: page.title, page: page.slug });
   }
   return rows;
 }
@@ -592,11 +639,13 @@ function renderSection(
   }
 }
 
-function extractCliFlags(mod: ParsedModule): Map<string, CliFlagDoc[]> {
+function extractCliFlags(mods: ParsedModule[]): Map<string, CliFlagDoc[]> {
   const flags = new Map<string, CliFlagDoc[]>();
-  for (const doc of mod.exports) {
-    if (doc.kind === 'const' && doc.name.endsWith('_CLI_FLAGS')) {
-      flags.set(doc.name, parseCliFlagArray(doc.value));
+  for (const mod of mods) {
+    for (const doc of mod.exports) {
+      if (doc.kind === 'const' && doc.name.endsWith('_CLI_FLAGS')) {
+        flags.set(doc.name, parseCliFlagArray(doc.value));
+      }
     }
   }
   return flags;
@@ -618,9 +667,9 @@ const CLI_SPECS: CliSpec[] = [
   },
   {
     title: 'OSM fetch CLI',
-    file: 'packages/renderer/src/host/osm.ts',
+    file: 'packages/data/src/host/cli.ts',
     flags: 'OSM_CLI_FLAGS',
-    note: 'Usage: `bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path`. See [docs/osm.md](../osm.md).',
+    note: 'Usage: `bun packages/data/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path` (also `video-data osm ...` after building). See [docs/osm.md](../osm.md).',
   },
   {
     title: 'Benchmark CLI',
@@ -729,12 +778,12 @@ function renderIndex(): string {
   builder.heading(2, 'Package entry points');
   renderEntryPointsTable(builder, entryPointRows());
   const header = [
-    '# API reference — `@video/renderer`',
+    '# API reference — `@video/renderer` and `@video/data`',
     '',
     PAGE_MARKER,
     GENERATED_MARKER,
     '',
-    'Comprehensive reference for the public API of `@video/renderer` and its host entry points, generated from the TypeScript source and JSDoc in `packages/renderer/src/`. Each area is its own page so you can read only what you need; [cheatsheet.md](cheatsheet.md) lists signatures only.',
+    'Comprehensive reference for the public API of `@video/renderer` and `@video/data` plus their host entry points, generated from the TypeScript source and JSDoc in `packages/*/src/`. Each area is its own page so you can read only what you need; [cheatsheet.md](cheatsheet.md) lists signatures only.',
     '',
     'Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fails when any page is stale.',
     '',
@@ -763,7 +812,7 @@ function renderCheatsheet(modules: Map<string, ParsedModule>): string {
     builder.code('ts', lines.join('\n'));
   }
   const header = [
-    '# API cheat sheet — `@video/renderer`',
+    '# API cheat sheet — `@video/renderer` and `@video/data`',
     '',
     CHEATSHEET_MARKER,
     GENERATED_MARKER,
@@ -795,10 +844,15 @@ function validateDocsConfig(): void {
 /** Render the API reference as Markdown files keyed by name under `docs/api/`. */
 export function generateApiDocs(): Record<string, string> {
   validateDocsConfig();
-  checkIndexCoverage();
-  checkPackageExportsCoverage();
+  for (const pkgSpec of PACKAGES) {
+    checkIndexCoverage(pkgSpec);
+    checkPackageExportsCoverage(pkgSpec);
+  }
   const modules = loadModules();
-  const cliFlags = extractCliFlags(getModule(modules, CLI_FLAGS_FILE));
+  const cliFlags = extractCliFlags([
+    getModule(modules, CLI_FLAGS_FILE),
+    getModule(modules, 'packages/data/src/host/cli-flags.ts'),
+  ]);
   const files: Record<string, string> = { 'index.md': renderIndex() };
   for (const page of PAGES) {
     files[`${page.slug}.md`] = pageContent(page, renderPageBody(page, modules, cliFlags));

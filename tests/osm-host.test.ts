@@ -11,7 +11,7 @@ import {
   parseBbox,
   parseOsmRoute,
   routeSegment,
-} from '@video/renderer/osm';
+} from '@video/data';
 
 const overpassFixture = {
   elements: [

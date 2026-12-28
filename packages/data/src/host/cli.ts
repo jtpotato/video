@@ -1,20 +1,20 @@
 /**
- * @layout Host-side OSM CLI and re-exports of browser-safe Overpass fetch helpers
+ * @layout CLI for fetching OSM basemaps and routes into cached JSON files
  *
- * The browser-safe fetch, parse, and auto-caching loader live in `src/osm/`; this
- * host entry adds the `cli.ts osm ...` command and re-exports the full API for
- * `@video/renderer/osm`.
+ * ```bash
+ * bun packages/data/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
+ * bun packages/data/src/host/cli.ts osm --route 2718884 --out src/data/line4.json
+ * ```
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import type { GeoJSONFeatureCollection } from '../map/geojson.ts';
-import { OSM_LAYERS, type OsmLayer } from '../map/osm.ts';
+import { type GeoJSONFeatureCollection, OSM_LAYERS, type OsmLayer } from '@video/renderer';
+
 import { fetchOsm, fetchOsmRoute, parseBbox, validateLayers } from '../osm/fetch.ts';
 
-export * from '../osm/data.ts';
-export * from '../osm/fetch.ts';
+export * from '../osm/index.ts';
 
 interface OsmCliArgs {
   bbox?: string;
@@ -26,8 +26,8 @@ interface OsmCliArgs {
 }
 
 const OSM_USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]\n' +
-  '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]';
+  'Usage: bun packages/data/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]\n' +
+  '       bun packages/data/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]';
 
 const OSM_FLAGS: Record<string, keyof OsmCliArgs> = {
   '--bbox': 'bbox',
@@ -121,7 +121,7 @@ async function runRouteFetch(routeValue: string, args: OsmCliArgs, out: string):
 }
 
 /**
- * CLI entry for `cli.ts osm ...`; prints clear errors and sets a non-zero exit code.
+ * CLI entry for `osm ...`; prints clear errors and sets a non-zero exit code.
  *
  * @param argv Arguments after the `osm` subcommand.
  */
@@ -141,4 +141,8 @@ export async function runOsmCli(argv: string[]): Promise<void> {
     console.error(`osm: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   }
+}
+
+if (import.meta.main) {
+  await runOsmCli(process.argv.slice(2));
 }

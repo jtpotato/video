@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { loadOsmBasemap, loadOsmRoute } from '@video/renderer';
+import { loadOsmBasemap, loadOsmRoute } from '@video/data';
 
 const basemapResponse = {
   elements: [

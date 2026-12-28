@@ -1,9 +1,17 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "bun"]
+    "types": [
+      "node",
+      "bun"
+    ]
   },
-  "include": ["packages/renderer/src", "tests", "scripts"],
+  "include": [
+    "packages/renderer/src",
+    "packages/data/src",
+    "tests",
+    "scripts"
+  ],
   "exclude": [
     "tests/active-videos.test.ts",
     "tests/south-korea.test.ts",
