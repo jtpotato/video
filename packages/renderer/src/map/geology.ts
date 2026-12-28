@@ -723,6 +723,7 @@ function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: nu
     frame.text(row.label, x, y + layout.swatch / 2, {
       fontSize: layout.fontSize,
       color: frame.theme.foreground,
+      align: 'left',
       baseline: 'middle',
       fontWeight: emphasized ? 700 : 400,
     });
@@ -756,6 +757,7 @@ export function drawGeologyLegend(
         fontSize: layout.fontSize + 2,
         fontWeight: 700,
         color: frame.theme.foreground,
+        align: 'left',
       });
       y += layout.titleHeight;
     }

@@ -4,6 +4,7 @@
     "arrival": "src/video.ts",
     "walk": "src/walk.ts",
     "flights": "src/flights.ts",
-    "ktx": "src/ktx.ts"
+    "ktx": "src/ktx.ts",
+    "geology": "src/geology.ts"
   }
 }

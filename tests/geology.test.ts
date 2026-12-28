@@ -250,4 +250,13 @@ describe('drawGeologyLegend', () => {
     expect(texts).toContain('Granite');
     expect(texts).toContain('Schist');
   });
+
+  test('left-aligns the legend title and row labels', () => {
+    const { ctx, writes } = createMockCtx();
+    const frame = new Frame(ctx, { width: 600, height: 400, time: 0 });
+    frame.geologyLegend(categories, { plate: false, title: 'Bedrock' });
+    const alignments = writes.filter((write) => write.name === 'textAlign').map((w) => w.value);
+    expect(alignments.length).toBeGreaterThanOrEqual(3);
+    expect(alignments.every((value) => value === 'left')).toBe(true);
+  });
 });

@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  camera3DKeyframes,
   cameraForBounds,
   cameraKeyframes,
   drawArrival,
   Frame,
+  type GeoJSONFeature,
   type LonLat,
   pointAlongRoute,
   renderFrame,
+  resolveCamera3DTimedKeys,
   type Vec2,
   walkPath,
 } from '@video/renderer';
@@ -28,6 +31,13 @@ import flightsVideo, {
   TPE,
 } from '../videos/south-korea/src/flights.ts';
 import ktxVideo from '../videos/south-korea/src/ktx.ts';
+import {
+  categoryForFeature,
+  clipLithology,
+  graniteRegion,
+  SCENE_EXTENT,
+} from '../videos/south-korea/src/geology-data.ts';
+import geologyVideo, { highlightAt } from '../videos/south-korea/src/geology.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -385,6 +395,123 @@ describe('south-korea ktx scene', () => {
       'OpenStreetMap',
     ];
     for (const label of labels) {
+      expect(joined).toContain(label);
+    }
+  });
+});
+
+const geologyMarkers = geologyVideo.markers!;
+
+function geologyCameraAt(time: number) {
+  return camera3DKeyframes(time, resolveCamera3DTimedKeys(geologyVideo.camera3d!, geologyMarkers));
+}
+
+function renderGeology(time: number): { name: string; args: unknown[] }[] {
+  const { ctx, calls } = createMockCtx();
+  renderFrame(geologyVideo, ctx, time);
+  return calls;
+}
+
+describe('south-korea geology schedule', () => {
+  test('declares ordered granite markers and a duration past the last one', () => {
+    const { bukhansan, seoulgranite, gwanaksan, granites } = geologyMarkers;
+    expect(bukhansan!).toBeGreaterThan(0);
+    expect(seoulgranite!).toBeGreaterThan(bukhansan!);
+    expect(gwanaksan!).toBeGreaterThan(seoulgranite!);
+    expect(granites!).toBeGreaterThan(gwanaksan!);
+    expect(geologyVideo.duration).toBeGreaterThan(granites!);
+  });
+
+  test('highlights granite regions in clockwise story order with fades', () => {
+    const { bukhansan, seoulgranite, gwanaksan, granites } = geologyMarkers;
+    expect(highlightAt(bukhansan! - 0.5)).toBeUndefined();
+    expect(highlightAt(bukhansan! + 0.6)).toEqual({
+      region: graniteRegion('bukhansan'),
+      weight: 1,
+    });
+    expect(highlightAt(seoulgranite! + 1.5)?.region.key).toBe('seoulgranite');
+    expect(highlightAt(gwanaksan! + 1.5)?.region.key).toBe('gwanaksan');
+    expect(highlightAt(granites! + 1.5)?.region.key).toBe('granites');
+    expect(highlightAt(seoulgranite!)).toBeUndefined();
+    expect(highlightAt(seoulgranite! - 0.2)?.weight).toBeLessThan(1);
+    expect(highlightAt(seoulgranite! - 0.2)?.weight).toBeGreaterThan(0);
+  });
+});
+
+describe('south-korea geology classification', () => {
+  test('classifies lithology codes into granite, gneiss, alluvium, and cover', () => {
+    const feature = (code: string, era: string): GeoJSONFeature => ({
+      type: 'Feature',
+      properties: { code, era },
+      geometry: null,
+    });
+    expect(categoryForFeature(feature('Jbgr', '현생누대 중생대 쥐라기'))).toBe('Jbgr');
+    expect(categoryForFeature(feature('Jsgr', '현생누대 중생대 쥐라기'))).toBe('Jsgr');
+    expect(categoryForFeature(feature('Jdgr', '현생누대 중생대 쥐라기'))).toBe('Jdgr');
+    expect(categoryForFeature(feature('Jgbgr', '현생누대 중생대 쥐라기'))).toBe('granite');
+    expect(categoryForFeature(feature('Qa', '현생누대 신생대 제4기'))).toBe('alluvium');
+    expect(categoryForFeature(feature('수계', '시대 미상'))).toBe('water');
+    expect(categoryForFeature(feature('PCEbgn', '선캄브리아시대'))).toBe('gneiss');
+    expect(categoryForFeature(feature('Kct', '현생누대 중생대 백악기'))).toBe('other');
+  });
+});
+
+describe('south-korea geology clipping', () => {
+  test('drops lithology polygons outside the scene extent', () => {
+    const polygon = (west: number, south: number, east: number, north: number): GeoJSONFeature => ({
+      type: 'Feature',
+      properties: { code: 'Jbgr', era: '현생누대 중생대 쥐라기' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [west, south],
+            [east, south],
+            [east, north],
+            [west, north],
+            [west, south],
+          ],
+        ],
+      },
+    });
+    const clipped = clipLithology(
+      {
+        type: 'FeatureCollection',
+        features: [polygon(126.9, 37.5, 127.0, 37.6), polygon(126.6, 37.8, 126.7, 37.85)],
+      },
+      SCENE_EXTENT,
+    );
+    expect(clipped.features).toHaveLength(1);
+  });
+});
+
+describe('south-korea geology scene', () => {
+  test('tilts and pushes the 3D camera toward the highlighted pluton', () => {
+    const intro = geologyCameraAt(0.1);
+    const bukhansan = geologyCameraAt(geologyMarkers.bukhansan! + 1.5);
+    const bounds = graniteRegion('bukhansan').bounds;
+    expect(intro.pitch).toBeLessThan(bukhansan.pitch);
+    expect(bukhansan.pitch).toBeGreaterThan(50);
+    expect(bukhansan.zoom).toBeGreaterThan(intro.zoom);
+    expect(bukhansan.lon).toBeGreaterThan(bounds.west);
+    expect(bukhansan.lon).toBeLessThan(bounds.east);
+    expect(bukhansan.lat).toBeGreaterThan(bounds.south);
+    expect(bukhansan.lat).toBeLessThan(bounds.north);
+  });
+
+  test('labels the highlighted mountains, legend, and data credits', () => {
+    const texts = renderGeology(geologyMarkers.gwanaksan! + 1.5)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    for (const label of [
+      '관악산',
+      'Gwanaksan · 629 m',
+      '삼성산',
+      'Bedrock geology',
+      'Jdgr · Daebo granite',
+      'KIGAM',
+    ]) {
       expect(joined).toContain(label);
     }
   });
