@@ -13,10 +13,14 @@ export interface CliFlag {
 /** Flags accepted by `cli.ts [video.ts ...]` (the video renderer CLI). */
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
+    flag: '--help',
+    description: 'Print usage and exit (also `-h`).',
+  },
+  {
     flag: '--out',
     value: 'path',
     description:
-      'Output .mp4 path (default `output/<video.name>.mp4` for one scene, `output/<scene>.mp4` for multi-scene projects).',
+      'Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.',
   },
   {
     flag: '--start',
@@ -70,11 +74,6 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     value: 'path',
     description:
       'Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).',
-  },
-  {
-    flag: '--sheet-out',
-    value: 'path',
-    description: 'Output path for `--sheet` (default `output/contact-sheet.png`).',
   },
   {
     flag: '--check',
@@ -202,11 +201,6 @@ export const DEV_CLI_FLAGS: readonly CliFlag[] = [
     value: 'n',
     description:
       'Port to listen on (default 5174; also accepted as the first positional argument).',
-  },
-  {
-    flag: '--entry',
-    value: 'path',
-    description: 'Video entry relative to the project root (default `src/video.ts`).',
   },
 ];
 

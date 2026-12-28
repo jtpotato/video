@@ -285,6 +285,7 @@ with a warning.
 Make **regular, properly scoped commits** as work progresses — do not leave a whole
 session's changes as one giant uncommitted diff or one giant final commit. Commit at
 logical milestones: library primitive added, demo scene working, docs updated, bug fixed.
+
 - Before committing, run `bun install` (if dependencies changed) and `bun run ci`.
 - Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
   `.DS_Store`, or temporary files.

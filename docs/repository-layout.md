@@ -100,7 +100,7 @@ video/
 │   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
 ├── .bun-version                           # Pinned Bun version for CI and local setup
 ├── .gitignore
-├── AGENTS.md                              # Agent guide: API reference, workflow, and commit conventions
+├── AGENTS.md                              # Agent guide: workflow, conventions, and compact API cheat sheet
 ├── LICENSE
 ├── README.md                              # Project overview, quick start, and rendering diagram
 ├── bun.lock                               # Locked dependency versions

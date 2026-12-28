@@ -184,8 +184,14 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Host: preview',
     intro:
-      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas.',
+      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.',
     files: ['packages/renderer/src/host/preview.ts'],
+  },
+  {
+    title: 'Host: scenes',
+    intro:
+      'Project scene registry (`scenes.json`), CLI scene resolution, and per-scene output paths used by the preview and CLI hosts.',
+    files: ['packages/renderer/src/host/scenes.ts'],
   },
   {
     title: 'Host: render',
@@ -219,7 +225,7 @@ const SECTIONS: SectionSpec[] = [
   },
   {
     title: 'Host: preview page',
-    intro: 'Generated preview page resolution used by the dev server and static build.',
+    intro: 'Generated multi-scene preview page resolution used by the dev server and static build.',
     files: ['packages/renderer/src/host/page.ts'],
   },
 ];
@@ -443,7 +449,7 @@ const CLI_SPECS: CliSpec[] = [
     title: 'Video renderer CLI',
     file: 'packages/renderer/src/host/cli.ts',
     flags: 'VIDEO_CLI_FLAGS',
-    note: 'Usage: `bun packages/renderer/src/host/cli.ts <video.ts> [flags]` or `bunx video-renderer <video.ts> [flags]`.',
+    note: "Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).",
   },
   {
     title: 'OSM fetch CLI',
@@ -461,13 +467,13 @@ const CLI_SPECS: CliSpec[] = [
     title: 'Dev server',
     file: 'packages/renderer/src/host/dev.ts',
     flags: 'DEV_CLI_FLAGS',
-    note: 'Usage: `bun packages/renderer/src/host/dev.ts [--port n]`.',
+    note: "Usage: `bun packages/renderer/src/host/dev.ts [--port n]`. Serves one preview page with a scene switcher for the project's `scenes.json`.",
   },
   {
     title: 'Static preview build',
     file: 'packages/renderer/src/host/build.ts',
     flags: 'BUILD_CLI_FLAGS',
-    note: 'Usage: `bun packages/renderer/src/host/build.ts [--outdir dir]`.',
+    note: "Usage: `bun packages/renderer/src/host/build.ts [--outdir dir]`. Builds the project's multi-scene preview page.",
   },
 ];
 

@@ -217,7 +217,20 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`drawArrival`](#drawarrival)
 - [Host: preview](#host-preview)
   - [`PreviewOptions`](#previewoptions)
+  - [`PreviewHandle`](#previewhandle)
+  - [`PreviewScene`](#previewscene)
+  - [`PreviewScenesOptions`](#previewscenesoptions)
+  - [`PreviewScenesHandle`](#previewsceneshandle)
   - [`mountPreview`](#mountpreview)
+  - [`mountPreviewScenes`](#mountpreviewscenes)
+- [Host: scenes](#host-scenes)
+  - [`SceneDefinition`](#scenedefinition)
+  - [`SceneRegistry`](#sceneregistry)
+  - [`ResolvedScene`](#resolvedscene)
+  - [`SceneOutputPaths`](#sceneoutputpaths)
+  - [`loadSceneRegistry`](#loadsceneregistry)
+  - [`resolveCliScenes`](#resolvecliscenes)
+  - [`sceneOutputPaths`](#sceneoutputpaths-1)
 - [Host: render](#host-render)
   - [`RenderOptions`](#renderoptions)
   - [`renderVideo`](#rendervideo)
@@ -274,7 +287,6 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`PreviewPage`](#previewpage)
   - [`PreviewPageOptions`](#previewpageoptions)
   - [`previewPageHtml`](#previewpagehtml)
-  - [`ResolvePreviewPageOptions`](#resolvepreviewpageoptions)
   - [`resolvePreviewPage`](#resolvepreviewpage)
 - [CLI reference](#cli-reference)
   - [Video renderer CLI](#video-renderer-cli)
@@ -2740,19 +2752,56 @@ function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 
 ## Host: preview
 
-Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas.
+Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.
 
 Source: `packages/renderer/src/host/preview.ts`
 
 ### `PreviewOptions`
 
-Options for `mountPreview()`.
+Options for `mountPreview()` and `mountPreviewScenes()`.
 
 | Field                | Type                     | Description                                               |
 | -------------------- | ------------------------ | --------------------------------------------------------- |
 | `audioUrl?`          | `string`                 | URL of an audio file to sync playback (optional).         |
 | `markers?`           | `Record<string, number>` | Timeline markers to jump to; defaults to `video.markers`. |
 | `controlsContainer?` | `HTMLElement`            | Where to append controls (default: canvas.parentElement). |
+
+### `PreviewHandle`
+
+Handle returned by `mountPreview()` for tearing down the preview.
+
+| Field       | Type   | Description                                                           |
+| ----------- | ------ | --------------------------------------------------------------------- |
+| `destroy()` | `void` | Stop playback, remove controls and listeners, and release the canvas. |
+
+### `PreviewScene`
+
+One named scene in a project preview.
+
+| Field   | Type        | Description                               |
+| ------- | ----------- | ----------------------------------------- |
+| `name`  | `string`    | Scene name shown in the switcher and URL. |
+| `video` | `VideoSpec` | Video rendered for this scene.            |
+
+### `PreviewScenesOptions`
+
+Options for `mountPreviewScenes()`.
+
+Extends `PreviewOptions`.
+
+| Field           | Type     | Description                                                                       |
+| --------------- | -------- | --------------------------------------------------------------------------------- |
+| `defaultScene?` | `string` | Scene shown when the URL has no valid `?scene=` parameter (default: first scene). |
+
+### `PreviewScenesHandle`
+
+Handle returned by `mountPreviewScenes()` for switching and tearing down scenes.
+
+| Field                  | Type     | Description                                        |
+| ---------------------- | -------- | -------------------------------------------------- |
+| `select(name: string)` | `void`   | Switch to a scene by name.                         |
+| `active()`             | `string` | Name of the currently mounted scene.               |
+| `destroy()`            | `void`   | Tear down the active scene and the scene switcher. |
 
 ### `mountPreview`
 
@@ -2767,7 +2816,8 @@ import { mountPreview } from '@video/renderer/preview';
 import video from './video.ts';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-mountPreview(canvas, video);
+const preview = mountPreview(canvas, video);
+// later: preview.destroy();
 ```
 
 ```ts
@@ -2775,7 +2825,7 @@ function mountPreview(
   canvas: HTMLCanvasElement,
   video: VideoSpec,
   options: PreviewOptions = {},
-): void
+): PreviewHandle
 ```
 
 | Parameter | Type                | Description                                                         |
@@ -2783,6 +2833,127 @@ function mountPreview(
 | `canvas`  | `HTMLCanvasElement` | Canvas element to render into.                                      |
 | `video`   | `VideoSpec`         | Video to preview.                                                   |
 | `options` | `PreviewOptions`    | Audio URL, marker overrides, and controls container. (default `{}`) |
+
+### `mountPreviewScenes`
+
+Mount a project preview with scene tabs that swap the active video without reloading.
+
+The selected scene is reflected in the URL as `?scene=<name>`; a single scene mounts without a switcher bar.
+
+**Example**
+
+```ts
+import { mountPreviewScenes } from '@video/renderer/preview';
+
+const canvas = document.getElementById('stage') as HTMLCanvasElement;
+mountPreviewScenes(canvas, [
+  { name: 'main', video: mainVideo },
+  { name: 'walk', video: walkVideo },
+]);
+```
+
+```ts
+function mountPreviewScenes(
+  canvas: HTMLCanvasElement,
+  scenes: PreviewScene[],
+  options: PreviewScenesOptions = {},
+): PreviewScenesHandle
+```
+
+| Parameter | Type                   | Description                                                         |
+| --------- | ---------------------- | ------------------------------------------------------------------- |
+| `canvas`  | `HTMLCanvasElement`    | Canvas element to render into.                                      |
+| `scenes`  | `PreviewScene[]`       | Named scenes to make available in the switcher.                     |
+| `options` | `PreviewScenesOptions` | Audio URL, marker overrides, controls container, and default scene. |
+
+## Host: scenes
+
+Project scene registry (`scenes.json`), CLI scene resolution, and per-scene output paths used by the preview and CLI hosts.
+
+Source: `packages/renderer/src/host/scenes.ts`
+
+### `SceneDefinition`
+
+One scene entry in a project's `scenes.json` registry.
+
+| Field   | Type     | Description                                                          |
+| ------- | -------- | -------------------------------------------------------------------- |
+| `name`  | `string` | Scene name used in the preview switcher, URLs, and output filenames. |
+| `entry` | `string` | Video entry path relative to the project root.                       |
+
+### `SceneRegistry`
+
+A project's scene registry loaded from `scenes.json` (or the `src/video.ts` fallback).
+
+| Field          | Type                | Description                                                                |
+| -------------- | ------------------- | -------------------------------------------------------------------------- |
+| `defaultScene` | `string`            | Scene selected first when the preview opens without a `?scene=` parameter. |
+| `scenes`       | `SceneDefinition[]` | Scenes in registry order.                                                  |
+
+### `ResolvedScene`
+
+A scene definition with its absolute entry path resolved.
+
+Extends `SceneDefinition`.
+
+| Field  | Type     | Description                            |
+| ------ | -------- | -------------------------------------- |
+| `path` | `string` | Absolute path to the video entry file. |
+
+### `SceneOutputPaths`
+
+Default output paths for a scene's still, contact sheet, and MP4.
+
+| Field    | Type     | Description                                          |
+| -------- | -------- | ---------------------------------------------------- |
+| `still`  | `string` | Still PNG path relative to the project root.         |
+| `sheet`  | `string` | Contact sheet PNG path relative to the project root. |
+| `render` | `string` | MP4 output path relative to the project root.        |
+
+### `loadSceneRegistry`
+
+Load a project's scene registry, falling back to `src/video.ts` when `scenes.json` is absent.
+
+```ts
+function loadSceneRegistry(root: string): SceneRegistry
+```
+
+| Parameter | Type     | Description              |
+| --------- | -------- | ------------------------ |
+| `root`    | `string` | Video project directory. |
+
+### `resolveCliScenes`
+
+Resolve CLI entries (or the project's registry when no entries are given) to scenes.
+
+```ts
+function resolveCliScenes(root: string, entries: string[]): ResolvedScene[]
+```
+
+| Parameter | Type       | Description                                                    |
+| --------- | ---------- | -------------------------------------------------------------- |
+| `root`    | `string`   | Video project directory.                                       |
+| `entries` | `string[]` | Explicit entry paths; empty uses the project's scene registry. |
+
+### `sceneOutputPaths`
+
+Default output paths for a scene; multi-scene projects include the scene name.
+
+```ts
+function sceneOutputPaths(
+  sceneName: string,
+  multiScene: boolean,
+  videoName: string,
+  stillTime: number,
+): SceneOutputPaths
+```
+
+| Parameter    | Type      | Description                                        |
+| ------------ | --------- | -------------------------------------------------- |
+| `sceneName`  | `string`  | Scene name used in multi-scene filenames.          |
+| `multiScene` | `boolean` | Whether the project has more than one scene.       |
+| `videoName`  | `string`  | Video name used for the single-scene MP4 filename. |
+| `stillTime`  | `number`  | Still time in seconds used in the still filename.  |
 
 ## Host: render
 
@@ -3361,7 +3532,7 @@ function registerBundledFonts(): void
 
 ## Host: preview page
 
-Generated preview page resolution used by the dev server and static build.
+Generated multi-scene preview page resolution used by the dev server and static build.
 
 Source: `packages/renderer/src/host/page.ts`
 
@@ -3395,26 +3566,17 @@ function previewPageHtml(options: PreviewPageOptions): string
 | --------- | -------------------- | --------------------------------- |
 | `options` | `PreviewPageOptions` | Page title and module entry path. |
 
-### `ResolvePreviewPageOptions`
-
-Options for `resolvePreviewPage()`.
-
-| Field    | Type     | Description                                                        |
-| -------- | -------- | ------------------------------------------------------------------ |
-| `entry?` | `string` | Video entry relative to the project root (default 'src/video.ts'). |
-
 ### `resolvePreviewPage`
 
-Resolve the preview HTML entry: custom index.html if present, else a generated page.
+Resolve the preview HTML entry: custom index.html if present, else a generated multi-scene page.
 
 ```ts
-function resolvePreviewPage( root: string, options: ResolvePreviewPageOptions = {}, ): PreviewPage
+function resolvePreviewPage(root: string): PreviewPage
 ```
 
-| Parameter | Type                        | Description                                        |
-| --------- | --------------------------- | -------------------------------------------------- |
-| `root`    | `string`                    | Video project directory.                           |
-| `options` | `ResolvePreviewPageOptions` | Video entry to generate a page for. (default `{}`) |
+| Parameter | Type     | Description              |
+| --------- | -------- | ------------------------ |
+| `root`    | `string` | Video project directory. |
 
 ## CLI reference
 
@@ -3431,26 +3593,28 @@ bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --ou
 bun packages/renderer/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
 ```
 
-Usage: `bun packages/renderer/src/host/cli.ts <video.ts> [flags]` or `bunx video-renderer <video.ts> [flags]`.
+Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).
 
-| Flag             | Value     | Description                                                                              |
-| ---------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `--out`          | `path`    | Output .mp4 path (default `output/<video.name>.mp4`).                                    |
-| `--start`        | `seconds` | Start time in seconds (default 0).                                                       |
-| `--duration`     | `seconds` | Override video duration in seconds.                                                      |
-| `--fps`          | `n`       | Override frames per second.                                                              |
-| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                         |
-| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                         |
-| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                     |
-| `--still`        | `seconds` | Write a single PNG frame at this time (default `output/still-<seconds>.png`).            |
-| `--png`          | `path`    | Output path for `--still` (default `output/still-<seconds>.png`).                        |
-| `--sheet`        | —         | Write a labeled contact sheet PNG (default `output/contact-sheet.png`).                  |
-| `--check`        | —         | Verify sampled frames for errors, non-finite numbers, non-determinism, and blank frames. |
-| `--cols`         | `n`       | Contact sheet columns (default 3).                                                       |
-| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                        |
-| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                   |
-| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                         |
-| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                 |
+| Flag             | Value     | Description                                                                                                                                                    |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                              |
+| `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                            |
+| `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                             |
+| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                            |
+| `--fps`          | `n`       | Override frames per second.                                                                                                                                    |
+| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                               |
+| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                               |
+| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                           |
+| `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects). |
+| `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                           |
+| `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).         |
+| `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                             |
+| `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.                                                           |
+| `--cols`         | `n`       | Contact sheet columns (default 3).                                                                                                                             |
+| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                                                                                              |
+| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                                                                                         |
+| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                               |
+| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                       |
 
 ### OSM fetch CLI
 
@@ -3505,7 +3669,7 @@ Serve a video project's preview page (custom `index.html` or generated) with Bun
 bun packages/renderer/src/host/dev.ts --port 5175
 ```
 
-Usage: `bun packages/renderer/src/host/dev.ts [--port n]`.
+Usage: `bun packages/renderer/src/host/dev.ts [--port n]`. Serves one preview page with a scene switcher for the project's `scenes.json`.
 
 | Flag     | Value | Description                                                                       |
 | -------- | ----- | --------------------------------------------------------------------------------- |
@@ -3519,7 +3683,7 @@ Bundle a video project's preview page and entry into a static browser bundle.
 bun packages/renderer/src/host/build.ts --outdir dist
 ```
 
-Usage: `bun packages/renderer/src/host/build.ts [--outdir dir]`.
+Usage: `bun packages/renderer/src/host/build.ts [--outdir dir]`. Builds the project's multi-scene preview page.
 
 | Flag       | Value | Description                                                      |
 | ---------- | ----- | ---------------------------------------------------------------- |

@@ -87,6 +87,12 @@ describe('API docs generator — host and CLI', () => {
   test('includes host helpers and CLI flags', () => {
     const doc = generateApiDocs();
     expect(doc).toContain('### `mountPreview`');
+    expect(doc).toContain('### `mountPreviewScenes`');
+    expect(doc).toContain('### `PreviewHandle`');
+    expect(doc).toContain('### `PreviewScenesHandle`');
+    expect(doc).toContain('### `loadSceneRegistry`');
+    expect(doc).toContain('### `resolveCliScenes`');
+    expect(doc).toContain('### `sceneOutputPaths`');
     expect(doc).toContain('### `renderVideo`');
     expect(doc).toContain('### `verifyVideo`');
     expect(doc).toContain('### `contactSheet`');
@@ -96,6 +102,7 @@ describe('API docs generator — host and CLI', () => {
     expect(doc).toContain('### `resolvePreviewPage`');
     expect(doc).toContain('## CLI reference');
     expect(doc).toContain('`--verify-scale`');
+    expect(doc).toContain('`--sheet-out`');
     expect(doc).toContain('`--bbox`');
     expect(doc).toContain('`--max-regression`');
     expect(doc).toContain('`--outdir`');
