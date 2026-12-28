@@ -1,6 +1,6 @@
 /** @layout One-scene train arrival at ByeollaeByeolgaram station on a local OSM map */
 
-import { loadImage, video } from '@video/renderer';
+import { type Frame, loadImage, type Vec2, video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import basemap from './data/basemap.json';
@@ -15,6 +15,39 @@ const avatar = await loadImage(new URL('../assets/joels-notes.jpg', import.meta.
     return undefined;
   },
 );
+
+const koreanLabel = '별내별가람';
+const latinLabel = 'ByeollaeByeolgaram';
+
+function drawArrivalLabel(f: Frame, at: Vec2, alpha: number): void {
+  const korean = {
+    fontSize: 46,
+    weight: 800,
+    fontFamily: '"Noto Sans KR", sans-serif',
+    color: f.theme.foreground,
+    alpha,
+  };
+  const latin = {
+    fontSize: 24,
+    weight: 500,
+    fontFamily: f.theme.fontSans,
+    color: f.theme.muted,
+    letterSpacing: 2.6,
+    alpha,
+  };
+  const padX = 28;
+  const padY = 18;
+  const gap = 8;
+  const width =
+    Math.max(f.measureText(koreanLabel, korean), f.measureText(latinLabel, latin)) + padX * 2;
+  const height = korean.fontSize + gap + latin.fontSize + padY * 2;
+  const cx = at[0];
+  const cy = at[1] - 178;
+  f.plate([cx - width / 2, cy - height / 2, width, height], { radius: 16, alpha }, () => {
+    f.text(koreanLabel, cx, cy - (latin.fontSize + gap) / 2, korean);
+    f.text(latinLabel, cx, cy + (korean.fontSize + gap) / 2, latin);
+  });
+}
 
 export default video({
   name: 'buramsan',
@@ -48,26 +81,16 @@ export default video({
         labelStyle: { fontSize: 22, color: f.theme.muted },
       });
       f.track(line4Full, { color: '#00A4E3', width: 14 });
-      f.arrival(line4, {
+      const at = f.arrival(line4, {
         start: 'trainApproach',
         duration: timeline.trainArrives - timeline.trainApproach,
         from: 0.58,
-        label: '별내별가람\nByeollaeByeolgaram',
         code: '408',
         track: false,
         pin: { metres: 160, color: '#ffd166', image: avatar },
-        station: {
-          radius: 16,
-          labelOffset: [0, -160],
-          labelStyle: {
-            fontSize: 32,
-            lineHeight: 1.15,
-            weight: 700,
-            fontFamily: 'Apple SD Gothic Neo',
-            alpha: f.fade('trainArrives', undefined, 0.6),
-          },
-        },
+        station: { radius: 16 },
       });
+      drawArrivalLabel(f, at, f.fade('trainArrives', undefined, 0.6));
     },
   ],
 });
