@@ -73,9 +73,15 @@ video/
 │   │   │   │   ├── basemap.json
 │   │   │   │   ├── line4-full.ts          # Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene
 │   │   │   │   └── line4.ts               # OSM Line 4 (Jinjeop Line) Buramsan -> ByeollaeByeolgaram segment
-│   │   │   └── video.ts                   # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
+│   │   │   ├── avatar.ts                  # Loads the local profile avatar with a graceful fallback when absent
+│   │   │   ├── labels.ts                  # Frosted-plate stacked place labels shared by the buramsan scenes
+│   │   │   ├── map.ts                     # Shared basemap, Line 4 track, station badge, and peak marker layers
+│   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the buramsan scenes
+│   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
+│   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json
-│   │   └── timeline.json
+│   │   ├── timeline.json
+│   │   └── walk-timeline.json
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   ├── data/

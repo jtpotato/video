@@ -32,7 +32,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
   '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
 
@@ -69,6 +69,9 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   }),
   '--png': (args, value) => {
     args.png = value;
+  },
+  '--sheet-out': (args, value) => {
+    args.sheetOptions.out = value;
   },
   '--cols': numFlag('--cols', (args, value) => {
     args.sheetOptions.columns = value;

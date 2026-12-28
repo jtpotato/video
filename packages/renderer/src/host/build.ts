@@ -10,9 +10,14 @@ const outdir = outdirFlag >= 0 ? args[outdirFlag + 1] : 'dist';
 if (!outdir) {
   throw new Error('Missing value for --outdir');
 }
+const entryFlag = args.indexOf('--entry');
+const entry = entryFlag >= 0 ? args[entryFlag + 1] : undefined;
+if (entryFlag >= 0 && !entry) {
+  throw new Error('Missing value for --entry');
+}
 
 const root = process.cwd();
-const { htmlPath } = resolvePreviewPage(root);
+const { htmlPath } = resolvePreviewPage(root, entry ? { entry } : {});
 const outdirPath = resolve(root, outdir);
 const result = await Bun.build({
   entrypoints: [htmlPath],

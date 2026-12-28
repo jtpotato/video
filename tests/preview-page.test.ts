@@ -69,3 +69,25 @@ describe('preview page resolution', () => {
     expect(() => resolvePreviewPage(root)).toThrow('Missing video entry');
   });
 });
+
+describe('preview page scene entries', () => {
+  test('generates a separate page and entry for a custom scene entry', () => {
+    const root = tempProject();
+    writeFileSync(join(root, 'src/walk.ts'), 'export default {};\n');
+    const page = resolvePreviewPage(root, { entry: 'src/walk.ts' });
+    const cacheDir = join(root, 'node_modules/.cache/@video/renderer/scenes/src-walk');
+    expect(page).toEqual({ htmlPath: join(cacheDir, 'index.html'), generated: true });
+    expect(readFileSync(page.htmlPath, 'utf8')).toContain(
+      '<script type="module" src="./entry.ts"></script>',
+    );
+    const entry = readFileSync(join(cacheDir, 'entry.ts'), 'utf8');
+    expect(entry).toContain("from '../../../../../../src/walk.ts'");
+  });
+
+  test('throws when a custom scene entry is missing', () => {
+    const root = tempProject();
+    expect(() => resolvePreviewPage(root, { entry: 'src/missing.ts' })).toThrow(
+      'Missing video entry',
+    );
+  });
+});

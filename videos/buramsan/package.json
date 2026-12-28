@@ -5,10 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5175",
-    "build": "bun ../../packages/renderer/src/host/build.ts",
+    "dev:walk": "bun ../../packages/renderer/src/host/dev.ts --port 5176 --entry src/walk.ts",
+    "build": "bun ../../packages/renderer/src/host/build.ts && bun ../../packages/renderer/src/host/build.ts --entry src/walk.ts --outdir dist/walk",
+    "build:walk": "bun ../../packages/renderer/src/host/build.ts --entry src/walk.ts --outdir dist/walk",
     "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
+    "render:walk": "bun ../../packages/renderer/src/host/cli.ts src/walk.ts",
     "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 6",
-    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
+    "still:walk": "bun ../../packages/renderer/src/host/cli.ts src/walk.ts --still 4",
+    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet --sheet-out output/contact-sheet-arrival.png && bun ../../packages/renderer/src/host/cli.ts src/walk.ts --check --sheet --sheet-out output/contact-sheet-walk.png",
+    "verify:walk": "bun ../../packages/renderer/src/host/cli.ts src/walk.ts --check --sheet --sheet-out output/contact-sheet-walk.png"
   },
   "dependencies": {
     "@video/renderer": "workspace:*"

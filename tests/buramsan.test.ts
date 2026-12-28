@@ -1,9 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
-import { cameraForBounds, drawArrival, Frame, pointAlongRoute, type Vec2 } from '@video/renderer';
+import {
+  cameraForBounds,
+  cameraKeyframes,
+  drawArrival,
+  Frame,
+  type LonLat,
+  pointAlongRoute,
+  renderFrame,
+  type Vec2,
+  walkPath,
+} from '@video/renderer';
 
+import basemap from '../videos/buramsan/src/data/basemap.json';
 import { line4Full } from '../videos/buramsan/src/data/line4-full.ts';
 import { buramsanStation, byeollaeByeolgaram, line4 } from '../videos/buramsan/src/data/line4.ts';
+import walkVideo from '../videos/buramsan/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const viewport = { width: 1920, height: 1080 };
@@ -73,5 +85,95 @@ describe('buramsan arrival path', () => {
       const at = frame.screen(pointAlongRoute(line4, progress));
       expect(distanceToPolyline(at, drawn)).toBeLessThan(1e-3);
     }
+  });
+});
+
+const aegibongPeak: LonLat = [127.100058, 37.661156];
+const walkLayers = ['road_path', 'road_minor'];
+
+function walkCameraAt(time: number) {
+  return cameraKeyframes(time, walkVideo.camera!, undefined, viewport);
+}
+
+function screenAt(location: LonLat, time: number): Vec2 {
+  const { ctx } = createMockCtx();
+  const frame = new Frame(ctx, { ...viewport, time, camera: walkCameraAt(time) });
+  return frame.screen(location);
+}
+
+function renderWalk(time: number): { name: string; args: unknown[] }[] {
+  const { ctx, calls } = createMockCtx();
+  renderFrame(walkVideo, ctx, time);
+  return calls;
+}
+
+function pinTip(calls: { name: string; args: unknown[] }[]): Vec2 {
+  const bezier = calls.findIndex((call) => call.name === 'bezierCurveTo');
+  expect(bezier).toBeGreaterThan(0);
+  for (let i = bezier - 1; i >= 0; i--) {
+    if (calls[i]!.name === 'moveTo') {
+      return calls[i]!.args as Vec2;
+    }
+  }
+  throw new Error('Pin tip not found');
+}
+
+describe('buramsan walk route', () => {
+  test('connects the station to Aegibong on footpaths and minor roads', () => {
+    const route = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, { layers: walkLayers });
+    expect(route.connected).toBe(true);
+    expect(route.points[0]).toEqual(byeollaeByeolgaram);
+    expect(route.points.at(-1)).toEqual(aegibongPeak);
+    expect(route.distanceMetres).toBeGreaterThan(2000);
+    expect(route.distanceMetres).toBeLessThan(2500);
+  });
+});
+
+describe('buramsan walk scene', () => {
+  const walkStart = walkVideo.markers!.walkStart!;
+  const walkArrives = walkVideo.markers!.walkArrives!;
+
+  test('declares walk markers and a duration past arrival', () => {
+    expect(walkStart).toBeGreaterThan(0);
+    expect(walkArrives).toBeGreaterThan(walkStart);
+    expect(walkVideo.duration).toBeGreaterThan(walkArrives);
+  });
+
+  test('labels the station and Aegibong peak', () => {
+    const texts = renderWalk(walkArrives + 0.6)
+      .filter((call) => call.name === 'fillText')
+      .map((call) => String(call.args[0]));
+    expect(texts).toContain('별내별가람');
+    expect(texts).toContain('애기봉');
+    const joined = texts.join('');
+    expect(joined).toContain('ByeollaeByeolgaram');
+    expect(joined).toContain('Aegibong · 204 m');
+  });
+});
+
+describe('buramsan walk pin', () => {
+  const walkStart = walkVideo.markers!.walkStart!;
+  const walkArrives = walkVideo.markers!.walkArrives!;
+
+  test('travels from the station to Aegibong', () => {
+    const start = pinTip(renderWalk(0));
+    const station = screenAt(byeollaeByeolgaram, 0);
+    expect(start[0]).toBeCloseTo(station[0], 3);
+    expect(start[1]).toBeCloseTo(station[1], 3);
+    const end = pinTip(renderWalk(walkArrives));
+    const peak = screenAt(aegibongPeak, walkArrives);
+    expect(end[0]).toBeCloseTo(peak[0], 3);
+    expect(end[1]).toBeCloseTo(peak[1], 3);
+  });
+
+  test('stays on the projected route mid-walk', () => {
+    const time = walkStart + (walkArrives - walkStart) / 2;
+    const tip = pinTip(renderWalk(time));
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { ...viewport, time, camera: walkCameraAt(time) });
+    const route = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, {
+      layers: walkLayers,
+    }).points.map((point) => frame.screen(point));
+    expect(distanceToPolyline(tip, route)).toBeLessThan(1e-3);
   });
 });

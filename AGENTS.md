@@ -258,11 +258,8 @@ frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is pa
    Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package `tsconfig.json` —
    the root `tsconfig.json` and `bunfig.toml` cover every active package automatically.
 
-2. The preview page is generated from `src/video.ts`; add `src/main.ts` only for preview
-   options (e.g. `audioUrl`), or a custom `index.html` to override the generated page.
-3. Add `timeline.json` with named timestamps and `src/video.ts` exporting
-   `video({ duration, markers, render })` as default. Put video-specific data/helpers in
-   `src/` (e.g. `src/data/`, `src/scenes/`).
+2. The preview page is generated from `src/video.ts` (or `--entry <scene.ts>`); add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom `index.html` to override it.
+3. Add `timeline.json` with named timestamps and `src/video.ts` exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). A project can hold multiple independent scene videos sharing `src/` modules.
 4. `bun install`, then `bun run ci` and `bun --filter @video/<name> verify` to verify
    before committing.
 

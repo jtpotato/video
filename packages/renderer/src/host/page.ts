@@ -1,7 +1,7 @@
 /** @layout Generate the default browser preview page for a video project */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, relative, resolve, sep } from 'node:path';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 
 export interface PreviewPage {
   /** Absolute path to the HTML entry served or bundled by the host. */
@@ -84,28 +84,60 @@ mountPreview(canvas, video);
 `;
 }
 
-function writeGeneratedEntry(root: string, cacheDir: string): string {
-  const videoPath = resolve(root, 'src/video.ts');
+const DEFAULT_ENTRY = 'src/video.ts';
+
+export interface ResolvePreviewPageOptions {
+  /** Video entry relative to the project root (default 'src/video.ts'). */
+  entry?: string;
+}
+
+function entrySlug(entry: string): string {
+  return entry
+    .replace(/\.ts$/, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function generatedNames(entry: string): { entryFile: string; htmlFile: string } {
+  if (entry === DEFAULT_ENTRY) {
+    return { entryFile: 'entry.ts', htmlFile: 'index.html' };
+  }
+  const slug = entrySlug(entry);
+  return {
+    entryFile: `scenes/${slug}/entry.ts`,
+    htmlFile: `scenes/${slug}/index.html`,
+  };
+}
+
+function writeGeneratedEntry(root: string, cacheDir: string, entry: string): string {
+  const videoPath = resolve(root, entry);
   if (!existsSync(videoPath)) {
     throw new Error(`Missing video entry: ${videoPath}`);
   }
-  const entryPath = resolve(cacheDir, 'entry.ts');
-  writeIfChanged(entryPath, previewEntrySource(moduleSpecifier(cacheDir, videoPath)));
-  return './entry.ts';
+  const { entryFile } = generatedNames(entry);
+  const entryPath = resolve(cacheDir, entryFile);
+  mkdirSync(dirname(entryPath), { recursive: true });
+  writeIfChanged(entryPath, previewEntrySource(moduleSpecifier(dirname(entryPath), videoPath)));
+  return `./${basename(entryFile)}`;
 }
 
 /** Resolve the preview HTML entry: custom index.html if present, else a generated page. */
-export function resolvePreviewPage(root: string): PreviewPage {
+export function resolvePreviewPage(
+  root: string,
+  options: ResolvePreviewPageOptions = {},
+): PreviewPage {
   const custom = resolve(root, 'index.html');
   if (existsSync(custom)) {
     return { htmlPath: custom, generated: false };
   }
+  const entry = options.entry ?? DEFAULT_ENTRY;
   const cacheDir = resolve(root, CACHE_DIR);
   mkdirSync(cacheDir, { recursive: true });
-  const entry = existsSync(resolve(root, 'src/main.ts'))
-    ? '/src/main.ts'
-    : writeGeneratedEntry(root, cacheDir);
-  const htmlPath = resolve(cacheDir, 'index.html');
-  writeIfChanged(htmlPath, previewPageHtml({ title: basename(root), entry }));
+  const useMain = entry === DEFAULT_ENTRY && existsSync(resolve(root, 'src/main.ts'));
+  const script = useMain ? '/src/main.ts' : writeGeneratedEntry(root, cacheDir, entry);
+  const { htmlFile } = generatedNames(entry);
+  const htmlPath = resolve(cacheDir, htmlFile);
+  mkdirSync(dirname(htmlPath), { recursive: true });
+  writeIfChanged(htmlPath, previewPageHtml({ title: basename(root), entry: script }));
   return { htmlPath, generated: true };
 }
