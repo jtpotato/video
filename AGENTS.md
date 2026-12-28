@@ -54,13 +54,13 @@ From the repository root:
 ```bash
 bun install                 # install workspaces + build @video/renderer/dist
 bun run ci                  # full local check: build, lint, typecheck, test, verify active videos
-bun run ci:renderer         # renderer-only checks (what GitHub CI runs; no videos)
+bun run ci:renderer         # renderer-only checks (what GitHub CI runs)
 bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets + layout + API docs
 bun run lint:agents/layout/api  # AGENTS.md budgets / layout doc / API-doc check
 bun run docs:layout / docs:api  # regenerate docs/repository-layout.md / docs/api/ pages
-bun run lint:fix            # bun lint --fix + bun fmt + regenerate layout + API docs
-bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
-bun run active              # list active videos from videos.json
+bun run lint:fix            # lint --fix + fmt + regenerate layout/API docs
+bun run check / check:changed  # lint + typecheck + test in parallel (changed: affected tests)
+bun run typecheck / test / build / verify / bench / dev   # individual steps
 bun run dev [project]       # active videos by default; one project on demand
 bun run verify --all        # every workspace video, active or not
 ```

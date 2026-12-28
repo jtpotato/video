@@ -217,8 +217,10 @@ inactive reference projects like `map-starter`.
 | `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel |
 | `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`) |
 | `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                     |
+| `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel                                 |
+| `bun run check:changed`     | Same, but tests only affected files (`bun test --parallel --changed`)                 |
 | `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                     |
-| `bun run test`              | `bun test` unit and Skia smoke checks                                                 |
+| `bun run test`              | `bun test --parallel` unit and Skia smoke checks                                      |
 | `bun run bench`             | Renderer performance benchmarks with baseline comparison                              |
 | `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                         |
 | `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc            |

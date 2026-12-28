@@ -480,6 +480,27 @@ describe('Overpass retry limits', () => {
   });
 });
 
+describe('Overpass unreachable hosts', () => {
+  test('fails fast without retrying', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      throw Object.assign(new TypeError('ECONNREFUSED: unable to connect'), {
+        code: 'ECONNREFUSED',
+      });
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchOsm([0, 0, 1, 1], {
+        fetchImpl,
+        retries: 3,
+        retryDelayMs: 1000,
+        sleepImpl: async () => {},
+      }),
+    ).rejects.toThrow(/ECONNREFUSED/);
+    expect(calls).toBe(1);
+  });
+});
+
 describe('Overpass retries disabled', () => {
   test('retries: 0 disables retries', async () => {
     let calls = 0;

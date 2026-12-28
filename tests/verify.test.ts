@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { video, type VideoSpec } from '@video/renderer';
-import { sampleTimes, verifyVideo } from '@video/renderer/verify';
+import { sampleTimes, verifyVideo, verifyWithSheet } from '@video/renderer/verify';
 
 import mapStarter from '../videos/map-starter/src/video.ts';
 
@@ -112,6 +115,38 @@ describe('video spec checks', () => {
     const report = verifyVideo({ ...testVideo(() => {}), markers: { late: 3 } }, { times: [0] });
     expect(report.ok).toBe(false);
     expect(report.issues.some((issue) => issue.kind === 'marker-out-of-range')).toBe(true);
+  });
+});
+
+describe('verifyWithSheet', () => {
+  test('writes the contact sheet from the verified frames without extra renders', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-verify-sheet-'));
+    try {
+      let plainRenders = 0;
+      let sheetRenders = 0;
+      const makeVideo = (onRender: () => void) =>
+        testVideo((frame) => {
+          onRender();
+          frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
+          frame.circle([frame.time * 20, 32], 8, { fill: frame.theme.accent });
+        });
+      const options = { times: [0, 1], startMotionSamples: 3 };
+      verifyVideo(
+        makeVideo(() => plainRenders++),
+        options,
+      );
+      const result = verifyWithSheet(
+        makeVideo(() => sheetRenders++),
+        dir,
+        options,
+      );
+      expect(result.report.ok).toBe(true);
+      expect(result.times).toEqual([0, 1]);
+      expect(existsSync(result.path)).toBe(true);
+      expect(sheetRenders).toBe(plainRenders);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

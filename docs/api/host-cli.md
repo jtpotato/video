@@ -253,6 +253,22 @@ Extends `SampleOptions`.
 | `columns?`   | `number` | Number of columns in the grid (default 3).                                     |
 | `tileWidth?` | `number` | Tile width in pixels (default 480).                                            |
 
+### `VerifySheetOptions`
+
+Options for `verifyWithSheet()`: verification and contact-sheet settings in one pass.
+
+Extends `VerifyOptions`, `ContactSheetOptions`.
+
+### `VerifySheetResult`
+
+Result of `verifyWithSheet()`.
+
+| Field    | Type           | Description                                 |
+| -------- | -------------- | ------------------------------------------- |
+| `report` | `VerifyReport` | Verification report for the sampled frames. |
+| `path`   | `string`       | Contact sheet PNG path.                     |
+| `times`  | `number[]`     | Sample times drawn into the sheet.          |
+
 ### `sampleTimes`
 
 Evenly spaced samples plus timeline markers, deduplicated and in ascending order.
@@ -292,6 +308,24 @@ function contactSheet( video: VideoSpec, projectDir: string, options: ContactShe
 | `video`      | `VideoSpec`           | Video to sample.                                                   |
 | `projectDir` | `string`              | Video project directory used to resolve `options.out`.             |
 | `options`    | `ContactSheetOptions` | Sample times, output path, columns, and tile width. (default `{}`) |
+
+### `verifyWithSheet`
+
+Verify sampled frames and draw the contact sheet from the same renders, avoiding a second render pass for every sampled frame.
+
+```ts
+function verifyWithSheet(
+  video: VideoSpec,
+  projectDir: string,
+  options: VerifySheetOptions = {},
+): VerifySheetResult
+```
+
+| Parameter    | Type                 | Description                                                            |
+| ------------ | -------------------- | ---------------------------------------------------------------------- |
+| `video`      | `VideoSpec`          | Video to verify and sample.                                            |
+| `projectDir` | `string`             | Video project directory used to resolve `options.out`.                 |
+| `options`    | `VerifySheetOptions` | Verification plus contact-sheet settings in one object. (default `{}`) |
 
 ## CLI reference
 

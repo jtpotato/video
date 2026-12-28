@@ -195,3 +195,32 @@ describe('scene output paths', () => {
     });
   });
 });
+
+describe('parallel scene CLI', () => {
+  test('checks every scene through worker processes and merges JSON reports', () => {
+    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
+    const cli = resolve('packages/renderer/src/host/cli.ts');
+    const scene = [
+      `import { video } from '${rendererUrl}';`,
+      "export default video({ name: 'a', width: 32, height: 32, fps: 10, duration: 1,",
+      "  render: (f) => f.clear(f.time < 0.5 ? '#000000' : '#ffffff') });",
+      '',
+    ].join('\n');
+    const root = tempProject({
+      'scenes.json': JSON.stringify({ default: 'a', scenes: { a: 'src/a.ts', b: 'src/b.ts' } }),
+      'src/a.ts': scene,
+      'src/b.ts': scene,
+    });
+    const result = Bun.spawnSync(['bun', cli, '--check', '--json', '--times', '0,1'], {
+      cwd: root,
+    });
+    expect(result.exitCode).toBe(0);
+    const report = JSON.parse(result.stdout.toString()) as {
+      ok: boolean;
+      scenes: { scene: string; ok: boolean; frames: number; sheet?: string }[];
+    };
+    expect(report.ok).toBe(true);
+    expect(report.scenes.map((item) => item.scene)).toEqual(['a', 'b']);
+    expect(report.scenes.map((item) => item.frames)).toEqual([2, 2]);
+  });
+});

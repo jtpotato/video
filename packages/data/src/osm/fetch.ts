@@ -939,6 +939,14 @@ function isTransientStatus(status: number): boolean {
   return TRANSIENT_STATUSES.has(status);
 }
 
+const UNREACHABLE_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
+
+function isUnreachable(error: unknown): boolean {
+  const direct = (error as { code?: unknown } | null | undefined)?.code;
+  const cause = (error as { cause?: { code?: unknown } } | null | undefined)?.cause?.code;
+  return [direct, cause].some((code) => typeof code === 'string' && UNREACHABLE_CODES.has(code));
+}
+
 async function postOverpass(
   endpoint: string,
   query: string,
@@ -956,10 +964,11 @@ async function postOverpass(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new TransientOverpassError(
-      `Overpass request to ${endpoint} failed: ${describeError(error, timeoutMs)}`,
-      { cause: error },
-    );
+    const message = `Overpass request to ${endpoint} failed: ${describeError(error, timeoutMs)}`;
+    if (isUnreachable(error)) {
+      throw new Error(message, { cause: error });
+    }
+    throw new TransientOverpassError(message, { cause: error });
   }
 }
 

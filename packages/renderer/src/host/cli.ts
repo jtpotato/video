@@ -34,6 +34,7 @@ import {
   type VerifyIssue,
   type VerifyReport,
   verifyVideo,
+  verifyWithSheet,
 } from './verify.ts';
 
 interface Args {
@@ -255,16 +256,11 @@ function runStill(context: SceneContext): void {
   writeStill(video, projectDir, args.png ?? paths.still, args.still);
 }
 
-function runVerify(context: SceneContext): void {
-  const { video, projectDir, args, prefix, paths, sceneName, results } = context;
-  if (!args.check) {
-    return;
-  }
-  const report = verifyVideo(video, { ...args.sheetOptions, scale: args.verifyScale });
+function recordReport(context: SceneContext, report: VerifyReport, sheet?: string): void {
+  const { video, projectDir, args, prefix, sceneName, results } = context;
   if (!report.ok) {
     process.exitCode = 1;
   }
-  const sheet = args.sheet ? paths.sheet : undefined;
   if (args.json) {
     const result: SceneVerifyResult = {
       scene: sceneName,
@@ -282,9 +278,27 @@ function runVerify(context: SceneContext): void {
   printCheck(report, prefix, sheet);
 }
 
+function runVerify(context: SceneContext): void {
+  const { video, projectDir, args, prefix, paths } = context;
+  if (!args.check) {
+    return;
+  }
+  const options = { ...args.sheetOptions, scale: args.verifyScale };
+  if (!args.sheet) {
+    recordReport(context, verifyVideo(video, options), paths.sheet);
+    return;
+  }
+  const out = args.sheetOptions.out ?? paths.sheet;
+  const { report, path, times } = verifyWithSheet(video, projectDir, { ...options, out });
+  recordReport(context, report, paths.sheet);
+  if (!args.json) {
+    console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
+  }
+}
+
 function runSheet(context: SceneContext): void {
   const { video, projectDir, args, paths, prefix } = context;
-  if (!args.sheet) {
+  if (!args.sheet || args.check) {
     return;
   }
   const sheetOptions = { ...args.sheetOptions, out: args.sheetOptions.out ?? paths.sheet };
@@ -329,25 +343,100 @@ async function runScene(
   await runRender(context);
 }
 
-if (process.argv[2] === 'init') {
-  runInitCommand(process.argv.slice(3));
-} else if (process.argv[2] === '--help' || process.argv[2] === '-h') {
-  console.log(USAGE);
-} else {
-  const args = parseArgs(process.argv.slice(2));
+const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json']);
+
+function flagTokens(argv: string[]): string[] {
+  const tokens: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (BOOLEAN_FLAGS.has(arg)) {
+      tokens.push(arg);
+    } else if (arg in FLAG_HANDLERS) {
+      tokens.push(arg, argv[++i] ?? '');
+    }
+  }
+  return tokens;
+}
+
+async function spawnScene(
+  entry: string,
+  flags: string[],
+  capture: boolean,
+): Promise<{ code: number; stdout: string }> {
+  const child = Bun.spawn([process.execPath, import.meta.path, entry, ...flags], {
+    stdio: capture ? ['ignore', 'pipe', 'inherit'] : ['inherit', 'inherit', 'inherit'],
+    env: { ...process.env, VIDEO_MULTI_SCENES: '1' },
+  });
+  const stdout = capture ? await new Response(child.stdout).text() : '';
+  return { code: await child.exited, stdout };
+}
+
+function mergeSceneReports(runs: { code: number; stdout: string }[]): string | undefined {
+  const scenes = runs.flatMap(
+    (run) => (JSON.parse(run.stdout) as { scenes: SceneVerifyResult[] }).scenes,
+  );
+  return JSON.stringify({ ok: scenes.every((scene) => scene.ok), scenes });
+}
+
+async function runScenesParallel(
+  scenes: ResolvedScene[],
+  argv: string[],
+  json: boolean,
+): Promise<number> {
+  const flags = flagTokens(argv);
+  const runs = await Promise.all(scenes.map((scene) => spawnScene(scene.path, flags, json)));
+  if (json) {
+    console.log(mergeSceneReports(runs));
+  }
+  return runs.find((run) => run.code !== 0)?.code ?? 0;
+}
+
+function parseAndValidate(argv: string[]): Args {
+  const args = parseArgs(argv);
   if (args.json && !args.check) {
     throw new Error('--json requires --check');
   }
-  const scenes = resolveCliScenes(process.cwd(), args.entries);
-  const multi = scenes.length > 1;
-  assertSingleScenePaths(args, multi);
+  return args;
+}
+
+async function runSerial(
+  scenes: ResolvedScene[],
+  args: Args,
+  multi: boolean,
+): Promise<SceneVerifyResult[]> {
   registerBundledFonts();
   registerHostPlatform();
   const results: SceneVerifyResult[] = [];
   for (const scene of scenes) {
     await runScene(scene, args, multi, results);
   }
+  return results;
+}
+
+function wantsDirectPass(args: Args): boolean {
+  return args.check || args.sheet || args.still !== undefined;
+}
+
+async function main(): Promise<void> {
+  const rawArgv = process.argv.slice(2);
+  const args = parseAndValidate(rawArgv);
+  const scenes = resolveCliScenes(process.cwd(), args.entries);
+  const multi = scenes.length > 1 || process.env.VIDEO_MULTI_SCENES === '1';
+  assertSingleScenePaths(args, multi);
+  if (scenes.length > 1 && wantsDirectPass(args)) {
+    process.exitCode = await runScenesParallel(scenes, rawArgv, args.json);
+    return;
+  }
+  const results = await runSerial(scenes, args, multi);
   if (args.json) {
     console.log(JSON.stringify({ ok: results.every((result) => result.ok), scenes: results }));
   }
+}
+
+if (process.argv[2] === 'init') {
+  runInitCommand(process.argv.slice(3));
+} else if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+  console.log(USAGE);
+} else {
+  await main();
 }

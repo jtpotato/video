@@ -69,6 +69,19 @@ export interface ContactSheetOptions extends SampleOptions {
   tileWidth?: number;
 }
 
+/** Options for `verifyWithSheet()`: verification and contact-sheet settings in one pass. */
+export interface VerifySheetOptions extends VerifyOptions, ContactSheetOptions {}
+
+/** Result of `verifyWithSheet()`. */
+export interface VerifySheetResult {
+  /** Verification report for the sampled frames. */
+  report: VerifyReport;
+  /** Contact sheet PNG path. */
+  path: string;
+  /** Sample times drawn into the sheet. */
+  times: number[];
+}
+
 /**
  * Evenly spaced samples plus timeline markers, deduplicated and in ascending order.
  *
@@ -158,12 +171,20 @@ function renderIssue(time: number, error: unknown): VerifyIssue {
   };
 }
 
+type FrameObserver = (time: number, canvas: Canvas) => void;
+
+interface VerifyRun {
+  report: VerifyReport;
+  times: number[];
+}
+
 interface VerifyContext {
   video: VideoSpec;
   canvasA: Canvas;
   ctxA: CanvasRenderingContext2D;
   canvasB: Canvas;
   ctxB: CanvasRenderingContext2D;
+  onFrame?: FrameObserver;
 }
 
 function pushNonFiniteIssues(time: number, where: Set<string>, issues: VerifyIssue[]): void {
@@ -210,6 +231,7 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
       message: 'Frame is a single uniform color',
     });
   }
+  state.onFrame?.(time, state.canvasA);
 }
 
 const DEFAULT_START_MOTION_WINDOW = 0.5;
@@ -271,29 +293,33 @@ function markerIssues(video: VideoSpec): VerifyIssue[] {
     }));
 }
 
-/**
- * Verify sampled frames: render errors, non-finite coordinates/styles,
- * non-determinism, uniform (accidentally blank) frames, markers outside the
- * video duration, and no motion at the start of the video.
- *
- * @param video Video to verify.
- * @param options Sample times, render scale, and start-motion window.
- */
-export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
-  registerBundledFonts();
-  registerHostPlatform();
-  const scale = options.scale ?? 1;
+function createVerifyContext(
+  video: VideoSpec,
+  scale: number,
+  onFrame?: FrameObserver,
+): VerifyContext {
   const width = Math.max(1, Math.round(video.width * scale));
   const height = Math.max(1, Math.round(video.height * scale));
   const canvasA = createCanvas(width, height);
   const canvasB = createCanvas(width, height);
-  const state: VerifyContext = {
+  return {
     video,
     canvasA,
     ctxA: canvasA.getContext('2d') as unknown as CanvasRenderingContext2D,
     canvasB,
     ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
+    onFrame,
   };
+}
+
+function runVerification(
+  video: VideoSpec,
+  options: VerifyOptions,
+  onFrame?: FrameObserver,
+): VerifyRun {
+  registerBundledFonts();
+  registerHostPlatform();
+  const state = createVerifyContext(video, options.scale ?? 1, onFrame);
   const times = sampleTimes(video, options);
   const issues: VerifyIssue[] = markerIssues(video);
   for (const time of times) {
@@ -308,12 +334,25 @@ export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): Veri
       issues,
     );
   }
-  return {
+  const report: VerifyReport = {
     ok: !issues.some((issue) => issue.severity === 'error'),
     frames: times.length,
     times,
     issues,
   };
+  return { report, times };
+}
+
+/**
+ * Verify sampled frames: render errors, non-finite coordinates/styles,
+ * non-determinism, uniform (accidentally blank) frames, markers outside the
+ * video duration, and no motion at the start of the video.
+ *
+ * @param video Video to verify.
+ * @param options Sample times, render scale, and start-motion window.
+ */
+export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
+  return runVerification(video, options).report;
 }
 
 interface SheetLayout {
@@ -326,39 +365,19 @@ interface SheetLayout {
   labelHeight: number;
 }
 
+interface SheetState {
+  sheet: SKRSContext2D;
+  canvas: Canvas;
+  markers: Record<string, number>;
+  times: number[];
+  layout: SheetLayout;
+}
+
 function cueAt(markers: Record<string, number>, time: number): string {
   return Object.entries(markers)
     .filter(([, at]) => Math.abs(at - time) < 0.08)
     .map(([name]) => name)
     .join(', ');
-}
-
-function drawTile(params: {
-  sheet: SKRSContext2D;
-  frameCanvas: Canvas;
-  frameCtx: CanvasRenderingContext2D;
-  video: VideoSpec;
-  markers: Record<string, number>;
-  time: number;
-  index: number;
-  layout: SheetLayout;
-}): void {
-  const { sheet, frameCanvas, frameCtx, video, markers, time, index, layout } = params;
-  renderFrame(video, frameCtx, time);
-  const { gutter, labelHeight, tileWidth, tileHeight, cellWidth, cellHeight, columns } = layout;
-  const x = gutter + (index % columns) * cellWidth;
-  const y = gutter + Math.floor(index / columns) * cellHeight;
-  sheet.drawImage(frameCanvas, x, y + labelHeight, tileWidth, tileHeight);
-  sheet.fillStyle = '#1e293b';
-  sheet.fillRect(x, y, tileWidth, labelHeight);
-  const cue = cueAt(markers, time);
-  sheet.fillStyle = '#e2e8f0';
-  sheet.font = '600 14px system-ui, sans-serif';
-  sheet.textBaseline = 'middle';
-  sheet.fillText(`${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`, x + 8, y + labelHeight / 2);
-  sheet.strokeStyle = '#334155';
-  sheet.lineWidth = 1;
-  sheet.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
 }
 
 function createSheetLayout(video: VideoSpec, options: ContactSheetOptions): SheetLayout {
@@ -378,6 +397,46 @@ function createSheetLayout(video: VideoSpec, options: ContactSheetOptions): Shee
   };
 }
 
+function createSheet(video: VideoSpec, options: ContactSheetOptions): SheetState {
+  const times = sampleTimes(video, options);
+  const layout = createSheetLayout(video, options);
+  const rows = Math.max(1, Math.ceil(times.length / layout.columns));
+  const gutter = layout.gutter;
+  const canvas = createCanvas(
+    layout.columns * layout.cellWidth + gutter,
+    rows * layout.cellHeight + gutter,
+  );
+  const sheet = canvas.getContext('2d');
+  sheet.fillStyle = '#0b0f19';
+  sheet.fillRect(0, 0, canvas.width, canvas.height);
+  return { sheet, canvas, markers: video.markers ?? {}, times, layout };
+}
+
+function drawTile(state: SheetState, frameCanvas: Canvas, time: number, index: number): void {
+  const { sheet, layout, markers } = state;
+  const { gutter, labelHeight, tileWidth, tileHeight, cellWidth, cellHeight, columns } = layout;
+  const x = gutter + (index % columns) * cellWidth;
+  const y = gutter + Math.floor(index / columns) * cellHeight;
+  sheet.drawImage(frameCanvas, x, y + labelHeight, tileWidth, tileHeight);
+  sheet.fillStyle = '#1e293b';
+  sheet.fillRect(x, y, tileWidth, labelHeight);
+  const cue = cueAt(markers, time);
+  sheet.fillStyle = '#e2e8f0';
+  sheet.font = '600 14px system-ui, sans-serif';
+  sheet.textBaseline = 'middle';
+  sheet.fillText(`${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`, x + 8, y + labelHeight / 2);
+  sheet.strokeStyle = '#334155';
+  sheet.lineWidth = 1;
+  sheet.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
+}
+
+function writeSheet(state: SheetState, projectDir: string, out?: string): string {
+  const path = resolve(projectDir, out ?? 'output/contact-sheet.png');
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, state.canvas.toBuffer('image/png'));
+  return path;
+}
+
 /**
  * Render sampled frames into a labeled PNG grid for fast visual inspection.
  * Intended as the primary way to check a whole timeline in one image.
@@ -393,36 +452,38 @@ export function contactSheet(
 ): { path: string; times: number[] } {
   registerBundledFonts();
   registerHostPlatform();
-  const times = sampleTimes(video, options);
-  const layout = createSheetLayout(video, options);
-  const rows = Math.max(1, Math.ceil(times.length / layout.columns));
-  const gutter = layout.gutter;
-  const sheet = createCanvas(
-    layout.columns * layout.cellWidth + gutter,
-    rows * layout.cellHeight + gutter,
-  );
-  const sctx = sheet.getContext('2d');
-  sctx.fillStyle = '#0b0f19';
-  sctx.fillRect(0, 0, sheet.width, sheet.height);
-
+  const state = createSheet(video, options);
   const scratch = createCanvas(video.width, video.height);
   const scratchCtx = scratch.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const markers = video.markers ?? {};
-  times.forEach((time, index) => {
-    drawTile({
-      sheet: sctx,
-      frameCanvas: scratch,
-      frameCtx: scratchCtx,
-      video,
-      markers,
-      time,
-      index,
-      layout,
-    });
+  state.times.forEach((time, index) => {
+    renderFrame(video, scratchCtx, time);
+    drawTile(state, scratch, time, index);
   });
+  return { path: writeSheet(state, projectDir, options.out), times: state.times };
+}
 
-  const path = resolve(projectDir, options.out ?? 'output/contact-sheet.png');
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, sheet.toBuffer('image/png'));
-  return { path, times };
+/**
+ * Verify sampled frames and draw the contact sheet from the same renders,
+ * avoiding a second render pass for every sampled frame.
+ *
+ * @param video Video to verify and sample.
+ * @param projectDir Video project directory used to resolve `options.out`.
+ * @param options Verification plus contact-sheet settings in one object.
+ */
+export function verifyWithSheet(
+  video: VideoSpec,
+  projectDir: string,
+  options: VerifySheetOptions = {},
+): VerifySheetResult {
+  registerBundledFonts();
+  registerHostPlatform();
+  const state = createSheet(video, options);
+  const draw = (time: number, canvas: Canvas): void => {
+    const index = state.times.indexOf(time);
+    if (index >= 0) {
+      drawTile(state, canvas, time, index);
+    }
+  };
+  const { report, times } = runVerification(video, options, draw);
+  return { report, path: writeSheet(state, projectDir, options.out), times };
 }

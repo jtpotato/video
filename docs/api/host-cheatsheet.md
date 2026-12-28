@@ -171,9 +171,17 @@ interface ContactSheetOptions extends SampleOptions {
   columns?: number;
   tileWidth?: number;
 }
+interface VerifySheetOptions extends VerifyOptions, ContactSheetOptions {
+}
+interface VerifySheetResult {
+  report: VerifyReport;
+  path: string;
+  times: number[];
+}
 function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]
 function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport
 function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}, ):
+function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}, ): VerifySheetResult
 ```
 
 ## [Host: benchmark](benchmark.md)
