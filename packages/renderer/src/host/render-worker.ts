@@ -6,6 +6,7 @@ import { createCanvas } from '@napi-rs/canvas';
 
 import { type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
+import { registerHostPlatform } from './platform.ts';
 import { buildSegmentArgs, type RenderJob, spawnFFmpeg, streamFrames } from './render.ts';
 
 function parseJob(argv: string[]): RenderJob {
@@ -29,6 +30,7 @@ async function loadVideo(entry: string): Promise<VideoSpec> {
 
 async function runJob(job: RenderJob): Promise<void> {
   registerBundledFonts();
+  registerHostPlatform();
   const video = await loadVideo(job.entry);
   const { child, finished } = spawnFFmpeg(job.ffmpeg, buildSegmentArgs(job, job.out));
   const canvas = createCanvas(job.width, job.height);
