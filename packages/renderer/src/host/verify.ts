@@ -124,6 +124,21 @@ function isUniform(data: Buffer): boolean {
   return max - min <= 2;
 }
 
+/** Bitmap layer-cache blits can differ by rounding (up to a few color levels) from direct draws. */
+const RENDER_TOLERANCE = 4;
+
+function framesMatch(a: Buffer, b: Buffer): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (Math.abs(a[i]! - b[i]!) > RENDER_TOLERANCE) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function renderIssue(time: number, error: unknown): VerifyIssue {
   return {
     severity: 'error',
@@ -166,7 +181,7 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
   pushNonFiniteIssues(time, nonFinite, issues);
   try {
     renderFrame(state.video, state.ctxB, time);
-    if (Buffer.compare(dataA, state.canvasB.data()) !== 0) {
+    if (!framesMatch(dataA, state.canvasB.data())) {
       issues.push({
         severity: 'error',
         time,

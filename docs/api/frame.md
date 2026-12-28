@@ -96,16 +96,17 @@ toScreen(point: Vec2, camera: Camera = this.camera): Vec2
 
 #### `Frame.child`
 
-Create a Frame bound to another 2D context with the same size, time, theme, markers, and camera (used for offscreen layer rendering).
+Create a Frame bound to another 2D context with the same time, theme, markers, and camera (used for offscreen layer rendering). The size defaults to this frame's size; pass `size` for an overscanned offscreen surface.
 
 ```ts
-child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame
+child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame
 ```
 
-| Parameter | Type                       | Description                                        |
-| --------- | -------------------------- | -------------------------------------------------- |
-| `ctx`     | `CanvasRenderingContext2D` | Target 2D context.                                 |
-| `camera`  | `Camera`                   | Camera for the new frame (default current camera). |
+| Parameter | Type                       | Description                                              |
+| --------- | -------------------------- | -------------------------------------------------------- |
+| `ctx`     | `CanvasRenderingContext2D` | Target 2D context.                                       |
+| `camera`  | `Camera`                   | Camera for the new frame (default current camera).       |
+| `size?`   | `Size`                     | Viewport size for the child (default this frame's size). |
 
 ### Frame shapes and plates
 

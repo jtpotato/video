@@ -138,3 +138,44 @@ Ranked by impact/effort:
 - Frames are pure functions of time, so export parallelism is nearly free — but in Bun 1.5.0 use child processes, not `worker_threads`: child processes scaled 3.5–4.2× on 4–6 workers while worker threads regressed past 2 workers.
 - `@napi-rs/canvas` 1.2.1's Blink-style shaper already gives cross-OS deterministic text; text quality is no longer a reason to change backends. Safari still lacks Canvas2D `filter`, so a downscale blur is both faster and more portable than `ctx.filter`.
 - GPU backends (WebGPU/WebGL, skia-canvas GPU, CanvasKit GPU, headless Chromium) trade determinism and Bun headless simplicity for speed/effects; none is a free win for this repo's 2D map/video workload. For 3D, add a hybrid three.js layer rather than rewriting the 2D renderer; CanvasKit is a 2D/2.5D option, not a 3D solution.
+
+## 9. Future plans: replacing ffmpeg (VIDE-38 research)
+
+Once rendering was faster than encoding, we re-checked whether the encoder step itself can move off the ffmpeg subprocess. Measured on the arrival scene (1920×1080 @ 60 fps, M1 Pro, 90-frame raw RGBA fixture):
+
+| Path                                           |      Encode-only throughput | Size (90 frames) | SSIM vs raw | Notes                                          |
+| ---------------------------------------------- | --------------------------: | ---------------: | ----------: | ---------------------------------------------- |
+| `libx264 -preset fast -crf 18 -tune animation` | 73–127 fps (load-dependent) |          0.40 MB |      0.9963 | current default; deterministic across machines |
+| `libx264 -preset veryfast -crf 18`             |                     214 fps |          0.28 MB |      0.9938 | fast drafts                                    |
+| `h264_videotoolbox -q:v 65` (macOS hardware)   |                     129 fps |          0.81 MB |      0.9905 | ~0.5 core of CPU, 2× bigger for worse SSIM     |
+| `h264_videotoolbox -q:v 80`                    |                     129 fps |          1.98 MB |      0.9969 | 5× bigger at matching SSIM                     |
+
+Options considered:
+
+- **WebCodecs via `@napi-rs/webcodecs` (or platform APIs directly).** On macOS this
+  wraps the same VideoToolbox H.264/HEVC encoder (same quality-per-bit); on Linux/Windows
+  it needs VAAPI/NVENC/QSV with similarly variable availability. Pros: one process, no
+  subprocess/pipe copies, explicit `keyFrame`/bitrate control. Cons: platform-dependent
+  codec profiles and quality, GPU/driver-version variance makes output non-deterministic
+  across machines (breaks golden checks), hardware encoders are tuned for throughput not
+  compression efficiency (see table), and the library is another native dependency.
+- **VideoToolbox through ffmpeg (`-c:v h264_videotoolbox`).** Already available here, uses
+  ~0.5 CPU core, but is only ~1.3–1.7× faster than `libx264 fast` while producing 2–5×
+  larger files at equal SSIM, and its ffmpeg wrapper still feeds RGBA → NV12 via swscale.
+  Useful as an opt-in low-power/fast path (`--encoder videotoolbox`), not as a default.
+- **Hardware encoders in general** (NVENC, VAAPI, QSV, VideoToolbox): great for capture and
+  low-power exports; worse compression efficiency and cross-machine determinism than x264.
+  Keep libx264 as the quality/determinism default; expose hardware only behind a flag.
+- **Feeding yuv420p directly to avoid swscale.** Not worth it: a hand-written JS
+  RGBA→YUV420p conversion measured ~6 ms/frame (more than the encoder saves), and garbage
+  collection/copy savings on the pipe (~1 ms) don't pay for it. `canvas.data()` also
+  allocates a fresh 8.3 MB `Buffer` per frame; `@napi-rs/canvas` has no zero-copy readback.
+- **Staging raw frames to disk then encoding.** Not worth it: raw RGBA at 1080p is
+  ~8.3 MB/frame (4.7 GB for a 570-frame clip) and disk writes measured ~16 ms/frame versus
+  ~1 ms/frame through a pipe to ffmpeg.
+
+Verdict: stay on ffmpeg + libx264 for finals. If the subprocess itself ever becomes the
+annoyance, the smallest next step is a second ffmpeg path using `h264_videotoolbox` on
+macOS; a full replacement (own N-API x264 binding, no ffmpeg) is only justified if we need
+zero subprocesses, and it would lose ffmpeg's battle-tested color handling and concat/audio
+muxing.

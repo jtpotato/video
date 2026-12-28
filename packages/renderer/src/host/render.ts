@@ -108,7 +108,7 @@ interface WorkerTask {
 
 /** Renders shorter than this many frames stay on the single-process path. */
 export const MIN_PARALLEL_FRAMES = 48;
-const MAX_AUTO_WORKERS = 8;
+const MAX_AUTO_WORKERS = 6;
 const BT709_FILTER =
   'scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
 
@@ -129,9 +129,13 @@ function resolveAudio(
   return audioPath;
 }
 
-/** Default worker count: CPU cores minus one, capped for encoder headroom. */
+/**
+ * Default worker count: one worker per ~3 cores. Each worker runs an x264 process that
+ * auto-threads across ~4.5 cores, so the encoder is the CPU consumer; fewer, well-fed
+ * encoders beat one-per-core once rendering is faster than encoding.
+ */
 export function autoWorkerCount(cpus: number = availableParallelism()): number {
-  return Math.max(1, Math.min(cpus - 1, MAX_AUTO_WORKERS));
+  return Math.max(1, Math.min(Math.round(cpus / 3), MAX_AUTO_WORKERS));
 }
 
 /** Resolve the requested worker count (0 = auto) and clamp it to the frame count. */
@@ -329,15 +333,24 @@ export async function streamFrames(params: {
     Math.min(Math.round(range.fps * 2), Math.ceil(range.frameCount / 4)),
   );
   try {
+    let pendingDrain: Promise<unknown> | undefined;
     for (let i = 0; i < range.frameCount; i++) {
       renderFrame(range.video, ctx, range.start + i / range.fps);
-      if (!stdin.write(canvas.data())) {
-        await once(stdin, 'drain');
+      const pixels = canvas.data();
+      if (pendingDrain) {
+        await pendingDrain;
+        pendingDrain = undefined;
+      }
+      if (!stdin.write(pixels)) {
+        pendingDrain = once(stdin, 'drain');
       }
       const rendered = i + 1;
       if (rendered % progressEvery === 0 || rendered === range.frameCount) {
         onProgress?.(rendered, range.frameCount);
       }
+    }
+    if (pendingDrain) {
+      await pendingDrain;
     }
   } finally {
     stdin.end();

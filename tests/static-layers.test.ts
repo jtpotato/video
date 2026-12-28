@@ -94,6 +94,22 @@ function samePixels(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
   return Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 }
 
+function maxChannelDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff = Math.max(diff, Math.abs(a[i]! - b[i]!));
+  }
+  return diff;
+}
+
+function meanChannelDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) {
+    sum += Math.abs(a[i]! - b[i]!);
+  }
+  return sum / a.length;
+}
+
 const gridCamera = cameraForBounds({ west: -20, south: 30, east: 40, north: 65 }, viewport, 0.05);
 
 function renderGraticule(cam = gridCamera): Uint8ClampedArray {
@@ -117,27 +133,28 @@ describe('graticule static layer', () => {
     clearLayerCache();
     const direct = renderGraticule();
     expect(layerCacheSize()).toBe(1);
-    expect(samePixels(renderGraticule(), direct)).toBe(true);
+    expect(maxChannelDiff(renderGraticule(), direct)).toBeLessThanOrEqual(2);
     const moved = { ...gridCamera, x: gridCamera.x + 40, zoom: gridCamera.zoom * 1.2 };
     const movedDirect = renderGraticule(moved);
     expect(samePixels(movedDirect, direct)).toBe(false);
-    expect(samePixels(renderGraticule(moved), movedDirect)).toBe(true);
+    expect(maxChannelDiff(renderGraticule(moved), movedDirect)).toBeLessThanOrEqual(2);
     clearLayerCache();
     expect(samePixels(renderGraticule(moved), movedDirect)).toBe(true);
   });
 });
 
 describe('basemap static layer', () => {
-  test('cached blit matches direct drawing and invalidates on camera change', () => {
+  test('cached blit matches direct drawing and tracks a panning camera', () => {
     clearLayerCache();
     const direct = renderOsm();
     expect(layerCacheSize()).toBe(1);
-    expect(samePixels(renderOsm(), direct)).toBe(true);
-    const moved = { ...camera, x: camera.x - 0.04, zoom: camera.zoom * 1.2 };
-    const movedDirect = renderOsm(moved);
-    expect(samePixels(movedDirect, direct)).toBe(false);
-    expect(samePixels(renderOsm(moved), movedDirect)).toBe(true);
+    expect(maxChannelDiff(renderOsm(), direct)).toBeLessThanOrEqual(1);
+    const moved = { ...camera, x: camera.x - 0.004, zoom: camera.zoom * 1.1 };
+    const tracked = renderOsm(moved);
+    expect(samePixels(tracked, direct)).toBe(false);
     clearLayerCache();
-    expect(samePixels(renderOsm(moved), movedDirect)).toBe(true);
+    const movedDirect = renderOsm(moved);
+    expect(meanChannelDiff(tracked, movedDirect)).toBeLessThan(1);
+    expect(maxChannelDiff(tracked, movedDirect)).toBeLessThan(64);
   });
 });

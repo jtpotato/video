@@ -1,7 +1,7 @@
 /** @layout Frosted-glass plate backdrop for labels and callouts */
 
 import type { Frame } from '../core/frame.ts';
-import { createOffscreenSurface } from '../core/platform.ts';
+import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 import { type RectLike, roundedRectPath, toRect } from './shapes.ts';
 
 /** Options for `drawPlate()` / `frame.plate()`. */
@@ -280,21 +280,122 @@ function drawPlateBorder(frame: Frame, geometry: PlateGeometry, options: PlateOp
   ctx.restore();
 }
 
+interface ShadowSprite {
+  surface: OffscreenSurface;
+  margin: number;
+}
+
+const shadowSprites = new Map<string, ShadowSprite>();
+const MAX_SHADOW_SPRITES = 16;
+
+function buildShadowSprite(
+  geometry: PlateGeometry,
+  blur: number,
+  offsetY: number,
+  color: string,
+): ShadowSprite | undefined {
+  const margin = Math.ceil(blur * 2 + Math.abs(offsetY)) + 2;
+  const width = Math.ceil(geometry.width) + margin * 2;
+  const height = Math.ceil(geometry.height) + margin * 2;
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  const rect = {
+    x: margin,
+    y: margin,
+    width: geometry.width,
+    height: geometry.height,
+  };
+  const sctx = surface.ctx;
+  sctx.shadowColor = color;
+  sctx.shadowBlur = blur;
+  sctx.shadowOffsetY = offsetY;
+  sctx.fillStyle = '#000000';
+  roundedRectPath(sctx, rect, geometry.radius);
+  sctx.fill();
+  sctx.shadowColor = 'transparent';
+  sctx.shadowBlur = 0;
+  sctx.shadowOffsetY = 0;
+  sctx.globalCompositeOperation = 'destination-out';
+  roundedRectPath(sctx, rect, geometry.radius);
+  sctx.fill();
+  return { surface, margin };
+}
+
+function cachedShadowSprite(
+  geometry: PlateGeometry,
+  blur: number,
+  offsetY: number,
+  color: string,
+): ShadowSprite | undefined {
+  const key = `${geometry.width}|${geometry.height}|${geometry.radius}|${blur}|${offsetY}|${color}`;
+  const hit = shadowSprites.get(key);
+  if (hit) {
+    return hit;
+  }
+  const sprite = buildShadowSprite(geometry, blur, offsetY, color);
+  if (!sprite) {
+    return undefined;
+  }
+  shadowSprites.set(key, sprite);
+  if (shadowSprites.size > MAX_SHADOW_SPRITES) {
+    const oldest = shadowSprites.keys().next().value;
+    if (oldest !== undefined) {
+      shadowSprites.delete(oldest);
+    }
+  }
+  return sprite;
+}
+
+interface ShadowStyle {
+  blur: number;
+  offsetY: number;
+  color: string;
+}
+
+function drawDirectShadow(
+  frame: Frame,
+  geometry: PlateGeometry,
+  options: PlateOptions,
+  shadow: ShadowStyle,
+): void {
+  const { ctx } = frame;
+  const { x, y, width, height, radius } = geometry;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowColor = shadow.color;
+  ctx.shadowBlur = shadow.blur;
+  ctx.shadowOffsetY = shadow.offsetY;
+  ctx.fillStyle = options.tint ?? frame.theme.plate;
+  roundedRectPath(ctx, { x, y, width, height }, radius);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawPlateShadow(frame: Frame, geometry: PlateGeometry, options: PlateOptions): void {
   const shadowBlur = options.shadowBlur ?? 18;
   if (shadowBlur <= 0) {
     return;
   }
+  const shadow = {
+    blur: shadowBlur,
+    offsetY: options.shadowOffsetY ?? 6,
+    color: options.shadowColor ?? 'rgba(0, 0, 0, 0.35)',
+  };
+  if (!hasCanvasSource(frame.ctx)) {
+    drawDirectShadow(frame, geometry, options, shadow);
+    return;
+  }
+  const sprite = cachedShadowSprite(geometry, shadow.blur, shadow.offsetY, shadow.color);
+  if (!sprite) {
+    drawDirectShadow(frame, geometry, options, shadow);
+    return;
+  }
   const { ctx } = frame;
-  const { x, y, width, height, radius } = geometry;
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.shadowColor = options.shadowColor ?? 'rgba(0, 0, 0, 0.35)';
-  ctx.shadowBlur = shadowBlur;
-  ctx.shadowOffsetY = options.shadowOffsetY ?? 6;
-  ctx.fillStyle = options.tint ?? frame.theme.plate;
-  roundedRectPath(ctx, { x, y, width, height }, radius);
-  ctx.fill();
+  ctx.drawImage(sprite.surface.canvas, geometry.x - sprite.margin, geometry.y - sprite.margin);
   ctx.restore();
 }
 

@@ -1,6 +1,6 @@
-/** @layout Offscreen-canvas cache for static camera layers */
+/** @layout Offscreen-canvas cache for camera layers (static and camera-tracking) */
 
-import type { Camera } from '../core/camera.ts';
+import type { Camera, Size } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 
@@ -14,11 +14,23 @@ export interface LayerCacheOptions {
   zoomTolerance?: number;
   /** Opacity multiplier applied when blitting the cached layer (default 1). */
   alpha?: number;
+  /**
+   * Track a moving camera: once baked, the cached surface is blitted with a pan/zoom
+   * transform while the view stays inside the baked region, re-baking only when the view
+   * leaves it or zooms in past `maxUpscale` (default false = exact camera only).
+   */
+  track?: boolean;
+  /** Extra world coverage baked around the viewport, as a fraction of its size (default 0.25). */
+  overscan?: number;
+  /** Largest zoom-in factor applied to a baked surface before re-baking (default 1.25). */
+  maxUpscale?: number;
 }
 
 interface LayerEntry {
   surface?: OffscreenSurface;
-  surfaceCamera?: Camera;
+  surfaceWidth: number;
+  surfaceHeight: number;
+  bakeCamera?: Camera;
   lastCamera?: Camera;
   width: number;
   height: number;
@@ -31,8 +43,20 @@ interface LayerCall {
   options: LayerCacheOptions;
 }
 
+/** A blit from the cached surface (`sx..sh`) onto the full frame (`dw × dh`). */
+interface BlitWindow {
+  surface: OffscreenSurface;
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  dw: number;
+  dh: number;
+}
+
 const entries = new Map<string, LayerEntry>();
 const MAX_ENTRIES = 4;
+const EDGE_EPSILON = 0.5;
 
 function cameraMatches(a: Camera, b: Camera, tolerance: number, zoomTolerance: number): boolean {
   if (a.rotation !== b.rotation) {
@@ -62,11 +86,7 @@ function touch(key: string, entry: LayerEntry): void {
   }
 }
 
-type SkiaContext = CanvasRenderingContext2D & {
-  drawCanvas?: (canvas: CanvasImageSource, x: number, y: number) => void;
-};
-
-function blitSurface(frame: Frame, surface: OffscreenSurface, alpha: number): void {
+function blitSurface(frame: Frame, window: BlitWindow, alpha: number): void {
   const { ctx } = frame;
   ctx.save();
   if (alpha !== 1) {
@@ -76,28 +96,61 @@ function blitSurface(frame: Frame, surface: OffscreenSurface, alpha: number): vo
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 0;
-  const skia = ctx as SkiaContext;
-  if (typeof skia.drawCanvas === 'function') {
-    skia.drawCanvas(surface.canvas, 0, 0);
-  } else {
-    ctx.drawImage(surface.canvas, 0, 0);
-  }
+  ctx.drawImage(
+    window.surface.canvas,
+    window.sx,
+    window.sy,
+    window.sw,
+    window.sh,
+    0,
+    0,
+    window.dw,
+    window.dh,
+  );
   ctx.restore();
 }
 
-function renderLayer(
-  frame: Frame,
-  entry: LayerEntry,
-  camera: Camera,
-  draw: (layer: Frame) => void,
-): boolean {
-  const surface = createOffscreenSurface(frame.width, frame.height);
+function surfaceSize(frame: Frame, options: LayerCacheOptions): Size {
+  if (!options.track) {
+    return { width: frame.width, height: frame.height };
+  }
+  const overscan = Math.max(0, options.overscan ?? 0.25);
+  return {
+    width: Math.ceil(frame.width * (1 + overscan * 2)),
+    height: Math.ceil(frame.height * (1 + overscan * 2)),
+  };
+}
+
+function ensureSurface(entry: LayerEntry, size: Size): OffscreenSurface | undefined {
+  if (entry.surface && entry.surfaceWidth === size.width && entry.surfaceHeight === size.height) {
+    return entry.surface;
+  }
+  const surface = createOffscreenSurface(size.width, size.height);
+  if (!surface) {
+    return undefined;
+  }
+  entry.surface = surface;
+  entry.surfaceWidth = size.width;
+  entry.surfaceHeight = size.height;
+  return surface;
+}
+
+function clearSurface(surface: OffscreenSurface, size: Size): void {
+  surface.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  surface.ctx.globalAlpha = 1;
+  surface.ctx.clearRect(0, 0, size.width, size.height);
+}
+
+function renderLayer(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) => void): boolean {
+  const { frame, camera, options } = call;
+  const size = surfaceSize(frame, options);
+  const surface = ensureSurface(entry, size);
   if (!surface) {
     return false;
   }
-  entry.surface = surface;
-  draw(frame.child(surface.ctx, camera));
-  entry.surfaceCamera = camera;
+  clearSurface(surface, size);
+  draw(frame.child(surface.ctx, camera, size));
+  entry.bakeCamera = camera;
   return true;
 }
 
@@ -118,26 +171,107 @@ function recordCamera(key: string, entry: LayerEntry, camera: Camera): void {
   touch(key, entry);
 }
 
+function fullWindow(entry: LayerEntry, frame: Frame): BlitWindow {
+  return {
+    surface: entry.surface!,
+    sx: 0,
+    sy: 0,
+    sw: frame.width,
+    sh: frame.height,
+    dw: frame.width,
+    dh: frame.height,
+  };
+}
+
+interface BakedView {
+  surfaceWidth: number;
+  surfaceHeight: number;
+  sw: number;
+  sh: number;
+  sx: number;
+  sy: number;
+}
+
+function bakedView(
+  entry: LayerEntry,
+  frame: Frame,
+  camera: Camera,
+  options: LayerCacheOptions,
+): BakedView | undefined {
+  const bake = entry.bakeCamera;
+  if (!bake || bake.rotation !== camera.rotation) {
+    return undefined;
+  }
+  const scale = camera.zoom / bake.zoom;
+  if (!(scale > 0) || scale > (options.maxUpscale ?? 1.25)) {
+    return undefined;
+  }
+  const sw = frame.width / scale;
+  const sh = frame.height / scale;
+  const sx = entry.surfaceWidth / 2 - sw / 2 - bake.zoom * (bake.x - camera.x);
+  const sy = entry.surfaceHeight / 2 - sh / 2 - bake.zoom * (bake.y - camera.y);
+  const overflowX = Math.min(sx, entry.surfaceWidth - (sx + sw));
+  const overflowY = Math.min(sy, entry.surfaceHeight - (sy + sh));
+  if (overflowX < -EDGE_EPSILON || overflowY < -EDGE_EPSILON) {
+    return undefined;
+  }
+  return {
+    surfaceWidth: entry.surfaceWidth,
+    surfaceHeight: entry.surfaceHeight,
+    sw: Math.min(sw, entry.surfaceWidth),
+    sh: Math.min(sh, entry.surfaceHeight),
+    sx: Math.max(0, sx),
+    sy: Math.max(0, sy),
+  };
+}
+
+function bakedWindow(
+  entry: LayerEntry,
+  frame: Frame,
+  camera: Camera,
+  options: LayerCacheOptions,
+): BlitWindow | undefined {
+  if (!options.track) {
+    return toleranceMatches(entry.bakeCamera!, camera, options)
+      ? fullWindow(entry, frame)
+      : undefined;
+  }
+  const view = bakedView(entry, frame, camera, options);
+  if (!view) {
+    return undefined;
+  }
+  return {
+    surface: entry.surface!,
+    sx: view.sx,
+    sy: view.sy,
+    sw: view.sw,
+    sh: view.sh,
+    dw: frame.width,
+    dh: frame.height,
+  };
+}
+
 function blitIfCached(call: LayerCall, entry: LayerEntry): boolean {
   const { frame, key, camera, options } = call;
-  if (!entry.surface || !entry.surfaceCamera) {
+  if (!entry.surface || !entry.bakeCamera) {
     return false;
   }
-  if (!toleranceMatches(entry.surfaceCamera, camera, options)) {
+  const window = bakedWindow(entry, frame, camera, options);
+  if (!window) {
     return false;
   }
   recordCamera(key, entry, camera);
-  blitSurface(frame, entry.surface, options.alpha ?? 1);
+  blitSurface(frame, window, options.alpha ?? 1);
   return true;
 }
 
 function renderAndBlit(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) => void): boolean {
   const { frame, key, camera, options } = call;
-  if (!renderLayer(frame, entry, camera, draw)) {
+  if (!renderLayer(call, entry, draw)) {
     return false;
   }
   recordCamera(key, entry, camera);
-  blitSurface(frame, entry.surface!, options.alpha ?? 1);
+  blitSurface(frame, bakedWindow(entry, frame, camera, options)!, options.alpha ?? 1);
   return true;
 }
 
@@ -145,14 +279,16 @@ function renderAndBlit(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) 
  * Draw a camera-dependent layer through an offscreen canvas cache.
  *
  * The first frame at a new camera draws directly (returns `false`, so the caller draws on
- * `frame`); once the camera holds still (or stays within `tolerance`), the layer is rendered
- * once into an offscreen canvas and blitted on later frames. The cache is invalidated when
- * `key` changes (data/style change), the viewport changes, or the camera moves beyond the
- * tolerance. With the default zero tolerance the output is a pure function of the camera.
+ * `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track`
+ * the baked surface covers an overscanned region and follows a panning/zooming camera by
+ * blitting a transformed window, re-baking only when the view leaves the region or zooms
+ * in past `maxUpscale`; without `track` the cache is invalidated as soon as the camera
+ * moves beyond `tolerance` / `zoomTolerance`. The cache is also invalidated when `key`
+ * (data/style) or the viewport changes. Surface canvases are reused across re-bakes.
  *
  * @param frame Current frame.
  * @param key Cache key identifying the layer content (data and style).
- * @param options Camera, tolerance, and alpha options.
+ * @param options Camera, tolerance, tracking, and alpha options.
  * @param draw Draws the layer into the frame passed to it.
  * @returns `true` when the layer was blitted from cache; `false` when the caller must draw.
  */
@@ -166,11 +302,21 @@ export function drawCachedLayer(
   const call: LayerCall = { frame, key, camera, options };
   const entry = resolveEntry(frame, key);
   if (!entry) {
-    touch(key, { width: frame.width, height: frame.height, lastCamera: camera });
-    return false;
+    const created: LayerEntry = {
+      width: frame.width,
+      height: frame.height,
+      surfaceWidth: 0,
+      surfaceHeight: 0,
+      lastCamera: camera,
+    };
+    touch(key, created);
+    return options.track ? renderAndBlit(call, created, draw) : false;
   }
   if (blitIfCached(call, entry)) {
     return true;
+  }
+  if (options.track) {
+    return renderAndBlit(call, entry, draw);
   }
   if (!entry.lastCamera || !toleranceMatches(entry.lastCamera, camera, options)) {
     entry.lastCamera = camera;

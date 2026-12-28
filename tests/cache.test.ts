@@ -66,6 +66,14 @@ function samePixels(a: Uint8ClampedArray | Buffer, b: Uint8ClampedArray | Buffer
   return Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 }
 
+function maxChannelDiff(a: Uint8ClampedArray | Buffer, b: Uint8ClampedArray | Buffer): number {
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff = Math.max(diff, Math.abs(a[i]! - b[i]!));
+  }
+  return diff;
+}
+
 function pixels(ctx: CanvasRenderingContext2D): Uint8ClampedArray {
   return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
 }
@@ -265,7 +273,7 @@ describe('static layer cache', () => {
     second.clear('#0b1020');
     expect(drawCachedLayer(second, 'layer', {}, draw)).toBe(true);
     expect(draws).toBe(1);
-    expect(samePixels(pixels(second.ctx), renderLayerDirect())).toBe(true);
+    expect(maxChannelDiff(pixels(second.ctx), renderLayerDirect())).toBeLessThanOrEqual(1);
     const third = layerFrame();
     third.clear('#0b1020');
     expect(drawCachedLayer(third, 'layer', {}, draw)).toBe(true);
@@ -309,6 +317,47 @@ describe('static layer cache invalidation', () => {
     expect(draws).toBe(1);
     expect(drawCachedLayer(at(0.02), 'tolerance', { tolerance: 2 }, draw)).toBe(false);
     expect(draws).toBe(1);
+  });
+});
+
+describe('camera-tracking layer cache', () => {
+  test('blits a moving camera from the baked surface without re-rendering', () => {
+    clearLayerCache();
+    let draws = 0;
+    const draw = (layer: Frame) => {
+      draws++;
+      drawLayerContent(layer);
+    };
+    const at = (cam: typeof camera) => {
+      const frame = layerFrame(cam);
+      frame.clear('#0b1020');
+      return frame;
+    };
+    const moved = { ...camera, x: camera.x + 5 / camera.zoom };
+    expect(drawCachedLayer(at(camera), 'track', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(1);
+    expect(drawCachedLayer(at(moved), 'track', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(1);
+    expect(drawCachedLayer(at(moved), 'track', { track: true }, draw)).toBe(true);
+  });
+
+  test('re-bakes when the pan leaves the overscan or the zoom outgrows maxUpscale', () => {
+    clearLayerCache();
+    let draws = 0;
+    const draw = (layer: Frame) => {
+      draws++;
+      drawLayerContent(layer);
+    };
+    const at = (cam: typeof camera) => layerFrame(cam);
+    expect(drawCachedLayer(at(camera), 'rebake', { track: true }, draw)).toBe(true);
+    expect(drawCachedLayer(at(camera), 'rebake', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(1);
+    const far = { ...camera, x: camera.x + 10 };
+    expect(drawCachedLayer(at(far), 'rebake', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(2);
+    const zoomed = { ...camera, zoom: camera.zoom * 1.5 };
+    expect(drawCachedLayer(at(zoomed), 'rebake', { track: true }, draw)).toBe(true);
+    expect(draws).toBe(3);
   });
 });
 

@@ -66,8 +66,9 @@ describe('splitFrames', () => {
 
 describe('worker selection', () => {
   test('auto uses cores minus one capped at 8', () => {
-    expect(autoWorkerCount(8)).toBe(7);
-    expect(autoWorkerCount(16)).toBe(8);
+    expect(autoWorkerCount(8)).toBe(3);
+    expect(autoWorkerCount(16)).toBe(5);
+    expect(autoWorkerCount(4)).toBe(1);
     expect(autoWorkerCount(1)).toBe(1);
     expect(resolveWorkerCount(0, 570)).toBe(autoWorkerCount());
   });

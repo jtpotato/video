@@ -248,18 +248,21 @@ function polygonPath(rings: readonly (readonly Vec2[])[]): Path2D | undefined
 
 Options for `drawCachedLayer()`.
 
-| Field            | Type     | Description                                                                |
-| ---------------- | -------- | -------------------------------------------------------------------------- |
-| `camera?`        | `Camera` | Camera the layer is drawn under (default `frame.camera`).                  |
-| `tolerance?`     | `number` | Max camera drift in screen pixels before re-rendering (default 0 = exact). |
-| `zoomTolerance?` | `number` | Max relative zoom drift before re-rendering (default 0 = exact).           |
-| `alpha?`         | `number` | Opacity multiplier applied when blitting the cached layer (default 1).     |
+| Field            | Type      | Description                                                                                                                                                                                                                                        |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `camera?`        | `Camera`  | Camera the layer is drawn under (default `frame.camera`).                                                                                                                                                                                          |
+| `tolerance?`     | `number`  | Max camera drift in screen pixels before re-rendering (default 0 = exact).                                                                                                                                                                         |
+| `zoomTolerance?` | `number`  | Max relative zoom drift before re-rendering (default 0 = exact).                                                                                                                                                                                   |
+| `alpha?`         | `number`  | Opacity multiplier applied when blitting the cached layer (default 1).                                                                                                                                                                             |
+| `track?`         | `boolean` | Track a moving camera: once baked, the cached surface is blitted with a pan/zoom transform while the view stays inside the baked region, re-baking only when the view leaves it or zooms in past `maxUpscale` (default false = exact camera only). |
+| `overscan?`      | `number`  | Extra world coverage baked around the viewport, as a fraction of its size (default 0.25).                                                                                                                                                          |
+| `maxUpscale?`    | `number`  | Largest zoom-in factor applied to a baked surface before re-baking (default 1.25).                                                                                                                                                                 |
 
 ### `drawCachedLayer`
 
 Draw a camera-dependent layer through an offscreen canvas cache.
 
-The first frame at a new camera draws directly (returns `false`, so the caller draws on `frame`); once the camera holds still (or stays within `tolerance`), the layer is rendered once into an offscreen canvas and blitted on later frames. The cache is invalidated when `key` changes (data/style change), the viewport changes, or the camera moves beyond the tolerance. With the default zero tolerance the output is a pure function of the camera.
+The first frame at a new camera draws directly (returns `false`, so the caller draws on `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track` the baked surface covers an overscanned region and follows a panning/zooming camera by blitting a transformed window, re-baking only when the view leaves the region or zooms in past `maxUpscale`; without `track` the cache is invalidated as soon as the camera moves beyond `tolerance` / `zoomTolerance`. The cache is also invalidated when `key` (data/style) or the viewport changes. Surface canvases are reused across re-bakes.
 
 **Returns:** `true` when the layer was blitted from cache; `false` when the caller must draw.
 
@@ -276,7 +279,7 @@ function drawCachedLayer(
 | --------- | ------------------------ | --------------------------------------------------------- |
 | `frame`   | `Frame`                  | Current frame.                                            |
 | `key`     | `string`                 | Cache key identifying the layer content (data and style). |
-| `options` | `LayerCacheOptions`      | Camera, tolerance, and alpha options.                     |
+| `options` | `LayerCacheOptions`      | Camera, tolerance, tracking, and alpha options.           |
 | `draw`    | `(layer: Frame) => void` | Draws the layer into the frame passed to it.              |
 
 ### `clearLayerCache`

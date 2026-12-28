@@ -218,7 +218,7 @@ export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): 
   const camera = options.camera ?? frame.camera;
   const key = `osm|${dataId(geo)}|${optionsKey}`;
   const draw = (layer: Frame) => drawGeoJSON(layer, geo, { camera, featureStyle });
-  if (drawCachedLayer(frame, key, { camera }, draw)) {
+  if (drawCachedLayer(frame, key, { camera, track: true }, draw)) {
     return;
   }
   draw(frame);

@@ -87,7 +87,7 @@ const MIN_PARALLEL_FRAMES = 48
 
 ### `autoWorkerCount`
 
-Default worker count: CPU cores minus one, capped for encoder headroom.
+Default worker count: one worker per ~3 cores. Each worker runs an x264 process that auto-threads across ~4.5 cores, so the encoder is the CPU consumer; fewer, well-fed encoders beat one-per-core once rendering is faster than encoding.
 
 ```ts
 function autoWorkerCount(cpus: number = availableParallelism()): number

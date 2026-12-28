@@ -156,16 +156,18 @@ export class Frame {
   }
 
   /**
-   * Create a Frame bound to another 2D context with the same size, time, theme, markers,
-   * and camera (used for offscreen layer rendering).
+   * Create a Frame bound to another 2D context with the same time, theme, markers, and
+   * camera (used for offscreen layer rendering). The size defaults to this frame's size;
+   * pass `size` for an overscanned offscreen surface.
    *
    * @param ctx Target 2D context.
    * @param camera Camera for the new frame (default current camera).
+   * @param size Viewport size for the child (default this frame's size).
    */
-  child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame {
+  child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame {
     return new Frame(ctx, {
-      width: this.width,
-      height: this.height,
+      width: size?.width ?? this.width,
+      height: size?.height ?? this.height,
       time: this.time,
       theme: this.theme,
       camera,

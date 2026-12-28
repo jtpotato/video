@@ -54,7 +54,7 @@ class Frame {
   camera: Camera;
   camera3d: Camera3D;
   readonly size: Size;
-  child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame;
+  child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame;
   at(name: string): number;
   clear(color?: string): void;
   withAlpha(alpha: number, draw: () => void): void;
@@ -518,6 +518,9 @@ interface LayerCacheOptions {
   tolerance?: number;
   zoomTolerance?: number;
   alpha?: number;
+  track?: boolean;
+  overscan?: number;
+  maxUpscale?: number;
 }
 function drawCachedLayer( frame: Frame, key: string, options: LayerCacheOptions, draw: (layer: Frame) => void, ): boolean
 function clearLayerCache(key?: string): void
