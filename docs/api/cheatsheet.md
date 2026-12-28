@@ -92,10 +92,10 @@ class Frame {
   points(locations: readonly LonLat[], options: PointsOptions = {}): Vec2[];
   grid(options: GraticuleOptions = {}): void;
   screen(location: LonLat): Vec2;
-  route( points: LonLat[], progress: number | RouteOptions = 1, options: Omit<RouteOptions, 'points' | 'progress'> = {}, ): void;
+  route(points: LonLat[], options: Omit<RouteOptions, 'points'> = {}): void;
   marker( location: LonLat, label?: string | MarkerOptions, options: Omit<MarkerOptions, 'location' | 'label'> = {}, ): Vec2;
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void;
-  peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void;
+  peakMarker(location: LonLat, options: PeakMarkerOptions = {}): Vec2;
   groundLabels(labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void;
   pin( location: LonLat, label?: string | PinOptions, options: Omit<PinOptions, 'location' | 'label'> = {}, ): Vec2;
   track(points: LonLat[], options: Omit<TrackOptions, 'points'> = {}): Vec2[];

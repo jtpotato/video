@@ -77,7 +77,7 @@ export default video({
     [
       'drawRoute',
       'outro',
-      (f) => f.route(route, f.tween('drawRoute', 2.6), { width: 7, head: true }),
+      (f) => f.route(route, { progress: f.tween('drawRoute', 2.6), width: 7, head: true }),
       [0.4, 0.8],
     ],
     [

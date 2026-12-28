@@ -683,19 +683,13 @@ export class Frame {
   }
 
   /**
-   * Draw a lon/lat route; the second argument can be a progress value or options.
+   * Draw a lon/lat route.
    *
    * @param points Ordered lon/lat waypoints.
-   * @param progress Reveal fraction 0..1, or a full `RouteOptions` object.
-   * @param options Route options when `progress` is a number.
+   * @param options Progress, style, and camera options.
    */
-  route(
-    points: LonLat[],
-    progress: number | RouteOptions = 1,
-    options: Omit<RouteOptions, 'points' | 'progress'> = {},
-  ): void {
-    const full = typeof progress === 'number' ? { ...options, progress } : progress;
-    drawRoute(this, { ...full, points });
+  route(points: LonLat[], options: Omit<RouteOptions, 'points'> = {}): void {
+    drawRoute(this, { ...options, points });
   }
 
   /**
@@ -725,9 +719,16 @@ export class Frame {
     drawCallout(this, { ...options, at, text });
   }
 
-  /** Draw a summit marker (white circle + ink triangle) at a screen-space point. */
-  peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void {
+  /**
+   * Draw a summit marker (white circle + ink triangle) at a lon/lat location.
+   *
+   * @param location Location `[lon, lat]` in degrees.
+   * @param options Marker radius, colors, and opacity options.
+   */
+  peakMarker(location: LonLat, options: PeakMarkerOptions = {}): Vec2 {
+    const at = locationToScreen(location, this);
     drawPeakMarker(this, at, options);
+    return at;
   }
 
   /**

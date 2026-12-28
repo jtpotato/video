@@ -120,7 +120,9 @@ bun run ci                    # build, lint, typecheck, test, verify active vide
 
 `verify` renders sample frames twice (determinism), checks for render errors, non-finite
 numbers, blank frames, frozen openings, and timeline markers outside the video duration.
-Always inspect `videos/<name>/output/contact-sheet-<scene>.png`.
+The summary line includes the contact-sheet path; add `--json` (`bun run verify <name>
+--json`) for a machine-readable report with per-scene issues and sheet paths. Always
+inspect `videos/<name>/output/contact-sheet-<scene>.png`.
 
 ## 7. Error messages → fixes
 

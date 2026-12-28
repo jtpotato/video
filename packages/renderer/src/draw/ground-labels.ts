@@ -2,6 +2,7 @@
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { drawPeakMarker } from '../map/overlay.ts';
 import type { LonLat } from '../map/projection.ts';
 
 /** One ground-anchored label in a 3D scene. */
@@ -151,7 +152,7 @@ function drawPeak(
 ): void {
   const state = labelState(label, options);
   const radius = (state.primary ? 13 : state.active ? 10 : 8) * anchor.scale;
-  frame.peakMarker(anchor.at, { alpha: state.alpha, radius });
+  drawPeakMarker(frame, anchor.at, { alpha: state.alpha, radius });
   drawPeakLabel(frame, label, anchor, { state, options });
 }
 

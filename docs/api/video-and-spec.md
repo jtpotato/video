@@ -34,7 +34,7 @@ export default video({
   render: [
     (f) => f.clear(), // always-on layer
     [0.2, 'outro', (f) => f.text('Title', 90, 110, 68)], // [in, out, draw, fade?]
-    ['drawRoute', (f) => f.route(route, f.tween('drawRoute', 2.6))],
+    ['drawRoute', (f) => f.route(route, { progress: f.tween('drawRoute', 2.6) })],
   ],
 });
 ```

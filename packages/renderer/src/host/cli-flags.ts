@@ -90,7 +90,12 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--check',
     description:
-      'Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.',
+      'Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, blank frames, frozen openings, and markers outside the video duration.',
+  },
+  {
+    flag: '--json',
+    description:
+      'With --check, print one JSON report ({ ok, scenes: [{ scene, video, ok, frames, issues, sheet? }] }) instead of human lines.',
   },
   {
     flag: '--cols',

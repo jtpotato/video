@@ -80,7 +80,7 @@ function resolveMarker(name: string, context: TimelineContext): number {
  *   duration: cues.outro + 1,
  *   markers: cues,
  *   render: [
- *     ['trainApproach', (f) => f.route(route, f.tween('trainApproach', 2.6))],
+ *     ['trainApproach', (f) => f.route(route, { progress: f.tween('trainApproach', 2.6) })],
  *   ],
  * });
  * ```

@@ -130,8 +130,7 @@ describe('frame-bound map helpers', () => {
         [0, 0],
         [10, 0],
       ],
-      0.5,
-      { head: true },
+      { progress: 0.5, head: true },
     );
     expect(routeFrame.calls.filter((c) => c.name === 'stroke')).toHaveLength(3);
 
@@ -191,4 +190,13 @@ test('dynamic camera functions are evaluated per frame', () => {
   const { ctx } = createMockCtx();
   renderFrame(spec, ctx, 1.5);
   expect(seen).toEqual([15]);
+});
+
+test('peakMarker projects a lon/lat location and returns its screen position', () => {
+  const { ctx, calls } = createMockCtx();
+  const camera = { x: 960, y: 540, zoom: 2, rotation: 0 };
+  const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera });
+  const at = frame.peakMarker([0, 0]);
+  expect(at).toEqual(locationToScreen([0, 0], frame));
+  expect(calls.some((call) => call.name === 'arc')).toBe(true);
 });

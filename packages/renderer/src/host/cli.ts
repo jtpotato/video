@@ -31,7 +31,8 @@ import {
 import {
   contactSheet,
   type ContactSheetOptions,
-  type VerifyOptions,
+  type VerifyIssue,
+  type VerifyReport,
   verifyVideo,
 } from './verify.ts';
 
@@ -42,6 +43,7 @@ interface Args {
   png?: string;
   sheet: boolean;
   check: boolean;
+  json: boolean;
   sheetOptions: ContactSheetOptions;
   verifyScale?: number;
 }
@@ -55,7 +57,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
   '       bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project';
 
@@ -128,6 +130,10 @@ function applyFlag(args: Args, flag: string, value?: string): void {
     args.check = true;
     return;
   }
+  if (flag === '--json') {
+    args.json = true;
+    return;
+  }
   if (value === undefined) {
     throw new Error(`Missing value for ${flag}`);
   }
@@ -144,11 +150,12 @@ function parseArgs(argv: string[]): Args {
     options: {},
     sheet: false,
     check: false,
+    json: false,
     sheetOptions: {},
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === '--sheet' || arg === '--check') {
+    if (arg === '--sheet' || arg === '--check' || arg === '--json') {
       applyFlag(args, arg);
     } else if (arg.startsWith('--')) {
       applyFlag(args, arg, argv[++i]);
@@ -208,17 +215,25 @@ function writeStill(video: VideoSpec, projectDir: string, out: string, time: num
   console.log(`Wrote ${outPath}`);
 }
 
-function runCheck(video: VideoSpec, options: VerifyOptions, prefix: string): void {
-  const report = verifyVideo(video, options);
+interface SceneVerifyResult {
+  scene: string;
+  video: string;
+  ok: boolean;
+  frames: number;
+  issues: VerifyIssue[];
+  sheet?: string;
+}
+
+function printCheck(report: VerifyReport, prefix: string, sheet?: string): void {
   for (const issue of report.issues) {
     console.log(
       `${prefix}[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`,
     );
   }
-  console.log(`${prefix}Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
-  if (!report.ok) {
-    process.exitCode = 1;
-  }
+  const sheetNote = sheet ? ` · sheet: ${sheet}` : '';
+  console.log(
+    `${prefix}Checked ${report.frames} frames: ${report.issues.length} issue(s)${sheetNote}`,
+  );
 }
 
 interface SceneContext {
@@ -228,6 +243,8 @@ interface SceneContext {
   paths: SceneOutputPaths;
   prefix: string;
   entry: string;
+  sceneName: string;
+  results: SceneVerifyResult[];
 }
 
 function runStill(context: SceneContext): void {
@@ -239,11 +256,30 @@ function runStill(context: SceneContext): void {
 }
 
 function runVerify(context: SceneContext): void {
-  const { video, args, prefix } = context;
+  const { video, projectDir, args, prefix, paths, sceneName, results } = context;
   if (!args.check) {
     return;
   }
-  runCheck(video, { ...args.sheetOptions, scale: args.verifyScale }, prefix);
+  const report = verifyVideo(video, { ...args.sheetOptions, scale: args.verifyScale });
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
+  const sheet = args.sheet ? paths.sheet : undefined;
+  if (args.json) {
+    const result: SceneVerifyResult = {
+      scene: sceneName,
+      video: video.name,
+      ok: report.ok,
+      frames: report.frames,
+      issues: report.issues,
+    };
+    if (sheet) {
+      result.sheet = resolve(projectDir, sheet);
+    }
+    results.push(result);
+    return;
+  }
+  printCheck(report, prefix, sheet);
 }
 
 function runSheet(context: SceneContext): void {
@@ -253,7 +289,9 @@ function runSheet(context: SceneContext): void {
   }
   const sheetOptions = { ...args.sheetOptions, out: args.sheetOptions.out ?? paths.sheet };
   const { path, times } = contactSheet(video, projectDir, sheetOptions);
-  console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
+  if (!args.json) {
+    console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
+  }
 }
 
 async function runRender(context: SceneContext): Promise<void> {
@@ -265,12 +303,26 @@ async function runRender(context: SceneContext): Promise<void> {
   await renderVideo(video, projectDir, options);
 }
 
-async function runScene(scene: ResolvedScene, args: Args, multi: boolean): Promise<void> {
+async function runScene(
+  scene: ResolvedScene,
+  args: Args,
+  multi: boolean,
+  results: SceneVerifyResult[],
+): Promise<void> {
   const video = await loadSceneVideo(scene);
   const projectDir = findProjectDir(scene.path);
   const prefix = multi ? `[${scene.name}] ` : '';
   const paths = sceneOutputPaths(scene.name, multi, video.name, args.still ?? 0);
-  const context: SceneContext = { video, projectDir, args, paths, prefix, entry: scene.path };
+  const context: SceneContext = {
+    video,
+    projectDir,
+    args,
+    paths,
+    prefix,
+    entry: scene.path,
+    sceneName: scene.name,
+    results,
+  };
   runStill(context);
   runVerify(context);
   runSheet(context);
@@ -283,12 +335,19 @@ if (process.argv[2] === 'init') {
   console.log(USAGE);
 } else {
   const args = parseArgs(process.argv.slice(2));
+  if (args.json && !args.check) {
+    throw new Error('--json requires --check');
+  }
   const scenes = resolveCliScenes(process.cwd(), args.entries);
   const multi = scenes.length > 1;
   assertSingleScenePaths(args, multi);
   registerBundledFonts();
   registerHostPlatform();
+  const results: SceneVerifyResult[] = [];
   for (const scene of scenes) {
-    await runScene(scene, args, multi);
+    await runScene(scene, args, multi, results);
+  }
+  if (args.json) {
+    console.log(JSON.stringify({ ok: results.every((result) => result.ok), scenes: results }));
   }
 }

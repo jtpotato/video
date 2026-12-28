@@ -460,21 +460,16 @@ screen(location: LonLat): Vec2
 
 #### `Frame.route`
 
-Draw a lon/lat route; the second argument can be a progress value or options.
+Draw a lon/lat route.
 
 ```ts
-route(
-  points: LonLat[],
-  progress: number | RouteOptions = 1,
-  options: Omit<RouteOptions, 'points' | 'progress'> = {},
-): void
+route(points: LonLat[], options: Omit<RouteOptions, 'points'> = {}): void
 ```
 
-| Parameter  | Type                                         | Description                                                          |
-| ---------- | -------------------------------------------- | -------------------------------------------------------------------- |
-| `points`   | `LonLat[]`                                   | Ordered lon/lat waypoints.                                           |
-| `progress` | `number \| RouteOptions`                     | Reveal fraction 0..1, or a full `RouteOptions` object. (default `1`) |
-| `options`  | `Omit<RouteOptions, 'points' \| 'progress'>` | Route options when `progress` is a number. (default `{}`)            |
+| Parameter | Type                           | Description                                         |
+| --------- | ------------------------------ | --------------------------------------------------- |
+| `points`  | `LonLat[]`                     | Ordered lon/lat waypoints.                          |
+| `options` | `Omit<RouteOptions, 'points'>` | Progress, style, and camera options. (default `{}`) |
 
 #### `Frame.marker`
 
@@ -510,11 +505,16 @@ callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {
 
 #### `Frame.peakMarker`
 
-Draw a summit marker (white circle + ink triangle) at a screen-space point.
+Draw a summit marker (white circle + ink triangle) at a lon/lat location.
 
 ```ts
-peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void
+peakMarker(location: LonLat, options: PeakMarkerOptions = {}): Vec2
 ```
+
+| Parameter  | Type                | Description                                                |
+| ---------- | ------------------- | ---------------------------------------------------------- |
+| `location` | `LonLat`            | Location `[lon, lat]` in degrees.                          |
+| `options`  | `PeakMarkerOptions` | Marker radius, colors, and opacity options. (default `{}`) |
 
 #### `Frame.pin`
 
