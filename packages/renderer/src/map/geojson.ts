@@ -379,38 +379,55 @@ function traceUnit(sink: PathSink, unit: PathUnit, normalize: boolean): void {
   tracePolygons(sink, unit.polygons, normalize);
 }
 
+function traceGroupPath(group: StyleGroup, fill: boolean): Path2D | undefined {
+  const path = createPath2D();
+  if (!path) {
+    return undefined;
+  }
+  for (const unit of group.units) {
+    if (unit.kind !== 'path') {
+      continue;
+    }
+    if (fill) {
+      tracePolygons(path, unit.polygons, true);
+    } else {
+      traceUnit(path, unit, false);
+    }
+  }
+  return path;
+}
+
 function buildBatchedPaths(group: StyleGroup): boolean {
-  const fill = group.hasFill ? createPath2D() : undefined;
-  const stroke = group.hasStroke ? createPath2D() : undefined;
-  if ((group.hasFill && !fill) || (group.hasStroke && !stroke)) {
+  const fill = group.hasFill ? traceGroupPath(group, true) : undefined;
+  if (group.hasFill && !fill) {
     return false;
   }
-  if (fill) {
-    for (const unit of group.units) {
-      if (unit.kind === 'path') {
-        tracePolygons(fill, unit.polygons, true);
-      }
-    }
-    group.fillPath = fill;
+  const stroke = group.hasStroke ? traceGroupPath(group, false) : undefined;
+  if (group.hasStroke && !stroke) {
+    return false;
   }
-  if (stroke) {
-    for (const unit of group.units) {
-      if (unit.kind === 'path') {
-        traceUnit(stroke, unit, false);
-      }
-    }
-    group.strokePath = stroke;
-  }
+  group.fillPath = fill;
+  group.strokePath = stroke;
   return true;
+}
+
+function traceUnitPath(unit: PathUnit, fill: boolean): Path2D | undefined {
+  const path = createPath2D();
+  if (!path) {
+    return undefined;
+  }
+  if (fill) {
+    tracePolygons(path, unit.polygons, false);
+  } else {
+    traceUnit(path, unit, false);
+  }
+  return path;
 }
 
 function buildUnitPath(unit: PathUnit, group: StyleGroup): UnitPaths {
   const paths: UnitPaths = {};
   if (group.hasFill && unit.polygons.length > 0) {
-    paths.fill = createPath2D();
-    if (paths.fill) {
-      tracePolygons(paths.fill, unit.polygons, false);
-    }
+    paths.fill = traceUnitPath(unit, true);
   }
   if (!group.hasStroke || (unit.lines.length === 0 && unit.polygons.length === 0)) {
     return paths;
@@ -419,10 +436,7 @@ function buildUnitPath(unit: PathUnit, group: StyleGroup): UnitPaths {
     paths.stroke = paths.fill;
     return paths;
   }
-  paths.stroke = createPath2D();
-  if (paths.stroke) {
-    traceUnit(paths.stroke, unit, false);
-  }
+  paths.stroke = traceUnitPath(unit, false);
   return paths;
 }
 

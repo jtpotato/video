@@ -1,6 +1,7 @@
 /** @layout Frosted-glass plate backdrop for labels and callouts */
 
 import type { Frame } from '../core/frame.ts';
+import { createOffscreenSurface } from '../core/platform.ts';
 import { type RectLike, roundedRectPath, toRect } from './shapes.ts';
 
 /** Options for `drawPlate()` / `frame.plate()`. */
@@ -59,67 +60,11 @@ const SMALL_BLUR_SCALE = 0.5;
 let scratch: ScratchCanvas | undefined;
 let filterSupport: boolean | undefined;
 
-function createConstructorScratch(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-): { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D } | undefined {
-  const source = ctx.canvas as unknown;
-  if (typeof source !== 'object' || source === null) {
-    return undefined;
-  }
-  const Ctor = (source as { constructor?: new (w: number, h: number) => unknown }).constructor;
-  if (typeof Ctor !== 'function') {
-    return undefined;
-  }
-  try {
-    const canvas = new Ctor(width, height) as {
-      getContext?: (id: string) => CanvasRenderingContext2D | null;
-    };
-    const scratchCtx = canvas.getContext?.('2d');
-    if (scratchCtx) {
-      return { canvas: canvas as unknown as CanvasImageSource, ctx: scratchCtx };
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
-function createScratchContext(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-): { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D } | undefined {
-  const global = globalThis as { OffscreenCanvas?: new (w: number, h: number) => OffscreenCanvas };
-  if (typeof global.OffscreenCanvas === 'function') {
-    const canvas = new global.OffscreenCanvas(width, height);
-    const scratchCtx = canvas.getContext('2d');
-    if (scratchCtx) {
-      return { canvas, ctx: scratchCtx as unknown as CanvasRenderingContext2D };
-    }
-  }
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const scratchCtx = canvas.getContext('2d');
-    if (scratchCtx) {
-      return { canvas, ctx: scratchCtx };
-    }
-  }
-  return createConstructorScratch(ctx, width, height);
-}
-
-function getScratch(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-): ScratchCanvas | undefined {
+function getScratch(width: number, height: number): ScratchCanvas | undefined {
   if (scratch && scratch.width === width && scratch.height === height) {
     return scratch;
   }
-  const created = createScratchContext(ctx, width, height);
+  const created = createOffscreenSurface(width, height);
   if (!created) {
     return undefined;
   }
@@ -127,11 +72,11 @@ function getScratch(
   return scratch;
 }
 
-function detectFilterSupport(ctx: CanvasRenderingContext2D): boolean {
+function detectFilterSupport(): boolean {
   if (filterSupport !== undefined) {
     return filterSupport;
   }
-  const probe = createScratchContext(ctx, 16, 16);
+  const probe = createOffscreenSurface(16, 16);
   if (!probe) {
     filterSupport = false;
     return false;
@@ -253,6 +198,10 @@ function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): bool
   if (blur <= 0) {
     return false;
   }
+  const source = ctx.canvas as unknown;
+  if (typeof source !== 'object' || source === null) {
+    return blurBackdropDirect(frame, geometry, blur);
+  }
   const { sx, sy, sw, sh } = backdropRegion(frame, geometry, blur);
   if (sw <= 0 || sh <= 0) {
     return false;
@@ -260,12 +209,12 @@ function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): bool
   const scale = blur >= 8 ? BLUR_SCALE : SMALL_BLUR_SCALE;
   const dw = Math.max(1, Math.round(sw * scale));
   const dh = Math.max(1, Math.round(sh * scale));
-  const target = getScratch(ctx, dw, dh);
+  const target = getScratch(dw, dh);
   if (!target) {
     return blurBackdropDirect(frame, geometry, blur);
   }
   const { ctx: sctx } = target;
-  if (detectFilterSupport(ctx)) {
+  if (detectFilterSupport()) {
     (sctx as FilterContext).filter = `blur(${blur * scale}px)`;
     sctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, dw, dh);
     (sctx as FilterContext).filter = 'none';

@@ -1,10 +1,19 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
-import { Frame } from '@video/renderer';
+import { Frame, resetCanvasPlatform } from '@video/renderer';
 
 import { registerBundledFonts } from '../packages/renderer/src/host/fonts.ts';
+import { registerHostPlatform } from '../packages/renderer/src/host/platform.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
+
+beforeAll(() => {
+  registerHostPlatform();
+});
+
+afterAll(() => {
+  resetCanvasPlatform();
+});
 
 function renderPlate(blur: number): Uint8ClampedArray {
   registerBundledFonts();
