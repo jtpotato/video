@@ -1,11 +1,20 @@
 /** @layout One-scene train arrival at ByeollaeByeolgaram station on a local OSM map */
 
-import { video } from '@video/renderer';
+import { loadImage, video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import basemap from './data/basemap.json';
 import { line4Full } from './data/line4-full.ts';
 import { buramsanStation, line4 } from './data/line4.ts';
+
+const avatar = await loadImage(new URL('../assets/joels-notes.jpg', import.meta.url)).catch(
+  (error: unknown) => {
+    console.warn(
+      `Avatar image not loaded, falling back to the plain pin: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return undefined;
+  },
+);
 
 export default video({
   name: 'buramsan',
@@ -43,14 +52,13 @@ export default video({
         start: 'trainApproach',
         duration: timeline.trainArrives - timeline.trainApproach,
         from: 0.58,
-        stopBefore: 45,
         label: '별내별가람\nByeollaeByeolgaram',
         code: '408',
         track: false,
-        pin: { metres: 160, color: '#ffd166' },
+        pin: { metres: 160, color: '#ffd166', image: avatar },
         station: {
           radius: 16,
-          labelOffset: [0, -112],
+          labelOffset: [0, -160],
           labelStyle: {
             fontSize: 32,
             lineHeight: 1.15,
