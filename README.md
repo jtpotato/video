@@ -33,7 +33,8 @@ ffmpeg), cloning the repo or using it as a template, and installing
 
 ## Quick start
 
-A video is a default-exported `VideoSpec` in `videos/<name>/src/video.ts`:
+A video is a default-exported `VideoSpec` in `videos/<name>/src/video.ts` (or another
+scene file in `src/`):
 
 ```ts
 import { video } from '@video/renderer';
@@ -57,9 +58,10 @@ export default video({
 The preview page is generated from the project's scene registry — no `index.html` or
 `src/main.ts` needed. A project's scenes live in `scenes.json` (a map of scene names
 to video entry files, plus an optional `default`); a project without one falls back
-to `src/video.ts`. The preview server shows a scene switcher for multi-scene projects.
-Add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom
-`index.html` to override the generated page:
+to `src/video.ts`. Each scene is an independent video file; scenes are not
+concatenated into one timeline. The preview server shows a scene switcher for
+multi-scene projects. Add `src/main.ts` only for preview options (e.g. `audioUrl`),
+or a custom `index.html` to override the generated page:
 
 ```ts
 import { mountPreview } from '@video/renderer/preview';
@@ -72,11 +74,14 @@ mountPreview(canvas, video, {
 });
 ```
 
+For a multi-scene project, use `mountPreviewScenes` from `@video/renderer/preview`
+to keep the scene switcher.
+
 A minimal `package.json` for a standalone video project:
 
 ```json
 {
-  "name": "my-video",
+  "name": "@video/my-video",
   "private": true,
   "type": "module",
   "scripts": {
@@ -94,40 +99,10 @@ Project scripts run the whole project: `dev` serves one preview with a scene
 switcher, `build` bundles every scene, and `still` / `render` / `verify` process
 every scene in `scenes.json` (or `src/video.ts` when there is no registry).
 
-Then `bun install` and `bun run dev`. Add the folder name to `active` in
-[`videos.json`](videos.json) to include it in root scripts and CI; otherwise run it
-explicitly with `bun run dev <name>`. See
+Then `bun install` and `bun run dev <name>`. Add the folder name to `active` in
+[`videos.json`](videos.json) to include it in root scripts and CI. See
 [`videos/map-starter`](videos/map-starter) for a full example with a world map,
 camera track, animated route, markers, callouts, and timeline markers.
-
-## Active videos
-
-Root scripts only run **active** videos. The active set is the `active` array in
-[`videos.json`](videos.json) at the repo root:
-
-```json
-{
-  "active": ["buramsan"]
-}
-```
-
-- `bun run dev`, `still`, `render`, `verify`, and `build` run only the active projects.
-- `bun run active` prints the active projects.
-- Run one project on demand (active or not): `bun run dev buramsan`,
-  `bun run verify map-starter`, or `bun run dev -- buramsan`.
-- Scenes are per project, not per command: `bun run dev buramsan` starts one
-  preview server and the page has tabs to switch between the project's scenes
-  (`arrival`, `walk`) without reloading. Scenes are declared in
-  `videos/<name>/scenes.json`; `still`, `render`, and `verify` process every scene
-  in the registry.
-- `--all` runs every workspace video: `bun run verify --all`, `bun run build --all`.
-- Extra flags after the target are forwarded to the project script:
-  `bun run still buramsan --still 8`.
-- `bun --filter @video/<name> dev` still works for one-off runs.
-
-`bun run ci` builds and verifies active videos only. After renderer changes, run
-`bun run build --all && bun run verify --all` to check every video, including
-inactive reference projects like `map-starter`.
 
 ## How the renderer works
 
@@ -180,29 +155,107 @@ makes scrubbing, single-frame checks, and deterministic 60fps export possible. S
 
 ## Commands
 
+### Everyday workflow
+
 From the repository root:
 
-| Command                                  | What it does                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `bun install`                            | Install workspaces and build `@video/renderer/dist`                                   |
-| `bun run ci`                             | Build, then lint + format check, typecheck, tests, and frame verification in parallel |
-| `bun run lint` / `lint:fix`              | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                     |
-| `bun run typecheck`                      | Single-pass TypeScript 7 check across packages, videos, and tests                     |
-| `bun run test`                           | `bun test` unit and Skia smoke checks                                                 |
-| `bun run build`                          | Build `@video/renderer` and active video preview bundles                              |
-| `bun run dev`                            | Run preview servers for active videos                                                 |
-| `bun run verify`                         | Frame checks + contact sheets for active videos                                       |
-| `bun run active`                         | List active video projects from `videos.json`                                         |
-| `bun run dev <project>`                  | Run one project's preview server with its scene switcher                              |
-| `bun run verify --all`                   | Frame checks + contact sheets for every workspace video                               |
-| `bun run bench`                          | Renderer performance benchmarks with baseline comparison                              |
-| `bun --filter @video/map-starter dev`    | Run one video's preview server                                                        |
-| `bun --filter @video/map-starter still`  | Render one PNG frame                                                                  |
-| `bun --filter @video/map-starter render` | Render the full MP4                                                                   |
+```bash
+bun install     # install workspaces and build @video/renderer/dist
+bun run dev     # live preview for active projects (one server per project)
+bun run verify  # frame checks + contact sheets for every scene of active projects
+bun run render  # export every scene of active projects to MP4
+```
 
-Direct CLI (from a video directory, or with `bunx video-renderer` when installed
-as a package). With no entry it runs every scene in the project's `scenes.json`
-(or `src/video.ts`); pass one or more entry files to target specific scenes:
+`bun run dev` starts one preview server per active project. A project with multiple
+scenes shows tabs to switch between them in the browser (the active scene is kept in
+`?scene=<name>`). To work on one project, active or not, pass its folder name:
+
+```bash
+bun run dev buramsan
+bun run verify buramsan
+bun run render buramsan
+```
+
+### Active videos
+
+Root scripts only run **active** video projects, listed in [`videos.json`](videos.json)
+at the repo root:
+
+```json
+{
+  "active": ["buramsan"]
+}
+```
+
+- `bun run active` prints the active projects.
+- `bun run <action> <project>` runs one project on demand, active or not (e.g.
+  `bun run dev map-starter`).
+- `bun run <action> --all` runs every workspace video, active or not.
+- Extra flags after the target are forwarded to the project script:
+  `bun run still buramsan --still 8`.
+- `bun --filter @video/<name> <script>` still works for one-off runs.
+
+`bun run ci` builds and verifies active videos only. After renderer changes, run
+`bun run build --all && bun run verify --all` to check every video, including
+inactive reference projects like `map-starter`.
+
+### Root commands
+
+| Command                     | What it does                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `bun install`               | Install workspaces and build `@video/renderer/dist` (postinstall)                       |
+| `bun run dev [project]`     | Start one preview server per active project (or one project); switch scenes in the UI   |
+| `bun run verify [project]`  | Frame checks + contact sheets for every scene of active projects (or one project)       |
+| `bun run render [project]`  | Export every scene of active projects (or one project) to MP4                           |
+| `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)           |
+| `bun run build [project]`   | Build `@video/renderer` and static preview bundles for active projects (or one project) |
+| `bun run active`            | List active video projects from `videos.json`                                           |
+| `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel   |
+| `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                       |
+| `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                       |
+| `bun run test`              | `bun test` unit and Skia smoke checks                                                   |
+| `bun run bench`             | Renderer performance benchmarks with baseline comparison                                |
+| `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                           |
+
+### Per-project commands
+
+Each project's `package.json` defines `dev`, `build`, `still`, `render`, and `verify`.
+They operate on the whole project: `dev` serves one preview with a scene switcher,
+`build` bundles every scene, and `still` / `render` / `verify` process every scene.
+Run them directly with Bun's workspace filter:
+
+```bash
+bun --filter @video/buramsan dev
+bun --filter @video/buramsan verify
+bun --filter @video/buramsan render
+bun --filter @video/map-starter still
+```
+
+or through the root runner: `bun run <action> <project>`.
+
+A project's scenes are declared in `videos/<name>/scenes.json` (a project without one
+falls back to `src/video.ts` as scene `default`):
+
+```json
+{
+  "default": "arrival",
+  "scenes": {
+    "arrival": "src/video.ts",
+    "walk": "src/walk.ts"
+  }
+}
+```
+
+Each scene is an independent video file; scenes are not concatenated into one
+timeline. There are no per-scene commands: switch scenes in the preview UI, or pass
+an entry file to the CLI. Multi-scene projects include the scene name in default
+outputs (`output/still-<scene>-<time>.png`, `output/contact-sheet-<scene>.png`,
+`output/<scene>.mp4`); single-scene projects keep `output/still-<time>.png`,
+`output/contact-sheet.png`, and `output/<video-name>.mp4`.
+
+### Direct CLI
+
+From a video directory (or with `bunx video-renderer` when installed as a package):
 
 ```bash
 bun ../../packages/renderer/src/host/cli.ts --still 8
@@ -212,19 +265,33 @@ bun ../../packages/renderer/src/host/cli.ts src/video.ts --start 3 --duration 4 
 bun ../../packages/renderer/src/host/cli.ts src/video.ts --audio assets/audio.m4a
 ```
 
-Useful flags: `--still <s>` (writes `output/still-<s>.png` or `--png <path>`),
-`--sheet` (contact sheet with `--samples`, `--cols`, `--tile`, `--times`),
-`--check` (determinism / non-finite / blank-frame checks, `--verify-scale`), and
-`--out`, `--start`, `--duration`, `--fps`, `--scale`, `--crf`, `--audio`.
-Multi-scene projects include the scene name in default outputs
-(`output/contact-sheet-<scene>.png`, `output/still-<scene>-<s>.png`,
-`output/<scene>.mp4`); explicit `--png`, `--sheet-out`, and `--out` require a
-single scene.
+With no entry argument, the CLI runs every scene in the project's `scenes.json` (or
+`src/video.ts`). Pass one or more entry files to target specific scenes; explicit
+`--png`, `--sheet-out`, and `--out` require a single scene.
+
+| Flag                 | What it does                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--still <s>`        | Render one frame at `<s>` seconds                                                                                |
+| `--png <path>`       | Output path for `--still` (single scene only)                                                                    |
+| `--check`            | Render sampled frames twice; fail on render errors, non-finite numbers, or non-determinism; warn on blank frames |
+| `--sheet`            | Write a labeled contact sheet of sampled frames + every timeline marker                                          |
+| `--sheet-out <path>` | Output path for `--sheet` (single scene only)                                                                    |
+| `--samples <n>`      | Number of evenly spaced samples for `--check` / `--sheet`                                                        |
+| `--cols <n>`         | Contact-sheet columns                                                                                            |
+| `--tile <n>`         | Contact-sheet tile width in pixels                                                                               |
+| `--times a,b,c`      | Explicit sample times in seconds                                                                                 |
+| `--verify-scale <n>` | Render scale for `--check` (e.g. `0.5` for faster checks)                                                        |
+| `--out <path>`       | Output MP4 path (single scene only)                                                                              |
+| `--start <s>`        | Start time for MP4 export                                                                                        |
+| `--duration <s>`     | Duration for MP4 export                                                                                          |
+| `--fps <n>`          | Export frame rate                                                                                                |
+| `--scale <n>`        | Export resolution scale                                                                                          |
+| `--crf <n>`          | H.264 CRF quality                                                                                                |
+| `--audio <path>`     | Audio file to mux (defaults to `video.audio`)                                                                    |
 
 Always run `--check --sheet` before considering a visual change done: it renders
-sampled frames plus every named timeline marker into
-`output/contact-sheet.png` (or `output/contact-sheet-<scene>.png` per scene), and
-fails on render errors, non-finite numbers, or non-determinism.
+sampled frames plus every named timeline marker into a contact sheet and fails on
+render errors, non-finite numbers, or non-determinism.
 
 ## API at a glance
 
@@ -237,8 +304,9 @@ host helpers, and CLI flags — lives in [docs/api.md](docs/api.md).
 - **Animation** — `f.tween`, `f.stagger`, `f.pulse`, `f.fade`, `f.at` bind
   `f.time` and accept seconds or timeline marker names; low-level easing and
   animation functions are also exported.
-- **Scenes** — compact `[in, out, draw, fade?]` windows in `render`, plus
-  `scene`, `sequence`, and `reveal`.
+- **Scenes** — a project holds multiple independent scene videos (each its own
+  `video()` file, listed in `scenes.json`); within a video, `render` composes
+  `[in, out, draw, fade?]` windows, `scene`, `sequence`, and `reveal`.
 - **Camera** — `[time, value, ease?]` keyframes with partial cameras or
   `[west, south, east, north, padding?]` bboxes, interpolated geometrically.
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
@@ -256,8 +324,8 @@ for the agent workflow, conventions, and compact cheat sheet.
 
 The intended workflow is to edit one codebase, not to work around a dependency:
 
-1. **Video-specific code** goes in `videos/<name>/src/` (`video.ts`, `data/`,
-   `scenes/`, `timeline.json`).
+1. **Video-specific code** goes in `videos/<name>/src/` (`video.ts`, other scene
+   files, `data/`, `timeline.json`) and `videos/<name>/scenes.json`.
 2. **Reusable capabilities** go in `packages/renderer/src/` with TypeScript types,
    JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
@@ -286,7 +354,7 @@ git clone https://github.com/jtpotato/video.git
 cd video
 bun install
 bun run ci
-bun --filter @video/map-starter verify
+bun run verify map-starter
 ```
 
 Use conventional commit messages (`feat(renderer): ...`, `fix(map): ...`,
