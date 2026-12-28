@@ -15,6 +15,7 @@ export * from './draw/shapes.ts';
 export * from './draw/text.ts';
 export * from './draw/theme.ts';
 export * from './map/geojson.ts';
+export * from './map/journey.ts';
 export * from './map/osm.ts';
 export * from './map/overlay.ts';
 export * from './map/path.ts';

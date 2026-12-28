@@ -23,6 +23,12 @@ import {
   type GeoJSONStyle,
   type GraticuleOptions,
 } from '../map/geojson.ts';
+import {
+  drawJourney,
+  type JourneyLeg,
+  type JourneyOptions,
+  type JourneyResult,
+} from '../map/journey.ts';
 import { drawOsm, drawPoints, type OsmOptions, type PointsOptions } from '../map/osm.ts';
 import {
   type CalloutOptions,
@@ -656,5 +662,26 @@ export class Frame {
    */
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2 {
     return drawArrival(this, { ...options, points });
+  }
+
+  /**
+   * Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
+   *
+   * @param options Full journey specification.
+   */
+  journey(options: JourneyOptions): JourneyResult;
+  /**
+   * Draw a multi-leg journey from a legs array and journey options.
+   *
+   * @param legs Ordered journey legs.
+   * @param options Journey start, camera, progress, opacity, and origin stop.
+   */
+  journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
+  journey(
+    legsOrOptions: JourneyLeg[] | JourneyOptions,
+    options: Omit<JourneyOptions, 'legs'> = {},
+  ): JourneyResult {
+    const spec = Array.isArray(legsOrOptions) ? { ...options, legs: legsOrOptions } : legsOrOptions;
+    return drawJourney(this, spec);
   }
 }

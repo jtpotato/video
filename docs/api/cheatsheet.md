@@ -89,6 +89,9 @@ class Frame {
   station( location: LonLat, label?: string | StationOptions, options: Omit<StationOptions, 'location' | 'label'> = {}, ): Vec2;
   train( points: LonLat[], progress: number, options: Omit<TrainOptions, 'points' | 'progress'> = {}, ): Vec2 | undefined;
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2;
+  journey(options: JourneyOptions): JourneyResult;
+  journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
+  journey( legsOrOptions: JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
 }
 ```
 
@@ -728,209 +731,66 @@ interface ArrivalOptions {
 function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 ```
 
-## [Host: preview](host-preview.md)
+## [Journeys](journeys.md)
 
 ```ts
-interface PreviewOptions {
-  audioUrl?: string;
-  markers?: Record<string, number>;
-  controlsContainer?: HTMLElement;
+type JourneyMode = 'rail' | 'walk' | 'flight';
+type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
+type JourneyStopSymbol = 'station' | 'peak' | 'none';
+interface JourneyStop {
+  label?: PlaceLabel;
+  labelOffset?: Vec2;
+  labelReveal?: number;
+  labelFade?: number;
+  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
+  symbol?: JourneyStopSymbol;
+  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
+  peak?: PeakMarkerOptions;
+  alpha?: number;
+  pulse?: number | false;
 }
-interface PreviewHandle {
-  destroy(): void;
-}
-interface PreviewScene {
-  name: string;
-  video: VideoSpec;
-}
-interface PreviewScenesOptions extends PreviewOptions {
-  defaultScene?: string;
-}
-interface PreviewScenesHandle {
-  select(name: string): void;
-  active(): string;
-  destroy(): void;
-}
-function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}, ): PreviewHandle
-function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}, ): PreviewScenesHandle
-interface SceneDefinition {
-  name: string;
-  entry: string;
-}
-interface SceneRegistry {
-  defaultScene: string;
-  scenes: SceneDefinition[];
-}
-interface ResolvedScene extends SceneDefinition {
-  path: string;
-}
-interface SceneOutputPaths {
-  still: string;
-  sheet: string;
-  render: string;
-}
-function loadSceneRegistry(root: string): SceneRegistry
-function prefetchScenes(root: string): Promise<void>
-function resolveCliScenes(root: string, entries: string[]): ResolvedScene[]
-function sceneOutputPaths( sceneName: string, multiScene: boolean, videoName: string, stillTime: number, ): SceneOutputPaths
-interface PreviewPage {
-  htmlPath: string;
-  generated: boolean;
-}
-interface PreviewPageOptions {
-  title: string;
-  entry: string;
-}
-function previewPageHtml(options: PreviewPageOptions): string
-function resolvePreviewPage(root: string): PreviewPage
-interface BundledFont {
-  family: string;
-  file: string;
-  weight: string;
-}
-declare const bundledFonts: readonly BundledFont[];
-function registerBundledFonts(): void
-```
-
-## [Host: render, verify, and CLI](host-cli.md)
-
-```ts
-interface RenderOptions {
-  out?: string;
-  start?: number;
+type JourneyMarkerStyle = | 'pin' | 'train' | false | { /** Marker kind (default `'pin'`, or `'train'` when train options are given). */ kind?: 'pin' | 'train'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; };
+interface JourneyLeg {
+  mode: JourneyMode;
+  points: LonLat[];
   duration?: number;
-  fps?: number;
-  scale?: number;
-  audio?: string;
-  ffmpeg?: string;
-  crf?: number;
-  preset?: string;
-  workers?: number;
-  entry?: string;
+  start?: TimeRef;
+  pause?: number;
+  ease?: Easing;
+  from?: number;
+  path?: JourneyPathStyle | false;
+  marker?: JourneyMarkerStyle;
+  stop?: JourneyStop;
 }
-interface FrameChunk {
-  startFrame: number;
-  frameCount: number;
+interface JourneyOptions {
+  legs: JourneyLeg[];
+  start?: TimeRef;
+  camera?: Camera;
+  progress?: number;
+  alpha?: number;
+  origin?: JourneyStop;
 }
-interface EncodePlan {
-  width: number;
-  height: number;
-  fps: number;
-  crf: number;
-  preset: string;
-  ffmpeg: string;
-}
-interface OutputPlan extends EncodePlan {
-  out: string;
-  audioPath?: string;
-}
-interface RenderJob extends EncodePlan {
-  entry: string;
-  out: string;
+interface ResolvedJourneyLeg {
+  leg: JourneyLeg;
+  index: number;
   start: number;
-  frameCount: number;
+  end: number;
+  raw: number;
+  progress: number;
+  fraction: number;
+  arrived: boolean;
 }
-declare const MIN_PARALLEL_FRAMES;
-function autoWorkerCount(cpus: number = availableParallelism()): number
-function resolveWorkerCount(requested: number, frameCount: number): number
-function splitFrames(frameCount: number, workers: number): FrameChunk[]
-function shouldRenderParallel( plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>, ): boolean
-function buildConcatList(paths: string[]): string
-function buildFFmpegArgs(plan: OutputPlan): string[]
-function buildSegmentArgs(plan: EncodePlan, out: string): string[]
-function buildConcatArgs(plan: OutputPlan, listPath: string): string[]
-function spawnFFmpeg(ffmpeg: string, args: string[])
-function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; }): Promise<void>
-function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}, ): Promise<string>
-interface SampleOptions {
-  times?: number[];
-  samples?: number;
-  includeMarkers?: boolean;
+interface ResolvedJourney {
+  legs: ResolvedJourneyLeg[];
+  index: number;
+  location: LonLat | undefined;
+  progress: number;
 }
-interface VerifyIssue {
-  severity: 'error' | 'warning';
-  time: number;
-  kind: 'render-error' | 'non-finite' | 'nondeterministic' | 'blank';
-  message: string;
+interface JourneyResult {
+  state: ResolvedJourney;
+  at: Vec2 | undefined;
+  stops: Vec2[];
 }
-interface VerifyReport {
-  ok: boolean;
-  frames: number;
-  times: number[];
-  issues: VerifyIssue[];
-}
-interface VerifyOptions extends SampleOptions {
-  scale?: number;
-}
-interface ContactSheetOptions extends SampleOptions {
-  out?: string;
-  columns?: number;
-  tileWidth?: number;
-}
-function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]
-function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport
-function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}, ):
-```
-
-## [Host: benchmark](benchmark.md)
-
-```ts
-interface BenchmarkCase {
-  name: string;
-  video: VideoSpec;
-  times?: number[];
-}
-interface BenchmarkOptions {
-  warmup?: number;
-  iterations?: number;
-  samples?: number;
-  scale?: number;
-}
-interface BenchmarkStats {
-  minMs: number;
-  medianMs: number;
-  meanMs: number;
-  p95Ms: number;
-  maxMs: number;
-  fps: number;
-  samples: number;
-}
-interface BenchmarkResult {
-  name: string;
-  width: number;
-  height: number;
-  frames: number;
-  times: number[];
-  stats: BenchmarkStats;
-}
-interface BenchmarkReport {
-  createdAt: string;
-  environment: { bun: string; platform: string; arch: string; cpu: string };
-  options: Required<BenchmarkOptions>;
-  results: BenchmarkResult[];
-}
-interface ComparisonEntry {
-  name: string;
-  baselineMs: number;
-  currentMs: number;
-  deltaMs: number;
-  changePct: number;
-}
-interface ComparisonReport {
-  entries: ComparisonEntry[];
-  added: string[];
-  removed: string[];
-  worstRegressionPct: number;
-}
-interface ResolvedOptions extends Required<BenchmarkOptions> {
-  scale: number;
-}
-function summarize(values: number[]): BenchmarkStats
-function runBenchmarks( cases: BenchmarkCase[], options: BenchmarkOptions = {}, ): BenchmarkReport
-function benchmarkVideo(video: VideoSpec): BenchmarkCase
-function defaultBenchmarks(): BenchmarkCase[]
-function compareReports( current: BenchmarkReport, baseline: BenchmarkReport, ): ComparisonReport
-function formatReport(report: BenchmarkReport): string
-function formatComparison(comparison: ComparisonReport): string
-function createDefaultCases(): BenchmarkCase[]
+function resolveJourney( spec: JourneyOptions, time: number, markers: Record<string, number> = {}, ): ResolvedJourney
+function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult
 ```

@@ -1,0 +1,590 @@
+/** @layout Multi-leg journeys: timed travel across modes with path reveal, stops, and labels */
+
+import { clamp01, easeInOutCubic, type Easing, fadeWindow } from '../core/animation.ts';
+import type { Camera, Vec2 } from '../core/camera.ts';
+import type { Frame } from '../core/frame.ts';
+import type { TimeRef } from '../core/scene.ts';
+import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
+import { cachedWorldGeometry } from './geometry-cache.ts';
+import {
+  drawPeakMarker,
+  drawPin,
+  type PeakMarkerOptions,
+  type PinOptions,
+  pointAlongRoute,
+} from './overlay.ts';
+import { type LonLat, lonLatToWorld } from './projection.ts';
+import {
+  drawStation,
+  drawTrack,
+  drawTrain,
+  type StationOptions,
+  type TrackOptions,
+  type TrainOptions,
+} from './transit.ts';
+
+const DEFAULT_DURATION = 2;
+const DEFAULT_LABEL_REVEAL = -0.35;
+const DEFAULT_LABEL_FADE = 0.6;
+const DEFAULT_PULSE = 1.8;
+
+/** Travel mode for a journey leg; picks the default path style and stop symbol. */
+export type JourneyMode = 'rail' | 'walk' | 'flight';
+
+/** Path styling for a journey leg (everything except points, camera, and progress). */
+export type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
+
+/** Symbol drawn at a journey stop. */
+export type JourneyStopSymbol = 'station' | 'peak' | 'none';
+
+/** Decoration at a journey stop: an optional symbol plus a frosted place-label plate. */
+export interface JourneyStop {
+  /** Stacked place-label lockup drawn at the stop. */
+  label?: PlaceLabel;
+  /** Screen-pixel offset for the place label. */
+  labelOffset?: Vec2;
+  /** Seconds relative to arrival when the label starts fading in (default -0.35). */
+  labelReveal?: number;
+  /** Label fade-in duration in seconds (default 0.6). */
+  labelFade?: number;
+  /** Place-label style, padding, and plate options (offset and alpha are managed by the stop). */
+  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
+  /** Symbol drawn at the stop (default `'station'` on rail legs, `'none'` otherwise). */
+  symbol?: JourneyStopSymbol;
+  /** Station badge options (including `code`, `label`); used when `symbol` is `'station'`. */
+  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
+  /** Peak marker options; used when `symbol` is `'peak'`. */
+  peak?: PeakMarkerOptions;
+  /** Opacity multiplier for the stop (default 1). */
+  alpha?: number;
+  /** Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols). */
+  pulse?: number | false;
+}
+
+/** Travelling marker configuration for a journey leg. */
+export type JourneyMarkerStyle =
+  | 'pin'
+  | 'train'
+  | false
+  | {
+      /** Marker kind (default `'pin'`, or `'train'` when train options are given). */
+      kind?: 'pin' | 'train';
+      /** Pin style used when kind is `'pin'`. */
+      pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+      /** Train style used when kind is `'train'`. */
+      train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
+    };
+
+/** One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival stop. */
+export interface JourneyLeg {
+  /** Travel mode; picks the default path style and stop symbol. */
+  mode: JourneyMode;
+  /** Ordered lon/lat waypoints for this leg. */
+  points: LonLat[];
+  /** Travel duration in seconds (default 2). */
+  duration?: number;
+  /** Absolute start time or marker name; defaults to the previous leg's arrival plus `pause`. */
+  start?: TimeRef;
+  /** Delay in seconds after the previous leg arrives before this leg moves (default 0). */
+  pause?: number;
+  /** Easing for travel progress (default `easeInOutCubic`). */
+  ease?: Easing;
+  /** Fraction of the path (0..1) where travel begins (default 0). */
+  from?: number;
+  /** Path style, or `false` to skip drawing this leg's path. */
+  path?: JourneyPathStyle | false;
+  /** Travelling marker for this leg (default `'pin'`). */
+  marker?: JourneyMarkerStyle;
+  /** Stop decoration drawn at this leg's final point. */
+  stop?: JourneyStop;
+}
+
+/** Options for `drawJourney()` / `f.journey()`. */
+export interface JourneyOptions {
+  /** Ordered journey legs; the marker hands over at each shared stop. */
+  legs: JourneyLeg[];
+  /** Journey start time in seconds or a marker name (default 0). */
+  start?: TimeRef;
+  /** Camera to draw with (default `frame.camera`). */
+  camera?: Camera;
+  /** Explicit overall progress 0..1, split across legs by path length; overrides timed progress. */
+  progress?: number;
+  /** Opacity multiplier for every element (default 1). */
+  alpha?: number;
+  /** Stop decoration drawn at the journey's first point (e.g. an origin station). */
+  origin?: JourneyStop;
+}
+
+/** One leg resolved to timing and travel progress for a specific moment. */
+export interface ResolvedJourneyLeg {
+  /** Leg specification. */
+  leg: JourneyLeg;
+  /** Leg index in `legs`. */
+  index: number;
+  /** Leg start time in seconds (0 when progress-driven). */
+  start: number;
+  /** Leg arrival time in seconds (0 when progress-driven). */
+  end: number;
+  /** Un-eased 0..1 travel progress for this leg. */
+  raw: number;
+  /** Eased 0..1 travel progress for this leg. */
+  progress: number;
+  /** Marker distance fraction along the leg path, 0..1 (includes `from`). */
+  fraction: number;
+  /** Whether the marker has reached this leg's end. */
+  arrived: boolean;
+}
+
+/** A journey resolved at one moment: per-leg progress plus the travelling marker location. */
+export interface ResolvedJourney {
+  /** Per-leg resolved progress, in spec order. */
+  legs: ResolvedJourneyLeg[];
+  /** Index of the active leg (or the leg whose stop the marker rests at during a pause); -1 when empty. */
+  index: number;
+  /** Marker lon/lat location at that moment. */
+  location: LonLat | undefined;
+  /** Overall journey progress 0..1 weighted by path length. */
+  progress: number;
+}
+
+/** Result of drawing a journey, for derived overlays anchored to it. */
+export interface JourneyResult {
+  /** Resolved timing and marker location at the current frame time. */
+  state: ResolvedJourney;
+  /** Screen position of the travelling marker anchor (pin tip or train center), when drawn. */
+  at: Vec2 | undefined;
+  /** Screen positions of drawn stops: origin first, then each leg's stop. */
+  stops: Vec2[];
+}
+
+interface TimingContext {
+  time: number;
+  markers: Record<string, number>;
+}
+
+interface TimingWindow {
+  start: number;
+  end: number;
+  raw: number;
+}
+
+function timeOf(
+  ref: TimeRef | undefined,
+  fallback: number,
+  markers: Record<string, number>,
+): number {
+  if (ref === undefined) {
+    return fallback;
+  }
+  if (typeof ref === 'number') {
+    return ref;
+  }
+  const value = markers[ref];
+  if (value === undefined) {
+    throw new Error(`Timeline marker "${ref}" is not defined`);
+  }
+  return value;
+}
+
+function legTiming(leg: JourneyLeg, previousEnd: number, context: TimingContext): TimingWindow {
+  const start =
+    leg.start === undefined
+      ? previousEnd + (leg.pause ?? 0)
+      : timeOf(leg.start, 0, context.markers);
+  const duration = Math.max(0, leg.duration ?? DEFAULT_DURATION);
+  const raw =
+    duration > 0 ? clamp01((context.time - start) / duration) : context.time >= start ? 1 : 0;
+  return { start, end: start + duration, raw };
+}
+
+function resolvedLeg(
+  leg: JourneyLeg,
+  index: number,
+  timing: TimingWindow,
+  eased: number,
+): ResolvedJourneyLeg {
+  const from = clamp01(leg.from ?? 0);
+  return {
+    leg,
+    index,
+    start: timing.start,
+    end: timing.end,
+    raw: timing.raw,
+    progress: eased,
+    fraction: from + eased * (1 - from),
+    arrived: timing.raw >= 1,
+  };
+}
+
+function resolveTimedLeg(
+  leg: JourneyLeg,
+  index: number,
+  previousEnd: number,
+  context: TimingContext,
+): ResolvedJourneyLeg {
+  const timing = legTiming(leg, previousEnd, context);
+  return resolvedLeg(leg, index, timing, (leg.ease ?? easeInOutCubic)(timing.raw));
+}
+
+function resolveTimed(
+  spec: JourneyOptions,
+  time: number,
+  markers: Record<string, number>,
+): ResolvedJourneyLeg[] {
+  const context: TimingContext = { time, markers };
+  const legs: ResolvedJourneyLeg[] = [];
+  let previousEnd = timeOf(spec.start, 0, markers);
+  for (const leg of spec.legs) {
+    const resolved = resolveTimedLeg(leg, legs.length, previousEnd, context);
+    legs.push(resolved);
+    previousEnd = resolved.end;
+  }
+  return legs;
+}
+
+function localProgress(progress: number, total: number, consumed: number, length: number): number {
+  if (total <= 0) {
+    return progress;
+  }
+  if (length <= 0) {
+    return progress * total > consumed ? 1 : 0;
+  }
+  return clamp01((progress * total - consumed) / length);
+}
+
+function resolveByProgress(legs: JourneyLeg[], progress: number): ResolvedJourneyLeg[] {
+  const lengths = legs.map((leg) => cachedWorldGeometry(leg.points).total);
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  let consumed = 0;
+  return legs.map((leg, index) => {
+    const length = lengths[index]!;
+    const local = localProgress(progress, total, consumed, length);
+    consumed += total > 0 ? length : 1;
+    return resolvedLeg(leg, index, { start: 0, end: 0, raw: local }, local);
+  });
+}
+
+function pickLeg(legs: ResolvedJourneyLeg[], time: number, explicit: boolean): number {
+  if (legs.length === 0) {
+    return -1;
+  }
+  if (explicit) {
+    const found = legs.findIndex((entry) => !entry.arrived);
+    return found === -1 ? legs.length - 1 : found;
+  }
+  let index = 0;
+  for (const entry of legs) {
+    if (entry.start <= time) {
+      index = entry.index;
+    }
+  }
+  return index;
+}
+
+function overallProgress(legs: ResolvedJourneyLeg[]): number {
+  let weighted = 0;
+  let total = 0;
+  for (const entry of legs) {
+    const length = cachedWorldGeometry(entry.leg.points).total;
+    weighted += length * entry.progress;
+    total += length;
+  }
+  if (total > 0) {
+    return clamp01(weighted / total);
+  }
+  return legs.length > 0 ? clamp01(legs[legs.length - 1]!.progress) : 0;
+}
+
+/**
+ * Resolve journey timing and marker location at a moment, without drawing.
+ *
+ * @param spec Journey legs, start, and optional explicit progress.
+ * @param time Time in seconds.
+ * @param markers Named timeline markers (for marker-name starts and per-leg starts).
+ */
+export function resolveJourney(
+  spec: JourneyOptions,
+  time: number,
+  markers: Record<string, number> = {},
+): ResolvedJourney {
+  const explicit = spec.progress !== undefined;
+  const legs = explicit
+    ? resolveByProgress(spec.legs, clamp01(spec.progress ?? 0))
+    : resolveTimed(spec, time, markers);
+  const index = pickLeg(legs, time, explicit);
+  const active = legs[index];
+  const location = active
+    ? pointAlongRoute(active.leg.points, active.fraction)
+    : spec.legs[0]?.points[0];
+  return { legs, index, location, progress: overallProgress(legs) };
+}
+
+const MODE_PATH: Record<JourneyMode, JourneyPathStyle> = {
+  rail: { width: 12, casing: true },
+  walk: { width: 7, casing: true },
+  flight: { width: 5 },
+};
+
+function legPathStyle(frame: Frame, leg: JourneyLeg): JourneyPathStyle {
+  const color = leg.mode === 'rail' ? frame.theme.border : frame.theme.accent;
+  return {
+    ...MODE_PATH[leg.mode],
+    color,
+    ...(leg.path === false ? {} : leg.path),
+  };
+}
+
+interface JourneyDraw {
+  frame: Frame;
+  camera: Camera;
+  alpha: number;
+}
+
+function drawLegPath(draw: JourneyDraw, entry: ResolvedJourneyLeg): void {
+  if (entry.leg.path === false) {
+    return;
+  }
+  const style = legPathStyle(draw.frame, entry.leg);
+  drawTrack(draw.frame, {
+    ...style,
+    points: entry.leg.points,
+    camera: draw.camera,
+    progress: entry.fraction,
+    alpha: (style.alpha ?? 1) * draw.alpha,
+  });
+}
+
+interface MarkerConfig {
+  kind: 'pin' | 'train' | false;
+  pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+  train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
+}
+
+function markerConfig(leg: JourneyLeg): MarkerConfig {
+  const marker = leg.marker;
+  if (marker === false) {
+    return { kind: false };
+  }
+  if (marker === undefined || marker === 'pin') {
+    return { kind: 'pin' };
+  }
+  if (marker === 'train') {
+    return { kind: 'train' };
+  }
+  return {
+    kind: marker.kind ?? (marker.train ? 'train' : 'pin'),
+    pin: marker.pin,
+    train: marker.train,
+  };
+}
+
+function drawTravellerTrain(
+  draw: JourneyDraw,
+  entry: ResolvedJourneyLeg,
+  config: MarkerConfig,
+): Vec2 | undefined {
+  return drawTrain(draw.frame, {
+    ...config.train,
+    points: entry.leg.points,
+    camera: draw.camera,
+    progress: entry.fraction,
+    alpha: (config.train?.alpha ?? 1) * draw.alpha,
+  });
+}
+
+function drawTravellerPin(
+  draw: JourneyDraw,
+  config: MarkerConfig,
+  location: LonLat,
+): Vec2 | undefined {
+  return drawPin(draw.frame, {
+    ...config.pin,
+    location,
+    camera: draw.camera,
+    alpha: (config.pin?.alpha ?? 1) * draw.alpha,
+  });
+}
+
+function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefined {
+  const active = state.legs[state.index];
+  if (!active || !state.location) {
+    return undefined;
+  }
+  const config = markerConfig(active.leg);
+  if (config.kind === 'train') {
+    return drawTravellerTrain(draw, active, config);
+  }
+  if (config.kind === 'pin') {
+    return drawTravellerPin(draw, config, state.location);
+  }
+  return undefined;
+}
+
+interface StopDraw {
+  frame: Frame;
+  camera: Camera;
+  location: LonLat;
+  stop: JourneyStop;
+  mode: JourneyMode;
+  alpha: number;
+  arrived: boolean;
+  labelAlpha: number;
+}
+
+function stopLabelAlpha(
+  entry: ResolvedJourneyLeg,
+  stop: JourneyStop,
+  time: number,
+  explicit: boolean,
+): number {
+  if (explicit) {
+    return entry.arrived ? 1 : 0;
+  }
+  return fadeWindow(time, {
+    inAt: entry.end + (stop.labelReveal ?? DEFAULT_LABEL_REVEAL),
+    inDuration: Math.max(0, stop.labelFade ?? DEFAULT_LABEL_FADE),
+    outAt: Infinity,
+    outDuration: 0,
+  });
+}
+
+function stopPulse(
+  frame: Frame,
+  stop: JourneyStop,
+  symbol: JourneyStopSymbol,
+  arrived: boolean,
+): number | undefined {
+  if (!arrived || stop.pulse === false) {
+    return undefined;
+  }
+  const period = stop.pulse ?? (symbol === 'station' ? DEFAULT_PULSE : 0);
+  return period > 0 ? frame.pulse(period) : undefined;
+}
+
+function stopSymbol(stop: JourneyStop, mode: JourneyMode): JourneyStopSymbol {
+  return stop.symbol ?? (mode === 'rail' ? 'station' : 'none');
+}
+
+function drawStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): Vec2 {
+  const { frame, stop } = draw;
+  if (symbol === 'station') {
+    return drawStation(frame, {
+      ...stop.station,
+      location: draw.location,
+      camera: draw.camera,
+      pulse: stopPulse(frame, stop, symbol, draw.arrived),
+      alpha: (stop.station?.alpha ?? 1) * stopAlpha,
+    });
+  }
+  const anchor = frame.toScreen(lonLatToWorld(draw.location), draw.camera);
+  if (symbol === 'peak') {
+    drawPeakMarker(frame, anchor, {
+      ...stop.peak,
+      alpha: (stop.peak?.alpha ?? 1) * stopAlpha,
+    });
+  }
+  return anchor;
+}
+
+function drawStop(draw: StopDraw): Vec2 {
+  const symbol = stopSymbol(draw.stop, draw.mode);
+  const stopAlpha = (draw.stop.alpha ?? 1) * draw.alpha;
+  const anchor = drawStopSymbol(draw, symbol, stopAlpha);
+  if (draw.stop.label) {
+    drawPlaceLabel(draw.frame, anchor, draw.stop.label, {
+      ...draw.stop.labelOptions,
+      offset: draw.stop.labelOffset,
+      alpha: stopAlpha * draw.labelAlpha,
+    });
+  }
+  return anchor;
+}
+
+function drawOriginStop(
+  draw: JourneyDraw,
+  spec: JourneyOptions,
+  state: ResolvedJourney,
+): Vec2 | undefined {
+  const first = spec.legs[0];
+  const origin = spec.origin;
+  if (!first || !origin) {
+    return undefined;
+  }
+  return drawStop({
+    frame: draw.frame,
+    camera: draw.camera,
+    location: first.points[0] ?? state.location ?? [0, 0],
+    stop: origin,
+    mode: first.mode,
+    alpha: draw.alpha,
+    arrived: true,
+    labelAlpha: 1,
+  });
+}
+
+function drawLegStops(draw: JourneyDraw, spec: JourneyOptions, state: ResolvedJourney): Vec2[] {
+  const stops: Vec2[] = [];
+  const explicit = spec.progress !== undefined;
+  for (const entry of state.legs) {
+    const stop = entry.leg.stop;
+    const last = entry.leg.points[entry.leg.points.length - 1];
+    if (!stop || !last) {
+      continue;
+    }
+    stops.push(
+      drawStop({
+        frame: draw.frame,
+        camera: draw.camera,
+        location: last,
+        stop,
+        mode: entry.leg.mode,
+        alpha: draw.alpha,
+        arrived: entry.arrived,
+        labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
+      }),
+    );
+  }
+  return stops;
+}
+
+/**
+ * Draw a multi-leg journey: each leg's path reveals as travel progresses, a pin (or train)
+ * hands over at stops, and stops draw their symbol, arrival pulse, and place label.
+ *
+ * Pauses are just a leg's `pause`; stops default to `station` on rail legs and none elsewhere.
+ * The returned result exposes the marker's screen position and stop anchors for derived overlays.
+ *
+ * @param frame Current frame.
+ * @param spec Journey legs and options.
+ *
+ * @example
+ * ```ts
+ * f.journey(
+ *   [
+ *     { mode: 'rail', points: approach, start: 'trainApproach', duration: 2.4, from: 0.58,
+ *       marker: { pin: pinStyle }, path: false,
+ *       stop: { code: '408', station: stationStyle, label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' } } },
+ *     { mode: 'walk', points: footpath, duration: 5, path: { color: '#e09b2d', width: 7 } },
+ *   ],
+ * );
+ * ```
+ */
+export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
+  const state = resolveJourney(spec, frame.time, frame.markers);
+  const draw: JourneyDraw = {
+    frame,
+    camera: spec.camera ?? frame.camera,
+    alpha: spec.alpha ?? 1,
+  };
+  for (const entry of state.legs) {
+    drawLegPath(draw, entry);
+  }
+  const at = drawTraveller(draw, state);
+  const stops: Vec2[] = [];
+  const origin = drawOriginStop(draw, spec, state);
+  if (origin) {
+    stops.push(origin);
+  }
+  stops.push(...drawLegStops(draw, spec, state));
+  return { state, at, stops };
+}

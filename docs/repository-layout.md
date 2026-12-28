@@ -16,9 +16,11 @@ video/
 │   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
 │   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── host-cheatsheet.md             # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
 │   │   ├── host-cli.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── index.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── journeys.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── osm.md                         # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── scenes.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -92,6 +94,7 @@ video/
 │       │   ├── map/
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
+│       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines

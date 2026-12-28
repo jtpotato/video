@@ -44,6 +44,8 @@ interface PageSpec {
   sections: string[];
   quickStart?: boolean;
   cli?: string[];
+  /** Host/CLI/benchmark page; signatures go into host-cheatsheet.md instead of cheatsheet.md. */
+  host?: boolean;
 }
 
 const FRAME_GROUPS: FrameGroup[] = [
@@ -92,6 +94,7 @@ const FRAME_GROUPS: FrameGroup[] = [
       'station',
       'train',
       'arrival',
+      'journey',
     ],
   },
 ];
@@ -196,6 +199,12 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Rail tracks, station badges, top-down trains, and one-call arrivals along lon/lat paths.',
     files: ['packages/renderer/src/map/transit.ts'],
+  },
+  {
+    title: 'Journeys: multi-leg travel',
+    intro:
+      'Ordered travel legs across rail, walk, and flight modes: progressive path reveal, a travelling pin or train that hands over at stops, pauses, arrival pulses, and place-label stops.',
+    files: ['packages/renderer/src/map/journey.ts'],
   },
   {
     title: 'Host: preview',
@@ -364,7 +373,14 @@ const PAGES: PageSpec[] = [
     ],
   },
   {
+    slug: 'journeys',
+    title: 'Journeys',
+    summary: 'Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.',
+    sections: ['Journeys: multi-leg travel'],
+  },
+  {
     slug: 'host-preview',
+    host: true,
     title: 'Host: preview',
     summary:
       'Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.',
@@ -372,6 +388,7 @@ const PAGES: PageSpec[] = [
   },
   {
     slug: 'host-cli',
+    host: true,
     title: 'Host: render, verify, and CLI',
     summary:
       'Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.',
@@ -380,6 +397,7 @@ const PAGES: PageSpec[] = [
   },
   {
     slug: 'benchmark',
+    host: true,
     title: 'Host: benchmark',
     summary:
       'Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.',
@@ -783,9 +801,9 @@ function renderIndex(): string {
     PAGE_MARKER,
     GENERATED_MARKER,
     '',
-    'Comprehensive reference for the public API of `@video/renderer` and `@video/data` plus their host entry points, generated from the TypeScript source and JSDoc in `packages/*/src/`. Each area is its own page so you can read only what you need; [cheatsheet.md](cheatsheet.md) lists signatures only.',
+    'Comprehensive reference for the public API of `@video/renderer` and `@video/data` plus their host entry points, generated from the TypeScript source and JSDoc in `packages/*/src/`. Each area is its own page so you can read only what you need; [cheatsheet.md](cheatsheet.md) and [host-cheatsheet.md](host-cheatsheet.md) list signatures only.',
     '',
-    'Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fails when any page is stale.',
+    'Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stale.',
     '',
   ].join('\n');
   return `${header}\n${builder.content()}`;
@@ -801,9 +819,9 @@ function sectionSignatures(section: SectionSpec, modules: Map<string, ParsedModu
   return lines;
 }
 
-function renderCheatsheet(modules: Map<string, ParsedModule>): string {
+function renderCheatsheet(modules: Map<string, ParsedModule>, host: boolean): string {
   const builder = new DocBuilder();
-  for (const page of PAGES) {
+  for (const page of PAGES.filter((entry) => Boolean(entry.host) === host)) {
     const lines = page.sections.flatMap((title) => sectionSignatures(findSection(title), modules));
     if (lines.length === 0) {
       continue;
@@ -812,7 +830,9 @@ function renderCheatsheet(modules: Map<string, ParsedModule>): string {
     builder.code('ts', lines.join('\n'));
   }
   const header = [
-    '# API cheat sheet — `@video/renderer` and `@video/data`',
+    host
+      ? '# Host API cheat sheet — `@video/renderer` and `@video/data`'
+      : '# API cheat sheet — `@video/renderer` and `@video/data`',
     '',
     CHEATSHEET_MARKER,
     GENERATED_MARKER,
@@ -857,7 +877,8 @@ export function generateApiDocs(): Record<string, string> {
   for (const page of PAGES) {
     files[`${page.slug}.md`] = pageContent(page, renderPageBody(page, modules, cliFlags));
   }
-  files['cheatsheet.md'] = renderCheatsheet(modules);
+  files['cheatsheet.md'] = renderCheatsheet(modules, false);
+  files['host-cheatsheet.md'] = renderCheatsheet(modules, true);
   return files;
 }
 

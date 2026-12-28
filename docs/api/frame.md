@@ -568,6 +568,23 @@ arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2
 | `points`  | `LonLat[]`                       | Ordered lon/lat waypoints from the approach to the station (last point). |
 | `options` | `Omit<ArrivalOptions, 'points'>` | Timing, track, station, train, and pin options.                          |
 
+#### `Frame.journey`
+
+Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
+
+```ts
+journey(options: JourneyOptions): JourneyResult;
+journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
+journey(
+  legsOrOptions: JourneyLeg[] | JourneyOptions,
+  options: Omit<JourneyOptions, 'legs'> = {},
+): JourneyResult;
+```
+
+| Parameter | Type             | Description                 |
+| --------- | ---------------- | --------------------------- |
+| `options` | `JourneyOptions` | Full journey specification. |
+
 ### `FrameOptions`
 
 Options for constructing a `Frame` directly (normally `renderFrame` does this).
