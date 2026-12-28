@@ -35,11 +35,16 @@ const DETAIL_LAYERS: readonly OsmLayer[] = [
   'road_path',
 ];
 
+const REGION_LAYERS: readonly OsmLayer[] = ['ocean', 'green', 'water', 'road_major'];
+
 const DURATION = 11.55;
 
 export const world = await loadWorldMap({ resolution: '50m' });
 const SEOUL_BBOX: [number, number, number, number] = [126.93, 37.52, 127.02, 37.58];
 const BUSAN_BBOX: [number, number, number, number] = [129.0, 35.08, 129.1, 35.15];
+// Covers the whole viewport (plus margin) while the detail basemap fades in at each end.
+const SEOUL_REGION_BBOX: [number, number, number, number] = [126.25, 36.96, 127.55, 37.69];
+const BUSAN_REGION_BBOX: [number, number, number, number] = [128.48, 34.99, 129.78, 35.75];
 
 export const seoulBasemap = simplifyBasemap(
   await loadOsmBasemap(SEOUL_BBOX, {
@@ -51,6 +56,18 @@ export const busanBasemap = simplifyBasemap(
   await loadOsmBasemap(BUSAN_BBOX, {
     cache: new URL('./data/ktx-busan-basemap.json', import.meta.url),
     layers: DETAIL_LAYERS,
+  }),
+);
+export const seoulRegion = simplifyBasemap(
+  await loadOsmBasemap(SEOUL_REGION_BBOX, {
+    cache: new URL('./data/ktx-seoul-region.json', import.meta.url),
+    layers: REGION_LAYERS,
+  }),
+);
+export const busanRegion = simplifyBasemap(
+  await loadOsmBasemap(BUSAN_REGION_BBOX, {
+    cache: new URL('./data/ktx-busan-region.json', import.meta.url),
+    layers: REGION_LAYERS,
   }),
 );
 
@@ -107,7 +124,7 @@ function glideCamera(): CameraKey[] {
 
 const camera = glideCamera();
 
-const DETAIL_SPAN_MAX = 1.2;
+const DETAIL_SPAN_MAX = 0.55;
 const DETAIL_SPAN_MIN = 0.42;
 
 function detailAlpha(f: Frame): number {
@@ -122,14 +139,24 @@ function drawWorld(f: Frame): void {
   f.geo(world.borders, { stroke: f.theme.border, width: 1.3, alpha: 0.85 });
 }
 
-function basemapStyles(): Partial<Record<OsmLayer, ShapeStyle>> {
+function basemapStyles(layers: readonly OsmLayer[]): Partial<Record<OsmLayer, ShapeStyle>> {
   const style = { alpha: 1 };
-  return Object.fromEntries(DETAIL_LAYERS.map((layer) => [layer, style])) as Partial<
+  return Object.fromEntries(layers.map((layer) => [layer, style])) as Partial<
     Record<OsmLayer, ShapeStyle>
   >;
 }
 
-const DETAIL_STYLES = basemapStyles();
+const DETAIL_STYLES = basemapStyles(DETAIL_LAYERS);
+const REGION_STYLES = basemapStyles(REGION_LAYERS);
+
+type RegionBBox = [west: number, south: number, east: number, north: number];
+
+function drawRegionLand(f: Frame, bbox: RegionBBox): void {
+  const [west, south, east, north] = bbox;
+  const [left, top] = f.toScreen(lonLatToWorld([west, north]));
+  const [right, bottom] = f.toScreen(lonLatToWorld([east, south]));
+  f.rect([left, top, right - left, bottom - top], f.theme.land);
+}
 
 function drawCityBasemaps(f: Frame): void {
   const alpha = detailAlpha(f);
@@ -137,8 +164,12 @@ function drawCityBasemaps(f: Frame): void {
     return;
   }
   const pastDaejeon = progressAt(f.time) > ktxStops.daejeon.fraction;
+  const region = pastDaejeon ? busanRegion : seoulRegion;
+  const regionBbox = pastDaejeon ? BUSAN_REGION_BBOX : SEOUL_REGION_BBOX;
   const basemap = pastDaejeon ? busanBasemap : seoulBasemap;
   f.withAlpha(alpha, () => {
+    drawRegionLand(f, regionBbox);
+    f.osm(region, { variant: 'light', styles: REGION_STYLES });
     f.osm(basemap, { variant: 'light', styles: DETAIL_STYLES });
   });
 }
@@ -193,7 +224,7 @@ export default video({
   duration: DURATION,
   markers: cues,
   theme,
-  attribution: [world, ktxRoute, seoulBasemap, busanBasemap],
+  attribution: [world, ktxRoute, seoulRegion, busanRegion, seoulBasemap, busanBasemap],
   camera,
   render: [drawWorld, drawCityBasemaps, drawJourney],
 });
