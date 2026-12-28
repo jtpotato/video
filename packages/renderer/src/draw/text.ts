@@ -30,6 +30,16 @@ export interface TextStyle {
   lineHeight?: number;
   /** Extra spacing between characters in pixels (default 0). */
   letterSpacing?: number;
+  /** CSS `font-variation-settings`, e.g. `"'wght" 700'` (default `'normal'`). */
+  fontVariationSettings?: string;
+  /** CSS `font-feature-settings`, e.g. `"'liga" 0'` (default `'normal'`). */
+  fontFeatureSettings?: string;
+  /** Extra spacing between words in pixels or a CSS length (default `0px`). */
+  wordSpacing?: number | string;
+  /** Canvas `textRendering` hint (default `'auto'`). */
+  textRendering?: string;
+  /** BCP 47 language tag for language-specific shaping (default `'inherit'`). */
+  lang?: string;
   /** Outline stroke color (default `theme.background` when `outline` is set). */
   strokeColor?: string;
   /** Outline stroke width in pixels. */
@@ -60,6 +70,37 @@ const GENERIC_FAMILIES = new Set([
 ]);
 
 const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
+const MEASURE_CACHE_LIMIT = 8192;
+const measureCache = new Map<string, number>();
+
+/** Clear cached `measureText()` widths (call after registering new fonts). */
+export function clearMeasureCache(): void {
+  measureCache.clear();
+}
+
+function lookupMeasure(key: string, text: string): number | undefined {
+  return measureCache.get(`${key}\u0000${text}`);
+}
+
+function storeMeasure(key: string, text: string, width: number): void {
+  if (measureCache.size >= MEASURE_CACHE_LIMIT) {
+    const oldest = measureCache.keys().next().value;
+    if (oldest !== undefined) {
+      measureCache.delete(oldest);
+    }
+  }
+  measureCache.set(`${key}\u0000${text}`, width);
+}
+
+function cachedMeasure(ctx: CanvasRenderingContext2D, text: string, key: string): number {
+  const cached = lookupMeasure(key, text);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const width = ctx.measureText(text).width;
+  storeMeasure(key, text, width);
+  return width;
+}
 
 function setIfDefined<K extends keyof TextStyle>(
   target: TextStyle,
@@ -128,6 +169,39 @@ export function fontString(style: Text = {}): string {
   return `${fontWeight ?? 500} ${fontSize ?? 48}px ${fontStack(fontFamily ?? 'sans-serif')}`;
 }
 
+function readCtxString(ctx: CanvasRenderingContext2D, prop: string): string {
+  const value = (ctx as unknown as Record<string, unknown>)[prop];
+  return typeof value === 'string' ? value : '';
+}
+
+function ctxTextKey(ctx: CanvasRenderingContext2D): string {
+  return [
+    readCtxString(ctx, 'font'),
+    readCtxString(ctx, 'letterSpacing'),
+    readCtxString(ctx, 'wordSpacing'),
+    readCtxString(ctx, 'fontVariationSettings'),
+    readCtxString(ctx, 'fontFeatureSettings'),
+    readCtxString(ctx, 'textRendering'),
+    readCtxString(ctx, 'lang'),
+  ].join('\u0000');
+}
+
+function cssLength(value: number | string): string {
+  return typeof value === 'number' ? `${value}px` : value;
+}
+
+function textStateKey(style: TextStyle): string {
+  return [
+    fontString(style),
+    style.letterSpacing ?? 0,
+    style.wordSpacing !== undefined ? cssLength(style.wordSpacing) : '0px',
+    style.fontVariationSettings ?? 'normal',
+    style.fontFeatureSettings ?? 'normal',
+    style.textRendering ?? 'auto',
+    style.lang ?? 'inherit',
+  ].join('\u0000');
+}
+
 /**
  * Word-wrap text to `maxWidth`, preserving explicit newlines.
  *
@@ -143,12 +217,13 @@ export function wrapText(
   letterSpacing = 0,
 ): string[] {
   const lines: string[] = [];
+  const key = ctxTextKey(ctx);
   for (const paragraph of text.split('\n')) {
     const words = paragraph.split(/(\s+)/);
     let line = '';
     for (const word of words) {
       const candidate = line + word;
-      const width = ctx.measureText(candidate).width + letterSpacing * candidate.length;
+      const width = cachedMeasure(ctx, candidate, key) + letterSpacing * candidate.length;
       if (line !== '' && width > maxWidth) {
         lines.push(line.trimEnd());
         line = word.trimStart();
@@ -169,19 +244,42 @@ function setNativeLetterSpacing(ctx: CanvasRenderingContext2D, spacing: number):
   (ctx as SpacingContext).letterSpacing = `${spacing}px`;
 }
 
-function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): boolean {
+function setTextProperty(
+  ctx: CanvasRenderingContext2D,
+  prop: string,
+  value: string | undefined,
+): void {
+  if (value === undefined || !(prop in ctx)) {
+    return;
+  }
+  (ctx as unknown as Record<string, unknown>)[prop] = value;
+}
+
+function applyTextState(ctx: CanvasRenderingContext2D, style: TextStyle): void {
   ctx.font = fontString(style);
+  setTextProperty(ctx, 'fontVariationSettings', style.fontVariationSettings ?? 'normal');
+  setTextProperty(ctx, 'fontFeatureSettings', style.fontFeatureSettings ?? 'normal');
+  setTextProperty(
+    ctx,
+    'wordSpacing',
+    style.wordSpacing !== undefined ? cssLength(style.wordSpacing) : '0px',
+  );
+  setTextProperty(ctx, 'textRendering', style.textRendering ?? 'auto');
+  setTextProperty(ctx, 'lang', style.lang ?? 'inherit');
+  if (hasNativeLetterSpacing(ctx)) {
+    setNativeLetterSpacing(ctx, style.letterSpacing ?? 0);
+  }
+}
+
+function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): boolean {
+  applyTextState(ctx, style);
   ctx.textAlign = style.align ?? 'center';
   ctx.textBaseline = style.baseline ?? 'middle';
   ctx.fillStyle = style.color ?? '#ffffff';
   if (style.alpha !== undefined) {
     ctx.globalAlpha *= style.alpha;
   }
-  if (!hasNativeLetterSpacing(ctx)) {
-    return false;
-  }
-  setNativeLetterSpacing(ctx, style.letterSpacing ?? 0);
-  return true;
+  return hasNativeLetterSpacing(ctx);
 }
 
 function drawLine(
@@ -210,7 +308,8 @@ function drawSpacedLine(
     return;
   }
   const spacing = style.letterSpacing ?? 0;
-  const widths = chars.map((char) => ctx.measureText(char).width);
+  const key = ctxTextKey(ctx);
+  const widths = chars.map((char) => cachedMeasure(ctx, char, key));
   const total = widths.reduce((sum, width) => sum + width, 0) + spacing * chars.length;
   const align = style.align ?? 'center';
   let cursor = x;
@@ -263,22 +362,26 @@ export function drawText(
 /**
  * Measure single-line text width, including `letterSpacing` when set.
  *
+ * Results are cached by text, font, and text-state options; call
+ * `clearMeasureCache()` after registering new fonts.
+ *
  * @param ctx Canvas2D context used for measuring.
  * @param text Text to measure.
  * @param style Text style, bare font size in pixels, or color string.
  */
 export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
   const resolved = resolveTextStyle(style);
-  const spacing = resolved.letterSpacing ?? 0;
-  ctx.save();
-  ctx.font = fontString(resolved);
-  if (hasNativeLetterSpacing(ctx)) {
-    setNativeLetterSpacing(ctx, spacing);
-    const width = ctx.measureText(text).width;
-    ctx.restore();
-    return width;
+  const key = textStateKey(resolved);
+  const cached = lookupMeasure(key, text);
+  if (cached !== undefined) {
+    return cached;
   }
-  const width = ctx.measureText(text).width + spacing * Array.from(text).length;
+  ctx.save();
+  applyTextState(ctx, resolved);
+  const spacing = resolved.letterSpacing ?? 0;
+  const base = ctx.measureText(text).width;
+  const width = hasNativeLetterSpacing(ctx) ? base : base + spacing * Array.from(text).length;
   ctx.restore();
+  storeMeasure(key, text, width);
   return width;
 }

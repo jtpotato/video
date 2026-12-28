@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import {
+  clearMeasureCache,
   defaultTheme,
   drawText,
   fontString,
@@ -119,5 +120,154 @@ describe('letterSpacing in Skia', () => {
       letterSpacing: 3,
     });
     expect((ctx as unknown as { letterSpacing: string }).letterSpacing).toBe('0px');
+  });
+});
+
+const TEXT_STATE_PROPS = [
+  'fontVariationSettings',
+  'fontFeatureSettings',
+  'wordSpacing',
+  'textRendering',
+  'lang',
+] as const;
+
+function defineTextStateProps(ctx: CanvasRenderingContext2D): void {
+  for (const prop of TEXT_STATE_PROPS) {
+    Object.defineProperty(ctx, prop, { value: '', writable: true, configurable: true });
+  }
+}
+
+function createCountingCtx() {
+  const mock = createMockCtx();
+  let measures = 0;
+  const ctx = new Proxy(mock.ctx, {
+    get(target, prop) {
+      if (prop === 'measureText') {
+        return (text: string) => {
+          measures++;
+          return { width: text.length * 10 };
+        };
+      }
+      return Reflect.get(target, prop, target);
+    },
+    set(target, prop, value) {
+      return Reflect.set(target, prop, value, target);
+    },
+  });
+  return { ctx, calls: mock.calls, writes: mock.writes, measures: () => measures };
+}
+
+describe('text state options', () => {
+  test('applies font variation, feature, word spacing, text rendering, and lang', () => {
+    const { ctx, writes } = createMockCtx();
+    defineTextStateProps(ctx);
+    drawText(ctx, 'Hi', [10, 20], {
+      fontSize: 20,
+      fontVariationSettings: "'wght' 700",
+      fontFeatureSettings: "'liga' 0",
+      wordSpacing: 4,
+      textRendering: 'geometricPrecision',
+      lang: 'ko',
+    });
+    expect(writes).toContainEqual({ name: 'fontVariationSettings', value: "'wght' 700" });
+    expect(writes).toContainEqual({ name: 'fontFeatureSettings', value: "'liga' 0" });
+    expect(writes).toContainEqual({ name: 'wordSpacing', value: '4px' });
+    expect(writes).toContainEqual({ name: 'textRendering', value: 'geometricPrecision' });
+    expect(writes).toContainEqual({ name: 'lang', value: 'ko' });
+  });
+
+  test('resets text state options to defaults and accepts CSS wordSpacing strings', () => {
+    const { ctx, writes } = createMockCtx();
+    defineTextStateProps(ctx);
+    drawText(ctx, 'Hi', [10, 20], { fontSize: 20, wordSpacing: '6px' });
+    expect(writes).toContainEqual({ name: 'fontVariationSettings', value: 'normal' });
+    expect(writes).toContainEqual({ name: 'fontFeatureSettings', value: 'normal' });
+    expect(writes).toContainEqual({ name: 'wordSpacing', value: '6px' });
+    expect(writes).toContainEqual({ name: 'textRendering', value: 'auto' });
+    expect(writes).toContainEqual({ name: 'lang', value: 'inherit' });
+  });
+});
+
+describe('text state option support', () => {
+  test('skips text state properties when the context does not expose them', () => {
+    const { ctx, writes } = createMockCtx();
+    drawText(ctx, 'Hi', [10, 20], {
+      fontSize: 20,
+      fontVariationSettings: "'wght' 700",
+      wordSpacing: 4,
+      lang: 'ko',
+    });
+    for (const prop of TEXT_STATE_PROPS) {
+      expect(writes.some((write) => write.name === prop)).toBe(false);
+    }
+  });
+});
+
+describe('text state options in Skia', () => {
+  test('fontVariationSettings and wordSpacing change measured width in Skia', () => {
+    registerBundledFonts();
+    const canvas = createCanvas(400, 80);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const base = measureText(ctx, 'Byeollae', {
+      fontFamily: '"Noto Sans"',
+      fontSize: 32,
+      fontWeight: 400,
+    });
+    const heavy = measureText(ctx, 'Byeollae', {
+      fontFamily: '"Noto Sans"',
+      fontSize: 32,
+      fontWeight: 400,
+      fontVariationSettings: "'wght' 800",
+    });
+    expect(heavy).toBeGreaterThan(base);
+    const spacedBase = measureText(ctx, 'Bye ollae', {
+      fontFamily: '"Noto Sans"',
+      fontSize: 32,
+      fontWeight: 400,
+    });
+    const spaced = measureText(ctx, 'Bye ollae', {
+      fontFamily: '"Noto Sans"',
+      fontSize: 32,
+      fontWeight: 400,
+      wordSpacing: 10,
+    });
+    expect(spaced - spacedBase).toBeCloseTo(10, 1);
+  });
+});
+
+describe('measureText cache', () => {
+  test('caches widths by text and text state and can be cleared', () => {
+    clearMeasureCache();
+    const { ctx, measures } = createCountingCtx();
+    expect(measureText(ctx, 'Hello', { fontSize: 20 })).toBe(50);
+    expect(measureText(ctx, 'Hello', { fontSize: 20 })).toBe(50);
+    expect(measures()).toBe(1);
+    expect(measureText(ctx, 'World', { fontSize: 20 })).toBe(50);
+    expect(measures()).toBe(2);
+    expect(measureText(ctx, 'Hello', { fontSize: 24 })).toBe(50);
+    expect(measures()).toBe(3);
+    expect(measureText(ctx, 'Hello', { fontSize: 20, wordSpacing: 4 })).toBe(50);
+    expect(measures()).toBe(4);
+    expect(measureText(ctx, 'Hello', { fontSize: 20, fontVariationSettings: "'wght' 700" })).toBe(
+      50,
+    );
+    expect(measures()).toBe(5);
+    clearMeasureCache();
+    expect(measureText(ctx, 'Hello', { fontSize: 20 })).toBe(50);
+    expect(measures()).toBe(6);
+  });
+
+  test('reuses cached widths while wrapping and drawing spaced text', () => {
+    clearMeasureCache();
+    const { ctx, measures } = createCountingCtx();
+    drawText(ctx, 'hello world', [50, 50], { fontSize: 20, maxWidth: 60 });
+    const afterFirst = measures();
+    expect(afterFirst).toBeGreaterThan(0);
+    drawText(ctx, 'hello world', [50, 50], { fontSize: 20, maxWidth: 60 });
+    expect(measures()).toBe(afterFirst);
+    drawText(ctx, 'AB', [50, 50], { fontSize: 20, letterSpacing: 4 });
+    const afterSpaced = measures();
+    drawText(ctx, 'AB', [50, 50], { fontSize: 20, letterSpacing: 4 });
+    expect(measures()).toBe(afterSpaced);
   });
 });

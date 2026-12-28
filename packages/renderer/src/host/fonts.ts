@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { GlobalFonts } from '@napi-rs/canvas';
 
+import { clearMeasureCache } from '../draw/text.ts';
+
 /** Metadata for a bundled font file. */
 export interface BundledFont {
   /** Family name used in CSS font stacks and `fontFamily`. */
@@ -32,6 +34,7 @@ export function registerBundledFonts(): void {
   if (registered) {
     return;
   }
+  clearMeasureCache();
   for (const font of bundledFonts) {
     const path = resolve(fontsDir, font.file);
     if (!existsSync(path)) {
