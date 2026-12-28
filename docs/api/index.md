@@ -41,6 +41,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | `@video/renderer/cli`       | `packages/renderer/src/host/cli.ts`       | [Host: render, verify, and CLI](host-cli.md) |
 | `@video/renderer/dev`       | `packages/renderer/src/host/dev.ts`       | [Host: render, verify, and CLI](host-cli.md) |
 | `@video/renderer/build`     | `packages/renderer/src/host/build.ts`     | [Host: render, verify, and CLI](host-cli.md) |
+| `@video/renderer/init`      | `packages/renderer/src/host/init.ts`      | [Host: render, verify, and CLI](host-cli.md) |
 | `@video/renderer/benchmark` | `packages/renderer/src/host/benchmark.ts` | [Host: benchmark](benchmark.md)              |
 | `@video/data`               | `packages/data/src/index.ts`              | [Data library](data.md)                      |
 | `@video/data/osm`           | `packages/data/src/osm/index.ts`          | [Data library](data.md)                      |

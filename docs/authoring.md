@@ -6,19 +6,26 @@ defaults see [docs/api/index.md](api/index.md) (or the signatures-only
 
 ## 1. Create the project
 
+```bash
+bun run new <name> [--port 5175]
+```
+
+This writes `videos/<name>/` with a `package.json` (dev port auto-picked when free-port
+omitted), `scenes.json`, and a starter `src/video.ts`, then adds the project to
+`videos.json` → `active`. Run `bun install` once and the project is ready to preview and
+verify. Projects grow into this shape:
+
 ```text
 videos/<name>/
 ├── package.json          # @video/<name>, dev/build/render/still/verify scripts
-├── scenes.json           # { "default": "arrival", "scenes": { "arrival": "src/arrival.ts" } }
+├── scenes.json           # { "default": "video", "scenes": { "video": "src/video.ts" } }
 └── src/
-    ├── arrival.ts        # one scene: export default video({ ... })
+    ├── video.ts          # one scene: export default video({ ... })
     ├── map.ts            # shared layers (basemap, tracks, attributions)
     ├── theme.ts          # shared palette and reusable styles
     └── data/             # loaders + gitignored fetched JSON caches
 ```
 
-Copy the `package.json` block from [`AGENTS.md`](../AGENTS.md#creating-a-new-video-project),
-pick an unused dev port, add the folder to `videos.json` → `active`, then run `bun install`.
 Each file listed in `scenes.json` is an independent video and must default-export the
 result of `video(...)`.
 
@@ -58,6 +65,7 @@ export default video({
 | Footpath/road route over a map  | `walkPath(basemap, from, to, { layers, require: true })`     |
 | Peak / town labels on 3D ground | `f.groundLabels(labels, { active })`                         |
 | Full geology story              | `geologyStory({ data, categories, targets, labels })`        |
+| Camera key framing plain coords | `lonLatBounds(points, 0.1)` as a `camera` key value          |
 | Credits                         | `f.attribution(basemap, route, { position: 'bottom-left' })` |
 
 One journey leg is an object (`f.journey(leg, options?)`); multiple legs are an array.
@@ -90,7 +98,8 @@ const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
 ```
 
 - `loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain` fetch from the upstream
-  source on first run, cache JSON under `src/data/`, and reuse it afterwards.
+  source on first run, cache JSON under `src/data/`, and reuse it afterwards. When you
+  need an OSM route relation id, `searchOsmRoutes({ bbox, query })` finds it by name.
 - Caches under `src/data/` are served at `/src/data/<file>` in the browser preview, so no
   separate `url` option is needed. `refresh: true` forces a refetch.
 - When a cache is stale or a refetch fails offline, the loader warns and falls back to the

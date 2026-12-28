@@ -332,6 +332,15 @@ Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx v
 | `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                                                                              |
 | `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                                                                      |
 
+### Project scaffolder
+
+Usage: `bun packages/renderer/src/host/cli.ts init <name> [--port n]` or `bun run new <name>`. Creates `videos/<name>/` with a package, scene registry, and starter scene, and adds the project to `videos.json`.
+
+| Flag     | Value | Description                                                              |
+| -------- | ----- | ------------------------------------------------------------------------ |
+| `--port` | `n`   | Dev server port for the new project (default: next free port from 5175). |
+| `--help` | —     | Print usage and exit (also `-h`).                                        |
+
 ### Dev server
 
 Serve a video project's preview page (custom `index.html` or generated) with Bun's dev server, hot reload, static assets, and bundled fonts.

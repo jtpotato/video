@@ -74,6 +74,12 @@
       "types": "./dist/host/build.d.ts",
       "default": "./dist/host/build.js"
     },
+    "./init": {
+      "bun": "./src/host/init.ts",
+      "development": "./src/host/init.ts",
+      "types": "./dist/host/init.d.ts",
+      "default": "./dist/host/init.js"
+    },
     "./benchmark": {
       "bun": "./src/host/benchmark.ts",
       "development": "./src/host/benchmark.ts",

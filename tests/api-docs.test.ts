@@ -7,6 +7,7 @@ import {
   BENCH_CLI_FLAGS,
   BUILD_CLI_FLAGS,
   DEV_CLI_FLAGS,
+  INIT_CLI_FLAGS,
   VIDEO_CLI_FLAGS,
 } from '../packages/renderer/src/host/cli-flags.ts';
 import { parseCliFlagArray, parseJsDoc, parseModule } from '../scripts/api-docs/parse.ts';
@@ -299,11 +300,15 @@ describe('CLI flag metadata', () => {
     for (const flag of sourceFlags('packages/renderer/src/host/build.ts')) {
       expect(BUILD_CLI_FLAGS.map((item) => item.flag)).toContain(flag);
     }
+    for (const flag of sourceFlags('packages/renderer/src/host/init.ts')) {
+      expect(INIT_CLI_FLAGS.map((item) => item.flag)).toContain(flag);
+    }
   });
 
   test('every documented flag has a description', () => {
     const all = [
       ...VIDEO_CLI_FLAGS,
+      ...INIT_CLI_FLAGS,
       ...OSM_CLI_FLAGS,
       ...BENCH_CLI_FLAGS,
       ...DEV_CLI_FLAGS,

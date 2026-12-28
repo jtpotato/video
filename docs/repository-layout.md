@@ -108,6 +108,7 @@ video/
 │       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, and MP4 export
 │       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
+│       │   │   ├── init.ts                # New-project scaffolder: package, scene registry, starter scene, videos.json
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts            # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher

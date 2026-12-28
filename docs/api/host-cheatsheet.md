@@ -62,6 +62,19 @@ function loadSceneRegistry(root: string): SceneRegistry
 function prefetchScenes(root: string): Promise<void>
 function resolveCliScenes(root: string, entries: string[]): ResolvedScene[]
 function sceneOutputPaths( sceneName: string, multiScene: boolean, videoName: string, stillTime: number, ): SceneOutputPaths
+interface InitProjectOptions {
+  name: string;
+  root?: string;
+  port?: number;
+}
+interface InitProjectResult {
+  name: string;
+  dir: string;
+  port: number;
+  files: string[];
+}
+function initVideoProject(options: InitProjectOptions): InitProjectResult
+function runInitCommand(argv: string[]): void
 interface PreviewPage {
   htmlPath: string;
   generated: boolean;

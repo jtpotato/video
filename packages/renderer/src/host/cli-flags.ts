@@ -119,6 +119,19 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
+/** Flags accepted by `cli.ts init <name>` (the project scaffolder). */
+export const INIT_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--port',
+    value: 'n',
+    description: 'Dev server port for the new project (default: next free port from 5175).',
+  },
+  {
+    flag: '--help',
+    description: 'Print usage and exit (also `-h`).',
+  },
+];
+
 /** Flags accepted by `bench-cli.ts`. */
 export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   {

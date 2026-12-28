@@ -173,7 +173,7 @@ function mountPreviewScenes(
 
 Project scene registry (`scenes.json`), CLI scene resolution, and per-scene output paths used by the preview and CLI hosts.
 
-Source: `packages/renderer/src/host/scenes.ts`
+Source: `packages/renderer/src/host/scenes.ts`, `packages/renderer/src/host/init.ts`
 
 ### `SceneDefinition`
 
@@ -267,6 +267,51 @@ function sceneOutputPaths(
 | `multiScene` | `boolean` | Whether the project has more than one scene.       |
 | `videoName`  | `string`  | Video name used for the single-scene MP4 filename. |
 | `stillTime`  | `number`  | Still time in seconds used in the still filename.  |
+
+### `InitProjectOptions`
+
+Options for `initVideoProject()`.
+
+| Field   | Type     | Description                                                                       |
+| ------- | -------- | --------------------------------------------------------------------------------- |
+| `name`  | `string` | Project folder name under `videos/` (lowercase letters, digits, hyphens).         |
+| `root?` | `string` | Repository root containing `videos/` and `videos.json` (default `process.cwd()`). |
+| `port?` | `number` | Dev server port (default: next free port from 5175).                              |
+
+### `InitProjectResult`
+
+Result of `initVideoProject()`.
+
+| Field   | Type       | Description                                              |
+| ------- | ---------- | -------------------------------------------------------- |
+| `name`  | `string`   | Project folder name.                                     |
+| `dir`   | `string`   | Absolute project directory.                              |
+| `port`  | `number`   | Dev server port written into the project `package.json`. |
+| `files` | `string[]` | Files created, relative to the repository root.          |
+
+### `initVideoProject`
+
+Create a new video project folder with a package, scene registry, and starter scene, and register it in the repository's `videos.json`.
+
+```ts
+function initVideoProject(options: InitProjectOptions): InitProjectResult
+```
+
+| Parameter | Type                 | Description                                           |
+| --------- | -------------------- | ----------------------------------------------------- |
+| `options` | `InitProjectOptions` | Project name, repository root, and optional dev port. |
+
+### `runInitCommand`
+
+Run the `init <name> [--port n]` CLI subcommand.
+
+```ts
+function runInitCommand(argv: string[]): void
+```
+
+| Parameter | Type       | Description             |
+| --------- | ---------- | ----------------------- |
+| `argv`    | `string[]` | Arguments after `init`. |
 
 ## Host: preview page
 

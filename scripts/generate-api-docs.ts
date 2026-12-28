@@ -285,7 +285,7 @@ const SECTIONS: SectionSpec[] = [
     title: 'Host: scenes',
     intro:
       'Project scene registry (`scenes.json`), CLI scene resolution, and per-scene output paths used by the preview and CLI hosts.',
-    files: ['packages/renderer/src/host/scenes.ts'],
+    files: ['packages/renderer/src/host/scenes.ts', 'packages/renderer/src/host/init.ts'],
   },
   {
     title: 'Host: render',
@@ -514,7 +514,7 @@ const PAGES: PageSpec[] = [
     summary:
       'Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.',
     sections: ['Host: render', 'Host: verify'],
-    cli: ['Video renderer CLI', 'Dev server', 'Static preview build'],
+    cli: ['Video renderer CLI', 'Project scaffolder', 'Dev server', 'Static preview build'],
   },
   {
     slug: 'benchmark',
@@ -539,6 +539,7 @@ const PACKAGES: Array<{ dir: string; name: string; pages: Record<string, string>
       './cli': 'host-cli',
       './dev': 'host-cli',
       './build': 'host-cli',
+      './init': 'host-cli',
       './benchmark': 'benchmark',
     },
   },
@@ -808,6 +809,12 @@ const CLI_SPECS: CliSpec[] = [
     file: 'packages/renderer/src/host/cli.ts',
     flags: 'VIDEO_CLI_FLAGS',
     note: "Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).",
+  },
+  {
+    title: 'Project scaffolder',
+    file: 'packages/renderer/src/host/init.ts',
+    flags: 'INIT_CLI_FLAGS',
+    note: 'Usage: `bun packages/renderer/src/host/cli.ts init <name> [--port n]` or `bun run new <name>`. Creates `videos/<name>/` with a package, scene registry, and starter scene, and adds the project to `videos.json`.',
   },
   {
     title: 'OSM fetch CLI',
