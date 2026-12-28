@@ -100,6 +100,8 @@ class Frame {
   station( location: LonLat, label?: string | StationOptions, options: Omit<StationOptions, 'location' | 'label'> = {}, ): Vec2;
   train( points: LonLat[], progress: number, options: Omit<TrainOptions, 'points' | 'progress'> = {}, ): Vec2 | undefined;
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2;
+  bus(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
+  busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
   journey(options: JourneyOptions): JourneyResult;
   journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
   journey( legsOrOptions: JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
@@ -1014,6 +1016,7 @@ interface TrackOptions {
   tieSpacing?: number;
   progress?: number;
   alpha?: number;
+  lineDash?: number[];
   glow?: boolean;
 }
 function drawTrack(frame: Frame, options: TrackOptions): Vec2[]
@@ -1058,6 +1061,16 @@ interface TrainOptions {
   glow?: number;
 }
 function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined
+interface BusOptions {
+  location: LonLat;
+  camera?: Camera;
+  size?: number;
+  color?: string;
+  alpha?: number;
+  pulse?: number;
+}
+function drawBus(frame: Frame, options: BusOptions): Vec2
+function drawBusStop(frame: Frame, options: BusOptions): Vec2
 interface ArrivalOptions {
   points: LonLat[];
   start: TimeRef;
@@ -1081,9 +1094,9 @@ function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 ## [Journeys](journeys.md)
 
 ```ts
-type JourneyMode = 'rail' | 'walk' | 'flight';
+type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
 type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
-type JourneyStopSymbol = 'station' | 'peak' | 'none';
+type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
 interface JourneyStop {
   label?: PlaceLabel;
   labelOffset?: Vec2;
@@ -1093,10 +1106,11 @@ interface JourneyStop {
   symbol?: JourneyStopSymbol;
   station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
   peak?: PeakMarkerOptions;
+  bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
   alpha?: number;
   pulse?: number | false;
 }
-type JourneyMarkerStyle = | 'pin' | 'train' | false | { /** Marker kind (default `'pin'`, or `'train'` when train options are given). */ kind?: 'pin' | 'train'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; };
+type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
 interface JourneyLeg {
   mode: JourneyMode;
   points: LonLat[];

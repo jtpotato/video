@@ -82,6 +82,8 @@ export interface TrackOptions {
   progress?: number;
   /** Opacity multiplier (default 1). */
   alpha?: number;
+  /** Dash pattern in screen pixels for the main stroke (default solid). */
+  lineDash?: number[];
   /** Soft glow behind the rail line (default false). */
   glow?: boolean;
 }
@@ -161,7 +163,13 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
     strokePolyline(
       frame.ctx,
       visible,
-      { stroke: color, lineWidth: width, lineCap: 'round', lineJoin: 'round' },
+      {
+        stroke: color,
+        lineWidth: width,
+        lineCap: 'round',
+        lineJoin: 'round',
+        ...(options.lineDash ? { lineDash: options.lineDash } : {}),
+      },
       path,
     );
   });
@@ -458,6 +466,115 @@ export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined
     ctx.restore();
   });
   return sample.at;
+}
+
+/** Options for `drawBus()` and `drawBusStop()`. */
+export interface BusOptions {
+  /** Bus or stop location in lon/lat degrees. */
+  location: LonLat;
+  /** Camera to draw with (default `frame.camera`). */
+  camera?: Camera;
+  /** Badge size in screen pixels (default 46 for the marker, 28 for a stop). */
+  size?: number;
+  /** Badge color (default `theme.accent`). */
+  color?: string;
+  /** Opacity multiplier (default 1). */
+  alpha?: number;
+  /** 0..1 expanding ring progress, e.g. `f.pulse(1.8)`. */
+  pulse?: number;
+}
+
+interface BusBurst {
+  at: Vec2;
+  radius: number;
+  color: string;
+  pulse: number;
+}
+
+function drawBusBurst(frame: Frame, burst: BusBurst): void {
+  const { at, radius, color, pulse } = burst;
+  const p = Math.max(0, Math.min(1, pulse));
+  frame.circle(at, radius + p * 54, {
+    stroke: color,
+    lineWidth: 3 * (1 - p) + 1,
+    alpha: (1 - p) * 0.75,
+  });
+}
+
+interface BusGlyphColors {
+  body: string;
+  windows: string;
+}
+
+function drawBusGlyph(frame: Frame, at: Vec2, s: number, colors: BusGlyphColors): void {
+  const [x, y] = at;
+  const { body, windows } = colors;
+  frame.roundedRect([x - s * 0.62, y - s * 0.54, s * 1.24, s * 0.98], s * 0.22, { fill: body });
+  frame.roundedRect([x - s * 0.46, y - s * 0.38, s * 0.92, s * 0.36], s * 0.08, {
+    fill: windows,
+  });
+  frame.roundedRect([x - s * 0.5, y + s * 0.28, s * 0.18, s * 0.28], s * 0.07, { fill: body });
+  frame.roundedRect([x + s * 0.32, y + s * 0.28, s * 0.18, s * 0.28], s * 0.07, { fill: body });
+  frame.circle([x - s * 0.38, y + s * 0.2], s * 0.1, { fill: windows });
+  frame.circle([x + s * 0.38, y + s * 0.2], s * 0.1, { fill: windows });
+}
+
+function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions): void {
+  const color = options.color ?? frame.theme.accent;
+  const half = (options.size ?? 46) / 2;
+  frame.withAlpha(options.alpha ?? 1, () => {
+    if (options.pulse !== undefined) {
+      drawBusBurst(frame, { at, radius: half, color, pulse: options.pulse });
+    }
+    frame.circle(at, half, {
+      fill: frame.theme.background,
+      stroke: color,
+      lineWidth: Math.max(3, half * 0.18),
+    });
+    drawBusGlyph(frame, at, half * 0.6, { body: color, windows: frame.theme.background });
+  });
+}
+
+/**
+ * Draw a circular bus marker glyph at a lon/lat location; returns its screen position.
+ *
+ * @param frame Current frame.
+ * @param options Bus location, size, color, alpha, and pulse options.
+ */
+export function drawBus(frame: Frame, options: BusOptions): Vec2 {
+  const camera = options.camera ?? frame.camera;
+  const at = locationToScreen(options.location, frame, camera);
+  drawBusMarker(frame, at, options);
+  return at;
+}
+
+function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions): void {
+  const color = options.color ?? frame.theme.accent;
+  const half = (options.size ?? 28) / 2;
+  const [x, y] = at;
+  frame.withAlpha(options.alpha ?? 1, () => {
+    if (options.pulse !== undefined) {
+      drawBusBurst(frame, { at, radius: half * 1.5, color, pulse: options.pulse });
+    }
+    frame.roundedRect([x - half - 3, y - half - 3, (half + 3) * 2, (half + 3) * 2], half * 0.62, {
+      fill: frame.theme.background,
+    });
+    frame.roundedRect([x - half, y - half, half * 2, half * 2], half * 0.5, { fill: color });
+    drawBusGlyph(frame, at, half * 0.62, { body: frame.theme.background, windows: color });
+  });
+}
+
+/**
+ * Draw a rounded square bus-stop badge at a lon/lat location; returns its screen position.
+ *
+ * @param frame Current frame.
+ * @param options Stop location, size, color, alpha, and pulse options.
+ */
+export function drawBusStop(frame: Frame, options: BusOptions): Vec2 {
+  const camera = options.camera ?? frame.camera;
+  const at = locationToScreen(options.location, frame, camera);
+  drawBusStopBadge(frame, at, options);
+  return at;
 }
 
 /** Options for `drawArrival()` / `f.arrival()`. */

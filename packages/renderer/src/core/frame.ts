@@ -61,7 +61,10 @@ import { type PathResult, walkPath, type WalkPathOptions } from '../map/pathfind
 import type { LonLat } from '../map/projection.ts';
 import {
   type ArrivalOptions,
+  type BusOptions,
   drawArrival,
+  drawBus,
+  drawBusStop,
   drawStation,
   drawTrack,
   drawTrain,
@@ -795,6 +798,26 @@ export class Frame {
    */
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2 {
     return drawArrival(this, { ...options, points });
+  }
+
+  /**
+   * Draw a circular bus marker glyph at a lon/lat location.
+   *
+   * @param location Bus location `[lon, lat]` in degrees.
+   * @param options Size, color, alpha, and pulse options.
+   */
+  bus(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2 {
+    return drawBus(this, { ...options, location });
+  }
+
+  /**
+   * Draw a rounded square bus-stop badge at a lon/lat location.
+   *
+   * @param location Stop location `[lon, lat]` in degrees.
+   * @param options Size, color, alpha, and pulse options.
+   */
+  busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2 {
+    return drawBusStop(this, { ...options, location });
   }
 
   /**

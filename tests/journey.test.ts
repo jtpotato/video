@@ -213,3 +213,36 @@ describe('drawJourney marker visibility', () => {
     expect(hidden.at).toBeUndefined();
   });
 });
+
+describe('drawJourney bus mode', () => {
+  test('draws a dashed road path, bus marker, and bus stop symbol by default', () => {
+    const { frame, calls } = makeFrame(3);
+    const result = frame.journey([
+      {
+        mode: 'bus',
+        points: walkPoints,
+        duration: 2,
+        ease: linear,
+        stop: { label: { primary: 'NTU', secondary: 'Nanyang' } },
+      },
+    ]);
+    expect(calls).toContainEqual({ name: 'setLineDash', args: [[18, 12]] });
+    expect(result.at).toBeDefined();
+    expect(result.stops).toHaveLength(1);
+    expect(labelText(calls)).toContain('NTU');
+  });
+
+  test('accepts an explicit bus marker kind and options', () => {
+    const { frame } = makeFrame(1);
+    const result = frame.journey([
+      {
+        mode: 'bus',
+        points: walkPoints,
+        duration: 2,
+        ease: linear,
+        marker: { kind: 'bus', bus: { color: '#e09b2d', size: 40 } },
+      },
+    ]);
+    expect(result.at).toBeDefined();
+  });
+});

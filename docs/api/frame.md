@@ -584,6 +584,32 @@ arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2
 | `points`  | `LonLat[]`                       | Ordered lon/lat waypoints from the approach to the station (last point). |
 | `options` | `Omit<ArrivalOptions, 'points'>` | Timing, track, station, train, and pin options.                          |
 
+#### `Frame.bus`
+
+Draw a circular bus marker glyph at a lon/lat location.
+
+```ts
+bus(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2
+```
+
+| Parameter  | Type                           | Description                                           |
+| ---------- | ------------------------------ | ----------------------------------------------------- |
+| `location` | `LonLat`                       | Bus location `[lon, lat]` in degrees.                 |
+| `options`  | `Omit<BusOptions, 'location'>` | Size, color, alpha, and pulse options. (default `{}`) |
+
+#### `Frame.busStop`
+
+Draw a rounded square bus-stop badge at a lon/lat location.
+
+```ts
+busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2
+```
+
+| Parameter  | Type                           | Description                                           |
+| ---------- | ------------------------------ | ----------------------------------------------------- |
+| `location` | `LonLat`                       | Stop location `[lon, lat]` in degrees.                |
+| `options`  | `Omit<BusOptions, 'location'>` | Size, color, alpha, and pulse options. (default `{}`) |
+
 #### `Frame.journey`
 
 Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.

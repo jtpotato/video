@@ -9,7 +9,7 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 
 ## Journeys: multi-leg travel
 
-Ordered travel legs across rail, walk, and flight modes: progressive path reveal, a travelling pin or train that hands over at stops, pauses, arrival pulses, and place-label stops.
+Ordered travel legs across rail, walk, flight, and bus modes: progressive path reveal, a travelling pin, train, or bus that hands over at stops, pauses, arrival pulses, and place-label stops.
 
 Source: `packages/renderer/src/map/journey.ts`
 
@@ -18,7 +18,7 @@ Source: `packages/renderer/src/map/journey.ts`
 Travel mode for a journey leg; picks the default path style and stop symbol.
 
 ```ts
-type JourneyMode = 'rail' | 'walk' | 'flight'
+type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus'
 ```
 
 ### `JourneyPathStyle`
@@ -34,25 +34,26 @@ type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>
 Symbol drawn at a journey stop.
 
 ```ts
-type JourneyStopSymbol = 'station' | 'peak' | 'none'
+type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none'
 ```
 
 ### `JourneyStop`
 
 Decoration at a journey stop: an optional symbol plus a frosted place-label plate.
 
-| Field           | Type                                                      | Description                                                                               |
-| --------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `label?`        | `PlaceLabel`                                              | Stacked place-label lockup drawn at the stop.                                             |
-| `labelOffset?`  | `Vec2`                                                    | Screen-pixel offset for the place label.                                                  |
-| `labelReveal?`  | `number`                                                  | Seconds relative to arrival when the label starts fading in (default -0.35).              |
-| `labelFade?`    | `number`                                                  | Label fade-in duration in seconds (default 0.6).                                          |
-| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>`            | Place-label style, padding, and plate options (offset and alpha are managed by the stop). |
-| `symbol?`       | `JourneyStopSymbol`                                       | Symbol drawn at the stop (default `'station'` on rail legs, `'none'` otherwise).          |
-| `station?`      | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse'>` | Station badge options (including `code`, `label`); used when `symbol` is `'station'`.     |
-| `peak?`         | `PeakMarkerOptions`                                       | Peak marker options; used when `symbol` is `'peak'`.                                      |
-| `alpha?`        | `number`                                                  | Opacity multiplier for the stop (default 1).                                              |
-| `pulse?`        | `number \| false`                                         | Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols). |
+| Field           | Type                                                      | Description                                                                                           |
+| --------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `label?`        | `PlaceLabel`                                              | Stacked place-label lockup drawn at the stop.                                                         |
+| `labelOffset?`  | `Vec2`                                                    | Screen-pixel offset for the place label.                                                              |
+| `labelReveal?`  | `number`                                                  | Seconds relative to arrival when the label starts fading in (default -0.35).                          |
+| `labelFade?`    | `number`                                                  | Label fade-in duration in seconds (default 0.6).                                                      |
+| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>`            | Place-label style, padding, and plate options (offset and alpha are managed by the stop).             |
+| `symbol?`       | `JourneyStopSymbol`                                       | Symbol drawn at the stop (default `'station'` on rail legs, `'bus'` on bus legs, `'none'` otherwise). |
+| `station?`      | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse'>` | Station badge options (including `code`, `label`); used when `symbol` is `'station'`.                 |
+| `peak?`         | `PeakMarkerOptions`                                       | Peak marker options; used when `symbol` is `'peak'`.                                                  |
+| `bus?`          | `Omit<BusOptions, 'location' \| 'camera' \| 'pulse'>`     | Bus-stop badge options; used when `symbol` is `'bus'`.                                                |
+| `alpha?`        | `number`                                                  | Opacity multiplier for the stop (default 1).                                                          |
+| `pulse?`        | `number \| false`                                         | Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols).             |
 
 ### `JourneyMarkerStyle`
 
@@ -62,8 +63,9 @@ Travelling marker configuration for a journey leg.
 type JourneyMarkerStyle =
   | 'pin'
   | 'train'
+  | 'bus'
   | false
-  | { /** Marker kind (default `'pin'`, or `'train'` when train options are given). */ kind?: 'pin' | 'train'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; }
+  | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; }
 ```
 
 ### `JourneyLeg`

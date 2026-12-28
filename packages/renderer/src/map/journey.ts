@@ -15,6 +15,9 @@ import {
 } from './overlay.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 import {
+  type BusOptions,
+  drawBus,
+  drawBusStop,
   drawStation,
   drawTrack,
   drawTrain,
@@ -29,13 +32,13 @@ const DEFAULT_LABEL_FADE = 0.6;
 const DEFAULT_PULSE = 1.8;
 
 /** Travel mode for a journey leg; picks the default path style and stop symbol. */
-export type JourneyMode = 'rail' | 'walk' | 'flight';
+export type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
 
 /** Path styling for a journey leg (everything except points, camera, and progress). */
 export type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
 
 /** Symbol drawn at a journey stop. */
-export type JourneyStopSymbol = 'station' | 'peak' | 'none';
+export type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
 
 /** Decoration at a journey stop: an optional symbol plus a frosted place-label plate. */
 export interface JourneyStop {
@@ -49,12 +52,14 @@ export interface JourneyStop {
   labelFade?: number;
   /** Place-label style, padding, and plate options (offset and alpha are managed by the stop). */
   labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
-  /** Symbol drawn at the stop (default `'station'` on rail legs, `'none'` otherwise). */
+  /** Symbol drawn at the stop (default `'station'` on rail legs, `'bus'` on bus legs, `'none'` otherwise). */
   symbol?: JourneyStopSymbol;
   /** Station badge options (including `code`, `label`); used when `symbol` is `'station'`. */
   station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
   /** Peak marker options; used when `symbol` is `'peak'`. */
   peak?: PeakMarkerOptions;
+  /** Bus-stop badge options; used when `symbol` is `'bus'`. */
+  bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
   /** Opacity multiplier for the stop (default 1). */
   alpha?: number;
   /** Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols). */
@@ -65,14 +70,17 @@ export interface JourneyStop {
 export type JourneyMarkerStyle =
   | 'pin'
   | 'train'
+  | 'bus'
   | false
   | {
-      /** Marker kind (default `'pin'`, or `'train'` when train options are given). */
-      kind?: 'pin' | 'train';
+      /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */
+      kind?: 'pin' | 'train' | 'bus';
       /** Pin style used when kind is `'pin'`. */
       pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>;
       /** Train style used when kind is `'train'`. */
       train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
+      /** Bus marker style used when kind is `'bus'`. */
+      bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
     };
 
 /** One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival stop. */
@@ -323,6 +331,7 @@ const MODE_PATH: Record<JourneyMode, JourneyPathStyle> = {
   rail: { width: 12, casing: true },
   walk: { width: 7, casing: true },
   flight: { width: 5 },
+  bus: { width: 9, casing: true, lineDash: [18, 12] },
 };
 
 function legPathStyle(frame: Frame, leg: JourneyLeg): JourneyPathStyle {
@@ -355,26 +364,35 @@ function drawLegPath(draw: JourneyDraw, entry: ResolvedJourneyLeg): void {
 }
 
 interface MarkerConfig {
-  kind: 'pin' | 'train' | false;
+  kind: 'pin' | 'train' | 'bus' | false;
   pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse' | 'label'>;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
+  bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
+}
+
+function markerKind(marker: JourneyMarkerStyle | undefined): MarkerConfig['kind'] {
+  if (marker === false) {
+    return false;
+  }
+  if (marker === 'bus') {
+    return 'bus';
+  }
+  if (marker === 'train') {
+    return 'train';
+  }
+  return 'pin';
 }
 
 function markerConfig(leg: JourneyLeg): MarkerConfig {
   const marker = leg.marker;
-  if (marker === false) {
-    return { kind: false };
-  }
-  if (marker === undefined || marker === 'pin') {
-    return { kind: 'pin' };
-  }
-  if (marker === 'train') {
-    return { kind: 'train' };
+  if (!marker || typeof marker === 'string') {
+    return { kind: markerKind(marker) };
   }
   return {
-    kind: marker.kind ?? (marker.train ? 'train' : 'pin'),
+    kind: marker.kind ?? (marker.bus ? 'bus' : marker.train ? 'train' : 'pin'),
     pin: marker.pin,
     train: marker.train,
+    bus: marker.bus,
   };
 }
 
@@ -405,6 +423,19 @@ function drawTravellerPin(
   });
 }
 
+function drawTravellerBus(
+  draw: JourneyDraw,
+  config: MarkerConfig,
+  location: LonLat,
+): Vec2 | undefined {
+  return drawBus(draw.frame, {
+    ...config.bus,
+    location,
+    camera: draw.camera,
+    alpha: (config.bus?.alpha ?? 1) * draw.alpha,
+  });
+}
+
 function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefined {
   const active = state.legs[state.index];
   if (!active || !state.location) {
@@ -413,6 +444,9 @@ function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefi
   const config = markerConfig(active.leg);
   if (config.kind === 'train') {
     return drawTravellerTrain(draw, active, config);
+  }
+  if (config.kind === 'bus') {
+    return drawTravellerBus(draw, config, state.location);
   }
   if (config.kind === 'pin') {
     return drawTravellerPin(draw, config, state.location);
@@ -457,12 +491,46 @@ function stopPulse(
   if (!arrived || stop.pulse === false) {
     return undefined;
   }
-  const period = stop.pulse ?? (symbol === 'station' ? DEFAULT_PULSE : 0);
+  const period = stop.pulse ?? (symbol === 'station' || symbol === 'bus' ? DEFAULT_PULSE : 0);
   return period > 0 ? frame.pulse(period) : undefined;
 }
 
+function defaultStopSymbol(mode: JourneyMode): JourneyStopSymbol {
+  if (mode === 'rail') {
+    return 'station';
+  }
+  if (mode === 'bus') {
+    return 'bus';
+  }
+  return 'none';
+}
+
 function stopSymbol(stop: JourneyStop, mode: JourneyMode): JourneyStopSymbol {
-  return stop.symbol ?? (mode === 'rail' ? 'station' : 'none');
+  return stop.symbol ?? defaultStopSymbol(mode);
+}
+
+function drawPointStopSymbol(
+  draw: StopDraw,
+  symbol: JourneyStopSymbol,
+  stopAlpha: number,
+  anchor: Vec2,
+): void {
+  const { frame, stop } = draw;
+  if (symbol === 'peak') {
+    drawPeakMarker(frame, anchor, {
+      ...stop.peak,
+      alpha: (stop.peak?.alpha ?? 1) * stopAlpha,
+    });
+  }
+  if (symbol === 'bus') {
+    drawBusStop(frame, {
+      ...stop.bus,
+      location: draw.location,
+      camera: draw.camera,
+      pulse: stopPulse(frame, stop, symbol, draw.arrived),
+      alpha: (stop.bus?.alpha ?? 1) * stopAlpha,
+    });
+  }
 }
 
 function drawStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): Vec2 {
@@ -477,12 +545,7 @@ function drawStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: nu
     });
   }
   const anchor = frame.toScreen(lonLatToWorld(draw.location), draw.camera);
-  if (symbol === 'peak') {
-    drawPeakMarker(frame, anchor, {
-      ...stop.peak,
-      alpha: (stop.peak?.alpha ?? 1) * stopAlpha,
-    });
-  }
+  drawPointStopSymbol(draw, symbol, stopAlpha, anchor);
   return anchor;
 }
 

@@ -94,6 +94,8 @@ const FRAME_GROUPS: FrameGroup[] = [
       'station',
       'train',
       'arrival',
+      'bus',
+      'busStop',
       'journey',
     ],
   },
@@ -254,15 +256,15 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/map/path.ts', 'packages/renderer/src/map/pathfind.ts'],
   },
   {
-    title: 'Transit: tracks, stations, trains, and arrivals',
+    title: 'Transit: tracks, stations, trains, buses, and arrivals',
     intro:
-      'Rail tracks, station badges, top-down trains, and one-call arrivals along lon/lat paths.',
+      'Rail tracks, station badges, top-down trains, bus markers and stops, and one-call arrivals along lon/lat paths.',
     files: ['packages/renderer/src/map/transit.ts'],
   },
   {
     title: 'Journeys: multi-leg travel',
     intro:
-      'Ordered travel legs across rail, walk, and flight modes: progressive path reveal, a travelling pin or train that hands over at stops, pauses, arrival pulses, and place-label stops.',
+      'Ordered travel legs across rail, walk, flight, and bus modes: progressive path reveal, a travelling pin, train, or bus that hands over at stops, pauses, arrival pulses, and place-label stops.',
     files: ['packages/renderer/src/map/journey.ts'],
   },
   {
@@ -475,10 +477,11 @@ const PAGES: PageSpec[] = [
   {
     slug: 'transit-and-pins',
     title: 'Transit, pins, and overlays',
-    summary: 'Routes, markers, pins, callouts, rail tracks, station badges, trains, and arrivals.',
+    summary:
+      'Routes, markers, pins, callouts, rail tracks, station badges, trains, buses, and arrivals.',
     sections: [
       'Overlays: routes, markers, pins, and callouts',
-      'Transit: tracks, stations, trains, and arrivals',
+      'Transit: tracks, stations, trains, buses, and arrivals',
     ],
   },
   {
