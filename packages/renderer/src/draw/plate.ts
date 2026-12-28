@@ -28,8 +28,6 @@ export interface PlateOptions {
   alpha?: number;
 }
 
-type FilterContext = CanvasRenderingContext2D & { filter?: string };
-
 interface PlateGeometry {
   x: number;
   y: number;
@@ -38,59 +36,50 @@ interface PlateGeometry {
   radius: number;
 }
 
-interface ScratchCanvas {
-  canvas: CanvasImageSource;
-  ctx: CanvasRenderingContext2D;
-  width: number;
-  height: number;
+interface BlurScratch {
+  surface: OffscreenSurface;
+  image: ImageData | undefined;
 }
 
-interface BlurPass {
-  src: Uint8ClampedArray | Float32Array;
-  dst: Float32Array;
+interface SmallImage {
   width: number;
   height: number;
-  kernel: Float32Array;
-  horizontal: boolean;
+  data: Float32Array;
 }
 
-const BLUR_SCALE = 0.25;
-const SMALL_BLUR_SCALE = 0.5;
+const BLUR_DOWNSCALE = 4;
+const SMALL_BLUR_DOWNSCALE = 2;
+const MAX_BLUR_SCRATCHES = 16;
 
-let scratch: ScratchCanvas | undefined;
-let filterSupport: boolean | undefined;
+const blurScratches = new Map<string, BlurScratch>();
+let blurTemp: Float32Array | undefined;
 
-function getScratch(width: number, height: number): ScratchCanvas | undefined {
-  if (scratch && scratch.width === width && scratch.height === height) {
-    return scratch;
+function scratchFor(width: number, height: number): BlurScratch | undefined {
+  const key = `${width}x${height}`;
+  const hit = blurScratches.get(key);
+  if (hit) {
+    return hit;
   }
-  const created = createOffscreenSurface(width, height);
-  if (!created) {
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
     return undefined;
   }
-  scratch = { ...created, width, height };
+  const scratch: BlurScratch = { surface, image: undefined };
+  blurScratches.set(key, scratch);
+  if (blurScratches.size > MAX_BLUR_SCRATCHES) {
+    const oldest = blurScratches.keys().next().value;
+    if (oldest !== undefined) {
+      blurScratches.delete(oldest);
+    }
+  }
   return scratch;
 }
 
-function detectFilterSupport(): boolean {
-  if (filterSupport !== undefined) {
-    return filterSupport;
+function tempFor(size: number): Float32Array {
+  if (!blurTemp || blurTemp.length < size) {
+    blurTemp = new Float32Array(size);
   }
-  const probe = createOffscreenSurface(16, 16);
-  if (!probe) {
-    filterSupport = false;
-    return false;
-  }
-  const { ctx: pctx } = probe;
-  pctx.fillStyle = '#000000';
-  pctx.fillRect(0, 0, 16, 16);
-  (pctx as FilterContext).filter = 'blur(4px)';
-  pctx.fillStyle = '#ffffff';
-  pctx.fillRect(6, 6, 4, 4);
-  (pctx as FilterContext).filter = 'none';
-  const data = pctx.getImageData(0, 0, 16, 16).data;
-  filterSupport = data[(8 * 16 + 2) * 4]! > 0;
-  return filterSupport;
+  return blurTemp;
 }
 
 function gaussianKernel(sigma: number): Float32Array {
@@ -110,27 +99,31 @@ function gaussianKernel(sigma: number): Float32Array {
   return kernel;
 }
 
-function blurPass(pass: BlurPass): void {
-  const { src, dst, width, height, kernel, horizontal } = pass;
+function blurHorizontal(
+  src: Float32Array,
+  dst: Float32Array,
+  image: SmallImage,
+  kernel: Float32Array,
+): void {
+  const { width, height } = image;
   const radius = (kernel.length - 1) / 2;
-  const len = horizontal ? width : height;
-  const outer = horizontal ? height : width;
-  for (let o = 0; o < outer; o++) {
-    for (let i = 0; i < len; i++) {
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
       let r = 0;
       let g = 0;
       let b = 0;
       let a = 0;
       for (let k = -radius; k <= radius; k++) {
-        const j = Math.max(0, Math.min(len - 1, i + k));
-        const idx = horizontal ? (o * width + j) * 4 : (j * width + o) * 4;
+        const j = Math.max(0, Math.min(width - 1, x + k));
+        const idx = (row + j) * 4;
         const w = kernel[k + radius]!;
         r += src[idx]! * w;
         g += src[idx + 1]! * w;
         b += src[idx + 2]! * w;
         a += src[idx + 3]! * w;
       }
-      const out = horizontal ? (o * width + i) * 4 : (i * width + o) * 4;
+      const out = (row + x) * 4;
       dst[out] = r;
       dst[out + 1] = g;
       dst[out + 2] = b;
@@ -139,58 +132,104 @@ function blurPass(pass: BlurPass): void {
   }
 }
 
-function blurImageData(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  sigma: number,
+function blurVertical(
+  src: Float32Array,
+  dst: Float32Array,
+  image: SmallImage,
+  kernel: Float32Array,
 ): void {
-  const kernel = gaussianKernel(sigma);
-  const size = width * height * 4;
-  const temp = new Float32Array(size);
-  const out = new Float32Array(size);
-  blurPass({ src: data, dst: temp, width, height, kernel, horizontal: true });
-  blurPass({ src: temp, dst: out, width, height, kernel, horizontal: false });
-  for (let i = 0; i < size; i++) {
-    data[i] = out[i]!;
+  const { width, height } = image;
+  const radius = (kernel.length - 1) / 2;
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const j = Math.max(0, Math.min(height - 1, y + k));
+        const idx = (j * width + x) * 4;
+        const w = kernel[k + radius]!;
+        r += src[idx]! * w;
+        g += src[idx + 1]! * w;
+        b += src[idx + 2]! * w;
+        a += src[idx + 3]! * w;
+      }
+      const out = (y * width + x) * 4;
+      dst[out] = r;
+      dst[out + 1] = g;
+      dst[out + 2] = b;
+      dst[out + 3] = a;
+    }
   }
 }
 
-function blurScratch(
-  scratchCtx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  sigma: number,
-): void {
-  const image = scratchCtx.getImageData(0, 0, width, height);
-  blurImageData(image.data, width, height, sigma);
-  scratchCtx.putImageData(image, 0, 0);
+function blurSmall(image: SmallImage, sigma: number): void {
+  const kernel = gaussianKernel(sigma);
+  const temp = tempFor(image.data.length);
+  blurHorizontal(image.data, temp, image, kernel);
+  blurVertical(temp, image.data, image, kernel);
 }
 
-function backdropRegion(frame: Frame, geometry: PlateGeometry, blur: number) {
+function downscaledSource(
+  ctx: CanvasRenderingContext2D,
+  region: BackdropRegion,
+  width: number,
+  height: number,
+): ImageData | undefined {
+  const scratch = scratchFor(width, height);
+  if (!scratch) {
+    return undefined;
+  }
+  const sctx = scratch.surface.ctx;
+  sctx.clearRect(0, 0, width, height);
+  sctx.drawImage(ctx.canvas, region.sx, region.sy, region.sw, region.sh, 0, 0, width, height);
+  return sctx.getImageData(0, 0, width, height);
+}
+
+function toFloatImage(source: ImageData): SmallImage {
+  const data = new Float32Array(source.data.length);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = source.data[i]!;
+  }
+  return { width: source.width, height: source.height, data };
+}
+
+function putSmall(scratch: BlurScratch, small: SmallImage): boolean {
+  const { ctx } = scratch.surface;
+  if (typeof ctx.createImageData !== 'function') {
+    return false;
+  }
+  if (
+    !scratch.image ||
+    scratch.image.width !== small.width ||
+    scratch.image.height !== small.height
+  ) {
+    scratch.image = ctx.createImageData(small.width, small.height);
+  }
+  const data = scratch.image.data;
+  for (let i = 0; i < data.length; i++) {
+    data[i] = small.data[i]!;
+  }
+  ctx.putImageData(scratch.image, 0, 0);
+  return true;
+}
+
+interface BackdropRegion {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+}
+
+function backdropRegion(frame: Frame, geometry: PlateGeometry, blur: number): BackdropRegion {
   const { x, y, width, height } = geometry;
   const pad = Math.ceil(blur * 2);
-  const sx = Math.max(0, x - pad);
-  const sy = Math.max(0, y - pad);
-  const sw = Math.min(frame.width, x + width + pad) - sx;
-  const sh = Math.min(frame.height, y + height + pad) - sy;
-  return { sx, sy, sw, sh };
-}
-
-function blurBackdropDirect(frame: Frame, geometry: PlateGeometry, blur: number): boolean {
-  const { ctx } = frame;
-  if (!('filter' in ctx)) {
-    return false;
-  }
-  const { sx, sy, sw, sh } = backdropRegion(frame, geometry, blur);
-  if (sw <= 0 || sh <= 0) {
-    return false;
-  }
-  const filterCtx = ctx as FilterContext;
-  filterCtx.filter = `blur(${blur}px)`;
-  ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
-  filterCtx.filter = 'none';
-  return true;
+  const sx = Math.max(0, Math.floor(x - pad));
+  const sy = Math.max(0, Math.floor(y - pad));
+  const ex = Math.min(frame.width, Math.ceil(x + width + pad));
+  const ey = Math.min(frame.height, Math.ceil(y + height + pad));
+  return { sx, sy, sw: ex - sx, sh: ey - sy };
 }
 
 function hasCanvasSource(ctx: CanvasRenderingContext2D): boolean {
@@ -198,46 +237,61 @@ function hasCanvasSource(ctx: CanvasRenderingContext2D): boolean {
   return typeof source === 'object' && source !== null;
 }
 
-function blurIntoScratch(
-  sctx: CanvasRenderingContext2D,
-  source: CanvasImageSource,
-  region: { sx: number; sy: number; sw: number; sh: number },
-  target: { dw: number; dh: number; sigma: number },
+function canBlur(ctx: CanvasRenderingContext2D, blur: number): boolean {
+  return blur > 0 && hasCanvasSource(ctx) && typeof ctx.getImageData === 'function';
+}
+
+function blitSmall(
+  ctx: CanvasRenderingContext2D,
+  scratch: BlurScratch,
+  small: SmallImage,
+  region: BackdropRegion,
 ): void {
-  const { dw, dh, sigma } = target;
-  sctx.clearRect(0, 0, dw, dh);
-  if (detectFilterSupport()) {
-    (sctx as FilterContext).filter = `blur(${sigma}px)`;
-    sctx.drawImage(source, region.sx, region.sy, region.sw, region.sh, 0, 0, dw, dh);
-    (sctx as FilterContext).filter = 'none';
-    return;
+  ctx.drawImage(
+    scratch.surface.canvas,
+    0,
+    0,
+    small.width,
+    small.height,
+    region.sx,
+    region.sy,
+    region.sw,
+    region.sh,
+  );
+}
+
+function applyBackdropBlur(
+  ctx: CanvasRenderingContext2D,
+  region: BackdropRegion,
+  blur: number,
+): boolean {
+  const factor = blur >= 8 ? BLUR_DOWNSCALE : SMALL_BLUR_DOWNSCALE;
+  const width = Math.max(1, Math.ceil(region.sw / factor));
+  const height = Math.max(1, Math.ceil(region.sh / factor));
+  const source = downscaledSource(ctx, region, width, height);
+  if (!source?.data) {
+    return false;
   }
-  sctx.drawImage(source, region.sx, region.sy, region.sw, region.sh, 0, 0, dw, dh);
-  blurScratch(sctx, dw, dh, sigma);
+  const small = toFloatImage(source);
+  blurSmall(small, blur / factor);
+  const scratch = scratchFor(width, height);
+  if (!scratch || !putSmall(scratch, small)) {
+    return false;
+  }
+  blitSmall(ctx, scratch, small, region);
+  return true;
 }
 
 function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): boolean {
   const { ctx } = frame;
-  if (blur <= 0) {
+  if (!canBlur(ctx, blur)) {
     return false;
-  }
-  if (!hasCanvasSource(ctx)) {
-    return blurBackdropDirect(frame, geometry, blur);
   }
   const region = backdropRegion(frame, geometry, blur);
   if (region.sw <= 0 || region.sh <= 0) {
     return false;
   }
-  const scale = blur >= 8 ? BLUR_SCALE : SMALL_BLUR_SCALE;
-  const dw = Math.max(1, Math.round(region.sw * scale));
-  const dh = Math.max(1, Math.round(region.sh * scale));
-  const target = getScratch(dw, dh);
-  if (!target) {
-    return blurBackdropDirect(frame, geometry, blur);
-  }
-  blurIntoScratch(target.ctx, ctx.canvas, region, { dw, dh, sigma: blur * scale });
-  ctx.drawImage(target.canvas, 0, 0, dw, dh, region.sx, region.sy, region.sw, region.sh);
-  return true;
+  return applyBackdropBlur(ctx, region, blur);
 }
 
 function drawPlateBackdrop(frame: Frame, geometry: PlateGeometry, options: PlateOptions): void {
