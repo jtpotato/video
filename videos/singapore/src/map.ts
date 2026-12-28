@@ -7,10 +7,13 @@ import {
   boonLay,
   cityHall,
   ewlPath,
+  lineAttributions,
   marinaBay,
   nslPath,
+  pioneerApproach,
   rafflesPlace,
   shentonWay,
+  telApproach,
   telPath,
 } from './data/lines.ts';
 import { ewlGreen, nslRed, telBrown } from './theme.ts';
@@ -44,3 +47,11 @@ export const ewlLayer = transitLine({
   color: ewlGreen,
   stations: [{ at: boonLay, name: 'Boon Lay', code: 'EW27' }],
 });
+
+export { pioneerApproach, telApproach, westBasemap };
+
+/** OSM attributions for the Maxwell scene (downtown basemap + MRT routes). */
+export const maxwellAttribution = [maxwellBasemap, lineAttributions] as const;
+
+/** OSM attributions for the Pioneer and bus scenes (west basemap + MRT routes). */
+export const westAttribution = [westBasemap, lineAttributions] as const;

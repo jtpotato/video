@@ -2,9 +2,7 @@
 
 import { arrivalLeg, journeyLayer, timeline, video } from '@video/renderer';
 
-import { westBasemap } from './data/basemap.ts';
-import { lineAttributions, pioneerApproach } from './data/lines.ts';
-import { ewlLayer, westBasemapLayer } from './map.ts';
+import { ewlLayer, pioneerApproach, westAttribution, westBasemapLayer } from './map.ts';
 import { ewlGreen, pinStyle, stationStyle, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: 6.55 });
@@ -26,7 +24,7 @@ export default video({
   duration: 7.35,
   markers: cues,
   theme,
-  attribution: [westBasemap, lineAttributions],
+  attribution: westAttribution,
   camera: [
     [0, [103.69, 1.331, 103.712, 1.346, 0.06]],
     [cues.arrive, [103.6915, 1.333, 103.7075, 1.342, 0.12]],
