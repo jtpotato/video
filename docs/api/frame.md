@@ -284,6 +284,20 @@ image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void
 | `[x, y]`  | `Vec2`              | Top-left position `[x, y]` in pixels.                         |
 | `size?`   | `Size`              | Optional target size in pixels; omit to draw at natural size. |
 
+#### `Frame.attribution`
+
+Draw a small source-credit line in a canvas corner.
+
+Pass attribution entries directly (e.g. `...loadResult.attribution`), lists of entries, and an optional trailing `AttributionOptions` object.
+
+```ts
+attribution(...items: AttributionItem[]): void
+```
+
+| Parameter  | Type                | Description                                                  |
+| ---------- | ------------------- | ------------------------------------------------------------ |
+| `...items` | `AttributionItem[]` | Attribution entries and an optional trailing options object. |
+
 ### Frame time and animation
 
 #### `Frame.at`

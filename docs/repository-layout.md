@@ -56,7 +56,7 @@ video/
 │   │   │   │   ├── index.ts               # Browser-safe public API: terrarium terrain fetch, cached loader, grid sampling
 │   │   │   │   ├── load.ts                # Cached terrain loader with attribution
 │   │   │   │   └── png.ts                 # Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
-│   │   │   ├── attribution.ts             # Attribution metadata attached to every @video/data loader result
+│   │   │   ├── attribution.ts             # Source attribution constants attached to loaded data
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
 │   │   │   ├── index.ts                   # Browser-safe public API: cached OSM, geology, and terrain loaders plus world-atlas maps
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
@@ -81,6 +81,7 @@ video/
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
+│       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for static camera layers
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
@@ -105,6 +106,7 @@ video/
 │       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
+│       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
@@ -139,12 +141,15 @@ video/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts
 │   │   │   │   ├── cache.ts
+│   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
 │   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
+│   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
+│   │   ├── flights-timeline.json
 │   │   ├── package.json
 │   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
 │   │   ├── timeline.json

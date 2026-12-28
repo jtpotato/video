@@ -2,7 +2,7 @@
  * @layout Cached terrain loader with attribution
  */
 
-import { type Attribution, type WithAttribution, withAttribution } from '../attribution.ts';
+import { TERRAIN_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
 import { type CacheOptions, loadCachedJson } from '../cache.ts';
 import {
   fetchTerrainGrid,
@@ -10,13 +10,6 @@ import {
   type TerrainFetchOptions,
   type TerrainGrid,
 } from './fetch.ts';
-
-/** Credit for the AWS-hosted Mapzen terrain tiles (SRTM / ETOPO1, public domain). */
-export const TERRAIN_ATTRIBUTION: Attribution = {
-  text: 'Terrain: Mapzen Terrain Tiles on AWS Open Data (SRTM courtesy U.S. Geological Survey; ETOPO1 NOAA)',
-  url: 'https://registry.opendata.aws/terrain-tiles/',
-  licence: 'Public domain',
-};
 
 /** Options for `loadTerrain()`. */
 export interface LoadTerrainOptions extends CacheOptions, TerrainFetchOptions {}

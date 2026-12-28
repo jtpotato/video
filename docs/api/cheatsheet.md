@@ -69,6 +69,7 @@ class Frame {
   measureText(text: string, style: Text = {}): number;
   plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void;
   placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void;
+  attribution(...items: AttributionItem[]): void;
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void;
   tween(start: TimeRef, duration: number, ease?: Easing): number;
   stagger(index: number, start: TimeRef, step: number, duration: number): number;
@@ -293,6 +294,26 @@ interface PlaceLabelOptions {
   plate?: PlateOptions;
 }
 function drawPlaceLabel( frame: Frame, at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}, ): void
+interface Attribution {
+  text: string;
+  url?: string;
+  licence?: string;
+}
+type AttributionPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+interface AttributionOptions {
+  position?: AttributionPosition;
+  margin?: number;
+  fontSize?: number;
+  color?: string;
+  alpha?: number;
+  separator?: string;
+  maxWidth?: number;
+  showLicence?: boolean;
+  outlineColor?: string;
+  outlineWidth?: number;
+}
+type AttributionItem = Attribution | readonly Attribution[] | AttributionOptions;
+function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void
 type ImageSource = string | URL;
 function loadImage(source: ImageSource): Promise<CanvasImageSource>
 interface OptionalImageOptions {
@@ -407,6 +428,12 @@ interface LonLatBounds {
 function lonLatToBounds(bounds: LonLatBounds): Bounds
 function cameraForBounds( bounds: LonLatBounds, viewport: { width: number; height: number }, padding = 0.1, )
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
+function greatCircleDistanceMetres(from: LonLat, to: LonLat): number
+interface GreatCircleOptions {
+  steps?: number;
+  spacingMetres?: number;
+}
+function greatCircleRoute( from: LonLat, to: LonLat, options: GreatCircleOptions = {}, ): LonLat[]
 type Position = [number, number] | [number, number, number];
 type GeoJSONGeometry = | { type: 'Point'; coordinates: Position } | { type: 'MultiPoint'; coordinates: Position[] } | { type: 'LineString'; coordinates: Position[] } | { type: 'MultiLineString'; coordinates: Position[][] } | { type: 'Polygon'; coordinates: Position[][] } | { type: 'MultiPolygon'; coordinates: Position[][][] } | { type: 'GeometryCollection'; geometries: GeoJSONGeometry[] };
 interface GeoJSONFeature {
@@ -514,6 +541,12 @@ function drawPoints( frame: Frame, locations: readonly LonLat[], options: Points
 ## [Data library](data.md)
 
 ```ts
+declare const OSM_ATTRIBUTION: Attribution;
+declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
+declare const KIGAM_ATTRIBUTION: Attribution;
+declare const TERRAIN_ATTRIBUTION: Attribution;
+type WithAttribution = T & { attribution: Attribution[] };
+function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
 interface CacheOptions {
   cache: string | URL;
   url?: string;
@@ -521,14 +554,6 @@ interface CacheOptions {
   label?: string;
 }
 function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: () => Promise<T>, ): Promise<T>
-interface Attribution {
-  text: string;
-  url?: string;
-  licence?: string;
-}
-type WithAttribution = T & { /** Upstream source credits for this data. */ attribution: Attribution[]; };
-function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
-declare const OSM_ATTRIBUTION: Attribution;
 interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
@@ -607,7 +632,6 @@ declare const KIGAM_WFS_ENDPOINT;
 declare const KIGAM_LITHO_LAYER;
 declare const KIGAM_FAULT_LAYER;
 function fetchKigamGeology( bbox: GeologyBBox, options: KigamFetchOptions = {}, ): Promise<GeologyData>
-declare const KIGAM_ATTRIBUTION: Attribution;
 interface LoadGeologyOptions extends CacheOptions, KigamFetchOptions {
 }
 function loadGeology( bbox: GeologyBBox, options: LoadGeologyOptions, ): Promise<WithAttribution<GeologyData>>
@@ -643,7 +667,6 @@ interface TerrainFetchOptions {
 declare const TERRARIUM_TILE_URL;
 function fetchTerrainGrid( bbox: TerrainBBox, options: TerrainFetchOptions = {}, ): Promise<TerrainGrid>
 function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number
-declare const TERRAIN_ATTRIBUTION: Attribution;
 interface LoadTerrainOptions extends CacheOptions, TerrainFetchOptions {
 }
 function loadTerrain( bbox: TerrainBBox, options: LoadTerrainOptions, ): Promise<WithAttribution<TerrainGrid>>
@@ -654,7 +677,6 @@ interface DecodedPng {
   data: Uint8Array;
 }
 function decodePng(bytes: Uint8Array): Promise<DecodedPng>
-declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
 type WorldResolution = '110m' | '50m';
 interface WorldMapOptions {
   resolution?: WorldResolution;

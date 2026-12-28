@@ -2,7 +2,7 @@
  * @layout Cached KIGAM geology loader with attribution
  */
 
-import { type Attribution, type WithAttribution, withAttribution } from '../attribution.ts';
+import { KIGAM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
 import { type CacheOptions, loadCachedJson } from '../cache.ts';
 import {
   fetchKigamGeology,
@@ -10,13 +10,6 @@ import {
   type GeologyData,
   type KigamFetchOptions,
 } from './fetch.ts';
-
-/** Credit for KIGAM's 1:50,000 digital geologic map (CC BY-NC — non-commercial). */
-export const KIGAM_ATTRIBUTION: Attribution = {
-  text: 'Geology: KIGAM 1:50,000 digital geologic map (Geo Big Data Open Platform)',
-  url: 'https://data.kigam.re.kr/',
-  licence: 'CC BY-NC',
-};
 
 /** Options for `loadGeology()`. */
 export interface LoadGeologyOptions extends CacheOptions, KigamFetchOptions {}

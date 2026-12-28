@@ -25,6 +25,11 @@ straight from the loaded data.
 - **World map** — `loadWorldMap()` decodes the bundled `world-atlas` TopoJSON into
   `{ countries, borders, land }` ready for `f.geo()`. Credited to Natural Earth (public
   domain).
+- **Attribution** — every loader attaches an `attribution: Attribution[]` array to its
+  returned data (OSM ODbL, Natural Earth, KIGAM CC BY-NC, terrain tiles), so a video just
+  calls `f.attribution(...data.attribution)` to draw the credit line.
+- **Future sources** (flight tracks) reuse `src/cache.ts`'s `loadCachedJson()` and return
+  the same renderer-compatible shapes with `withAttribution()`.
 
 See [docs/geology-terrain.md](../../docs/geology-terrain.md) for the geology and terrain
 workflow. Generated API reference: [docs/api/data.md](../../docs/api/data.md).

@@ -26,3 +26,9 @@ export const pinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse
   metres: 160,
   image: avatar,
 };
+
+export const flightPinStyle: Omit<PinOptions, 'location' | 'label' | 'camera' | 'pulse'> = {
+  ...pinStyle,
+  metres: undefined,
+  size: 76,
+};

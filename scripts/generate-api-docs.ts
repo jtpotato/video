@@ -70,7 +70,7 @@ const FRAME_GROUPS: FrameGroup[] = [
   },
   {
     title: 'Frame text and images',
-    methods: ['text', 'measureText', 'image'],
+    methods: ['text', 'measureText', 'image', 'attribution'],
   },
   {
     title: 'Frame time and animation',
@@ -156,6 +156,12 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/draw/plate.ts', 'packages/renderer/src/draw/place-label.ts'],
   },
   {
+    title: 'Attributions',
+    intro:
+      'Source credit metadata (`Attribution`) and a corner credit line for the data sources a scene renders. `@video/data` loaders attach `attribution` arrays and `Frame.attribution()` draws them.',
+    files: ['packages/renderer/src/draw/attribution.ts'],
+  },
+  {
     title: 'Images',
     intro: 'Host-agnostic image loading for browser preview and headless Skia.',
     files: ['packages/renderer/src/core/image.ts'],
@@ -173,8 +179,12 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Map projection and GeoJSON',
     intro:
-      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, and graticules. GeoJSON stroke widths are screen pixels.',
-    files: ['packages/renderer/src/map/projection.ts', 'packages/renderer/src/map/geojson.ts'],
+      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.',
+    files: [
+      'packages/renderer/src/map/projection.ts',
+      'packages/renderer/src/map/geodesic.ts',
+      'packages/renderer/src/map/geojson.ts',
+    ],
   },
   {
     title: 'OSM basemaps and points',
@@ -238,16 +248,16 @@ const SECTIONS: SectionSpec[] = [
     ],
   },
   {
+    title: 'Data: attribution',
+    intro:
+      'Source attribution constants and the `WithAttribution` helper attached to data returned by loaders.',
+    files: ['packages/data/src/attribution.ts'],
+  },
+  {
     title: 'Data: caching',
     intro:
       'Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview.',
     files: ['packages/data/src/cache.ts'],
-  },
-  {
-    title: 'Data: attribution',
-    intro:
-      'Upstream credit metadata attached to every loader result, so scenes render source credits straight from the loaded data.',
-    files: ['packages/data/src/attribution.ts'],
   },
   {
     title: 'Data: OSM loading',
@@ -353,8 +363,8 @@ const PAGES: PageSpec[] = [
     slug: 'shapes-and-plates',
     title: 'Shapes and plates',
     summary:
-      'Shape styles, path tracing, frosted plates, place labels, and host-agnostic image loading.',
-    sections: ['Shapes', 'Plates and place labels', 'Images'],
+      'Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.',
+    sections: ['Shapes', 'Plates and place labels', 'Attributions', 'Images'],
   },
   {
     slug: 'text',
@@ -373,7 +383,7 @@ const PAGES: PageSpec[] = [
     slug: 'map-and-geo',
     title: 'Map and GeoJSON',
     summary:
-      'Web Mercator projection, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
+      'Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
     sections: ['Map projection and GeoJSON', 'Path sampling and pathfinding'],
   },
   {
@@ -386,10 +396,10 @@ const PAGES: PageSpec[] = [
     slug: 'data',
     title: 'Data library',
     summary:
-      '`@video/data`: cached OSM, geology, terrain, world-atlas loaders, Overpass fetch, and the data fetch CLI.',
+      '`@video/data`: cached OSM, geology, terrain, and world-atlas loaders with attribution, Overpass fetch, and the data fetch CLI.',
     sections: [
-      'Data: caching',
       'Data: attribution',
+      'Data: caching',
       'Data: OSM loading',
       'Data: Overpass fetch',
       'Data: geology',

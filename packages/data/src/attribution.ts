@@ -1,32 +1,39 @@
-/**
- * @layout Attribution metadata attached to every @video/data loader result
- *
- * Loaders return their data with an `attribution` list of upstream credits, so
- * projects render source credits straight from the loaded data.
- */
+/** @layout Source attribution constants attached to loaded data */
 
-/** Credit for one upstream data source. */
-export interface Attribution {
-  /** Credit text to display, e.g. `Geology: KIGAM 1:50,000 digital geologic map`. */
-  text: string;
-  /** Source page to link the credit to. */
-  url?: string;
-  /** Licence label, e.g. `CC BY-NC` or `ODbL 1.0`. */
-  licence?: string;
-}
+import type { Attribution } from '@video/renderer';
 
-/** Loaded data with the upstream credits that must be shown alongside it. */
-export type WithAttribution<T> = T & {
-  /** Upstream source credits for this data. */
-  attribution: Attribution[];
+/** Attribution for OpenStreetMap data fetched from Overpass (basemaps and routes). */
+export const OSM_ATTRIBUTION: Attribution = {
+  text: '© OpenStreetMap contributors',
+  url: 'https://www.openstreetmap.org/copyright',
+  licence: 'ODbL 1.0',
 };
 
-/**
- * Attach upstream credits to loaded data without mutating it.
- *
- * @param data Data returned by a loader.
- * @param attribution Credits for the data's upstream sources.
- */
+/** Attribution for Natural Earth data bundled in `world-atlas`. */
+export const NATURAL_EARTH_ATTRIBUTION: Attribution = {
+  text: 'Natural Earth',
+  url: 'https://www.naturalearthdata.com',
+  licence: 'Public domain',
+};
+
+/** Attribution for KIGAM's 1:50,000 digital geologic map (CC BY-NC — non-commercial). */
+export const KIGAM_ATTRIBUTION: Attribution = {
+  text: 'Geology: KIGAM 1:50,000 digital geologic map (Geo Big Data Open Platform)',
+  url: 'https://data.kigam.re.kr/',
+  licence: 'CC BY-NC',
+};
+
+/** Attribution for Mapzen terrain tiles on AWS Open Data (SRTM / ETOPO1, public domain). */
+export const TERRAIN_ATTRIBUTION: Attribution = {
+  text: 'Terrain: Mapzen Terrain Tiles on AWS Open Data (SRTM courtesy U.S. Geological Survey; ETOPO1 NOAA)',
+  url: 'https://registry.opendata.aws/terrain-tiles/',
+  licence: 'Public domain',
+};
+
+/** Any loaded data object with its source attributions attached. */
+export type WithAttribution<T> = T & { attribution: Attribution[] };
+
+/** Return a shallow copy of `data` with `attribution` metadata attached. */
 export function withAttribution<T extends object>(
   data: T,
   attribution: Attribution[],
