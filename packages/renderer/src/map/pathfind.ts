@@ -65,7 +65,7 @@ interface GraphBuilder {
   nodes: LonLat[];
   world: Vec2[];
   adjacency: PathEdge[][];
-  cells: Map<string, number[]>;
+  cells: Map<number, Map<number, number[]>>;
   cellSize: number;
   tolerance: number;
 }
@@ -181,10 +181,6 @@ function createBuilder(tolerance: number): GraphBuilder {
   };
 }
 
-function cellKey(cx: number, cy: number): string {
-  return `${cx},${cy}`;
-}
-
 function findNearby(
   builder: GraphBuilder,
   world: Vec2,
@@ -192,8 +188,12 @@ function findNearby(
   cy: number,
 ): number | undefined {
   for (let dx = -1; dx <= 1; dx++) {
+    const column = builder.cells.get(cx + dx);
+    if (!column) {
+      continue;
+    }
     for (let dy = -1; dy <= 1; dy++) {
-      const bucket = builder.cells.get(cellKey(cx + dx, cy + dy));
+      const bucket = column.get(cy + dy);
       if (!bucket) {
         continue;
       }
@@ -215,18 +215,21 @@ function insertNode(builder: GraphBuilder, location: LonLat, world: Vec2): numbe
   builder.adjacency.push([]);
   const cx = Math.floor(world[0] / builder.cellSize);
   const cy = Math.floor(world[1] / builder.cellSize);
-  const key = cellKey(cx, cy);
-  const bucket = builder.cells.get(key);
-  if (bucket) {
-    bucket.push(index);
+  const column = builder.cells.get(cx);
+  if (!column) {
+    builder.cells.set(cx, new Map([[cy, [index]]]));
   } else {
-    builder.cells.set(key, [index]);
+    const bucket = column.get(cy);
+    if (bucket) {
+      bucket.push(index);
+    } else {
+      column.set(cy, [index]);
+    }
   }
   return index;
 }
 
-function findOrAddNode(builder: GraphBuilder, location: LonLat): number {
-  const world = lonLatToWorld(location);
+function findOrAddNode(builder: GraphBuilder, location: LonLat, world: Vec2): number {
   if (builder.cellSize === 0) {
     builder.cellSize = Math.max(1e-9, builder.tolerance * worldUnitsPerMetre(location[1]));
   }
@@ -258,13 +261,20 @@ function addEdge(builder: GraphBuilder, a: number, b: number, metres: number): v
   builder.adjacency[b]!.push({ to: a, metres });
 }
 
+function worldDistanceMetres(builder: GraphBuilder, a: number, b: number): number {
+  const wa = builder.world[a]!;
+  const wb = builder.world[b]!;
+  const meanLat = (builder.nodes[a]![1] + builder.nodes[b]![1]) / 2;
+  return Math.hypot(wb[0] - wa[0], wb[1] - wa[1]) / worldUnitsPerMetre(meanLat);
+}
+
 function addLine(builder: GraphBuilder, line: Position[]): void {
   let previous = -1;
   for (const position of line) {
-    const node = findOrAddNode(builder, [position[0], position[1]]);
+    const location: LonLat = [position[0], position[1]];
+    const node = findOrAddNode(builder, location, lonLatToWorld(location));
     if (previous >= 0 && node !== previous) {
-      const metres = groundDistanceMetres(builder.nodes[previous]!, builder.nodes[node]!);
-      addEdge(builder, previous, node, metres);
+      addEdge(builder, previous, node, worldDistanceMetres(builder, previous, node));
     }
     previous = node;
   }
