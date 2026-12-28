@@ -1,0 +1,8 @@
+{
+  "default": "maxwell",
+  "scenes": {
+    "maxwell": "src/maxwell.ts",
+    "pioneer": "src/pioneer.ts",
+    "bus": "src/bus.ts"
+  }
+}

@@ -24,8 +24,8 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | [Map and GeoJSON](map-and-geo.md)                  | Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.                           |
 | [OSM basemaps and points](osm.md)                  | OSM layer taxonomy, dark/light palettes, basemap drawing, and points.                                                                                |
 | [Data library](data.md)                            | `@video/data`: cached OSM, geology, terrain, and world-atlas loaders with attribution, Overpass fetch, and the data fetch CLI.                       |
-| [Transit, pins, and overlays](transit-and-pins.md) | Routes, markers, pins, callouts, rail tracks, station badges, trains, buses, and arrivals.                                                             |
-| [Journeys](journeys.md)                            | Multi-leg rail, walk, flight, and bus journeys with path reveal, marker hand-over, and stops.                                                             |
+| [Transit, pins, and overlays](transit-and-pins.md) | Routes, markers, pins, callouts, rail tracks, station badges, trains, buses, and arrivals.                                                           |
+| [Journeys](journeys.md)                            | Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.                                                             |
 | [Host: preview](host-preview.md)                   | Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.                                     |
 | [Host: render, verify, and CLI](host-cli.md)       | Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.                                      |
 | [Host: benchmark](benchmark.md)                    | Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.                                                             |

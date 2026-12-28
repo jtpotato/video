@@ -147,6 +147,22 @@ video/
 │   │   ├── src/
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
 │   │   └── package.json                   # Reference video scripts and dependencies
+│   ├── singapore/
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   ├── basemap.ts             # Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
+│   │   │   │   ├── cache.ts
+│   │   │   │   ├── lines.ts               # OSM MRT route relations: North-South Line and East-West Line
+│   │   │   │   ├── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
+│   │   │   │   └── stations.ts            # OSM station and campus coordinates for the singapore scenes
+│   │   │   ├── avatar.ts
+│   │   │   ├── bus.ts                     # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
+│   │   │   ├── map.ts                     # Shared basemap, MRT line tracks, and attribution layers for the singapore scenes
+│   │   │   ├── maxwell.ts                 # Maxwell arrival scene: pin landing on Maxwell MRT (TE18) over the North-South Line
+│   │   │   ├── pioneer.ts                 # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
+│   │   │   └── theme.ts                   # Shared light print theme, palette, and pin styling for the singapore scenes
+│   │   ├── package.json
+│   │   └── scenes.json
 │   ├── south-korea/
 │   │   ├── src/
 │   │   │   ├── data/
@@ -158,7 +174,6 @@ video/
 │   │   │   │   └── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
 │   │   │   ├── avatar.ts
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
-│   │   │   ├── geology-data.ts
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
