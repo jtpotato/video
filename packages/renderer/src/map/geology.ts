@@ -1,7 +1,7 @@
 /** @layout Geology layer: categorized GeoJSON units, highlights, extrusion, and legend */
 
-import { type Camera3D, project3D, type Vec3 } from '../core/camera3d.ts';
 import type { Vec2 } from '../core/camera.ts';
+import { type Camera3D, project3D, type Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
 import { lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
@@ -293,9 +293,7 @@ function matchesSelectors(
 
 function hasSelectors(highlight: HighlightObject): boolean {
   return (
-    highlight.category !== undefined ||
-    highlight.id !== undefined ||
-    highlight.match !== undefined
+    highlight.category !== undefined || highlight.id !== undefined || highlight.match !== undefined
   );
 }
 
@@ -328,7 +326,12 @@ function parseHex(color: string): [number, number, number] | null {
     return null;
   }
   const full =
-    hex.length === 3 ? hex.split('').map((char) => char + char).join('') : hex;
+    hex.length === 3
+      ? hex
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : hex;
   const channels = [0, 2, 4].map((offset) => Number.parseInt(full.slice(offset, offset + 2), 16));
   return channels.some(Number.isNaN) ? null : [channels[0]!, channels[1]!, channels[2]!];
 }
@@ -523,21 +526,13 @@ function pickStroke(
   color: string,
 ): string {
   const emphasized = input.matched ? input.highlight?.stroke : undefined;
-  return (
-    emphasized ??
-    definition?.stroke ??
-    input.options.stroke ??
-    shadeColor(color, 0.55)
-  );
+  return emphasized ?? definition?.stroke ?? input.options.stroke ?? shadeColor(color, 0.55);
 }
 
 function pickLineWidth(input: UnitInput, definition: GeologyCategory | undefined): number {
   const emphasized = input.matched ? input.highlight?.lineWidth : undefined;
   return (
-    emphasized ??
-    definition?.lineWidth ??
-    input.options.lineWidth ??
-    (input.matched ? 2.5 : 1)
+    emphasized ?? definition?.lineWidth ?? input.options.lineWidth ?? (input.matched ? 2.5 : 1)
   );
 }
 
@@ -669,7 +664,9 @@ function legendTextMetrics(
   const gap = 12;
   const pad = 16;
   const maxLabel = Math.max(...labels.map((label) => frame.measureText(label, { fontSize })));
-  const titleWidth = options.title ? frame.measureText(options.title, { fontSize: fontSize + 2 }) : 0;
+  const titleWidth = options.title
+    ? frame.measureText(options.title, { fontSize: fontSize + 2 })
+    : 0;
   const width = pad * 2 + swatch + gap + Math.max(maxLabel, titleWidth);
   const titleHeight = options.title ? fontSize + 14 : 0;
   const height = pad * 2 + titleHeight + labels.length * rowHeight;

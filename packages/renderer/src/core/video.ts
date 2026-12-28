@@ -2,11 +2,7 @@
 
 import type { ThemeOverrides } from '../draw/theme.ts';
 import { type CameraKey, cameraKeyframes } from './camera.ts';
-import {
-  type Camera3DTimedKey,
-  camera3DKeyframes,
-  resolveCamera3DTimedKeys,
-} from './camera3d.ts';
+import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 

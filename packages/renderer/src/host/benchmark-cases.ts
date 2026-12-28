@@ -277,7 +277,6 @@ const drawTransit = (frame: Frame): void => {
   });
 };
 
-
 const geologyCategories: Record<string, GeologyCategory> = {
   granite: { label: 'Granite', color: '#e08a9b', extrude: 900 },
   schist: { label: 'Schist', color: '#8fb0d8', extrude: 400 },

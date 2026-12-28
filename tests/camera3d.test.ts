@@ -46,7 +46,6 @@ describe('project3D target and scale', () => {
     const north = project3D([tx, ty - 50, 0], base, viewport);
     expect(north.y - viewport.height / 2).toBeCloseTo(-50 * base.zoom, 6);
   });
-
 });
 
 describe('project3D orientation', () => {
@@ -70,7 +69,6 @@ describe('project3D orientation', () => {
     const raised = projectLocation3D(seoul, 1500, tilted, viewport);
     expect(raised.y).toBeLessThan(ground.y);
   });
-
 });
 
 describe('project3D depth', () => {
@@ -91,7 +89,11 @@ describe('camera3DKeyframes interpolation', () => {
   test('interpolates partial keys, zoom geometrically, and clamps endpoints', () => {
     const frames = [
       [0, { lon: 127, lat: 37.5, zoom: 4 }] as [number, Partial<Camera3D>],
-      [2, { pitch: 60, zoom: 16 }, (t: number) => t] as [number, Partial<Camera3D>, (t: number) => number],
+      [2, { pitch: 60, zoom: 16 }, (t: number) => t] as [
+        number,
+        Partial<Camera3D>,
+        (t: number) => number,
+      ],
     ];
     const start = camera3DKeyframes(-3, frames);
     expect(start).toMatchObject({ lon: 127, lat: 37.5, zoom: 4, pitch: 0, heading: 0 });
@@ -105,10 +107,13 @@ describe('camera3DKeyframes interpolation', () => {
   });
 
   test('lerpCamera3D interpolates zoom geometrically', () => {
-    const mid = lerpCamera3D({ ...identityCamera3D, zoom: 1 }, { ...identityCamera3D, zoom: 9 }, 0.5);
+    const mid = lerpCamera3D(
+      { ...identityCamera3D, zoom: 1 },
+      { ...identityCamera3D, zoom: 9 },
+      0.5,
+    );
     expect(mid.zoom).toBeCloseTo(3, 10);
   });
-
 });
 
 describe('camera3DKeyframes bounds and markers', () => {
@@ -151,16 +156,19 @@ describe('fitCamera3DBounds oblique', () => {
     expect(camera.pitch).toBe(55);
     expect(camera.heading).toBe(25);
   });
-
 });
 
 describe('fitCamera3DBounds top-down', () => {
   test('matches the 2D camera extent', () => {
     const bounds = { west: 126.9, south: 37.5, east: 127.0, north: 37.6 };
-    const camera = fitCamera3DBounds(bounds, { width: 800, height: 600 }, {
-      pitch: 0,
-      padding: 0,
-    });
+    const camera = fitCamera3DBounds(
+      bounds,
+      { width: 800, height: 600 },
+      {
+        pitch: 0,
+        padding: 0,
+      },
+    );
     const [tx, ty] = lonLatToWorld([camera.lon, camera.lat]);
     const offset = worldToLonLat([tx, ty]);
     const sw = lonLatToWorld([bounds.west, bounds.south]);
@@ -199,7 +207,6 @@ describe('VideoSpec camera3d', () => {
     expect(seen[1]!.pitch).toBeCloseTo(60, 6);
     expect(seen[1]!.zoom).toBeCloseTo(2, 6);
   });
-
 });
 
 describe('Frame 3D camera methods', () => {

@@ -4,9 +4,9 @@ import { createCanvas } from '@napi-rs/canvas';
 import {
   createCamera3D,
   drawGeology,
+  Frame,
   type GeoJSON,
   type GeoJSONFeature,
-  Frame,
 } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -82,7 +82,6 @@ describe('drawGeology fill by category', () => {
     expect(schist.slice(0, 3)).toEqual([0, 0, 255]);
     expect(ctx).toBeDefined();
   });
-
 });
 
 describe('drawGeology highlight', () => {
@@ -96,7 +95,6 @@ describe('drawGeology highlight', () => {
     expect(schist[1]).toBeGreaterThan(180);
     expect(schist[2]).toBe(255);
   });
-
 });
 
 describe('drawGeology highlight matching', () => {
@@ -125,22 +123,16 @@ describe('drawGeology highlight matching', () => {
       camera,
       highlight: { where: (feature) => feature.id === 'a' },
     });
-    const aWhere = sample(
-      byWhere.frame.ctx,
-      byWhere.frame.screen3d([126.97, 37.55], 0, camera),
-    );
+    const aWhere = sample(byWhere.frame.ctx, byWhere.frame.screen3d([126.97, 37.55], 0, camera));
     expect(aWhere.slice(0, 3)).toEqual([255, 0, 0]);
   });
-
 });
 
 describe('drawGeology fallback and custom keys', () => {
   test('falls back to the fallback color for unknown units and supports custom keys', () => {
     const data: GeoJSON = {
       type: 'FeatureCollection',
-      features: [
-        boxFeature('a', 'unknown', [126.96, 37.54, 126.98, 37.56], { rock: 'granite' }),
-      ],
+      features: [boxFeature('a', 'unknown', [126.96, 37.54, 126.98, 37.56], { rock: 'granite' })],
     };
     const { frame } = makeSkiaFrame();
     frame.geology(data, {
@@ -153,7 +145,12 @@ describe('drawGeology fallback and custom keys', () => {
     expect(pixel.slice(0, 3)).toEqual([255, 0, 0]);
 
     const fallback = makeSkiaFrame();
-    fallback.frame.geology(data, { categories, camera, category: 'missing', fallbackColor: '#00ff00' });
+    fallback.frame.geology(data, {
+      categories,
+      camera,
+      category: 'missing',
+      fallbackColor: '#00ff00',
+    });
     const fallbackPixel = sample(
       fallback.frame.ctx,
       fallback.frame.screen3d([126.97, 37.55], 0, camera),
@@ -187,7 +184,6 @@ describe('drawGeology extrusion walls', () => {
       true,
     );
   });
-
 });
 
 describe('drawGeology extrusion heights', () => {
@@ -221,7 +217,6 @@ describe('drawGeology extrusion heights', () => {
     });
     expect(scaled.calls.filter((call) => call.name === 'fill').length).toBe(1);
   });
-
 });
 
 describe('drawGeology painter order', () => {
