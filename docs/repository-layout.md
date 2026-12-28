@@ -108,6 +108,7 @@ video/
 │       │   │   ├── cli-flags.ts           # CLI flag metadata shared by the host scripts and the generated API reference
 │       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, and MP4 export
 │       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
+│       │   │   ├── font-env.ts            # Skip system font enumeration at startup unless explicitly enabled
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
 │       │   │   ├── init.ts                # New-project scaffolder: package, scene registry, starter scene, videos.json
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project

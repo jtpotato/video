@@ -9,6 +9,8 @@
  * ```
  */
 
+import './font-env.ts';
+
 import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

@@ -1,5 +1,7 @@
 /** @layout Frame verification and labeled contact-sheet generation */
 
+import './font-env.ts';
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 

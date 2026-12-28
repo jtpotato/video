@@ -1,5 +1,7 @@
 /** @layout Child-process worker: renders one frame range and encodes an H.264 segment */
 
+import './font-env.ts';
+
 import { pathToFileURL } from 'node:url';
 
 import { createCanvas } from '@napi-rs/canvas';

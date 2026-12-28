@@ -1,5 +1,7 @@
 /** @layout Benchmark runner, statistics, and baseline reports */
 
+import './font-env.ts';
+
 import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 

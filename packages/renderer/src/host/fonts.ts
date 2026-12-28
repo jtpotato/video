@@ -1,5 +1,7 @@
 /** @layout Bundled Noto font registration for the headless Skia host */
 
+import './font-env.ts';
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

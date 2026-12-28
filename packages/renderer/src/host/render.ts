@@ -1,5 +1,7 @@
 /** @layout Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC) */
 
+import './font-env.ts';
+
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

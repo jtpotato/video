@@ -1,5 +1,7 @@
 /** @layout Headless Skia platform registration for Path2D and offscreen canvases */
 
+import './font-env.ts';
+
 import { createCanvas, Path2D } from '@napi-rs/canvas';
 
 import { registerCanvasPlatform } from '../core/platform.ts';
