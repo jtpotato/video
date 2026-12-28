@@ -71,34 +71,53 @@ const GENERIC_FAMILIES = new Set([
 
 const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
 const MEASURE_CACHE_LIMIT = 8192;
-const measureCache = new Map<string, number>();
+let measureCaches = new WeakMap<CanvasRenderingContext2D, Map<string, number>>();
 
 /** Clear cached `measureText()` widths (call after registering new fonts). */
 export function clearMeasureCache(): void {
-  measureCache.clear();
+  measureCaches = new WeakMap();
 }
 
-function lookupMeasure(key: string, text: string): number | undefined {
-  return measureCache.get(`${key}\u0000${text}`);
+function cacheFor(ctx: CanvasRenderingContext2D): Map<string, number> {
+  let cache = measureCaches.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    measureCaches.set(ctx, cache);
+  }
+  return cache;
 }
 
-function storeMeasure(key: string, text: string, width: number): void {
-  if (measureCache.size >= MEASURE_CACHE_LIMIT) {
-    const oldest = measureCache.keys().next().value;
+function lookupMeasure(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  text: string,
+): number | undefined {
+  return cacheFor(ctx).get(`${key}\u0000${text}`);
+}
+
+function storeMeasure(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  text: string,
+  width: number,
+): void {
+  const cache = cacheFor(ctx);
+  if (cache.size >= MEASURE_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
     if (oldest !== undefined) {
-      measureCache.delete(oldest);
+      cache.delete(oldest);
     }
   }
-  measureCache.set(`${key}\u0000${text}`, width);
+  cache.set(`${key}\u0000${text}`, width);
 }
 
 function cachedMeasure(ctx: CanvasRenderingContext2D, text: string, key: string): number {
-  const cached = lookupMeasure(key, text);
+  const cached = lookupMeasure(ctx, key, text);
   if (cached !== undefined) {
     return cached;
   }
   const width = ctx.measureText(text).width;
-  storeMeasure(key, text, width);
+  storeMeasure(ctx, key, text, width);
   return width;
 }
 
@@ -372,7 +391,7 @@ export function drawText(
 export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
   const resolved = resolveTextStyle(style);
   const key = textStateKey(resolved);
-  const cached = lookupMeasure(key, text);
+  const cached = lookupMeasure(ctx, key, text);
   if (cached !== undefined) {
     return cached;
   }
@@ -382,6 +401,6 @@ export function measureText(ctx: CanvasRenderingContext2D, text: string, style: 
   const base = ctx.measureText(text).width;
   const width = hasNativeLetterSpacing(ctx) ? base : base + spacing * Array.from(text).length;
   ctx.restore();
-  storeMeasure(key, text, width);
+  storeMeasure(ctx, key, text, width);
   return width;
 }
