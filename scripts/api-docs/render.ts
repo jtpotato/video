@@ -472,14 +472,67 @@ export function renderCliFlagsTable(builder: DocBuilder, flags: CliFlagDoc[]): v
   builder.table(['Flag', 'Value', 'Description'], rows);
 }
 
-export function renderEntryPointsTable(
-  builder: DocBuilder,
-  rows: { entry: string; source: string; section: string; anchor: string }[],
-): void {
+export interface EntryPointRow {
+  entry: string;
+  source: string;
+  title: string;
+  page: string;
+}
+
+export function renderEntryPointsTable(builder: DocBuilder, rows: EntryPointRow[]): void {
   const tableRows = rows.map((row) => [
     `\`${row.entry}\``,
     `\`${row.source}\``,
-    `[${row.section}](#${row.anchor})`,
+    `[${row.title}](${row.page}.md)`,
   ]);
   builder.table(['Entry point', 'Source', 'Documented in'], tableRows);
+}
+
+function interfaceSignature(doc: InterfaceDoc): string[] {
+  const extendsPart = doc.extends.length > 0 ? ` extends ${doc.extends.join(', ')}` : '';
+  const fields = doc.fields.map(
+    (field) => `  ${field.name}${field.optional ? '?' : ''}: ${field.type};`,
+  );
+  return [`interface ${doc.name}${extendsPart} {`, ...fields, '}'];
+}
+
+function classSignature(doc: ClassDoc): string[] {
+  const lines: string[] = [];
+  for (const property of doc.properties) {
+    const readonly = property.readonly ? 'readonly ' : '';
+    lines.push(`  ${readonly}${property.name}: ${property.type};`);
+  }
+  for (const method of doc.methods) {
+    for (const signature of method.signatures) {
+      lines.push(`  ${signature};`);
+    }
+  }
+  return [`class ${doc.name} {`, ...lines, '}'];
+}
+
+function functionSignature(doc: FunctionDoc): string[] {
+  const signatures = doc.signatures.map((signature) => normalizeWhitespace(signature));
+  return signatures.length > 1
+    ? signatures.map((signature) => `${signature};`)
+    : signatures.slice(0, 1);
+}
+
+/** One-line TypeScript signatures for the cheat sheet, with no prose or field docs. */
+export function signatureLines(doc: ExportDoc): string[] {
+  if (doc.kind === 'interface') {
+    return interfaceSignature(doc);
+  }
+  if (doc.kind === 'type') {
+    return [`type ${doc.name} = ${normalizeWhitespace(doc.type)};`];
+  }
+  if (doc.kind === 'function') {
+    return functionSignature(doc);
+  }
+  if (doc.kind === 'const') {
+    return [`declare const ${doc.name}${doc.type ? `: ${normalizeWhitespace(doc.type)}` : ''};`];
+  }
+  if (doc.kind === 'class') {
+    return classSignature(doc);
+  }
+  return [];
 }

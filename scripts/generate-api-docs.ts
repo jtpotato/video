@@ -1,7 +1,7 @@
 /** @layout Generates the comprehensive API reference from renderer JSDoc */
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -15,17 +15,19 @@ import {
 } from './api-docs/parse.ts';
 import {
   DocBuilder,
+  type EntryPointRow,
   type FrameGroup,
   renderCliFlagsTable,
   renderEntryPointsTable,
   renderExport,
   renderFrameExport,
   renderModuleHeader,
-  slugify,
+  signatureLines,
 } from './api-docs/render.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const OUT = 'docs/api.md';
+const OUT_DIR = 'docs/api';
+const LEGACY_OUT = 'docs/api.md';
 const CLI_FLAGS_FILE = 'packages/renderer/src/host/cli-flags.ts';
 
 interface SectionSpec {
@@ -35,11 +37,13 @@ interface SectionSpec {
   frameGroups?: FrameGroup[];
 }
 
-interface EntryRow {
-  entry: string;
-  source: string;
-  section: string;
-  anchor: string;
+interface PageSpec {
+  slug: string;
+  title: string;
+  summary: string;
+  sections: string[];
+  quickStart?: boolean;
+  cli?: string[];
 }
 
 const FRAME_GROUPS: FrameGroup[] = [
@@ -172,7 +176,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'OSM basemaps and points',
     intro:
-      'Fixed OSM layer taxonomy, built-in dark/light palettes, basemap drawing, and screen-constant point lists. See [docs/osm.md](osm.md) for the fetch workflow and layer table.',
+      'Fixed OSM layer taxonomy, built-in dark/light palettes, basemap drawing, and screen-constant point lists. See [docs/osm.md](../osm.md) for the fetch workflow and layer table.',
     files: ['packages/renderer/src/map/osm.ts'],
   },
   {
@@ -233,7 +237,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Host: OSM',
     intro:
-      'Overpass fetch, GeoJSON conversion, route slicing, and the `cli.ts osm` command. See [docs/osm.md](osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
+      'Overpass fetch, GeoJSON conversion, route slicing, and the `cli.ts osm` command. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
     files: ['packages/renderer/src/host/osm.ts', 'packages/renderer/src/osm/fetch.ts'],
   },
   {
@@ -260,16 +264,127 @@ const CLI_FILES = [
   'packages/renderer/src/host/bench-cli.ts',
 ];
 
-const ENTRY_SECTIONS: Record<string, string> = {
-  '.': 'video() and VideoSpec',
-  './preview': 'Host: preview',
-  './render': 'Host: render',
-  './verify': 'Host: verify',
-  './cli': 'CLI reference',
-  './dev': 'CLI reference',
-  './build': 'CLI reference',
-  './benchmark': 'Host: benchmark',
-  './osm': 'Host: OSM',
+const PAGES: PageSpec[] = [
+  {
+    slug: 'video-and-spec',
+    title: 'video() and VideoSpec',
+    summary:
+      'The compact entry point: quick-start example, conventions, `video()`, and the `VideoSpec` they return.',
+    sections: ['video() and VideoSpec'],
+    quickStart: true,
+  },
+  {
+    slug: 'frame',
+    title: 'Frame',
+    summary:
+      'The drawing surface passed to every layer: state and transforms, shapes, text, images, time helpers, and map overlays.',
+    sections: ['Frame'],
+  },
+  {
+    slug: 'scenes',
+    title: 'Scenes and composition',
+    summary:
+      'Scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.',
+    sections: ['Scenes and composition'],
+  },
+  {
+    slug: 'animation-and-camera',
+    title: 'Animation and camera',
+    summary:
+      'Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.',
+    sections: ['Animation and easing', 'Camera'],
+  },
+  {
+    slug: 'theme',
+    title: 'Theme',
+    summary: 'Theme colors, font stacks, and the type scale, with presets and partial overrides.',
+    sections: ['Theme'],
+  },
+  {
+    slug: 'shapes-and-plates',
+    title: 'Shapes and plates',
+    summary:
+      'Shape styles, path tracing, frosted plates, place labels, and host-agnostic image loading.',
+    sections: ['Shapes', 'Plates and place labels', 'Images'],
+  },
+  {
+    slug: 'text',
+    title: 'Text',
+    summary: 'Text style resolution, font strings, wrapping, drawing, and measurement.',
+    sections: ['Text'],
+  },
+  {
+    slug: 'caching-and-platform',
+    title: 'Caching and platform',
+    summary:
+      'Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.',
+    sections: ['Caching and platform', 'Host: platform'],
+  },
+  {
+    slug: 'map-and-geo',
+    title: 'Map and GeoJSON',
+    summary:
+      'Web Mercator projection, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
+    sections: ['Map projection and GeoJSON', 'Path sampling and pathfinding'],
+  },
+  {
+    slug: 'osm',
+    title: 'OSM basemaps and data',
+    summary:
+      'OSM layer taxonomy, dark/light palettes, basemap drawing, points, and the auto-fetching cached loader.',
+    sections: ['OSM basemaps and points', 'OSM data loading'],
+  },
+  {
+    slug: 'transit-and-pins',
+    title: 'Transit, pins, and overlays',
+    summary: 'Routes, markers, pins, callouts, rail tracks, station badges, trains, and arrivals.',
+    sections: [
+      'Overlays: routes, markers, pins, and callouts',
+      'Transit: tracks, stations, trains, and arrivals',
+    ],
+  },
+  {
+    slug: 'host-preview',
+    title: 'Host: preview',
+    summary:
+      'Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.',
+    sections: ['Host: preview', 'Host: scenes', 'Host: preview page', 'Host: fonts'],
+  },
+  {
+    slug: 'host-cli',
+    title: 'Host: render, verify, and CLI',
+    summary:
+      'Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.',
+    sections: ['Host: render', 'Host: verify'],
+    cli: ['Video renderer CLI', 'Dev server', 'Static preview build'],
+  },
+  {
+    slug: 'host-osm',
+    title: 'Host: OSM',
+    summary: 'Overpass fetch, GeoJSON conversion, route slicing, and the `osm` CLI command.',
+    sections: ['Host: OSM'],
+    cli: ['OSM fetch CLI'],
+  },
+  {
+    slug: 'benchmark',
+    title: 'Host: benchmark',
+    summary:
+      'Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.',
+    sections: ['Host: benchmark'],
+    cli: ['Benchmark CLI'],
+  },
+];
+
+const ENTRY_PAGES: Record<string, string> = {
+  '.': 'video-and-spec',
+  './preview': 'host-preview',
+  './render': 'host-cli',
+  './verify': 'host-cli',
+  './cli': 'host-cli',
+  './dev': 'host-cli',
+  './build': 'host-cli',
+  './benchmark': 'benchmark',
+  './osm': 'host-osm',
 };
 
 const QUICK_START = `
@@ -390,11 +505,35 @@ function checkPackageExportsCoverage(): void {
   }
 }
 
-function entryPointRows(): EntryRow[] {
+function findPage(slug: string): PageSpec {
+  const page = PAGES.find((candidate) => candidate.slug === slug);
+  if (!page) {
+    throw new Error(`Missing docs page: ${slug}`);
+  }
+  return page;
+}
+
+function findSection(title: string): SectionSpec {
+  const section = SECTIONS.find((candidate) => candidate.title === title);
+  if (!section) {
+    throw new Error(`Unknown docs section: ${title}`);
+  }
+  return section;
+}
+
+function findCliSpec(title: string): CliSpec {
+  const spec = CLI_SPECS.find((candidate) => candidate.title === title);
+  if (!spec) {
+    throw new Error(`Unknown CLI spec: ${title}`);
+  }
+  return spec;
+}
+
+function entryPointRows(): EntryPointRow[] {
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/renderer/package.json'), 'utf8')) as {
     exports: Record<string, { bun?: string } | string>;
   };
-  const rows: EntryRow[] = [];
+  const rows: EntryPointRow[] = [];
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (entry === './package.json') {
       continue;
@@ -404,8 +543,8 @@ function entryPointRows(): EntryRow[] {
       continue;
     }
     const source = `packages/renderer/${bun.replace(/^\.\//, '')}`;
-    const section = ENTRY_SECTIONS[entry] ?? 'API reference';
-    rows.push({ entry, source, section, anchor: slugify(section) });
+    const page = findPage(ENTRY_PAGES[entry] ?? 'index');
+    rows.push({ entry, source, title: page.title, page: page.slug });
   }
   return rows;
 }
@@ -432,8 +571,11 @@ function renderSection(
   builder: DocBuilder,
   section: SectionSpec,
   modules: Map<string, ParsedModule>,
+  withHeading: boolean,
 ): void {
-  builder.heading(2, section.title);
+  if (withHeading) {
+    builder.heading(2, section.title);
+  }
   builder.paragraph(section.intro);
   builder.paragraph(`Source: ${section.files.map((file) => `\`${file}\``).join(', ')}`);
   const mods = section.files.map((file) => getModule(modules, file));
@@ -478,7 +620,7 @@ const CLI_SPECS: CliSpec[] = [
     title: 'OSM fetch CLI',
     file: 'packages/renderer/src/host/osm.ts',
     flags: 'OSM_CLI_FLAGS',
-    note: 'Usage: `bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path`. See [docs/osm.md](osm.md).',
+    note: 'Usage: `bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out path` or `--route <relationId> --out path`. See [docs/osm.md](../osm.md).',
   },
   {
     title: 'Benchmark CLI',
@@ -500,87 +642,235 @@ const CLI_SPECS: CliSpec[] = [
   },
 ];
 
+function renderCliSpec(
+  builder: DocBuilder,
+  spec: CliSpec,
+  modules: Map<string, ParsedModule>,
+  cliFlags: Map<string, CliFlagDoc[]>,
+): void {
+  builder.heading(3, spec.title);
+  const mod = modules.get(spec.file);
+  if (mod) {
+    renderModuleHeader(builder, mod.header);
+  }
+  builder.paragraph(spec.note);
+  const flags = cliFlags.get(spec.flags);
+  if (!flags) {
+    throw new Error(`Missing CLI flag metadata: ${spec.flags}`);
+  }
+  renderCliFlagsTable(builder, flags);
+}
+
 function renderCliReference(
   builder: DocBuilder,
   modules: Map<string, ParsedModule>,
   cliFlags: Map<string, CliFlagDoc[]>,
+  titles: string[],
 ): void {
   builder.heading(2, 'CLI reference');
   builder.paragraph(
     'Host scripts accept the flags below. Run them from a video project directory (or pass the video entry path).',
   );
-  for (const spec of CLI_SPECS) {
-    builder.heading(3, spec.title);
-    const mod = modules.get(spec.file);
-    if (mod) {
-      renderModuleHeader(builder, mod.header);
-    }
-    builder.paragraph(spec.note);
-    const flags = cliFlags.get(spec.flags);
-    if (!flags) {
-      throw new Error(`Missing CLI flag metadata: ${spec.flags}`);
-    }
-    renderCliFlagsTable(builder, flags);
+  for (const title of titles) {
+    renderCliSpec(builder, findCliSpec(title), modules, cliFlags);
   }
 }
 
-function renderBody(modules: Map<string, ParsedModule>): DocBuilder {
+function renderPageBody(
+  page: PageSpec,
+  modules: Map<string, ParsedModule>,
+  cliFlags: Map<string, CliFlagDoc[]>,
+): DocBuilder {
   const builder = new DocBuilder();
-  builder.heading(2, 'Quick start');
-  builder.raw(QUICK_START);
-  builder.heading(3, 'Conventions');
-  builder.raw(CONVENTIONS);
-  builder.heading(2, 'Package entry points');
-  renderEntryPointsTable(builder, entryPointRows());
-  for (const section of SECTIONS) {
-    renderSection(builder, section, modules);
+  if (page.quickStart) {
+    builder.heading(2, 'Quick start');
+    builder.raw(QUICK_START);
+    builder.heading(3, 'Conventions');
+    builder.raw(CONVENTIONS);
   }
-  const cliFlagsModule = modules.get(CLI_FLAGS_FILE);
-  if (!cliFlagsModule) {
-    throw new Error(`Missing ${CLI_FLAGS_FILE}`);
+  for (const title of page.sections) {
+    renderSection(builder, findSection(title), modules, title !== page.title);
   }
-  renderCliReference(builder, modules, extractCliFlags(cliFlagsModule));
+  if (page.cli) {
+    renderCliReference(builder, modules, cliFlags, page.cli);
+  }
   return builder;
 }
 
-/** Render the complete API reference as Markdown. */
-export function generateApiDocs(): string {
-  checkIndexCoverage();
-  checkPackageExportsCoverage();
-  const modules = loadModules();
-  const body = renderBody(modules);
+const PAGE_MARKER =
+  '<!-- @layout Generated API reference page from renderer JSDoc (do not edit by hand) -->';
+const CHEATSHEET_MARKER =
+  '<!-- @layout Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand) -->';
+const GENERATED_MARKER =
+  '<!-- Generated by scripts/generate-api-docs.ts — do not edit by hand. -->';
+
+function pageContent(page: PageSpec, body: DocBuilder): string {
   const header = [
-    '# API reference — `@video/renderer`',
+    `# ${page.title}`,
     '',
-    '<!-- @layout Generated API reference from renderer JSDoc (do not edit by hand) -->',
-    '<!-- Generated by scripts/generate-api-docs.ts — do not edit by hand. -->',
+    PAGE_MARKER,
+    GENERATED_MARKER,
     '',
-    'Comprehensive reference for the public API of `@video/renderer` and its host entry points, generated from the TypeScript source and JSDoc in `packages/renderer/src/`. It covers signatures, option fields, defaults, behavior, examples, and CLI flags.',
+    page.summary,
     '',
-    'Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fails when this file is stale.',
-    '',
-    '## Contents',
-    '',
-    body.tocMarkdown(),
+    'Back to the [API reference index](index.md) — regenerate with `bun run docs:api`.',
     '',
   ].join('\n');
   return `${header}\n${body.content()}`;
 }
 
+function renderIndex(): string {
+  const builder = new DocBuilder();
+  builder.heading(2, 'Pages');
+  builder.table(
+    ['Page', 'Covers'],
+    PAGES.map((page) => [`[${page.title}](${page.slug}.md)`, page.summary]),
+  );
+  builder.heading(2, 'Package entry points');
+  renderEntryPointsTable(builder, entryPointRows());
+  const header = [
+    '# API reference — `@video/renderer`',
+    '',
+    PAGE_MARKER,
+    GENERATED_MARKER,
+    '',
+    'Comprehensive reference for the public API of `@video/renderer` and its host entry points, generated from the TypeScript source and JSDoc in `packages/renderer/src/`. Each area is its own page so you can read only what you need; [cheatsheet.md](cheatsheet.md) lists signatures only.',
+    '',
+    'Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fails when any page is stale.',
+    '',
+  ].join('\n');
+  return `${header}\n${builder.content()}`;
+}
+
+function sectionSignatures(section: SectionSpec, modules: Map<string, ParsedModule>): string[] {
+  const lines: string[] = [];
+  for (const file of section.files) {
+    for (const doc of getModule(modules, file).exports) {
+      lines.push(...signatureLines(doc));
+    }
+  }
+  return lines;
+}
+
+function renderCheatsheet(modules: Map<string, ParsedModule>): string {
+  const builder = new DocBuilder();
+  for (const page of PAGES) {
+    const lines = page.sections.flatMap((title) => sectionSignatures(findSection(title), modules));
+    if (lines.length === 0) {
+      continue;
+    }
+    builder.heading(2, `[${page.title}](${page.slug}.md)`);
+    builder.code('ts', lines.join('\n'));
+  }
+  const header = [
+    '# API cheat sheet — `@video/renderer`',
+    '',
+    CHEATSHEET_MARKER,
+    GENERATED_MARKER,
+    '',
+    'Signatures only, no field docs or examples, grouped by area for quick lookup. Full docs per area: [API reference index](index.md).',
+    '',
+    'Regenerate with `bun run docs:api`.',
+    '',
+  ].join('\n');
+  return `${header}\n${builder.content()}`;
+}
+
+function validateDocsConfig(): void {
+  const assigned = PAGES.flatMap((page) => page.sections);
+  for (const section of SECTIONS) {
+    const count = assigned.filter((title) => title === section.title).length;
+    if (count !== 1) {
+      throw new Error(`Docs section "${section.title}" must be assigned to exactly one page`);
+    }
+  }
+  const cliTitles = PAGES.flatMap((page) => page.cli ?? []);
+  for (const spec of CLI_SPECS) {
+    if (!cliTitles.includes(spec.title)) {
+      throw new Error(`CLI spec "${spec.title}" is not assigned to a docs page`);
+    }
+  }
+}
+
+/** Render the API reference as Markdown files keyed by name under `docs/api/`. */
+export function generateApiDocs(): Record<string, string> {
+  validateDocsConfig();
+  checkIndexCoverage();
+  checkPackageExportsCoverage();
+  const modules = loadModules();
+  const cliFlags = extractCliFlags(getModule(modules, CLI_FLAGS_FILE));
+  const files: Record<string, string> = { 'index.md': renderIndex() };
+  for (const page of PAGES) {
+    files[`${page.slug}.md`] = pageContent(page, renderPageBody(page, modules, cliFlags));
+  }
+  files['cheatsheet.md'] = renderCheatsheet(modules);
+  return files;
+}
+
+function checkPageFiles(files: Record<string, string>): string[] {
+  const problems: string[] = [];
+  for (const [name, expected] of Object.entries(files)) {
+    const path = `${OUT_DIR}/${name}`;
+    const full = resolve(ROOT, path);
+    if (!existsSync(full)) {
+      problems.push(`${path} is missing`);
+    } else if (readFileSync(full, 'utf8') !== expected) {
+      problems.push(`${path} is out of date`);
+    }
+  }
+  return problems;
+}
+
+function checkStaleFiles(files: Record<string, string>): string[] {
+  const dir = resolve(ROOT, OUT_DIR);
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.md') && !(name in files))
+    .map((name) => `${OUT_DIR}/${name} is not generated`);
+}
+
+function checkDocs(files: Record<string, string>): string[] {
+  const problems = [...checkPageFiles(files), ...checkStaleFiles(files)];
+  if (existsSync(resolve(ROOT, LEGACY_OUT))) {
+    problems.push(`${LEGACY_OUT} is obsolete; the reference now lives in ${OUT_DIR}/`);
+  }
+  return problems;
+}
+
+function writeDocs(files: Record<string, string>): void {
+  const dir = resolve(ROOT, OUT_DIR);
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    if (name.endsWith('.md') && !(name in files)) {
+      rmSync(join(dir, name));
+    }
+  }
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(dir, name), content);
+  }
+  const legacy = resolve(ROOT, LEGACY_OUT);
+  if (existsSync(legacy)) {
+    rmSync(legacy);
+  }
+}
+
 function main(): void {
-  const expected = generateApiDocs();
-  const outPath = resolve(ROOT, OUT);
+  const files = generateApiDocs();
   if (process.argv.includes('--check')) {
-    const actual = readFileSync(outPath, 'utf8');
-    if (actual !== expected) {
-      console.error(`${OUT} is out of date. Run "bun run docs:api" to regenerate it.`);
+    const problems = checkDocs(files);
+    if (problems.length > 0) {
+      console.error(
+        [...problems, 'Run "bun run docs:api" to regenerate the API reference.'].join('\n'),
+      );
       process.exit(1);
     }
-    console.log(`${OUT}: up to date`);
+    console.log(`${OUT_DIR}/: ${Object.keys(files).length} pages up to date`);
     return;
   }
-  writeFileSync(outPath, expected);
-  console.log(`Wrote ${OUT}`);
+  writeDocs(files);
+  console.log(`Wrote ${Object.keys(files).length} pages to ${OUT_DIR}/`);
 }
 
 if (import.meta.main) {

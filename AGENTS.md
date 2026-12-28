@@ -7,11 +7,9 @@ a **Bun workspace monorepo** with a custom Canvas2D renderer (`@video/renderer`)
 video as its own project. A video that needs a new capability changes the library in the
 same commit and uses it immediately.
 
-**Full API reference:** [docs/api.md](docs/api.md) — generated from the renderer JSDoc
-with signatures, option fields, defaults, behavior, examples, host helpers, and CLI flags.
-This file is the working-agent prompt: workflow, conventions, and the compact API
-cheat sheet. Regenerate the reference with `bun run docs:api`; CI checks it with
-`bun run lint:api`.
+**Full API reference:** [docs/api/index.md](docs/api/index.md) — generated per-area pages;
+[cheatsheet.md](docs/api/cheatsheet.md) is signatures only. This file is the working-agent
+prompt: workflow, conventions, and the compact API cheat sheet.
 
 ## Why this stack
 
@@ -60,8 +58,8 @@ bun install                 # install workspaces + build @video/renderer/dist
 bun run ci                  # full local check: build, lint, typecheck, test, verify active videos
 bun run ci:renderer         # renderer-only checks (what GitHub CI runs; no videos)
 bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets + layout + API docs
-bun run lint:agents/layout/api  # AGENTS.md budgets / layout doc / API doc checks
-bun run docs:layout / docs:api  # regenerate docs/repository-layout.md / docs/api.md
+bun run lint:agents/layout/api  # AGENTS.md budgets / layout doc / API-doc check
+bun run docs:layout / docs:api  # regenerate docs/repository-layout.md / docs/api/ pages
 bun run lint:fix            # bun lint --fix + bun fmt + regenerate layout + API docs
 bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
 bun run active              # list active videos from videos.json
@@ -81,7 +79,7 @@ Direct CLI (from a video directory, e.g. `videos/map-starter`):
 `scenes.json` or `src/video.ts`; also `--duration 2 --scale 0.5 --out output/draft.mp4`,
 `--start 3 --duration 4 --fps 30 --crf 20`, `--audio assets/audio.m4a`). `--still <s>`
 writes `output/still-<s>.png` (or `--png <path>`) without ffmpeg. Full flag tables:
-[docs/api.md](docs/api.md#cli-reference).
+[docs/api/host-cli.md](docs/api/host-cli.md#cli-reference).
 
 ### Lint rules (Power of 10 in spirit)
 
@@ -139,7 +137,7 @@ at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBench
 Use the **compact API** for video code: one import, `f` for the frame, no repeated
 `frame.time` / helper arguments. Host helpers live at
 `@video/renderer/{preview,render,verify,cli,dev,build,benchmark,osm}`; the CLI is also
-exposed as `video-renderer`. **Full reference:** [docs/api.md](docs/api.md).
+exposed as `video-renderer`. **Full reference:** [docs/api/index.md](docs/api/index.md).
 
 ### Compact API cheat sheet
 
@@ -201,7 +199,7 @@ Style shorthands (full option objects work everywhere too):
   avatar into the pin head); `f.train` draws a top-down train (glow default 0);
   `f.arrival` draws track + station + train (or `pin`) from `from` (0..1) to the end,
   stopping a train `stopBefore` screen px short (ignored for `pin`), then pulsing.
-  Full option fields and defaults: [docs/api.md](docs/api.md#transit-tracks-stations-trains-and-arrivals).
+  Full option fields and defaults: [docs/api/transit-and-pins.md](docs/api/transit-and-pins.md#transit-tracks-stations-trains-and-arrivals).
 
 Scene windows in `render` (composed in draw order, faded automatically, skipped when
 opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),
@@ -219,7 +217,7 @@ shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPalette`, `printSt
 `printPinStyle`, `printCodeStyle`; `loadOptionalImage(source, opts?)` loads an image with a fallback warning.
 
 Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
-helpers are exported too; see [docs/api.md](docs/api.md) for signatures and option fields.
+helpers are exported too; see [docs/api/index.md](docs/api/index.md) for signatures and option fields.
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
 (`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.
 For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): `loadOsmBasemap` /
@@ -272,8 +270,8 @@ with a warning.
 - Capabilities that two or more videos need (or that are genuinely general) belong in
   `packages/renderer/src/` with TypeScript types, JSDoc, and tests in `tests/`.
 - Add JSDoc descriptions, option-field docs, defaults, and examples to public exports, then
-  run `bun run docs:api` to regenerate [docs/api.md](docs/api.md). Keep AGENTS.md to the
-  agent-start essentials; exhaustive API detail lives in the generated reference.
+  run `bun run docs:api` to regenerate [docs/api/index.md](docs/api/index.md). Keep AGENTS.md to the
+  agent-start essentials; API detail lives in the generated pages.
 - Keep `@video/renderer/src/index.ts` browser-safe: never import Node modules or
   `@napi-rs/canvas` outside `src/host/`. Both browser and Skia must be able to run every
   drawing function.

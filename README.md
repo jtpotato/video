@@ -220,7 +220,7 @@ inactive reference projects like `map-starter`.
 | `bun run test`              | `bun test` unit and Skia smoke checks                                                   |
 | `bun run bench`             | Renderer performance benchmarks with baseline comparison                                |
 | `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                           |
-| `bun run docs:api`          | Regenerate `docs/api.md` from renderer JSDoc                                            |
+| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from renderer JSDoc             |
 
 ### Per-project commands
 
@@ -301,7 +301,8 @@ render errors, non-finite numbers, or non-determinism.
 ## API at a glance
 
 The complete generated API reference — signatures, option fields, defaults, examples,
-host helpers, and CLI flags — lives in [docs/api.md](docs/api.md).
+host helpers, and CLI flags — lives in [docs/api/index.md](docs/api/index.md), split into
+one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md)).
 
 - **`video()` / `f`** — one import; `video({ duration, render })` fills 1080p60
   defaults and `f` exposes shapes, text, images, alpha, camera transforms,
@@ -323,7 +324,7 @@ host helpers, and CLI flags — lives in [docs/api.md](docs/api.md).
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 
-See [docs/api.md](docs/api.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
+See [docs/api/index.md](docs/api/index.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
 for the agent workflow, conventions, and compact cheat sheet.
 
 ## Modding and extending
@@ -336,7 +337,7 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
    tooling in `host/`. Add JSDoc to public exports and run `bun run docs:api` to update
-   `docs/api.md`; keep `AGENTS.md` to the agent-start essentials.
+   the generated pages under `docs/api/`; keep `AGENTS.md` to the agent-start essentials.
 3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
    switch scenes with the tabs in the preview; edits to `packages/renderer/src` are
    picked up immediately), and check every scene with `bun run verify <name>`.
@@ -347,7 +348,7 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    time).
 
 Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) for the workflow,
-conventions, and compact API cheat sheet, and [docs/api.md](docs/api.md) for the
+conventions, and compact API cheat sheet, and [docs/api/index.md](docs/api/index.md) for the
 complete generated API reference. The agent can change the library and the video in
 the same commit and validate the result with `bun run ci`.
 

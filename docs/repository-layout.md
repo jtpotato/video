@@ -9,7 +9,24 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── docs/
-│   ├── api.md                             # Generated API reference from renderer JSDoc (do not edit by hand)
+│   ├── api/
+│   │   ├── animation-and-camera.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── benchmark.md                   # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── caching-and-platform.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
+│   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── host-cli.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── host-osm.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── index.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── osm.md                         # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── scenes.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── shapes-and-plates.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── text.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── theme.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── transit-and-pins.md            # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   └── video-and-spec.md              # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   ├── installation.md
 │   ├── linting.md
 │   ├── osm.md

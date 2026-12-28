@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import {
@@ -16,6 +16,18 @@ const ROOT = resolve(import.meta.dir, '..');
 
 function read(path: string): string {
   return readFileSync(resolve(ROOT, path), 'utf8');
+}
+
+function allDocs(): string {
+  return Object.values(generateApiDocs()).join('\n');
+}
+
+function page(name: string): string {
+  const content = generateApiDocs()[name];
+  if (content === undefined) {
+    throw new Error(`Missing generated page: ${name}`);
+  }
+  return content;
 }
 
 function sourceFlags(path: string): string[] {
@@ -49,15 +61,75 @@ export class Thing {
 export const VALUES = ['a', 'b'] as const;
 `;
 
+describe('API docs generator — page layout', () => {
+  test('splits the reference into one page per area plus index and cheat sheet', () => {
+    expect(Object.keys(generateApiDocs()).sort()).toEqual([
+      'animation-and-camera.md',
+      'benchmark.md',
+      'caching-and-platform.md',
+      'cheatsheet.md',
+      'frame.md',
+      'host-cli.md',
+      'host-osm.md',
+      'host-preview.md',
+      'index.md',
+      'map-and-geo.md',
+      'osm.md',
+      'scenes.md',
+      'shapes-and-plates.md',
+      'text.md',
+      'theme.md',
+      'transit-and-pins.md',
+      'video-and-spec.md',
+    ]);
+  });
+
+  test('cheat sheet lists signatures only and stays small', () => {
+    const cheat = page('cheatsheet.md');
+    expect(cheat).toContain('function video(options: VideoOptions): VideoSpec');
+    expect(cheat).toContain('class Frame {');
+    expect(cheat).not.toContain('Ordered lon/lat waypoints along the rail line.');
+    expect(cheat.length).toBeLessThan(30000);
+  });
+});
+
+describe('API docs generator — navigation', () => {
+  test('generated pages match the generator output', () => {
+    const files = generateApiDocs();
+    for (const [name, content] of Object.entries(files)) {
+      expect(read(`docs/api/${name}`)).toBe(content);
+    }
+    const onDisk = readdirSync(resolve(ROOT, 'docs/api'))
+      .filter((name) => name.endsWith('.md'))
+      .sort();
+    expect(onDisk).toEqual(Object.keys(files).sort());
+    expect(existsSync(resolve(ROOT, 'docs/api.md'))).toBe(false);
+  });
+
+  test('index links every page and every page stays readable on its own', () => {
+    const index = page('index.md');
+    const files = generateApiDocs();
+    for (const name of Object.keys(files)) {
+      if (name !== 'index.md') {
+        expect(index).toContain(`](${name})`);
+      }
+    }
+    expect(index.length).toBeLessThan(6000);
+    for (const [name, content] of Object.entries(files)) {
+      expect(content.length, name).toBeLessThan(30000);
+    }
+  });
+});
+
 describe('API docs generator — core', () => {
   test('includes core sections and entries', () => {
-    const doc = generateApiDocs();
-    expect(doc).toContain('# API reference — `@video/renderer`');
-    expect(doc).toContain('## Contents');
-    expect(doc).toContain('## Quick start');
-    expect(doc).toContain('## Package entry points');
-    expect(doc).toContain('## Frame');
-    expect(doc).toContain('#### `Frame.arrival`');
+    const doc = allDocs();
+    expect(page('index.md')).toContain('# API reference — `@video/renderer`');
+    expect(page('index.md')).toContain('## Pages');
+    expect(page('index.md')).toContain('## Package entry points');
+    expect(page('video-and-spec.md')).toContain('## Quick start');
+    expect(page('frame.md')).toContain('# Frame');
+    expect(page('frame.md')).toContain('#### `Frame.arrival`');
     expect(doc).toContain('### `VideoSpec`');
     expect(doc).toContain('### `video`');
     expect(doc).toContain('### `scene`');
@@ -74,7 +146,7 @@ describe('API docs generator — core', () => {
   });
 
   test('documents option fields, defaults, and examples', () => {
-    const doc = generateApiDocs();
+    const doc = allDocs();
     expect(doc).toContain('Ordered lon/lat waypoints along the rail line.');
     expect(doc).toContain('Rail line width in screen pixels (default 12).');
     expect(doc).toContain('**Example**');
@@ -85,7 +157,7 @@ describe('API docs generator — core', () => {
 
 describe('API docs generator — host and CLI', () => {
   test('includes host helpers and CLI flags', () => {
-    const doc = generateApiDocs();
+    const doc = allDocs();
     expect(doc).toContain('### `mountPreview`');
     expect(doc).toContain('### `mountPreviewScenes`');
     expect(doc).toContain('### `PreviewHandle`');
@@ -106,10 +178,6 @@ describe('API docs generator — host and CLI', () => {
     expect(doc).toContain('`--bbox`');
     expect(doc).toContain('`--max-regression`');
     expect(doc).toContain('`--outdir`');
-  });
-
-  test('docs/api.md matches the generator output', () => {
-    expect(read('docs/api.md')).toBe(generateApiDocs());
   });
 });
 
