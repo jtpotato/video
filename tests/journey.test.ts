@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  arrivalLeg,
   cameraForBounds,
   drawJourney,
   Frame,
@@ -244,5 +245,31 @@ describe('drawJourney bus mode', () => {
       },
     ]);
     expect(result.at).toBeDefined();
+  });
+});
+
+describe('arrivalLeg', () => {
+  test('fills arrival defaults and keeps explicit overrides', () => {
+    const leg = arrivalLeg({
+      points: railPoints,
+      start: 'go',
+      duration: 2,
+      from: 0.2,
+      pin: { color: '#fff' },
+      station: { code: 'A1' },
+      label: { primary: 'Alpha' },
+      stop: { pulse: false },
+    });
+    expect(leg.mode).toBe('rail');
+    expect(leg.path).toBe(false);
+    expect(leg.from).toBe(0.2);
+    expect(leg.marker).toEqual({ pin: { color: '#fff' } });
+    expect(leg.stop).toEqual({
+      symbol: 'station',
+      station: { code: 'A1' },
+      label: { primary: 'Alpha' },
+      labelOffset: [0, -178],
+      pulse: false,
+    });
   });
 });

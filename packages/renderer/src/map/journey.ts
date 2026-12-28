@@ -1,6 +1,12 @@
 /** @layout Multi-leg journeys: timed travel across modes with path reveal, stops, and labels */
 
-import { clamp01, easeInOutCubic, type Easing, fadeWindow } from '../core/animation.ts';
+import {
+  clamp01,
+  easeInOutCubic,
+  easeOutCubic,
+  type Easing,
+  fadeWindow,
+} from '../core/animation.ts';
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/scene.ts';
@@ -123,6 +129,63 @@ export interface JourneyOptions {
   alpha?: number;
   /** Stop decoration drawn at the journey's first point (e.g. an origin station). */
   origin?: JourneyStop;
+}
+
+/** Options for `arrivalLeg()`. */
+export interface ArrivalLegOptions {
+  /** Ordered lon/lat waypoints ending at the arrival point. */
+  points: LonLat[];
+  /** Start time in seconds or a timeline marker name. */
+  start: TimeRef;
+  /** Travel duration in seconds. */
+  duration: number;
+  /** Fraction of the path (0..1) where travel begins (default 0). */
+  from?: number;
+  /** Station badge style for the arrival stop. */
+  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+  /** Arrival stop place label. */
+  label?: PlaceLabel;
+  /** Screen-pixel offset for the label (default `[0, -178]`). */
+  labelOffset?: Vec2;
+  /** Pin style for the travelling marker. */
+  pin?: PinStyle;
+  /** Travel mode (default `'rail'`). */
+  mode?: JourneyMode;
+  /** Easing for travel progress (default `easeOutCubic`). */
+  ease?: Easing;
+  /** Leg path style, or `false` to hide the path (default `false`). */
+  path?: JourneyPathStyle | false;
+  /** Stop symbol drawn at the arrival point (default `'station'`). */
+  symbol?: JourneyStopSymbol;
+  /** Extra stop decoration options merged over the defaults. */
+  stop?: Partial<JourneyStop>;
+}
+
+/**
+ * Build a single-leg arrival: a pinned traveller moves along `points` and arrives at
+ * a station badge and place label, with the approach path hidden.
+ *
+ * @param options Arrival path, timing, and stop styling.
+ */
+export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
+  const { points, start, duration, from, station, label, pin, stop } = options;
+  return {
+    mode: options.mode ?? 'rail',
+    points,
+    start,
+    duration,
+    from,
+    ease: options.ease ?? easeOutCubic,
+    path: options.path ?? false,
+    marker: pin ? { pin } : 'pin',
+    stop: {
+      symbol: options.symbol ?? 'station',
+      station,
+      label,
+      labelOffset: options.labelOffset ?? [0, -178],
+      ...stop,
+    },
+  };
 }
 
 /** One leg resolved to timing and travel progress for a specific moment. */

@@ -1,6 +1,6 @@
 /** @layout Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18) */
 
-import { easeOutCubic, type Frame, timeline, video } from '@video/renderer';
+import { arrivalLeg, type Frame, timeline, video } from '@video/renderer';
 
 import { maxwellBasemap } from './data/basemap.ts';
 import { telApproach } from './data/lines.ts';
@@ -13,21 +13,16 @@ const cues = timeline({
 });
 
 function drawJourney(f: Frame): void {
-  f.journey({
-    mode: 'rail',
-    points: telApproach,
-    start: 'approach',
-    duration: cues.arrive - cues.approach,
-    ease: easeOutCubic,
-    path: false,
-    marker: { pin: pinStyle },
-    stop: {
-      symbol: 'station',
+  f.journey(
+    arrivalLeg({
+      points: telApproach,
+      start: 'approach',
+      duration: cues.arrive - cues.approach,
+      pin: pinStyle,
       station: { ...stationStyle, code: 'TE18', color: telBrown },
       label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
-      labelOffset: [0, -178],
-    },
-  });
+    }),
+  );
 }
 
 export default video({

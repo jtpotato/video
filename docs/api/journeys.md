@@ -98,6 +98,38 @@ Options for `drawJourney()` / `f.journey()`.
 | `alpha?`    | `number`       | Opacity multiplier for every element (default 1).                                           |
 | `origin?`   | `JourneyStop`  | Stop decoration drawn at the journey's first point (e.g. an origin station).                |
 
+### `ArrivalLegOptions`
+
+Options for `arrivalLeg()`.
+
+| Field          | Type                                                                 | Description                                                    |
+| -------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `points`       | `LonLat[]`                                                           | Ordered lon/lat waypoints ending at the arrival point.         |
+| `start`        | `TimeRef`                                                            | Start time in seconds or a timeline marker name.               |
+| `duration`     | `number`                                                             | Travel duration in seconds.                                    |
+| `from?`        | `number`                                                             | Fraction of the path (0..1) where travel begins (default 0).   |
+| `station?`     | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse' \| 'label'>` | Station badge style for the arrival stop.                      |
+| `label?`       | `PlaceLabel`                                                         | Arrival stop place label.                                      |
+| `labelOffset?` | `Vec2`                                                               | Screen-pixel offset for the label (default `[0, -178]`).       |
+| `pin?`         | `PinStyle`                                                           | Pin style for the travelling marker.                           |
+| `mode?`        | `JourneyMode`                                                        | Travel mode (default `'rail'`).                                |
+| `ease?`        | `Easing`                                                             | Easing for travel progress (default `easeOutCubic`).           |
+| `path?`        | `JourneyPathStyle \| false`                                          | Leg path style, or `false` to hide the path (default `false`). |
+| `symbol?`      | `JourneyStopSymbol`                                                  | Stop symbol drawn at the arrival point (default `'station'`).  |
+| `stop?`        | `Partial<JourneyStop>`                                               | Extra stop decoration options merged over the defaults.        |
+
+### `arrivalLeg`
+
+Build a single-leg arrival: a pinned traveller moves along `points` and arrives at a station badge and place label, with the approach path hidden.
+
+```ts
+function arrivalLeg(options: ArrivalLegOptions): JourneyLeg
+```
+
+| Parameter | Type                | Description                             |
+| --------- | ------------------- | --------------------------------------- |
+| `options` | `ArrivalLegOptions` | Arrival path, timing, and stop styling. |
+
 ### `ResolvedJourneyLeg`
 
 One leg resolved to timing and travel progress for a specific moment.

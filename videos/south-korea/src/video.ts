@@ -1,6 +1,6 @@
 /** @layout Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map */
 
-import { easeOutCubic, type Frame, lonLatBounds, timeline, video } from '@video/renderer';
+import { arrivalLeg, type Frame, lonLatBounds, timeline, video } from '@video/renderer';
 
 import { line4 } from './data/line4.ts';
 import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
@@ -12,22 +12,17 @@ const cues = timeline({
 });
 
 function drawArrival(f: Frame): void {
-  f.journey({
-    mode: 'rail',
-    points: line4,
-    start: 'trainApproach',
-    duration: cues.trainArrives - cues.trainApproach,
-    from: 0.58,
-    ease: easeOutCubic,
-    path: false,
-    marker: { pin: pinStyle },
-    stop: {
-      symbol: 'station',
+  f.journey(
+    arrivalLeg({
+      points: line4,
+      start: 'trainApproach',
+      duration: cues.trainArrives - cues.trainApproach,
+      from: 0.58,
+      pin: pinStyle,
       station: { ...stationStyle, code: '408' },
       label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
-      labelOffset: [0, -178],
-    },
-  });
+    }),
+  );
 }
 
 export default video({

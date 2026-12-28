@@ -1,6 +1,6 @@
 /** @layout Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line */
 
-import { easeOutCubic, type Frame, timeline, video } from '@video/renderer';
+import { arrivalLeg, type Frame, timeline, video } from '@video/renderer';
 
 import { westBasemap } from './data/basemap.ts';
 import { pioneerApproach } from './data/lines.ts';
@@ -13,22 +13,17 @@ const cues = timeline({
 });
 
 function drawJourney(f: Frame): void {
-  f.journey({
-    mode: 'rail',
-    points: pioneerApproach,
-    start: 'approach',
-    duration: cues.arrive - cues.approach,
-    from: 0.3,
-    ease: easeOutCubic,
-    path: false,
-    marker: { pin: pinStyle },
-    stop: {
-      symbol: 'station',
+  f.journey(
+    arrivalLeg({
+      points: pioneerApproach,
+      start: 'approach',
+      duration: cues.arrive - cues.approach,
+      from: 0.3,
+      pin: pinStyle,
       station: { ...stationStyle, code: 'EW28', color: ewlGreen },
       label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
-      labelOffset: [0, -178],
-    },
-  });
+    }),
+  );
 }
 
 export default video({

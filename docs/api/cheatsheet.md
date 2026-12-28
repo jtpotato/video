@@ -1169,6 +1169,22 @@ interface JourneyOptions {
   alpha?: number;
   origin?: JourneyStop;
 }
+interface ArrivalLegOptions {
+  points: LonLat[];
+  start: TimeRef;
+  duration: number;
+  from?: number;
+  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+  label?: PlaceLabel;
+  labelOffset?: Vec2;
+  pin?: PinStyle;
+  mode?: JourneyMode;
+  ease?: Easing;
+  path?: JourneyPathStyle | false;
+  symbol?: JourneyStopSymbol;
+  stop?: Partial<JourneyStop>;
+}
+function arrivalLeg(options: ArrivalLegOptions): JourneyLeg
 interface ResolvedJourneyLeg {
   leg: JourneyLeg;
   index: number;
