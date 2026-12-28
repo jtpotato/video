@@ -146,14 +146,17 @@ video/
 │   │   │   │   ├── basemap.ts
 │   │   │   │   ├── cache.ts
 │   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
+│   │   │   │   ├── ktx.ts                 # Gyeongbu high-speed railway (KTX Seoul → Busan) alignment and station positions
 │   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
+│   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── flights-timeline.json
+│   │   ├── ktx-timeline.json
 │   │   ├── package.json
 │   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
 │   │   ├── timeline.json

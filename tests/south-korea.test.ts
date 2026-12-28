@@ -13,6 +13,7 @@ import {
 } from '@video/renderer';
 
 import { basemap } from '../videos/south-korea/src/data/basemap.ts';
+import { ktxPath, ktxStops } from '../videos/south-korea/src/data/ktx.ts';
 import {
   buramsanStation,
   byeollaeByeolgaram,
@@ -20,6 +21,7 @@ import {
   line4Full,
 } from '../videos/south-korea/src/data/line4.ts';
 import flightsVideo, { ICN, legRoutes, MEL, TPE } from '../videos/south-korea/src/flights.ts';
+import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -299,6 +301,66 @@ describe('south-korea flights labels', () => {
       'CI58',
       'CI160',
     ]) {
+      expect(joined).toContain(label);
+    }
+  });
+});
+
+const ktxMarkers = ktxVideo.markers!;
+
+function renderKtx(time: number): { name: string; args: unknown[] }[] {
+  const { ctx, calls } = createMockCtx();
+  renderFrame(ktxVideo, ctx, time);
+  return calls;
+}
+
+describe('south-korea ktx route', () => {
+  test('uses the Gyeongbu high-speed alignment from Seoul to Busan', () => {
+    expect(ktxPath.length).toBeGreaterThan(1500);
+    expect(ktxPath[0]![0]).toBeCloseTo(126.97, 1);
+    expect(ktxPath[0]![1]).toBeCloseTo(37.55, 1);
+    expect(ktxPath.at(-1)![0]).toBeCloseTo(129.04, 1);
+    expect(ktxPath.at(-1)![1]).toBeCloseTo(35.11, 1);
+    expect(Math.max(...ktxPath.map(([, lat]) => lat))).toBeGreaterThan(37.5);
+    expect(Math.min(...ktxPath.map(([, lat]) => lat))).toBeLessThan(35.2);
+  });
+
+  test('orders the main stations along the route', () => {
+    const { seoul, daejeon, dongdaegu, busan } = ktxStops;
+    expect(seoul.fraction).toBe(0);
+    expect(daejeon.fraction).toBeGreaterThan(0.3);
+    expect(daejeon.fraction).toBeLessThan(0.5);
+    expect(dongdaegu.fraction).toBeGreaterThan(0.6);
+    expect(dongdaegu.fraction).toBeLessThan(0.8);
+    expect(busan.fraction).toBeGreaterThan(0.95);
+  });
+});
+
+describe('south-korea ktx scene', () => {
+  test('declares ordered markers and a duration past arrival', () => {
+    expect(ktxMarkers.departSeoul!).toBeGreaterThan(0);
+    expect(ktxMarkers.arriveBusan!).toBeGreaterThan(ktxMarkers.departSeoul!);
+    expect(ktxVideo.duration).toBeGreaterThan(ktxMarkers.arriveBusan!);
+    expect(ktxVideo.duration).toBeLessThanOrEqual(16);
+  });
+
+  test('labels every station and attributes OSM data', () => {
+    const texts = renderKtx(ktxVideo.duration - 0.2)
+      .filter((call) => call.name === 'fillText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    const labels = [
+      '서울',
+      'Seoul Station',
+      '대전',
+      'Daejeon',
+      '동대구',
+      'Dongdaegu',
+      '부산',
+      'Busan Station',
+      'OpenStreetMap',
+    ];
+    for (const label of labels) {
       expect(joined).toContain(label);
     }
   });

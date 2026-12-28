@@ -3,6 +3,7 @@
   "scenes": {
     "arrival": "src/video.ts",
     "walk": "src/walk.ts",
-    "flights": "src/flights.ts"
+    "flights": "src/flights.ts",
+    "ktx": "src/ktx.ts"
   }
 }
