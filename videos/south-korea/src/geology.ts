@@ -251,38 +251,14 @@ function drawTown(f: Frame, town: Town): void {
   });
 }
 
-function drawTitle(f: Frame): void {
-  const alpha = f.fade(0.15, cues.bukhansan - 0.5, 0.6);
-  if (alpha <= 0) {
-    return;
-  }
-  f.placeLabel(
-    [f.width / 2, 118],
-    { primary: '서울의 화강암 산맥', secondary: "SEOUL'S GRANITE MOUNTAINS" },
-    { offset: [0, 0], alpha },
-  );
-}
-
-function drawRingTitle(f: Frame, weight: number): void {
-  f.placeLabel(
-    [f.width / 2, 118],
-    { primary: '쥐라기 화강암 관입', secondary: 'JURASSIC GRANITE PLUTONS AROUND SEOUL' },
-    { offset: [0, 0], alpha: weight },
-  );
-}
-
-/** Screen-space layer: title, town names, mountain labels, and ring caption. */
+/** Screen-space layer: town names and mountain labels. */
 export function drawAnnotations(f: Frame): void {
-  drawTitle(f);
   for (const town of towns) {
     drawTown(f, town);
   }
   const state = highlightAt(f.time);
   for (const mountain of mountains) {
     drawMountain(f, mountain, state);
-  }
-  if (state && state.weight > 0.01 && state.region.key === 'granites') {
-    drawRingTitle(f, state.weight);
   }
 }
 
