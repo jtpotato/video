@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   type ArrivalOptions,
   cameraForBounds,
+  cumulativeLengths,
   drawArrival,
   drawStation,
   drawTrack,
@@ -89,6 +90,33 @@ function tieMidpoints(calls: { name: string; args: unknown[] }[]): Vec2[] {
 
 function distance(a: Vec2, b: Vec2): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+function distanceToSegment(point: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  const k =
+    lengthSq > 0
+      ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSq))
+      : 0;
+  return Math.hypot(point[0] - (a[0] + dx * k), point[1] - (a[1] + dy * k));
+}
+
+function distanceToPolyline(point: Vec2, polyline: Vec2[]): number {
+  let best = Infinity;
+  for (let i = 1; i < polyline.length; i++) {
+    best = Math.min(best, distanceToSegment(point, polyline[i - 1]!, polyline[i]!));
+  }
+  return best;
+}
+
+function pinTip(calls: { name: string; args: unknown[] }[]): Vec2 {
+  return calls.find((c) => c.name === 'moveTo')!.args as Vec2;
+}
+
+function trainPosition(calls: { name: string; args: unknown[] }[]): Vec2 {
+  return calls.find((c) => c.name === 'translate')!.args as Vec2;
 }
 
 describe('polyline sampling', () => {
@@ -426,6 +454,78 @@ describe('arrival pin alignment', () => {
     const stationBadge = calls.findIndex((c) => c.name === 'arc' && c.args[2] === 13);
     expect(pinBody).toBeGreaterThanOrEqual(0);
     expect(stationBadge).toBeGreaterThan(pinBody);
+  });
+});
+
+const curved: LonLat[] = [
+  [127.08, 37.67],
+  [127.095, 37.675],
+  [127.108, 37.668],
+  [127.1163, 37.6678],
+];
+
+describe('arrival path sampling', () => {
+  test('pin tip lies on the projected polyline at every progress', () => {
+    for (const progress of [0, 0.15, 0.35, 0.5, 0.7, 0.9, 1]) {
+      const { frame, calls } = makeFrame(progress * 4);
+      drawArrival(frame, {
+        points: curved,
+        start: 0,
+        duration: 4,
+        track: false,
+        pin: { size: 80 },
+      });
+      const polyline = curved.map((point) => frame.screen(point));
+      expect(distanceToPolyline(pinTip(calls), polyline)).toBeLessThan(1e-3);
+    }
+  });
+
+  test('pin stays on the track under camera rotation', () => {
+    const rotated = { ...camera, rotation: 0.6 };
+    for (const progress of [0.2, 0.5, 0.8]) {
+      const { frame, calls } = makeFrame(progress * 4, {}, rotated);
+      drawArrival(frame, {
+        points: curved,
+        start: 0,
+        duration: 4,
+        track: false,
+        pin: { size: 80 },
+      });
+      const polyline = curved.map((point) => frame.screen(point));
+      expect(distanceToPolyline(pinTip(calls), polyline)).toBeLessThan(1e-3);
+    }
+  });
+});
+
+describe('arrival path parameterization', () => {
+  test('pin and train share the same arc-length parameterization', () => {
+    const pinFrame = makeFrame(1.6);
+    drawArrival(pinFrame.frame, {
+      points: curved,
+      start: 0,
+      duration: 4,
+      track: false,
+      pin: { size: 80 },
+    });
+    const trainFrame = makeFrame(1.6);
+    drawArrival(trainFrame.frame, { points: curved, start: 0, duration: 4, track: false });
+    const tip = pinTip(pinFrame.calls);
+    const at = trainPosition(trainFrame.calls);
+    expect(tip[0]).toBeCloseTo(at[0], 6);
+    expect(tip[1]).toBeCloseTo(at[1], 6);
+  });
+
+  test('stopBefore stops the train an exact screen distance short of the station', () => {
+    for (const cam of [camera, { ...camera, rotation: 0.6 }]) {
+      const { frame, calls } = makeFrame(4, {}, cam);
+      drawArrival(frame, { points: curved, start: 0, duration: 4, stopBefore: 120 });
+      const polyline = curved.map((point) => frame.screen(point));
+      const total = cumulativeLengths(polyline).total;
+      const expected = samplePath(polyline, (total - 120) / total)!.at;
+      const at = trainPosition(calls);
+      expect(at[0]).toBeCloseTo(expected[0], 3);
+      expect(at[1]).toBeCloseTo(expected[1], 3);
+    }
   });
 });
 

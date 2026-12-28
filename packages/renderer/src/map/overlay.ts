@@ -3,8 +3,8 @@
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TextStyle } from '../draw/text.ts';
-import { cumulativeLengths, fractionBetween, segmentPoint, trimPolyline } from './path.ts';
-import { type LonLat, lonLatToWorld, pixelsPerMetre } from './projection.ts';
+import { samplePath, trimPolyline } from './path.ts';
+import { type LonLat, lonLatToWorld, pixelsPerMetre, worldToLonLat } from './projection.ts';
 
 /** Screen-space position of a lon/lat location under `camera`. */
 export function locationToScreen(
@@ -294,7 +294,7 @@ function projectRoute(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
   return points.map((p) => locationToScreen(p, frame, camera));
 }
 
-/** Interpolate a lon/lat position along a route by distance fraction (0..1). */
+/** Interpolate a lon/lat position along a route by projected distance fraction (0..1). */
 export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (points.length === 0) {
     return [0, 0];
@@ -302,15 +302,14 @@ export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (points.length === 1 || progress <= 0) {
     return points[0]!;
   }
-  const { lengths, total } = cumulativeLengths(points.map((p) => lonLatToWorld(p)));
-  const target = Math.min(1, progress) * total;
-  for (let i = 1; i < points.length; i++) {
-    if (lengths[i]! >= target) {
-      const k = fractionBetween(lengths, i, target);
-      return segmentPoint(points[i - 1]!, points[i]!, k);
-    }
+  if (progress >= 1) {
+    return points[points.length - 1]!;
   }
-  return points[points.length - 1]!;
+  const sample = samplePath(
+    points.map((p) => lonLatToWorld(p)),
+    progress,
+  );
+  return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
 }
 
 /** Draw an animated screen-space route between lon/lat waypoints. */

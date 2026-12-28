@@ -19,11 +19,6 @@ function projectWorld(points: Vec2[], frame: Frame, camera: Camera): Vec2[] {
   return points.map((point) => frame.toScreen(point, camera));
 }
 
-/** Project a lon/lat path to screen pixels. */
-function projectPath(points: LonLat[], frame: Frame, camera: Camera): Vec2[] {
-  return projectWorld(worldPath(points), frame, camera);
-}
-
 function locationToScreen(location: LonLat, frame: Frame, camera: Camera): Vec2 {
   return frame.toScreen(lonLatToWorld(location), camera);
 }
@@ -387,10 +382,28 @@ function resolveTrainBody(frame: Frame, options: TrainOptions): TrainBody {
   };
 }
 
+function sampleScreenPath(
+  points: LonLat[],
+  progress: number,
+  frame: Frame,
+  camera: Camera,
+): { at: Vec2; angle: number } | undefined {
+  const sample = samplePath(worldPath(points), progress);
+  if (!sample) {
+    return undefined;
+  }
+  const at = frame.toScreen(sample.at, camera);
+  const ahead = frame.toScreen(
+    [sample.at[0] + sample.tangent[0], sample.at[1] + sample.tangent[1]],
+    camera,
+  );
+  return { at, angle: Math.atan2(ahead[1] - at[1], ahead[0] - at[0]) };
+}
+
 /** Draw a top-down train oriented along a lon/lat path; returns its screen position. */
 export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined {
   const camera = options.camera ?? frame.camera;
-  const sample = samplePath(projectPath(options.points, frame, camera), options.progress);
+  const sample = sampleScreenPath(options.points, options.progress, frame, camera);
   if (!sample) {
     return undefined;
   }
@@ -446,9 +459,9 @@ function travelProgress(frame: Frame, options: ArrivalOptions, progress: number)
   let end = 1;
   if (stopBefore > 0) {
     const camera = options.camera ?? frame.camera;
-    const total = cumulativeLengths(projectPath(options.points, frame, camera)).total;
+    const total = cumulativeLengths(worldPath(options.points)).total;
     if (total > 0) {
-      end = Math.max(0, (total - stopBefore) / total);
+      end = Math.max(0, (total - stopBefore / camera.zoom) / total);
     }
   }
   return from + progress * (Math.max(from, end) - from);
