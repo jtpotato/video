@@ -14,9 +14,9 @@ video/
 │   │   ├── benchmark.md                   # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── caching-and-platform.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
+│   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-cli.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── host-osm.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── index.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -33,6 +33,21 @@ video/
 │   ├── rendering-engine-research.md
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── packages/
+│   ├── data/
+│   │   ├── src/
+│   │   │   ├── host/
+│   │   │   │   ├── cli-flags.ts           # CLI flag metadata for the data fetch CLI, shared with the API reference
+│   │   │   │   └── cli.ts                 # CLI for fetching OSM basemaps and routes into cached JSON files
+│   │   │   ├── osm/
+│   │   │   │   ├── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+│   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
+│   │   │   │   └── load.ts                # Auto-fetching cached OSM basemap and route loader
+│   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
+│   │   │   ├── index.ts                   # Browser-safe public API: cached OSM loaders and world-atlas maps
+│   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
+│   │   ├── README.md
+│   │   ├── package.json
+│   │   └── tsconfig.build.json
 │   └── renderer/
 │       ├── fonts/
 │       │   ├── NotoSans-Variable.ttf
@@ -64,10 +79,9 @@ video/
 │       │   │   ├── benchmark.ts           # Benchmark runner, statistics, and baseline reports
 │       │   │   ├── build.ts               # Build a video's preview page into a static dist bundle
 │       │   │   ├── cli-flags.ts           # CLI flag metadata shared by the host scripts and the generated API reference
-│       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, MP4 export, and OSM fetch
+│       │   │   ├── cli.ts                 # CLI entry point: still PNG, checks, contact sheets, and MP4 export
 │       │   │   ├── dev.ts                 # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
-│       │   │   ├── osm.ts                 # Host-side OSM CLI and re-exports of browser-safe Overpass fetch helpers
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts            # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
@@ -84,9 +98,6 @@ video/
 │       │   │   ├── pathfind.ts            # GeoJSON path graph construction and shortest-path solving
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
-│       │   ├── osm/
-│       │   │   ├── data.ts                # Auto-fetching cached OSM data loader for basemaps and routes
-│       │   │   └── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md
@@ -104,8 +115,6 @@ video/
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── world.ts
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
 │   │   ├── package.json                   # Reference video scripts and dependencies
 │   │   └── timeline.json                  # Named audio-sync markers (seconds)

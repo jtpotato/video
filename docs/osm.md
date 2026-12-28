@@ -1,18 +1,29 @@
 # OSM basemaps and routes
 
-`@video/renderer` ships a fixed OSM layer taxonomy, built-in dark/light styles, and an
-auto-fetching Overpass loader, so a new map video is one import and one line to draw it.
-Fetched data is cached as JSON under `videos/<name>/src/data/` and gitignored; a fresh
-clone fetches it automatically on first run.
+Drawing stays in `@video/renderer` (fixed OSM layer taxonomy and built-in dark/light styles);
+network fetching and caching live in `@video/data`, so a new map video is two imports and
+one line to draw. Fetched data is cached as JSON under `videos/<name>/src/data/` and
+gitignored; a fresh clone fetches it automatically on first run.
+
+## Package split
+
+- **`@video/renderer`** draws: `f.osm`, `f.points`, `OSM_LAYERS`, `OSM_STYLES`,
+  `asGeoJSON`. It never imports `@video/data`.
+- **`@video/data`** fetches and prepares data in renderer-compatible shapes (GeoJSON
+  FeatureCollection, lon/lat paths, world-atlas maps). It depends on `@video/renderer`
+  only for shared types and the OSM layer taxonomy.
+- New data sources (geology/DEM, flight tracks) live in `packages/data/src/` with the same
+  cached loader in `packages/data/src/cache.ts`, a fetch/prepare function returning
+  renderer-compatible values, and the same disk/HTTP cache semantics.
 
 ## Auto-fetching cached data (recommended)
 
-Use `loadOsmBasemap()` and `loadOsmRoute()` from `@video/renderer` (also re-exported from
-`@video/renderer/osm`). They read the local cache file when present; when it is missing
+Use `loadOsmBasemap()` and `loadOsmRoute()` from `@video/data` (also available from
+`@video/data/osm`). They read the local cache file when present; when it is missing
 they fetch from Overpass, write the cache, and continue — no manual setup step.
 
 ```ts
-import { loadOsmBasemap, loadOsmRoute } from '@video/renderer';
+import { loadOsmBasemap, loadOsmRoute } from '@video/data';
 
 const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
   cache: new URL('./data/basemap.json', import.meta.url), // Bun cache file
@@ -48,10 +59,13 @@ const route = await loadOsmRoute(2718884, {
 From the repository root (or any directory, with the path adjusted):
 
 ```bash
-bun packages/renderer/src/host/cli.ts osm \
+bun packages/data/src/host/cli.ts osm \
   --bbox 127.05,37.64,127.14,37.71 \
   --out videos/<name>/src/data/basemap.json
 ```
+
+After `bun install`, the CLI is also available as `video-data osm ...` (or
+`bunx video-data osm ...`).
 
 `--bbox` is `west,south,east,north` in degrees. The command writes a compact GeoJSON
 `FeatureCollection` whose features carry `properties.layer`; coordinates are rounded to
@@ -87,7 +101,8 @@ become `Polygon`/`MultiPolygon` with holes.
 ## Draw a basemap
 
 ```ts
-import { loadOsmBasemap, video } from '@video/renderer';
+import { loadOsmBasemap } from '@video/data';
+import { video } from '@video/renderer';
 
 const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
   cache: new URL('./data/basemap.json', import.meta.url),
@@ -144,7 +159,7 @@ returns their screen positions. Options: `radius`/`size`, `color`/`fill`, `strok
 ## Fetch a transit route
 
 ```ts
-import { loadOsmRoute } from '@video/renderer';
+import { loadOsmRoute } from '@video/data';
 
 const line4 = await loadOsmRoute(2718884, {
   cache: new URL('./data/route-2718884.json', import.meta.url),
@@ -155,7 +170,7 @@ const line4 = await loadOsmRoute(2718884, {
 Or fetch manually with the CLI:
 
 ```bash
-bun packages/renderer/src/host/cli.ts osm \
+bun packages/data/src/host/cli.ts osm \
   --route 2718884 \
   --out videos/<name>/src/data/line4.json
 ```
@@ -180,7 +195,7 @@ against official sources.
 Use `routeSegment` to animate only part of a line, then draw it with the transit helpers:
 
 ```ts
-import { routeSegment } from '@video/renderer/osm';
+import { routeSegment } from '@video/data';
 
 import line4 from './data/line4.json';
 
@@ -208,17 +223,38 @@ codeStyle })` and `f.pin(location, { color, ring, ringWidth, glow: false, shadow
 `f.osm(data, { variant: 'light' })` pairs with a warm paper `theme.background` such as
 `#f4f2ec`.
 
+## World maps
+
+`@video/data` also decodes the bundled `world-atlas` Natural Earth TopoJSON into
+renderer-compatible GeoJSON (no network access):
+
+```ts
+import { loadWorldMap } from '@video/data';
+import { video } from '@video/renderer';
+
+const { countries, borders, land } = await loadWorldMap({ resolution: '110m' });
+
+export default video({
+  duration: 8,
+  render: (f) => {
+    f.clear(f.theme.water);
+    f.geo(land, { fill: f.theme.land });
+    f.geo(countries, { fill: f.theme.land, stroke: f.theme.border, width: 1.2 });
+    f.geo(borders, { stroke: f.theme.border, width: 1.4, alpha: 0.8 });
+  },
+});
+```
+
+`countries` feature ids are ISO numeric codes; `resolution` accepts `'110m'` (default) or
+`'50m'`.
+
 ## Programmatic API
 
-Browser-safe helpers exported from `@video/renderer` (and `@video/renderer/osm`):
+Browser-safe data helpers exported from `@video/data` (and `@video/data/osm`):
 
 - `loadOsmBasemap(bbox, { cache, url?, layers?, refresh?, endpoint?, timeoutMs?, retries?,
 retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection`
 - `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute`
-- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints` — drawing helpers.
-
-Host helpers from `@video/renderer/osm`:
-
 - `fetchOsm(bbox, { endpoint?, layers?, timeoutMs?, retries?, retryDelayMs? })` →
   `FeatureCollection`
 - `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
@@ -226,4 +262,10 @@ Host helpers from `@video/renderer/osm`:
   or names), inclusive, always running from `from` to `to`
 - `overpassToGeoJSON(response, { layers? })`, `parseOsmRoute(response, relationId?)`,
   `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
-  `parseBbox(value)` — pure functions used by the CLI and unit tests (no network).
+  `parseBbox(value)` — pure functions used by the CLI and unit tests (no network)
+- `loadWorldMap({ resolution? })` → `{ countries, borders, land }`
+- `loadCachedJson(kind, options, fetchFresh)` — shared JSON cache for new data sources.
+
+Drawing helpers exported from `@video/renderer`:
+
+- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`.

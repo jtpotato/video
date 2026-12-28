@@ -8,9 +8,10 @@
 jtpotato's video illustration stack.
 
 This repository is a small **Bun workspace monorepo**: a custom Canvas2D rendering
-engine (`@video/renderer`) plus each video as its own project. Frames are pure
-functions of time, so one draw path powers an interactive browser preview,
-single-frame PNGs, automated frame checks, and deterministic 60fps H.264 exports.
+engine (`@video/renderer`), a data-fetching library (`@video/data`), plus each video
+as its own project. Frames are pure functions of time, so one draw path powers an
+interactive browser preview, single-frame PNGs, automated frame checks, and
+deterministic 60fps H.264 exports.
 
 > **How can I use this?** If you want to make or modify a video — especially
 > with an AI coding agent — **clone the repo or click "Use this template" and edit
@@ -160,7 +161,7 @@ makes scrubbing, single-frame checks, and deterministic 60fps export possible. S
 From the repository root:
 
 ```bash
-bun install     # install workspaces and build @video/renderer/dist
+bun install     # install workspaces and build package dist bundles
 bun run dev     # live preview for active projects (one server per project)
 bun run verify  # frame checks + contact sheets for every scene of active projects
 bun run render  # export every scene of active projects to MP4
@@ -204,23 +205,23 @@ inactive reference projects like `map-starter`.
 
 ### Root commands
 
-| Command                     | What it does                                                                            |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `bun install`               | Install workspaces and build `@video/renderer/dist` (postinstall)                       |
-| `bun run dev [project]`     | Start one preview server per active project (or one project); switch scenes in the UI   |
-| `bun run verify [project]`  | Frame checks + contact sheets for every scene of active projects (or one project)       |
-| `bun run render [project]`  | Export every scene of active projects (or one project) to MP4                           |
-| `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)           |
-| `bun run build [project]`   | Build `@video/renderer` and static preview bundles for active projects (or one project) |
-| `bun run active`            | List active video projects from `videos.json`                                           |
-| `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel   |
-| `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`)   |
-| `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                       |
-| `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                       |
-| `bun run test`              | `bun test` unit and Skia smoke checks                                                   |
-| `bun run bench`             | Renderer performance benchmarks with baseline comparison                                |
-| `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                           |
-| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from renderer JSDoc             |
+| Command                     | What it does                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `bun install`               | Install workspaces and build package `dist` bundles (postinstall)                     |
+| `bun run dev [project]`     | Start one preview server per active project (or one project); switch scenes in the UI |
+| `bun run verify [project]`  | Frame checks + contact sheets for every scene of active projects (or one project)     |
+| `bun run render [project]`  | Export every scene of active projects (or one project) to MP4                         |
+| `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)         |
+| `bun run build [project]`   | Build package `dist` bundles and static previews for active projects (or one project) |
+| `bun run active`            | List active video projects from `videos.json`                                         |
+| `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel |
+| `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`) |
+| `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                     |
+| `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                     |
+| `bun run test`              | `bun test` unit and Skia smoke checks                                                 |
+| `bun run bench`             | Renderer performance benchmarks with baseline comparison                              |
+| `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                         |
+| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc            |
 
 ### Per-project commands
 
@@ -318,9 +319,12 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
   `f.placeLabel`, `f.peakMarker`, `f.screen`, `f.track`, `f.station`, `f.train`, `f.arrival`
   plus Web Mercator projection and screen-pixel stroke widths.
-- **OSM** — `loadOsmBasemap` / `loadOsmRoute` auto-fetch and cache basemaps and transit
-  routes (gitignored JSON), built-in dark/light styles, and `f.osm` / `f.points`; see
-  [docs/osm.md](docs/osm.md).
+- **Data** — `@video/data` fetches and prepares data in renderer-compatible shapes:
+  `loadOsmBasemap` / `loadOsmRoute` auto-fetch and cache basemaps and transit routes
+  (gitignored JSON), `loadWorldMap()` decodes the bundled world-atlas TopoJSON for
+  `f.geo`, and future geology/DEM/flight sources live behind the same cache; see
+  [docs/osm.md](docs/osm.md). Drawing stays pure in `@video/renderer` (`f.osm`,
+  `f.points`, built-in dark/light styles).
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 
@@ -333,11 +337,12 @@ The intended workflow is to edit one codebase, not to work around a dependency:
 
 1. **Video-specific code** goes in `videos/<name>/src/` (`video.ts`, other scene
    files, `data/`, `timeline.json`) and `videos/<name>/scenes.json`.
-2. **Reusable capabilities** go in `packages/renderer/src/` with TypeScript types,
-   JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
-   camera behavior in `core/`, geographic helpers in `map/`, and host/preview
-   tooling in `host/`. Add JSDoc to public exports and run `bun run docs:api` to update
-   the generated pages under `docs/api/`; keep `AGENTS.md` to the agent-start essentials.
+2. **Reusable capabilities** go in `packages/renderer/src/` (drawing, animation,
+   camera, geographic helpers) or `packages/data/src/` (fetching, caching, data
+   preparation) with TypeScript types, JSDoc, and tests in `tests/`. The renderer never
+   imports `@video/data`. Add JSDoc to public exports and run `bun run docs:api` to
+   update the generated pages under `docs/api/`; keep `AGENTS.md` to the agent-start
+   essentials.
 3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
    switch scenes with the tabs in the preview; edits to `packages/renderer/src` are
    picked up immediately), and check every scene with `bun run verify <name>`.

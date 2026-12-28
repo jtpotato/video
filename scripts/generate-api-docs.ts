@@ -529,9 +529,9 @@ function checkIndexCoverage(pkg: { dir: string }): void {
 }
 
 function checkPackageExportsCoverage(pkgSpec: (typeof PACKAGES)[number]): void {
-  const pkg = JSON.parse(
-    readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8'),
-  ) as { exports: Record<string, { bun?: string } | string> };
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8')) as {
+    exports: Record<string, { bun?: string } | string>;
+  };
   const covered = new Set([...allSectionFiles(), ...CLI_FILES]);
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (entry === './package.json') {
@@ -575,9 +575,9 @@ function findCliSpec(title: string): CliSpec {
 function entryPointRows(): EntryPointRow[] {
   const rows: EntryPointRow[] = [];
   for (const pkgSpec of PACKAGES) {
-    const pkg = JSON.parse(
-      readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8'),
-    ) as { exports: Record<string, { bun?: string } | string> };
+    const pkg = JSON.parse(readFileSync(resolve(ROOT, `${pkgSpec.dir}/package.json`), 'utf8')) as {
+      exports: Record<string, { bun?: string } | string>;
+    };
     for (const [entry, target] of Object.entries(pkg.exports)) {
       if (entry === './package.json') {
         continue;

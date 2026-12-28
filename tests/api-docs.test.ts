@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { OSM_CLI_FLAGS } from '../packages/data/src/host/cli-flags.ts';
 import {
   BENCH_CLI_FLAGS,
   BUILD_CLI_FLAGS,
   DEV_CLI_FLAGS,
   VIDEO_CLI_FLAGS,
 } from '../packages/renderer/src/host/cli-flags.ts';
-import { OSM_CLI_FLAGS } from '../packages/data/src/host/cli-flags.ts';
 import { parseCliFlagArray, parseJsDoc, parseModule } from '../scripts/api-docs/parse.ts';
 import { generateApiDocs } from '../scripts/generate-api-docs.ts';
 
@@ -89,7 +89,7 @@ describe('API docs generator — page layout', () => {
     expect(cheat).toContain('function video(options: VideoOptions): VideoSpec');
     expect(cheat).toContain('class Frame {');
     expect(cheat).not.toContain('Ordered lon/lat waypoints along the rail line.');
-    expect(cheat.length).toBeLessThan(30000);
+    expect(cheat.length).toBeLessThan(32000);
   });
 });
 
@@ -116,7 +116,7 @@ describe('API docs generator — navigation', () => {
     }
     expect(index.length).toBeLessThan(6000);
     for (const [name, content] of Object.entries(files)) {
-      expect(content.length, name).toBeLessThan(30000);
+      expect(content.length, name).toBeLessThan(32000);
     }
   });
 });

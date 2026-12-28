@@ -1,4 +1,4 @@
-import { loadOsmRoute, type LonLat } from '@video/renderer';
+import { loadOsmRoute, type LonLat } from '@video/data';
 
 import { dataCache } from './cache.ts';
 

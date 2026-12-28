@@ -11,6 +11,7 @@
     "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
   },
   "dependencies": {
+    "@video/data": "workspace:*",
     "@video/renderer": "workspace:*"
   }
 }

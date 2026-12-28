@@ -3,9 +3,9 @@
 # Agents Guide — `video`
 
 This repository is the software stack for generating visualisations for YouTube videos:
-a **Bun workspace monorepo** with a custom Canvas2D renderer (`@video/renderer`) and each
-video as its own project. A video that needs a new capability changes the library in the
-same commit and uses it immediately.
+a **Bun workspace monorepo** with a custom Canvas2D renderer (`@video/renderer`), a data
+library (`@video/data`), and each video as its own project. A video that needs a new
+capability changes the library in the same commit and uses it immediately.
 
 **Full API reference:** [docs/api/index.md](docs/api/index.md) — generated per-area pages;
 [cheatsheet.md](docs/api/cheatsheet.md) is signatures only. This file is the working-agent
@@ -20,7 +20,7 @@ prompt: workflow, conventions, and the compact API cheat sheet.
   `@napi-rs/canvas` (Skia) piped as RGBA into `ffmpeg` offline; video code is host-agnostic.
 - **Pure function of time**: `render(frame)` draws from `frame.time` with no state, so any
   frame renders in isolation for scrubbing, stills, and deterministic 60fps export.
-- **Bun workspaces**: `@video/renderer` links via `workspace:*`; library edits reach all videos immediately.
+- **Bun workspaces**: packages link via `workspace:*`; edits reach all videos immediately.
 
 ## Repository layout
 
@@ -45,7 +45,7 @@ and root scripts; extend `@video/renderer` instead.
 | Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across packages, videos, tests, scripts |
 | Tests    | `bun test` (`tests/`)                 | Zero config, no extra deps (~300ms)                        |
 | Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per project (~30ms)                  |
-| Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for Node/bundlers         |
+| Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` per package               |
 | Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview server with scene switcher + HMR       |
 | CI       | `.github/workflows/ci.yml`            | Renderer-only checks; videos excluded from CI              |
 
@@ -218,11 +218,11 @@ shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPalette`, `printSt
 
 Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
 helpers are exported too; see [docs/api/index.md](docs/api/index.md) for signatures and option fields.
-`videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
-(`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.
-For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): `loadOsmBasemap` /
-`loadOsmRoute` auto-fetch and cache missing data (gitignored `videos/*/src/data/*.json`),
-then draw with `f.osm` / `f.points`.
+Data fetching lives in `@video/data` (`packages/data`), keeping the renderer pure drawing:
+`loadWorldMap()` returns world-atlas countries/borders/land for `f.geo`; `loadOsmBasemap` /
+`loadOsmRoute` auto-fetch and cache OSM data (gitignored `videos/*/src/data/*.json`), then
+draw with `f.osm` / `f.points` — see [docs/osm.md](docs/osm.md). New sources (geology,
+DEM, flights) reuse `packages/data/src/cache.ts`; the renderer never imports `@video/data`.
 
 ### Timeline markers & audio sync
 

@@ -50,10 +50,7 @@ async function loadTopology(resolution: WorldResolution): Promise<WorldTopology>
 export async function loadWorldMap(options: WorldMapOptions = {}): Promise<WorldMap> {
   const topology = await loadTopology(options.resolution ?? '110m');
   return {
-    countries: feature(
-      topology,
-      topology.objects.countries,
-    ) as unknown as GeoJSONFeatureCollection,
+    countries: feature(topology, topology.objects.countries) as unknown as GeoJSONFeatureCollection,
     borders: mesh(topology, topology.objects.countries) as unknown as GeoJSONGeometry,
     land: feature(topology, topology.objects.land) as unknown as GeoJSONFeatureCollection,
   };

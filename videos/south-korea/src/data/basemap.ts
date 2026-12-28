@@ -1,4 +1,4 @@
-import { loadOsmBasemap, type OsmLayer } from '@video/renderer';
+import { loadOsmBasemap, type OsmLayer } from '@video/data';
 
 import { dataCache } from './cache.ts';
 

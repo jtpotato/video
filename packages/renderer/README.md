@@ -79,7 +79,9 @@ your own code.
 | `@video/renderer/dev`       | `Bun.serve` live preview server with generated page + HMR (Bun-only)                                                  |
 | `@video/renderer/build`     | Static preview bundle builder for a video project (Bun-only)                                                          |
 | `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks            |
-| `@video/renderer/osm`       | Host-side Overpass fetchers (`fetchOsm`, `fetchOsmRoute`), `routeSegment`, and pure OSM/GeoJSON parsing helpers       |
+
+Data fetching, caching, and conversion (OSM basemaps/routes, world-atlas maps) live in
+the companion [`@video/data`](../data/README.md) package; `@video/renderer` stays pure drawing.
 
 ## Documentation
 
