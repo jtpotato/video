@@ -1,6 +1,6 @@
 /** @layout Bus scene: solved road route from Pioneer MRT (EW28) to NTU */
 
-import { type Frame, timeline, video, walkPath } from '@video/renderer';
+import { type Frame, lonLatBounds, timeline, video, walkPath } from '@video/renderer';
 
 import { westBasemap } from './data/basemap.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
@@ -49,9 +49,6 @@ export default video({
   duration: 7.35,
   markers: cues,
   theme,
-  camera: [
-    [0, [103.675, 1.333, 103.703, 1.355, 0.05]],
-    [cues.arrive, [103.674, 1.334, 103.7, 1.354, 0.07]],
-  ],
+  camera: [[0, lonLatBounds(route.points, 0.24)]],
   render: [drawWestBasemap, drawEwl, drawBusJourney, (f) => drawAttributions(f, westBasemap)],
 });

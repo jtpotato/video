@@ -69,6 +69,34 @@ export interface LonLatBounds {
 }
 
 /**
+ * Geographic bounding box covering one or more locations.
+ *
+ * @param locations Locations `[lon, lat]` in degrees (at least one).
+ * @param padding Optional camera padding fraction passed through on the returned box.
+ */
+export function lonLatBounds(
+  locations: readonly LonLat[],
+  padding?: number,
+): LonLatBounds & { padding?: number } {
+  const first = locations[0];
+  if (!first) {
+    throw new Error('lonLatBounds() needs at least one location');
+  }
+  let west = first[0];
+  let east = first[0];
+  let south = first[1];
+  let north = first[1];
+  for (const [lon, lat] of locations) {
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  const box = { west, south, east, north };
+  return padding === undefined ? box : { ...box, padding };
+}
+
+/**
  * World-space bounding box for a geographic bounding box.
  *
  * @param bounds Geographic bounds in degrees.

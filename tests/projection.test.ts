@@ -4,6 +4,7 @@ import {
   cameraForBounds,
   type GeoJSONGeometry,
   geometryBounds,
+  lonLatBounds,
   lonLatToBounds,
   lonLatToWorld,
   WORLD_SIZE,
@@ -73,5 +74,28 @@ describe('bounds helpers', () => {
     expect(bounds).not.toBeNull();
     expect(bounds!.minX).toBeCloseTo(lonLatToWorld([-10, 10])[0], 8);
     expect(bounds!.maxX).toBeCloseTo(lonLatToWorld([20, -20])[0], 8);
+  });
+});
+
+describe('lonLatBounds', () => {
+  test('covers all locations tightly and passes camera padding through', () => {
+    expect(
+      lonLatBounds([
+        [1, 2],
+        [3, -1],
+        [2, 0],
+      ]),
+    ).toEqual({ west: 1, south: -1, east: 3, north: 2 });
+    expect(lonLatBounds([[1, 2]], 0.1)).toEqual({
+      west: 1,
+      south: 2,
+      east: 1,
+      north: 2,
+      padding: 0.1,
+    });
+  });
+
+  test('rejects an empty list', () => {
+    expect(() => lonLatBounds([])).toThrow('at least one location');
   });
 });

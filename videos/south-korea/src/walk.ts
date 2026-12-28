@@ -1,6 +1,6 @@
 /** @layout Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak */
 
-import { type Frame, type LonLat, timeline, video, walkPath } from '@video/renderer';
+import { type Frame, type LonLat, lonLatBounds, timeline, video, walkPath } from '@video/renderer';
 
 import { basemap } from './data/basemap.ts';
 import { byeollaeByeolgaram } from './data/line4.ts';
@@ -53,7 +53,7 @@ export default video({
   camera: [
     [0, [127.098, 37.663, 127.124, 37.675, 0.1]],
     [cues.walkStart, [127.098, 37.663, 127.124, 37.675, 0.1]],
-    [cues.walkArrives, [127.095, 37.655, 127.122, 37.674, 0.1]],
+    [cues.walkArrives, lonLatBounds(walk.points, 0.27)],
   ],
   render: [drawBasemap, drawLine4, drawWalkScene, drawAttributions],
 });

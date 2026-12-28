@@ -89,6 +89,19 @@ Geographic bounding box in degrees.
 | `east`  | `number` | Eastern longitude in degrees. |
 | `north` | `number` | Northern latitude in degrees. |
 
+### `lonLatBounds`
+
+Geographic bounding box covering one or more locations.
+
+```ts
+function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLatBounds &
+```
+
+| Parameter   | Type                | Description                                                          |
+| ----------- | ------------------- | -------------------------------------------------------------------- |
+| `locations` | `readonly LonLat[]` | Locations `[lon, lat]` in degrees (at least one).                    |
+| `padding?`  | `number`            | Optional camera padding fraction passed through on the returned box. |
+
 ### `lonLatToBounds`
 
 World-space bounding box for a geographic bounding box.

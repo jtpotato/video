@@ -1,6 +1,6 @@
 /** @layout Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map */
 
-import { easeOutCubic, type Frame, timeline, video } from '@video/renderer';
+import { easeOutCubic, type Frame, lonLatBounds, timeline, video } from '@video/renderer';
 
 import { line4 } from './data/line4.ts';
 import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
@@ -36,7 +36,7 @@ export default video({
   markers: cues,
   theme,
   camera: [
-    [0, [127.072, 37.662, 127.125, 37.683, 0.05]],
+    [0, lonLatBounds(line4, 0.13)],
     [cues.trainArrives, [127.098, 37.663, 127.124, 37.675, 0.1]],
   ],
   render: [

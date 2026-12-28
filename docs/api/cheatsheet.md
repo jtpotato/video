@@ -677,6 +677,7 @@ interface LonLatBounds {
   east: number;
   north: number;
 }
+function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLatBounds &
 function lonLatToBounds(bounds: LonLatBounds): Bounds
 function cameraForBounds( bounds: LonLatBounds, viewport: { width: number; height: number }, padding = 0.1, )
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
