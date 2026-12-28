@@ -7,6 +7,9 @@ const [jinjeopToSadang, buramsanToOido] = await Promise.all([
   loadOsmRoute(2718884, dataCache('route-2718884.json')),
 ]);
 
+/** Source attributions for the two OSM route relations. */
+export const line4Attributions = [...jinjeopToSadang!.attribution, ...buramsanToOido!.attribution];
+
 /** Index of Buramsan (409) in the full Jinjeop -> Oido alignment. */
 const BURAMSAN_INDEX = 114;
 /** Index of ByeollaeByeolgaram (408) in the full Jinjeop -> Oido alignment. */

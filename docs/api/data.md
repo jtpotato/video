@@ -7,6 +7,55 @@
 
 Back to the [API reference index](index.md) — regenerate with `bun run docs:api`.
 
+## Data: attribution
+
+Source attribution constants and the `WithAttribution` helper attached to data returned by loaders.
+
+Source: `packages/data/src/attribution.ts`
+
+### `OSM_ATTRIBUTION`
+
+Attribution for OpenStreetMap data fetched from Overpass (basemaps and routes).
+
+```ts
+const OSM_ATTRIBUTION: Attribution = {
+  text: '© OpenStreetMap contributors',
+  url: 'https://www.openstreetmap.org/copyright',
+  licence: 'ODbL 1.0',
+}
+```
+
+### `NATURAL_EARTH_ATTRIBUTION`
+
+Attribution for Natural Earth data bundled in `world-atlas`.
+
+```ts
+const NATURAL_EARTH_ATTRIBUTION: Attribution = {
+  text: 'Natural Earth',
+  url: 'https://www.naturalearthdata.com',
+  licence: 'Public domain',
+}
+```
+
+### `WithAttribution`
+
+Any loaded data object with its source attributions attached.
+
+```ts
+type WithAttribution = T & { attribution: Attribution[] }
+```
+
+### `withAttribution`
+
+Return a shallow copy of `data` with `attribution` metadata attached.
+
+```ts
+function withAttribution<T extends object>(
+  data: T,
+  attribution: Attribution[],
+): WithAttribution<T>
+```
+
 ## Data: caching
 
 Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview.
@@ -68,11 +117,13 @@ Extends `OsmDataCacheOptions`.
 
 Load a cached OSM basemap, fetching it from Overpass and writing the cache when missing.
 
+The returned FeatureCollection includes an OSM `attribution` array for `f.attribution()`.
+
 ```ts
 function loadOsmBasemap(
   bbox: OsmBBox,
   options: LoadOsmBasemapOptions,
-): Promise<GeoJSONFeatureCollection>
+): Promise<WithAttribution<GeoJSONFeatureCollection>>
 ```
 
 | Parameter | Type                    | Description                                                 |
@@ -84,8 +135,13 @@ function loadOsmBasemap(
 
 Load a cached OSM route relation, fetching it from Overpass and writing the cache when missing.
 
+The returned route includes an OSM `attribution` array for `f.attribution()`.
+
 ```ts
-function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<OsmRoute>
+function loadOsmRoute(
+  relationId: number,
+  options: OsmDataCacheOptions,
+): Promise<WithAttribution<OsmRoute>>
 ```
 
 | Parameter    | Type                  | Description                                  |
@@ -345,8 +401,10 @@ Countries, shared borders, and land polygons for a world basemap.
 
 Load a world basemap from the bundled `world-atlas` TopoJSON.
 
+The returned map includes a Natural Earth `attribution` array for `f.attribution()`.
+
 ```ts
-function loadWorldMap(options: WorldMapOptions = {}): Promise<WorldMap>
+function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>
 ```
 
 | Parameter | Type              | Description                            |

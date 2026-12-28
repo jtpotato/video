@@ -44,6 +44,7 @@ video/
 │   │   │   │   ├── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
 │   │   │   │   └── load.ts                # Auto-fetching cached OSM basemap and route loader
+│   │   │   ├── attribution.ts             # Source attribution constants attached to loaded data
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
 │   │   │   ├── index.ts                   # Browser-safe public API: cached OSM loaders and world-atlas maps
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
@@ -68,6 +69,7 @@ video/
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
+│       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for static camera layers
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels

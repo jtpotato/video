@@ -70,7 +70,7 @@ const FRAME_GROUPS: FrameGroup[] = [
   },
   {
     title: 'Frame text and images',
-    methods: ['text', 'measureText', 'image'],
+    methods: ['text', 'measureText', 'image', 'attribution'],
   },
   {
     title: 'Frame time and animation',
@@ -156,6 +156,12 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/draw/plate.ts', 'packages/renderer/src/draw/place-label.ts'],
   },
   {
+    title: 'Attributions',
+    intro:
+      'Source credit metadata (`Attribution`) and a corner credit line for the data sources a scene renders. `@video/data` loaders attach `attribution` arrays and `Frame.attribution()` draws them.',
+    files: ['packages/renderer/src/draw/attribution.ts'],
+  },
+  {
     title: 'Images',
     intro: 'Host-agnostic image loading for browser preview and headless Skia.',
     files: ['packages/renderer/src/core/image.ts'],
@@ -236,6 +242,12 @@ const SECTIONS: SectionSpec[] = [
       'packages/renderer/src/host/benchmark.ts',
       'packages/renderer/src/host/benchmark-cases.ts',
     ],
+  },
+  {
+    title: 'Data: attribution',
+    intro:
+      'Source attribution constants and the `WithAttribution` helper attached to data returned by loaders.',
+    files: ['packages/data/src/attribution.ts'],
   },
   {
     title: 'Data: caching',
@@ -326,8 +338,8 @@ const PAGES: PageSpec[] = [
     slug: 'shapes-and-plates',
     title: 'Shapes and plates',
     summary:
-      'Shape styles, path tracing, frosted plates, place labels, and host-agnostic image loading.',
-    sections: ['Shapes', 'Plates and place labels', 'Images'],
+      'Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.',
+    sections: ['Shapes', 'Plates and place labels', 'Attributions', 'Images'],
   },
   {
     slug: 'text',
@@ -360,7 +372,13 @@ const PAGES: PageSpec[] = [
     title: 'Data library',
     summary:
       '`@video/data`: cached OSM basemaps and routes, Overpass fetch/conversion, world-atlas maps, and the data fetch CLI.',
-    sections: ['Data: caching', 'Data: OSM loading', 'Data: Overpass fetch', 'Data: world map'],
+    sections: [
+      'Data: attribution',
+      'Data: caching',
+      'Data: OSM loading',
+      'Data: Overpass fetch',
+      'Data: world map',
+    ],
     cli: ['OSM fetch CLI'],
   },
   {

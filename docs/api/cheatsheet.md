@@ -69,6 +69,7 @@ class Frame {
   measureText(text: string, style: Text = {}): number;
   plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void;
   placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void;
+  attribution(...items: AttributionItem[]): void;
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void;
   tween(start: TimeRef, duration: number, ease?: Easing): number;
   stagger(index: number, start: TimeRef, step: number, duration: number): number;
@@ -293,6 +294,26 @@ interface PlaceLabelOptions {
   plate?: PlateOptions;
 }
 function drawPlaceLabel( frame: Frame, at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}, ): void
+interface Attribution {
+  text: string;
+  url?: string;
+  licence?: string;
+}
+type AttributionPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+interface AttributionOptions {
+  position?: AttributionPosition;
+  margin?: number;
+  fontSize?: number;
+  color?: string;
+  alpha?: number;
+  separator?: string;
+  maxWidth?: number;
+  showLicence?: boolean;
+  outlineColor?: string;
+  outlineWidth?: number;
+}
+type AttributionItem = Attribution | readonly Attribution[] | AttributionOptions;
+function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void
 type ImageSource = string | URL;
 function loadImage(source: ImageSource): Promise<CanvasImageSource>
 interface OptionalImageOptions {
@@ -514,6 +535,10 @@ function drawPoints( frame: Frame, locations: readonly LonLat[], options: Points
 ## [Data library](data.md)
 
 ```ts
+declare const OSM_ATTRIBUTION: Attribution;
+declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
+type WithAttribution = T & { attribution: Attribution[] };
+function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
 interface CacheOptions {
   cache: string | URL;
   url?: string;
@@ -526,8 +551,8 @@ interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   layers?: readonly OsmLayer[];
 }
-function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<GeoJSONFeatureCollection>
-function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<OsmRoute>
+function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
+function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<WithAttribution<OsmRoute>>
 type OsmBBox = [west: number, south: number, east: number, north: number];
 interface OverpassRequestOptions {
   endpoint?: string;
@@ -579,7 +604,7 @@ interface WorldMap {
   borders: GeoJSONGeometry;
   land: GeoJSONFeatureCollection;
 }
-function loadWorldMap(options: WorldMapOptions = {}): Promise<WorldMap>
+function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>
 ```
 
 ## [Transit, pins, and overlays](transit-and-pins.md)

@@ -11,7 +11,11 @@ never imports this package.
   manual fetches. See [docs/osm.md](../../docs/osm.md).
 - **World map** — `loadWorldMap()` decodes the bundled `world-atlas` TopoJSON into
   `{ countries, borders, land }` ready for `f.geo()`.
+- **Attribution** — every loader attaches an `attribution: Attribution[]` array to its
+  returned data (OSM ODbL, Natural Earth, and future sources), so a video just calls
+  `f.attribution(...data.attribution)` to draw the credit line.
 - **Future sources** (geology/DEM, flight tracks) reuse `src/cache.ts`'s
-  `loadCachedJson()` and return the same renderer-compatible shapes.
+  `loadCachedJson()` and return the same renderer-compatible shapes with
+  `withAttribution()`.
 
 Generated API reference: [docs/api/data.md](../../docs/api/data.md).

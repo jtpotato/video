@@ -4,7 +4,7 @@ import { type Frame, video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import { line4 } from './data/line4.ts';
-import { drawBasemap, drawLine4 } from './map.ts';
+import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme } from './theme.ts';
 
 function drawArrival(f: Frame): void {
@@ -42,5 +42,6 @@ export default video({
       drawLine4(f);
       drawArrival(f);
     },
+    drawAttributions,
   ],
 });

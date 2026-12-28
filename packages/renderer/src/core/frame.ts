@@ -1,5 +1,6 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
+import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
@@ -419,6 +420,18 @@ export class Frame {
   /** Draw a frosted-plate stacked place label anchored at a screen-space point. */
   placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void {
     drawPlaceLabel(this, at, label, options);
+  }
+
+  /**
+   * Draw a small source-credit line in a canvas corner.
+   *
+   * Pass attribution entries directly (e.g. `...loadResult.attribution`), lists of
+   * entries, and an optional trailing `AttributionOptions` object.
+   *
+   * @param items Attribution entries and an optional trailing options object.
+   */
+  attribution(...items: AttributionItem[]): void {
+    drawAttribution(this, items);
   }
 
   /**

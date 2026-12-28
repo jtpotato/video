@@ -3,12 +3,16 @@
 import { type Frame, printStationStyle } from '@video/renderer';
 
 import { basemap } from './data/basemap.ts';
-import { buramsanStation, line4Full } from './data/line4.ts';
+import { buramsanStation, line4Attributions, line4Full } from './data/line4.ts';
 import { line4Blue, paper } from './theme.ts';
 
 export function drawBasemap(f: Frame): void {
   f.clear(f.theme.background);
   f.osm(basemap, { variant: 'light' });
+}
+
+export function drawAttributions(f: Frame): void {
+  f.attribution(...basemap.attribution, ...line4Attributions);
 }
 
 export function drawLine4(f: Frame): void {

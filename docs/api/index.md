@@ -16,7 +16,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | [Scenes and composition](scenes.md)                | Scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.                            |
 | [Animation and camera](animation-and-camera.md)    | Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.                                |
 | [Theme](theme.md)                                  | Theme colors, font stacks, and the type scale, with presets and partial overrides.                                     |
-| [Shapes and plates](shapes-and-plates.md)          | Shape styles, path tracing, frosted plates, place labels, and host-agnostic image loading.                             |
+| [Shapes and plates](shapes-and-plates.md)          | Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.          |
 | [Text](text.md)                                    | Text style resolution, font strings, wrapping, drawing, and measurement.                                               |
 | [Caching and platform](caching-and-platform.md)    | Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.            |
 | [Map and GeoJSON](map-and-geo.md)                  | Web Mercator projection, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.                    |

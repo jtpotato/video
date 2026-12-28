@@ -5,7 +5,7 @@ import { type Frame, type LonLat, pointAlongRoute, video, walkPath } from '@vide
 import timeline from '../walk-timeline.json';
 import { basemap } from './data/basemap.ts';
 import { byeollaeByeolgaram } from './data/line4.ts';
-import { drawBasemap, drawLine4 } from './map.ts';
+import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme, walkAmber } from './theme.ts';
 
 const aegibongPeak: LonLat = [127.100058, 37.661156];
@@ -67,5 +67,5 @@ export default video({
     [timeline.walkStart - 0.4, [127.098, 37.663, 127.124, 37.675, 0.1]],
     [timeline.walkStart + 1.4, [127.095, 37.655, 127.122, 37.674, 0.1]],
   ],
-  render: [drawBasemap, drawLine4, drawWalkScene],
+  render: [drawBasemap, drawLine4, drawWalkScene, drawAttributions],
 });

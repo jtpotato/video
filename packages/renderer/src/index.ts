@@ -7,6 +7,7 @@ export * from './core/image.ts';
 export * from './core/platform.ts';
 export * from './core/scene.ts';
 export * from './core/video.ts';
+export * from './draw/attribution.ts';
 export * from './draw/cache.ts';
 export * from './draw/layer-cache.ts';
 export * from './draw/place-label.ts';
