@@ -13,6 +13,7 @@ video/
 │   ├── installation.md
 │   ├── linting.md
 │   ├── osm.md
+│   ├── rendering-engine-research.md
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── packages/
 │   └── renderer/

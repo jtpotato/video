@@ -145,6 +145,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
 - [Text](#text)
   - [`TextStyle`](#textstyle)
   - [`Text`](#text-1)
+  - [`clearMeasureCache`](#clearmeasurecache)
   - [`resolveTextStyle`](#resolvetextstyle)
 - [Plates and place labels](#plates-and-place-labels)
   - [`PlateOptions`](#plateoptions)
@@ -1914,24 +1915,29 @@ Source: `packages/renderer/src/draw/text.ts`
 
 Text style options; short aliases are resolved by `resolveTextStyle()`.
 
-| Field            | Type                 | Description                                                              |
-| ---------------- | -------------------- | ------------------------------------------------------------------------ |
-| `size?`          | `number`             | Shorter alias for `fontSize`.                                            |
-| `font?`          | `string`             | Shorter alias for `fontFamily`.                                          |
-| `weight?`        | `number \| string`   | Shorter alias for `fontWeight`.                                          |
-| `outline?`       | `number`             | Outline stroke width; `strokeColor` defaults to the theme background.    |
-| `fontSize?`      | `number`             | Font size in pixels (default 48).                                        |
-| `fontFamily?`    | `string`             | CSS font family stack (default `theme.fontSans`).                        |
-| `fontWeight?`    | `number \| string`   | Font weight (default 500).                                               |
-| `color?`         | `string`             | Fill color (default `theme.foreground`).                                 |
-| `align?`         | `CanvasTextAlign`    | Horizontal alignment (default `'center'`).                               |
-| `baseline?`      | `CanvasTextBaseline` | Vertical baseline (default `'middle'`).                                  |
-| `maxWidth?`      | `number`             | Wrap lines to this width in pixels.                                      |
-| `lineHeight?`    | `number`             | Line height multiplier when wrapping (default 1.25).                     |
-| `letterSpacing?` | `number`             | Extra spacing between characters in pixels (default 0).                  |
-| `strokeColor?`   | `string`             | Outline stroke color (default `theme.background` when `outline` is set). |
-| `strokeWidth?`   | `number`             | Outline stroke width in pixels.                                          |
-| `alpha?`         | `number`             | Opacity multiplier (default 1).                                          |
+| Field                    | Type                 | Description                                                              |
+| ------------------------ | -------------------- | ------------------------------------------------------------------------ |
+| `size?`                  | `number`             | Shorter alias for `fontSize`.                                            |
+| `font?`                  | `string`             | Shorter alias for `fontFamily`.                                          |
+| `weight?`                | `number \| string`   | Shorter alias for `fontWeight`.                                          |
+| `outline?`               | `number`             | Outline stroke width; `strokeColor` defaults to the theme background.    |
+| `fontSize?`              | `number`             | Font size in pixels (default 48).                                        |
+| `fontFamily?`            | `string`             | CSS font family stack (default `theme.fontSans`).                        |
+| `fontWeight?`            | `number \| string`   | Font weight (default 500).                                               |
+| `color?`                 | `string`             | Fill color (default `theme.foreground`).                                 |
+| `align?`                 | `CanvasTextAlign`    | Horizontal alignment (default `'center'`).                               |
+| `baseline?`              | `CanvasTextBaseline` | Vertical baseline (default `'middle'`).                                  |
+| `maxWidth?`              | `number`             | Wrap lines to this width in pixels.                                      |
+| `lineHeight?`            | `number`             | Line height multiplier when wrapping (default 1.25).                     |
+| `letterSpacing?`         | `number`             | Extra spacing between characters in pixels (default 0).                  |
+| `fontVariationSettings?` | `string`             | CSS `font-variation-settings`, e.g. `"'wght" 700'` (default `'normal'`). |
+| `fontFeatureSettings?`   | `string`             | CSS `font-feature-settings`, e.g. `"'liga" 0'` (default `'normal'`).     |
+| `wordSpacing?`           | `number \| string`   | Extra spacing between words in pixels or a CSS length (default `0px`).   |
+| `textRendering?`         | `string`             | Canvas `textRendering` hint (default `'auto'`).                          |
+| `lang?`                  | `string`             | BCP 47 language tag for language-specific shaping (default `'inherit'`). |
+| `strokeColor?`           | `string`             | Outline stroke color (default `theme.background` when `outline` is set). |
+| `strokeWidth?`           | `number`             | Outline stroke width in pixels.                                          |
+| `alpha?`                 | `number`             | Opacity multiplier (default 1).                                          |
 
 ### `Text`
 
@@ -1939,6 +1945,14 @@ A style object, a color string, or a bare font size in pixels.
 
 ```ts
 type Text = number | string | TextStyle
+```
+
+### `clearMeasureCache`
+
+Clear cached `measureText()` widths (call after registering new fonts).
+
+```ts
+function clearMeasureCache(): void
 ```
 
 ### `resolveTextStyle`
@@ -2555,15 +2569,17 @@ Style options for `drawGeoJSON()` / `f.geo()`.
 
 Extends `ShapeStyle`.
 
-| Field           | Type                                                                  | Description                                                                 |
-| --------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `camera?`       | `Camera`                                                              | Apply this camera before drawing (otherwise caller must set the transform). |
-| `featureStyle?` | `(feature: GeoJSONFeature, index: number) => ShapeStyle \| undefined` | Per-feature style override, e.g. to highlight one country.                  |
-| `radius?`       | `number`                                                              | Point radius in screen pixels (default 6).                                  |
+| Field           | Type                                                                  | Description                                                                                                                                                                                      |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `camera?`       | `Camera`                                                              | Apply this camera before drawing (otherwise caller must set the transform).                                                                                                                      |
+| `featureStyle?` | `(feature: GeoJSONFeature, index: number) => ShapeStyle \| undefined` | Per-feature style override, e.g. to highlight one country. Must be pure: compiled paths are cached by data object, base style, and feature-style results, so changing results rebuild the cache. |
+| `radius?`       | `number`                                                              | Point radius in screen pixels (default 6).                                                                                                                                                       |
 
 ### `drawGeoJSON`
 
 Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry).
+
+Features are projected once and cached per data object; opaque single-paint runs batch into one `Path2D` per contiguous run, while translucent or fill+stroke styles keep per-feature paths to preserve overlap darkening.
 
 ```ts
 function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void
