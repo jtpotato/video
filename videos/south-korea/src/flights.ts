@@ -119,12 +119,9 @@ function drawAttributions(f: Frame): void {
 }
 
 function drawLabels(f: Frame): void {
-  const melbourne = f.station(MEL, undefined, {
-    ...stationStyle,
-    code: 'YMML',
-  });
-  const taipei = f.station(TPE, undefined, { ...stationStyle, code: 'RCTP' });
-  const incheon = f.station(ICN, undefined, { ...stationStyle, code: 'RKSI' });
+  const melbourne = f.station(MEL, undefined, stationStyle);
+  const taipei = f.station(TPE, undefined, stationStyle);
+  const incheon = f.station(ICN, undefined, stationStyle);
   f.placeLabel(melbourne, { primary: 'Melbourne', secondary: 'YMML' }, { offset: [0, 118] });
   f.placeLabel(
     taipei,
