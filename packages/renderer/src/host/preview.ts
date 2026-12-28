@@ -2,6 +2,7 @@
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { createPreviewActions } from './preview-actions.ts';
+import { PREVIEW_STYLES } from './preview-styles.ts';
 
 /** Options for `mountPreview()` and `mountPreviewScenes()`. */
 export interface PreviewOptions {
@@ -128,6 +129,17 @@ const FONT_FACES = [
 ];
 
 const SCENE_PARAM = 'scene';
+const STYLES_ID = 'video-renderer-styles';
+
+function injectPreviewStyles(): void {
+  if (typeof document === 'undefined' || document.getElementById(STYLES_ID)) {
+    return;
+  }
+  const style = document.createElement('style');
+  style.id = STYLES_ID;
+  style.textContent = PREVIEW_STYLES;
+  document.head.append(style);
+}
 
 function injectFontFaces(): void {
   if (typeof document === 'undefined' || document.getElementById('video-renderer-fonts')) {
@@ -192,13 +204,23 @@ function prepareCanvas(canvas: HTMLCanvasElement, video: VideoSpec): CanvasRende
   return ctx;
 }
 
-function createButton(label: string, onClick: () => void): HTMLButtonElement {
+function createButton(label: string, onClick: () => void, hint?: string): HTMLButtonElement {
   const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'vp-btn';
   el.textContent = label;
-  el.style.cssText =
-    'background:#2563eb;color:white;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;';
+  if (hint) {
+    el.dataset.hint = hint;
+  }
   el.addEventListener('click', onClick);
   return el;
+}
+
+function textSpan(className: string, text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
 function createControlBar(
@@ -208,19 +230,27 @@ function createControlBar(
   fpsReadout: HTMLSpanElement,
 ): HTMLDivElement {
   const bar = document.createElement('div');
-  bar.style.cssText =
-    'display:flex;align-items:center;gap:12px;padding:12px;background:#111827;color:#e5e7eb;font:14px/1.4 system-ui,sans-serif;flex-wrap:wrap;';
-  bar.append(...buttons, scrub, readout, fpsReadout);
+  bar.className = 'vp-bar';
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Playback controls');
+  const group = document.createElement('div');
+  group.className = 'vp-group';
+  group.append(...buttons);
+  const readouts = document.createElement('div');
+  readouts.className = 'vp-readouts';
+  readouts.append(readout, fpsReadout);
+  bar.append(group, scrub, readouts);
   return bar;
 }
 
 function createScrubber(video: VideoSpec): HTMLInputElement {
   const scrub = document.createElement('input');
   scrub.type = 'range';
+  scrub.className = 'vp-scrub';
   scrub.min = '0';
   scrub.max = String(totalFrames(video) - 1);
   scrub.step = '1';
-  scrub.style.flex = '1';
+  scrub.setAttribute('aria-label', 'Timeline');
   return scrub;
 }
 
@@ -229,15 +259,45 @@ function createMarkerBar(
   seek: (time: number) => void,
 ): HTMLDivElement {
   const bar = document.createElement('div');
-  bar.style.cssText =
-    'display:flex;gap:8px;padding:8px 12px;background:#0f172a;color:#94a3b8;font:13px system-ui,sans-serif;flex-wrap:wrap;';
+  bar.className = 'vp-markers';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Timeline markers');
   for (const [name, at] of Object.entries(markers)) {
-    const el = createButton(`${name} (${at.toFixed(2)}s)`, () => seek(at));
-    el.style.cssText =
-      'background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:5px;padding:4px 8px;cursor:pointer;font:inherit;';
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'vp-chip';
+    el.title = `Jump to ${name} at ${at.toFixed(2)}s`;
+    el.append(textSpan('vp-chip-name', name), textSpan('vp-chip-time', `${at.toFixed(2)}s`));
+    el.addEventListener('click', () => seek(at));
     bar.append(el);
   }
   return bar;
+}
+
+function createHints(): HTMLDivElement {
+  const hints = document.createElement('div');
+  hints.className = 'vp-hints';
+  const entries: [string[], string][] = [
+    [['Space'], 'Play / pause'],
+    [['←', '→'], 'Step frame'],
+  ];
+  for (const [keys, label] of entries) {
+    const hint = document.createElement('span');
+    hint.className = 'vp-hint';
+    for (const key of keys) {
+      const kbd = document.createElement('kbd');
+      kbd.textContent = key;
+      hint.append(kbd);
+    }
+    hint.append(document.createTextNode(label));
+    hints.append(hint);
+  }
+  return hints;
+}
+
+function updateScrubProgress(scrub: HTMLInputElement, time: number, duration: number): void {
+  const ratio = duration > 0 ? Math.max(0, Math.min(1, time / duration)) : 0;
+  scrub.style.setProperty('--vp-progress', `${(ratio * 100).toFixed(2)}%`);
 }
 
 function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void {
@@ -262,6 +322,7 @@ function drawPlaybackFrame(params: PlaybackParams, clock: Clock, meter: FpsMeter
     }
   }
   scrub.value = String(Math.round(clock.time * video.fps));
+  updateScrubProgress(scrub, clock.time, video.duration);
   readout.textContent = `${clock.time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
 }
 
@@ -290,7 +351,9 @@ function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTM
     }
     clock.draw();
   };
-  const playButton = createButton('Play', () => clock.togglePlay());
+  const playButton = createButton('Play', () => clock.togglePlay(), 'Space');
+  playButton.classList.add('vp-btn-primary');
+  playButton.title = 'Play / pause (Space)';
   clock.togglePlay = () => {
     clock.playing = !clock.playing;
     playButton.textContent = clock.playing ? 'Pause' : 'Play';
@@ -325,17 +388,55 @@ function mountControls(options: {
     target.append(markerBar);
     elements.push(markerBar);
   }
+  const hints = createHints();
+  target.append(hints);
+  elements.push(hints);
   return elements;
 }
 
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+    return true;
+  }
+  return target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range';
+}
+
+function isRangeInput(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement && target.type === 'range';
+}
+
+function isButtonTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.tagName === 'BUTTON';
+}
+
+function handleSpace(clock: Clock, event: KeyboardEvent): void {
+  if (isButtonTarget(event.target) || isRangeInput(event.target)) {
+    return;
+  }
+  event.preventDefault();
+  clock.togglePlay();
+}
+
+function handleStep(video: VideoSpec, clock: Clock, event: KeyboardEvent, delta: number): void {
+  if (isRangeInput(event.target)) {
+    return;
+  }
+  clock.seek(clock.time + delta / video.fps);
+}
+
 function handleKeydown(video: VideoSpec, clock: Clock, event: KeyboardEvent): void {
+  if (isTextEntry(event.target)) {
+    return;
+  }
   if (event.code === 'Space') {
-    event.preventDefault();
-    clock.togglePlay();
+    handleSpace(clock, event);
   } else if (event.code === 'ArrowLeft') {
-    clock.seek(clock.time - 1 / video.fps);
+    handleStep(video, clock, event, -1);
   } else if (event.code === 'ArrowRight') {
-    clock.seek(clock.time + 1 / video.fps);
+    handleStep(video, clock, event, 1);
   }
 }
 
@@ -379,24 +480,26 @@ function startLoop(video: VideoSpec, clock: Clock): { stop: () => void } {
 
 function createReadout(): HTMLSpanElement {
   const readout = document.createElement('span');
-  readout.style.cssText = 'min-width:130px;text-align:right;font-variant-numeric:tabular-nums;';
+  readout.className = 'vp-readout';
   return readout;
 }
 
 function createFpsReadout(): HTMLSpanElement {
   const readout = document.createElement('span');
+  readout.className = 'vp-fps';
   readout.dataset.previewFps = 'true';
-  readout.style.cssText =
-    'min-width:132px;text-align:right;color:#94a3b8;font-variant-numeric:tabular-nums;';
   readout.textContent = 'paused';
   return readout;
 }
 
 function createTransportButtons(video: VideoSpec, clock: Clock): HTMLButtonElement[] {
-  return [
-    createButton('◀|', () => clock.seek(clock.time - 1 / video.fps)),
-    createButton('|▶', () => clock.seek(clock.time + 1 / video.fps)),
-  ];
+  const previous = createButton('◀', () => clock.seek(clock.time - 1 / video.fps));
+  previous.title = 'Previous frame (←)';
+  previous.setAttribute('aria-label', 'Previous frame');
+  const next = createButton('▶', () => clock.seek(clock.time + 1 / video.fps));
+  next.title = 'Next frame (→)';
+  next.setAttribute('aria-label', 'Next frame');
+  return [previous, next];
 }
 
 interface TeardownParts {
@@ -500,6 +603,7 @@ export function mountPreview(
   options: PreviewOptions = {},
 ): PreviewHandle {
   injectFontFaces();
+  injectPreviewStyles();
   const ctx = prepareCanvas(canvas, video);
   const mounted = mountPreviewControls(canvas, video, options, ctx);
   const { clock } = mounted;
@@ -540,10 +644,6 @@ function writeSceneParam(name: string): void {
 
 function styleSceneTab(tab: HTMLButtonElement, active: boolean): void {
   tab.setAttribute('aria-selected', String(active));
-  const background = active ? '#2563eb' : '#1e293b';
-  const border = active ? '#2563eb' : '#334155';
-  const color = active ? '#ffffff' : '#cbd5e1';
-  tab.style.cssText = `background:${background};color:${color};border:1px solid ${border};border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;`;
 }
 
 interface SceneSwitcher {
@@ -557,14 +657,14 @@ function createSceneSwitcher(
   onSelect: (name: string) => void,
 ): SceneSwitcher {
   const bar = document.createElement('div');
+  bar.className = 'vp-scenes';
   bar.setAttribute('role', 'tablist');
   bar.setAttribute('aria-label', 'Scenes');
-  bar.style.cssText =
-    'display:flex;gap:8px;padding:10px 12px;background:#0b1220;font:14px/1.4 system-ui,sans-serif;flex-wrap:wrap;';
   const tabs = new Map<string, HTMLButtonElement>();
   for (const scene of scenes) {
     const tab = document.createElement('button');
     tab.type = 'button';
+    tab.className = 'vp-scene';
     tab.textContent = scene.name;
     tab.dataset.scene = scene.name;
     tab.setAttribute('role', 'tab');
@@ -714,6 +814,8 @@ export function mountPreviewScenes(
   options: PreviewScenesOptions = {},
 ): PreviewScenesHandle {
   const names = validateScenes(scenes);
+  injectFontFaces();
+  injectPreviewStyles();
   let activeName = resolveInitialScene(scenes, defaultSceneName(scenes, options.defaultScene));
   let switcher: SceneSwitcher | undefined;
   const mounter = createSceneMounter(canvas, scenes, options);
