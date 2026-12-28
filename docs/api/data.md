@@ -508,7 +508,7 @@ function fetchOsmRoute(
 
 Assemble `natural=coastline` ways into ocean polygons covering the sea inside a bbox.
 
-Coastline ways follow the OSM convention (land on the left, water on the right). Open chains are clipped to the bbox and closed along the bbox boundary on the sea side; closed coastline rings (islands) become holes in the enclosing ocean polygon.
+Coastline ways follow the OSM convention (land on the left, water on the right). Ways are clipped to the bbox, joined with the bbox boundary into a planar graph, and its faces are traced; faces bounded by coastline with water on the left are kept as ocean, with closed coastline rings (islands) becoming holes.
 
 ```ts
 function assembleOceanGeometry(

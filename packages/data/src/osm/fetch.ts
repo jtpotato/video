@@ -118,7 +118,7 @@ const DEFAULT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 1_000;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const COASTLINE_MARGIN = 0.25;
-const OSM_SPEC_VERSION = 2;
+const OSM_SPEC_VERSION = 3;
 const ROUTE_SEARCH_TYPES = ['train', 'subway', 'light_rail', 'tram', 'bus'] as const;
 
 const LAYER_QUERIES: Record<OsmLayer, string[]> = {

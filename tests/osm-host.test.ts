@@ -248,6 +248,28 @@ describe('ocean coastline closure', () => {
   });
 });
 
+function pointInRing(point: [number, number], ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]!;
+    const [xj, yj] = ring[j]!;
+    const crosses = yi! > point[1] !== yj! > point[1];
+    if (crosses && point[0] < ((xj! - xi!) * (point[1] - yi!)) / (yj! - yi!) + xi!) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function inOcean(point: [number, number], geometry: unknown): boolean {
+  const polygon = geometry as { type?: string; coordinates?: number[][][] } | undefined;
+  if (polygon?.type !== 'Polygon' || !polygon.coordinates) {
+    return false;
+  }
+  const [outer, ...holes] = polygon.coordinates;
+  return pointInRing(point, outer!) && !holes.some((hole) => pointInRing(point, hole));
+}
+
 describe('ocean coastline islands and filters', () => {
   test('uses closed coastline rings as island holes and omits ocean without a bbox', () => {
     const response = coastlineResponse([
@@ -272,6 +294,27 @@ describe('ocean coastline islands and filters', () => {
     const otherLayers = overpassToGeoJSON(response, { bbox: coastBbox, layers: ['building'] });
     expect(otherLayers.features).toHaveLength(0);
   });
+});
+
+test('ocean keeps land dry when an island is clipped by the bbox edge', () => {
+  const response = coastlineResponse([
+    [
+      [4, 0],
+      [4, 10],
+    ],
+    [
+      [6, 9.5],
+      [8, 9.5],
+      [8, 10.5],
+      [6, 10.5],
+      [6, 9.5],
+    ],
+  ]);
+  const geometry = overpassToGeoJSON(response, { bbox: coastBbox }).features[0]!.geometry;
+  expect(geometry?.type).toBe('Polygon');
+  expect(inOcean([5.5, 5], geometry)).toBe(true);
+  expect(inOcean([7, 9.8], geometry)).toBe(false);
+  expect(inOcean([2, 5], geometry)).toBe(false);
 });
 
 describe('parseOsmRoute', () => {
