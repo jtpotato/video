@@ -1,7 +1,6 @@
 /** @layout Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU) */
 
 import { loadOsmBasemap, type OsmLayer } from '@video/data';
-import { simplifyBasemap } from '@video/renderer';
 
 const LAYERS: readonly OsmLayer[] = [
   'green',
@@ -13,12 +12,11 @@ const LAYERS: readonly OsmLayer[] = [
 ];
 
 /** Downtown core around Maxwell, City Hall, and Raffles Place. */
-export const maxwellBasemap = simplifyBasemap(
-  await loadOsmBasemap([103.832, 1.268, 103.865, 1.301], {
-    cache: new URL('./maxwell-basemap.json', import.meta.url),
-    layers: LAYERS,
-  }),
-);
+export const maxwellBasemap = await loadOsmBasemap([103.832, 1.268, 103.865, 1.301], {
+  cache: new URL('./maxwell-basemap.json', import.meta.url),
+  layers: LAYERS,
+  simplify: true,
+});
 
 /** West Singapore around Boon Lay, Pioneer station, and NTU (unsimplified for the path solver). */
 export const westBasemap = await loadOsmBasemap([103.665, 1.326, 103.712, 1.36], {

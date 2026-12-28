@@ -1,12 +1,6 @@
 /** @layout Shared light print theme, palette, and pin styling for the singapore scenes */
 
-import type { PinStyle, StationStyle, ThemeOverrides } from '@video/renderer';
-import {
-  lightPrintPalette,
-  lightPrintTheme,
-  printPinStyle,
-  printStationStyle,
-} from '@video/renderer';
+import { lightPrintPalette, printMapKit } from '@video/renderer';
 
 import { avatar } from './avatar.ts';
 
@@ -16,12 +10,4 @@ export const telBrown = '#734538';
 export const busAmber = lightPrintPalette.amber;
 export const paper = lightPrintPalette.paper;
 
-export const theme: ThemeOverrides = lightPrintTheme;
-
-export const stationStyle: StationStyle = printStationStyle;
-
-export const pinStyle: PinStyle = {
-  ...printPinStyle,
-  metres: 160,
-  image: avatar,
-};
+export const { theme, stationStyle, pinStyle } = printMapKit({ avatar });

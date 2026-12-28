@@ -1,6 +1,6 @@
 /** @layout OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines */
 
-import { loadOsmRoute, type LonLat, type OsmRoute, routeSegment } from '@video/data';
+import { loadOsmRoute, type LonLat, routeSegment, routeStation } from '@video/data';
 
 const [nsl, ewl, tel] = await Promise.all([
   loadOsmRoute(2312797, { cache: new URL('./route-2312797.json', import.meta.url) }),
@@ -10,14 +10,6 @@ const [nsl, ewl, tel] = await Promise.all([
 
 /** Source attributions for the OSM route relations. */
 export const lineAttributions = [...nsl!.attribution, ...ewl!.attribution, ...tel!.attribution];
-
-function routeStation(route: OsmRoute, name: string): LonLat {
-  const station = route.stations.find((entry) => entry.name === name);
-  if (!station) {
-    throw new Error(`Station "${name}" not found on route "${route.name}"`);
-  }
-  return station.location;
-}
 
 /** OSM relation 2312797: North-South Line (Jurong East -> Marina South Pier). */
 export const nslPath: LonLat[] = nsl!.path;
