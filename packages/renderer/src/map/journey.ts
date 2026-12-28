@@ -458,13 +458,12 @@ function drawTravellerTrain(
   draw: JourneyDraw,
   entry: ResolvedJourneyLeg,
   config: MarkerConfig,
-  fraction: number,
 ): Vec2 | undefined {
   return drawTrain(draw.frame, {
     ...config.train,
     points: entry.leg.points,
     camera: draw.camera,
-    progress: fraction,
+    progress: entry.fraction,
     alpha: (config.train?.alpha ?? 1) * draw.alpha,
   });
 }
@@ -495,89 +494,14 @@ function drawTravellerBus(
   });
 }
 
-interface StopAnchor {
-  at: Vec2;
-  symbol: JourneyStopSymbol;
-  radius: number;
-}
-
-function stopRadius(stop: JourneyStop, symbol: JourneyStopSymbol): number {
-  const radii: Record<JourneyStopSymbol, number> = {
-    station: stop.station?.radius ?? stop.station?.size ?? 13,
-    peak: stop.peak?.radius ?? 12,
-    bus: 0,
-    none: 0,
-  };
-  return radii[symbol];
-}
-
-interface BackOff {
-  frame: Frame;
-  camera: Camera;
-  points: LonLat[];
-  fraction: number;
-  endAnchor: Vec2;
-  clearance: number;
-}
-
-function backedFraction(backOff: BackOff): number {
-  const { frame, camera, points, fraction, endAnchor, clearance } = backOff;
-  const distance = (value: number) => {
-    const at = frame.toScreen(lonLatToWorld(pointAlongRoute(points, value)), camera);
-    return Math.hypot(at[0] - endAnchor[0], at[1] - endAnchor[1]);
-  };
-  if (distance(fraction) >= clearance) {
-    return fraction;
-  }
-  let low = 0;
-  let high = fraction;
-  for (let i = 0; i < 18; i++) {
-    const mid = (low + high) / 2;
-    if (distance(mid) >= clearance) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-  return low;
-}
-
-interface TravellerDraw {
-  draw: JourneyDraw;
-  active: ResolvedJourneyLeg;
-  config: MarkerConfig;
-  endpoint: StopAnchor | undefined;
-}
-
-function trainFraction({ draw, active, config, endpoint }: TravellerDraw): number {
-  if (!active.arrived || !endpoint) {
-    return active.fraction;
-  }
-  const clearance = (config.train?.length ?? 96) / 2 + endpoint.radius + 8;
-  return backedFraction({
-    frame: draw.frame,
-    camera: draw.camera,
-    points: active.leg.points,
-    fraction: active.fraction,
-    endAnchor: endpoint.at,
-    clearance,
-  });
-}
-
-function drawTraveller(
-  draw: JourneyDraw,
-  state: ResolvedJourney,
-  anchors: readonly StopAnchor[],
-): Vec2 | undefined {
+function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefined {
   const active = state.legs[state.index];
   if (!active || !state.location) {
     return undefined;
   }
   const config = markerConfig(active.leg);
-  const endpoint = anchors[anchors.length - 1];
   if (config.kind === 'train') {
-    const fraction = trainFraction({ draw, active, config, endpoint });
-    return drawTravellerTrain(draw, active, config, fraction);
+    return drawTravellerTrain(draw, active, config);
   }
   if (config.kind === 'bus') {
     return drawTravellerBus(draw, config, state.location);
@@ -807,12 +731,7 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   const draws = collectStopDraws(draw, spec, state);
   const symbols = draws.map((entry) => stopSymbol(entry.stop, entry.mode));
   const anchors = draws.map((entry) => stopAnchor(entry));
-  const stopsMeta: StopAnchor[] = draws.map((entry, index) => ({
-    at: anchors[index]!,
-    symbol: symbols[index]!,
-    radius: stopRadius(entry.stop, symbols[index]!),
-  }));
-  const at = drawTraveller(draw, state, stopsMeta);
+  const at = drawTraveller(draw, state);
   const stops = draws.map((entry, index) => {
     const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
     drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);
