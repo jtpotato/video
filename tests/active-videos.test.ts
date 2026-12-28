@@ -67,7 +67,7 @@ describe('active video config', () => {
 });
 
 const SCRIPTS = {
-  alpha: { dev: 'dev', verify: 'verify', 'verify:walk': 'verify:walk' },
+  alpha: { dev: 'dev', verify: 'verify' },
   beta: { dev: 'dev' },
 };
 
@@ -78,34 +78,34 @@ describe('video target selection', () => {
     expect(runs).toEqual([{ project: 'alpha', script: 'verify', args: [] }]);
   });
 
-  test('runs explicit projects and scenes, including inactive ones', () => {
+  test('runs explicit projects, including inactive ones', () => {
     const root = tempWorkspace(['alpha'], SCRIPTS);
     expect(planRuns({ root, action: 'dev', targets: ['beta'] })).toEqual([
       { project: 'beta', script: 'dev', args: [] },
     ]);
-    expect(planRuns({ root, action: 'verify', targets: ['alpha/walk'] })).toEqual([
-      { project: 'alpha', scene: 'walk', script: 'verify:walk', args: [] },
-    ]);
-    expect(planRuns({ root, action: 'verify', targets: ['alpha:walk'] })).toEqual([
-      { project: 'alpha', scene: 'walk', script: 'verify:walk', args: [] },
+    expect(planRuns({ root, action: 'verify', targets: ['alpha'] })).toEqual([
+      { project: 'alpha', script: 'verify', args: [] },
     ]);
   });
 
   test('parses @video/ prefixed targets', () => {
     const root = tempWorkspace(['alpha'], SCRIPTS);
     const projects = loadVideoProjects(root);
-    expect(parseTarget('@video/alpha/walk', projects)).toEqual({ project: 'alpha', scene: 'walk' });
+    expect(parseTarget('@video/alpha', projects)).toEqual({ project: 'alpha' });
   });
 });
 
 describe('video target errors and --all', () => {
-  test('errors on missing explicit scripts and unknown targets', () => {
+  test('errors on missing explicit scripts, scene targets, and unknown projects', () => {
     const root = tempWorkspace(['alpha'], SCRIPTS);
     expect(() => planRuns({ root, action: 'verify', targets: ['beta'] })).toThrow(
       'Video "beta" has no "verify" script',
     );
-    expect(() => planRuns({ root, action: 'verify', targets: ['alpha/nope'] })).toThrow(
-      'Video "alpha" has no "verify:nope" script',
+    expect(() => planRuns({ root, action: 'verify', targets: ['alpha/walk'] })).toThrow(
+      'Invalid video target',
+    );
+    expect(() => planRuns({ root, action: 'verify', targets: ['alpha:walk'] })).toThrow(
+      'Invalid video target',
     );
     expect(() => planRuns({ root, action: 'dev', targets: ['nope'] })).toThrow(
       'Unknown video "nope"',
@@ -136,9 +136,9 @@ describe('video target errors and --all', () => {
 
 describe('runner CLI args', () => {
   test('parses action, targets, flags, and passthrough args', () => {
-    expect(parseCliArgs(['dev', 'alpha/walk', '--all'])).toEqual({
+    expect(parseCliArgs(['dev', 'alpha', '--all'])).toEqual({
       action: 'dev',
-      targets: ['alpha/walk'],
+      targets: ['alpha'],
       all: true,
       extraArgs: [],
       list: false,

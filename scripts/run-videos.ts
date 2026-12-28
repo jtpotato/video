@@ -13,7 +13,6 @@ export interface VideoProject {
 
 export interface RunTarget {
   project: string;
-  scene?: string;
 }
 
 export interface PlannedRun extends RunTarget {
@@ -115,22 +114,20 @@ export function loadActiveVideos(root: string, projects: Map<string, VideoProjec
 
 export function parseTarget(raw: string, projects: Map<string, VideoProject>): RunTarget {
   const normalized = raw.startsWith('@video/') ? raw.slice('@video/'.length) : raw;
-  const separator = normalized.search(/[/:]/);
-  const project = separator === -1 ? normalized : normalized.slice(0, separator);
-  const scene = separator === -1 ? undefined : normalized.slice(separator + 1);
-  if (!project || scene === '') {
-    throw new Error(`Invalid video target "${raw}" (use <project> or <project>/<scene>)`);
+  if (!normalized || normalized.includes('/') || normalized.includes(':')) {
+    throw new Error(
+      `Invalid video target "${raw}" (targets are project-level; switch scenes in the preview UI)`,
+    );
   }
-  if (!projects.has(project)) {
+  if (!projects.has(normalized)) {
     const available = [...projects.keys()].join(', ');
-    throw new Error(`Unknown video "${project}" (available: ${available})`);
+    throw new Error(`Unknown video "${normalized}" (available: ${available})`);
   }
-  return { project, scene };
+  return { project: normalized };
 }
 
-function scriptFor(project: VideoProject, action: string, scene?: string): string | undefined {
-  const script = scene ? `${action}:${scene}` : action;
-  return script in project.scripts ? script : undefined;
+function scriptFor(project: VideoProject, action: string): string | undefined {
+  return action in project.scripts ? action : undefined;
 }
 
 function selectTargets(
@@ -159,13 +156,12 @@ export function planRuns(options: PlanOptions): PlannedRun[] {
   const runs: PlannedRun[] = [];
   for (const target of selected) {
     const project = projects.get(target.project)!;
-    const script = scriptFor(project, action, target.scene);
+    const script = scriptFor(project, action);
     if (!script) {
       if (explicit) {
-        const wanted = target.scene ? `${action}:${target.scene}` : action;
         const available = Object.keys(project.scripts).join(', ');
         throw new Error(
-          `Video "${target.project}" has no "${wanted}" script (available: ${available})`,
+          `Video "${target.project}" has no "${action}" script (available: ${available})`,
         );
       }
       continue;
@@ -221,8 +217,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
 
 function spawnRun(run: PlannedRun, root: string): Bun.Subprocess {
   const cwd = resolve(root, 'videos', run.project);
-  const label = run.scene ? `${run.project}/${run.scene}` : run.project;
-  console.log(`▶ ${label}: ${run.script}`);
+  console.log(`▶ ${run.project}: ${run.script}`);
   return Bun.spawn(['bun', 'run', run.script, ...run.args], {
     cwd,
     stdio: ['inherit', 'inherit', 'inherit'],
@@ -269,7 +264,7 @@ function usage(): string {
     '       bun scripts/run-videos.ts --list',
     '',
     '  action   project script to run (dev, still, render, verify, build)',
-    '  target   <project> or <project>/<scene> (default: active videos in videos.json)',
+    '  target   <project> (default: active videos in videos.json)',
     '  --all    run every video project, active or not',
     '  --list   print active video projects',
   ].join('\n');

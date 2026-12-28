@@ -38,7 +38,7 @@ describe('preview page resolution', () => {
     expect(resolvePreviewPage(root)).toEqual({ htmlPath: custom, generated: false });
   });
 
-  test('generates a page and entry when index.html and main.ts are absent', () => {
+  test('generates a page and scene entry when index.html and main.ts are absent', () => {
     const root = tempProject();
     const page = resolvePreviewPage(root);
     const cacheDir = join(root, 'node_modules/.cache/@video/renderer');
@@ -48,12 +48,18 @@ describe('preview page resolution', () => {
     );
     const entry = readFileSync(join(cacheDir, 'entry.ts'), 'utf8');
     expect(entry).toContain("from '@video/renderer/preview'");
-    expect(entry).toContain("from '../../../../src/video.ts'");
-    expect(entry).toContain('mountPreview(canvas, video)');
+    expect(entry).toContain("const scene0 = (await import('../../../../src/video.ts')).default;");
+    expect(entry).toContain('mountPreviewScenes(');
+    expect(entry).toContain("{ name: 'default', video: scene0 }");
+    expect(entry).toContain("{ defaultScene: 'default' }");
   });
+});
 
+describe('preview page overrides', () => {
   test('loads src/main.ts when present without index.html', () => {
-    const root = tempProject();
+    const root = mkdtempSync(join(tmpdir(), 'video-preview-'));
+    dirs.push(root);
+    mkdirSync(join(root, 'src'), { recursive: true });
     writeFileSync(join(root, 'src/main.ts'), 'export {};\n');
     const page = resolvePreviewPage(root);
     expect(page.generated).toBe(true);
@@ -63,31 +69,41 @@ describe('preview page resolution', () => {
     expect(existsSync(join(root, 'node_modules/.cache/@video/renderer/entry.ts'))).toBe(false);
   });
 
-  test('throws when a generated page has no src/video.ts', () => {
+  test('throws when a generated page has no scenes.json or src/video.ts', () => {
     const root = mkdtempSync(join(tmpdir(), 'video-preview-'));
     dirs.push(root);
     expect(() => resolvePreviewPage(root)).toThrow('Missing video entry');
   });
 });
 
-describe('preview page scene entries', () => {
-  test('generates a separate page and entry for a custom scene entry', () => {
+describe('preview page scene registry', () => {
+  test('generates one entry importing every registered scene in order', () => {
     const root = tempProject();
     writeFileSync(join(root, 'src/walk.ts'), 'export default {};\n');
-    const page = resolvePreviewPage(root, { entry: 'src/walk.ts' });
-    const cacheDir = join(root, 'node_modules/.cache/@video/renderer/scenes/src-walk');
-    expect(page).toEqual({ htmlPath: join(cacheDir, 'index.html'), generated: true });
-    expect(readFileSync(page.htmlPath, 'utf8')).toContain(
-      '<script type="module" src="./entry.ts"></script>',
+    writeFileSync(
+      join(root, 'scenes.json'),
+      JSON.stringify({
+        default: 'walk',
+        scenes: { arrival: 'src/video.ts', walk: 'src/walk.ts' },
+      }),
     );
+    const page = resolvePreviewPage(root);
+    const cacheDir = join(root, 'node_modules/.cache/@video/renderer');
+    expect(page).toEqual({ htmlPath: join(cacheDir, 'index.html'), generated: true });
     const entry = readFileSync(join(cacheDir, 'entry.ts'), 'utf8');
-    expect(entry).toContain("from '../../../../../../src/walk.ts'");
+    expect(entry).toContain("const scene0 = (await import('../../../../src/video.ts')).default;");
+    expect(entry).toContain("const scene1 = (await import('../../../../src/walk.ts')).default;");
+    expect(entry).toContain("{ name: 'arrival', video: scene0 }");
+    expect(entry).toContain("{ name: 'walk', video: scene1 }");
+    expect(entry).toContain("{ defaultScene: 'walk' }");
   });
 
-  test('throws when a custom scene entry is missing', () => {
+  test('throws when a registered scene entry is missing', () => {
     const root = tempProject();
-    expect(() => resolvePreviewPage(root, { entry: 'src/missing.ts' })).toThrow(
-      'Missing video entry',
+    writeFileSync(
+      join(root, 'scenes.json'),
+      JSON.stringify({ scenes: { arrival: 'src/video.ts', walk: 'src/missing.ts' } }),
     );
+    expect(() => resolvePreviewPage(root)).toThrow('Missing video entry');
   });
 });

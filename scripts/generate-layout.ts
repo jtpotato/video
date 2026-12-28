@@ -24,6 +24,8 @@ const NOTES: Record<string, string> = {
   'tsconfig.base.json': 'Shared strict TS options (including the "bun" condition)',
   'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
   'videos.json': 'Active video projects included in root scripts and CI',
+  'videos/buramsan/scenes.json':
+    'Scene registry: named video entries and the default preview scene',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
   'videos/map-starter/timeline.json': 'Named audio-sync markers (seconds)',
   'docs/repository-layout.md':

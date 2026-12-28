@@ -45,8 +45,9 @@ video/
 │       │   │   ├── fonts.ts               # Bundled Noto font registration for the headless Skia host
 │       │   │   ├── osm.ts                 # Host-side Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
-│       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync
+│       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
+│       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── map/
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
@@ -80,6 +81,7 @@ video/
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json
+│   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
 │   │   ├── timeline.json
 │   │   └── walk-timeline.json
 │   ├── map-starter/

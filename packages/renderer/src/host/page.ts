@@ -3,6 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 
+import { loadSceneRegistry, type SceneDefinition } from './scenes.ts';
+
 export interface PreviewPage {
   /** Absolute path to the HTML entry served or bundled by the host. */
   htmlPath: string;
@@ -73,71 +75,55 @@ function moduleSpecifier(fromDir: string, target: string): string {
   return rel.startsWith('.') ? rel : `./${rel}`;
 }
 
-function previewEntrySource(videoImport: string): string {
-  return `import { mountPreview } from '@video/renderer/preview';
+function previewEntrySource(
+  scenes: SceneDefinition[],
+  videoImports: string[],
+  defaultScene: string,
+): string {
+  const imports = videoImports
+    .map((specifier, index) => `const scene${index} = (await import('${specifier}')).default;`)
+    .join('\n');
+  const entries = scenes
+    .map((scene, index) => `  { name: '${scene.name}', video: scene${index} },`)
+    .join('\n');
+  return `import { mountPreviewScenes } from '@video/renderer/preview';
 
-import video from '${videoImport}';
+${imports}
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 
-mountPreview(canvas, video);
+mountPreviewScenes(
+  canvas,
+  [
+${entries}
+  ],
+  { defaultScene: '${defaultScene}' },
+);
 `;
 }
 
-const DEFAULT_ENTRY = 'src/video.ts';
-
-export interface ResolvePreviewPageOptions {
-  /** Video entry relative to the project root (default 'src/video.ts'). */
-  entry?: string;
-}
-
-function entrySlug(entry: string): string {
-  return entry
-    .replace(/\.ts$/, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-function generatedNames(entry: string): { entryFile: string; htmlFile: string } {
-  if (entry === DEFAULT_ENTRY) {
-    return { entryFile: 'entry.ts', htmlFile: 'index.html' };
-  }
-  const slug = entrySlug(entry);
-  return {
-    entryFile: `scenes/${slug}/entry.ts`,
-    htmlFile: `scenes/${slug}/index.html`,
-  };
-}
-
-function writeGeneratedEntry(root: string, cacheDir: string, entry: string): string {
-  const videoPath = resolve(root, entry);
-  if (!existsSync(videoPath)) {
-    throw new Error(`Missing video entry: ${videoPath}`);
-  }
-  const { entryFile } = generatedNames(entry);
-  const entryPath = resolve(cacheDir, entryFile);
+function writeGeneratedEntry(root: string, cacheDir: string): string {
+  const registry = loadSceneRegistry(root);
+  const entryPath = resolve(cacheDir, 'entry.ts');
   mkdirSync(dirname(entryPath), { recursive: true });
-  writeIfChanged(entryPath, previewEntrySource(moduleSpecifier(dirname(entryPath), videoPath)));
-  return `./${basename(entryFile)}`;
+  const imports = registry.scenes.map((scene) =>
+    moduleSpecifier(dirname(entryPath), resolve(root, scene.entry)),
+  );
+  writeIfChanged(entryPath, previewEntrySource(registry.scenes, imports, registry.defaultScene));
+  return './entry.ts';
 }
 
 /** Resolve the preview HTML entry: custom index.html if present, else a generated page. */
-export function resolvePreviewPage(
-  root: string,
-  options: ResolvePreviewPageOptions = {},
-): PreviewPage {
+export function resolvePreviewPage(root: string): PreviewPage {
   const custom = resolve(root, 'index.html');
   if (existsSync(custom)) {
     return { htmlPath: custom, generated: false };
   }
-  const entry = options.entry ?? DEFAULT_ENTRY;
   const cacheDir = resolve(root, CACHE_DIR);
   mkdirSync(cacheDir, { recursive: true });
-  const useMain = entry === DEFAULT_ENTRY && existsSync(resolve(root, 'src/main.ts'));
-  const script = useMain ? '/src/main.ts' : writeGeneratedEntry(root, cacheDir, entry);
-  const { htmlFile } = generatedNames(entry);
-  const htmlPath = resolve(cacheDir, htmlFile);
-  mkdirSync(dirname(htmlPath), { recursive: true });
+  const useMain = existsSync(resolve(root, 'src/main.ts'));
+  const script = useMain ? '/src/main.ts' : writeGeneratedEntry(root, cacheDir);
+  const htmlPath = resolve(cacheDir, 'index.html');
   writeIfChanged(htmlPath, previewPageHtml({ title: basename(root), entry: script }));
   return { htmlPath, generated: true };
 }

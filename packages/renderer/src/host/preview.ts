@@ -1,4 +1,4 @@
-/** @layout Interactive browser preview: scrub, step, marker buttons, audio sync */
+/** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 
@@ -11,11 +11,37 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
 }
 
+export interface PreviewHandle {
+  /** Stop playback, remove controls and listeners, and release the canvas. */
+  destroy(): void;
+}
+
+export interface PreviewScene {
+  name: string;
+  video: VideoSpec;
+}
+
+export interface PreviewScenesOptions extends PreviewOptions {
+  /** Scene shown when the URL has no valid `?scene=` parameter (default: first scene). */
+  defaultScene?: string;
+}
+
+export interface PreviewScenesHandle {
+  /** Switch to a scene by name. */
+  select(name: string): void;
+  /** Name of the currently mounted scene. */
+  active(): string;
+  /** Tear down the active scene and the scene switcher. */
+  destroy(): void;
+}
+
 const FONT_FACES = [
   { family: 'Noto Sans', file: 'NotoSans-Variable.ttf' },
   { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf' },
   { family: 'Noto Sans Mono', file: 'NotoSansMono-Variable.ttf' },
 ];
+
+const SCENE_PARAM = 'scene';
 
 function injectFontFaces(): void {
   if (typeof document === 'undefined' || document.getElementById('video-renderer-fonts')) {
@@ -30,14 +56,22 @@ function injectFontFaces(): void {
   document.head.append(style);
 }
 
-function whenFontsReady(draw: () => void): void {
+function whenFontsReady(draw: () => void): () => void {
   if (typeof document === 'undefined' || !document.fonts) {
-    return;
+    return () => {};
   }
+  let cancelled = false;
   const loads = FONT_FACES.map(({ family }) => document.fonts.load(`500 16px "${family}"`));
   void Promise.all(loads)
-    .then(() => draw())
+    .then(() => {
+      if (!cancelled) {
+        draw();
+      }
+    })
     .catch(() => {});
+  return () => {
+    cancelled = true;
+  };
 }
 
 interface Clock {
@@ -159,6 +193,10 @@ function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTM
     syncAudio(audio, clock.playing);
     clock.lastTick = performance.now();
   };
+  audio?.addEventListener('ended', () => {
+    clock.playing = false;
+    playButton.textContent = 'Play';
+  });
   return { clock, playButton };
 }
 
@@ -168,16 +206,20 @@ function mountControls(options: {
   bar: HTMLDivElement;
   markers: Record<string, number>;
   seek: (time: number) => void;
-}): void {
+}): HTMLElement[] {
   const { canvas, container, bar, markers, seek } = options;
   const target = container ?? canvas.parentElement;
   if (!target) {
     throw new Error('Canvas must have a parent element for controls');
   }
   target.append(bar);
+  const elements: HTMLElement[] = [bar];
   if (Object.keys(markers).length > 0) {
-    target.append(createMarkerBar(markers, seek));
+    const markerBar = createMarkerBar(markers, seek);
+    target.append(markerBar);
+    elements.push(markerBar);
   }
+  return elements;
 }
 
 function handleKeydown(video: VideoSpec, clock: Clock, event: KeyboardEvent): void {
@@ -210,42 +252,232 @@ function advanceClock(video: VideoSpec, clock: Clock, now: number): void {
   clock.draw();
 }
 
+function startLoop(video: VideoSpec, clock: Clock): { stop: () => void } {
+  let stopped = false;
+  let rafId = 0;
+  const tick = (now: number) => {
+    if (stopped) {
+      return;
+    }
+    advanceClock(video, clock, now);
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+  return {
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+    },
+  };
+}
+
+function createReadout(): HTMLSpanElement {
+  const readout = document.createElement('span');
+  readout.style.cssText = 'min-width:130px;text-align:right;font-variant-numeric:tabular-nums;';
+  return readout;
+}
+
+function createTransportButtons(video: VideoSpec, clock: Clock): HTMLButtonElement[] {
+  return [
+    createButton('◀|', () => clock.seek(clock.time - 1 / video.fps)),
+    createButton('|▶', () => clock.seek(clock.time + 1 / video.fps)),
+  ];
+}
+
+interface TeardownParts {
+  loop: { stop: () => void };
+  cancelFonts: () => void;
+  onKeydown: (event: KeyboardEvent) => void;
+  scrub: HTMLInputElement;
+  onScrub: () => void;
+  audio?: HTMLAudioElement;
+  controls: HTMLElement[];
+}
+
+function createTeardown(parts: TeardownParts): () => void {
+  return () => {
+    parts.loop.stop();
+    parts.cancelFonts();
+    window.removeEventListener('keydown', parts.onKeydown);
+    parts.scrub.removeEventListener('input', parts.onScrub);
+    parts.audio?.pause();
+    for (const element of parts.controls) {
+      element.remove();
+    }
+  };
+}
+
 /** Mount an interactive browser preview with scrubbing, frame stepping and audio sync. */
 export function mountPreview(
   canvas: HTMLCanvasElement,
   video: VideoSpec,
   options: PreviewOptions = {},
-): void {
+): PreviewHandle {
   injectFontFaces();
   const ctx = prepareCanvas(canvas, video);
   const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
   const scrub = createScrubber(video);
-  const readout = document.createElement('span');
-  readout.style.cssText = 'min-width:130px;text-align:right;font-variant-numeric:tabular-nums;';
+  const readout = createReadout();
   const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, audio });
-  const prevFrame = createButton('◀|', () => clock.seek(clock.time - 1 / video.fps));
-  const nextFrame = createButton('|▶', () => clock.seek(clock.time + 1 / video.fps));
-  const bar = createControlBar([playButton, prevFrame, nextFrame], scrub, readout);
-  scrub.addEventListener('input', () => {
-    clock.seek(Number(scrub.value) / video.fps);
-  });
-  audio?.addEventListener('ended', () => {
-    clock.playing = false;
-    playButton.textContent = 'Play';
-  });
-  mountControls({
+  const transport = createTransportButtons(video, clock);
+  const bar = createControlBar([playButton, ...transport], scrub, readout);
+  const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
+  scrub.addEventListener('input', onScrub);
+  const controls = mountControls({
     canvas,
     container: options.controlsContainer,
     bar,
     markers: options.markers ?? video.markers ?? {},
     seek: clock.seek,
   });
-  window.addEventListener('keydown', (event) => handleKeydown(video, clock, event));
-  const tick = (now: number) => {
-    advanceClock(video, clock, now);
-    requestAnimationFrame(tick);
-  };
+  const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
+  window.addEventListener('keydown', onKeydown);
+  const loop = startLoop(video, clock);
+  const cancelFonts = whenFontsReady(clock.draw);
   clock.draw();
-  whenFontsReady(clock.draw);
-  requestAnimationFrame(tick);
+  const destroy = createTeardown({ loop, cancelFonts, onKeydown, scrub, onScrub, audio, controls });
+  return { destroy };
+}
+
+function resolveInitialScene(scenes: PreviewScene[], fallback: string): string {
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+  const requested = new URLSearchParams(window.location.search).get(SCENE_PARAM);
+  return requested && scenes.some((scene) => scene.name === requested) ? requested : fallback;
+}
+
+function writeSceneParam(name: string): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState) {
+    return;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set(SCENE_PARAM, name);
+  window.history.replaceState(null, '', url);
+}
+
+function styleSceneTab(tab: HTMLButtonElement, active: boolean): void {
+  tab.setAttribute('aria-selected', String(active));
+  const background = active ? '#2563eb' : '#1e293b';
+  const border = active ? '#2563eb' : '#334155';
+  const color = active ? '#ffffff' : '#cbd5e1';
+  tab.style.cssText = `background:${background};color:${color};border:1px solid ${border};border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;`;
+}
+
+interface SceneSwitcher {
+  bar: HTMLDivElement;
+  tabs: Map<string, HTMLButtonElement>;
+}
+
+function createSceneSwitcher(
+  scenes: PreviewScene[],
+  active: string,
+  onSelect: (name: string) => void,
+): SceneSwitcher {
+  const bar = document.createElement('div');
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Scenes');
+  bar.style.cssText =
+    'display:flex;gap:8px;padding:10px 12px;background:#0b1220;font:14px/1.4 system-ui,sans-serif;flex-wrap:wrap;';
+  const tabs = new Map<string, HTMLButtonElement>();
+  for (const scene of scenes) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.textContent = scene.name;
+    tab.dataset.scene = scene.name;
+    tab.setAttribute('role', 'tab');
+    styleSceneTab(tab, scene.name === active);
+    tab.addEventListener('click', () => onSelect(scene.name));
+    tabs.set(scene.name, tab);
+    bar.append(tab);
+  }
+  return { bar, tabs };
+}
+
+function validateScenes(scenes: PreviewScene[]): Set<string> {
+  if (scenes.length === 0) {
+    throw new Error('mountPreviewScenes requires at least one scene');
+  }
+  const names = new Set(scenes.map((scene) => scene.name));
+  if (names.size !== scenes.length) {
+    throw new Error('Scene names must be unique');
+  }
+  return names;
+}
+
+function defaultSceneName(scenes: PreviewScene[], requested?: string): string {
+  return requested && scenes.some((scene) => scene.name === requested)
+    ? requested
+    : scenes[0]!.name;
+}
+
+interface SceneSwitcherCallbacks {
+  active: string;
+  onSelect: (name: string) => void;
+}
+
+function mountSceneSwitcher(
+  canvas: HTMLCanvasElement,
+  scenes: PreviewScene[],
+  preview: PreviewScenesOptions,
+  callbacks: SceneSwitcherCallbacks,
+): SceneSwitcher | undefined {
+  if (scenes.length <= 1) {
+    return undefined;
+  }
+  const target = preview.controlsContainer ?? canvas.parentElement;
+  if (!target) {
+    throw new Error('Canvas must have a parent element for the scene switcher');
+  }
+  const switcher = createSceneSwitcher(scenes, callbacks.active, callbacks.onSelect);
+  target.prepend(switcher.bar);
+  return switcher;
+}
+
+function updateSceneTabs(switcher: SceneSwitcher | undefined, active: string): void {
+  if (!switcher) {
+    return;
+  }
+  for (const [name, tab] of switcher.tabs) {
+    styleSceneTab(tab, name === active);
+  }
+}
+
+/** Mount a project preview with scene tabs that swap the active video without reloading. */
+export function mountPreviewScenes(
+  canvas: HTMLCanvasElement,
+  scenes: PreviewScene[],
+  options: PreviewScenesOptions = {},
+): PreviewScenesHandle {
+  const names = validateScenes(scenes);
+  let activeName = resolveInitialScene(scenes, defaultSceneName(scenes, options.defaultScene));
+  let handle: PreviewHandle | undefined;
+  let switcher: SceneSwitcher | undefined;
+  const mountActive = (): void => {
+    handle?.destroy();
+    const scene = scenes.find((item) => item.name === activeName)!;
+    handle = mountPreview(canvas, scene.video, options);
+  };
+  const select = (name: string): void => {
+    if (!names.has(name) || name === activeName) {
+      return;
+    }
+    activeName = name;
+    updateSceneTabs(switcher, activeName);
+    writeSceneParam(activeName);
+    mountActive();
+  };
+  switcher = mountSceneSwitcher(canvas, scenes, options, { active: activeName, onSelect: select });
+  writeSceneParam(activeName);
+  mountActive();
+  return {
+    select,
+    active: () => activeName,
+    destroy() {
+      handle?.destroy();
+      handle = undefined;
+      switcher?.bar.remove();
+      switcher = undefined;
+    },
+  };
 }

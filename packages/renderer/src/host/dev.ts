@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
 
-/** Serve a video's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
+/** Serve a project's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
 function flagValue(args: string[], flag: string): string | undefined {
   const index = args.indexOf(flag);
   return index >= 0 ? args[index + 1] : undefined;
@@ -17,8 +17,7 @@ function positionalArg(args: string[], flags: string[]): string | undefined {
 }
 
 const args = process.argv.slice(2);
-const portText = flagValue(args, '--port') ?? positionalArg(args, ['--port', '--entry']) ?? '5174';
-const entry = flagValue(args, '--entry');
+const portText = flagValue(args, '--port') ?? positionalArg(args, ['--port']) ?? '5174';
 const port = Number(portText);
 if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error(`Invalid port: ${portText ?? '(missing)'}`);
@@ -26,7 +25,7 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 
 const root = process.cwd();
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
-const { htmlPath } = resolvePreviewPage(root, entry ? { entry } : {});
+const { htmlPath } = resolvePreviewPage(root);
 const { default: page } = await import(pathToFileURL(htmlPath).href);
 
 function serveFont(pathname: string): Response {

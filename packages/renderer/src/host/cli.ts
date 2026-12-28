@@ -10,10 +10,21 @@ import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runOsmCli } from './osm.ts';
 import { type RenderOptions, renderVideo } from './render.ts';
-import { contactSheet, type ContactSheetOptions, verifyVideo } from './verify.ts';
+import {
+  resolveCliScenes,
+  type ResolvedScene,
+  type SceneOutputPaths,
+  sceneOutputPaths,
+} from './scenes.ts';
+import {
+  contactSheet,
+  type ContactSheetOptions,
+  type VerifyOptions,
+  verifyVideo,
+} from './verify.ts';
 
 interface Args {
-  entry: string;
+  entries: string[];
   options: RenderOptions;
   still?: number;
   png?: string;
@@ -32,7 +43,8 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts <video.ts> [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
   '       bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
   '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
 
@@ -110,23 +122,21 @@ function applyFlag(args: Args, flag: string, value?: string): void {
 }
 
 function parseArgs(argv: string[]): Args {
-  const [entry, ...rest] = argv;
-  if (!entry) {
-    throw new Error(USAGE);
-  }
   const args: Args = {
-    entry,
+    entries: [],
     options: {},
     sheet: false,
     check: false,
     sheetOptions: {},
   };
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i]!;
-    if (flag === '--sheet' || flag === '--check') {
-      applyFlag(args, flag);
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === '--sheet' || arg === '--check') {
+      applyFlag(args, arg);
+    } else if (arg.startsWith('--')) {
+      applyFlag(args, arg, argv[++i]);
     } else {
-      applyFlag(args, flag, rest[++i]);
+      args.entries.push(arg);
     }
   }
   return args;
@@ -146,51 +156,120 @@ function findProjectDir(entryPath: string): string {
   }
 }
 
-if (process.argv[2] === 'osm') {
-  await runOsmCli(process.argv.slice(3));
-} else {
-  const { entry, options, still, png, sheet, check, sheetOptions, verifyScale } = parseArgs(
-    process.argv.slice(2),
-  );
-  const entryPath = resolve(entry);
-  const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
+function assertSingleScenePaths(args: Args, multi: boolean): void {
+  if (!multi) {
+    return;
+  }
+  if (args.png) {
+    throw new Error('--png cannot be used with multiple scenes');
+  }
+  if (args.sheetOptions.out) {
+    throw new Error('--sheet-out cannot be used with multiple scenes');
+  }
+  if (args.options.out) {
+    throw new Error('--out cannot be used with multiple scenes');
+  }
+}
+
+async function loadSceneVideo(scene: ResolvedScene): Promise<VideoSpec> {
+  const module = (await import(pathToFileURL(scene.path).href)) as { default?: VideoSpec };
   const video = module.default;
   if (!video || video.render === undefined) {
     throw new Error(
-      `${entryPath} must export a default VideoSpec with a render function or layer list`,
+      `${scene.path} must export a default VideoSpec with a render function or layer list`,
     );
   }
-  const projectDir = findProjectDir(entryPath);
+  return video;
+}
+
+function writeStill(video: VideoSpec, projectDir: string, out: string, time: number): void {
+  const canvas = createCanvas(video.width, video.height);
+  renderFrame(video, canvas.getContext('2d') as unknown as CanvasRenderingContext2D, time);
+  const outPath = resolve(projectDir, out);
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, canvas.toBuffer('image/png'));
+  console.log(`Wrote ${outPath}`);
+}
+
+function runCheck(video: VideoSpec, options: VerifyOptions, prefix: string): void {
+  const report = verifyVideo(video, options);
+  for (const issue of report.issues) {
+    console.log(
+      `${prefix}[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`,
+    );
+  }
+  console.log(`${prefix}Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
+}
+
+interface SceneContext {
+  video: VideoSpec;
+  projectDir: string;
+  args: Args;
+  paths: SceneOutputPaths;
+  prefix: string;
+}
+
+function runStill(context: SceneContext): void {
+  const { video, projectDir, args, paths } = context;
+  if (args.still === undefined) {
+    return;
+  }
+  writeStill(video, projectDir, args.png ?? paths.still, args.still);
+}
+
+function runVerify(context: SceneContext): void {
+  const { video, args, prefix } = context;
+  if (!args.check) {
+    return;
+  }
+  runCheck(video, { ...args.sheetOptions, scale: args.verifyScale }, prefix);
+}
+
+function runSheet(context: SceneContext): void {
+  const { video, projectDir, args, paths, prefix } = context;
+  if (!args.sheet) {
+    return;
+  }
+  const sheetOptions = { ...args.sheetOptions, out: args.sheetOptions.out ?? paths.sheet };
+  const { path, times } = contactSheet(video, projectDir, sheetOptions);
+  console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
+}
+
+async function runRender(context: SceneContext): Promise<void> {
+  const { video, projectDir, args, paths } = context;
+  if (args.still !== undefined || args.check || args.sheet) {
+    return;
+  }
+  const options = { ...args.options, out: args.options.out ?? paths.render };
+  await renderVideo(video, projectDir, options);
+}
+
+async function runScene(scene: ResolvedScene, args: Args, multi: boolean): Promise<void> {
+  const video = await loadSceneVideo(scene);
+  const projectDir = findProjectDir(scene.path);
+  const prefix = multi ? `[${scene.name}] ` : '';
+  const paths = sceneOutputPaths(scene.name, multi, video.name, args.still ?? 0);
+  const context: SceneContext = { video, projectDir, args, paths, prefix };
+  runStill(context);
+  runVerify(context);
+  runSheet(context);
+  await runRender(context);
+}
+
+if (process.argv[2] === 'osm') {
+  await runOsmCli(process.argv.slice(3));
+} else if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+  console.log(USAGE);
+} else {
+  const args = parseArgs(process.argv.slice(2));
+  const scenes = resolveCliScenes(process.cwd(), args.entries);
+  const multi = scenes.length > 1;
+  assertSingleScenePaths(args, multi);
   registerBundledFonts();
-
-  if (still !== undefined) {
-    const canvas = createCanvas(video.width, video.height);
-    renderFrame(video, canvas.getContext('2d') as unknown as CanvasRenderingContext2D, still);
-    const outPath = resolve(projectDir, png ?? `output/still-${still}.png`);
-    mkdirSync(dirname(outPath), { recursive: true });
-    writeFileSync(outPath, canvas.toBuffer('image/png'));
-    console.log(`Wrote ${outPath}`);
-  }
-
-  if (check) {
-    const report = verifyVideo(video, { ...sheetOptions, scale: verifyScale });
-    for (const issue of report.issues) {
-      console.log(
-        `[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`,
-      );
-    }
-    console.log(`Checked ${report.frames} frames: ${report.issues.length} issue(s)`);
-    if (!report.ok) {
-      process.exitCode = 1;
-    }
-  }
-
-  if (sheet) {
-    const { path, times } = contactSheet(video, projectDir, sheetOptions);
-    console.log(`Wrote ${path} (${times.length} frames)`);
-  }
-
-  if (still === undefined && !check && !sheet) {
-    await renderVideo(video, projectDir, options);
+  for (const scene of scenes) {
+    await runScene(scene, args, multi);
   }
 }

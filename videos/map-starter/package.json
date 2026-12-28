@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "bun ../../packages/renderer/src/host/dev.ts --port 5174",
     "build": "bun ../../packages/renderer/src/host/build.ts",
-    "render": "bun ../../packages/renderer/src/host/cli.ts src/video.ts",
-    "still": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 7",
-    "verify": "bun ../../packages/renderer/src/host/cli.ts src/video.ts --check --sheet"
+    "render": "bun ../../packages/renderer/src/host/cli.ts",
+    "still": "bun ../../packages/renderer/src/host/cli.ts --still 7",
+    "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
   },
   "dependencies": {
     "@video/renderer": "workspace:*",
