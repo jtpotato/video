@@ -181,7 +181,8 @@ video/
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json
 │   │   └── scenes.json                    # Scene registry: named video entries and the default preview scene
-│   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
+│   ├── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
+│   └── genshin-visions-port/              # Motion Canvas genshin-visions ported to @video/renderer (gauge)
 ├── .bun-version                           # Pinned Bun version for CI and local setup
 ├── .gitignore
 ├── AGENTS.md                              # Agent guide: workflow, conventions, and compact API cheat sheet

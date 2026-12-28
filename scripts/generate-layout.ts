@@ -12,6 +12,7 @@ const OUT = 'docs/repository-layout.md';
 const COLLAPSED: Record<string, string> = {
   tests: 'bun test suite (unit + Skia smoke checks)',
   'videos/genshin-visions': 'LEGACY, FROZEN Motion Canvas project — do not extend',
+  'videos/genshin-visions-port': 'Motion Canvas genshin-visions ported to @video/renderer (gauge)',
 };
 
 /** Notes for files that cannot carry header comments (JSON, lockfiles, version pins). */
