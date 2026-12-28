@@ -1,8 +1,8 @@
-import { timeline, video } from '@video/renderer';
+import { fromCenter, mixColor, mixPoint, timeline, video } from '@video/renderer';
 
 import { drawCloud } from './cloud';
 import type { CloudOptions } from './cloud';
-import { at, genshinColors, mixColor, mixPoint, THEME } from './helpers';
+import { genshinColors, THEME } from './helpers';
 
 const cues = timeline({ clouds: 0.6, moveHolder: 3.7, hideClouds: 5.0, fadeHolder: 6.0 });
 
@@ -13,8 +13,8 @@ const CLOUDS: Omit<CloudOptions, 'show'>[] = [
   { label: 'Cryo', color: genshinColors.cryo, x: 630, y: 100, seed: 24 },
 ];
 
-const HOLDER_START = at(0, 0);
-const HOLDER_END = at(370, 60);
+const HOLDER_START = fromCenter(0, 0);
+const HOLDER_END = fromCenter(370, 60);
 
 export default video({
   name: 'new_vision_grant',
@@ -27,9 +27,7 @@ export default video({
       const hide = f.stagger(index, cues.hideClouds, 0.1, 0.5);
       drawCloud(f, { ...cloud, show: show - hide });
     }
-    const enterAlpha = f.tween(0, 0.5);
-    const exitAlpha = f.tween(cues.fadeHolder, 0.5);
-    const alpha = enterAlpha - exitAlpha;
+    const alpha = f.tween(0, 0.5) - f.tween(cues.fadeHolder, 0.5);
     if (alpha <= 0) {
       return;
     }

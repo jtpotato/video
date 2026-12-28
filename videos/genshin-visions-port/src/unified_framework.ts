@@ -1,6 +1,6 @@
-import { timeline, video } from '@video/renderer';
+import { fromCenter, timeline, video } from '@video/renderer';
 
-import { at, enter, THEME } from './helpers';
+import { THEME } from './helpers';
 
 const cues = timeline({
   intro: 0,
@@ -10,10 +10,10 @@ const cues = timeline({
   reveal: 4.7737,
 });
 
-const INTRO = at(0, -300);
-const EXPLAINER = at(0, -200);
-const TITLE = at(0, -50);
-const SUBTITLE = at(0, 50);
+const INTRO = fromCenter(0, -300);
+const EXPLAINER = fromCenter(0, -200);
+const TITLE = fromCenter(0, -50);
+const SUBTITLE = fromCenter(0, 50);
 
 export default video({
   name: 'unified_framework',
@@ -21,23 +21,18 @@ export default video({
   markers: cues,
   theme: THEME,
   render: (f) => {
-    const intro = enter(f, cues.intro);
+    const intro = f.enter(cues.intro);
     f.text('The Solution:', INTRO[0], INTRO[1] + intro.dy, { size: 64, alpha: intro.alpha });
-
-    const explainerIn = enter(f, cues.explainer);
-    const explainerOut = f.tween(cues.explainerOut, 0.4);
-    const explainerAlpha = explainerIn.alpha * (1 - explainerOut);
-    if (explainerAlpha > 0) {
-      f.text('Consistency', EXPLAINER[0], EXPLAINER[1] + explainerIn.dy, {
+    const explainer = f.enter(cues.explainer, { out: cues.explainerOut });
+    if (explainer.alpha > 0) {
+      f.text('Consistency', EXPLAINER[0], EXPLAINER[1] + explainer.dy, {
         size: 64,
-        alpha: explainerAlpha,
+        alpha: explainer.alpha,
       });
     }
-
-    const title = enter(f, cues.title);
+    const title = f.enter(cues.title);
     f.text('A Framework for', TITLE[0], TITLE[1] + title.dy, { size: 64, alpha: title.alpha });
-
-    const subtitle = enter(f, cues.reveal, 0.5);
+    const subtitle = f.enter(cues.reveal, { duration: 0.5 });
     f.text('Personality-Based Vision Assignment', SUBTITLE[0], SUBTITLE[1] + subtitle.dy, {
       size: 64,
       alpha: subtitle.alpha,

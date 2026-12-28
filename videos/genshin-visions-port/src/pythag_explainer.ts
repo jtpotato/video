@@ -1,10 +1,15 @@
-import { slicePolyline, video } from '@video/renderer';
+import { fromCenter, slicePolyline, video } from '@video/renderer';
 import type { Vec2 } from '@video/renderer';
 
-import { at, THEME } from './helpers';
+import { THEME } from './helpers';
 
-const TRIANGLE: Vec2[] = [at(-640, 160), at(-290, 160), at(-290, -40), at(-640, 160)];
-const EQUATION = at(250, 20);
+const TRIANGLE: Vec2[] = [
+  fromCenter(-640, 160),
+  fromCenter(-290, 160),
+  fromCenter(-290, -40),
+  fromCenter(-640, 160),
+];
+const [EX, EY] = fromCenter(250, 20);
 
 export default video({
   name: 'pythag_explainer',
@@ -17,7 +22,7 @@ export default video({
       f.polyline(points, { stroke: f.theme.foreground, lineWidth: 4 });
     }
     if (progress > 0) {
-      f.text('a² + b² = c²', EQUATION[0], EQUATION[1], {
+      f.text('a² + b² = c²', EX, EY, {
         size: 96,
         font: 'Georgia, "Times New Roman", serif',
         fontStyle: 'italic',

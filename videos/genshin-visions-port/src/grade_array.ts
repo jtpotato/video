@@ -1,4 +1,4 @@
-import { timeline, video } from '@video/renderer';
+import { clamp01, lerp, timeline, video } from '@video/renderer';
 import type { Frame } from '@video/renderer';
 
 import { THEME } from './helpers';
@@ -14,11 +14,7 @@ const CODE_Y = 540;
 const CODE_SIZE = 48;
 const CURSOR_WIDTH = 26;
 
-interface CodeState {
-  text: string;
-  reveal: number;
-  alpha: number;
-}
+type CodeState = { text: string; reveal: number; alpha: number };
 
 function codeAt(time: number): CodeState {
   if (time < cues.array) {
@@ -26,22 +22,17 @@ function codeAt(time: number): CodeState {
   }
   if (time < cues.replace) {
     const progress = (time - cues.array) / (cues.replace - cues.array);
-    const count = FIRST.length + progress * (WITH_ARRAY.length - FIRST.length);
+    const count = lerp(FIRST.length, WITH_ARRAY.length, progress);
     return { text: WITH_ARRAY, reveal: count / WITH_ARRAY.length, alpha: 1 };
   }
   if (time < cues.replace + 0.3) {
     return { text: WITH_ARRAY, reveal: 1, alpha: 1 - (time - cues.replace) / 0.3 };
   }
-  if (time < cues.replace + 2) {
-    const progress = (time - cues.replace - 0.3) / 1.7;
-    return { text: VECTOR, reveal: progress, alpha: 1 };
-  }
   if (time < cues.clear) {
-    return { text: VECTOR, reveal: 1, alpha: 1 };
+    return { text: VECTOR, reveal: clamp01((time - cues.replace - 0.3) / 1.7), alpha: 1 };
   }
   if (time < cues.done) {
-    const progress = (time - cues.clear) / (cues.done - cues.clear);
-    return { text: VECTOR, reveal: 1 - progress, alpha: 1 };
+    return { text: VECTOR, reveal: 1 - (time - cues.clear) / (cues.done - cues.clear), alpha: 1 };
   }
   return { text: VECTOR, reveal: 0, alpha: 0 };
 }
@@ -51,16 +42,12 @@ function drawCode(f: Frame): void {
   if (state.alpha <= 0) {
     return;
   }
-  const style = {
-    size: CODE_SIZE,
-    font: f.theme.fontMono,
-    color: f.theme.foreground,
-    align: 'left' as const,
-  };
+  const { fontMono, foreground } = f.theme;
+  const style = { size: CODE_SIZE, font: fontMono, color: foreground, align: 'left' as const };
   f.text(state.text, CODE_X, CODE_Y, { ...style, alpha: state.alpha, reveal: state.reveal });
   const cursorX = CODE_X + f.measureText(state.text, style) * state.reveal;
   f.rect([cursorX + 4, CODE_Y - CODE_SIZE * 0.55, CURSOR_WIDTH * 0.6, CODE_SIZE * 1.1], {
-    fill: f.theme.foreground,
+    fill: foreground,
     alpha: state.alpha,
   });
 }

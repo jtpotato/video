@@ -1,10 +1,6 @@
-/** @layout Shared coords, colors, easing, and drawing helpers for the genshin-visions port */
+/** @layout Shared palette and pixel-distance helper for the genshin-visions port */
 
-import { clamp01, easeInOutCubic, tween } from '@video/renderer';
-import type { Frame, Vec2 } from '@video/renderer';
-
-export const WIDTH = 1920;
-export const HEIGHT = 1080;
+import type { Vec2 } from '@video/renderer';
 
 export const THEME = { background: '#000000', foreground: '#ffffff' } as const;
 
@@ -17,58 +13,6 @@ export const genshinColors = {
   cryo: '#00aaff',
   geo: '#ffaa00',
 } as const;
-
-/** Convert Motion Canvas center-origin coordinates into frame pixels. */
-export function at(x: number, y: number): Vec2 {
-  return [WIDTH / 2 + x, HEIGHT / 2 + y];
-}
-
-export function mixPoint(a: Vec2, b: Vec2, t: number): Vec2 {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
-function parseHex(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-export function mixColor(from: string, to: string, t: number): string {
-  const a = parseHex(from);
-  const b = parseHex(to);
-  const k = clamp01(t);
-  const channel = (index: number): number => Math.round(a[index]! + (b[index]! - a[index]!) * k);
-  return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
-}
-
-export interface PositionMove {
-  at: number;
-  to: Vec2;
-  duration?: number;
-}
-
-/** Follow a chain of eased position moves, holding the last reached position between them. */
-export function steppedPosition(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2 {
-  let current = initial;
-  for (const move of moves) {
-    if (time <= move.at) {
-      return current;
-    }
-    const progress = tween(time, move.at, move.duration ?? 1, easeInOutCubic);
-    current = mixPoint(current, move.to, progress);
-  }
-  return current;
-}
-
-export interface EnterState {
-  alpha: number;
-  dy: number;
-}
-
-/** Fade-and-rise entrance, matching fadeInFrom('bottom'). */
-export function enter(f: Frame, start: number, duration = 0.4, distance = 60): EnterState {
-  const progress = f.tween(start, duration);
-  return { alpha: progress, dy: (1 - progress) * distance };
-}
 
 export function distance(a: Vec2, b: Vec2): number {
   return Math.hypot(b[0] - a[0], b[1] - a[1]);
