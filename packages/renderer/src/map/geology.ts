@@ -1058,25 +1058,51 @@ function setFaceAlpha(state: FaceState, alpha: number): void {
   }
 }
 
-function drawFace(state: FaceState, face: Face): void {
+function traceGlowPath(
+  ctx: CanvasRenderingContext2D,
+  face: Face,
+  shared?: Map<string, number>,
+): void {
+  if (shared && face.matched) {
+    traceBoundary(ctx, face, shared);
+    return;
+  }
+  traceVisibleEdges(ctx, face);
+}
+
+function drawFaceGlow(state: FaceState, face: Face, shared?: Map<string, number>): void {
+  if (!face.glow) {
+    return;
+  }
   const { ctx } = state;
+  traceGlowPath(ctx, face, shared);
+  setFaceAlpha(state, state.baseAlpha * face.alpha);
+  setFaceStroke(state, face.fill);
+  ctx.lineWidth = 2;
+  ctx.shadowColor = face.glow;
+  ctx.shadowBlur = 24;
+  ctx.stroke();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+}
+
+function drawFaceGlowStroke(state: FaceState, face: Face): void {
+  const { ctx } = state;
+  traceVisibleEdges(ctx, face);
+  setFaceStroke(state, face.stroke!);
+  ctx.lineWidth = face.lineWidth ?? 1;
+  ctx.stroke();
+}
+
+function drawFace(state: FaceState, face: Face, shared?: Map<string, number>): void {
+  const { ctx } = state;
+  drawFaceGlow(state, face, shared);
   traceFace(ctx, face.rings);
   setFaceAlpha(state, state.baseAlpha * face.alpha);
   setFaceFill(state, face.fill);
-  if (face.glow) {
-    ctx.shadowColor = face.glow;
-    ctx.shadowBlur = 24;
-  }
   ctx.fill('evenodd');
-  if (face.glow) {
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-  }
   if (face.stroke && !face.outline && (face.lineWidth ?? 0) > 0) {
-    traceVisibleEdges(ctx, face);
-    setFaceStroke(state, face.stroke);
-    ctx.lineWidth = face.lineWidth ?? 1;
-    ctx.stroke();
+    drawFaceGlowStroke(state, face);
   }
 }
 
@@ -1303,10 +1329,10 @@ export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions
   const { ctx } = frame;
   const state: FaceState = { ctx, baseAlpha: ctx.globalAlpha, alpha: ctx.globalAlpha };
   ctx.save();
-  for (const face of context.faces) {
-    drawFace(state, face);
-  }
   const shared = countMatchedEdges(context.faces);
+  for (const face of context.faces) {
+    drawFace(state, face, shared);
+  }
   for (const face of context.faces) {
     drawOutline(state, face, shared);
   }

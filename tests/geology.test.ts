@@ -77,6 +77,36 @@ function sample(ctx: CanvasRenderingContext2D, at: { x: number; y: number }): nu
   return Array.from(ctx.getImageData(Math.round(at.x), Math.round(at.y), 1, 1).data);
 }
 
+function segmentDistance(
+  point: { x: number; y: number },
+  a: [number, number],
+  b: [number, number],
+): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  const t =
+    lengthSq === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((point.x - a[0]) * dx + (point.y - a[1]) * dy) / lengthSq));
+  return Math.hypot(point.x - (a[0] + t * dx), point.y - (a[1] + t * dy));
+}
+
+function strokeEdges(calls: { name: string; args: unknown[] }[]): [number, number][][] {
+  const paths: [number, number][][] = [];
+  for (const call of calls) {
+    if (call.name === 'stroke') {
+      break;
+    }
+    if (call.name === 'moveTo') {
+      paths.push([[call.args[0] as number, call.args[1] as number]]);
+    } else if (call.name === 'lineTo') {
+      paths[paths.length - 1]?.push([call.args[0] as number, call.args[1] as number]);
+    }
+  }
+  return paths.flatMap((path) => path.slice(1).map((point, index) => [path[index]!, point]));
+}
+
 describe('drawGeology fill by category', () => {
   test('colors each feature by its unit category', () => {
     const { ctx, frame } = makeSkiaFrame();
@@ -331,6 +361,30 @@ describe('drawGeology same-unit seams', () => {
     });
     const seam = sample(frame.ctx, frame.screen3d([126.98, 37.55], 0, camera));
     expect(seam.slice(0, 3)).toEqual([255, 0, 0]);
+  });
+});
+
+describe('drawGeology highlight glow', () => {
+  test('follows only the outer boundary, not shared seam edges', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56]),
+        boxFeature('b', 'granite', [126.98, 37.54, 127.0, 37.56]),
+      ],
+    };
+    const { ctx, calls } = createMockCtx();
+    const frame = new Frame(ctx, { width: 400, height: 300, time: 0 });
+    frame.geology(data, {
+      categories,
+      camera,
+      highlight: { category: 'granite', glow: '#ffffff', dim: 1 },
+    });
+    const edges = strokeEdges(calls);
+    expect(edges.length).toBeGreaterThan(0);
+    const seam = frame.screen3d([126.98, 37.55], 0, camera);
+    const nearest = Math.min(...edges.map((edge) => segmentDistance(seam, edge[0]!, edge[1]!)));
+    expect(nearest).toBeGreaterThan(2);
   });
 });
 
