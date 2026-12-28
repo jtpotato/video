@@ -31,6 +31,15 @@ interface PreviewScenesHandle {
   active(): string;
   destroy(): void;
 }
+interface FpsSample {
+  fps: number;
+  frameMs: number;
+}
+class FpsMeter {
+  record(now: number, drawMs: number): FpsSample | undefined;
+  reset(): void;
+}
+function formatFpsReadout(sample: FpsSample | undefined): string
 function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}, ): PreviewHandle
 function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}, ): PreviewScenesHandle
 interface SceneDefinition {

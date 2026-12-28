@@ -44,6 +44,80 @@ export interface PreviewScenesHandle {
   destroy(): void;
 }
 
+/** Measured preview throughput over one sampling window. */
+export interface FpsSample {
+  /** Rendered frames per second. */
+  fps: number;
+  /** Average time spent drawing one frame, in milliseconds. */
+  frameMs: number;
+}
+
+const FPS_WINDOW_MS = 500;
+
+/**
+ * Rolls drawn-frame timings into periodic fps and frame-time samples.
+ *
+ * Feed each drawn frame to `record()` with its timestamp and draw duration; a
+ * sample is returned once per sampling window so the live readout updates only
+ * a few times per second instead of on every frame.
+ */
+export class FpsMeter {
+  private readonly intervalMs: number;
+  private windowStart: number | undefined;
+  private frames = 0;
+  private drawTime = 0;
+
+  /**
+   * @param intervalMs How often to emit a sample, in milliseconds (default 500).
+   */
+  constructor(intervalMs = FPS_WINDOW_MS) {
+    this.intervalMs = intervalMs;
+  }
+
+  /**
+   * Record one drawn frame that started at `now` and took `drawMs` milliseconds to draw.
+   *
+   * @returns A sample once the sampling window has elapsed, otherwise undefined.
+   */
+  record(now: number, drawMs: number): FpsSample | undefined {
+    if (this.windowStart === undefined) {
+      this.windowStart = now;
+    }
+    this.frames += 1;
+    this.drawTime += drawMs;
+    const elapsed = now - this.windowStart;
+    if (elapsed < this.intervalMs) {
+      return undefined;
+    }
+    const sample = {
+      fps: ((this.frames - 1) * 1000) / elapsed,
+      frameMs: this.drawTime / this.frames,
+    };
+    this.reset();
+    return sample;
+  }
+
+  /** Clear the current sampling window. */
+  reset(): void {
+    this.windowStart = undefined;
+    this.frames = 0;
+    this.drawTime = 0;
+  }
+}
+
+/**
+ * Format a throughput sample as a compact preview readout, e.g. `60 fps · 16.3 ms`.
+ *
+ * @param sample Sample returned by `FpsMeter.record()`, or undefined while measuring.
+ */
+export function formatFpsReadout(sample: FpsSample | undefined): string {
+  if (!sample) {
+    return '…';
+  }
+  const fps = sample.fps >= 10 ? Math.round(sample.fps).toString() : sample.fps.toFixed(1);
+  return `${fps} fps · ${sample.frameMs.toFixed(1)} ms`;
+}
+
 const FONT_FACES = [
   { family: 'Noto Sans', file: 'NotoSans-Variable.ttf' },
   { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf' },
@@ -98,6 +172,7 @@ interface PlaybackParams {
   ctx: CanvasRenderingContext2D;
   scrub: HTMLInputElement;
   readout: HTMLSpanElement;
+  fpsReadout: HTMLSpanElement;
   audio?: HTMLAudioElement;
 }
 
@@ -127,11 +202,12 @@ function createControlBar(
   buttons: HTMLButtonElement[],
   scrub: HTMLInputElement,
   readout: HTMLSpanElement,
+  fpsReadout: HTMLSpanElement,
 ): HTMLDivElement {
   const bar = document.createElement('div');
   bar.style.cssText =
     'display:flex;align-items:center;gap:12px;padding:12px;background:#111827;color:#e5e7eb;font:14px/1.4 system-ui,sans-serif;flex-wrap:wrap;';
-  bar.append(...buttons, scrub, readout);
+  bar.append(...buttons, scrub, readout, fpsReadout);
   return bar;
 }
 
@@ -172,8 +248,28 @@ function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void 
   }
 }
 
+function drawPlaybackFrame(params: PlaybackParams, clock: Clock, meter: FpsMeter): void {
+  const { video, ctx, scrub, readout, fpsReadout } = params;
+  const started = performance.now();
+  renderFrame(video, ctx, clock.time);
+  if (clock.playing) {
+    const sample = meter.record(started, performance.now() - started);
+    if (sample) {
+      fpsReadout.textContent = formatFpsReadout(sample);
+    }
+  }
+  scrub.value = String(Math.round(clock.time * video.fps));
+  readout.textContent = `${clock.time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
+}
+
+function setFpsStatus(fpsReadout: HTMLSpanElement, meter: FpsMeter, playing: boolean): void {
+  meter.reset();
+  fpsReadout.textContent = playing ? formatFpsReadout(undefined) : 'paused';
+}
+
 function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTMLButtonElement } {
-  const { video, ctx, scrub, readout, audio } = params;
+  const { video, audio, fpsReadout } = params;
+  const meter = new FpsMeter();
   const clock: Clock = {
     time: 0,
     playing: false,
@@ -183,11 +279,7 @@ function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTM
     seek: () => {},
     togglePlay: () => {},
   };
-  clock.draw = () => {
-    renderFrame(video, ctx, clock.time);
-    scrub.value = String(Math.round(clock.time * video.fps));
-    readout.textContent = `${clock.time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
-  };
+  clock.draw = () => drawPlaybackFrame(params, clock, meter);
   clock.seek = (next: number) => {
     clock.time = Math.max(0, Math.min(video.duration, next));
     if (audio) {
@@ -201,10 +293,12 @@ function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTM
     playButton.textContent = clock.playing ? 'Pause' : 'Play';
     syncAudio(audio, clock.playing);
     clock.lastTick = performance.now();
+    setFpsStatus(fpsReadout, meter, clock.playing);
   };
   audio?.addEventListener('ended', () => {
     clock.playing = false;
     playButton.textContent = 'Play';
+    setFpsStatus(fpsReadout, meter, false);
   });
   return { clock, playButton };
 }
@@ -286,6 +380,15 @@ function createReadout(): HTMLSpanElement {
   return readout;
 }
 
+function createFpsReadout(): HTMLSpanElement {
+  const readout = document.createElement('span');
+  readout.dataset.previewFps = 'true';
+  readout.style.cssText =
+    'min-width:132px;text-align:right;color:#94a3b8;font-variant-numeric:tabular-nums;';
+  readout.textContent = 'paused';
+  return readout;
+}
+
 function createTransportButtons(video: VideoSpec, clock: Clock): HTMLButtonElement[] {
   return [
     createButton('◀|', () => clock.seek(clock.time - 1 / video.fps)),
@@ -320,7 +423,8 @@ function createTeardown(parts: TeardownParts): () => void {
  * Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
  *
  * Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber,
- * marker jump buttons, and optional audio-clock playback.
+ * marker jump buttons, optional audio-clock playback, and a live fps/frame-time readout
+ * measured in the browser while playing (preview-only; never drawn into rendered video).
  *
  * @param canvas Canvas element to render into.
  * @param video Video to preview.
@@ -346,9 +450,10 @@ export function mountPreview(
   const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
   const scrub = createScrubber(video);
   const readout = createReadout();
-  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, audio });
+  const fpsReadout = createFpsReadout();
+  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, fpsReadout, audio });
   const transport = createTransportButtons(video, clock);
-  const bar = createControlBar([playButton, ...transport], scrub, readout);
+  const bar = createControlBar([playButton, ...transport], scrub, readout, fpsReadout);
   const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
   scrub.addEventListener('input', onScrub);
   const controls = mountControls({

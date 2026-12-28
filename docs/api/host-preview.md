@@ -7,7 +7,7 @@ Browser preview controls, the scene switcher, the scene registry, the generated 
 
 Back to the [API reference index](index.md) — regenerate with `bun run docs:api`.
 
-Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.
+Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, audio sync, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.
 
 Source: `packages/renderer/src/host/preview.ts`
 
@@ -59,11 +59,58 @@ Handle returned by `mountPreviewScenes()` for switching and tearing down scenes.
 | `active()`             | `string` | Name of the currently mounted scene.               |
 | `destroy()`            | `void`   | Tear down the active scene and the scene switcher. |
 
+### `FpsSample`
+
+Measured preview throughput over one sampling window.
+
+| Field     | Type     | Description                                            |
+| --------- | -------- | ------------------------------------------------------ |
+| `fps`     | `number` | Rendered frames per second.                            |
+| `frameMs` | `number` | Average time spent drawing one frame, in milliseconds. |
+
+### `FpsMeter`
+
+Rolls drawn-frame timings into periodic fps and frame-time samples.
+
+Feed each drawn frame to `record()` with its timestamp and draw duration; a sample is returned once per sampling window so the live readout updates only a few times per second instead of on every frame.
+
+**Properties**
+
+#### `FpsMeter.record`
+
+Record one drawn frame that started at `now` and took `drawMs` milliseconds to draw.
+
+**Returns:** A sample once the sampling window has elapsed, otherwise undefined.
+
+```ts
+record(now: number, drawMs: number): FpsSample | undefined
+```
+
+#### `FpsMeter.reset`
+
+Clear the current sampling window.
+
+```ts
+reset(): void
+```
+
+### `formatFpsReadout`
+
+Format a throughput sample as a compact preview readout, e.g. `60 fps · 16.3 ms`.
+
+```ts
+function formatFpsReadout(sample: FpsSample | undefined): string
+```
+
+| Parameter | Type                     | Description                                                           |
+| --------- | ------------------------ | --------------------------------------------------------------------- |
+| `sample`  | `FpsSample \| undefined` | Sample returned by `FpsMeter.record()`, or undefined while measuring. |
+
 ### `mountPreview`
 
 Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
 
-Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber, marker jump buttons, and optional audio-clock playback.
+Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber, marker jump buttons, optional audio-clock playback, and a live fps/frame-time readout measured in the browser while playing (preview-only; never drawn into rendered video).
 
 **Example**
 

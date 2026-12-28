@@ -249,7 +249,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Host: preview',
     intro:
-      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, and audio sync to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.',
+      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, audio sync, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.',
     files: ['packages/renderer/src/host/preview.ts'],
   },
   {
