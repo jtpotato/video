@@ -32,6 +32,7 @@ const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
   cache: new URL('./data/basemap.json', import.meta.url), // Bun cache file
   url: '/src/data/basemap.json', // browser preview URL
   layers: ['green', 'water', 'building', 'road_major', 'road_minor', 'road_path'],
+  simplify: true, // drop sub-pixel detail for drawing (keep off when solving paths)
 });
 
 const route = await loadOsmRoute(2718884, {
@@ -43,6 +44,10 @@ basemap.attribution; // [{ text: '© OpenStreetMap contributors', url, licence: 
 route.attribution; // OSM_ATTRIBUTION
 ```
 
+- **Simplifying**: `simplify: true` runs `simplifyBasemap()` (Douglas–Peucker with small
+  building polygons dropped) on the loaded data, without changing the cached JSON. Use it
+  for basemaps that are only drawn; leave it off when `walkPath` solves routes over the
+  same data, since heavy simplification can disconnect paths.
 - **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:` URL.
   Missing caches are fetched from Overpass with retries and written as compact JSON.
   Cached basemaps store an `osmSpec` fingerprint of the requested layers and query
@@ -140,6 +145,19 @@ export default video({
       f.osm(basemap); // dark palette by default
     },
   ],
+});
+```
+
+For the common case, pass the basemap to `basemapLayer()` instead of clearing and drawing
+by hand — it clears to `theme.background` (or a custom `clear` color, or `false` to keep
+what is already drawn) and takes a per-frame `alpha` or function for fades:
+
+```ts
+import { basemapLayer, video } from '@video/renderer';
+
+export default video({
+  duration: 10,
+  render: [basemapLayer(basemap, { variant: 'light', alpha: 1 })],
 });
 ```
 
@@ -258,6 +276,24 @@ f.points(
 );
 ```
 
+Look up station locations and snap named stops onto the route path:
+
+```ts
+import { routeStation } from '@video/data';
+import { routeStops } from '@video/renderer';
+
+const origin = routeStation(line4, '409'); // by station name or code
+const stops = routeStops(segment.path, {
+  start: { at: origin },
+  end: { at: routeStation(line4, '408') },
+});
+stops.end.location; // the snapped [lon, lat] on the path
+stops.end.fraction; // 0..1 distance along the path, ready for `via` and camera framing
+```
+
+`routeStation(route, name)` throws `Station "<name>" not found on route "<route>"` when
+the name/code doesn't match a station.
+
 Pass `track: false` to `f.arrival` to draw only the station and train, e.g. when the whole
 line is highlighted separately with `f.track(fullRoute.path, { color, width: 14 })`.
 
@@ -297,8 +333,9 @@ export default video({
 
 Browser-safe data helpers exported from `@video/data` (and `@video/data/osm`):
 
-- `loadOsmBasemap(bbox, { cache, url?, layers?, refresh?, endpoint?, timeoutMs?, retries?,
-retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection` + `attribution`
+- `loadOsmBasemap(bbox, { cache, url?, layers?, simplify?, refresh?, endpoint?, timeoutMs?,
+retries?, retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection` +
+  `attribution` (`simplify: true` applies `simplifyBasemap()` to the returned data)
 - `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute` +
   `attribution`
 - `loadGeology(bbox, { cache, url?, refresh?, simplifyMetres?, endpoint?, fetchImpl? })` →
@@ -312,6 +349,8 @@ lat)` → metres
 - `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
 - `routeSegment(route, from, to)` → `{ path, stations }` sliced between two stations (codes
   or names), inclusive, always running from `from` to `to`
+- `routeStation(route, name)` → `[lon, lat]` of a station matched by name or code (throws
+  when missing)
 - `overpassToGeoJSON(response, { layers?, bbox? })`, `assembleOceanGeometry(ways, bbox)`,
   `osmBasemapSpec(layers?)`, `parseOsmRoute(response, relationId?)`, `classifyOsmTags(tags)`,
   `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`, `parseBbox(value)` — pure
@@ -324,4 +363,7 @@ lat)` → metres
 
 Drawing helpers exported from `@video/renderer`:
 
-- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`.
+- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`, `simplifyBasemap`.
+- Scene layers: `basemapLayer` (clear + draw a basemap, optional `alpha`), `worldLayer`
+  (world backdrop), `transitLine` (track + station badges), `routeStops`
+  (snap named stops onto a path), `cameraForSpan` / `visibleLonSpan`.

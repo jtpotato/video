@@ -56,52 +56,161 @@ once on the spec (`attribution: [basemap, route]`) and are drawn on top of every
 
 ## 3. Pick helpers, not primitives
 
-| I want to draw…                 | Call                                                         |
-| ------------------------------- | ------------------------------------------------------------ |
-| OSM basemap                     | `f.osm(basemap)` (data from `loadOsmBasemap`)                |
-| Country outlines                | `f.geo(world.countries)` / `world.borders`                   |
-| Transit line                    | `f.track(points, { color, width, casing })`                  |
-| Station badge + label           | `f.station([lon, lat], 'Name', { ...stationStyle, code })`   |
-| Pin / avatar                    | `f.pin([lon, lat], undefined, pinStyle)`                     |
-| Animated arrival along a path   | `f.journey(leg, { origin })` or `f.journey([leg, leg])`      |
-| Footpath/road route over a map  | `walkPath(basemap, from, to, { layers, require: true })`     |
-| Peak / town labels on 3D ground | `f.groundLabels(labels, { active })`                         |
-| Full geology story              | `geologyStory({ data, categories, targets, labels })`        |
-| Camera key framing plain coords | `lonLatBounds(points, 0.1)` as a `camera` key value          |
-| Credits                         | `f.attribution(basemap, route, { position: 'bottom-left' })` |
+| I want to draw…                 | Call                                                                                                        |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| OSM basemap + clear             | `basemapLayer(basemap, { variant: 'light', alpha })` (data from `loadOsmBasemap(bbox, { simplify: true })`) |
+| Country outlines / world map    | `worldLayer(world)` (data from `loadWorldMap()`)                                                            |
+| Transit line + station badges   | `transitLine({ points, color, stations })`                                                                  |
+| Station badge + label           | `f.station([lon, lat], 'Name', { ...stationStyle, code })`                                                  |
+| Pin / avatar                    | `f.pin([lon, lat], undefined, pinStyle)`                                                                    |
+| Animated arrival along a path   | `journeyLayer(arrivalLeg({ points, start, end, pin, label }))` or `f.journey(leg, { origin })`              |
+| Multi-leg trip with via stops   | `journeyLayer([leg1, leg2])` — `end: 'arrive'` on a leg, `via: [{ fraction, label, station }]`              |
+| Full-path underlay beneath leg  | leg `path: { underlay: 0.2 }` (dims the whole path while the reveal draws over it)                          |
+| Follow-camera for a journey     | `camera: journeyCamera([leg], { span, lookAhead })`                                                         |
+| Camera framing a fixed span     | `cameraForSpan(center, [lonDeg, latDeg], viewport)` as a camera key value                                   |
+| Snap named stops onto a route   | `routeStops(route.path, { name: { at } })`; `routeStation(route, 'Name')` from `@video/data`                |
+| Footpath/road route over a map  | `walkPath(basemap, from, to, { layers, require: true })`                                                    |
+| Town and peak labels on 3D land | `placeLabels([[lon, lat, name, detail]])`, `peakLabels([[lon, lat, name, latin, metres]])`                  |
+| Full geology story video        | `geologyVideo(geologyStory({ data, categories, targets, labels }), { name, duration, markers })`            |
+| Print map theme + styles        | `printMapKit({ avatar, pinMetres })` → `{ theme, stationStyle, pinStyle, flightPinStyle }`                  |
+| Camera key framing plain coords | `lonLatBounds(points, 0.1)` as a `camera` key value                                                         |
+| Credits                         | `f.attribution(basemap, route, { position: 'bottom-left' })`                                                |
 
 One journey leg is an object (`f.journey(leg, options?)`); multiple legs are an array.
 Choose the travel mode (`'rail' | 'walk' | 'flight' | 'bus'`) and the leg picks a default
-path style and stop symbol; override with `path`, `marker`, and `stop`.
+path style and stop symbol; override with `path`, `marker`, and `stop`. A leg can set
+`duration` or `end` (seconds or marker name); `via` stops fade in as the traveller passes
+and pulse after it, and `path.underlay` draws a faint full path beneath the reveal.
+`journeyCamera` follows the active leg's marker across pauses between legs.
 
-## 4. Reuse styles
+## 4. Worked example: a map arrival scene
 
-Import the reusable style types (`PinStyle`, `StationStyle`) instead of rebuilding option
-shapes:
+`basemapLayer` clears and draws the map, `transitLine` draws the line with its badges,
+`arrivalLeg` + `journeyLayer` animates the traveller, and camera keys frame the origin
+then the arrival. No manual projection or layer drawing.
 
 ```ts
-import { printPinStyle, printStationStyle } from '@video/renderer';
+import { loadOsmBasemap, loadOsmRoute, routeSegment, routeStation } from '@video/data';
+import {
+  arrivalLeg,
+  basemapLayer,
+  cameraForSpan,
+  journeyLayer,
+  loadProjectImage,
+  printMapKit,
+  timeline,
+  transitLine,
+  video,
+} from '@video/renderer';
+
+const cues = timeline({ trainApproach: 1.6, arrive: 5.4, outro: 8 });
+const viewport = { width: 1920, height: 1080 };
+
+const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
+  cache: new URL('./data/basemap.json', import.meta.url),
+  simplify: true,
+});
+const line4 = await loadOsmRoute(2718884, {
+  cache: new URL('./data/line4.json', import.meta.url),
+});
+const segment = routeSegment(line4, '409', '408');
+
+const avatar = await loadProjectImage('avatar.jpg', import.meta.url);
+const { theme, stationStyle, pinStyle } = printMapKit({ avatar });
+const origin = routeStation(line4, '409');
+const arrival = routeStation(line4, '408');
+
+const trip = arrivalLeg({
+  points: segment.path,
+  start: 'trainApproach',
+  end: 'arrive',
+  pin: pinStyle,
+  station: stationStyle,
+  label: { primary: 'ByeollaeByeolgaram', secondary: 'Line 4 · 408' },
+});
+
+export default video({
+  name: 'arrival',
+  duration: cues.outro + 0.8,
+  markers: cues,
+  theme,
+  audio: 'assets/audio.m4a',
+  camera: [
+    [0, cameraForSpan(origin, [0.06, 0.05], viewport)],
+    ['trainApproach', cameraForSpan(arrival, [0.04, 0.03], viewport)],
+  ],
+  render: [
+    basemapLayer(basemap, { variant: 'light' }),
+    transitLine({
+      points: segment.path,
+      color: line4.colour,
+      stations: [
+        { at: origin, name: 'Buramsan', code: '409' },
+        { at: arrival, name: 'ByeollaeByeolgaram', code: '408', labelOffset: [0, -40] },
+      ],
+    }),
+    journeyLayer(trip),
+  ],
+  attribution: [basemap, line4],
+});
+```
+
+Prefer `camera: journeyCamera(trip, { span: 0.04, lookAhead: 0.1 })` when the camera
+should track the mover instead of holding fixed keys. `flightPinStyle` from
+`printMapKit` is the screen-sized pin for world/flight maps.
+
+## 5. Keep it concise
+
+- No manual projection maths: use `f.screen([lon, lat])`, `cameraForSpan`,
+  `visibleLonSpan`, or `camera` bbox keys instead of `lonLatToWorld` / zoom arithmetic.
+- No repeated offsets or styles: put shared styles in one `stationStyle` / `labelStyle` /
+  `labelOffset` base and override per item; use `printMapKit()` for the light print look.
+- No per-scene draw helpers for library features: `basemapLayer`, `worldLayer`,
+  `transitLine`, `journeyLayer`, `journeyCamera`, `geologyVideo`, and `f.enter` already
+  exist — call them instead of wrapping `f.osm` / `f.track` / `f.journey` / `f.groundLabels`.
+- Use the exported animation helpers (`fromCenter`, `mixPoint`, `mixColor`,
+  `keyframesPoint`) and `f.enter(at, { out })` for fade-and-rise text instead of writing
+  inline lerps.
+- One layer per idea in `render`; let `basemapLayer` clear, and declare credits once on
+  the spec with `attribution`.
+
+## 6. Reuse styles
+
+Import the reusable style types (`PinStyle`, `StationStyle`) instead of rebuilding option
+shapes. `printMapKit()` bundles the light print theme with station, ground-pin, and
+flight-pin styles; take the pieces you need:
+
+```ts
+import { printMapKit, printPinStyle, printStationStyle } from '@video/renderer';
 import type { PinStyle, StationStyle } from '@video/renderer';
 
 export const stationStyle: StationStyle = printStationStyle;
 export const pinStyle: PinStyle = { ...printPinStyle, metres: 160 };
+
+// Or the whole kit: theme overrides + styles for one street-level map look.
+export const kit = printMapKit({ pinMetres: 160 });
 ```
 
 Project avatars live in `assets/` (gitignored) and load in one call:
 `await loadProjectImage('avatar.jpg', import.meta.url)`.
 
-## 5. Load data and credit it
+## 7. Load data and credit it
 
 ```ts
 const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
   cache: new URL('./data/basemap.json', import.meta.url),
   layers: ['ocean', 'green', 'water', 'building', 'road_major', 'road_minor', 'road_path'],
+  simplify: true,
 });
 ```
 
 - `loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain` fetch from the upstream
   source on first run, cache JSON under `src/data/`, and reuse it afterwards. When you
   need an OSM route relation id, `searchOsmRoutes({ bbox, query })` finds it by name.
+- Pass `simplify: true` for basemaps only drawn on screen; keep it off when you solve
+  routes over the same data (`walkPath`). `routeStation(route, 'Name')` looks up a stop
+  by name or code; `routeStops(path, { name: { at } })` snaps declared stops onto a path
+  and returns each one's `location` and `fraction` along it.
 - Caches under `src/data/` are served at `/src/data/<file>` in the browser preview, so no
   separate `url` option is needed. `refresh: true` forces a refetch.
 - When a cache is stale or a refetch fails offline, the loader warns and falls back to the
@@ -109,7 +218,7 @@ const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
 - Every loader returns `attribution`; pass the data objects straight to
   `f.attribution(...)` and duplicates are collapsed.
 
-## 6. Verify, then render
+## 8. Verify, then render
 
 ```bash
 bun run dev <name>            # live preview with scene switcher + markers
@@ -129,7 +238,7 @@ The summary line includes the contact-sheet path; add `--json` (`bun run verify 
 --json`) for a machine-readable report with per-scene issues and sheet paths. Always
 inspect `videos/<name>/output/contact-sheet-<scene>.png`.
 
-## 7. Error messages → fixes
+## 9. Error messages → fixes
 
 | Message                                                   | Fix                                                               |
 | --------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -137,6 +246,7 @@ inspect `videos/<name>/output/contact-sheet-<scene>.png`.
 | `Marker "x" at 12s is outside the video duration (0–10s)` | Raise `duration` or adjust the marker time.                       |
 | `video() duration must be a positive number…`             | Pass a finite `duration > 0`.                                     |
 | `No connected route from […] to […] over layers …`        | Add the missing road/path layer or check the endpoints.           |
+| `Station "x" not found on route "y"`                      | Check the station name/code in `routeStation()`.                  |
 | `Failed to fetch … and no cache exists at …`              | First run needs network access; retry once online.                |
 | `… must export a default VideoSpec…`                      | The scene file needs `export default video(...)`.                 |
 | `Timeline marker "x" has a circular reference`            | Break the `[name, offset]` cycle in `timeline()`.                 |

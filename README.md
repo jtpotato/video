@@ -329,6 +329,9 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
   `f.placeLabel`, `f.peakMarker`, `f.groundLabels`, `f.screen`, `f.track`, `f.station`,
   `f.train`, `f.arrival` plus Web Mercator projection and screen-pixel stroke widths.
+  Declarative layers and helpers keep map scenes short: `basemapLayer`, `worldLayer`,
+  `transitLine`, `journeyLayer` + `journeyCamera`, `arrivalLeg`, `placeLabels` /
+  `peakLabels`, `geologyVideo`, `printMapKit`, `cameraForSpan`, `routeStops`.
 - **Geology** — `f.geology`, `f.geologyLegend`, `f.bokeh` (auto-focus from bounds), and the
   declarative `geologyStory()` builder: declare targets (`select`, `around`, `pitch`),
   labels, and legend; it derives bounds, camera keys, highlight fades, and bokeh focus from
