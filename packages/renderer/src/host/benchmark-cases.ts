@@ -8,6 +8,7 @@ import {
   drawGeoJSON,
   drawGraticule,
   drawMarker,
+  drawOsm,
   drawRoute,
   drawTrain,
   easeInOutQuad,
@@ -20,6 +21,7 @@ import {
   reveal,
   scene,
   sequence,
+  type ShapeStyle,
   stagger,
   tween,
   type VideoSpec,
@@ -333,6 +335,135 @@ const geologyCase: BenchmarkCase = {
   },
 };
 
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function boxRing(west: number, south: number, east: number, north: number): Position[] {
+  return [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+    [west, south],
+  ];
+}
+
+function cityFeature(layer: string, geometry: GeoJSONFeature['geometry']): GeoJSONFeature {
+  return { type: 'Feature', properties: { layer }, geometry };
+}
+
+const CITY_BOUNDS = { west: 126.6, south: 37.3, east: 127.4, north: 37.8 };
+
+function cityPolygons(layer: string, count: number, random: () => number): GeoJSONFeature[] {
+  const features: GeoJSONFeature[] = [];
+  for (let i = 0; i < count; i++) {
+    const west = CITY_BOUNDS.west + random() * 0.79;
+    const south = CITY_BOUNDS.south + random() * 0.49;
+    const width = 0.00005 + random() * 0.00035;
+    const height = 0.00004 + random() * 0.00025;
+    features.push(
+      cityFeature(layer, {
+        type: 'Polygon',
+        coordinates: [boxRing(west, south, west + width, south + height)],
+      }),
+    );
+  }
+  return features;
+}
+
+function cityLines(
+  layer: string,
+  count: number,
+  random: () => number,
+  lengthRange: [number, number],
+): GeoJSONFeature[] {
+  const features: GeoJSONFeature[] = [];
+  for (let i = 0; i < count; i++) {
+    const vertical = random() < 0.5;
+    const x = CITY_BOUNDS.west + random() * 0.79;
+    const y = CITY_BOUNDS.south + random() * 0.49;
+    const length = lengthRange[0] + random() * (lengthRange[1] - lengthRange[0]);
+    const end = vertical ? ([x, y + length] as Position) : ([x + length, y] as Position);
+    features.push(cityFeature(layer, { type: 'LineString', coordinates: [[x, y], end] }));
+  }
+  return features;
+}
+
+function createSyntheticCity(): GeoJSON {
+  const random = seededRandom(417);
+  const features = [
+    ...cityPolygons('green', 100, random),
+    ...cityPolygons('water', 10, random),
+    ...cityPolygons('building', 12000, random),
+    ...cityLines('road_major', 40, random, [0.08, 0.4]),
+    ...cityLines('road_minor', 600, random, [0.008, 0.05]),
+    ...cityLines('road_path', 800, random, [0.0005, 0.004]),
+  ];
+  return { type: 'FeatureCollection', features };
+}
+
+const syntheticCity = createSyntheticCity();
+
+const cityZoomCamera: CameraKeyframe[] = [
+  {
+    at: 0,
+    value: cameraForBounds({ west: 126.79, south: 37.46, east: 127.11, north: 37.64 }, viewport, 0),
+  },
+  {
+    at: 3,
+    value: cameraForBounds(
+      { west: 126.9, south: 37.49375, east: 127.1, north: 37.60625 },
+      viewport,
+      0,
+    ),
+    ease: easeInOutQuad,
+  },
+  {
+    at: 6,
+    value: cameraForBounds(
+      { west: 127.0, south: 37.471875, east: 127.1, north: 37.528125 },
+      viewport,
+      0,
+    ),
+    ease: easeInOutQuad,
+  },
+];
+
+const cityStyles: Record<string, ShapeStyle> = {
+  green: { fill: '#dbe7d5' },
+  water: { fill: '#d8e4ec', stroke: '#a9c6d8', lineWidth: 2.2 },
+  building: { fill: '#e6e3dc' },
+  road_major: { stroke: '#ffffff', lineWidth: 5 },
+  road_minor: { stroke: '#ffffff', lineWidth: 2.2 },
+  road_path: { stroke: '#d8d3c8', lineWidth: 1.2 },
+};
+
+const cityLod = {
+  layerMinSize: { building: 1.2, road_minor: 2.5, road_path: 2.5 },
+};
+
+const cityFeatureStyle = (feature: GeoJSONFeature): ShapeStyle | undefined =>
+  cityStyles[String(feature.properties?.layer)];
+
+const drawCityZoomCase = (frame: Frame): void => {
+  drawGeoJSON(frame, syntheticCity, {
+    featureStyle: cityFeatureStyle,
+    lod: cityLod,
+  });
+};
+
+const drawOsmCityCase = (frame: Frame): void => {
+  drawOsm(frame, syntheticCity, { variant: 'light' });
+};
+
 /** Built-in deterministic workloads covering the main renderer hot paths. */
 export function createDefaultCases(): BenchmarkCase[] {
   return [
@@ -340,6 +471,8 @@ export function createDefaultCases(): BenchmarkCase[] {
     makeCase('text', drawText),
     makeCase('camera', drawWorldGrid, cameraTrack),
     makeCase('geojson', drawGeoJSONCase, cameraTrack),
+    makeCase('cityZoom', drawCityZoomCase, cityZoomCamera),
+    makeCase('osmCity', drawOsmCityCase, cityZoomCamera),
     makeCase('overlays', drawOverlays, cameraTrack),
     makeCase('transit', drawTransit, transitCamera),
     geologyCase,

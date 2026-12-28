@@ -7,6 +7,7 @@ import { createPath2D } from '../core/platform.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import { applyShapeStyle, type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
+import { buildSpatialIndex, querySpatialIndex, type SpatialIndex } from './spatial-index.ts';
 
 /** GeoJSON position `[lon, lat]` or `[lon, lat, altitude]` in degrees. */
 export type Position = [number, number] | [number, number, number];
@@ -43,6 +44,16 @@ export interface GeoJSONFeatureCollection {
 /** Any GeoJSON value accepted by `drawGeoJSON()` and `f.geo()`. */
 export type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometry;
 
+/** Zoom-aware level-of-detail rules for `drawGeoJSON()` / `f.geo()` / `f.osm()`. */
+export interface GeoJSONLod {
+  /** Skip non-point features whose on-screen bbox longest side is below this many pixels (0 disables). */
+  minFeatureSize?: number;
+  /** Per-layer minimum on-screen bbox size in pixels, keyed by `properties.layer`. */
+  layerMinSize?: Record<string, number>;
+  /** Per-layer camera zoom visibility ranges, keyed by `properties.layer`. */
+  layerZooms?: Record<string, { minZoom?: number; maxZoom?: number }>;
+}
+
 /** Style options for `drawGeoJSON()` / `f.geo()`. */
 export interface GeoJSONStyle extends ShapeStyle {
   /** Apply this camera before drawing (otherwise caller must set the transform). */
@@ -55,6 +66,12 @@ export interface GeoJSONStyle extends ShapeStyle {
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
   /** Point radius in screen pixels (default 6). */
   radius?: number;
+  /** Skip features outside the visible viewport plus margin (default true). */
+  cull?: boolean;
+  /** Extra screen-pixel culling margin beyond stroke and shadow extents (default 2). */
+  cullMargin?: number;
+  /** Zoom-aware level-of-detail filter (default off). */
+  lod?: GeoJSONLod;
 }
 
 type FeatureStyle = (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
@@ -100,12 +117,30 @@ interface FeatureEntry {
   geometry: GeoJSONGeometry | null;
   style: ShapeStyle;
   key: string;
+  layer: string | undefined;
+}
+
+interface PlannedFeature {
+  style: ShapeStyle;
+  key: string;
+  units: DrawUnit[];
+  layer: string | undefined;
+  pointOnly: boolean;
+  bounds: Bounds | null;
+}
+
+interface VisiblePlan {
+  groups: StyleGroup[];
 }
 
 interface CompiledPlan {
   featureStyle?: FeatureStyle;
   featureStyleKeys: string[];
-  groups: StyleGroup[];
+  features: PlannedFeature[];
+  index: SpatialIndex;
+  marginPx: number;
+  hasPoints: boolean;
+  visible: Map<string, VisiblePlan>;
 }
 
 interface GroupDraw {
@@ -133,6 +168,7 @@ interface StyleState {
 }
 
 const planCache = new WeakMap<object, Map<string, CompiledPlan>>();
+const spatialIndexCache = new WeakMap<object, SpatialIndex>();
 
 function project(position: Position): Vec2 {
   return lonLatToWorld([position[0] as number, position[1] as number]);
@@ -227,6 +263,11 @@ function mergeStyle(base: ShapeStyle, override: ShapeStyle | undefined): ShapeSt
   return { ...base, ...toShapeStyle(override) };
 }
 
+function featureLayer(feature: GeoJSONFeature): string | undefined {
+  const layer = feature.properties?.layer;
+  return typeof layer === 'string' ? layer : undefined;
+}
+
 function resolveEntries(
   data: GeoJSON,
   baseStyle: ShapeStyle,
@@ -235,15 +276,20 @@ function resolveEntries(
   if (data.type === 'FeatureCollection') {
     return data.features.map((feature, index) => {
       const style = mergeStyle(baseStyle, featureStyle?.(feature, index));
-      return { geometry: feature.geometry, style, key: styleKey(style) };
+      return {
+        geometry: feature.geometry,
+        style,
+        key: styleKey(style),
+        layer: featureLayer(feature),
+      };
     });
   }
   if (data.type === 'Feature') {
     const style = mergeStyle(baseStyle, featureStyle?.(data, 0));
-    return [{ geometry: data.geometry, style, key: styleKey(style) }];
+    return [{ geometry: data.geometry, style, key: styleKey(style), layer: featureLayer(data) }];
   }
   const style = mergeStyle(baseStyle, undefined);
-  return [{ geometry: data, style, key: styleKey(style) }];
+  return [{ geometry: data, style, key: styleKey(style), layer: undefined }];
 }
 
 function canBatch(style: ShapeStyle): boolean {
@@ -260,36 +306,86 @@ function canBatch(style: ShapeStyle): boolean {
   return paintDash(s.lineDash) === null;
 }
 
-function createGroup(entry: FeatureEntry): StyleGroup {
+function createGroup(feature: PlannedFeature): StyleGroup {
   return {
-    key: entry.key,
-    style: entry.style,
-    batched: canBatch(entry.style),
-    hasFill: paintColor(entry.style.fill) !== null,
-    hasStroke: paintColor(entry.style.stroke) !== null,
+    key: feature.key,
+    style: feature.style,
+    batched: canBatch(feature.style),
+    hasFill: paintColor(feature.style.fill) !== null,
+    hasStroke: paintColor(feature.style.stroke) !== null,
     units: [],
   };
 }
 
-function compilePlan(entries: FeatureEntry[], featureStyle?: FeatureStyle): CompiledPlan {
-  const groups: StyleGroup[] = [];
-  let current: StyleGroup | undefined;
-  for (const entry of entries) {
-    if (!current || current.key !== entry.key) {
-      current = createGroup(entry);
-      groups.push(current);
-    }
-    collectGeometry(entry.geometry, current.units);
+function addUnitPoints(unit: DrawUnit, add: (p: Vec2) => void): void {
+  if (unit.kind === 'point') {
+    add(unit.at);
+    return;
   }
-  for (const group of groups) {
-    if (group.batched && group.units.some((unit) => unit.kind === 'point')) {
-      group.batched = false;
+  for (const line of unit.lines) {
+    line.forEach(add);
+  }
+  for (const polygon of unit.polygons) {
+    for (const ring of polygon) {
+      ring.forEach(add);
     }
   }
+}
+
+function boundsOfUnits(units: DrawUnit[]): Bounds | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (p: Vec2): void => {
+    minX = Math.min(minX, p[0]);
+    maxX = Math.max(maxX, p[0]);
+    minY = Math.min(minY, p[1]);
+    maxY = Math.max(maxY, p[1]);
+  };
+  for (const unit of units) {
+    addUnitPoints(unit, add);
+  }
+  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+}
+
+function planFeature(entry: FeatureEntry): PlannedFeature {
+  const units: DrawUnit[] = [];
+  collectGeometry(entry.geometry, units);
+  const pointOnly = units.length > 0 && units.every((unit) => unit.kind === 'point');
+  return {
+    style: entry.style,
+    key: entry.key,
+    units,
+    layer: entry.layer,
+    pointOnly,
+    bounds: boundsOfUnits(units),
+  };
+}
+
+function styleMarginPx(style: ShapeStyle): number {
+  const stroke = style.lineWidth ?? style.width ?? 1;
+  const shadow = (style.shadowBlur ?? 0) * 2;
+  const offset = Math.max(Math.abs(style.shadowOffsetX ?? 0), Math.abs(style.shadowOffsetY ?? 0));
+  return stroke + shadow + offset;
+}
+
+function compilePlan(
+  data: GeoJSON,
+  entries: FeatureEntry[],
+  featureStyle?: FeatureStyle,
+): CompiledPlan {
+  const features = entries.map(planFeature);
+  const index = spatialIndexCache.get(data) ?? buildSpatialIndex(features.map((f) => f.bounds));
+  spatialIndexCache.set(data, index);
   return {
     featureStyle,
     featureStyleKeys: entries.map((entry) => entry.key),
-    groups,
+    features,
+    index,
+    marginPx: features.reduce((max, feature) => Math.max(max, styleMarginPx(feature.style)), 0),
+    hasPoints: features.some((feature) => feature.pointOnly),
+    visible: new Map(),
   };
 }
 
@@ -316,9 +412,153 @@ function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureSty
     existing.featureStyle = featureStyle;
     return existing;
   }
-  const plan = compilePlan(entries, featureStyle);
+  const plan = compilePlan(data, entries, featureStyle);
   byBase.set(baseKey, plan);
   return plan;
+}
+
+const VISIBLE_PLAN_LIMIT = 8;
+const lodKeyCache = new WeakMap<object, string>();
+
+function lodKey(lod: GeoJSONLod | undefined): string {
+  if (!lod) {
+    return '';
+  }
+  const cached = lodKeyCache.get(lod);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const key = JSON.stringify(lod);
+  lodKeyCache.set(lod, key);
+  return key;
+}
+
+function viewportBounds(frame: Frame, camera: Camera, marginPx: number): Bounds {
+  const corners: Vec2[] = [
+    [-marginPx, -marginPx],
+    [frame.width + marginPx, -marginPx],
+    [frame.width + marginPx, frame.height + marginPx],
+    [-marginPx, frame.height + marginPx],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const corner of corners) {
+    const [x, y] = screenToWorld(corner, camera, frame.size);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function zoomVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): boolean {
+  const range = feature.layer !== undefined ? lod.layerZooms?.[feature.layer] : undefined;
+  if (!range) {
+    return true;
+  }
+  if (range.minZoom !== undefined && zoom < range.minZoom) {
+    return false;
+  }
+  return !(range.maxZoom !== undefined && zoom > range.maxZoom);
+}
+
+function sizeVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): boolean {
+  if (feature.pointOnly) {
+    return true;
+  }
+  const layerMin = feature.layer !== undefined ? lod.layerMinSize?.[feature.layer] : undefined;
+  const minSize = layerMin ?? lod.minFeatureSize ?? 0;
+  if (minSize <= 0) {
+    return true;
+  }
+  const box = feature.bounds;
+  if (!box) {
+    return false;
+  }
+  return Math.max(box.maxX - box.minX, box.maxY - box.minY) * zoom >= minSize;
+}
+
+function passesLod(feature: PlannedFeature, zoom: number, lod: GeoJSONLod | undefined): boolean {
+  if (!lod) {
+    return true;
+  }
+  return zoomVisible(feature, lod, zoom) && sizeVisible(feature, lod, zoom);
+}
+
+function selectFeatures(
+  plan: CompiledPlan,
+  bounds: Bounds | undefined,
+  zoom: number,
+  lod: GeoJSONLod | undefined,
+): number[] {
+  const candidates = bounds
+    ? querySpatialIndex(plan.index, bounds)
+    : plan.features.map((_, index) => index);
+  if (!lod) {
+    return candidates;
+  }
+  return candidates.filter((index) => passesLod(plan.features[index]!, zoom, lod));
+}
+
+function buildVisiblePlan(plan: CompiledPlan, indices: number[]): VisiblePlan {
+  const groups: StyleGroup[] = [];
+  let current: StyleGroup | undefined;
+  for (const index of indices) {
+    const feature = plan.features[index]!;
+    if (!current || current.key !== feature.key) {
+      current = createGroup(feature);
+      groups.push(current);
+    }
+    for (const unit of feature.units) {
+      current.units.push(unit);
+    }
+  }
+  for (const group of groups) {
+    if (group.batched && group.units.some((unit) => unit.kind === 'point')) {
+      group.batched = false;
+    }
+  }
+  return { groups };
+}
+
+function visiblePlanKey(
+  bounds: Bounds | undefined,
+  zoom: number,
+  lod: GeoJSONLod | undefined,
+): string {
+  if (!bounds && !lod) {
+    return '*';
+  }
+  const region = bounds ? `${bounds.minX},${bounds.minY},${bounds.maxX},${bounds.maxY}` : '*';
+  const zoomPart = lod ? `${zoom}` : '';
+  return `${region}|${zoomPart}|${lodKey(lod)}`;
+}
+
+function resolveVisiblePlan(
+  plan: CompiledPlan,
+  bounds: Bounds | undefined,
+  zoom: number,
+  lod: GeoJSONLod | undefined,
+): VisiblePlan {
+  const key = visiblePlanKey(bounds, zoom, lod);
+  const hit = plan.visible.get(key);
+  if (hit) {
+    plan.visible.delete(key);
+    plan.visible.set(key, hit);
+    return hit;
+  }
+  const visible = buildVisiblePlan(plan, selectFeatures(plan, bounds, zoom, lod));
+  plan.visible.set(key, visible);
+  if (plan.visible.size > VISIBLE_PLAN_LIMIT) {
+    const oldest = plan.visible.keys().next().value;
+    if (oldest !== undefined) {
+      plan.visible.delete(oldest);
+    }
+  }
+  return visible;
 }
 
 function traceLine(sink: PathSink, line: Vec2[]): void {
@@ -676,6 +916,9 @@ function drawGroup(state: GroupDraw, group: StyleGroup): void {
  * Features are projected once and cached per data object; opaque single-paint
  * runs batch into one `Path2D` per contiguous run, while translucent or
  * fill+stroke styles keep per-feature paths to preserve overlap darkening.
+ * By default features outside the visible viewport (plus a stroke/shadow
+ * margin) are culled through a cached spatial index, and an optional `lod`
+ * filter drops tiny or layer-specific detail by zoom.
  *
  * @param frame Current frame.
  * @param data GeoJSON FeatureCollection, Feature, or geometry.
@@ -683,10 +926,14 @@ function drawGroup(state: GroupDraw, group: StyleGroup): void {
  */
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   const draw = () => {
-    const { camera: _camera, featureStyle, radius, ...rest } = style;
+    const { camera: _camera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
     const baseStyle = toShapeStyle(rest);
     const plan = getPlan(data, baseStyle, featureStyle);
     const zoom = frame.camera.zoom;
+    const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
+    const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
+    const bounds = cull === false ? undefined : viewportBounds(frame, frame.camera, margin);
+    const visible = resolveVisiblePlan(plan, bounds, zoom, lod);
     const styleState = createStyleState(frame.ctx);
     const drawState: GroupDraw = {
       ctx: frame.ctx,
@@ -695,7 +942,7 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
       hasFill: false,
       hasStroke: false,
     };
-    for (const group of plan.groups) {
+    for (const group of visible.groups) {
       applyGroupStyle(styleState, group, zoom);
       drawGroup(drawState, group);
     }

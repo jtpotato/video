@@ -569,10 +569,18 @@ interface GeoJSONFeatureCollection {
   features: GeoJSONFeature[];
 }
 type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometry;
+interface GeoJSONLod {
+  minFeatureSize?: number;
+  layerMinSize?: Record<string, number>;
+  layerZooms?: Record<string, { minZoom?: number; maxZoom?: number }>;
+}
 interface GeoJSONStyle extends ShapeStyle {
   camera?: Camera;
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
   radius?: number;
+  cull?: boolean;
+  cullMargin?: number;
+  lod?: GeoJSONLod;
 }
 function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void
 interface GraticuleOptions {
@@ -634,6 +642,7 @@ function walkPath( data: unknown, from: LonLat, to: LonLat, options: WalkPathOpt
 declare const OSM_LAYERS;
 type OsmLayer = (typeof OSM_LAYERS)[number];
 type OsmVariant = 'dark' | 'light';
+declare const OSM_LOD: GeoJSONLod;
 declare const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>>;
 function asGeoJSON(data: unknown): GeoJSON
 interface OsmOptions {
@@ -641,6 +650,9 @@ interface OsmOptions {
   layers?: readonly OsmLayer[];
   styles?: Partial<Record<OsmLayer, ShapeStyle>>;
   camera?: Camera;
+  cull?: boolean;
+  cullMargin?: number;
+  lod?: GeoJSONLod | false;
 }
 function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void
 interface PointsOptions {

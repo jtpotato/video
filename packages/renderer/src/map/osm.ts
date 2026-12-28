@@ -6,7 +6,13 @@ import { dataId } from '../draw/cache.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
-import { drawGeoJSON, type GeoJSON, type GeoJSONFeature, type GeoJSONGeometry } from './geojson.ts';
+import {
+  drawGeoJSON,
+  type GeoJSON,
+  type GeoJSONFeature,
+  type GeoJSONGeometry,
+  type GeoJSONLod,
+} from './geojson.ts';
 import { locationToScreen } from './overlay.ts';
 import type { LonLat } from './projection.ts';
 
@@ -25,6 +31,16 @@ export const OSM_LAYERS = [
 export type OsmLayer = (typeof OSM_LAYERS)[number];
 /** Built-in basemap palette variant: `'dark'` or `'light'`. */
 export type OsmVariant = 'dark' | 'light';
+
+/** Built-in zoom-aware level-of-detail defaults for `f.osm()`. */
+export const OSM_LOD: GeoJSONLod = {
+  layerMinSize: {
+    building: 1.2,
+    road_minor: 2.5,
+    road_path: 2.5,
+    rail: 2.5,
+  },
+};
 
 /** Built-in basemap palettes: dark for night maps, light for a warm paper print look. */
 export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
@@ -120,6 +136,12 @@ export interface OsmOptions {
   styles?: Partial<Record<OsmLayer, ShapeStyle>>;
   /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
+  /** Skip features outside the visible viewport plus margin (default true). */
+  cull?: boolean;
+  /** Extra screen-pixel culling margin beyond stroke and shadow extents (default 2). */
+  cullMargin?: number;
+  /** Zoom-aware LOD overrides merged over `OSM_LOD`; `false` disables LOD. */
+  lod?: GeoJSONLod | false;
 }
 
 function isOsmLayer(layer: unknown): layer is OsmLayer {
@@ -161,11 +183,29 @@ function osmGeoJSON(data: unknown): GeoJSON {
   return geo;
 }
 
+function mergeLod(base: GeoJSONLod, override: GeoJSONLod): GeoJSONLod {
+  return {
+    minFeatureSize: override.minFeatureSize ?? base.minFeatureSize,
+    layerMinSize: { ...base.layerMinSize, ...override.layerMinSize },
+    layerZooms: { ...base.layerZooms, ...override.layerZooms },
+  };
+}
+
+function osmLod(options: OsmOptions): GeoJSONLod | undefined {
+  if (options.lod === false) {
+    return undefined;
+  }
+  return mergeLod(OSM_LOD, options.lod ?? {});
+}
+
 function osmOptionsKey(options: OsmOptions): string {
   return JSON.stringify([
     options.variant ?? 'dark',
     options.layers ?? null,
     options.styles ?? null,
+    options.cull ?? true,
+    options.cullMargin ?? null,
+    osmLod(options) ?? null,
   ]);
 }
 
@@ -216,8 +256,16 @@ export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): 
   const optionsKey = osmOptionsKey(options);
   const featureStyle = cachedOsmFeatureStyle(geo, palette, options, optionsKey);
   const camera = options.camera ?? frame.camera;
+  const lod = osmLod(options);
   const key = `osm|${dataId(geo)}|${optionsKey}`;
-  const draw = (layer: Frame) => drawGeoJSON(layer, geo, { camera, featureStyle });
+  const draw = (layer: Frame) =>
+    drawGeoJSON(layer, geo, {
+      camera,
+      featureStyle,
+      cull: options.cull,
+      cullMargin: options.cullMargin,
+      lod,
+    });
   if (drawCachedLayer(frame, key, { camera, track: true }, draw)) {
     return;
   }

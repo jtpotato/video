@@ -4,7 +4,7 @@ import { asGeoJSON, Frame, OSM_STYLES } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
-function makeFrame(camera = { x: 0, y: 0, zoom: 1, rotation: 0 }) {
+function makeFrame(camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 }) {
   const { ctx, calls, writes } = createMockCtx();
   return {
     frame: new Frame(ctx, { width: 100, height: 100, time: 0, camera }),
@@ -145,9 +145,40 @@ describe('f.osm light palette', () => {
   });
 });
 
+describe('f.osm default LOD', () => {
+  test('skips tiny buildings by default and allows disabling it', () => {
+    const tiny = {
+      type: 'FeatureCollection' as const,
+      features: [
+        {
+          type: 'Feature' as const,
+          properties: { layer: 'building' },
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [
+              [
+                [0, 0],
+                [0.0001, 0],
+                [0.0001, 0.0001],
+                [0, 0.0001],
+                [0, 0],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    const { frame, calls } = makeFrame();
+    frame.osm(tiny, { variant: 'light' });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    frame.osm(tiny, { variant: 'light', lod: false });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+  });
+});
+
 describe('f.points and GeoJSON point radius', () => {
   test('draws screen-constant circles with optional labels', () => {
-    const { frame, calls, writes } = makeFrame({ x: 0, y: 0, zoom: 2, rotation: 0 });
+    const { frame, calls, writes } = makeFrame({ x: 2048, y: 2048, zoom: 2, rotation: 0 });
     const screen = frame.points(
       [
         [0, 0],
@@ -169,7 +200,7 @@ describe('f.points and GeoJSON point radius', () => {
   });
 
   test('GeoJSON Point rendering uses the radius option in screen pixels', () => {
-    const { frame, calls } = makeFrame({ x: 0, y: 0, zoom: 2, rotation: 0 });
+    const { frame, calls } = makeFrame({ x: 2048, y: 2048, zoom: 2, rotation: 0 });
     frame.geo({ type: 'Point', coordinates: [0, 0] }, { radius: 12 });
     expect(calls.find((call) => call.name === 'arc')?.args[2]).toBeCloseTo(6, 6);
     calls.length = 0;

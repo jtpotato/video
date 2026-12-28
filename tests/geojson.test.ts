@@ -81,7 +81,7 @@ function lineFeature(id: string, from: [number, number], to: [number, number]): 
   };
 }
 
-function makeFrame(camera = { x: 0, y: 0, zoom: 1, rotation: 0 }) {
+function makeFrame(camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 }) {
   const { ctx, calls, writes } = createMockCtx();
   return {
     frame: new Frame(ctx, { width: 100, height: 100, time: 0, camera }),
@@ -319,5 +319,179 @@ describe('f.osm caching', () => {
     expect(strokes).toHaveLength(2);
     expect(fills[0]!.args[0]).toBe(fills[1]!.args[0]);
     expect(strokes[0]!.args[0]).toBe(strokes[1]!.args[0]);
+  });
+});
+
+describe('GeoJSON viewport culling', () => {
+  test('skips features outside the visible viewport by default', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [polygonFeature('near', [0, 0, 1, 1]), polygonFeature('far', [50, 50, 51, 51])],
+    };
+    const { frame, calls } = makeFrame();
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', alpha: 0.5 });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+    calls.length = 0;
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', alpha: 0.5, cull: false });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(2);
+  });
+});
+
+describe('GeoJSON culling margins and rotation', () => {
+  test('keeps edge features when stroke margin reaches the viewport', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [polygonFeature('edge', [184.8, -0.01, 184.81, 0.01])],
+    };
+    const camera = { x: 4096, y: 2048, zoom: 1, rotation: 0 };
+    const { frame, calls } = makeFrame(camera);
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', stroke: '#000000', lineWidth: 1 });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    calls.length = 0;
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', stroke: '#000000', lineWidth: 20 });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+  });
+
+  test('culls correctly under a rotated camera', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [polygonFeature('side', [185.273, -0.005, 185.283, 0.005])],
+    };
+    const base = { x: 4096, y: 2048, zoom: 1 };
+    const flat = makeFrame({ ...base, rotation: 0 });
+    withPath2D(() => {
+      flat.frame.geo(data, { fill: '#ff0000' });
+    });
+    expect(flat.calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    const rotated = makeFrame({ ...base, rotation: Math.PI / 4 });
+    withPath2D(() => {
+      rotated.frame.geo(data, { fill: '#ff0000' });
+    });
+    expect(rotated.calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+  });
+});
+
+describe('GeoJSON culling cache and rotation', () => {
+  test('rebuilds cached paths when the visible region changes', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [polygonFeature('near', [0, 0, 1, 1]), polygonFeature('far', [50, 50, 51, 51])],
+    };
+    const { frame, calls } = makeFrame();
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000' });
+      frame.camera = {
+        x: lonLatToWorld([50.5, 50.5])[0],
+        y: lonLatToWorld([50.5, 50.5])[1],
+        zoom: 1,
+        rotation: 0,
+      };
+      frame.geo(data, { fill: '#ff0000' });
+    });
+    const fills = calls.filter((call) => call.name === 'fill');
+    expect(fills).toHaveLength(2);
+    expect(fills[0]!.args[0]).not.toBe(fills[1]!.args[0]);
+  });
+});
+
+describe('GeoJSON culling parity', () => {
+  test('culled output matches drawing only the visible features', () => {
+    const near = polygonFeature('near', [0, 0, 1, 1]);
+    const far = polygonFeature('far', [50, 50, 51, 51]);
+    const camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 };
+    const render = (features: GeoJSONFeature[]) => {
+      const canvas = createCanvas(100, 100);
+      const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+      drawGeoJSON(
+        new Frame(ctx, { width: 100, height: 100, time: 0, camera }),
+        { type: 'FeatureCollection', features },
+        { fill: '#ff0000' },
+      );
+      return Array.from(ctx.getImageData(0, 0, 100, 100).data);
+    };
+    expect(render([near, far])).toEqual(render([near]));
+  });
+});
+
+describe('GeoJSON zoom LOD', () => {
+  test('skips tiny features below the layer screen-size threshold', () => {
+    const building = polygonFeature('tiny', [0, 0, 0.0001, 0.0001]);
+    building.properties = { layer: 'building' };
+    const data: GeoJSON = { type: 'FeatureCollection', features: [building] };
+    const center = lonLatToWorld([0.00005, 0.00005]);
+    const { frame, calls } = makeFrame({ x: center[0], y: center[1], zoom: 1000, rotation: 0 });
+    const lod = { layerMinSize: { building: 5 } };
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', lod });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    frame.camera = { ...frame.camera, zoom: 10000 };
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', lod });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+  });
+});
+
+describe('GeoJSON zoom LOD size and points', () => {
+  test('minFeatureSize drops small shapes but never points', () => {
+    const tiny = polygonFeature('tiny', [0, 0, 0.0001, 0.0001]);
+    const point: GeoJSONFeature = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Point', coordinates: [0.00005, 0.00005] },
+    };
+    const data: GeoJSON = { type: 'FeatureCollection', features: [tiny, point] };
+    const center = lonLatToWorld([0.00005, 0.00005]);
+    const { frame, calls } = makeFrame({ x: center[0], y: center[1], zoom: 1, rotation: 0 });
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', lod: { minFeatureSize: 50 } });
+    });
+    expect(calls.filter((call) => call.name === 'arc')).toHaveLength(1);
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
+  });
+});
+
+describe('GeoJSON zoom LOD layer ranges', () => {
+  test('layer zoom ranges hide layers outside their range', () => {
+    const line = lineFeature('road', [0, 0], [1, 0]);
+    line.properties = { layer: 'road_minor' };
+    const data: GeoJSON = { type: 'FeatureCollection', features: [line] };
+    const center = lonLatToWorld([0.5, 0]);
+    const { frame, calls } = makeFrame({ x: center[0], y: center[1], zoom: 1, rotation: 0 });
+    const lod = { layerZooms: { road_minor: { minZoom: 10, maxZoom: 100 } } };
+    const draw = (zoom: number) => {
+      frame.camera = { ...frame.camera, zoom };
+      withPath2D(() => {
+        frame.geo(data, { stroke: '#000000', lineWidth: 4, lod });
+      });
+    };
+    draw(1);
+    expect(calls.filter((call) => call.name === 'stroke')).toHaveLength(0);
+    draw(20);
+    expect(calls.filter((call) => call.name === 'stroke')).toHaveLength(1);
+    draw(200);
+    expect(calls.filter((call) => call.name === 'stroke')).toHaveLength(1);
+  });
+
+  test('LOD changes invalidate the cached visible paths', () => {
+    const building = polygonFeature('tiny', [0, 0, 0.0001, 0.0001]);
+    building.properties = { layer: 'building' };
+    const data: GeoJSON = { type: 'FeatureCollection', features: [building] };
+    const center = lonLatToWorld([0.00005, 0.00005]);
+    const { frame, calls } = makeFrame({ x: center[0], y: center[1], zoom: 1000, rotation: 0 });
+    withPath2D(() => {
+      frame.geo(data, { fill: '#ff0000', lod: { layerMinSize: { building: 5 } } });
+      frame.geo(data, { fill: '#ff0000' });
+    });
+    expect(calls.filter((call) => call.name === 'fill')).toHaveLength(1);
   });
 });

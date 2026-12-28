@@ -43,6 +43,21 @@ Built-in basemap palette variant: `'dark'` or `'light'`.
 type OsmVariant = 'dark' | 'light'
 ```
 
+### `OSM_LOD`
+
+Built-in zoom-aware level-of-detail defaults for `f.osm()`.
+
+```ts
+const OSM_LOD: GeoJSONLod = {
+  layerMinSize: {
+    building: 1.2,
+    road_minor: 2.5,
+    road_path: 2.5,
+    rail: 2.5,
+  },
+}
+```
+
 ### `OSM_STYLES`
 
 Built-in basemap palettes: dark for night maps, light for a warm paper print look.
@@ -86,12 +101,15 @@ function asGeoJSON(data: unknown): GeoJSON
 
 Options for `drawOsm()` / `f.osm()`.
 
-| Field      | Type                                    | Description                                         |
-| ---------- | --------------------------------------- | --------------------------------------------------- |
-| `variant?` | `OsmVariant`                            | Built-in palette (default 'dark').                  |
-| `layers?`  | `readonly OsmLayer[]`                   | Only draw these layers (default: all known layers). |
-| `styles?`  | `Partial<Record<OsmLayer, ShapeStyle>>` | Per-layer style overrides merged over the palette.  |
-| `camera?`  | `Camera`                                | Camera to draw with (default `frame.camera`).       |
+| Field         | Type                                    | Description                                                                     |
+| ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
+| `variant?`    | `OsmVariant`                            | Built-in palette (default 'dark').                                              |
+| `layers?`     | `readonly OsmLayer[]`                   | Only draw these layers (default: all known layers).                             |
+| `styles?`     | `Partial<Record<OsmLayer, ShapeStyle>>` | Per-layer style overrides merged over the palette.                              |
+| `camera?`     | `Camera`                                | Camera to draw with (default `frame.camera`).                                   |
+| `cull?`       | `boolean`                               | Skip features outside the visible viewport plus margin (default true).          |
+| `cullMargin?` | `number`                                | Extra screen-pixel culling margin beyond stroke and shadow extents (default 2). |
+| `lod?`        | `GeoJSONLod \| false`                   | Zoom-aware LOD overrides merged over `OSM_LOD`; `false` disables LOD.           |
 
 ### `drawOsm`
 

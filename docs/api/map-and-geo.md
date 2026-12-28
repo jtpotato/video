@@ -220,6 +220,16 @@ Any GeoJSON value accepted by `drawGeoJSON()` and `f.geo()`.
 type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometry
 ```
 
+### `GeoJSONLod`
+
+Zoom-aware level-of-detail rules for `drawGeoJSON()` / `f.geo()` / `f.osm()`.
+
+| Field             | Type                                                     | Description                                                                                       |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `minFeatureSize?` | `number`                                                 | Skip non-point features whose on-screen bbox longest side is below this many pixels (0 disables). |
+| `layerMinSize?`   | `Record<string, number>`                                 | Per-layer minimum on-screen bbox size in pixels, keyed by `properties.layer`.                     |
+| `layerZooms?`     | `Record<string, { minZoom?: number; maxZoom?: number }>` | Per-layer camera zoom visibility ranges, keyed by `properties.layer`.                             |
+
 ### `GeoJSONStyle`
 
 Style options for `drawGeoJSON()` / `f.geo()`.
@@ -231,12 +241,15 @@ Extends `ShapeStyle`.
 | `camera?`       | `Camera`                                                              | Apply this camera before drawing (otherwise caller must set the transform).                                                                                                                      |
 | `featureStyle?` | `(feature: GeoJSONFeature, index: number) => ShapeStyle \| undefined` | Per-feature style override, e.g. to highlight one country. Must be pure: compiled paths are cached by data object, base style, and feature-style results, so changing results rebuild the cache. |
 | `radius?`       | `number`                                                              | Point radius in screen pixels (default 6).                                                                                                                                                       |
+| `cull?`         | `boolean`                                                             | Skip features outside the visible viewport plus margin (default true).                                                                                                                           |
+| `cullMargin?`   | `number`                                                              | Extra screen-pixel culling margin beyond stroke and shadow extents (default 2).                                                                                                                  |
+| `lod?`          | `GeoJSONLod`                                                          | Zoom-aware level-of-detail filter (default off).                                                                                                                                                 |
 
 ### `drawGeoJSON`
 
 Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry).
 
-Features are projected once and cached per data object; opaque single-paint runs batch into one `Path2D` per contiguous run, while translucent or fill+stroke styles keep per-feature paths to preserve overlap darkening.
+Features are projected once and cached per data object; opaque single-paint runs batch into one `Path2D` per contiguous run, while translucent or fill+stroke styles keep per-feature paths to preserve overlap darkening. By default features outside the visible viewport (plus a stroke/shadow margin) are culled through a cached spatial index, and an optional `lod` filter drops tiny or layer-specific detail by zoom.
 
 ```ts
 function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void

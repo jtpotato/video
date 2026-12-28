@@ -119,6 +119,7 @@ video/
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines
 │       │   │   ├── pathfind.ts            # GeoJSON path graph construction and shortest-path solving
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
+│       │   │   ├── spatial-index.ts       # Uniform-grid spatial index for culling GeoJSON features
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
