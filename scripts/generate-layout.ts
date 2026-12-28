@@ -23,6 +23,7 @@ const NOTES: Record<string, string> = {
   'packages/renderer/tsconfig.build.json': 'Emits dist ESM + .d.ts for npm/Node',
   'tsconfig.base.json': 'Shared strict TS options (including the "bun" condition)',
   'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
+  'videos.json': 'Active video projects included in root scripts and CI',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
   'videos/map-starter/timeline.json': 'Named audio-sync markers (seconds)',
   'docs/repository-layout.md':

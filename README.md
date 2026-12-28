@@ -87,9 +87,38 @@ A minimal `package.json` for a standalone video project:
 }
 ```
 
-Then `bun install` and `bun run dev`. See
+Then `bun install` and `bun run dev`. Add the folder name to `active` in
+[`videos.json`](videos.json) to include it in root scripts and CI; otherwise run it
+explicitly with `bun run dev <name>`. See
 [`videos/map-starter`](videos/map-starter) for a full example with a world map,
 camera track, animated route, markers, callouts, and timeline markers.
+
+## Active videos
+
+Root scripts only run **active** videos. The active set is the `active` array in
+[`videos.json`](videos.json) at the repo root:
+
+```json
+{
+  "active": ["buramsan"]
+}
+```
+
+- `bun run dev`, `still`, `render`, `verify`, and `build` run only the active projects.
+- `bun run active` prints the active projects.
+- Run one project on demand (active or not): `bun run dev buramsan`,
+  `bun run verify map-starter`, or `bun run dev -- buramsan`.
+- Run one scene of a project: `bun run dev buramsan/walk` runs the project's
+  `dev:walk` script. Scene scripts are named `<action>:<scene>` in the project's
+  `package.json`; unprefixed scripts are the default scene.
+- `--all` runs every workspace video: `bun run verify --all`, `bun run build --all`.
+- Extra flags after the target are forwarded to the project script:
+  `bun run still buramsan --still 8`.
+- `bun --filter @video/<name> dev` still works for one-off runs.
+
+`bun run ci` builds and verifies active videos only. After renderer changes, run
+`bun run build --all && bun run verify --all` to check every video, including
+inactive reference projects like `map-starter`.
 
 ## How the renderer works
 
@@ -151,9 +180,12 @@ From the repository root:
 | `bun run lint` / `lint:fix`              | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                     |
 | `bun run typecheck`                      | Single-pass TypeScript 7 check across packages, videos, and tests                     |
 | `bun run test`                           | `bun test` unit and Skia smoke checks                                                 |
-| `bun run build`                          | Build `@video/renderer` and all active video preview bundles                          |
+| `bun run build`                          | Build `@video/renderer` and active video preview bundles                              |
 | `bun run dev`                            | Run preview servers for active videos                                                 |
 | `bun run verify`                         | Frame checks + contact sheets for active videos                                       |
+| `bun run active`                         | List active video projects from `videos.json`                                         |
+| `bun run dev <project>[/<scene>]`        | Run one project's preview server (or scene)                                           |
+| `bun run verify --all`                   | Frame checks + contact sheets for every workspace video                               |
 | `bun run bench`                          | Renderer performance benchmarks with baseline comparison                              |
 | `bun --filter @video/map-starter dev`    | Run one video's preview server                                                        |
 | `bun --filter @video/map-starter still`  | Render one PNG frame                                                                  |
@@ -212,9 +244,9 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
    tooling in `host/`. Update `AGENTS.md` when you add public API.
-3. **Iterate live** with `bun --filter @video/<name> dev` (edits to
-   `packages/renderer/src` are picked up immediately), and check the whole
-   timeline with `bun --filter @video/<name> verify`.
+3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
+   edits to `packages/renderer/src` are picked up immediately), and check the whole
+   timeline with `bun run verify <name>`.
 4. **Keep the two hosts in sync**: `@video/renderer` core must stay browser-safe
    (no Node imports or `@napi-rs/canvas`), avoid Canvas2D APIs that differ
    between browsers and Skia (e.g. `ctx.roundRect` — use `draw/shapes.ts`), and

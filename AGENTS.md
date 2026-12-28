@@ -9,17 +9,16 @@ in the same commit / branch and immediately use it.
 
 ## Why this stack
 
-- **Custom TypeScript renderer (`@video/renderer`)**, not an off-the-shelf animation
-  framework: our map views need smooth camera pan/zoom and animated geographic overlays, so
-  we own the camera, timeline, projection, and drawing primitives.
-- **TypeScript**: strict compiler feedback makes AI-authored code reliable and refactorable,
-  and Canvas2D is shared between the interactive browser preview and headless Skia rendering.
-- **One draw path, two hosts**: `Frame` wraps Canvas2D. The browser uses `<canvas>`; offline
-  rendering uses `@napi-rs/canvas` (Skia) piped as raw RGBA into `ffmpeg`. Video code has
-  no knowledge of which host runs it.
-- **Pure function of time**: `render(frame)` receives `frame.time` (seconds) and draws
-  everything from it with no accumulated mutable state, so any frame renders in isolation —
-  enabling scrubbing, still-frame checks, and deterministic 60fps export.
+- **Custom TypeScript renderer (`@video/renderer`)**, not an off-the-shelf framework: map
+  views need smooth camera pan/zoom and animated geographic overlays, so we own camera,
+  timeline, projection, and drawing primitives.
+- **TypeScript**: strict compiler feedback makes AI-authored code reliable and refactorable;
+  Canvas2D is shared by the browser preview and headless Skia rendering.
+- **One draw path, two hosts**: `Frame` wraps Canvas2D — `<canvas>` in the browser,
+  `@napi-rs/canvas` (Skia) piped as RGBA into `ffmpeg` offline; video code is host-agnostic.
+- **Pure function of time**: `render(frame)` draws everything from `frame.time` with no
+  accumulated state, so any frame renders in isolation for scrubbing, still checks, and
+  deterministic 60fps export.
 - **Bun workspaces**: `@video/renderer` is linked via `workspace:*`; editing the library
   changes all videos immediately.
 
@@ -29,42 +28,47 @@ See [docs/repository-layout.md](docs/repository-layout.md) — an auto-generated
 with optional `@layout` descriptions on important files. After adding or renaming files,
 run `bun run docs:layout` (CI checks it with `bun run lint:layout`).
 
-Distribution: the primary way to use this repo is to **clone it (or use it as a GitHub
-template) and edit the source** — videos and renderer internals evolve together in one
-commit. `@video/renderer` is also publishable: `"bun"` and `"development"` exports map to
-`src/*.ts` (so Bun, `tsc`, and the dev preview see edits immediately), other conditions to
+Distribution: primary use is **clone it (or use it as a GitHub template) and edit the
+source** — videos and renderer evolve together in one commit. `@video/renderer` is also
+publishable: `"bun"`/`"development"` exports map to `src/*.ts`; other conditions to
 `dist/*.js` + `.d.ts` (built by `bun install` / `prepublishOnly`).
 
-Legacy: `videos/genshin-visions` is archived and excluded from workspace installation
-(`!videos/genshin-visions`), linting, typechecking, and `@video/*` scripts. Do not add
-features there; add reusable capabilities to `@video/renderer` instead.
+Legacy: `videos/genshin-visions` is archived and excluded from workspaces, linting,
+typechecking, and root scripts. Do not add features there; extend `@video/renderer` instead.
 
 ## Fast toolchain
 
-| Concern  | Tool                                  | Why                                                                    |
-| -------- | ------------------------------------- | ---------------------------------------------------------------------- |
-| Runtime  | Bun (pinned in `.bun-version`)        | Runs TypeScript directly; built-in test runner, bundler and dev server |
-| Lint/fmt | Bun built-in (`bunfig.toml`)          | `bun lint` + `bun fmt` (~30ms), no extra dev dependency                |
-| Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across all active packages, tests and scripts       |
-| Tests    | `bun test` (`tests/`)                 | Zero config, zero extra dependencies (~300ms)                          |
-| Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per video (~30ms), no Vite                       |
-| Library  | `tsc -p tsconfig.build.json`          | Emits `@video/renderer` ESM + `.d.ts` into `dist/` for npm/Node        |
-| Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview page (generated or custom) + HMR + static assets   |
-| CI       | `.github/workflows/ci.yml`            | Bun version + dependency cache; all checks in parallel                 |
+| Concern  | Tool                                  | Why                                                        |
+| -------- | ------------------------------------- | ---------------------------------------------------------- |
+| Runtime  | Bun (pinned in `.bun-version`)        | Runs TS directly; test runner, bundler, dev server         |
+| Lint/fmt | Bun built-in (`bunfig.toml`)          | `bun lint` + `bun fmt` (~30ms), no extra deps              |
+| Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across packages, videos, tests, scripts |
+| Tests    | `bun test` (`tests/`)                 | Zero config, no extra deps (~300ms)                        |
+| Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per video (~30ms)                    |
+| Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for npm/Node              |
+| Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview page + HMR + static assets             |
+| CI       | `.github/workflows/ci.yml`            | Bun version + dependency cache; checks in parallel         |
 
 ## Commands
 
 From the repository root:
 
 ```bash
-bun install                 # install active workspaces + build @video/renderer/dist
+bun install                 # install workspaces + build @video/renderer/dist
 bun run ci                  # build, then lint + typecheck + test + verify in parallel (~1.2s)
 bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets
 bun run lint:agents         # AGENTS.md line (<300) + token (<=5000) budgets
 bun run lint:fix            # bun lint --fix + bun fmt
 bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
+bun run active              # list active videos from videos.json
+bun run dev [project[/scene]]  # active videos by default; one project/scene on demand
+bun run verify --all        # every workspace video, active or not
 bun --filter @video/map-starter dev|still|render  # preview, single PNG frame, full MP4
 ```
+
+Root scripts (`dev`, `still`, `render`, `verify`, `build`) only touch `videos.json`'s
+`active` projects; `bun run <action> <project>[/<scene>]` runs one project or its
+`<action>:<scene>` script; `--all` runs every workspace video. CI covers active videos.
 
 Direct CLI (from a video directory, e.g. `videos/map-starter`):
 `bun ../../packages/renderer/src/host/cli.ts src/video.ts --still 8` (also `--duration 2
@@ -92,27 +96,22 @@ Always verify with `--check --sheet` before considering a visual change done:
 src/video.ts --check --sheet`).
 
 - `--sheet` renders evenly spaced samples **plus every named timeline marker** into a
-  single labeled `output/contact-sheet.png` grid. Options: `--samples n`, `--cols n`,
-  `--tile n`, `--times 0,2,4`, `--png path`.
-- `--check` renders sampled frames twice through an instrumented Canvas2D context and
-  reports render errors, non-finite numbers, non-determinism (errors, non-zero exit), and
-  uniform/blank frames (warnings). Use `--verify-scale 0.5` for faster checks.
-- `--still <seconds>` remains useful for inspecting one exact moment at full resolution.
+  labeled `output/contact-sheet.png` grid (`--samples`, `--cols`, `--tile`, `--times`, `--png`).
+- `--check` renders sampled frames twice through an instrumented Canvas2D context and reports
+  render errors, non-finite numbers, non-determinism (errors, non-zero exit), and blank
+  frames (warnings); `--verify-scale 0.5` is faster. `--still <seconds>` inspects one moment.
 
 ### Benchmarking renderer performance
 
-`bun run bench` renders six deterministic synthetic workloads through the same headless
-Skia path as production export (`primitives`, `text`, `camera`, `geojson`, `overlays`,
-`scenes`), plus any real video passed with `--video`. It warms up each case, then reports
-median, p95, mean, and fps from timed `renderFrame` calls (framebuffer readback and ffmpeg
-encoding are excluded). Options: `--save bench.json`, `--baseline bench.json
---max-regression 10`, `--filter geojson,text --iterations 10 --samples 20`, `--video
-videos/map-starter/src/video.ts`, `--json`, `--warmup n`, `--scale n`. Baseline comparison
-prints per-case median deltas and percent change (positive = slower), lists added/removed
-cases, and exits non-zero when `--max-regression <pct>` is exceeded. Compare runs on the
-same machine and scale; median frame time is more stable than mean. Programmatic helpers
-live at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`,
-`defaultBenchmarks`, `benchmarkVideo`).
+`bun run bench` renders six synthetic workloads (`primitives`, `text`, `camera`, `geojson`,
+`overlays`, `scenes`) plus any `--video <entry>` through headless Skia, reporting
+median/p95/mean/fps from timed `renderFrame` calls (readback and ffmpeg excluded). Options:
+`--save bench.json`, `--baseline bench.json --max-regression 10`, `--filter geojson,text
+--iterations 10 --samples 20`, `--json`, `--warmup n`, `--scale n`. Baseline comparison
+prints per-case median deltas, lists added/removed cases, and exits non-zero past
+`--max-regression <pct>`; compare on the same machine and scale. Programmatic helpers live
+at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBenchmarks`,
+`benchmarkVideo`).
 
 ## Library API (`@video/renderer`)
 
@@ -256,12 +255,11 @@ frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is pa
    ```
 
    Pick a free port for `dev`. No `vite`, `vite.config.ts`, or per-package `tsconfig.json` —
-   the root `tsconfig.json` and `bunfig.toml` cover every active package automatically.
+   root configs cover every workspace package.
 
 2. The preview page is generated from `src/video.ts` (or `--entry <scene.ts>`); add `src/main.ts` only for preview options (e.g. `audioUrl`), or a custom `index.html` to override it.
-3. Add `timeline.json` with named timestamps and `src/video.ts` exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). A project can hold multiple independent scene videos sharing `src/` modules.
-4. `bun install`, then `bun run ci` and `bun --filter @video/<name> verify` to verify
-   before committing.
+3. Add `timeline.json` with named timestamps and `src/video.ts` exporting `video({ duration, markers, render })` as default. Put video-specific data/helpers in `src/` (e.g. `src/data/`, `src/scenes/`). A project can hold multiple independent scene videos sharing `src/` modules; add `<action>:<scene>` scripts (e.g. `verify:walk`), unprefixed = default.
+4. Add the folder name to `active` in `videos.json` (root scripts and CI only touch active projects), then `bun install`, `bun run ci`, and `bun run verify <name>`.
 
 ## Extending the library
 

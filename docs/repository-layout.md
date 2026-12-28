@@ -64,7 +64,8 @@ video/
 ├── scripts/
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
-│   └── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
+│   ├── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
+│   └── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
 ├── videos/
 │   ├── buramsan/
 │   │   ├── src/
@@ -99,7 +100,8 @@ video/
 ├── package.json                           # Workspaces, scripts, and devDependencies
 ├── tests/                                 # bun test suite (unit + Skia smoke checks)
 ├── tsconfig.base.json                     # Shared strict TS options (including the "bun" condition)
-└── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
+├── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
+└── videos.json                            # Active video projects included in root scripts and CI
 ```
 
 ## Keeping this in sync
