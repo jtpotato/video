@@ -2,6 +2,11 @@
 
 import type { ThemeOverrides } from '../draw/theme.ts';
 import { type CameraKey, cameraKeyframes } from './camera.ts';
+import {
+  type Camera3DTimedKey,
+  camera3DKeyframes,
+  resolveCamera3DTimedKeys,
+} from './camera3d.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 
@@ -26,6 +31,8 @@ export interface VideoSpec {
   markers?: Record<string, number>;
   /** Camera track interpolated at `frame.time` and exposed as `frame.camera`. */
   camera?: CameraKey[];
+  /** 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
+  camera3d?: Camera3DTimedKey[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
   render: SceneLayer;
 }
@@ -71,6 +78,14 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     markers: video.markers,
     camera: video.camera
       ? cameraKeyframes(time, video.camera, undefined, { width: video.width, height: video.height })
+      : undefined,
+    camera3d: video.camera3d
+      ? camera3DKeyframes(
+          time,
+          resolveCamera3DTimedKeys(video.camera3d, video.markers),
+          undefined,
+          { width: video.width, height: video.height },
+        )
       : undefined,
   });
   frame.clear();

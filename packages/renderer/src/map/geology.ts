@@ -1,0 +1,776 @@
+/** @layout Geology layer: categorized GeoJSON units, highlights, extrusion, and legend */
+
+import { type Camera3D, project3D, type Vec3 } from '../core/camera3d.ts';
+import type { Vec2 } from '../core/camera.ts';
+import type { Frame } from '../core/frame.ts';
+import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
+import { lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
+
+/** Definition of one geology category (rock unit). */
+export interface GeologyCategory {
+  /** Display name shown in the legend (defaults to the category key). */
+  label?: string;
+  /** Fill color (any CSS color; hex colors get shaded side walls). */
+  color: string;
+  /** Extrusion height in metres for polygons of this category (default 0). */
+  extrude?: number;
+  /** Outline color for the top face (defaults to a darker shade of `color`). */
+  stroke?: string;
+  /** Outline width in screen pixels (default 1). */
+  lineWidth?: number;
+}
+
+/** Highlight one category, feature id, or predicate and dim everything else. */
+export type GeologyHighlight =
+  | string
+  | {
+      /** Category key to highlight. */
+      category?: string;
+      /** Feature id to highlight. */
+      id?: string | number;
+      /** Feature properties that must all match. */
+      match?: Record<string, unknown>;
+      /** Custom predicate; wins over the other selectors. */
+      where?: (feature: GeoJSONFeature) => boolean;
+      /** Opacity applied to non-highlighted features, 0..1 (default 0.2). */
+      dim?: number;
+      /** Fill color override for highlighted features. */
+      color?: string;
+      /** Extra extrusion in metres for highlighted features. */
+      lift?: number;
+      /** Outline color for highlighted features. */
+      stroke?: string;
+      /** Outline width in screen pixels for highlighted features (default 2.5). */
+      lineWidth?: number;
+      /** Soft shadow glow color for highlighted top faces. */
+      glow?: string;
+    };
+
+/** Options for `drawGeology()` / `f.geology()`. */
+export interface GeologyOptions {
+  /** Category definitions keyed by unit name. */
+  categories: Record<string, GeologyCategory>;
+  /** Perspective camera to draw with (default `frame.camera3d`). */
+  camera?: Camera3D;
+  /**
+   * Property name or resolver for a feature's category. Defaults to the first string
+   * property among `unit`, `category`, `rock`, `geology`, `unit_name`.
+   */
+  category?: string | ((feature: GeoJSONFeature) => string | undefined);
+  /**
+   * Extrusion height in metres per feature: a property name or resolver. Falls back to
+   * the category's `extrude` and then 0. Use this to feed DEM heights per polygon.
+   */
+  height?: string | ((feature: GeoJSONFeature) => number | undefined);
+  /** Highlight one category or region and dim the rest. */
+  highlight?: GeologyHighlight;
+  /** Multiplier applied to every extrusion height (default 1). */
+  extrusionScale?: number;
+  /** Draw extruded side walls (default true). */
+  walls?: boolean;
+  /** Default outline color for unhighlighted top faces. */
+  stroke?: string;
+  /** Default outline width in screen pixels (default 1). */
+  lineWidth?: number;
+  /** Fill for features whose category is missing or unknown (default `theme.muted`). */
+  fallbackColor?: string;
+  /** Overall opacity multiplier (default 1). */
+  alpha?: number;
+}
+
+/** Options for `drawGeologyLegend()` / `f.geologyLegend()`. */
+export interface GeologyLegendOptions {
+  /** Category keys in display order (default all keys in `categories`). */
+  entries?: string[];
+  /** Highlighted category key to emphasize. */
+  highlight?: string;
+  /** Anchor corner (default `'bottom-left'`). */
+  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  /** Explicit top-left screen position; overrides `position`. */
+  at?: Vec2;
+  /** Margin from the viewport edge in pixels (default 40). */
+  margin?: number;
+  /** Optional legend title. */
+  title?: string;
+  /** Draw the frosted plate behind the legend (default true). */
+  plate?: boolean;
+  /** Swatch size in pixels (default 18). */
+  swatchSize?: number;
+  /** Label font size in pixels (default `theme.fontSize.label`). */
+  fontSize?: number;
+  /** Overall opacity multiplier (default 1). */
+  alpha?: number;
+}
+
+interface CompiledPolygon {
+  rings: Vec2[][];
+  lat: number;
+}
+
+interface CompiledFeature {
+  feature: GeoJSONFeature;
+  polygons: CompiledPolygon[];
+}
+
+interface HighlightSpec {
+  test: (feature: GeoJSONFeature, category: string | undefined) => boolean;
+  dim: number;
+  color?: string;
+  lift: number;
+  stroke?: string;
+  lineWidth?: number;
+  glow?: string;
+}
+
+interface Face {
+  rings: Vec2[][];
+  depth: number;
+  fill: string;
+  alpha: number;
+  stroke?: string;
+  lineWidth?: number;
+  glow?: string;
+}
+
+interface UnitStyle {
+  color: string;
+  alpha: number;
+  stroke: string;
+  lineWidth: number;
+  glow?: string;
+  heightMetres: number;
+}
+
+interface RenderContext {
+  camera: Camera3D;
+  viewport: { width: number; height: number };
+  faces: Face[];
+  walls: boolean;
+  extrusionScale: number;
+}
+
+interface UnitInput {
+  frame: Frame;
+  options: GeologyOptions;
+  feature: GeoJSONFeature;
+  category?: string;
+  matched: boolean;
+  highlight?: HighlightSpec;
+}
+
+const CATEGORY_KEYS = ['unit', 'category', 'rock', 'geology', 'unit_name'];
+const LIGHT: Vec2 = [-0.6, -0.8];
+const geologyCache = new WeakMap<object, CompiledFeature[]>();
+
+function compilePolygon(rings: Position[][]): CompiledPolygon | null {
+  const outer = rings[0];
+  if (!outer || outer.length < 3) {
+    return null;
+  }
+  let latSum = 0;
+  for (const position of outer) {
+    latSum += position[1] as number;
+  }
+  return {
+    rings: rings.map((ring) => ring.map((p) => lonLatToWorld([p[0] as number, p[1] as number]))),
+    lat: latSum / outer.length,
+  };
+}
+
+function pushRings(rings: Position[][], out: CompiledPolygon[]): void {
+  const polygon = compilePolygon(rings);
+  if (polygon) {
+    out.push(polygon);
+  }
+}
+
+function appendGeometry(geometry: GeoJSONGeometry | null, out: CompiledPolygon[]): void {
+  if (!geometry) {
+    return;
+  }
+  if (geometry.type === 'GeometryCollection') {
+    geometry.geometries.forEach((child) => appendGeometry(child, out));
+    return;
+  }
+  if (geometry.type === 'Polygon') {
+    pushRings(geometry.coordinates, out);
+    return;
+  }
+  if (geometry.type === 'MultiPolygon') {
+    geometry.coordinates.forEach((rings) => pushRings(rings, out));
+  }
+}
+
+function toFeatures(data: GeoJSON): GeoJSONFeature[] {
+  if (data.type === 'FeatureCollection') {
+    return data.features;
+  }
+  if (data.type === 'Feature') {
+    return [data];
+  }
+  return [{ type: 'Feature', properties: {}, geometry: data as GeoJSONGeometry }];
+}
+
+function compileGeology(data: GeoJSON): CompiledFeature[] {
+  const cached = geologyCache.get(data);
+  if (cached) {
+    return cached;
+  }
+  const compiled = toFeatures(data).map((feature) => {
+    const polygons: CompiledPolygon[] = [];
+    appendGeometry(feature.geometry, polygons);
+    return { feature, polygons };
+  });
+  geologyCache.set(data, compiled);
+  return compiled;
+}
+
+function defaultCategory(feature: GeoJSONFeature): string | undefined {
+  const properties = feature.properties;
+  if (!properties) {
+    return undefined;
+  }
+  for (const key of CATEGORY_KEYS) {
+    const value = properties[key];
+    if (typeof value === 'string' && value.length > 0) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function resolveCategory(
+  feature: GeoJSONFeature,
+  option: GeologyOptions['category'],
+): string | undefined {
+  if (typeof option === 'string') {
+    const value = feature.properties?.[option];
+    return typeof value === 'string' ? value : undefined;
+  }
+  return typeof option === 'function' ? option(feature) : defaultCategory(feature);
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function resolveHeight(
+  feature: GeoJSONFeature,
+  option: GeologyOptions['height'],
+  fallback: number,
+): number {
+  if (typeof option === 'string') {
+    return finiteNumber(feature.properties?.[option]) ?? fallback;
+  }
+  return (typeof option === 'function' ? finiteNumber(option(feature)) : undefined) ?? fallback;
+}
+
+function matchProperties(
+  properties: Record<string, unknown> | undefined,
+  match: Record<string, unknown>,
+): boolean {
+  if (!properties) {
+    return false;
+  }
+  return Object.entries(match).every(([key, value]) => properties[key] === value);
+}
+
+type HighlightObject = Exclude<GeologyHighlight, string>;
+
+function matchesSelectors(
+  highlight: HighlightObject,
+  feature: GeoJSONFeature,
+  category: string | undefined,
+): boolean {
+  if (highlight.category !== undefined && category !== highlight.category) {
+    return false;
+  }
+  if (highlight.id !== undefined && feature.id !== highlight.id) {
+    return false;
+  }
+  return highlight.match === undefined || matchProperties(feature.properties, highlight.match);
+}
+
+function hasSelectors(highlight: HighlightObject): boolean {
+  return (
+    highlight.category !== undefined ||
+    highlight.id !== undefined ||
+    highlight.match !== undefined
+  );
+}
+
+function normalizeHighlight(highlight: GeologyHighlight | undefined): HighlightSpec | undefined {
+  if (highlight === undefined) {
+    return undefined;
+  }
+  if (typeof highlight === 'string') {
+    return { test: (_feature, category) => category === highlight, dim: 0.2, lift: 0 };
+  }
+  return {
+    dim: highlight.dim ?? 0.2,
+    color: highlight.color,
+    lift: highlight.lift ?? 0,
+    stroke: highlight.stroke,
+    lineWidth: highlight.lineWidth,
+    glow: highlight.glow,
+    test: (feature, category) => {
+      if (highlight.where) {
+        return highlight.where(feature);
+      }
+      return !hasSelectors(highlight) || matchesSelectors(highlight, feature, category);
+    },
+  };
+}
+
+function parseHex(color: string): [number, number, number] | null {
+  const hex = color.startsWith('#') ? color.slice(1) : color;
+  if (hex.length !== 3 && hex.length !== 6) {
+    return null;
+  }
+  const full =
+    hex.length === 3 ? hex.split('').map((char) => char + char).join('') : hex;
+  const channels = [0, 2, 4].map((offset) => Number.parseInt(full.slice(offset, offset + 2), 16));
+  return channels.some(Number.isNaN) ? null : [channels[0]!, channels[1]!, channels[2]!];
+}
+
+function shadeColor(color: string, factor: number): string {
+  const rgb = parseHex(color);
+  if (!rgb) {
+    return color;
+  }
+  const channel = (value: number) => Math.max(0, Math.min(255, Math.round(value * factor)));
+  return `rgb(${channel(rgb[0])}, ${channel(rgb[1])}, ${channel(rgb[2])})`;
+}
+
+function ringArea(ring: Vec2[]): number {
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area;
+}
+
+function wallShadeFactor(edge: Vec2, clockwise: boolean): number {
+  const length = Math.hypot(edge[0], edge[1]);
+  if (length < 1e-9) {
+    return 0.7;
+  }
+  const nx = (clockwise ? edge[1] : -edge[1]) / length;
+  const ny = (clockwise ? -edge[0] : edge[0]) / length;
+  return 0.58 + 0.42 * Math.max(0, nx * LIGHT[0] + ny * LIGHT[1]);
+}
+
+interface ProjectedRing {
+  points: Vec2[];
+  depthSum: number;
+}
+
+function projectRing(
+  ring: Vec2[],
+  z: number,
+  camera: Camera3D,
+  viewport: { width: number; height: number },
+): ProjectedRing | null {
+  const points: Vec2[] = [];
+  let depthSum = 0;
+  for (const point of ring) {
+    const projected = project3D([point[0], point[1], z], camera, viewport);
+    if (!projected.visible) {
+      return null;
+    }
+    points.push([projected.x, projected.y]);
+    depthSum += projected.depth;
+  }
+  return { points, depthSum };
+}
+
+function projectWall(
+  corners: Vec3[],
+  camera: Camera3D,
+  viewport: { width: number; height: number },
+): { points: Vec2[]; depth: number } | null {
+  const points: Vec2[] = [];
+  let depthSum = 0;
+  for (const corner of corners) {
+    const projected = project3D(corner, camera, viewport);
+    if (!projected.visible) {
+      return null;
+    }
+    points.push([projected.x, projected.y]);
+    depthSum += projected.depth;
+  }
+  return { points, depth: depthSum / corners.length };
+}
+
+interface WallInput {
+  context: RenderContext;
+  a: Vec2;
+  b: Vec2;
+  topZ: number;
+  style: UnitStyle;
+  clockwise: boolean;
+}
+
+function pushWall({ context, a, b, topZ, style, clockwise }: WallInput): void {
+  const corners: Vec3[] = [
+    [a[0], a[1], 0],
+    [b[0], b[1], 0],
+    [b[0], b[1], topZ],
+    [a[0], a[1], topZ],
+  ];
+  const projected = projectWall(corners, context.camera, context.viewport);
+  if (!projected) {
+    return;
+  }
+  const fill = shadeColor(style.color, wallShadeFactor([b[0] - a[0], b[1] - a[1]], clockwise));
+  context.faces.push({
+    rings: [projected.points],
+    depth: projected.depth,
+    fill,
+    alpha: style.alpha,
+    stroke: fill,
+    lineWidth: 0.75,
+  });
+}
+
+function pushWalls(
+  context: RenderContext,
+  polygon: CompiledPolygon,
+  topZ: number,
+  style: UnitStyle,
+): void {
+  for (const ring of polygon.rings) {
+    const clockwise = ringArea(ring) >= 0;
+    ring.forEach((a, index) => {
+      const b = ring[(index + 1) % ring.length]!;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) {
+        return;
+      }
+      pushWall({ context, a, b, topZ, style, clockwise });
+    });
+  }
+}
+
+function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: UnitStyle): void {
+  const topZ = style.heightMetres * worldUnitsPerMetre(polygon.lat);
+  const rings: ProjectedRing[] = [];
+  let depthSum = 0;
+  for (const ring of polygon.rings) {
+    const projected = projectRing(ring, topZ, context.camera, context.viewport);
+    if (!projected) {
+      return;
+    }
+    rings.push(projected);
+    depthSum += projected.depthSum;
+  }
+  const vertexCount = rings.reduce((sum, ring) => sum + ring.points.length, 0);
+  if (vertexCount < 3) {
+    return;
+  }
+  context.faces.push({
+    rings: rings.map((ring) => ring.points),
+    depth: depthSum / vertexCount,
+    fill: style.color,
+    alpha: style.alpha,
+    stroke: style.stroke,
+    lineWidth: style.lineWidth,
+    glow: style.glow,
+  });
+  if (context.walls && Math.abs(style.heightMetres) > 1e-6) {
+    pushWalls(context, polygon, topZ, style);
+  }
+}
+
+function traceFace(ctx: CanvasRenderingContext2D, rings: Vec2[][]): void {
+  ctx.beginPath();
+  for (const ring of rings) {
+    if (ring.length === 0) {
+      continue;
+    }
+    ctx.moveTo(ring[0]![0], ring[0]![1]);
+    for (let i = 1; i < ring.length; i++) {
+      ctx.lineTo(ring[i]![0], ring[i]![1]);
+    }
+    ctx.closePath();
+  }
+}
+
+function drawFace(ctx: CanvasRenderingContext2D, face: Face, baseAlpha: number): void {
+  traceFace(ctx, face.rings);
+  ctx.globalAlpha = baseAlpha * face.alpha;
+  ctx.fillStyle = face.fill;
+  if (face.glow) {
+    ctx.shadowColor = face.glow;
+    ctx.shadowBlur = 24;
+  }
+  ctx.fill('evenodd');
+  if (face.glow) {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+  }
+  if (face.stroke && (face.lineWidth ?? 0) > 0) {
+    ctx.strokeStyle = face.stroke;
+    ctx.lineWidth = face.lineWidth ?? 1;
+    ctx.stroke();
+  }
+}
+
+function pickStroke(
+  input: UnitInput,
+  definition: GeologyCategory | undefined,
+  color: string,
+): string {
+  const emphasized = input.matched ? input.highlight?.stroke : undefined;
+  return (
+    emphasized ??
+    definition?.stroke ??
+    input.options.stroke ??
+    shadeColor(color, 0.55)
+  );
+}
+
+function pickLineWidth(input: UnitInput, definition: GeologyCategory | undefined): number {
+  const emphasized = input.matched ? input.highlight?.lineWidth : undefined;
+  return (
+    emphasized ??
+    definition?.lineWidth ??
+    input.options.lineWidth ??
+    (input.matched ? 2.5 : 1)
+  );
+}
+
+function unitColor(input: UnitInput, definition: GeologyCategory | undefined): string {
+  if (input.matched && input.highlight?.color) {
+    return input.highlight.color;
+  }
+  return definition?.color ?? input.options.fallbackColor ?? input.frame.theme.muted;
+}
+
+function unitAlpha(input: UnitInput): number {
+  const dim = !input.matched && input.highlight ? input.highlight.dim : 1;
+  return (input.options.alpha ?? 1) * dim;
+}
+
+function unitHeight(input: UnitInput, definition: GeologyCategory | undefined): number {
+  const lift = input.matched ? (input.highlight?.lift ?? 0) : 0;
+  return resolveHeight(input.feature, input.options.height, definition?.extrude ?? 0) + lift;
+}
+
+function resolveUnitStyle(input: UnitInput): UnitStyle {
+  const definition = input.category ? input.options.categories[input.category] : undefined;
+  const color = unitColor(input, definition);
+  return {
+    color,
+    alpha: unitAlpha(input),
+    stroke: pickStroke(input, definition, color),
+    lineWidth: pickLineWidth(input, definition),
+    glow: input.matched ? input.highlight?.glow : undefined,
+    heightMetres: unitHeight(input, definition),
+  };
+}
+
+/**
+ * Draw categorized GeoJSON geology polygons with a perspective 3D camera.
+ *
+ * Each feature is classified into a rock unit (`categories`), projected through the
+ * 3D camera, optionally extruded vertically (category `extrude` or per-feature
+ * `height` in metres), depth-sorted with a painter's algorithm, and shaded on its
+ * side walls. Pass `highlight` to dim everything except one unit or region.
+ *
+ * @param frame Current frame.
+ * @param data GeoJSON polygons (FeatureCollection, Feature, or geometry).
+ * @param options Categories, camera, highlight, height, and style options.
+ *
+ * @example
+ * f.geology(units, {
+ *   camera: f.camera3d,
+ *   categories: { granite: { label: 'Granite', color: '#e08a9b', extrude: 700 } },
+ *   highlight: 'granite',
+ * });
+ */
+export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void {
+  const highlight = normalizeHighlight(options.highlight);
+  const context: RenderContext = {
+    camera: options.camera ?? frame.camera3d,
+    viewport: frame.size,
+    faces: [],
+    walls: options.walls !== false,
+    extrusionScale: options.extrusionScale ?? 1,
+  };
+  for (const entry of compileGeology(data)) {
+    const category = resolveCategory(entry.feature, options.category);
+    const matched = highlight ? highlight.test(entry.feature, category) : false;
+    const input: UnitInput = {
+      frame,
+      options,
+      feature: entry.feature,
+      category,
+      matched,
+      highlight,
+    };
+    const style = resolveUnitStyle(input);
+    style.heightMetres *= context.extrusionScale;
+    for (const polygon of entry.polygons) {
+      pushPolygon(context, polygon, style);
+    }
+  }
+  context.faces.sort((a, b) => b.depth - a.depth);
+  const { ctx } = frame;
+  const baseAlpha = ctx.globalAlpha;
+  ctx.save();
+  for (const face of context.faces) {
+    drawFace(ctx, face, baseAlpha);
+  }
+  ctx.restore();
+}
+
+interface LegendRow {
+  key: string;
+  label: string;
+  emphasized: boolean;
+}
+
+interface LegendLayout {
+  rows: LegendRow[];
+  categories: Record<string, GeologyCategory>;
+  highlight?: string;
+  at: Vec2;
+  width: number;
+  height: number;
+  swatch: number;
+  fontSize: number;
+  rowHeight: number;
+  gap: number;
+  pad: number;
+  titleHeight: number;
+}
+
+interface LegendTextMetrics {
+  swatch: number;
+  fontSize: number;
+  rowHeight: number;
+  gap: number;
+  pad: number;
+  titleHeight: number;
+  width: number;
+  height: number;
+}
+
+function legendTextMetrics(
+  frame: Frame,
+  labels: string[],
+  options: GeologyLegendOptions,
+): LegendTextMetrics {
+  const swatch = options.swatchSize ?? 18;
+  const fontSize = options.fontSize ?? frame.theme.fontSize.label;
+  const rowHeight = swatch + 12;
+  const gap = 12;
+  const pad = 16;
+  const maxLabel = Math.max(...labels.map((label) => frame.measureText(label, { fontSize })));
+  const titleWidth = options.title ? frame.measureText(options.title, { fontSize: fontSize + 2 }) : 0;
+  const width = pad * 2 + swatch + gap + Math.max(maxLabel, titleWidth);
+  const titleHeight = options.title ? fontSize + 14 : 0;
+  const height = pad * 2 + titleHeight + labels.length * rowHeight;
+  return { swatch, fontSize, rowHeight, gap, pad, titleHeight, width, height };
+}
+
+function resolveLegendPosition(
+  frame: Frame,
+  options: GeologyLegendOptions,
+  size: { width: number; height: number },
+): Vec2 {
+  if (options.at) {
+    return options.at;
+  }
+  const margin = options.margin ?? 40;
+  const position = options.position ?? 'bottom-left';
+  const x = position.endsWith('right') ? frame.width - margin - size.width : margin;
+  const y = position.startsWith('top') ? margin : frame.height - margin - size.height;
+  return [x, y];
+}
+
+function makeLegendLayout(
+  frame: Frame,
+  categories: Record<string, GeologyCategory>,
+  options: GeologyLegendOptions,
+): LegendLayout | null {
+  const keys = options.entries ?? Object.keys(categories);
+  if (keys.length === 0) {
+    return null;
+  }
+  const rows: LegendRow[] = keys.map((key) => ({
+    key,
+    label: categories[key]?.label ?? key,
+    emphasized: options.highlight === undefined || options.highlight === key,
+  }));
+  const metrics = legendTextMetrics(
+    frame,
+    rows.map((row) => row.label),
+    options,
+  );
+  const at = resolveLegendPosition(frame, options, metrics);
+  return { rows, categories, highlight: options.highlight, at, ...metrics };
+}
+
+function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: number): void {
+  const emphasized = layout.highlight === row.key;
+  frame.withAlpha(row.emphasized ? 1 : 0.35, () => {
+    frame.roundedRect([layout.at[0] + layout.pad, y, layout.swatch, layout.swatch], 4, {
+      fill: layout.categories[row.key]?.color ?? frame.theme.muted,
+      stroke: frame.theme.foreground,
+      lineWidth: emphasized ? 2.5 : 1,
+    });
+    const x = layout.at[0] + layout.pad + layout.swatch + layout.gap;
+    frame.text(row.label, x, y + layout.swatch / 2, {
+      fontSize: layout.fontSize,
+      color: frame.theme.foreground,
+      baseline: 'middle',
+      fontWeight: emphasized ? 700 : 400,
+    });
+  });
+}
+
+/**
+ * Draw a geology legend from category definitions: color swatches plus labels on a
+ * frosted plate in a viewport corner (or at an explicit screen position).
+ *
+ * @param frame Current frame.
+ * @param categories Category definitions keyed by unit name.
+ * @param options Entries, position, highlight, title, and sizing options.
+ *
+ * @example
+ * f.geologyLegend(categories, { highlight: 'granite', title: 'Bedrock' });
+ */
+export function drawGeologyLegend(
+  frame: Frame,
+  categories: Record<string, GeologyCategory>,
+  options: GeologyLegendOptions = {},
+): void {
+  const layout = makeLegendLayout(frame, categories, options);
+  if (!layout) {
+    return;
+  }
+  const content = () => {
+    let y = layout.at[1] + layout.pad;
+    if (options.title) {
+      frame.text(options.title, layout.at[0] + layout.pad, y + layout.fontSize + 2, {
+        fontSize: layout.fontSize + 2,
+        fontWeight: 700,
+        color: frame.theme.foreground,
+      });
+      y += layout.titleHeight;
+    }
+    layout.rows.forEach((row, index) => {
+      drawLegendRow(frame, layout, row, y + index * layout.rowHeight);
+    });
+  };
+  frame.withAlpha(options.alpha ?? 1, () => {
+    if (options.plate === false) {
+      content();
+      return;
+    }
+    frame.plate([layout.at[0], layout.at[1], layout.width, layout.height], {}, content);
+  });
+}

@@ -51,18 +51,19 @@ Source: `packages/renderer/src/core/video.ts`
 
 A video is a pure function from time (seconds) to pixels.
 
-| Field      | Type                     | Description                                                                  |
-| ---------- | ------------------------ | ---------------------------------------------------------------------------- |
-| `name`     | `string`                 | Video name used for output filenames and error messages (default `'video'`). |
-| `width`    | `number`                 | Canvas width in pixels (default 1920).                                       |
-| `height`   | `number`                 | Canvas height in pixels (default 1080).                                      |
-| `fps`      | `number`                 | Frames per second (default 60).                                              |
-| `duration` | `number`                 | Duration in seconds.                                                         |
-| `theme?`   | `ThemeOverrides`         | Partial theme overrides merged over `defaultTheme`.                          |
-| `audio?`   | `string`                 | Audio file path relative to the video project directory (optional).          |
-| `markers?` | `Record<string, number>` | Named timestamps in seconds for syncing animations to narration.             |
-| `camera?`  | `CameraKey[]`            | Camera track interpolated at `frame.time` and exposed as `frame.camera`.     |
-| `render`   | `SceneLayer`             | Draw function, or a list of layers / `scene()` windows composed in order.    |
+| Field       | Type                     | Description                                                                   |
+| ----------- | ------------------------ | ----------------------------------------------------------------------------- |
+| `name`      | `string`                 | Video name used for output filenames and error messages (default `'video'`).  |
+| `width`     | `number`                 | Canvas width in pixels (default 1920).                                        |
+| `height`    | `number`                 | Canvas height in pixels (default 1080).                                       |
+| `fps`       | `number`                 | Frames per second (default 60).                                               |
+| `duration`  | `number`                 | Duration in seconds.                                                          |
+| `theme?`    | `ThemeOverrides`         | Partial theme overrides merged over `defaultTheme`.                           |
+| `audio?`    | `string`                 | Audio file path relative to the video project directory (optional).           |
+| `markers?`  | `Record<string, number>` | Named timestamps in seconds for syncing animations to narration.              |
+| `camera?`   | `CameraKey[]`            | Camera track interpolated at `frame.time` and exposed as `frame.camera`.      |
+| `camera3d?` | `Camera3DTimedKey[]`     | 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. |
+| `render`    | `SceneLayer`             | Draw function, or a list of layers / `scene()` windows composed in order.     |
 
 ### `VideoOptions`
 

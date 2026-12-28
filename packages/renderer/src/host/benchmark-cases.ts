@@ -14,6 +14,7 @@ import {
   type Frame,
   type GeoJSON,
   type GeoJSONFeature,
+  type GeologyCategory,
   type LonLat,
   type Position,
   reveal,
@@ -276,6 +277,63 @@ const drawTransit = (frame: Frame): void => {
   });
 };
 
+
+const geologyCategories: Record<string, GeologyCategory> = {
+  granite: { label: 'Granite', color: '#e08a9b', extrude: 900 },
+  schist: { label: 'Schist', color: '#8fb0d8', extrude: 400 },
+  gneiss: { label: 'Gneiss', color: '#a8c6a1', extrude: 250 },
+  sediment: { label: 'Sediment', color: '#e6cf9a', extrude: 0 },
+};
+
+function createSyntheticGeology(): GeoJSON {
+  const units = Object.keys(geologyCategories);
+  const features: GeoJSONFeature[] = [];
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 16; col++) {
+      const west = 126.9 + col * 0.01;
+      const south = 37.48 + row * 0.01;
+      const east = west + 0.009;
+      const north = south + 0.009;
+      const ring: Position[] = [
+        [west, south],
+        [east, south],
+        [east + 0.001, north],
+        [west, north],
+        [west, south],
+      ];
+      features.push({
+        type: 'Feature',
+        id: `${row}-${col}`,
+        properties: { unit: units[(row * 7 + col * 3) % units.length] },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      });
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+const syntheticGeology = createSyntheticGeology();
+
+const drawGeologyCase = (frame: Frame): void => {
+  frame.geology(syntheticGeology, { categories: geologyCategories, highlight: 'granite' });
+  frame.geologyLegend(geologyCategories, { highlight: 'granite', title: 'Bedrock' });
+};
+
+const geologyCase: BenchmarkCase = {
+  name: 'geology3d',
+  video: {
+    name: 'bench-geology3d',
+    ...viewport,
+    fps: 60,
+    duration: 6,
+    camera3d: [
+      [0, { lon: 126.98, lat: 37.54, zoom: 500, pitch: 20, heading: 0 }],
+      [6, { lon: 126.97, lat: 37.54, zoom: 900, pitch: 60, heading: 25 }],
+    ],
+    render: drawGeologyCase,
+  },
+};
+
 /** Built-in deterministic workloads covering the main renderer hot paths. */
 export function createDefaultCases(): BenchmarkCase[] {
   return [
@@ -285,6 +343,7 @@ export function createDefaultCases(): BenchmarkCase[] {
     makeCase('geojson', drawGeoJSONCase, cameraTrack),
     makeCase('overlays', drawOverlays, cameraTrack),
     makeCase('transit', drawTransit, transitCamera),
+    geologyCase,
     makeCase('scenes', drawSceneLayers),
   ];
 }

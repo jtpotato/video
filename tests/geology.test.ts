@@ -1,0 +1,258 @@
+import { describe, expect, test } from 'bun:test';
+
+import { createCanvas } from '@napi-rs/canvas';
+import {
+  createCamera3D,
+  drawGeology,
+  type GeoJSON,
+  type GeoJSONFeature,
+  Frame,
+} from '@video/renderer';
+
+import { createMockCtx } from './helpers/mock-ctx.ts';
+
+const categories = {
+  granite: { label: 'Granite', color: '#ff0000', extrude: 0 },
+  schist: { label: 'Schist', color: '#0000ff', extrude: 0 },
+};
+
+function boxFeature(
+  id: string,
+  unit: string,
+  [west, south, east, north]: [number, number, number, number],
+  extra: Record<string, unknown> = {},
+): GeoJSONFeature {
+  return {
+    type: 'Feature',
+    id,
+    properties: { unit, ...extra },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [west, south],
+          [east, south],
+          [east, north],
+          [west, north],
+          [west, south],
+        ],
+      ],
+    },
+  };
+}
+
+function twoUnits(): GeoJSON {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56]),
+      boxFeature('b', 'schist', [126.98, 37.54, 127.0, 37.56]),
+    ],
+  };
+}
+
+const camera = createCamera3D({
+  lon: 126.98,
+  lat: 37.55,
+  zoom: 500,
+  pitch: 0,
+  heading: 0,
+  fov: 45,
+});
+
+function makeSkiaFrame(width = 400, height = 300) {
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  return { ctx, frame: new Frame(ctx, { width, height, time: 0, camera3d: camera }) };
+}
+
+function sample(ctx: CanvasRenderingContext2D, at: { x: number; y: number }): number[] {
+  return Array.from(ctx.getImageData(Math.round(at.x), Math.round(at.y), 1, 1).data);
+}
+
+describe('drawGeology fill by category', () => {
+  test('colors each feature by its unit category', () => {
+    const { ctx, frame } = makeSkiaFrame();
+    frame.geology(twoUnits(), { categories, camera });
+    const granite = sample(frame.ctx, frame.screen3d([126.97, 37.55], 0, camera));
+    const schist = sample(frame.ctx, frame.screen3d([126.99, 37.55], 0, camera));
+    expect(granite.slice(0, 3)).toEqual([255, 0, 0]);
+    expect(schist.slice(0, 3)).toEqual([0, 0, 255]);
+    expect(ctx).toBeDefined();
+  });
+
+});
+
+describe('drawGeology highlight', () => {
+  test('highlights one category and dims the rest', () => {
+    const { frame } = makeSkiaFrame();
+    frame.geology(twoUnits(), { categories, camera, highlight: 'granite' });
+    const granite = sample(frame.ctx, frame.screen3d([126.97, 37.55], 0, camera));
+    const schist = sample(frame.ctx, frame.screen3d([126.99, 37.55], 0, camera));
+    expect(granite.slice(0, 3)).toEqual([255, 0, 0]);
+    expect(schist[0]).toBeGreaterThan(180);
+    expect(schist[1]).toBeGreaterThan(180);
+    expect(schist[2]).toBe(255);
+  });
+
+});
+
+describe('drawGeology highlight matching', () => {
+  test('highlights a feature matched by properties, id, or predicate', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56], { name: 'Bukhansan' }),
+        boxFeature('b', 'granite', [126.98, 37.54, 127.0, 37.56], { name: 'Gwanaksan' }),
+      ],
+    };
+    const byProperty = makeSkiaFrame();
+    byProperty.frame.geology(data, {
+      categories,
+      camera,
+      highlight: { match: { name: 'Gwanaksan' }, color: '#00ff00' },
+    });
+    const a = sample(byProperty.frame.ctx, byProperty.frame.screen3d([126.97, 37.55], 0, camera));
+    const b = sample(byProperty.frame.ctx, byProperty.frame.screen3d([126.99, 37.55], 0, camera));
+    expect(b.slice(0, 3)).toEqual([0, 255, 0]);
+    expect(a[0]).toBeGreaterThan(180);
+
+    const byWhere = makeSkiaFrame();
+    byWhere.frame.geology(data, {
+      categories,
+      camera,
+      highlight: { where: (feature) => feature.id === 'a' },
+    });
+    const aWhere = sample(
+      byWhere.frame.ctx,
+      byWhere.frame.screen3d([126.97, 37.55], 0, camera),
+    );
+    expect(aWhere.slice(0, 3)).toEqual([255, 0, 0]);
+  });
+
+});
+
+describe('drawGeology fallback and custom keys', () => {
+  test('falls back to the fallback color for unknown units and supports custom keys', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'unknown', [126.96, 37.54, 126.98, 37.56], { rock: 'granite' }),
+      ],
+    };
+    const { frame } = makeSkiaFrame();
+    frame.geology(data, {
+      categories,
+      camera,
+      category: 'rock',
+      fallbackColor: '#00ff00',
+    });
+    const pixel = sample(frame.ctx, frame.screen3d([126.97, 37.55], 0, camera));
+    expect(pixel.slice(0, 3)).toEqual([255, 0, 0]);
+
+    const fallback = makeSkiaFrame();
+    fallback.frame.geology(data, { categories, camera, category: 'missing', fallbackColor: '#00ff00' });
+    const fallbackPixel = sample(
+      fallback.frame.ctx,
+      fallback.frame.screen3d([126.97, 37.55], 0, camera),
+    );
+    expect(fallbackPixel.slice(0, 3)).toEqual([0, 255, 0]);
+  });
+});
+
+describe('drawGeology extrusion walls', () => {
+  test('extrudes polygons into shaded side walls', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56])],
+    };
+    const { ctx, calls, writes } = createMockCtx();
+    const frame = new Frame(ctx, { width: 400, height: 300, time: 0, camera3d: camera });
+    frame.geology(data, { categories, camera });
+    const flatFills = calls.filter((call) => call.name === 'fill').length;
+    calls.length = 0;
+    writes.length = 0;
+    frame.geology(data, {
+      categories: { granite: { color: '#ff0000', extrude: 1500 } },
+      camera: { ...camera, pitch: 55 },
+    });
+    const extrudedFills = calls.filter((call) => call.name === 'fill').length;
+    expect(flatFills).toBe(1);
+    expect(extrudedFills).toBe(5);
+    const fillStyles = writes.filter((w) => w.name === 'fillStyle').map((w) => w.value);
+    expect(fillStyles).toContain('#ff0000');
+    expect(fillStyles.some((value) => typeof value === 'string' && value.startsWith('rgb('))).toBe(
+      true,
+    );
+  });
+
+});
+
+describe('drawGeology extrusion heights', () => {
+  test('supports per-feature height from a property or resolver and extrusionScale', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56], { elev: 800 })],
+    };
+    const withProperty = createMockCtx();
+    const frame = new Frame(withProperty.ctx, {
+      width: 400,
+      height: 300,
+      time: 0,
+      camera3d: { ...camera, pitch: 50 },
+    });
+    frame.geology(data, { categories, camera: { ...camera, pitch: 50 }, height: 'elev' });
+    expect(withProperty.calls.filter((call) => call.name === 'fill').length).toBe(5);
+
+    const scaled = createMockCtx();
+    const scaledFrame = new Frame(scaled.ctx, {
+      width: 400,
+      height: 300,
+      time: 0,
+      camera3d: { ...camera, pitch: 50 },
+    });
+    scaledFrame.geology(data, {
+      categories,
+      camera: { ...camera, pitch: 50 },
+      height: () => 400,
+      extrusionScale: 0,
+    });
+    expect(scaled.calls.filter((call) => call.name === 'fill').length).toBe(1);
+  });
+
+});
+
+describe('drawGeology painter order', () => {
+  test('draws nearer polygons last in painter order', () => {
+    const overhang: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('north', 'granite', [126.965, 37.54, 126.995, 37.57]),
+        boxFeature('south', 'schist', [126.965, 37.53, 126.995, 37.56]),
+      ],
+    };
+    const { frame } = makeSkiaFrame(400, 300);
+    const tilt = createCamera3D({ lon: 126.98, lat: 37.55, zoom: 400, pitch: 55, heading: 0 });
+    frame.geology(overhang, { categories, camera: tilt });
+    const overlap = frame.screen3d([126.98, 37.55], 0, tilt);
+    const pixel = sample(frame.ctx, overlap);
+    expect(pixel.slice(0, 3)).toEqual([0, 0, 255]);
+  });
+});
+
+describe('drawGeologyLegend', () => {
+  test('draws swatches and labels without a plate', () => {
+    const { ctx, calls } = createMockCtx();
+    const frame = new Frame(ctx, { width: 600, height: 400, time: 0 });
+    drawGeology(frame, twoUnits(), { categories, camera });
+    frame.geologyLegend(categories, { plate: false, title: 'Bedrock', highlight: 'granite' });
+    const texts = calls
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => call.args[0]);
+    expect(texts).toContain('Bedrock');
+    expect(texts).toContain('Granite');
+    expect(texts).toContain('Schist');
+  });
+});

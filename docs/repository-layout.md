@@ -13,6 +13,7 @@ video/
 │   │   ├── animation-and-camera.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── benchmark.md                   # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── caching-and-platform.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── camera-3d-and-geology.md       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
 │   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -75,6 +76,7 @@ video/
 │       │   ├── core/
 │       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, and pulses
 │       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
+│       │   │   ├── camera3d.ts            # Perspective 3D camera, keyframe interpolation, and projection
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
@@ -108,6 +110,7 @@ video/
 │       │   ├── map/
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── geology.ts             # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists

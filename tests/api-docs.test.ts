@@ -67,6 +67,7 @@ describe('API docs generator — page layout', () => {
       'animation-and-camera.md',
       'benchmark.md',
       'caching-and-platform.md',
+      'camera-3d-and-geology.md',
       'cheatsheet.md',
       'data.md',
       'frame.md',
@@ -91,7 +92,7 @@ describe('API docs generator — page layout', () => {
     expect(cheat).toContain('function video(options: VideoOptions): VideoSpec');
     expect(cheat).toContain('class Frame {');
     expect(cheat).not.toContain('Ordered lon/lat waypoints along the rail line.');
-    expect(cheat.length).toBeLessThan(32000);
+    expect(cheat.length).toBeLessThan(40000);
   });
 });
 
@@ -116,9 +117,9 @@ describe('API docs generator — navigation', () => {
         expect(index).toContain(`](${name})`);
       }
     }
-    expect(index.length).toBeLessThan(6000);
+    expect(index.length).toBeLessThan(7000);
     for (const [name, content] of Object.entries(files)) {
-      expect(content.length, name).toBeLessThan(32000);
+      expect(content.length, name).toBeLessThan(40000);
     }
   });
 });
@@ -137,6 +138,9 @@ describe('API docs generator — core', () => {
     expect(doc).toContain('### `scene`');
     expect(doc).toContain('### `sequence`');
     expect(doc).toContain('### `cameraKeyframes`');
+    expect(doc).toContain('### `camera3DKeyframes`');
+    expect(doc).toContain('### `drawGeology`');
+    expect(doc).toContain('### `drawGeologyLegend`');
     expect(doc).toContain('### `createTheme`');
     expect(doc).toContain('### `drawPlate`');
     expect(doc).toContain('### `loadImage`');

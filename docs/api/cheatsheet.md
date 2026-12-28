@@ -20,6 +20,7 @@ interface VideoSpec {
   audio?: string;
   markers?: Record<string, number>;
   camera?: CameraKey[];
+  camera3d?: Camera3DTimedKey[];
   render: SceneLayer;
 }
 type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> & { name?: string; width?: number; height?: number; fps?: number; };
@@ -40,6 +41,7 @@ interface FrameOptions {
   time: number;
   theme?: ThemeOverrides;
   camera?: Camera;
+  camera3d?: Camera3D;
   markers?: Record<string, number>;
 }
 class Frame {
@@ -50,6 +52,7 @@ class Frame {
   readonly theme: Theme;
   readonly markers: Record<string, number>;
   camera: Camera;
+  camera3d: Camera3D;
   readonly size: Size;
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera): Frame;
   at(name: string): number;
@@ -57,6 +60,10 @@ class Frame {
   withAlpha(alpha: number, draw: () => void): void;
   withCamera(camera: Camera, draw: () => void): void;
   toScreen(point: Vec2, camera: Camera = this.camera): Vec2;
+  withCamera3d(camera: Camera3D, draw: () => void): void;
+  toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D;
+  screen3d( location: LonLat, elevation = 0, camera: Camera3D = this.camera3d, ): Projection3D;
+  camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D;
   rect(rect: RectLike, style: Shape = {}): void;
   roundedRect(rect: RectLike, radius: number, style: Shape = {}): void;
   circle([x, y]: Vec2, radius: number, style: Shape = {}): void;
@@ -93,6 +100,8 @@ class Frame {
   journey(options: JourneyOptions): JourneyResult;
   journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
   journey( legsOrOptions: JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
+  geology(data: GeoJSON, options: GeologyOptions): void;
+  geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void;
 }
 ```
 
@@ -199,6 +208,82 @@ type CameraKeyframe = Keyframe<Partial<Camera>>;
 type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing];
 function cameraKeyframes( time: number, frames: CameraKey[], defaultEase: Easing = easeInOutCubic, viewport: Size = { width: 1920, height: 1080 }, ): Camera
 function fitBounds(bounds: Bounds, viewport: Size, padding = 0.1): Camera
+```
+
+## [3D camera and geology](camera-3d-and-geology.md)
+
+```ts
+type Vec3 = [number, number, number];
+declare const DEFAULT_FOV_3D;
+interface Camera3D {
+  lon: number;
+  lat: number;
+  zoom: number;
+  pitch: number;
+  heading: number;
+  fov: number;
+}
+declare const identityCamera3D: Camera3D;
+function createCamera3D(overrides: Partial<Camera3D> = {}): Camera3D
+type Elevation = number;
+function locationToWorld3D(location: LonLat, elevation: Elevation = 0): Vec3
+interface Projection3D {
+  x: number;
+  y: number;
+  depth: number;
+  visible: boolean;
+}
+function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D
+function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): Projection3D
+type Camera3DValue = Partial<Camera3D> | (LonLatBounds & { padding?: number }) | BBox;
+type Camera3DKeyframe = Keyframe<Camera3DValue> & { value: Camera3DValue };
+type Camera3DKey = Camera3DKeyframe | [at: number, value: Camera3DValue, ease?: Easing];
+interface Camera3DFitOptions {
+  pitch?: number;
+  heading?: number;
+  fov?: number;
+  padding?: number;
+}
+function lerpCamera3D(a: Camera3D, b: Camera3D, t: number): Camera3D
+function fitCamera3DBounds( bounds: LonLatBounds, viewport: Size, options: Camera3DFitOptions = {}, ): Camera3D
+function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = easeInOutCubic, viewport: Size = { width: 1920, height: 1080 }, ): Camera3D
+type Camera3DTimedKey = | { at: number | string; value: Camera3DValue; ease?: Easing } | [at: number | string, value: Camera3DValue, ease?: Easing];
+function resolveCamera3DTimedKeys( keys: Camera3DTimedKey[], markers: Record<string, number> = {}, ): Camera3DKey[]
+interface GeologyCategory {
+  label?: string;
+  color: string;
+  extrude?: number;
+  stroke?: string;
+  lineWidth?: number;
+}
+type GeologyHighlight = | string | { /** Category key to highlight. */ category?: string; /** Feature id to highlight. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; /** Opacity applied to non-highlighted features, 0..1 (default 0.2). */ dim?: number; /** Fill color override for highlighted features. */ color?: string; /** Extra extrusion in metres for highlighted features. */ lift?: number; /** Outline color for highlighted features. */ stroke?: string; /** Outline width in screen pixels for highlighted features (default 2.5). */ lineWidth?: number; /** Soft shadow glow color for highlighted top faces. */ glow?: string; };
+interface GeologyOptions {
+  categories: Record<string, GeologyCategory>;
+  camera?: Camera3D;
+  category?: string | ((feature: GeoJSONFeature) => string | undefined);
+  height?: string | ((feature: GeoJSONFeature) => number | undefined);
+  highlight?: GeologyHighlight;
+  extrusionScale?: number;
+  walls?: boolean;
+  stroke?: string;
+  lineWidth?: number;
+  fallbackColor?: string;
+  alpha?: number;
+}
+interface GeologyLegendOptions {
+  entries?: string[];
+  highlight?: string;
+  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  at?: Vec2;
+  margin?: number;
+  title?: string;
+  plate?: boolean;
+  swatchSize?: number;
+  fontSize?: number;
+  alpha?: number;
+}
+function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void
+function drawGeologyLegend( frame: Frame, categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void
 ```
 
 ## [Theme](theme.md)

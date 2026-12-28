@@ -97,6 +97,10 @@ const FRAME_GROUPS: FrameGroup[] = [
       'journey',
     ],
   },
+  {
+    title: 'Frame 3D camera and geology',
+    methods: ['withCamera3d', 'toScreen3d', 'screen3d', 'camera3dAt', 'geology', 'geologyLegend'],
+  },
 ];
 
 const SECTIONS: SectionSpec[] = [
@@ -130,6 +134,12 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'World-space camera, keyframe interpolation, and world/screen transforms. Zoom interpolates geometrically to avoid jarring speed changes.',
     files: ['packages/renderer/src/core/camera.ts'],
+  },
+  {
+    title: 'Camera 3D',
+    intro:
+      'Perspective 3D camera orbiting a lon/lat target: pitch (tilt), heading, zoom, and field of view, with keyframe interpolation and projection of 3D world points. Use `camera3d` in a `VideoSpec` (or `f.camera3dAt`) to animate an oblique map view and extrude regions vertically.',
+    files: ['packages/renderer/src/core/camera3d.ts'],
   },
   {
     title: 'Theme',
@@ -185,6 +195,12 @@ const SECTIONS: SectionSpec[] = [
       'packages/renderer/src/map/geodesic.ts',
       'packages/renderer/src/map/geojson.ts',
     ],
+  },
+  {
+    title: 'Geology layer',
+    intro:
+      'Categorized GeoJSON geology units with a palette and legend, per-unit highlights (dim others, emphasize the selected unit), and optional metric elevation extrusion with shaded side walls and painter depth sorting.',
+    files: ['packages/renderer/src/map/geology.ts'],
   },
   {
     title: 'OSM basemaps and points',
@@ -352,6 +368,13 @@ const PAGES: PageSpec[] = [
     summary:
       'Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.',
     sections: ['Animation and easing', 'Camera'],
+  },
+  {
+    slug: 'camera-3d-and-geology',
+    title: '3D camera and geology',
+    summary:
+      'Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, and the legend.',
+    sections: ['Camera 3D', 'Geology layer'],
   },
   {
     slug: 'theme',

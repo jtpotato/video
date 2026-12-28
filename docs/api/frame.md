@@ -29,16 +29,17 @@ export default video({
 
 **Properties**
 
-| Property           | Type                       | Description                                    |
-| ------------------ | -------------------------- | ---------------------------------------------- |
-| `readonly ctx`     | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia). |
-| `readonly width`   | `number`                   | Canvas width in pixels.                        |
-| `readonly height`  | `number`                   | Canvas height in pixels.                       |
-| `readonly time`    | `number`                   | Current time in seconds.                       |
-| `readonly theme`   | `Theme`                    | Resolved theme for this frame.                 |
-| `readonly markers` | `Record<string, number>`   | Named timeline markers in seconds.             |
-| `camera`           | `Camera`                   | Current camera; updated inside `withCamera()`. |
-| `readonly size`    | `Size`                     | Current viewport size `{ width, height }`.     |
+| Property           | Type                       | Description                                                     |
+| ------------------ | -------------------------- | --------------------------------------------------------------- |
+| `readonly ctx`     | `CanvasRenderingContext2D` | Underlying Canvas2D context (browser or Skia).                  |
+| `readonly width`   | `number`                   | Canvas width in pixels.                                         |
+| `readonly height`  | `number`                   | Canvas height in pixels.                                        |
+| `readonly time`    | `number`                   | Current time in seconds.                                        |
+| `readonly theme`   | `Theme`                    | Resolved theme for this frame.                                  |
+| `readonly markers` | `Record<string, number>`   | Named timeline markers in seconds.                              |
+| `camera`           | `Camera`                   | Current camera; updated inside `withCamera()`.                  |
+| `camera3d`         | `Camera3D`                 | Current perspective 3D camera; updated inside `withCamera3d()`. |
+| `readonly size`    | `Size`                     | Current viewport size `{ width, height }`.                      |
 
 ### Frame state and transforms
 
@@ -599,15 +600,100 @@ journey(
 | --------- | ---------------- | --------------------------- |
 | `options` | `JourneyOptions` | Full journey specification. |
 
+### Frame 3D camera and geology
+
+#### `Frame.withCamera3d`
+
+Draw with a temporary 3D camera as `frame.camera3d` (restored afterwards).
+
+```ts
+withCamera3d(camera: Camera3D, draw: () => void): void
+```
+
+| Parameter | Type         | Description                                              |
+| --------- | ------------ | -------------------------------------------------------- |
+| `camera`  | `Camera3D`   | Perspective 3D camera to use for the duration of `draw`. |
+| `draw`    | `() => void` | Callback that draws using the 3D camera.                 |
+
+#### `Frame.toScreen3d`
+
+Project a 3D world point `[x, y, z]` to screen pixels using the 3D camera.
+
+```ts
+toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D
+```
+
+| Parameter | Type                       | Description                                       |
+| --------- | -------------------------- | ------------------------------------------------- |
+| `point`   | `[number, number, number]` | World point in Web Mercator pixels with `z` up.   |
+| `camera`  | `Camera3D`                 | Perspective 3D camera (default `frame.camera3d`). |
+
+#### `Frame.screen3d`
+
+Project a lon/lat location at an elevation onto the screen with the 3D camera.
+
+```ts
+screen3d( location: LonLat, elevation = 0, camera: Camera3D = this.camera3d, ): Projection3D
+```
+
+| Parameter   | Type       | Description                                       |
+| ----------- | ---------- | ------------------------------------------------- |
+| `location`  | `LonLat`   | Location `[lon, lat]` in degrees.                 |
+| `elevation` | —          | Elevation above ground in metres (default 0).     |
+| `camera`    | `Camera3D` | Perspective 3D camera (default `frame.camera3d`). |
+
+#### `Frame.camera3dAt`
+
+Evaluate an inline 3D camera track at `frame.time`; `at` accepts marker names.
+
+```ts
+camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D
+```
+
+| Parameter | Type                 | Description                                       |
+| --------- | -------------------- | ------------------------------------------------- |
+| `keys`    | `Camera3DTimedKey[]` | 3D camera keyframes with seconds or marker names. |
+| `ease?`   | `Easing`             | Default easing for keys without their own.        |
+
+#### `Frame.geology`
+
+Draw categorized geology polygons with the perspective 3D camera.
+
+```ts
+geology(data: GeoJSON, options: GeologyOptions): void
+```
+
+| Parameter | Type             | Description                                        |
+| --------- | ---------------- | -------------------------------------------------- |
+| `data`    | `GeoJSON`        | GeoJSON polygons classified by rock unit.          |
+| `options` | `GeologyOptions` | Categories, highlight, height, and camera options. |
+
+#### `Frame.geologyLegend`
+
+Draw a geology legend (swatches and labels) in a viewport corner.
+
+```ts
+geologyLegend(
+  categories: Record<string, GeologyCategory>,
+  options: GeologyLegendOptions = {},
+): void
+```
+
+| Parameter    | Type                              | Description                                                      |
+| ------------ | --------------------------------- | ---------------------------------------------------------------- |
+| `categories` | `Record<string, GeologyCategory>` | Category definitions keyed by unit name.                         |
+| `options`    | `GeologyLegendOptions`            | Entries, position, highlight, and sizing options. (default `{}`) |
+
 ### `FrameOptions`
 
 Options for constructing a `Frame` directly (normally `renderFrame` does this).
 
-| Field      | Type                     | Description                                       |
-| ---------- | ------------------------ | ------------------------------------------------- |
-| `width`    | `number`                 | Canvas width in pixels.                           |
-| `height`   | `number`                 | Canvas height in pixels.                          |
-| `time`     | `number`                 | Current time in seconds.                          |
-| `theme?`   | `ThemeOverrides`         | Partial theme overrides (default `defaultTheme`). |
-| `camera?`  | `Camera`                 | Initial camera (default `identityCamera`).        |
-| `markers?` | `Record<string, number>` | Named timeline markers in seconds.                |
+| Field       | Type                     | Description                                                 |
+| ----------- | ------------------------ | ----------------------------------------------------------- |
+| `width`     | `number`                 | Canvas width in pixels.                                     |
+| `height`    | `number`                 | Canvas height in pixels.                                    |
+| `time`      | `number`                 | Current time in seconds.                                    |
+| `theme?`    | `ThemeOverrides`         | Partial theme overrides (default `defaultTheme`).           |
+| `camera?`   | `Camera`                 | Initial camera (default `identityCamera`).                  |
+| `camera3d?` | `Camera3D`               | Initial perspective 3D camera (default `identityCamera3D`). |
+| `markers?`  | `Record<string, number>` | Named timeline markers in seconds.                          |

@@ -2,6 +2,7 @@
 
 export * from './core/animation.ts';
 export * from './core/camera.ts';
+export * from './core/camera3d.ts';
 export * from './core/frame.ts';
 export * from './core/image.ts';
 export * from './core/platform.ts';
@@ -17,6 +18,7 @@ export * from './draw/text.ts';
 export * from './draw/theme.ts';
 export * from './map/geodesic.ts';
 export * from './map/geojson.ts';
+export * from './map/geology.ts';
 export * from './map/journey.ts';
 export * from './map/osm.ts';
 export * from './map/overlay.ts';

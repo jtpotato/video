@@ -65,6 +65,23 @@ import {
   type Vec2,
   worldToScreen,
 } from './camera.ts';
+import {
+  type Camera3D,
+  type Camera3DTimedKey,
+  camera3DKeyframes,
+  identityCamera3D,
+  locationToWorld3D,
+  type Projection3D,
+  project3D,
+  resolveCamera3DTimedKeys,
+} from './camera3d.ts';
+import {
+  drawGeology,
+  drawGeologyLegend,
+  type GeologyCategory,
+  type GeologyLegendOptions,
+  type GeologyOptions,
+} from '../map/geology.ts';
 import type { TimeRef } from './scene.ts';
 
 /** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
@@ -79,6 +96,8 @@ export interface FrameOptions {
   theme?: ThemeOverrides;
   /** Initial camera (default `identityCamera`). */
   camera?: Camera;
+  /** Initial perspective 3D camera (default `identityCamera3D`). */
+  camera3d?: Camera3D;
   /** Named timeline markers in seconds. */
   markers?: Record<string, number>;
 }
@@ -116,6 +135,8 @@ export class Frame {
   readonly markers: Record<string, number>;
   /** Current camera; updated inside `withCamera()`. */
   camera: Camera;
+  /** Current perspective 3D camera; updated inside `withCamera3d()`. */
+  camera3d: Camera3D;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.ctx = ctx;
@@ -125,6 +146,7 @@ export class Frame {
     this.theme = options.theme ? createTheme(options.theme) : defaultTheme;
     this.markers = options.markers ?? {};
     this.camera = options.camera ?? { ...identityCamera };
+    this.camera3d = options.camera3d ?? { ...identityCamera3D };
   }
 
   /** Current viewport size `{ width, height }`. */
@@ -146,6 +168,7 @@ export class Frame {
       time: this.time,
       theme: this.theme,
       camera,
+      camera3d: this.camera3d,
       markers: this.markers,
     });
   }
@@ -218,6 +241,62 @@ export class Frame {
    */
   toScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
     return worldToScreen(point, camera, this.size);
+  }
+
+  /**
+   * Draw with a temporary 3D camera as `frame.camera3d` (restored afterwards).
+   *
+   * @param camera Perspective 3D camera to use for the duration of `draw`.
+   * @param draw Callback that draws using the 3D camera.
+   */
+  withCamera3d(camera: Camera3D, draw: () => void): void {
+    const previous = this.camera3d;
+    this.camera3d = camera;
+    try {
+      draw();
+    } finally {
+      this.camera3d = previous;
+    }
+  }
+
+  /**
+   * Project a 3D world point `[x, y, z]` to screen pixels using the 3D camera.
+   *
+   * @param point World point in Web Mercator pixels with `z` up.
+   * @param camera Perspective 3D camera (default `frame.camera3d`).
+   */
+  toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D {
+    return project3D(point, camera, this.size);
+  }
+
+  /**
+   * Project a lon/lat location at an elevation onto the screen with the 3D camera.
+   *
+   * @param location Location `[lon, lat]` in degrees.
+   * @param elevation Elevation above ground in metres (default 0).
+   * @param camera Perspective 3D camera (default `frame.camera3d`).
+   */
+  screen3d(
+    location: LonLat,
+    elevation = 0,
+    camera: Camera3D = this.camera3d,
+  ): Projection3D {
+    return project3D(locationToWorld3D(location, elevation), camera, this.size);
+  }
+
+  /**
+   * Evaluate an inline 3D camera track at `frame.time`; `at` accepts marker names.
+   *
+   * @param keys 3D camera keyframes with seconds or marker names.
+   * @param ease Default easing for keys without their own.
+   */
+  camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D {
+    return camera3DKeyframes(
+      this.time,
+      resolveCamera3DTimedKeys(keys, this.markers),
+      ease,
+      this.size,
+    );
   }
 
   /**
@@ -696,5 +775,28 @@ export class Frame {
   ): JourneyResult {
     const spec = Array.isArray(legsOrOptions) ? { ...options, legs: legsOrOptions } : legsOrOptions;
     return drawJourney(this, spec);
+  }
+
+  /**
+   * Draw categorized geology polygons with the perspective 3D camera.
+   *
+   * @param data GeoJSON polygons classified by rock unit.
+   * @param options Categories, highlight, height, and camera options.
+   */
+  geology(data: GeoJSON, options: GeologyOptions): void {
+    drawGeology(this, data, options);
+  }
+
+  /**
+   * Draw a geology legend (swatches and labels) in a viewport corner.
+   *
+   * @param categories Category definitions keyed by unit name.
+   * @param options Entries, position, highlight, and sizing options.
+   */
+  geologyLegend(
+    categories: Record<string, GeologyCategory>,
+    options: GeologyLegendOptions = {},
+  ): void {
+    drawGeologyLegend(this, categories, options);
   }
 }
