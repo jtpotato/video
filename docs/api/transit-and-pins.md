@@ -446,3 +446,61 @@ function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 | --------- | ---------------- | ------------------------------------------------------------- |
 | `frame`   | `Frame`          | Current frame.                                                |
 | `options` | `ArrivalOptions` | Arrival path, timing, track, station, train, and pin options. |
+
+### `TransitLineStation`
+
+One station badge declared on a `transitLine()`.
+
+| Field          | Type                    | Description                                                             |
+| -------------- | ----------------------- | ----------------------------------------------------------------------- |
+| `at`           | `LonLat`                | Station location `[lon, lat]` in degrees.                               |
+| `name?`        | `string`                | Station name used as the label; omit for a badge with no label.         |
+| `label?`       | `string`                | Label text when it differs from `name` (default `name`).                |
+| `code?`        | `string`                | Code pill text, e.g. `'NS25'` or `'409'`.                               |
+| `color?`       | `string`                | Badge accent color (default the line color).                            |
+| `labelOffset?` | `Vec2`                  | Screen-pixel label offset (default `[0, 40]`).                          |
+| `alpha?`       | `number`                | Opacity multiplier for the badge and label (default 0.95).              |
+| `pulse?`       | `number \| false`       | Arrival pulse period in seconds, or `false` to disable (default false). |
+| `style?`       | `Partial<StationStyle>` | Station style overrides merged over the line station style.             |
+| `labelStyle?`  | `TextStyle`             | Label text style overrides merged over the line label style.            |
+
+### `TransitLineOptions`
+
+Declaration for `transitLine()`: a styled line with optional station badges.
+
+| Field           | Type                            | Description                                                                                         |
+| --------------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `points`        | `LonLat[]`                      | Ordered lon/lat waypoints along the line.                                                           |
+| `color?`        | `string`                        | Line color (default `theme.accent`).                                                                |
+| `width?`        | `number`                        | Line width in screen pixels (default 12).                                                           |
+| `casing?`       | `boolean \| TrackCasing`        | Casing stroke, or `false` to skip it (default white, `width + 6`).                                  |
+| `progress?`     | `number`                        | Reveal progress 0..1 (default 1).                                                                   |
+| `alpha?`        | `number`                        | Opacity multiplier for the track and its stations (default 1).                                      |
+| `stations?`     | `readonly TransitLineStation[]` | Stations drawn on the line.                                                                         |
+| `stationStyle?` | `Partial<StationStyle>`         | Base station style merged under each station (default print transit badge: radius 9, ring 3.5).     |
+| `labelStyle?`   | `TextStyle`                     | Base label style merged under each station label (default 20px muted with a 4px background stroke). |
+
+### `transitLine`
+
+Declarative transit line layer: draws a track (with optional casing and reveal progress) and its station badges/labels in one call, using the print transit look by default.
+
+**Example**
+
+```ts
+const tel = transitLine({
+  points: telPath,
+  color: '#734538',
+  stations: [
+    { at: shentonWay, name: 'Shenton Way', code: 'TE19' },
+    { at: marinaBay, name: 'Marina Bay', code: 'TE20', labelOffset: [-115, 44] },
+  ],
+});
+```
+
+```ts
+function transitLine(options: TransitLineOptions): Draw
+```
+
+| Parameter | Type                 | Description                                      |
+| --------- | -------------------- | ------------------------------------------------ |
+| `options` | `TransitLineOptions` | Line geometry, color, track style, and stations. |

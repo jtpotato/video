@@ -30,6 +30,14 @@ One highlighted rock region in a `geologyStory()`.
 | `padding?`  | `number`                         | Viewport padding when framing the target's bounds (default 0.1).                                                                                                    |
 | `style?`    | `Partial<GeologyHighlightStyle>` | Per-target highlight style overrides.                                                                                                                               |
 
+### `GeologyCameraDefaults`
+
+Story-level camera defaults merged under each target's own framing fields.
+
+```ts
+type GeologyCameraDefaults = Partial< Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'> >
+```
+
 ### `GeologyStoryOptions`
 
 Options for `geologyStory()`.
@@ -45,6 +53,7 @@ Options for `geologyStory()`.
 | `duration?`   | `number`                                                                          | Total scene duration in seconds; the last target holds until then.                  |
 | `viewport?`   | `Size`                                                                            | Viewport the camera framing is fitted to (default 1920×1080).                       |
 | `fade?`       | `[number, number]`                                                                | Fade-in and fade-out lengths for each highlight in seconds (default `[0.55, 0.5]`). |
+| `camera?`     | `GeologyCameraDefaults`                                                           | Default camera framing merged under every target (target fields win).               |
 | `overview?`   | `GeologyOverview`                                                                 | Intro camera framing shown before the first target.                                 |
 | `style?`      | `Partial<GeologyHighlightStyle>`                                                  | Default highlight style for every target.                                           |
 | `bokeh?`      | `Omit<BokehOptions, 'focus' \| 'camera'>`                                         | Bokeh options; focus is derived from the active target's bounds automatically.      |
@@ -109,3 +118,76 @@ function geologyStory(options: GeologyStoryOptions): GeologyStory
 | Parameter | Type                  | Description                                             |
 | --------- | --------------------- | ------------------------------------------------------- |
 | `options` | `GeologyStoryOptions` | Data, categories, targets, labels, legend, and styling. |
+
+### `PlaceLabelRow`
+
+Tuple row for `placeLabels()`: `[lon, lat, name, detail?, options?]`.
+
+```ts
+type PlaceLabelRow = readonly [ lon: number, lat: number, name: string, detail?: string, options?: { major?: boolean; offset?: [number, number] }, ]
+```
+
+### `PeakLabelRow`
+
+Tuple row for `peakLabels()`: `[lon, lat, name, latinName, metres, options?]`.
+
+```ts
+type PeakLabelRow = readonly [ lon: number, lat: number, name: string, latinName: string, metres: number, options?: { group?: string; primary?: boolean; major?: boolean; offset?: [number, number] }, ]
+```
+
+### `placeLabels`
+
+Build place ground labels from compact tuple rows.
+
+```ts
+function placeLabels(rows: readonly PlaceLabelRow[]): GroundLabel[]
+```
+
+| Parameter | Type                       | Description                                 |
+| --------- | -------------------------- | ------------------------------------------- |
+| `rows`    | `readonly PlaceLabelRow[]` | `[lon, lat, name, detail?, options?]` rows. |
+
+### `peakLabels`
+
+Build peak ground labels from compact tuple rows; the detail line is formatted as `"<latinName> · <metres> m"`.
+
+```ts
+function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[]
+```
+
+| Parameter | Type                      | Description                                           |
+| --------- | ------------------------- | ----------------------------------------------------- |
+| `rows`    | `readonly PeakLabelRow[]` | `[lon, lat, name, latinName, metres, options?]` rows. |
+
+### `GeologyVideoOptions`
+
+Video options for `geologyVideo()`: the story supplies the camera and layers.
+
+```ts
+type GeologyVideoOptions = Pick< VideoOptions, 'name' | 'duration' | 'markers' | 'theme' | 'attribution' > & { /** Extra theme overrides (merged by `video()`). */ theme?: ThemeOverrides; }
+```
+
+### `geologyVideo`
+
+Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map, labels, and legend in order.
+
+**Example**
+
+```ts
+export default geologyVideo(story, {
+  name: 'geology',
+  duration: 18,
+  markers: cues,
+  theme,
+  attribution: [geology],
+});
+```
+
+```ts
+function geologyVideo(story: GeologyStory, options: GeologyVideoOptions): VideoSpec
+```
+
+| Parameter | Type                  | Description                                            |
+| --------- | --------------------- | ------------------------------------------------------ |
+| `story`   | `GeologyStory`        | Story returned by `geologyStory()`.                    |
+| `options` | `GeologyVideoOptions` | Video name, duration, markers, theme, and attribution. |

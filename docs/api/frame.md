@@ -380,6 +380,19 @@ fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number
 | `outAt?`   | `TimeRef` | Time when the fade-out starts; omit to stay visible to the end. |
 | `duration` | —         | Fade-in and fade-out duration in seconds (default 0.5).         |
 
+#### `Frame.enter`
+
+Fade-and-rise entrance: opacity that eases in (and optionally out) while the element rises `rise` pixels to its resting position.
+
+```ts
+enter(at: TimeRef, options: EnterOptions = {}): EnterState
+```
+
+| Parameter | Type           | Description                                                           |
+| --------- | -------------- | --------------------------------------------------------------------- |
+| `at`      | `TimeRef`      | Start time in seconds or a timeline marker name.                      |
+| `options` | `EnterOptions` | Entrance duration, fade-out timing, and rise distance. (default `{}`) |
+
 ### Frame map overlays
 
 #### `Frame.geo`

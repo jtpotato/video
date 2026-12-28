@@ -3,9 +3,10 @@
 import type { Easing } from '../core/animation.ts';
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { TimeRef } from '../core/scene.ts';
+import type { Draw, TimeRef } from '../core/scene.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { printStationStyle } from '../draw/theme.ts';
 import {
   cachedPolylinePath,
   cachedTieSegments,
@@ -748,4 +749,145 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
     drawArrivalTrain(frame, options, progress, alpha);
   }
   return at;
+}
+
+/** One station badge declared on a `transitLine()`. */
+export interface TransitLineStation {
+  /** Station location `[lon, lat]` in degrees. */
+  at: LonLat;
+  /** Station name used as the label; omit for a badge with no label. */
+  name?: string;
+  /** Label text when it differs from `name` (default `name`). */
+  label?: string;
+  /** Code pill text, e.g. `'NS25'` or `'409'`. */
+  code?: string;
+  /** Badge accent color (default the line color). */
+  color?: string;
+  /** Screen-pixel label offset (default `[0, 40]`). */
+  labelOffset?: Vec2;
+  /** Opacity multiplier for the badge and label (default 0.95). */
+  alpha?: number;
+  /** Arrival pulse period in seconds, or `false` to disable (default false). */
+  pulse?: number | false;
+  /** Station style overrides merged over the line station style. */
+  style?: Partial<StationStyle>;
+  /** Label text style overrides merged over the line label style. */
+  labelStyle?: TextStyle;
+}
+
+/** Declaration for `transitLine()`: a styled line with optional station badges. */
+export interface TransitLineOptions {
+  /** Ordered lon/lat waypoints along the line. */
+  points: LonLat[];
+  /** Line color (default `theme.accent`). */
+  color?: string;
+  /** Line width in screen pixels (default 12). */
+  width?: number;
+  /** Casing stroke, or `false` to skip it (default white, `width + 6`). */
+  casing?: boolean | TrackCasing;
+  /** Reveal progress 0..1 (default 1). */
+  progress?: number;
+  /** Opacity multiplier for the track and its stations (default 1). */
+  alpha?: number;
+  /** Stations drawn on the line. */
+  stations?: readonly TransitLineStation[];
+  /** Base station style merged under each station (default print transit badge: radius 9, ring 3.5). */
+  stationStyle?: Partial<StationStyle>;
+  /** Base label style merged under each station label (default 20px muted with a 4px background stroke). */
+  labelStyle?: TextStyle;
+}
+
+function lineCasing(casing: TransitLineOptions['casing'], width: number): TrackCasing | undefined {
+  if (casing === false) {
+    return undefined;
+  }
+  if (casing === undefined || casing === true) {
+    return { color: '#ffffff', width: width + 6 };
+  }
+  return casing;
+}
+
+interface LineStationContext {
+  frame: Frame;
+  line: TransitLineOptions;
+  color: string;
+}
+
+function lineStationLabelStyle(
+  frame: Frame,
+  line: TransitLineOptions,
+  station: TransitLineStation,
+): TextStyle {
+  return {
+    fontSize: 20,
+    color: frame.theme.muted,
+    strokeColor: frame.theme.background,
+    strokeWidth: 4,
+    ...line.labelStyle,
+    ...station.style?.labelStyle,
+    ...station.labelStyle,
+  };
+}
+
+function lineStationAlpha(line: TransitLineOptions, station: TransitLineStation): number {
+  const base = station.alpha ?? station.style?.alpha ?? 0.95;
+  return base * (line.alpha ?? 1);
+}
+
+function drawLineStation(ctx: LineStationContext, station: TransitLineStation): void {
+  const { frame, line, color } = ctx;
+  const offset = station.labelOffset ?? station.style?.labelOffset ?? [0, 40];
+  drawStation(frame, {
+    ...printStationStyle,
+    radius: 9,
+    ringWidth: 3.5,
+    ...line.stationStyle,
+    ...station.style,
+    location: station.at,
+    label: station.label ?? station.name,
+    code: station.code,
+    color: station.color ?? color,
+    alpha: lineStationAlpha(line, station),
+    pulse: station.pulse === false ? undefined : station.pulse,
+    labelOffset: offset,
+    labelStyle: lineStationLabelStyle(frame, line, station),
+  });
+}
+
+/**
+ * Declarative transit line layer: draws a track (with optional casing and reveal
+ * progress) and its station badges/labels in one call, using the print transit look
+ * by default.
+ *
+ * @param options Line geometry, color, track style, and stations.
+ *
+ * @example
+ * ```ts
+ * const tel = transitLine({
+ *   points: telPath,
+ *   color: '#734538',
+ *   stations: [
+ *     { at: shentonWay, name: 'Shenton Way', code: 'TE19' },
+ *     { at: marinaBay, name: 'Marina Bay', code: 'TE20', labelOffset: [-115, 44] },
+ *   ],
+ * });
+ * ```
+ */
+export function transitLine(options: TransitLineOptions): Draw {
+  return (frame) => {
+    const width = options.width ?? 12;
+    const color = options.color ?? frame.theme.accent;
+    const casing = lineCasing(options.casing, width);
+    drawTrack(frame, {
+      points: options.points,
+      color,
+      width,
+      ...(casing ? { casing } : {}),
+      progress: options.progress ?? 1,
+      alpha: options.alpha ?? 1,
+    });
+    for (const station of options.stations ?? []) {
+      drawLineStation({ frame, line: options, color }, station);
+    }
+  };
 }

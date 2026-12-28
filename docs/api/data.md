@@ -165,9 +165,10 @@ Options for `loadOsmBasemap()`.
 
 Extends `OsmDataCacheOptions`.
 
-| Field     | Type                  | Description                                       |
-| --------- | --------------------- | ------------------------------------------------- |
-| `layers?` | `readonly OsmLayer[]` | Restrict the fetch to these layers (default all). |
+| Field       | Type                  | Description                                                                          |
+| ----------- | --------------------- | ------------------------------------------------------------------------------------ |
+| `layers?`   | `readonly OsmLayer[]` | Restrict the fetch to these layers (default all).                                    |
+| `simplify?` | `boolean`             | Simplify geometry for drawing (default false; keep unsimplified when solving paths). |
 
 ### `loadOsmBasemap`
 
@@ -503,6 +504,19 @@ function fetchOsmRoute(
 | ------------ | ------------------------ | ---------------------------------------------------- |
 | `relationId` | `number`                 | OSM relation id of the route.                        |
 | `options`    | `OverpassRequestOptions` | Endpoint, timeout, and retry options. (default `{}`) |
+
+### `routeStation`
+
+Look up a station's location on a parsed OSM route by name or code.
+
+```ts
+function routeStation(route: OsmRoute, name: string): LonLat
+```
+
+| Parameter | Type       | Description           |
+| --------- | ---------- | --------------------- |
+| `route`   | `OsmRoute` | Parsed OSM route.     |
+| `name`    | `string`   | Station name or code. |
 
 ### `assembleOceanGeometry`
 

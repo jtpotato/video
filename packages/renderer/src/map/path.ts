@@ -1,6 +1,7 @@
 /** @layout Arc-length sampling and trimming helpers for projected polylines */
 
 import type { Vec2 } from '../core/camera.ts';
+import { type LonLat, lonLatToWorld } from './projection.ts';
 
 /** Position and heading of a point along a polyline. */
 /** Position and heading of a point along a polyline. */
@@ -136,4 +137,45 @@ export function sampleAtLength(
 export function samplePath(points: Vec2[], progress: number): PathSample | undefined {
   const { lengths, total } = cumulativeLengths(points);
   return sampleAtLength(points, lengths, Math.max(0, Math.min(1, progress)) * total);
+}
+
+/** A stop declared with a known location to snap onto a path in `routeStops()`. */
+export interface RouteStopInput {
+  /** Known location `[lon, lat]` in degrees, snapped to the nearest path vertex. */
+  at: LonLat;
+}
+
+/**
+ * Snap named stops onto a lon/lat path, adding each stop's snapped `location` and its
+ * distance `fraction` (0..1) along the path.
+ *
+ * @param path Ordered lon/lat waypoints along the route.
+ * @param stops Named stops with their approximate locations.
+ */
+export function routeStops<const S extends Record<string, RouteStopInput>>(
+  path: readonly LonLat[],
+  stops: S,
+): { [K in keyof S]: S[K] & { location: LonLat; fraction: number } } {
+  const world = path.map((location) => lonLatToWorld(location));
+  const { lengths, total } = cumulativeLengths(world);
+  const snap = (target: LonLat): { location: LonLat; fraction: number } => {
+    const point = lonLatToWorld(target);
+    let index = 0;
+    let best = Infinity;
+    world.forEach((candidate, i) => {
+      const distance = (candidate[0] - point[0]) ** 2 + (candidate[1] - point[1]) ** 2;
+      if (distance < best) {
+        best = distance;
+        index = i;
+      }
+    });
+    const location = path[index] ?? target;
+    return { location, fraction: total > 0 ? lengths[index]! / total : 0 };
+  };
+  const result = {} as { [K in keyof S]: S[K] & { location: LonLat; fraction: number } };
+  for (const key of Object.keys(stops) as (keyof S & string)[]) {
+    const stop = stops[key]!;
+    result[key] = { ...stop, ...snap(stop.at) };
+  }
+  return result;
 }

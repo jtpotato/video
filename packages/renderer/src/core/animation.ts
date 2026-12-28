@@ -1,4 +1,6 @@
-/** @layout Easing functions, tweens, fades, staggers, and pulses */
+/** @layout Easing functions, tweens, fades, staggers, pulses, and vector helpers */
+
+import type { Size, Vec2 } from './camera.ts';
 
 /** Easing functions map a linear 0..1 progress to an eased 0..1 progress. */
 export type Easing = (t: number) => number;
@@ -156,4 +158,102 @@ export function stagger(time: number, options: StaggerOptions): number {
 /** Repeating 0..1 pulse at a fixed period (seconds). */
 export function pulse(time: number, period: number): number {
   return (time % period) / period;
+}
+
+/**
+ * Screen-space point offset from the viewport center (Motion Canvas-style coordinates).
+ *
+ * @param dx Horizontal offset from center in pixels.
+ * @param dy Vertical offset from center in pixels.
+ * @param size Viewport size in pixels (default 1920×1080).
+ */
+export function fromCenter(
+  dx: number,
+  dy: number,
+  size: Size = { width: 1920, height: 1080 },
+): Vec2 {
+  return [size.width / 2 + dx, size.height / 2 + dy];
+}
+
+/**
+ * Linear interpolation between two points.
+ *
+ * @param a Start point `[x, y]`.
+ * @param b End point `[x, y]`.
+ * @param t Interpolation factor 0..1.
+ */
+export function mixPoint(a: Vec2, b: Vec2, t: number): Vec2 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function parseHexColor(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/**
+ * Interpolate between two `#rrggbb` colors in sRGB.
+ *
+ * @param from Start color as `#rrggbb`.
+ * @param to End color as `#rrggbb`.
+ * @param t Interpolation factor 0..1.
+ */
+export function mixColor(from: string, to: string, t: number): string {
+  const a = parseHexColor(from);
+  const b = parseHexColor(to);
+  const k = clamp01(t);
+  const channel = (index: number): number => Math.round(a[index]! + (b[index]! - a[index]!) * k);
+  return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
+}
+
+/** One eased move to a target point in `keyframesPoint()`. */
+export interface PositionMove {
+  /** Global time in seconds at which the move starts. */
+  at: number;
+  /** Target point `[x, y]`. */
+  to: Vec2;
+  /** Move duration in seconds (default 1). */
+  duration?: number;
+  /** Easing function (default `easeInOutCubic`). */
+  ease?: Easing;
+}
+
+/**
+ * Follow a chain of eased moves from an initial point, holding the last reached point
+ * between moves.
+ *
+ * @param time Current time in seconds.
+ * @param initial Starting point `[x, y]`.
+ * @param moves Moves in time order.
+ */
+export function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2 {
+  let current = initial;
+  for (const move of moves) {
+    if (time <= move.at) {
+      return current;
+    }
+    const progress = tween(time, move.at, move.duration ?? 1, move.ease ?? easeInOutCubic);
+    current = mixPoint(current, move.to, progress);
+  }
+  return current;
+}
+
+/** Options for `Frame.enter()`. */
+export interface EnterOptions {
+  /** Entrance duration in seconds (default 0.4). */
+  duration?: number;
+  /** Fade-out start time in seconds or marker name; omit to stay visible. */
+  out?: number | string;
+  /** Fade-out duration in seconds (default 0.4). */
+  outDuration?: number;
+  /** Rise distance in pixels during the entrance (default 60). */
+  rise?: number;
+}
+
+/** State returned by `Frame.enter()`: opacity plus the pixel offset to add to the anchor. */
+export interface EnterState {
+  /** Opacity in 0..1. */
+  alpha: number;
+  /** Downward pixel offset (0 once the entrance finishes). */
+  dy: number;
 }

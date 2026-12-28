@@ -131,3 +131,53 @@ export const printPinStyle: PinStyle = {
   glow: false,
   shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
 };
+
+/** Options for `printMapKit()`. */
+export interface PrintMapKitOptions {
+  /** Avatar image shown in the travelling pin head. */
+  avatar?: PinStyle['image'];
+  /** Ground-metre pin size for street-level maps (default 160). */
+  pinMetres?: number;
+  /** Extra theme overrides merged over `lightPrintTheme`. */
+  theme?: ThemeOverrides;
+  /** Extra pin style overrides. */
+  pin?: Partial<PinStyle>;
+}
+
+/** Light print map theme plus reusable pin and station styles from `printMapKit()`. */
+export interface PrintMapKit {
+  /** Light print theme overrides. */
+  theme: ThemeOverrides;
+  /** Station badge style for arrival scenes (hidden path, arrival pin). */
+  stationStyle: StationStyle;
+  /** Ground-sized avatar pin for street-level maps. */
+  pinStyle: PinStyle;
+  /** Screen-sized pin for world/flight maps (no ground metres, 88px). */
+  flightPinStyle: PinStyle;
+}
+
+/**
+ * Bundle the light print map look: theme overrides, station badge style, a ground-sized
+ * avatar pin, and a screen-sized pin for world maps.
+ *
+ * @param options Avatar image, pin size, and extra theme/pin overrides.
+ *
+ * @example
+ * ```ts
+ * const { theme, stationStyle, pinStyle, flightPinStyle } = printMapKit({ avatar });
+ * ```
+ */
+export function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit {
+  const pinStyle: PinStyle = {
+    ...printPinStyle,
+    metres: options.pinMetres ?? 160,
+    ...(options.avatar === undefined ? {} : { image: options.avatar }),
+    ...options.pin,
+  };
+  return {
+    theme: options.theme ? { ...lightPrintTheme, ...options.theme } : lightPrintTheme,
+    stationStyle: printStationStyle,
+    pinStyle,
+    flightPinStyle: { ...pinStyle, metres: undefined, size: 88 },
+  };
+}

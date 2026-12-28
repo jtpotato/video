@@ -78,7 +78,7 @@ video/
 │       │   └── OFL-NotoSansMono.txt
 │       ├── src/
 │       │   ├── core/
-│       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, and pulses
+│       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, pulses, and vector helpers
 │       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── camera3d.ts            # Perspective 3D camera, keyframe interpolation, and projection
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
@@ -129,6 +129,7 @@ video/
 │       │   │   ├── geology.ts             # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
+│       │   │   ├── layers.ts              # Declarative basemap and world-map scene layers
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines

@@ -231,6 +231,93 @@ Repeating 0..1 pulse at a fixed period (seconds).
 function pulse(time: number, period: number): number
 ```
 
+### `fromCenter`
+
+Screen-space point offset from the viewport center (Motion Canvas-style coordinates).
+
+```ts
+function fromCenter( dx: number, dy: number, size: Size = { width: 1920, height: 1080 }, ): Vec2
+```
+
+| Parameter | Type     | Description                                  |
+| --------- | -------- | -------------------------------------------- |
+| `dx`      | `number` | Horizontal offset from center in pixels.     |
+| `dy`      | `number` | Vertical offset from center in pixels.       |
+| `size`    | `Size`   | Viewport size in pixels (default 1920×1080). |
+
+### `mixPoint`
+
+Linear interpolation between two points.
+
+```ts
+function mixPoint(a: Vec2, b: Vec2, t: number): Vec2
+```
+
+| Parameter | Type     | Description                |
+| --------- | -------- | -------------------------- |
+| `a`       | `Vec2`   | Start point `[x, y]`.      |
+| `b`       | `Vec2`   | End point `[x, y]`.        |
+| `t`       | `number` | Interpolation factor 0..1. |
+
+### `mixColor`
+
+Interpolate between two `#rrggbb` colors in sRGB.
+
+```ts
+function mixColor(from: string, to: string, t: number): string
+```
+
+| Parameter | Type     | Description                |
+| --------- | -------- | -------------------------- |
+| `from`    | `string` | Start color as `#rrggbb`.  |
+| `to`      | `string` | End color as `#rrggbb`.    |
+| `t`       | `number` | Interpolation factor 0..1. |
+
+### `PositionMove`
+
+One eased move to a target point in `keyframesPoint()`.
+
+| Field       | Type     | Description                                      |
+| ----------- | -------- | ------------------------------------------------ |
+| `at`        | `number` | Global time in seconds at which the move starts. |
+| `to`        | `Vec2`   | Target point `[x, y]`.                           |
+| `duration?` | `number` | Move duration in seconds (default 1).            |
+| `ease?`     | `Easing` | Easing function (default `easeInOutCubic`).      |
+
+### `keyframesPoint`
+
+Follow a chain of eased moves from an initial point, holding the last reached point between moves.
+
+```ts
+function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2
+```
+
+| Parameter | Type                      | Description              |
+| --------- | ------------------------- | ------------------------ |
+| `time`    | `number`                  | Current time in seconds. |
+| `initial` | `Vec2`                    | Starting point `[x, y]`. |
+| `moves`   | `readonly PositionMove[]` | Moves in time order.     |
+
+### `EnterOptions`
+
+Options for `Frame.enter()`.
+
+| Field          | Type               | Description                                                          |
+| -------------- | ------------------ | -------------------------------------------------------------------- |
+| `duration?`    | `number`           | Entrance duration in seconds (default 0.4).                          |
+| `out?`         | `number \| string` | Fade-out start time in seconds or marker name; omit to stay visible. |
+| `outDuration?` | `number`           | Fade-out duration in seconds (default 0.4).                          |
+| `rise?`        | `number`           | Rise distance in pixels during the entrance (default 60).            |
+
+### `EnterState`
+
+State returned by `Frame.enter()`: opacity plus the pixel offset to add to the anchor.
+
+| Field   | Type     | Description                                           |
+| ------- | -------- | ----------------------------------------------------- |
+| `alpha` | `number` | Opacity in 0..1.                                      |
+| `dy`    | `number` | Downward pixel offset (0 once the entrance finishes). |
+
 ## Camera
 
 World-space camera, keyframe interpolation, and world/screen transforms. Zoom interpolates geometrically to avoid jarring speed changes.

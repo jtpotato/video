@@ -6,10 +6,18 @@ import {
   easeOutCubic,
   type Easing,
   fadeWindow,
+  tween,
 } from '../core/animation.ts';
-import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
+import {
+  type Camera,
+  identityCamera,
+  lerpCamera,
+  mapScale,
+  type Size,
+  type Vec2,
+} from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { TimeRef } from '../core/scene.ts';
+import type { Draw, TimeRef } from '../core/scene.ts';
 import { resolveMarkerTime } from '../core/timeline.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { cachedWorldGeometry } from './geometry-cache.ts';
@@ -21,7 +29,7 @@ import {
   type PinStyle,
   pointAlongRoute,
 } from './overlay.ts';
-import { type LonLat, lonLatToWorld } from './projection.ts';
+import { cameraForSpan, type LonLat, lonLatToWorld } from './projection.ts';
 import {
   type BusOptions,
   drawBus,
@@ -43,7 +51,10 @@ const DEFAULT_PULSE = 1.8;
 export type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
 
 /** Path styling for a journey leg (everything except points, camera, and progress). */
-export type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
+export type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & {
+  /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */
+  underlay?: number;
+};
 
 /** Symbol drawn at a journey stop. */
 export type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
@@ -91,6 +102,18 @@ export type JourneyMarkerStyle =
       bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
     };
 
+/** An intermediate stop the traveller passes partway through a leg (e.g. a mid-route station). */
+export interface JourneyVia extends JourneyStop {
+  /** Fraction along the leg path (0..1) where the traveller passes. */
+  fraction: number;
+  /** Seconds before the pass when the stop starts fading in (default 0.45). */
+  lead?: number;
+  /** Seconds after the pass when the stop starts fading out (default 0.9). */
+  fadeAfter?: number;
+  /** Fade-in and fade-out duration in seconds (default 0.4). */
+  fade?: number;
+}
+
 /** One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival stop. */
 export interface JourneyLeg {
   /** Travel mode; picks the default path style and stop symbol. */
@@ -99,6 +122,8 @@ export interface JourneyLeg {
   points: LonLat[];
   /** Travel duration in seconds (default 2). */
   duration?: number;
+  /** End time or marker name as an alternative to `duration` (`duration` = `end` − start). */
+  end?: TimeRef;
   /** Absolute start time or marker name; defaults to the previous leg's arrival plus `pause`. */
   start?: TimeRef;
   /** Delay in seconds after the previous leg arrives before this leg moves (default 0). */
@@ -113,6 +138,8 @@ export interface JourneyLeg {
   marker?: JourneyMarkerStyle;
   /** Stop decoration drawn at this leg's final point. */
   stop?: JourneyStop;
+  /** Intermediate stops faded in and out as the traveller passes them. */
+  via?: readonly JourneyVia[];
 }
 
 /** Options for `drawJourney()` / `f.journey()`. */
@@ -138,7 +165,9 @@ export interface ArrivalLegOptions {
   /** Start time in seconds or a timeline marker name. */
   start: TimeRef;
   /** Travel duration in seconds. */
-  duration: number;
+  duration?: number;
+  /** End time or marker name as an alternative to `duration`. */
+  end?: TimeRef;
   /** Fraction of the path (0..1) where travel begins (default 0). */
   from?: number;
   /** Station badge style for the arrival stop. */
@@ -168,12 +197,13 @@ export interface ArrivalLegOptions {
  * @param options Arrival path, timing, and stop styling.
  */
 export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
-  const { points, start, duration, from, station, label, pin, stop } = options;
+  const { points, start, duration, end, from, station, label, pin, stop } = options;
   return {
     mode: options.mode ?? 'rail',
     points,
     start,
     duration,
+    end,
     from,
     ease: options.ease ?? easeOutCubic,
     path: options.path ?? false,
@@ -257,7 +287,10 @@ function legTiming(leg: JourneyLeg, previousEnd: number, context: TimingContext)
     leg.start === undefined
       ? previousEnd + (leg.pause ?? 0)
       : timeOf(leg.start, 0, context.markers);
-  const duration = Math.max(0, leg.duration ?? DEFAULT_DURATION);
+  const duration =
+    leg.end !== undefined
+      ? Math.max(0, timeOf(leg.end, start, context.markers) - start)
+      : Math.max(0, leg.duration ?? DEFAULT_DURATION);
   const raw =
     duration > 0 ? clamp01((context.time - start) / duration) : context.time >= start ? 1 : 0;
   return { start, end: start + duration, raw };
@@ -412,12 +445,22 @@ function drawLegPath(draw: JourneyDraw, entry: ResolvedJourneyLeg): void {
     return;
   }
   const style = legPathStyle(draw.frame, entry.leg);
+  const { underlay, ...track } = style;
+  if (underlay !== undefined && underlay > 0) {
+    drawTrack(draw.frame, {
+      ...track,
+      points: entry.leg.points,
+      camera: draw.camera,
+      progress: 1,
+      alpha: (track.alpha ?? 1) * underlay * draw.alpha,
+    });
+  }
   drawTrack(draw.frame, {
-    ...style,
+    ...track,
     points: entry.leg.points,
     camera: draw.camera,
     progress: entry.fraction,
-    alpha: (style.alpha ?? 1) * draw.alpha,
+    alpha: (track.alpha ?? 1) * draw.alpha,
   });
 }
 
@@ -754,5 +797,217 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   draws.forEach((entry, index) =>
     drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
   );
+  for (const entry of state.legs) {
+    drawLegVia(draw, entry);
+  }
   return { state, at, stops };
+}
+
+function viaTarget(from: number, fraction: number): number {
+  const start = clamp01(from);
+  const span = 1 - start;
+  return span > 0 ? clamp01((fraction - start) / span) : 1;
+}
+
+function inverseEase(ease: Easing, target: number): number {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (ease(mid) < target) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+function viaPassTime(entry: ResolvedJourneyLeg, fraction: number): number {
+  const duration = entry.end - entry.start;
+  if (duration <= 0) {
+    return entry.start;
+  }
+  const target = viaTarget(entry.leg.from ?? 0, fraction);
+  if (target <= 0) {
+    return entry.start;
+  }
+  if (target >= 1) {
+    return entry.end;
+  }
+  return entry.start + inverseEase(entry.leg.ease ?? easeInOutCubic, target) * duration;
+}
+
+function viaAlpha(frame: Frame, via: JourneyVia, pass: number): number {
+  const fade = via.fade ?? 0.4;
+  return fadeWindow(frame.time, {
+    inAt: pass - (via.lead ?? 0.45),
+    inDuration: fade,
+    outAt: pass + (via.fadeAfter ?? 0.9),
+    outDuration: fade,
+  });
+}
+
+function drawOneVia(draw: JourneyDraw, entry: ResolvedJourneyLeg, via: JourneyVia): void {
+  const { frame } = draw;
+  const pass = viaPassTime(entry, via.fraction);
+  const alpha = viaAlpha(frame, via, pass);
+  const location = pointAlongRoute(entry.leg.points, via.fraction);
+  if (alpha <= 0.02 || !location) {
+    return;
+  }
+  const stop: JourneyStop = { labelOffset: [0, -92], ...via };
+  const stopDraw: StopDraw = {
+    frame,
+    camera: draw.camera,
+    location,
+    stop,
+    mode: entry.leg.mode,
+    alpha: draw.alpha * alpha,
+    arrived: frame.time >= pass,
+    labelAlpha: 1,
+    marker: markerConfig(entry.leg).kind,
+  };
+  const symbol = stopSymbol(stop, entry.leg.mode);
+  const anchor = stopAnchor(stopDraw);
+  const stopAlpha = (stop.alpha ?? 1) * stopDraw.alpha;
+  drawStopSymbolAt(stopDraw, symbol, anchor, stopAlpha);
+  drawStopLabel(stopDraw, anchor, stopAlpha);
+}
+
+function drawLegVia(draw: JourneyDraw, entry: ResolvedJourneyLeg): void {
+  for (const via of entry.leg.via ?? []) {
+    drawOneVia(draw, entry, via);
+  }
+}
+
+/** Visible span for a journey follow-camera: longitude degrees, or a `[lon, lat]` degree span. */
+export type JourneySpan = number | readonly [number, number];
+
+/** Options for `journeyCamera()` and `journeyCameraAt()`. */
+export interface JourneyCameraOptions {
+  /**
+   * Visible span: one for all legs, one per leg (as nested tuples), or a function of
+   * `(progress, legIndex)` where `progress` is the un-eased 0..1 travel of that leg.
+   */
+  span:
+    JourneySpan | readonly JourneySpan[] | ((progress: number, legIndex: number) => JourneySpan);
+  /** Path fraction ahead of the traveller sampled for framing (default 0). */
+  lookAhead?: number;
+  /** Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set). */
+  lead?: number;
+}
+
+/** Options for `journeyCameraAt()`. */
+export interface JourneyCameraAtOptions extends JourneyCameraOptions {
+  /** Viewport size in pixels (default 1920×1080). */
+  viewport?: Size;
+  /** Named timeline markers for marker-name starts (default none). */
+  markers?: Record<string, number>;
+}
+
+function asJourneySpec(spec: JourneyOptions | readonly JourneyLeg[]): JourneyOptions {
+  return Array.isArray(spec) ? { legs: [...spec] } : (spec as JourneyOptions);
+}
+
+function spanAt(options: JourneyCameraOptions, progress: number, legIndex: number): JourneySpan {
+  const { span } = options;
+  if (typeof span === 'function') {
+    return span(progress, legIndex);
+  }
+  if (Array.isArray(span) && span.length > 0 && Array.isArray(span[0])) {
+    const list = span as readonly JourneySpan[];
+    return list[Math.min(legIndex, list.length - 1)]!;
+  }
+  return span as JourneySpan;
+}
+
+function followCenter(points: LonLat[], progress: number, lookAhead: number, lead: number): LonLat {
+  const at = pointAlongRoute(points, progress) ?? points[0] ?? [0, 0];
+  if (lookAhead <= 0) {
+    return at;
+  }
+  const ahead = pointAlongRoute(points, Math.min(1, progress + lookAhead));
+  if (!ahead) {
+    return at;
+  }
+  return [at[0] + (ahead[0] - at[0]) * lead, at[1] + (ahead[1] - at[1]) * lead];
+}
+
+function legFollowCamera(
+  entry: ResolvedJourneyLeg,
+  progress: number,
+  options: JourneyCameraOptions,
+  viewport: Size,
+): Camera {
+  const lookAhead = options.lookAhead ?? 0;
+  const lead = options.lead ?? (lookAhead > 0 ? 0.6 : 0);
+  const center = followCenter(entry.leg.points, progress, lookAhead, lead);
+  return cameraForSpan(center, spanAt(options, entry.raw, entry.index), viewport);
+}
+
+/**
+ * Follow-camera for a journey at a moment: frames the travelling marker (with optional
+ * look-ahead) at the span declared per leg, blending across pauses between legs.
+ *
+ * @param spec Journey legs or options (same spec as `f.journey()`).
+ * @param time Time in seconds.
+ * @param options Span, look-ahead, viewport, and markers.
+ */
+export function journeyCameraAt(
+  spec: JourneyOptions | readonly JourneyLeg[],
+  time: number,
+  options: JourneyCameraAtOptions,
+): Camera {
+  const journey = asJourneySpec(spec);
+  const viewport = options.viewport ?? { width: 1920, height: 1080 };
+  const state = resolveJourney(journey, time, options.markers ?? {});
+  const active = state.legs[state.index];
+  if (!active) {
+    return { ...identityCamera };
+  }
+  const current = legFollowCamera(active, active.progress, options, viewport);
+  const next = state.legs[active.index + 1];
+  if (!active.arrived || !next || time >= next.start) {
+    return current;
+  }
+  const target = legFollowCamera(next, 0, options, viewport);
+  const blend = tween(time, active.end, next.start - active.end);
+  return lerpCamera(current, target, blend);
+}
+
+/**
+ * Declarative follow-camera: `camera: journeyCamera(trip, { span })` keeps the
+ * travelling marker framed as it moves along the same journey spec drawn by
+ * `f.journey()` / `journeyLayer()`.
+ *
+ * @param spec Journey legs or options (same spec as `f.journey()`).
+ * @param options Span, look-ahead, and lead weight.
+ */
+export function journeyCamera(
+  spec: JourneyOptions | readonly JourneyLeg[],
+  options: JourneyCameraOptions,
+): (frame: Frame) => Camera {
+  return (frame) =>
+    journeyCameraAt(spec, frame.time, {
+      ...options,
+      viewport: frame.size,
+      markers: frame.markers,
+    });
+}
+
+/**
+ * Render layer that draws a journey leg or legs (same spec as `f.journey()`).
+ *
+ * @param leg One leg or an array of legs.
+ * @param options Journey-level start, origin stop, opacity, and camera.
+ */
+export function journeyLayer(
+  leg: JourneyLeg | readonly JourneyLeg[],
+  options: Omit<JourneyOptions, 'legs'> = {},
+): Draw {
+  const legs = Array.isArray(leg) ? [...leg] : [leg as JourneyLeg];
+  return (frame) => {
+    drawJourney(frame, { ...options, legs });
+  };
 }

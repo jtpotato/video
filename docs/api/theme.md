@@ -152,3 +152,43 @@ const printPinStyle: PinStyle = {
   shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
 }
 ```
+
+### `PrintMapKitOptions`
+
+Options for `printMapKit()`.
+
+| Field        | Type                | Description                                                |
+| ------------ | ------------------- | ---------------------------------------------------------- |
+| `avatar?`    | `PinStyle['image']` | Avatar image shown in the travelling pin head.             |
+| `pinMetres?` | `number`            | Ground-metre pin size for street-level maps (default 160). |
+| `theme?`     | `ThemeOverrides`    | Extra theme overrides merged over `lightPrintTheme`.       |
+| `pin?`       | `Partial<PinStyle>` | Extra pin style overrides.                                 |
+
+### `PrintMapKit`
+
+Light print map theme plus reusable pin and station styles from `printMapKit()`.
+
+| Field            | Type             | Description                                                        |
+| ---------------- | ---------------- | ------------------------------------------------------------------ |
+| `theme`          | `ThemeOverrides` | Light print theme overrides.                                       |
+| `stationStyle`   | `StationStyle`   | Station badge style for arrival scenes (hidden path, arrival pin). |
+| `pinStyle`       | `PinStyle`       | Ground-sized avatar pin for street-level maps.                     |
+| `flightPinStyle` | `PinStyle`       | Screen-sized pin for world/flight maps (no ground metres, 88px).   |
+
+### `printMapKit`
+
+Bundle the light print map look: theme overrides, station badge style, a ground-sized avatar pin, and a screen-sized pin for world maps.
+
+**Example**
+
+```ts
+const { theme, stationStyle, pinStyle, flightPinStyle } = printMapKit({ avatar });
+```
+
+```ts
+function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
+```
+
+| Parameter | Type                 | Description                                                           |
+| --------- | -------------------- | --------------------------------------------------------------------- |
+| `options` | `PrintMapKitOptions` | Avatar image, pin size, and extra theme/pin overrides. (default `{}`) |

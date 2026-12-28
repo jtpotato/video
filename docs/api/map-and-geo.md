@@ -11,7 +11,7 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 
 Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing and basemap simplification, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.
 
-Source: `packages/renderer/src/map/projection.ts`, `packages/renderer/src/map/geodesic.ts`, `packages/renderer/src/map/geojson.ts`, `packages/renderer/src/map/simplify.ts`
+Source: `packages/renderer/src/map/projection.ts`, `packages/renderer/src/map/geodesic.ts`, `packages/renderer/src/map/geojson.ts`, `packages/renderer/src/map/simplify.ts`, `packages/renderer/src/map/layers.ts`
 
 ### `LonLat`
 
@@ -131,6 +131,39 @@ function cameraForBounds(
 | `bounds`   | `LonLatBounds`                      | Geographic bounds in degrees.                                       |
 | `viewport` | `{ width: number; height: number }` | Viewport size in pixels.                                            |
 | `padding`  | —                                   | Fraction of the viewport kept as margin on each side (default 0.1). |
+
+### `visibleLonSpan`
+
+Visible longitude span in degrees under a camera and viewport.
+
+```ts
+function visibleLonSpan( camera: Camera, viewport: { width: number; height: number }, ): number
+```
+
+| Parameter  | Type                                | Description               |
+| ---------- | ----------------------------------- | ------------------------- |
+| `camera`   | `Camera`                            | Camera zoom and position. |
+| `viewport` | `{ width: number; height: number }` | Viewport size in pixels.  |
+
+### `cameraForSpan`
+
+Camera centered on a lon/lat point showing a fixed span.
+
+A numeric `span` is the visible longitude span in degrees (full-bleed, height follows the viewport aspect); a `[lonDeg, latDeg]` tuple fits that geographic span inside the viewport with no padding.
+
+```ts
+function cameraForSpan(
+  center: LonLat,
+  span: number | readonly [number, number],
+  viewport: { width: number; height: number },
+): Camera
+```
+
+| Parameter  | Type                                  | Description                                                      |
+| ---------- | ------------------------------------- | ---------------------------------------------------------------- |
+| `center`   | `LonLat`                              | Center location `[lon, lat]` in degrees.                         |
+| `span`     | `number \| readonly [number, number]` | Visible longitude degrees, or `[lonDeg, latDeg]` degrees to fit. |
+| `viewport` | `{ width: number; height: number }`   | Viewport size in pixels.                                         |
 
 ### `geometryBounds`
 
@@ -330,6 +363,72 @@ function simplifyBasemap<T extends GeoJSONFeatureCollection>(
 | `data`    | `T`                      | OSM FeatureCollection from `loadOsmBasemap()`.                               |
 | `options` | `SimplifyBasemapOptions` | Simplification tolerance and minimum building footprint size. (default `{}`) |
 
+### `BasemapLayerOptions`
+
+Options for `basemapLayer()`.
+
+Extends `OsmOptions`.
+
+| Field    | Type                                   | Description                                                                      |
+| -------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| `clear?` | `string \| false`                      | Clear color before drawing; `false` skips clearing (default `theme.background`). |
+| `alpha?` | `number \| ((frame: Frame) => number)` | Opacity multiplier 0..1, or a per-frame function (default 1).                    |
+
+### `basemapLayer`
+
+Render layer: clear the canvas and draw a styled OSM basemap. Pass a function for a per-frame basemap (e.g. switching cities) or a per-frame `alpha` to fade it in and out.
+
+```ts
+function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): Draw
+```
+
+| Parameter | Type                  | Description                                                                    |
+| --------- | --------------------- | ------------------------------------------------------------------------------ |
+| `data`    | `BasemapSource`       | Basemap FeatureCollection, or a function returning one (or undefined to skip). |
+| `options` | `BasemapLayerOptions` | Clear color, opacity, and OSM drawing options. (default `{}`)                  |
+
+### `WorldMapData`
+
+World datasets drawn by `worldLayer()` (e.g. the result of `loadWorldMap()`).
+
+| Field       | Type      | Description             |
+| ----------- | --------- | ----------------------- |
+| `countries` | `GeoJSON` | Country polygons.       |
+| `borders`   | `GeoJSON` | Shared country borders. |
+
+### `WorldStyleValue`
+
+A style value or a per-frame style factory for `worldLayer()`.
+
+```ts
+type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | false
+```
+
+### `WorldLayerOptions`
+
+Options for `worldLayer()`.
+
+| Field        | Type                        | Description                                                                                   |
+| ------------ | --------------------------- | --------------------------------------------------------------------------------------------- |
+| `clear?`     | `string \| false`           | Clear color before drawing; `false` skips clearing (default `theme.water`).                   |
+| `grid?`      | `GraticuleOptions \| false` | Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`). |
+| `countries?` | `WorldStyleValue`           | Country fill/border style, or `false` to skip (default land fill with a 1.2px border).        |
+| `borders?`   | `WorldStyleValue`           | Shared-border style, or `false` to skip (default 1.4px border at 0.85 alpha).                 |
+| `alpha?`     | `number`                    | Opacity multiplier 0..1 (default 1).                                                          |
+
+### `worldLayer`
+
+Render layer: clear to water color, draw the graticule, country fills, and shared borders for a whole-world backdrop.
+
+```ts
+function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw
+```
+
+| Parameter | Type                | Description                                                           |
+| --------- | ------------------- | --------------------------------------------------------------------- |
+| `world`   | `WorldMapData`      | World datasets (`countries` and `borders`).                           |
+| `options` | `WorldLayerOptions` | Clear color, grid, country/border styles, and opacity. (default `{}`) |
+
 ## Path sampling and pathfinding
 
 Arc-length sampling and trimming for projected polylines, plus a walkable graph and shortest-path solver over GeoJSON line features.
@@ -437,6 +536,30 @@ function samplePath(points: Vec2[], progress: number): PathSample | undefined
 | ---------- | -------- | ------------------------------------------ |
 | `points`   | `Vec2[]` | Ordered points in any consistent 2D space. |
 | `progress` | `number` | Fraction of total length, 0..1.            |
+
+### `RouteStopInput`
+
+A stop declared with a known location to snap onto a path in `routeStops()`.
+
+| Field | Type     | Description                                                                 |
+| ----- | -------- | --------------------------------------------------------------------------- |
+| `at`  | `LonLat` | Known location `[lon, lat]` in degrees, snapped to the nearest path vertex. |
+
+### `routeStops`
+
+Snap named stops onto a lon/lat path, adding each stop's snapped `location` and its distance `fraction` (0..1) along the path.
+
+```ts
+function routeStops<const S extends Record<string, RouteStopInput>>(
+  path: readonly LonLat[],
+  stops: S,
+):
+```
+
+| Parameter | Type                | Description                                   |
+| --------- | ------------------- | --------------------------------------------- |
+| `path`    | `readonly LonLat[]` | Ordered lon/lat waypoints along the route.    |
+| `stops`   | `S`                 | Named stops with their approximate locations. |
 
 ### `PathGraphOptions`
 

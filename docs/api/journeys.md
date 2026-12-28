@@ -26,7 +26,7 @@ type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus'
 Path styling for a journey leg (everything except points, camera, and progress).
 
 ```ts
-type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>
+type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & { /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */ underlay?: number; }
 ```
 
 ### `JourneyStopSymbol`
@@ -68,6 +68,19 @@ type JourneyMarkerStyle =
   | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: PinStyle; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; }
 ```
 
+### `JourneyVia`
+
+An intermediate stop the traveller passes partway through a leg (e.g. a mid-route station).
+
+Extends `JourneyStop`.
+
+| Field        | Type     | Description                                                            |
+| ------------ | -------- | ---------------------------------------------------------------------- |
+| `fraction`   | `number` | Fraction along the leg path (0..1) where the traveller passes.         |
+| `lead?`      | `number` | Seconds before the pass when the stop starts fading in (default 0.45). |
+| `fadeAfter?` | `number` | Seconds after the pass when the stop starts fading out (default 0.9).  |
+| `fade?`      | `number` | Fade-in and fade-out duration in seconds (default 0.4).                |
+
 ### `JourneyLeg`
 
 One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival stop.
@@ -77,6 +90,7 @@ One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival st
 | `mode`      | `JourneyMode`               | Travel mode; picks the default path style and stop symbol.                               |
 | `points`    | `LonLat[]`                  | Ordered lon/lat waypoints for this leg.                                                  |
 | `duration?` | `number`                    | Travel duration in seconds (default 2).                                                  |
+| `end?`      | `TimeRef`                   | End time or marker name as an alternative to `duration` (`duration` = `end` − start).    |
 | `start?`    | `TimeRef`                   | Absolute start time or marker name; defaults to the previous leg's arrival plus `pause`. |
 | `pause?`    | `number`                    | Delay in seconds after the previous leg arrives before this leg moves (default 0).       |
 | `ease?`     | `Easing`                    | Easing for travel progress (default `easeInOutCubic`).                                   |
@@ -84,6 +98,7 @@ One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival st
 | `path?`     | `JourneyPathStyle \| false` | Path style, or `false` to skip drawing this leg's path.                                  |
 | `marker?`   | `JourneyMarkerStyle`        | Travelling marker for this leg (default `'pin'`).                                        |
 | `stop?`     | `JourneyStop`               | Stop decoration drawn at this leg's final point.                                         |
+| `via?`      | `readonly JourneyVia[]`     | Intermediate stops faded in and out as the traveller passes them.                        |
 
 ### `JourneyOptions`
 
@@ -106,7 +121,8 @@ Options for `arrivalLeg()`.
 | -------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `points`       | `LonLat[]`                                                           | Ordered lon/lat waypoints ending at the arrival point.         |
 | `start`        | `TimeRef`                                                            | Start time in seconds or a timeline marker name.               |
-| `duration`     | `number`                                                             | Travel duration in seconds.                                    |
+| `duration?`    | `number`                                                             | Travel duration in seconds.                                    |
+| `end?`         | `TimeRef`                                                            | End time or marker name as an alternative to `duration`.       |
 | `from?`        | `number`                                                             | Fraction of the path (0..1) where travel begins (default 0).   |
 | `station?`     | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse' \| 'label'>` | Station badge style for the arrival stop.                      |
 | `label?`       | `PlaceLabel`                                                         | Arrival stop place label.                                      |
@@ -211,3 +227,82 @@ function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult
 | --------- | ---------------- | ------------------------- |
 | `frame`   | `Frame`          | Current frame.            |
 | `spec`    | `JourneyOptions` | Journey legs and options. |
+
+### `JourneySpan`
+
+Visible span for a journey follow-camera: longitude degrees, or a `[lon, lat]` degree span.
+
+```ts
+type JourneySpan = number | readonly [number, number]
+```
+
+### `JourneyCameraOptions`
+
+Options for `journeyCamera()` and `journeyCameraAt()`.
+
+| Field        | Type                                                                                             | Description                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `span`       | `JourneySpan \| readonly JourneySpan[] \| ((progress: number, legIndex: number) => JourneySpan)` | Visible span: one for all legs, one per leg (as nested tuples), or a function of `(progress, legIndex)` where `progress` is the un-eased 0..1 travel of that leg. |
+| `lookAhead?` | `number`                                                                                         | Path fraction ahead of the traveller sampled for framing (default 0).                                                                                             |
+| `lead?`      | `number`                                                                                         | Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set).                                                                                        |
+
+### `JourneyCameraAtOptions`
+
+Options for `journeyCameraAt()`.
+
+Extends `JourneyCameraOptions`.
+
+| Field       | Type                     | Description                                                   |
+| ----------- | ------------------------ | ------------------------------------------------------------- |
+| `viewport?` | `Size`                   | Viewport size in pixels (default 1920×1080).                  |
+| `markers?`  | `Record<string, number>` | Named timeline markers for marker-name starts (default none). |
+
+### `journeyCameraAt`
+
+Follow-camera for a journey at a moment: frames the travelling marker (with optional look-ahead) at the span declared per leg, blending across pauses between legs.
+
+```ts
+function journeyCameraAt(
+  spec: JourneyOptions | readonly JourneyLeg[],
+  time: number,
+  options: JourneyCameraAtOptions,
+): Camera
+```
+
+| Parameter | Type                                      | Description                                           |
+| --------- | ----------------------------------------- | ----------------------------------------------------- |
+| `spec`    | `JourneyOptions \| readonly JourneyLeg[]` | Journey legs or options (same spec as `f.journey()`). |
+| `time`    | `number`                                  | Time in seconds.                                      |
+| `options` | `JourneyCameraAtOptions`                  | Span, look-ahead, viewport, and markers.              |
+
+### `journeyCamera`
+
+Declarative follow-camera: `camera: journeyCamera(trip, { span })` keeps the travelling marker framed as it moves along the same journey spec drawn by `f.journey()` / `journeyLayer()`.
+
+```ts
+function journeyCamera(
+  spec: JourneyOptions | readonly JourneyLeg[],
+  options: JourneyCameraOptions,
+): (frame: Frame) => Camera
+```
+
+| Parameter | Type                                      | Description                                           |
+| --------- | ----------------------------------------- | ----------------------------------------------------- |
+| `spec`    | `JourneyOptions \| readonly JourneyLeg[]` | Journey legs or options (same spec as `f.journey()`). |
+| `options` | `JourneyCameraOptions`                    | Span, look-ahead, and lead weight.                    |
+
+### `journeyLayer`
+
+Render layer that draws a journey leg or legs (same spec as `f.journey()`).
+
+```ts
+function journeyLayer(
+  leg: JourneyLeg | readonly JourneyLeg[],
+  options: Omit<JourneyOptions, 'legs'> = {},
+): Draw
+```
+
+| Parameter | Type                                  | Description                                                           |
+| --------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `leg`     | `JourneyLeg \| readonly JourneyLeg[]` | One leg or an array of legs.                                          |
+| `options` | `Omit<JourneyOptions, 'legs'>`        | Journey-level start, origin stop, opacity, and camera. (default `{}`) |

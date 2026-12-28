@@ -25,6 +25,7 @@ export * from './map/geojson.ts';
 export * from './map/geology.ts';
 export * from './map/geology-story.ts';
 export * from './map/journey.ts';
+export * from './map/layers.ts';
 export * from './map/osm.ts';
 export * from './map/overlay.ts';
 export * from './map/path.ts';

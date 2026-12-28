@@ -75,7 +75,7 @@ const FRAME_GROUPS: FrameGroup[] = [
   },
   {
     title: 'Frame time and animation',
-    methods: ['at', 'tween', 'stagger', 'pulse', 'fade'],
+    methods: ['at', 'tween', 'stagger', 'pulse', 'fade', 'enter'],
   },
   {
     title: 'Frame map overlays',
@@ -232,6 +232,7 @@ const SECTIONS: SectionSpec[] = [
       'packages/renderer/src/map/geodesic.ts',
       'packages/renderer/src/map/geojson.ts',
       'packages/renderer/src/map/simplify.ts',
+      'packages/renderer/src/map/layers.ts',
     ],
   },
   {

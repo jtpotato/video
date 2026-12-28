@@ -75,7 +75,14 @@ import {
   type TrackOptions,
   type TrainOptions,
 } from '../map/transit.ts';
-import { type Easing, fadeWindow, stagger, tween } from './animation.ts';
+import {
+  type Easing,
+  type EnterOptions,
+  type EnterState,
+  fadeWindow,
+  stagger,
+  tween,
+} from './animation.ts';
 import {
   applyCamera,
   type Camera,
@@ -655,6 +662,22 @@ export class Frame {
       outAt: outAt === undefined ? Infinity : this.timeOf(outAt),
       outDuration: duration,
     });
+  }
+
+  /**
+   * Fade-and-rise entrance: opacity that eases in (and optionally out) while the
+   * element rises `rise` pixels to its resting position.
+   *
+   * @param at Start time in seconds or a timeline marker name.
+   * @param options Entrance duration, fade-out timing, and rise distance.
+   */
+  enter(at: TimeRef, options: EnterOptions = {}): EnterState {
+    const progress = tween(this.time, this.timeOf(at), options.duration ?? 0.4);
+    const out =
+      options.out === undefined
+        ? 0
+        : tween(this.time, this.timeOf(options.out), options.outDuration ?? 0.4);
+    return { alpha: progress * (1 - out), dy: (1 - progress) * (options.rise ?? 60) };
   }
 
   private timeOf(ref: TimeRef): number {

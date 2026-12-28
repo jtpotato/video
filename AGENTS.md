@@ -160,16 +160,15 @@ export default video({
 });
 ```
 
-Times in `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, and `f.fade` accept
-seconds **or timeline marker names**. Layer functions and their `f` parameter are
-contextually typed, so no `Frame` or `VideoSpec` import is needed. Full example:
-[`videos/map-starter/src/video.ts`](videos/map-starter/src/video.ts).
+Times in `camera`, scene windows, `f.at`, `f.tween`, `f.stagger`, `f.fade`, and `f.enter`
+accept seconds **or marker names**. Layer functions and `f` are contextually typed (no
+`Frame`/`VideoSpec` import). Full example: [`videos/map-starter/src/video.ts`](videos/map-starter/src/video.ts).
 
 `f` methods:
 
 | Group  | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`                                                                                                                                                                                                                                                                                                                               |
+| Time   | `f.time`, `f.at(name)`, `f.tween(start, duration, ease?)`, `f.stagger(i, start, step, duration)`, `f.fade(in, out?, duration?)`, `f.pulse(period, offset?)`, `f.enter(at, options?)`                                                                                                                                                                                                                                                                                                      |
 | Shapes | `f.rect`, `f.roundedRect`, `f.circle`, `f.ellipse`, `f.line`, `f.polyline`, `f.polygon`, `f.arrow`, `f.plate(rect, options?, draw?)`                                                                                                                                                                                                                                                                                                                                                      |
 | Text   | `f.text(str, x, y, style?)`, `f.measureText(str, style?)`, `f.placeLabel(at, { primary, secondary }, options?)`                                                                                                                                                                                                                                                                                                                                                                           |
 | Map    | `f.geo(data, style?)`, `f.osm(data, options?)`, `f.points(locations, options?)`, `f.grid(options?)`, `f.route(points, options?)`, `f.marker([lon, lat], labelOrOptions, options?)`, `f.pin([lon, lat], labelOrOptions, options?)`, `f.callout([x, y], text, options?)`, `f.peakMarker([lon, lat], options?)`, `f.screen([lon, lat])`, `f.track(points, options?)`, `f.station([lon, lat], labelOrOptions, options?)`, `f.train(points, progress, options?)`, `f.arrival(points, options)` |
@@ -189,16 +188,17 @@ Style shorthands (full option objects work everywhere too):
   `letterSpacing`, `strokeColor`, `strokeWidth`, `alpha`.
 - `MarkerOptions.size` aliases `radius`; `CalloutOptions.size` and
   `GraticuleOptions.width` alias `fontSize` / `lineWidth`.
-- Transit: `f.track` draws a rail line (casing/ties opt-in, spaced in metres and
-  world-anchored; glow off by default); `f.station` draws a badge (halo/glow opt-in);
-  `f.pin` anchors at its tip (`metres` scales with camera zoom; `image` center-crops an
-  avatar into the pin head); `f.train` draws a top-down train (glow default 0);
-  `f.arrival` draws track + station + train (or `pin`) from `from` (0..1) to the end,
-  stopping a train `stopBefore` screen px short (ignored for `pin`), then pulsing.
-  Full option fields and defaults: [docs/api/transit-and-pins.md](docs/api/transit-and-pins.md#transit-tracks-stations-trains-and-arrivals).
+- Transit: `f.track` draws a rail line (casing/ties opt-in, world-anchored); `f.station`
+  draws a badge; `f.pin` anchors at its tip (`metres` scales with zoom, `image` crops an
+  avatar into the head); `f.train` draws a top-down train; `f.arrival` draws
+  track+station+train (or `pin`), then pulses. Options:
+  [docs/api/transit-and-pins.md](docs/api/transit-and-pins.md#transit-tracks-stations-trains-and-arrivals).
+- Declarative: `transitLine({ points, color, stations })`, `basemapLayer`, `worldLayer`,
+  `journeyLayer` + `journeyCamera(spec, { span, lookAhead })` (legs take `end`, `via`,
+  path `underlay`), `geologyVideo`, `placeLabels`/`peakLabels`, `printMapKit`,
+  `routeStops`, `cameraForSpan`, `fromCenter`, `mixPoint`, `mixColor`, `keyframesPoint`.
 
-Scene windows in `render` (composed in draw order, faded automatically, skipped when
-opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),
+Scene windows in `render` (composed in draw order, faded automatically, skipped at 0 opacity): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),
 `[in, out, draw]` (fade out starting at `out`), `[in, out, draw, [fadeIn, fadeOut]]` for
 explicit fades, or `scene(in, out?, draw)` /
 `scene({ name?, in?, out?, fadeIn?, fadeOut?, ease? }, draw)` for named scenes.
@@ -210,16 +210,15 @@ Noto Sans KR), `fontMono` (Noto Sans Mono), `fontSize: { title, heading, body, l
 Bundled OFL fonts live in `packages/renderer/fonts/` (registered headless, served at `/fonts/`
 in preview); `f.plate` draws a frosted-glass backdrop (blurred canvas + tint, hairline border,
 shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPalette`, `printStationStyle`,
-`printPinStyle`, `printCodeStyle`; `loadOptionalImage(source, opts?)` loads an image with a fallback warning.
+`printPinStyle`, `printCodeStyle`; `loadOptionalImage(source, opts?)` loads with a fallback warning.
 
-Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
-helpers are exported too; see [docs/api/index.md](docs/api/index.md) for signatures and option fields.
+Low-level helpers are exported; see [docs/api/index.md](docs/api/index.md) for signatures and options.
 Data fetching lives in `@video/data` (`packages/data`), keeping the renderer pure drawing:
 `loadWorldMap()`, `loadOsmBasemap` / `loadOsmRoute`, `loadGeology` (KIGAM 1:50k WFS) and
 `loadTerrain` (terrarium tiles) auto-fetch and cache data (gitignored
 `videos/*/src/data/*.json`) with `attribution` credits; see [docs/osm.md](docs/osm.md) and
 [docs/geology-terrain.md](docs/geology-terrain.md). The renderer never imports it.
-Geology scenes: `geologyStory()` derives camera, bokeh focus, and legend from declarations; `kigamCategories`/`kigamCategory` are built in.
+Geology: `geologyStory()` derives camera, bokeh, and legend; `kigamCategories`/`kigamCategory` are built in.
 
 ### Timeline markers & audio sync
 
@@ -228,10 +227,9 @@ Declare narration cues in code with `timeline({ name: seconds })` and pass the r
 marker (chains work; cycles throw). Reference markers by name in `f.at`, `f.tween`, scene
 windows, camera keys, and `at(video, name)`, or read `cues.drawRoute`.
 
-The browser preview shows scene tabs, marker buttons, play/pause
-(`Space`), frame stepping (`←`/`→`), and a frame-accurate scrubber. If `audioUrl` is passed
-to `mountPreview`, playback follows the audio element's clock. `renderVideo` (headless)
-muxes `video.audio` (or `--audio`) when the file exists, else falls back to silent video
+The browser preview shows scene tabs, markers, play/pause (`Space`), frame stepping
+(`←`/`→`), and a scrubbable timeline. With `audioUrl`, playback follows the audio clock;
+`renderVideo` muxes `video.audio` (or `--audio`) when present, else silent video
 with a warning.
 
 ## Creating a new video project

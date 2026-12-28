@@ -1182,3 +1182,17 @@ export async function fetchOsmRoute(
   const response = await overpassRequest(query, options);
   return parseOsmRoute(response, relationId);
 }
+
+/**
+ * Look up a station's location on a parsed OSM route by name or code.
+ *
+ * @param route Parsed OSM route.
+ * @param name Station name or code.
+ */
+export function routeStation(route: OsmRoute, name: string): LonLat {
+  const match = route.stations.find((entry) => entry.name === name || entry.code === name);
+  if (!match) {
+    throw new Error(`Station "${name}" not found on route "${route.name}"`);
+  }
+  return match.location;
+}

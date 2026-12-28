@@ -95,6 +95,7 @@ class Frame {
   stagger(index: number, start: TimeRef, step: number, duration: number): number;
   pulse(period: number, offset = 0): number;
   fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number;
+  enter(at: TimeRef, options: EnterOptions = {}): EnterState;
   geo(data: GeoJSON, style: GeoJSONStyle = {}): void;
   osm(data: unknown, options: OsmOptions = {}): void;
   walkPath(data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}): PathResult;
@@ -204,6 +205,26 @@ interface StaggerOptions {
 }
 function stagger(time: number, options: StaggerOptions): number
 function pulse(time: number, period: number): number
+function fromCenter( dx: number, dy: number, size: Size = { width: 1920, height: 1080 }, ): Vec2
+function mixPoint(a: Vec2, b: Vec2, t: number): Vec2
+function mixColor(from: string, to: string, t: number): string
+interface PositionMove {
+  at: number;
+  to: Vec2;
+  duration?: number;
+  ease?: Easing;
+}
+function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2
+interface EnterOptions {
+  duration?: number;
+  out?: number | string;
+  outDuration?: number;
+  rise?: number;
+}
+interface EnterState {
+  alpha: number;
+  dy: number;
+}
 type Vec2 = [number, number];
 interface Size {
   width: number;
@@ -380,6 +401,7 @@ interface GeologyTarget {
   padding?: number;
   style?: Partial<GeologyHighlightStyle>;
 }
+type GeologyCameraDefaults = Partial< Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'> >;
 interface GeologyStoryOptions {
   data: GeoJSON;
   categories: Record<string, GeologyCategory>;
@@ -390,6 +412,7 @@ interface GeologyStoryOptions {
   duration?: number;
   viewport?: Size;
   fade?: [number, number];
+  camera?: GeologyCameraDefaults;
   overview?: GeologyOverview;
   style?: Partial<GeologyHighlightStyle>;
   bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
@@ -416,6 +439,12 @@ interface GeologyStory {
   drawLegend(f: Frame): void;
 }
 function geologyStory(options: GeologyStoryOptions): GeologyStory
+type PlaceLabelRow = readonly [ lon: number, lat: number, name: string, detail?: string, options?: { major?: boolean; offset?: [number, number] }, ];
+type PeakLabelRow = readonly [ lon: number, lat: number, name: string, latinName: string, metres: number, options?: { group?: string; primary?: boolean; major?: boolean; offset?: [number, number] }, ];
+function placeLabels(rows: readonly PlaceLabelRow[]): GroundLabel[]
+function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[]
+type GeologyVideoOptions = Pick< VideoOptions, 'name' | 'duration' | 'markers' | 'theme' | 'attribution' > & { /** Extra theme overrides (merged by `video()`). */ theme?: ThemeOverrides; };
+function geologyVideo(story: GeologyStory, options: GeologyVideoOptions): VideoSpec
 ```
 
 ## [Theme](theme.md)
@@ -444,6 +473,19 @@ declare const lightPrintTheme: ThemeOverrides;
 declare const printCodeStyle: StationCodeStyle;
 declare const printStationStyle: StationStyle;
 declare const printPinStyle: PinStyle;
+interface PrintMapKitOptions {
+  avatar?: PinStyle['image'];
+  pinMetres?: number;
+  theme?: ThemeOverrides;
+  pin?: Partial<PinStyle>;
+}
+interface PrintMapKit {
+  theme: ThemeOverrides;
+  stationStyle: StationStyle;
+  pinStyle: PinStyle;
+  flightPinStyle: PinStyle;
+}
+function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
 ```
 
 ## [Shapes and plates](shapes-and-plates.md)
@@ -696,6 +738,8 @@ interface LonLatBounds {
 function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLatBounds &
 function lonLatToBounds(bounds: LonLatBounds): Bounds
 function cameraForBounds( bounds: LonLatBounds, viewport: { width: number; height: number }, padding = 0.1, )
+function visibleLonSpan( camera: Camera, viewport: { width: number; height: number }, ): number
+function cameraForSpan( center: LonLat, span: number | readonly [number, number], viewport: { width: number; height: number }, ): Camera
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
 function greatCircleDistanceMetres(from: LonLat, to: LonLat): number
 interface GreatCircleOptions {
@@ -745,6 +789,24 @@ interface SimplifyBasemapOptions {
   minBuildingSize?: number;
 }
 function simplifyBasemap<T extends GeoJSONFeatureCollection>( data: T, options: SimplifyBasemapOptions = {}, ): T
+interface BasemapLayerOptions extends OsmOptions {
+  clear?: string | false;
+  alpha?: number | ((frame: Frame) => number);
+}
+function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): Draw
+interface WorldMapData {
+  countries: GeoJSON;
+  borders: GeoJSON;
+}
+type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | false;
+interface WorldLayerOptions {
+  clear?: string | false;
+  grid?: GraticuleOptions | false;
+  countries?: WorldStyleValue;
+  borders?: WorldStyleValue;
+  alpha?: number;
+}
+function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw
 interface PathSample {
   at: Vec2;
   angle: number;
@@ -757,6 +819,10 @@ function trimPolyline(points: Vec2[], progress: number): Vec2[]
 function trimPolylineWithLengths( points: Vec2[], lengths: number[], total: number, progress: number, ): Vec2[]
 function sampleAtLength( points: Vec2[], lengths: number[], distance: number, ): PathSample | undefined
 function samplePath(points: Vec2[], progress: number): PathSample | undefined
+interface RouteStopInput {
+  at: LonLat;
+}
+function routeStops<const S extends Record<string, RouteStopInput>>( path: readonly LonLat[], stops: S, ):
 interface PathGraphOptions {
   layers?: readonly string[];
   tolerance?: number;
@@ -850,6 +916,7 @@ interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   layers?: readonly OsmLayer[];
+  simplify?: boolean;
 }
 function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
 function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<WithAttribution<OsmRoute>>
@@ -914,6 +981,7 @@ function buildRouteSearchQuery( bbox: OsmBBox, routes: readonly string[] = ROUTE
 function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]
 function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>
 function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}, ): Promise<OsmRoute>
+function routeStation(route: OsmRoute, name: string): LonLat
 function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bbox: OsmBBox, ): GeoJSONGeometry | null
 type GeologyBBox = [west: number, south: number, east: number, north: number];
 interface GeologyUnitProperties {
@@ -1174,13 +1242,37 @@ interface ArrivalOptions {
   station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
 }
 function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
+interface TransitLineStation {
+  at: LonLat;
+  name?: string;
+  label?: string;
+  code?: string;
+  color?: string;
+  labelOffset?: Vec2;
+  alpha?: number;
+  pulse?: number | false;
+  style?: Partial<StationStyle>;
+  labelStyle?: TextStyle;
+}
+interface TransitLineOptions {
+  points: LonLat[];
+  color?: string;
+  width?: number;
+  casing?: boolean | TrackCasing;
+  progress?: number;
+  alpha?: number;
+  stations?: readonly TransitLineStation[];
+  stationStyle?: Partial<StationStyle>;
+  labelStyle?: TextStyle;
+}
+function transitLine(options: TransitLineOptions): Draw
 ```
 
 ## [Journeys](journeys.md)
 
 ```ts
 type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
-type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
+type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & { /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */ underlay?: number; };
 type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
 interface JourneyStop {
   label?: PlaceLabel;
@@ -1196,10 +1288,17 @@ interface JourneyStop {
   pulse?: number | false;
 }
 type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: PinStyle; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
+interface JourneyVia extends JourneyStop {
+  fraction: number;
+  lead?: number;
+  fadeAfter?: number;
+  fade?: number;
+}
 interface JourneyLeg {
   mode: JourneyMode;
   points: LonLat[];
   duration?: number;
+  end?: TimeRef;
   start?: TimeRef;
   pause?: number;
   ease?: Easing;
@@ -1207,6 +1306,7 @@ interface JourneyLeg {
   path?: JourneyPathStyle | false;
   marker?: JourneyMarkerStyle;
   stop?: JourneyStop;
+  via?: readonly JourneyVia[];
 }
 interface JourneyOptions {
   legs: JourneyLeg[];
@@ -1219,7 +1319,8 @@ interface JourneyOptions {
 interface ArrivalLegOptions {
   points: LonLat[];
   start: TimeRef;
-  duration: number;
+  duration?: number;
+  end?: TimeRef;
   from?: number;
   station?: Omit<StationOptions, 'location' | 'camera' | 'pulse' | 'label'>;
   label?: PlaceLabel;
@@ -1255,4 +1356,17 @@ interface JourneyResult {
 }
 function resolveJourney( spec: JourneyOptions, time: number, markers: Record<string, number> = {}, ): ResolvedJourney
 function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult
+type JourneySpan = number | readonly [number, number];
+interface JourneyCameraOptions {
+  span: JourneySpan | readonly JourneySpan[] | ((progress: number, legIndex: number) => JourneySpan);
+  lookAhead?: number;
+  lead?: number;
+}
+interface JourneyCameraAtOptions extends JourneyCameraOptions {
+  viewport?: Size;
+  markers?: Record<string, number>;
+}
+function journeyCameraAt( spec: JourneyOptions | readonly JourneyLeg[], time: number, options: JourneyCameraAtOptions, ): Camera
+function journeyCamera( spec: JourneyOptions | readonly JourneyLeg[], options: JourneyCameraOptions, ): (frame: Frame) => Camera
+function journeyLayer( leg: JourneyLeg | readonly JourneyLeg[], options: Omit<JourneyOptions, 'legs'> = {}, ): Draw
 ```

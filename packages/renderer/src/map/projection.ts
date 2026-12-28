@@ -127,6 +127,52 @@ export function cameraForBounds(
   return fitBounds(lonLatToBounds(bounds), viewport, padding);
 }
 
+/**
+ * Visible longitude span in degrees under a camera and viewport.
+ *
+ * @param camera Camera zoom and position.
+ * @param viewport Viewport size in pixels.
+ */
+export function visibleLonSpan(
+  camera: Camera,
+  viewport: { width: number; height: number },
+): number {
+  return viewport.width / camera.zoom / (WORLD_SIZE / 360);
+}
+
+/**
+ * Camera centered on a lon/lat point showing a fixed span.
+ *
+ * A numeric `span` is the visible longitude span in degrees (full-bleed, height
+ * follows the viewport aspect); a `[lonDeg, latDeg]` tuple fits that geographic
+ * span inside the viewport with no padding.
+ *
+ * @param center Center location `[lon, lat]` in degrees.
+ * @param span Visible longitude degrees, or `[lonDeg, latDeg]` degrees to fit.
+ * @param viewport Viewport size in pixels.
+ */
+export function cameraForSpan(
+  center: LonLat,
+  span: number | readonly [number, number],
+  viewport: { width: number; height: number },
+): Camera {
+  if (typeof span === 'number') {
+    const [x, y] = lonLatToWorld(center);
+    return { x, y, zoom: viewport.width / ((span / 360) * WORLD_SIZE), rotation: 0 };
+  }
+  const [lonSpan, latSpan] = span;
+  return cameraForBounds(
+    {
+      west: center[0] - lonSpan / 2,
+      south: center[1] - latSpan / 2,
+      east: center[0] + lonSpan / 2,
+      north: center[1] + latSpan / 2,
+    },
+    viewport,
+    0,
+  );
+}
+
 function collectCoords(coords: unknown, out: Vec2[]): void {
   if (!Array.isArray(coords)) {
     return;

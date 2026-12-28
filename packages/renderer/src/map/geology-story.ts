@@ -9,8 +9,10 @@ import {
 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import { resolveMarkerTime } from '../core/timeline.ts';
+import { video, type VideoOptions, type VideoSpec } from '../core/video.ts';
 import type { BokehOptions } from '../draw/bokeh.ts';
 import type { GroundLabel, GroundLabelsOptions } from '../draw/ground-labels.ts';
+import type { ThemeOverrides } from '../draw/theme.ts';
 import type { GeoJSON, GeoJSONFeature } from './geojson.ts';
 import {
   clipGeology,
@@ -83,6 +85,11 @@ interface GeologyOverview {
   padding?: number;
 }
 
+/** Story-level camera defaults merged under each target's own framing fields. */
+export type GeologyCameraDefaults = Partial<
+  Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'>
+>;
+
 /** Options for `geologyStory()`. */
 export interface GeologyStoryOptions {
   /** Lithology polygons. */
@@ -103,6 +110,8 @@ export interface GeologyStoryOptions {
   viewport?: Size;
   /** Fade-in and fade-out lengths for each highlight in seconds (default `[0.55, 0.5]`). */
   fade?: [number, number];
+  /** Default camera framing merged under every target (target fields win). */
+  camera?: GeologyCameraDefaults;
   /** Intro camera framing shown before the first target. */
   overview?: GeologyOverview;
   /** Default highlight style for every target. */
@@ -224,7 +233,8 @@ function resolveTargets(
     }
   }
   const lastEnd = options.duration ?? starts[starts.length - 1]! + DEFAULT_HOLD;
-  return options.targets.map((target, index) => {
+  return options.targets.map((rawTarget, index) => {
+    const target: GeologyTarget = { ...options.camera, ...rawTarget };
     const around = resolveAround(target, options.labels);
     const region = geologyRegion(data, {
       select: target.select,
@@ -446,4 +456,93 @@ export function geologyStory(options: GeologyStoryOptions): GeologyStory {
     drawLabels: labelsLayer(context),
     drawLegend: legendLayer(context),
   };
+}
+
+/** Tuple row for `placeLabels()`: `[lon, lat, name, detail?, options?]`. */
+export type PlaceLabelRow = readonly [
+  lon: number,
+  lat: number,
+  name: string,
+  detail?: string,
+  options?: { major?: boolean; offset?: [number, number] },
+];
+
+/** Tuple row for `peakLabels()`: `[lon, lat, name, latinName, metres, options?]`. */
+export type PeakLabelRow = readonly [
+  lon: number,
+  lat: number,
+  name: string,
+  latinName: string,
+  metres: number,
+  options?: { group?: string; primary?: boolean; major?: boolean; offset?: [number, number] },
+];
+
+/**
+ * Build place ground labels from compact tuple rows.
+ *
+ * @param rows `[lon, lat, name, detail?, options?]` rows.
+ */
+export function placeLabels(rows: readonly PlaceLabelRow[]): GroundLabel[] {
+  return rows.map(([lon, lat, name, detail, options]) => ({
+    at: [lon, lat] as LonLat,
+    name,
+    kind: 'place' as const,
+    ...(detail === undefined ? {} : { detail }),
+    ...options,
+  }));
+}
+
+/**
+ * Build peak ground labels from compact tuple rows; the detail line is formatted as
+ * `"<latinName> · <metres> m"`.
+ *
+ * @param rows `[lon, lat, name, latinName, metres, options?]` rows.
+ */
+export function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[] {
+  return rows.map(([lon, lat, name, latinName, metres, options]) => ({
+    at: [lon, lat] as LonLat,
+    name,
+    detail: `${latinName} · ${metres} m`,
+    kind: 'peak' as const,
+    ...options,
+  }));
+}
+
+/** Video options for `geologyVideo()`: the story supplies the camera and layers. */
+export type GeologyVideoOptions = Pick<
+  VideoOptions,
+  'name' | 'duration' | 'markers' | 'theme' | 'attribution'
+> & {
+  /** Extra theme overrides (merged by `video()`). */
+  theme?: ThemeOverrides;
+};
+
+/**
+ * Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map,
+ * labels, and legend in order.
+ *
+ * @param story Story returned by `geologyStory()`.
+ * @param options Video name, duration, markers, theme, and attribution.
+ *
+ * @example
+ * ```ts
+ * export default geologyVideo(story, {
+ *   name: 'geology',
+ *   duration: 18,
+ *   markers: cues,
+ *   theme,
+ *   attribution: [geology],
+ * });
+ * ```
+ */
+export function geologyVideo(story: GeologyStory, options: GeologyVideoOptions): VideoSpec {
+  return video({
+    name: options.name,
+    duration: options.duration,
+    markers: options.markers,
+    theme: options.theme,
+    attribution: options.attribution,
+    camera3d: story.camera3d,
+    render: [story.drawMap, story.drawLabels, story.drawLegend],
+  });
 }

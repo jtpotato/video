@@ -5,7 +5,12 @@
  * the cache, and returns renderer-compatible GeoJSON or route data.
  */
 
-import { type GeoJSONFeatureCollection, OSM_LAYERS, type OsmLayer } from '@video/renderer';
+import {
+  type GeoJSONFeatureCollection,
+  OSM_LAYERS,
+  type OsmLayer,
+  simplifyBasemap,
+} from '@video/renderer';
 
 import { OSM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
 import { type CacheOptions, type FetchHint, loadCachedJson } from '../cache.ts';
@@ -37,6 +42,8 @@ export interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOption
 export interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   /** Restrict the fetch to these layers (default all). */
   layers?: readonly OsmLayer[];
+  /** Simplify geometry for drawing (default false; keep unsimplified when solving paths). */
+  simplify?: boolean;
 }
 
 function fetchRequestOptions(
@@ -80,7 +87,8 @@ export async function loadOsmBasemap(
       osmSpec: spec,
     }),
   );
-  return withAttribution(data, [{ ...OSM_ATTRIBUTION }]);
+  const simplified = options.simplify ? simplifyBasemap(data) : data;
+  return withAttribution(simplified, [{ ...OSM_ATTRIBUTION }]);
 }
 
 /**
