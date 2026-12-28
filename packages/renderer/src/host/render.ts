@@ -16,6 +16,14 @@ import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 
+/** Progress snapshot emitted while `renderVideo()` renders frames. */
+export interface RenderProgress {
+  /** Frames finished so far. */
+  rendered: number;
+  /** Total frames in the render. */
+  total: number;
+}
+
 /** Options for `renderVideo()`. */
 export interface RenderOptions {
   /** Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`). */
@@ -40,6 +48,8 @@ export interface RenderOptions {
   workers?: number;
   /** Video entry module path, required for parallel export (CLI passes the scene path). */
   entry?: string;
+  /** Called several times per second as frames finish; suppresses the default stdout progress lines. */
+  onProgress?: (progress: RenderProgress) => void;
 }
 
 /** One contiguous frame range assigned to a worker process. */
@@ -93,6 +103,7 @@ interface RenderPlan extends OutputPlan {
   scale: number;
   workers: number;
   entry?: string;
+  onProgress?: (progress: RenderProgress) => void;
 }
 
 interface FrameRange {
@@ -296,6 +307,7 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
     scale,
     workers,
     entry: options.entry ? resolve(projectDir, options.entry) : undefined,
+    onProgress: options.onProgress,
   };
 }
 
@@ -321,6 +333,13 @@ export function spawnFFmpeg(ffmpeg: string, args: string[]) {
   return { child, finished };
 }
 
+function progressInterval(range: FrameRange, override?: number): number {
+  if (override !== undefined) {
+    return Math.max(1, override);
+  }
+  return Math.max(1, Math.min(Math.round(range.fps * 2), Math.ceil(range.frameCount / 4)));
+}
+
 /** Render a frame range into a canvas and stream raw RGBA frames into ffmpeg. */
 export async function streamFrames(params: {
   range: FrameRange;
@@ -328,12 +347,11 @@ export async function streamFrames(params: {
   ctx: CanvasRenderingContext2D;
   stdin: Writable;
   onProgress?: (rendered: number, total: number) => void;
+  /** Emit progress every N frames (default: about four times per render, capped at 2s of frames). */
+  progressEvery?: number;
 }): Promise<void> {
-  const { range, canvas, ctx, stdin, onProgress } = params;
-  const progressEvery = Math.max(
-    1,
-    Math.min(Math.round(range.fps * 2), Math.ceil(range.frameCount / 4)),
-  );
+  const { range, canvas, ctx, stdin, onProgress, progressEvery } = params;
+  const every = progressInterval(range, progressEvery);
   try {
     let pendingDrain: Promise<unknown> | undefined;
     for (let i = 0; i < range.frameCount; i++) {
@@ -347,7 +365,7 @@ export async function streamFrames(params: {
         pendingDrain = once(stdin, 'drain');
       }
       const rendered = i + 1;
-      if (rendered % progressEvery === 0 || rendered === range.frameCount) {
+      if (rendered % every === 0 || rendered === range.frameCount) {
         onProgress?.(rendered, range.frameCount);
       }
     }
@@ -463,6 +481,29 @@ function startWorker(params: {
   return task;
 }
 
+function createWorkerProgress(
+  plan: RenderPlan,
+  workers: number,
+): (index: number, rendered: number) => void {
+  const progress = new Array<number>(workers).fill(0);
+  const reportEvery = Math.max(1, Math.round(plan.fps * 2));
+  let reported = 0;
+  let lastTotal = 0;
+  return (index, rendered) => {
+    progress[index] = rendered;
+    const total = progress.reduce((sum, value) => sum + value, 0);
+    if (total === lastTotal) {
+      return;
+    }
+    lastTotal = total;
+    plan.onProgress?.({ rendered: total, total: plan.frameCount });
+    if (!plan.onProgress && total >= reported + reportEvery) {
+      reported = total;
+      console.log(`Rendered ${total}/${plan.frameCount} frames (${workers} workers)`);
+    }
+  };
+}
+
 async function runWorkers(params: {
   plan: RenderPlan;
   entry: string;
@@ -470,17 +511,7 @@ async function runWorkers(params: {
   segmentPaths: string[];
 }): Promise<void> {
   const { plan, entry, chunks, segmentPaths } = params;
-  const progress = chunks.map(() => 0);
-  const reportEvery = Math.max(1, Math.round(plan.fps * 2));
-  let reported = 0;
-  const onProgress = (index: number, rendered: number) => {
-    progress[index] = rendered;
-    const total = progress.reduce((sum, value) => sum + value, 0);
-    if (total >= reported + reportEvery) {
-      reported = total;
-      console.log(`Rendered ${total}/${plan.frameCount} frames (${chunks.length} workers)`);
-    }
-  };
+  const onProgress = createWorkerProgress(plan, chunks.length);
   const tasks = chunks.map((chunk, index) =>
     startWorker({
       job: buildJob({ plan, entry, chunk, out: segmentPaths[index]! }),
@@ -520,17 +551,27 @@ async function renderParallel(plan: RenderPlan): Promise<void> {
   }
 }
 
+function reportSingleProgress(plan: RenderPlan, rendered: number, total: number): void {
+  if (plan.onProgress) {
+    plan.onProgress({ rendered, total });
+    return;
+  }
+  console.log(`Rendered ${rendered}/${total} frames`);
+}
+
 async function renderSingle(plan: RenderPlan): Promise<void> {
   const { child, finished } = spawnFFmpeg(plan.ffmpeg, buildFFmpegArgs(plan));
   const canvas = createCanvas(plan.width, plan.height);
   // Skia's 2D context implements the Canvas2D API used by Frame.
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const progressEvery = plan.onProgress ? Math.max(1, Math.round(plan.fps / 4)) : undefined;
   await streamFrames({
     range: { video: plan.video, fps: plan.fps, start: plan.start, frameCount: plan.frameCount },
     canvas,
     ctx,
     stdin: child.stdin,
-    onProgress: (rendered, total) => console.log(`Rendered ${rendered}/${total} frames`),
+    progressEvery,
+    onProgress: (rendered, total) => reportSingleProgress(plan, rendered, total),
   });
   await finished;
 }
@@ -558,6 +599,7 @@ export async function renderVideo(
   registerHostPlatform();
   const plan = buildPlan(video, projectDir, options);
   mkdirSync(dirname(plan.out), { recursive: true });
+  plan.onProgress?.({ rendered: 0, total: plan.frameCount });
   if (shouldRenderParallel(plan)) {
     await renderParallel(plan);
   } else {

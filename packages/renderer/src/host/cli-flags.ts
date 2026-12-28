@@ -65,6 +65,11 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     description: 'Override audio file (relative to the project directory or absolute).',
   },
   {
+    flag: '--progress',
+    description:
+      'Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines.',
+  },
+  {
     flag: '--still',
     value: 'seconds',
     description:

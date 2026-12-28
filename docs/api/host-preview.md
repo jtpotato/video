@@ -7,7 +7,7 @@ Browser preview controls, the scene switcher, the scene registry, the generated 
 
 Back to the [API reference index](index.md) — regenerate with `bun run docs:api`.
 
-Browser preview host: `mountPreview()` adds playback controls, marker buttons, keyboard shortcuts, audio sync, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.
+Browser preview host: `mountPreview()` adds playback controls, marker buttons, Render/Still buttons, keyboard shortcuts, audio sync, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.
 
 Source: `packages/renderer/src/host/preview.ts`
 
@@ -15,11 +15,12 @@ Source: `packages/renderer/src/host/preview.ts`
 
 Options for `mountPreview()` and `mountPreviewScenes()`.
 
-| Field                | Type                     | Description                                               |
-| -------------------- | ------------------------ | --------------------------------------------------------- |
-| `audioUrl?`          | `string`                 | URL of an audio file to sync playback (optional).         |
-| `markers?`           | `Record<string, number>` | Timeline markers to jump to; defaults to `video.markers`. |
-| `controlsContainer?` | `HTMLElement`            | Where to append controls (default: canvas.parentElement). |
+| Field                | Type                     | Description                                                                         |
+| -------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `audioUrl?`          | `string`                 | URL of an audio file to sync playback (optional).                                   |
+| `markers?`           | `Record<string, number>` | Timeline markers to jump to; defaults to `video.markers`.                           |
+| `controlsContainer?` | `HTMLElement`            | Where to append controls (default: canvas.parentElement).                           |
+| `scene?`             | `string`                 | Scene name sent to the dev server's Render button (default: project default scene). |
 
 ### `PreviewHandle`
 
@@ -110,7 +111,7 @@ function formatFpsReadout(sample: FpsSample | undefined): string
 
 Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
 
-Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber, marker jump buttons, optional audio-clock playback, and a live fps/frame-time readout measured in the browser while playing (preview-only; never drawn into rendered video).
+Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber, marker jump buttons, Render and Still buttons, optional audio-clock playback, and a live fps/frame-time readout measured in the browser while playing (preview-only; never drawn into rendered video).
 
 **Example**
 
@@ -131,11 +132,11 @@ function mountPreview(
 ): PreviewHandle
 ```
 
-| Parameter | Type                | Description                                                         |
-| --------- | ------------------- | ------------------------------------------------------------------- |
-| `canvas`  | `HTMLCanvasElement` | Canvas element to render into.                                      |
-| `video`   | `VideoSpec`         | Video to preview.                                                   |
-| `options` | `PreviewOptions`    | Audio URL, marker overrides, and controls container. (default `{}`) |
+| Parameter | Type                | Description                                                                     |
+| --------- | ------------------- | ------------------------------------------------------------------------------- |
+| `canvas`  | `HTMLCanvasElement` | Canvas element to render into.                                                  |
+| `video`   | `VideoSpec`         | Video to preview.                                                               |
+| `options` | `PreviewOptions`    | Audio URL, marker overrides, controls container, and scene name. (default `{}`) |
 
 ### `mountPreviewScenes`
 

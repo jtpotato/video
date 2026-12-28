@@ -43,6 +43,7 @@ async function runJob(job: RenderJob): Promise<void> {
       canvas,
       ctx,
       stdin: child.stdin,
+      progressEvery: Math.max(1, Math.round(job.fps / 4)),
       onProgress: (rendered, total) => console.log(`progress ${rendered} ${total}`),
     });
     await finished;

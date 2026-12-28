@@ -113,6 +113,8 @@ video/
 │       │   │   ├── init.ts                # New-project scaffolder: package, scene registry, starter scene, videos.json
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts            # Headless Skia platform registration for Path2D and offscreen canvases
+│       │   │   ├── preview-actions.ts     # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
+│       │   │   ├── preview-render.ts      # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
 │       │   │   ├── refresh.ts             # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
 │       │   │   ├── render-worker.ts       # Child-process worker: renders one frame range and encodes an H.264 segment

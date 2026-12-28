@@ -14,6 +14,7 @@ interface PreviewOptions {
   audioUrl?: string;
   markers?: Record<string, number>;
   controlsContainer?: HTMLElement;
+  scene?: string;
 }
 interface PreviewHandle {
   destroy(): void;
@@ -97,6 +98,10 @@ function registerBundledFonts(): void
 ## [Host: render, verify, and CLI](host-cli.md)
 
 ```ts
+interface RenderProgress {
+  rendered: number;
+  total: number;
+}
 interface RenderOptions {
   out?: string;
   start?: number;
@@ -109,6 +114,7 @@ interface RenderOptions {
   preset?: string;
   workers?: number;
   entry?: string;
+  onProgress?: (progress: RenderProgress) => void;
 }
 interface FrameChunk {
   startFrame: number;
@@ -142,7 +148,7 @@ function buildFFmpegArgs(plan: OutputPlan): string[]
 function buildSegmentArgs(plan: EncodePlan, out: string): string[]
 function buildConcatArgs(plan: OutputPlan, listPath: string): string[]
 function spawnFFmpeg(ffmpeg: string, args: string[])
-function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; }): Promise<void>
+function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; /** Emit progress every N frames (default: about four times per render, capped at 2s of frames). */ progressEvery?: number; }): Promise<void>
 function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}, ): Promise<string>
 interface SampleOptions {
   times?: number[];

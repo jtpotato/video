@@ -16,6 +16,7 @@ import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
+import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
 import { prefetchScenes } from './scenes.ts';
 
@@ -71,6 +72,13 @@ function startPrefetch(): void {
     });
 }
 
+function hostCliPath(): string {
+  const tsPath = fileURLToPath(new URL('./cli.ts', import.meta.url));
+  return existsSync(tsPath) ? tsPath : fileURLToPath(new URL('./cli.js', import.meta.url));
+}
+
+const previewRenders = createPreviewRenderServer({ root, cliPath: hostCliPath() });
+
 /** Serve a static file, waiting for background data prefetch when a browser asks for a missing cache. */
 async function resolveStaticFile(pathname: string): Promise<string | undefined> {
   const file = resolve(root, `.${pathname}`);
@@ -122,6 +130,9 @@ const server = Bun.serve({
   routes: { '/': page },
   async fetch(request) {
     const pathname = new URL(request.url).pathname;
+    if (pathname === '/__preview/render' || pathname.startsWith('/__preview/render/')) {
+      return (await previewRenders.handle(request)) ?? new Response('Not found', { status: 404 });
+    }
     if (pathname.startsWith('/fonts/')) {
       return serveFont(pathname);
     }
@@ -135,5 +146,12 @@ const server = Bun.serve({
     return new Response('Not found', { status: 404 });
   },
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    previewRenders.cancelAll();
+    process.exit(0);
+  });
+}
 
 console.log(`Preview ready at http://localhost:${server.port}`);

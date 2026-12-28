@@ -118,6 +118,11 @@ bun run render <name>         # MP4 export
 bun run ci                    # build, lint, typecheck, test, verify active videos
 ```
 
+The preview control bar's **Render** button exports the active scene to
+`output/<scene>.mp4` with live progress, a Cancel button, and playback/download links;
+**Still** downloads the current frame as a PNG. Rendering runs in a background process,
+so the preview stays interactive.
+
 `verify` renders sample frames twice (determinism), checks for render errors, non-finite
 numbers, blank frames, frozen openings, and timeline markers outside the video duration.
 The summary line includes the contact-sheet path; add `--json` (`bun run verify <name>

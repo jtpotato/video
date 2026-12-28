@@ -23,7 +23,7 @@ import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
 import { registerHostPlatform } from './platform.ts';
-import { type RenderOptions, renderVideo } from './render.ts';
+import { type RenderOptions, type RenderProgress, renderVideo } from './render.ts';
 import {
   resolveCliScenes,
   type ResolvedScene,
@@ -47,6 +47,7 @@ interface Args {
   sheet: boolean;
   check: boolean;
   json: boolean;
+  progress: boolean;
   sheetOptions: ContactSheetOptions;
   verifyScale?: number;
 }
@@ -60,7 +61,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
   '       bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project';
 
@@ -137,6 +138,10 @@ function applyFlag(args: Args, flag: string, value?: string): void {
     args.json = true;
     return;
   }
+  if (flag === '--progress') {
+    args.progress = true;
+    return;
+  }
   if (value === undefined) {
     throw new Error(`Missing value for ${flag}`);
   }
@@ -154,11 +159,12 @@ function parseArgs(argv: string[]): Args {
     sheet: false,
     check: false,
     json: false,
+    progress: false,
     sheetOptions: {},
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === '--sheet' || arg === '--check' || arg === '--json') {
+    if (arg === '--sheet' || arg === '--check' || arg === '--json' || arg === '--progress') {
       applyFlag(args, arg);
     } else if (arg.startsWith('--')) {
       applyFlag(args, arg, argv[++i]);
@@ -310,12 +316,21 @@ function runSheet(context: SceneContext): void {
   }
 }
 
+function progressPrinter(progress: RenderProgress): void {
+  console.log(JSON.stringify({ type: 'progress', ...progress }));
+}
+
 async function runRender(context: SceneContext): Promise<void> {
   const { video, projectDir, args, paths, entry } = context;
   if (args.still !== undefined || args.check || args.sheet) {
     return;
   }
-  const options = { ...args.options, out: args.options.out ?? paths.render, entry };
+  const options = {
+    ...args.options,
+    out: args.options.out ?? paths.render,
+    entry,
+    ...(args.progress ? { onProgress: progressPrinter } : {}),
+  };
   await renderVideo(video, projectDir, options);
 }
 
@@ -345,7 +360,7 @@ async function runScene(
   await runRender(context);
 }
 
-const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json']);
+const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json', '--progress']);
 
 function flagTokens(argv: string[]): string[] {
   const tokens: string[] = [];

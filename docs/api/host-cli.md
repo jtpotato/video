@@ -13,23 +13,33 @@ Headless Skia + ffmpeg MP4 export.
 
 Source: `packages/renderer/src/host/render.ts`
 
+### `RenderProgress`
+
+Progress snapshot emitted while `renderVideo()` renders frames.
+
+| Field      | Type     | Description                 |
+| ---------- | -------- | --------------------------- |
+| `rendered` | `number` | Frames finished so far.     |
+| `total`    | `number` | Total frames in the render. |
+
 ### `RenderOptions`
 
 Options for `renderVideo()`.
 
-| Field       | Type     | Description                                                                                     |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `out?`      | `string` | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`).                              |
-| `start?`    | `number` | Start time in seconds (default 0).                                                              |
-| `duration?` | `number` | Override video duration in seconds.                                                             |
-| `fps?`      | `number` | Override frames per second.                                                                     |
-| `scale?`    | `number` | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                                  |
-| `audio?`    | `string` | Override audio file (relative to `projectDir` or absolute).                                     |
-| `ffmpeg?`   | `string` | ffmpeg executable (default `ffmpeg`).                                                           |
-| `crf?`      | `number` | H.264 CRF quality, lower is better (default 18).                                                |
-| `preset?`   | `string` | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). |
-| `workers?`  | `number` | Worker processes for parallel export (default auto; 0 = auto, 1 = single-process).              |
-| `entry?`    | `string` | Video entry module path, required for parallel export (CLI passes the scene path).              |
+| Field         | Type                                 | Description                                                                                     |
+| ------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `out?`        | `string`                             | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`).                              |
+| `start?`      | `number`                             | Start time in seconds (default 0).                                                              |
+| `duration?`   | `number`                             | Override video duration in seconds.                                                             |
+| `fps?`        | `number`                             | Override frames per second.                                                                     |
+| `scale?`      | `number`                             | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                                  |
+| `audio?`      | `string`                             | Override audio file (relative to `projectDir` or absolute).                                     |
+| `ffmpeg?`     | `string`                             | ffmpeg executable (default `ffmpeg`).                                                           |
+| `crf?`        | `number`                             | H.264 CRF quality, lower is better (default 18).                                                |
+| `preset?`     | `string`                             | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). |
+| `workers?`    | `number`                             | Worker processes for parallel export (default auto; 0 = auto, 1 = single-process).              |
+| `entry?`      | `string`                             | Video entry module path, required for parallel export (CLI passes the scene path).              |
+| `onProgress?` | `(progress: RenderProgress) => void` | Called several times per second as frames finish; suppresses the default stdout progress lines. |
 
 ### `FrameChunk`
 
@@ -165,7 +175,7 @@ Render a frame range into a canvas and stream raw RGBA frames into ffmpeg.
 
 ```ts
 function streamFrames(
-  params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; },
+  params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; /** Emit progress every N frames (default: about four times per render, capped at 2s of frames). */ progressEvery?: number; },
 ): Promise<void>
 ```
 
@@ -355,6 +365,7 @@ Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx v
 | `--preset`       | `name`    | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). `veryfast` encodes ~30% faster with slightly smaller files and lower fidelity; `fast` is the quality default. |
 | `--workers`      | `n`       | Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process.                                          |
 | `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                                                                          |
+| `--progress`     | —         | Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines.                                                          |
 | `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).                                                |
 | `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                                                                          |
 | `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).                                                        |

@@ -1,6 +1,7 @@
 /** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
 
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
+import { createPreviewActions } from './preview-actions.ts';
 
 /** Options for `mountPreview()` and `mountPreviewScenes()`. */
 export interface PreviewOptions {
@@ -10,6 +11,8 @@ export interface PreviewOptions {
   markers?: Record<string, number>;
   /** Where to append controls (default: canvas.parentElement). */
   controlsContainer?: HTMLElement;
+  /** Scene name sent to the dev server's Render button (default: project default scene). */
+  scene?: string;
 }
 
 /** Handle returned by `mountPreview()` for tearing down the preview. */
@@ -404,6 +407,7 @@ interface TeardownParts {
   onScrub: () => void;
   audio?: HTMLAudioElement;
   controls: HTMLElement[];
+  destroyActions: () => void;
 }
 
 function createTeardown(parts: TeardownParts): () => void {
@@ -413,22 +417,72 @@ function createTeardown(parts: TeardownParts): () => void {
     window.removeEventListener('keydown', parts.onKeydown);
     parts.scrub.removeEventListener('input', parts.onScrub);
     parts.audio?.pause();
+    parts.destroyActions();
     for (const element of parts.controls) {
       element.remove();
     }
   };
 }
 
+function attachActions(
+  canvas: HTMLCanvasElement,
+  options: PreviewOptions,
+  controls: HTMLElement[],
+  currentTime: () => number,
+): { buttons: HTMLButtonElement[]; destroy: () => void } {
+  const actions = createPreviewActions({ canvas, scene: options.scene, currentTime });
+  const target = options.controlsContainer ?? canvas.parentElement;
+  target?.append(actions.statusBar);
+  controls.push(actions.statusBar);
+  return { buttons: actions.buttons, destroy: actions.destroy };
+}
+
+interface MountedControls {
+  clock: Clock;
+  scrub: HTMLInputElement;
+  onScrub: () => void;
+  audio?: HTMLAudioElement;
+  controls: HTMLElement[];
+  destroyActions: () => void;
+}
+
+function mountPreviewControls(
+  canvas: HTMLCanvasElement,
+  video: VideoSpec,
+  options: PreviewOptions,
+  ctx: CanvasRenderingContext2D,
+): MountedControls {
+  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
+  const scrub = createScrubber(video);
+  const readout = createReadout();
+  const fpsReadout = createFpsReadout();
+  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, fpsReadout, audio });
+  const transport = createTransportButtons(video, clock);
+  const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
+  scrub.addEventListener('input', onScrub);
+  const controls = mountControls({
+    canvas,
+    container: options.controlsContainer,
+    bar: createControlBar([playButton, ...transport], scrub, readout, fpsReadout),
+    markers: options.markers ?? video.markers ?? {},
+    seek: clock.seek,
+  });
+  const actions = attachActions(canvas, options, controls, () => clock.time);
+  controls[0]?.append(...actions.buttons);
+  return { clock, scrub, onScrub, audio, controls, destroyActions: actions.destroy };
+}
+
 /**
  * Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
  *
  * Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber,
- * marker jump buttons, optional audio-clock playback, and a live fps/frame-time readout
- * measured in the browser while playing (preview-only; never drawn into rendered video).
+ * marker jump buttons, Render and Still buttons, optional audio-clock playback, and a
+ * live fps/frame-time readout measured in the browser while playing (preview-only;
+ * never drawn into rendered video).
  *
  * @param canvas Canvas element to render into.
  * @param video Video to preview.
- * @param options Audio URL, marker overrides, and controls container.
+ * @param options Audio URL, marker overrides, controls container, and scene name.
  *
  * @example
  * ```ts
@@ -447,28 +501,23 @@ export function mountPreview(
 ): PreviewHandle {
   injectFontFaces();
   const ctx = prepareCanvas(canvas, video);
-  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
-  const scrub = createScrubber(video);
-  const readout = createReadout();
-  const fpsReadout = createFpsReadout();
-  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, fpsReadout, audio });
-  const transport = createTransportButtons(video, clock);
-  const bar = createControlBar([playButton, ...transport], scrub, readout, fpsReadout);
-  const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
-  scrub.addEventListener('input', onScrub);
-  const controls = mountControls({
-    canvas,
-    container: options.controlsContainer,
-    bar,
-    markers: options.markers ?? video.markers ?? {},
-    seek: clock.seek,
-  });
+  const mounted = mountPreviewControls(canvas, video, options, ctx);
+  const { clock } = mounted;
   const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
   window.addEventListener('keydown', onKeydown);
   const loop = startLoop(video, clock);
   const cancelFonts = whenFontsReady(clock.draw);
   clock.draw();
-  const destroy = createTeardown({ loop, cancelFonts, onKeydown, scrub, onScrub, audio, controls });
+  const destroy = createTeardown({
+    loop,
+    cancelFonts,
+    onKeydown,
+    scrub: mounted.scrub,
+    onScrub: mounted.onScrub,
+    audio: mounted.audio,
+    controls: mounted.controls,
+    destroyActions: mounted.destroyActions,
+  });
   return { destroy };
 }
 
@@ -628,7 +677,7 @@ function createSceneMounter(
         return;
       }
       handle?.destroy();
-      handle = mountPreview(canvas, video, options);
+      handle = mountPreview(canvas, video, { ...options, scene: name });
     },
     destroy() {
       generation += 1;

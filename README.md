@@ -78,6 +78,12 @@ mountPreview(canvas, video, {
 For a multi-scene project, use `mountPreviewScenes` from `@video/renderer/preview`
 to keep the scene switcher.
 
+The preview control bar also has **Render** and **Still** buttons. Render exports the
+current scene through the same pipeline as `bun run render` (`output/<scene>.mp4`) in a
+background process, showing live frames/elapsed/fps progress, a Cancel button, and
+inline playback plus download links when it finishes. Still downloads the current
+preview frame as a PNG.
+
 A minimal `package.json` for a standalone video project:
 
 ```json
@@ -169,7 +175,9 @@ bun run render  # export every scene of active projects to MP4
 
 `bun run dev` starts one preview server per active project. A project with multiple
 scenes shows tabs to switch between them in the browser (the active scene is kept in
-`?scene=<name>`). To work on one project, active or not, pass its folder name:
+`?scene=<name>`). The preview's Render button exports the active scene to an MP4 with
+live progress, Cancel, and inline playback/download links; Still saves the current
+frame as a PNG. To work on one project, active or not, pass its folder name:
 
 ```bash
 bun run dev south-korea
