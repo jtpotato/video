@@ -4,6 +4,7 @@ import { video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import basemap from './data/basemap.json';
+import { line4Full } from './data/line4-full.ts';
 import { buramsanStation, line4, mtBuramsan } from './data/line4.ts';
 
 export default video({
@@ -45,6 +46,7 @@ export default video({
         labelOffset: [0, 42],
         labelStyle: { fontSize: 22, color: f.theme.muted },
       });
+      f.track(line4Full, { color: '#00A4E3', width: 14 });
       f.arrival(line4, {
         start: 'trainApproach',
         duration: timeline.trainArrives - timeline.trainApproach,
@@ -52,7 +54,7 @@ export default video({
         stopBefore: 105,
         label: 'ByeollaeByeolgaram',
         code: '408',
-        track: { width: 14, color: '#00A4E3' },
+        track: false,
         train: { length: 180, width: 52, cars: 3 },
         station: {
           radius: 16,

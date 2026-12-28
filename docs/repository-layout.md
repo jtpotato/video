@@ -58,6 +58,7 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.json
+│   │   │   │   ├── line4-full.ts       # Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene
 │   │   │   │   └── line4.ts            # OSM Line 4 (Jinjeop Line) alignment and landmark coordinates
 │   │   │   ├── main.ts                 # Mounts the interactive preview on the canvas
 │   │   │   └── video.ts                # One-scene train arrival at ByeollaeByeolgaram station on a local OSM map
