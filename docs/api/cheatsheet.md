@@ -800,6 +800,7 @@ interface CacheOptions {
   validate?: (data: unknown) => boolean;
   label?: string;
 }
+function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
 function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: () => Promise<T>, ): Promise<T>
 interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }

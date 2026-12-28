@@ -14,6 +14,7 @@ import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
+import { refreshScenes } from './refresh.ts';
 import { prefetchScenes } from './scenes.ts';
 
 /** Serve a project's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
@@ -84,6 +85,35 @@ async function resolveStaticFile(pathname: string): Promise<string | undefined> 
   return file;
 }
 
+let refreshing: Promise<boolean> | undefined;
+
+function refreshData(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = refreshScenes(root)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(`Scene data refresh failed: ${message}`);
+        return false;
+      })
+      .finally(() => {
+        refreshing = undefined;
+      });
+  }
+  return refreshing;
+}
+
+/** Regenerate a cached JSON file through a browser's stale-cache validation POST. */
+async function refreshStaticJson(pathname: string): Promise<Response> {
+  const file = resolve(root, `.${pathname}`);
+  if (!file.startsWith(root + sep) || !isFile(file)) {
+    return new Response('Not found', { status: 404 });
+  }
+  if (!(await refreshData())) {
+    return new Response('Failed to refresh cached data', { status: 502 });
+  }
+  return new Response(Bun.file(file));
+}
+
 const server = Bun.serve({
   port,
   development: true,
@@ -92,6 +122,9 @@ const server = Bun.serve({
     const pathname = new URL(request.url).pathname;
     if (pathname.startsWith('/fonts/')) {
       return serveFont(pathname);
+    }
+    if (request.method === 'POST' && pathname.endsWith('.json')) {
+      return refreshStaticJson(pathname);
     }
     const file = await resolveStaticFile(pathname);
     if (file) {

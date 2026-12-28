@@ -110,6 +110,7 @@ video/
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts            # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
+│       │   │   ├── refresh.ts             # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
 │       │   │   ├── render-worker.ts       # Child-process worker: renders one frame range and encodes an H.264 segment
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts

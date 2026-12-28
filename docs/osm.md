@@ -51,7 +51,12 @@ route.attribution; // OSM_ATTRIBUTION
 - **Browser preview**: the dev server and static build import every scene entry first, so
   the Bun host fetches missing caches before bundling; the browser loader then fetches the
   cached JSON from `url` (the dev server serves project files, and `build` copies
-  `src/data/*.json` into `dist/src/data/`).
+  `src/data/*.json` into `dist/src/data/`). A cached file that fails its loader's
+  `validate` check (e.g. a pre-ocean basemap without the current `osmSpec`) makes the
+  browser POST the same URL; the dev server re-runs the scene loaders in a fresh Bun
+  process, refetches the stale cache, and returns the regenerated JSON, so stale caches
+  heal without deleting files or restarting. Static hosts without the POST endpoint fall
+  back to the stale cache with a warning.
 - **Offline / fetch failure**: throws a clear error naming the cache path and suggesting a
   network retry; an invalid cached JSON file reports the parse error and asks you to delete
   it.

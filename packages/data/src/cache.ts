@@ -20,7 +20,7 @@ export interface CacheOptions {
   url?: string;
   /** Refetch from the network even when the cache exists (default false; Bun only). */
   refresh?: boolean;
-  /** Refetch when this returns false for an existing cached value (Bun only). */
+  /** Refetch when this returns false for an existing cached value (Bun: refetch; browser: ask the dev server to refetch). */
   validate?: (data: unknown) => boolean;
   /** Human-readable label used in errors (default derived from the cache path). */
   label?: string;
@@ -92,13 +92,7 @@ function browserCacheUrl(options: CacheOptions): string | undefined {
   return projectDataUrl(options.cache);
 }
 
-async function fetchBrowserCache(kind: string, options: CacheOptions): Promise<unknown> {
-  const url = browserCacheUrl(options);
-  if (!url) {
-    throw new Error(
-      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Pass a "url" option or run through the renderer dev server or build.`,
-    );
-  }
+async function readBrowserCache(kind: string, url: string): Promise<unknown> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(
@@ -113,6 +107,58 @@ function staleFallback<T>(kind: string, options: CacheOptions, cached: unknown, 
     `Falling back to cached ${kind} at ${cacheLabel(options.cache)}: refetch failed (${errorMessage(error)}). Run with refresh: true once online to update it.`,
   );
   return cached as T;
+
+}
+
+async function requestBrowserRefresh(
+  kind: string,
+  url: string,
+  stale: unknown,
+  validate: (data: unknown) => boolean,
+): Promise<unknown> {
+  try {
+    const response = await fetch(url, { method: 'POST' });
+    if (response.ok) {
+      const refreshed = await response.json();
+      if (validate(refreshed)) {
+        return refreshed;
+      }
+    }
+  } catch {
+    // Fall through to the warning and stale cache below.
+  }
+  console.warn(
+    `${kind} cache at ${url} is stale and could not be refreshed automatically. Run through the dev server with network access, or delete the cache file to refetch it.`,
+  );
+  return stale;
+}
+
+/**
+ * Load cached JSON in the browser, refreshing stale caches through the host dev server.
+ *
+ * When `validate` rejects the fetched file, the loader POSTs the same URL so the
+ * renderer dev server can re-run the scene loaders in Bun (which refetch stale
+ * data), then returns the regenerated JSON. Static hosts without the refresh
+ * endpoint fall back to the stale cache with a warning.
+ *
+ * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
+ * @param options Cache URL and validation options.
+ */
+export async function loadBrowserCachedJson<T = unknown>(
+  kind: string,
+  options: CacheOptions,
+): Promise<T> {
+  const url = browserCacheUrl(options);
+  if (!url) {
+    throw new Error(
+      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Pass a "url" option or run through the renderer dev server or build.`,
+    );
+  }
+  const data = await readBrowserCache(kind, url);
+  if (!options.validate || options.validate(data)) {
+    return data as T;
+  }
+  return (await requestBrowserRefresh(kind, url, data, options.validate)) as T;
 }
 
 async function loadBunCached<T>(
@@ -156,7 +202,7 @@ export async function loadCachedJson<T>(
 ): Promise<T> {
   const runtime = bunRuntime();
   if (!runtime) {
-    return (await fetchBrowserCache(kind, options)) as T;
+    return loadBrowserCachedJson<T>(kind, options);
   }
   const key = `${kind}:${cacheLabel(options.cache)}`;
   const existing = inflight.get(key);

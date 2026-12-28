@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
+import { refreshScenes } from '../packages/renderer/src/host/refresh.ts';
 import {
   loadSceneRegistry,
   prefetchScenes,
@@ -81,6 +83,35 @@ describe('scene prefetch', () => {
     });
     await prefetchScenes(root);
     expect(readFileSync(log, 'utf8')).toBe('walkarrival');
+  });
+});
+
+describe('scene data refresh', () => {
+  test('refetches a cache that fails validation in a fresh process', async () => {
+    const cacheModule = pathToFileURL(
+      resolve(import.meta.dir, '../packages/data/src/cache.ts'),
+    ).href;
+    const scene = [
+      `import { loadCachedJson } from ${JSON.stringify(cacheModule)};`,
+      `const isCurrent = (value: unknown) => (value as { version?: number } | null)?.version === 2;`,
+      `await loadCachedJson('scenes test', { cache: new URL('./data/basemap.json', import.meta.url), validate: isCurrent }, async () => ({ version: 2 }));`,
+      'export default {};',
+    ].join('\n');
+    const root = tempProject({
+      'src/video.ts': scene,
+      'src/data/basemap.json': JSON.stringify({ version: 1 }),
+    });
+    expect(await refreshScenes(root)).toBe(true);
+    expect(JSON.parse(readFileSync(join(root, 'src/data/basemap.json'), 'utf8'))).toEqual({
+      version: 2,
+    });
+  });
+
+  test('reports a failed refresh', async () => {
+    const root = tempProject({
+      'src/video.ts': `throw new Error('upstream unavailable');\n`,
+    });
+    expect(await refreshScenes(root)).toBe(false);
   });
 });
 
