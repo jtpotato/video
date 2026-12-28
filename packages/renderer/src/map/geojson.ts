@@ -3,6 +3,7 @@
 import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { createPath2D } from '../core/platform.ts';
 import { type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
@@ -45,11 +46,92 @@ export type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometr
 export interface GeoJSONStyle extends ShapeStyle {
   /** Apply this camera before drawing (otherwise caller must set the transform). */
   camera?: Camera;
-  /** Per-feature style override, e.g. to highlight one country. */
+  /**
+   * Per-feature style override, e.g. to highlight one country.
+   * Must be pure: compiled paths are cached by data object, base style, and
+   * feature-style results, so changing results rebuild the cache.
+   */
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
   /** Point radius in screen pixels (default 6). */
   radius?: number;
 }
+
+type FeatureStyle = (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
+
+interface PathSink {
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  closePath(): void;
+}
+
+interface PathUnit {
+  kind: 'path';
+  lines: Vec2[][];
+  polygons: Vec2[][][];
+}
+
+interface PointUnit {
+  kind: 'point';
+  at: Vec2;
+}
+
+type DrawUnit = PathUnit | PointUnit;
+
+interface UnitPaths {
+  fill?: Path2D;
+  stroke?: Path2D;
+}
+
+interface StyleGroup {
+  key: string;
+  style: ShapeStyle;
+  batched: boolean;
+  hasFill: boolean;
+  hasStroke: boolean;
+  units: DrawUnit[];
+  fillPath?: Path2D;
+  strokePath?: Path2D;
+  pathsBuilt?: boolean;
+  unitPaths?: UnitPaths[];
+}
+
+interface FeatureEntry {
+  geometry: GeoJSONGeometry | null;
+  style: ShapeStyle;
+  key: string;
+}
+
+interface CompiledPlan {
+  featureStyle?: FeatureStyle;
+  featureStyleKeys: string[];
+  groups: StyleGroup[];
+}
+
+interface GroupDraw {
+  ctx: CanvasRenderingContext2D;
+  radius: number | undefined;
+  zoom: number;
+  hasFill: boolean;
+  hasStroke: boolean;
+}
+
+interface StyleState {
+  ctx: CanvasRenderingContext2D;
+  baseAlpha: number;
+  fill?: string;
+  stroke?: string;
+  lineWidth?: number;
+  lineCap?: string;
+  lineJoin?: string;
+  lineDash?: string;
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  alpha?: number;
+}
+
+const planCache = new WeakMap<object, Map<string, CompiledPlan>>();
 
 function project(position: Position): Vec2 {
   return lonLatToWorld([position[0] as number, position[1] as number]);
@@ -59,93 +141,526 @@ function projectRing(ring: Position[]): Vec2[] {
   return ring.map(project);
 }
 
-function drawPoint(frame: Frame, position: Position, style: ShapeStyle, radius?: number): void {
-  const [x, y] = project(position);
-  frame.circle([x, y], (radius ?? 6) / frame.camera.zoom, style);
+function projectLines(lines: Position[][]): Vec2[][] {
+  return lines.map(projectRing);
 }
 
-function drawPoints(frame: Frame, positions: Position[], style: ShapeStyle, radius?: number): void {
-  for (const position of positions) {
-    drawPoint(frame, position, style, radius);
+function projectPolygons(polygons: Position[][][]): Vec2[][][] {
+  return polygons.map((polygon) => polygon.map(projectRing));
+}
+
+function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): void {
+  if (geometry.type === 'LineString') {
+    units.push({ kind: 'path', lines: [projectRing(geometry.coordinates)], polygons: [] });
+    return;
+  }
+  if (geometry.type === 'MultiLineString') {
+    units.push({ kind: 'path', lines: projectLines(geometry.coordinates), polygons: [] });
+    return;
+  }
+  if (geometry.type === 'Polygon') {
+    units.push({ kind: 'path', lines: [], polygons: [geometry.coordinates.map(projectRing)] });
+    return;
+  }
+  if (geometry.type === 'MultiPolygon') {
+    units.push({ kind: 'path', lines: [], polygons: projectPolygons(geometry.coordinates) });
   }
 }
 
-function drawLines(frame: Frame, lines: Position[][], style: ShapeStyle): void {
-  for (const line of lines) {
-    frame.polyline(projectRing(line), style);
+function collectGeometry(geometry: GeoJSONGeometry | null, units: DrawUnit[]): void {
+  if (!geometry) {
+    return;
+  }
+  if (geometry.type === 'Point') {
+    units.push({ kind: 'point', at: project(geometry.coordinates) });
+    return;
+  }
+  if (geometry.type === 'MultiPoint') {
+    for (const position of geometry.coordinates) {
+      units.push({ kind: 'point', at: project(position) });
+    }
+    return;
+  }
+  if (geometry.type === 'GeometryCollection') {
+    for (const child of geometry.geometries) {
+      collectGeometry(child, units);
+    }
+    return;
+  }
+  collectShapeGeometry(geometry, units);
+}
+
+function or<T>(value: T | undefined, fallback: T): T {
+  return value ?? fallback;
+}
+
+function paintColor(value: string | undefined): string | null {
+  return value && value !== 'transparent' ? value : null;
+}
+
+function paintDash(value: number[] | undefined): number[] | null {
+  return value && value.length > 0 ? value : null;
+}
+
+function styleKey(style: ShapeStyle): string {
+  const s = toShapeStyle(style);
+  return JSON.stringify([
+    paintColor(s.fill),
+    paintColor(s.stroke),
+    or(s.lineWidth, 1),
+    or(s.alpha, 1),
+    paintDash(s.lineDash),
+    or(s.lineCap, 'round'),
+    or(s.lineJoin, 'round'),
+    paintColor(s.shadowColor),
+    or(s.shadowBlur, 0),
+    or(s.shadowOffsetX, 0),
+    or(s.shadowOffsetY, 0),
+  ]);
+}
+
+function mergeStyle(base: ShapeStyle, override: ShapeStyle | undefined): ShapeStyle {
+  if (!override) {
+    return base;
+  }
+  return { ...base, ...toShapeStyle(override) };
+}
+
+function resolveEntries(
+  data: GeoJSON,
+  baseStyle: ShapeStyle,
+  featureStyle?: FeatureStyle,
+): FeatureEntry[] {
+  if (data.type === 'FeatureCollection') {
+    return data.features.map((feature, index) => {
+      const style = mergeStyle(baseStyle, featureStyle?.(feature, index));
+      return { geometry: feature.geometry, style, key: styleKey(style) };
+    });
+  }
+  if (data.type === 'Feature') {
+    const style = mergeStyle(baseStyle, featureStyle?.(data, 0));
+    return [{ geometry: data.geometry, style, key: styleKey(style) }];
+  }
+  const style = mergeStyle(baseStyle, undefined);
+  return [{ geometry: data, style, key: styleKey(style) }];
+}
+
+function canBatch(style: ShapeStyle): boolean {
+  const s = toShapeStyle(style);
+  if (or(s.alpha, 1) < 1) {
+    return false;
+  }
+  if (paintColor(s.fill) !== null && paintColor(s.stroke) !== null) {
+    return false;
+  }
+  if (or(s.shadowBlur, 0) > 0) {
+    return false;
+  }
+  return paintDash(s.lineDash) === null;
+}
+
+function createGroup(entry: FeatureEntry): StyleGroup {
+  return {
+    key: entry.key,
+    style: entry.style,
+    batched: canBatch(entry.style),
+    hasFill: paintColor(entry.style.fill) !== null,
+    hasStroke: paintColor(entry.style.stroke) !== null,
+    units: [],
+  };
+}
+
+function compilePlan(entries: FeatureEntry[], featureStyle?: FeatureStyle): CompiledPlan {
+  const groups: StyleGroup[] = [];
+  let current: StyleGroup | undefined;
+  for (const entry of entries) {
+    if (!current || current.key !== entry.key) {
+      current = createGroup(entry);
+      groups.push(current);
+    }
+    collectGeometry(entry.geometry, current.units);
+  }
+  for (const group of groups) {
+    if (group.batched && group.units.some((unit) => unit.kind === 'point')) {
+      group.batched = false;
+    }
+  }
+  return {
+    featureStyle,
+    featureStyleKeys: entries.map((entry) => entry.key),
+    groups,
+  };
+}
+
+function keysMatch(plan: CompiledPlan, entries: FeatureEntry[]): boolean {
+  if (plan.featureStyleKeys.length !== entries.length) {
+    return false;
+  }
+  return plan.featureStyleKeys.every((key, index) => key === entries[index]!.key);
+}
+
+function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureStyle): CompiledPlan {
+  const baseKey = styleKey(baseStyle);
+  let byBase = planCache.get(data);
+  if (!byBase) {
+    byBase = new Map();
+    planCache.set(data, byBase);
+  }
+  const existing = byBase.get(baseKey);
+  if (existing && existing.featureStyle === featureStyle) {
+    return existing;
+  }
+  const entries = resolveEntries(data, baseStyle, featureStyle);
+  if (existing && keysMatch(existing, entries)) {
+    existing.featureStyle = featureStyle;
+    return existing;
+  }
+  const plan = compilePlan(entries, featureStyle);
+  byBase.set(baseKey, plan);
+  return plan;
+}
+
+function traceLine(sink: PathSink, line: Vec2[]): void {
+  if (line.length === 0) {
+    return;
+  }
+  sink.moveTo(line[0]![0], line[0]![1]);
+  for (let i = 1; i < line.length; i++) {
+    sink.lineTo(line[i]![0], line[i]![1]);
   }
 }
 
-function drawPolygons(frame: Frame, polygons: Position[][][], style: ShapeStyle): void {
+function ringArea(ring: Vec2[]): number {
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area;
+}
+
+function traceRing(sink: PathSink, ring: Vec2[], reverse: boolean): void {
+  if (ring.length === 0) {
+    return;
+  }
+  if (reverse) {
+    sink.moveTo(ring[ring.length - 1]![0], ring[ring.length - 1]![1]);
+    for (let i = ring.length - 2; i >= 0; i--) {
+      sink.lineTo(ring[i]![0], ring[i]![1]);
+    }
+  } else {
+    sink.moveTo(ring[0]![0], ring[0]![1]);
+    for (let i = 1; i < ring.length; i++) {
+      sink.lineTo(ring[i]![0], ring[i]![1]);
+    }
+  }
+  sink.closePath();
+}
+
+function tracePolygon(sink: PathSink, rings: Vec2[][], normalize: boolean): void {
+  rings.forEach((ring, index) => {
+    const area = normalize ? ringArea(ring) : 0;
+    const reverse = normalize && (index === 0 ? area < 0 : area > 0);
+    traceRing(sink, ring, reverse);
+  });
+}
+
+function tracePolygons(sink: PathSink, polygons: Vec2[][][], normalize: boolean): void {
   for (const polygon of polygons) {
-    frame.polygon(polygon.map(projectRing), style);
+    tracePolygon(sink, polygon, normalize);
   }
 }
 
-function drawCollection(
-  frame: Frame,
-  geometries: GeoJSONGeometry[],
-  style: ShapeStyle,
-  radius?: number,
-): void {
-  for (const child of geometries) {
-    drawGeometry(frame, child, style, radius);
+function traceUnit(sink: PathSink, unit: PathUnit, normalize: boolean): void {
+  for (const line of unit.lines) {
+    traceLine(sink, line);
+  }
+  tracePolygons(sink, unit.polygons, normalize);
+}
+
+function buildBatchedPaths(group: StyleGroup): boolean {
+  const fill = group.hasFill ? createPath2D() : undefined;
+  const stroke = group.hasStroke ? createPath2D() : undefined;
+  if ((group.hasFill && !fill) || (group.hasStroke && !stroke)) {
+    return false;
+  }
+  if (fill) {
+    for (const unit of group.units) {
+      if (unit.kind === 'path') {
+        tracePolygons(fill, unit.polygons, true);
+      }
+    }
+    group.fillPath = fill;
+  }
+  if (stroke) {
+    for (const unit of group.units) {
+      if (unit.kind === 'path') {
+        traceUnit(stroke, unit, false);
+      }
+    }
+    group.strokePath = stroke;
+  }
+  return true;
+}
+
+function buildUnitPath(unit: PathUnit, group: StyleGroup): UnitPaths {
+  const paths: UnitPaths = {};
+  if (group.hasFill && unit.polygons.length > 0) {
+    paths.fill = createPath2D();
+    if (paths.fill) {
+      tracePolygons(paths.fill, unit.polygons, false);
+    }
+  }
+  if (!group.hasStroke || (unit.lines.length === 0 && unit.polygons.length === 0)) {
+    return paths;
+  }
+  if (unit.lines.length === 0 && paths.fill) {
+    paths.stroke = paths.fill;
+    return paths;
+  }
+  paths.stroke = createPath2D();
+  if (paths.stroke) {
+    traceUnit(paths.stroke, unit, false);
+  }
+  return paths;
+}
+
+function buildUnitPaths(group: StyleGroup): UnitPaths[] | undefined {
+  if (!createPath2D()) {
+    return undefined;
+  }
+  return group.units.map((unit) => (unit.kind === 'path' ? buildUnitPath(unit, group) : {}));
+}
+
+function ensurePaths(group: StyleGroup): boolean {
+  if (group.batched) {
+    if (!group.pathsBuilt) {
+      group.pathsBuilt = buildBatchedPaths(group);
+    }
+    return group.pathsBuilt;
+  }
+  if (!group.unitPaths) {
+    group.unitPaths = buildUnitPaths(group);
+  }
+  return group.unitPaths !== undefined;
+}
+
+function drawPoint(state: GroupDraw, at: Vec2): void {
+  state.ctx.beginPath();
+  state.ctx.arc(at[0], at[1], (state.radius ?? 6) / state.zoom, 0, Math.PI * 2);
+  if (state.hasFill) {
+    state.ctx.fill();
+  }
+  if (state.hasStroke) {
+    state.ctx.stroke();
   }
 }
 
-function drawMultiGeometry(
-  frame: Frame,
-  geometry: GeoJSONGeometry,
-  style: ShapeStyle,
-  radius?: number,
-): void {
-  switch (geometry.type) {
-    case 'MultiPoint': {
-      drawPoints(frame, geometry.coordinates, style, radius);
-      return;
+function drawBatchedPaths(state: GroupDraw, group: StyleGroup): void {
+  if (state.hasFill && group.fillPath) {
+    state.ctx.fill(group.fillPath, 'nonzero');
+  }
+  if (state.hasStroke && group.strokePath) {
+    state.ctx.stroke(group.strokePath);
+  }
+}
+
+function traceBatched(state: GroupDraw, group: StyleGroup, fill: boolean): void {
+  state.ctx.beginPath();
+  for (const unit of group.units) {
+    if (unit.kind !== 'path') {
+      continue;
     }
-    case 'MultiLineString': {
-      drawLines(frame, geometry.coordinates, style);
-      return;
-    }
-    case 'MultiPolygon': {
-      drawPolygons(frame, geometry.coordinates, style);
-      return;
-    }
-    case 'GeometryCollection': {
-      drawCollection(frame, geometry.geometries, style, radius);
-      return;
+    if (fill) {
+      tracePolygons(state.ctx, unit.polygons, true);
+    } else {
+      traceUnit(state.ctx, unit, false);
     }
   }
 }
 
-function drawGeometry(
-  frame: Frame,
-  geometry: GeoJSONGeometry,
-  style: ShapeStyle,
-  radius?: number,
+function drawBatchedFallback(state: GroupDraw, group: StyleGroup): void {
+  if (state.hasFill) {
+    traceBatched(state, group, true);
+    state.ctx.fill('nonzero');
+  }
+  if (state.hasStroke) {
+    traceBatched(state, group, false);
+    state.ctx.stroke();
+  }
+}
+
+function drawBatchedGroup(state: GroupDraw, group: StyleGroup): void {
+  if (!state.hasFill && !state.hasStroke) {
+    return;
+  }
+  if (ensurePaths(group)) {
+    drawBatchedPaths(state, group);
+    return;
+  }
+  drawBatchedFallback(state, group);
+}
+
+function drawUnitFallback(state: GroupDraw, unit: PathUnit): void {
+  const hasPolygons = unit.polygons.length > 0;
+  const hasLines = unit.lines.length > 0;
+  if (state.hasFill && hasPolygons) {
+    state.ctx.beginPath();
+    tracePolygons(state.ctx, unit.polygons, false);
+    state.ctx.fill('evenodd');
+  }
+  if (state.hasStroke && (hasLines || hasPolygons)) {
+    state.ctx.beginPath();
+    traceUnit(state.ctx, unit, false);
+    state.ctx.stroke();
+  }
+}
+
+function drawUnits(state: GroupDraw, group: StyleGroup): void {
+  const paths = ensurePaths(group) ? group.unitPaths : undefined;
+  group.units.forEach((unit, index) => {
+    if (unit.kind === 'point') {
+      drawPoint(state, unit.at);
+      return;
+    }
+    const unitPath = paths?.[index];
+    if (!unitPath) {
+      drawUnitFallback(state, unit);
+      return;
+    }
+    if (state.hasFill && unitPath.fill) {
+      state.ctx.fill(unitPath.fill, 'evenodd');
+    }
+    if (state.hasStroke && unitPath.stroke) {
+      state.ctx.stroke(unitPath.stroke);
+    }
+  });
+}
+
+function createStyleState(ctx: CanvasRenderingContext2D): StyleState {
+  return { ctx, baseAlpha: ctx.globalAlpha };
+}
+
+function applyFillStyle(state: StyleState, style: ShapeStyle): void {
+  const fill = style.fill ?? 'transparent';
+  if (state.fill === fill) {
+    return;
+  }
+  state.ctx.fillStyle = fill;
+  state.fill = fill;
+}
+
+function applyStrokeStyle(state: StyleState, style: ShapeStyle, zoom: number): void {
+  const stroke = style.stroke ?? 'transparent';
+  if (state.stroke !== stroke) {
+    state.ctx.strokeStyle = stroke;
+    state.stroke = stroke;
+  }
+  const lineWidth = (style.lineWidth ?? style.width ?? 1) / zoom;
+  if (state.lineWidth !== lineWidth) {
+    state.ctx.lineWidth = lineWidth;
+    state.lineWidth = lineWidth;
+  }
+}
+
+function applyAlpha(state: StyleState, style: ShapeStyle): void {
+  const alpha = state.baseAlpha * (style.alpha ?? 1);
+  if (state.alpha === alpha) {
+    return;
+  }
+  state.ctx.globalAlpha = alpha;
+  state.alpha = alpha;
+}
+
+function setStringState(
+  state: StyleState,
+  key: 'lineCap' | 'lineJoin' | 'lineDash' | 'shadowColor',
+  value: string,
+  apply: (ctx: CanvasRenderingContext2D) => void,
 ): void {
-  switch (geometry.type) {
-    case 'Point': {
-      drawPoint(frame, geometry.coordinates, style, radius);
-      return;
-    }
-    case 'LineString': {
-      frame.polyline(projectRing(geometry.coordinates), style);
-      return;
-    }
-    case 'Polygon': {
-      frame.polygon(geometry.coordinates.map(projectRing), style);
-      return;
-    }
-    default: {
-      drawMultiGeometry(frame, geometry, style, radius);
-    }
+  if (state[key] === value) {
+    return;
+  }
+  apply(state.ctx);
+  state[key] = value;
+}
+
+function setNumberState(
+  state: StyleState,
+  key: 'lineWidth' | 'shadowBlur' | 'shadowOffsetX' | 'shadowOffsetY' | 'alpha',
+  value: number,
+  apply: (ctx: CanvasRenderingContext2D) => void,
+): void {
+  if (state[key] === value) {
+    return;
+  }
+  apply(state.ctx);
+  state[key] = value;
+}
+
+function applyStrokeExtras(state: StyleState, style: ShapeStyle): void {
+  const lineCap = style.lineCap ?? 'round';
+  setStringState(state, 'lineCap', lineCap, (ctx) => {
+    ctx.lineCap = lineCap;
+  });
+  const lineJoin = style.lineJoin ?? 'round';
+  setStringState(state, 'lineJoin', lineJoin, (ctx) => {
+    ctx.lineJoin = lineJoin;
+  });
+  const dash = style.lineDash && style.lineDash.length > 0 ? style.lineDash.join(',') : '';
+  setStringState(state, 'lineDash', dash, (ctx) => {
+    ctx.setLineDash(style.lineDash ?? []);
+  });
+}
+
+function applyShadow(state: StyleState, style: ShapeStyle): void {
+  const shadowColor = style.shadowColor ?? 'transparent';
+  setStringState(state, 'shadowColor', shadowColor, (ctx) => {
+    ctx.shadowColor = shadowColor;
+  });
+  const shadowBlur = style.shadowBlur ?? 0;
+  setNumberState(state, 'shadowBlur', shadowBlur, (ctx) => {
+    ctx.shadowBlur = shadowBlur;
+  });
+  const shadowOffsetX = style.shadowOffsetX ?? 0;
+  setNumberState(state, 'shadowOffsetX', shadowOffsetX, (ctx) => {
+    ctx.shadowOffsetX = shadowOffsetX;
+  });
+  const shadowOffsetY = style.shadowOffsetY ?? 0;
+  setNumberState(state, 'shadowOffsetY', shadowOffsetY, (ctx) => {
+    ctx.shadowOffsetY = shadowOffsetY;
+  });
+}
+
+function applyGroupStyle(state: StyleState, group: StyleGroup, zoom: number): void {
+  if (group.hasFill) {
+    applyFillStyle(state, group.style);
+  }
+  if (group.hasStroke) {
+    applyStrokeStyle(state, group.style, zoom);
+  }
+  applyAlpha(state, group.style);
+  applyStrokeExtras(state, group.style);
+  applyShadow(state, group.style);
+}
+
+function drawGroup(state: GroupDraw, group: StyleGroup): void {
+  state.hasFill = group.hasFill;
+  state.hasStroke = group.hasStroke;
+  if (group.batched) {
+    drawBatchedGroup(state, group);
+  } else {
+    drawUnits(state, group);
   }
 }
 
 /**
  * Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry).
+ *
+ * Features are projected once and cached per data object; opaque single-paint
+ * runs batch into one `Path2D` per contiguous run, while translucent or
+ * fill+stroke styles keep per-feature paths to preserve overlap darkening.
  *
  * @param frame Current frame.
  * @param data GeoJSON FeatureCollection, Feature, or geometry.
@@ -153,34 +668,21 @@ function drawGeometry(
  */
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   const draw = () => {
+    const { camera: _camera, featureStyle, radius, ...rest } = style;
+    const baseStyle = toShapeStyle(rest);
+    const plan = getPlan(data, baseStyle, featureStyle);
     const zoom = frame.camera.zoom;
-    const { camera: _camera, featureStyle: _featureStyle, radius, ...rest } = style;
-    const screenStroke = toShapeStyle(rest);
-    // Keep stroke widths constant in screen pixels regardless of zoom.
-    if (screenStroke.lineWidth !== undefined) {
-      screenStroke.lineWidth /= zoom;
-    }
-
-    const drawOne = (geometry: GeoJSONGeometry | null, override?: ShapeStyle) => {
-      if (!geometry) {
-        return;
-      }
-      const normalized = toShapeStyle(override);
-      const merged: ShapeStyle = { ...screenStroke, ...normalized };
-      if (normalized.lineWidth !== undefined) {
-        merged.lineWidth = normalized.lineWidth / zoom;
-      }
-      drawGeometry(frame, geometry, merged, radius);
+    const styleState = createStyleState(frame.ctx);
+    const drawState: GroupDraw = {
+      ctx: frame.ctx,
+      radius,
+      zoom,
+      hasFill: false,
+      hasStroke: false,
     };
-
-    if (data.type === 'FeatureCollection') {
-      data.features.forEach((feature, i) => {
-        drawOne(feature.geometry, style.featureStyle?.(feature, i));
-      });
-    } else if (data.type === 'Feature') {
-      drawOne(data.geometry, style.featureStyle?.(data, 0));
-    } else {
-      drawOne(data);
+    for (const group of plan.groups) {
+      applyGroupStyle(styleState, group, zoom);
+      drawGroup(drawState, group);
     }
   };
 

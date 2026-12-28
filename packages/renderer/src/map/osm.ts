@@ -94,7 +94,7 @@ export function asGeoJSON(data: unknown): GeoJSON {
     if (!isFeatureArray(data.features)) {
       throw new Error('Invalid GeoJSON FeatureCollection: "features" must be an array of Features');
     }
-    return { type: 'FeatureCollection', features: data.features };
+    return data as GeoJSON;
   }
   if (data.type === 'Feature') {
     if (!isFeature(data)) {
@@ -141,6 +141,66 @@ function osmFeatureStyle(
   return override ? { ...base, ...override } : base;
 }
 
+type FeatureStyleFn = (feature: GeoJSONFeature) => ShapeStyle | undefined;
+
+const validatedOsm = new WeakMap<object, GeoJSON>();
+const osmFeatureStyles = new WeakMap<object, Map<string, FeatureStyleFn>>();
+
+function osmGeoJSON(data: unknown): GeoJSON {
+  if (typeof data !== 'object' || data === null) {
+    return asGeoJSON(data);
+  }
+  const cached = validatedOsm.get(data);
+  if (cached) {
+    return cached;
+  }
+  const geo = asGeoJSON(data);
+  validatedOsm.set(data, geo);
+  return geo;
+}
+
+function osmOptionsKey(options: OsmOptions): string {
+  return JSON.stringify([
+    options.variant ?? 'dark',
+    options.layers ?? null,
+    options.styles ?? null,
+  ]);
+}
+
+function copyOsmOptions(options: OsmOptions): OsmOptions {
+  const styles = options.styles
+    ? Object.fromEntries(
+        Object.entries(options.styles).map(([layer, style]) => [layer, { ...style }]),
+      )
+    : undefined;
+  return {
+    variant: options.variant,
+    layers: options.layers ? [...options.layers] : undefined,
+    styles: styles as OsmOptions['styles'],
+  };
+}
+
+function cachedOsmFeatureStyle(
+  data: object,
+  palette: Record<OsmLayer, ShapeStyle>,
+  options: OsmOptions,
+): FeatureStyleFn {
+  const key = osmOptionsKey(options);
+  let byKey = osmFeatureStyles.get(data);
+  if (!byKey) {
+    byKey = new Map();
+    osmFeatureStyles.set(data, byKey);
+  }
+  const existing = byKey.get(key);
+  if (existing) {
+    return existing;
+  }
+  const normalized = copyOsmOptions(options);
+  const style = (feature: GeoJSONFeature) => osmFeatureStyle(feature, palette, normalized);
+  byKey.set(key, style);
+  return style;
+}
+
 /**
  * Draw a layer-tagged OSM FeatureCollection with built-in dark/light styles.
  *
@@ -149,11 +209,12 @@ function osmFeatureStyle(
  * @param options Palette, layer filter, and per-layer style overrides.
  */
 export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void {
-  const geo = asGeoJSON(data);
+  const geo = osmGeoJSON(data);
   const palette = OSM_STYLES[options.variant ?? 'dark'];
+  const featureStyle = cachedOsmFeatureStyle(geo, palette, options);
   drawGeoJSON(frame, geo, {
     camera: options.camera,
-    featureStyle: (feature) => osmFeatureStyle(feature, palette, options),
+    featureStyle,
   });
 }
 
