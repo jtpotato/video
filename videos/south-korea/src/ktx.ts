@@ -76,8 +76,8 @@ const routeStyle = {
 const travel = cues.arriveBusan - cues.departSeoul;
 const CLOSE_SPAN = 0.32;
 const WIDE_SPAN = 2.6;
-const DETAIL_SPAN_MAX = 0.55;
-const DETAIL_SPAN_MIN = 0.42;
+const DETAIL_SPAN_MAX = 0.95;
+const DETAIL_SPAN_MIN = 0.34;
 
 const stationLabel = (stop: { korean: string; latin: string }) => ({
   primary: stop.korean,
