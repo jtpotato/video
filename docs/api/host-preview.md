@@ -33,10 +33,11 @@ Handle returned by `mountPreview()` for tearing down the preview.
 
 One named scene in a project preview.
 
-| Field   | Type        | Description                               |
-| ------- | ----------- | ----------------------------------------- |
-| `name`  | `string`    | Scene name shown in the switcher and URL. |
-| `video` | `VideoSpec` | Video rendered for this scene.            |
+| Field    | Type                       | Description                                                      |
+| -------- | -------------------------- | ---------------------------------------------------------------- |
+| `name`   | `string`                   | Scene name shown in the switcher and URL.                        |
+| `video?` | `VideoSpec`                | Video rendered for this scene.                                   |
+| `load?`  | `() => Promise<VideoSpec>` | Loader for a scene code-split on demand; called once and cached. |
 
 ### `PreviewScenesOptions`
 
@@ -179,7 +180,9 @@ function loadSceneRegistry(root: string): SceneRegistry
 
 ### `prefetchScenes`
 
-Import every registered scene entry so top-level data loaders can fetch and cache before bundling.
+Import every registered scene entry so top-level data loaders fetch and cache their data.
+
+The default scene imports first so the preview can paint without waiting on the other scenes; the rest follow sequentially because their top-level data loaders share modules.
 
 ```ts
 function prefetchScenes(root: string): Promise<void>

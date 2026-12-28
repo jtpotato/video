@@ -120,7 +120,18 @@ function entrySceneName(entry: string): string {
   return basename(entry, extname(entry));
 }
 
-/** Import every registered scene entry so top-level data loaders can fetch and cache before bundling. */
+/** Order the default scene first so previews start painting before the others finish loading. */
+function defaultSceneFirst(registry: SceneRegistry): SceneDefinition[] {
+  const first = registry.scenes.find((scene) => scene.name === registry.defaultScene);
+  return first ? [first, ...registry.scenes.filter((scene) => scene !== first)] : registry.scenes;
+}
+
+/**
+ * Import every registered scene entry so top-level data loaders fetch and cache their data.
+ *
+ * The default scene imports first so the preview can paint without waiting on the other
+ * scenes; the rest follow sequentially because their top-level data loaders share modules.
+ */
 export async function prefetchScenes(root: string): Promise<void> {
   const registryPath = resolve(root, REGISTRY_FILE);
   const fallbackEntry = resolve(root, DEFAULT_ENTRY);
@@ -128,7 +139,7 @@ export async function prefetchScenes(root: string): Promise<void> {
     return;
   }
   const registry = loadSceneRegistry(root);
-  for (const scene of registry.scenes) {
+  for (const scene of defaultSceneFirst(registry)) {
     await import(pathToFileURL(resolve(root, scene.entry)).href);
   }
 }

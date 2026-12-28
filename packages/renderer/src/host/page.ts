@@ -88,15 +88,13 @@ function previewEntrySource(
   videoImports: string[],
   defaultScene: string,
 ): string {
-  const imports = videoImports
-    .map((specifier, index) => `const scene${index} = (await import('${specifier}')).default;`)
-    .join('\n');
   const entries = scenes
-    .map((scene, index) => `  { name: '${scene.name}', video: scene${index} },`)
+    .map(
+      (scene, index) =>
+        `  { name: '${scene.name}', load: () => import('${videoImports[index]}').then((m) => m.default) },`,
+    )
     .join('\n');
   return `import { mountPreviewScenes } from '@video/renderer/preview';
-
-${imports}
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 

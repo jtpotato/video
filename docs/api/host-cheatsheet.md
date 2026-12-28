@@ -20,7 +20,8 @@ interface PreviewHandle {
 }
 interface PreviewScene {
   name: string;
-  video: VideoSpec;
+  video?: VideoSpec;
+  load?: () => Promise<VideoSpec>;
 }
 interface PreviewScenesOptions extends PreviewOptions {
   defaultScene?: string;

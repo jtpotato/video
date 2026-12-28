@@ -35,29 +35,66 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 
 const root = process.cwd();
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
-await prefetchScenes(root);
 const { htmlPath } = resolvePreviewPage(root);
 const { default: page } = await import(pathToFileURL(htmlPath).href);
 
+function isFile(path: string): boolean {
+  return existsSync(path) && statSync(path).isFile();
+}
+
 function serveFont(pathname: string): Response {
   const file = resolve(fontsDir, basename(pathname));
-  if (existsSync(file) && statSync(file).isFile()) {
+  if (isFile(file)) {
     return new Response(Bun.file(file));
   }
   return new Response('Not found', { status: 404 });
+}
+
+let prefetch: Promise<void> | undefined;
+let prefetching = false;
+
+function startPrefetch(): void {
+  if (prefetch) {
+    return;
+  }
+  prefetching = true;
+  prefetch = prefetchScenes(root)
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Scene data prefetch failed: ${message}`);
+    })
+    .finally(() => {
+      prefetching = false;
+    });
+}
+
+/** Serve a static file, waiting for background data prefetch when a browser asks for a missing cache. */
+async function resolveStaticFile(pathname: string): Promise<string | undefined> {
+  const file = resolve(root, `.${pathname}`);
+  if (!file.startsWith(root + sep)) {
+    return undefined;
+  }
+  while (!isFile(file)) {
+    if (!pathname.endsWith('.json') || (prefetch && !prefetching)) {
+      return undefined;
+    }
+    startPrefetch();
+    await Bun.sleep(25);
+  }
+  return file;
 }
 
 const server = Bun.serve({
   port,
   development: true,
   routes: { '/': page },
-  fetch(request) {
+  async fetch(request) {
     const pathname = new URL(request.url).pathname;
     if (pathname.startsWith('/fonts/')) {
       return serveFont(pathname);
     }
-    const file = resolve(root, `.${pathname}`);
-    if (file.startsWith(root + sep) && existsSync(file) && statSync(file).isFile()) {
+    const file = await resolveStaticFile(pathname);
+    if (file) {
       return new Response(Bun.file(file));
     }
     return new Response('Not found', { status: 404 });

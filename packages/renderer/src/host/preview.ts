@@ -23,7 +23,9 @@ export interface PreviewScene {
   /** Scene name shown in the switcher and URL. */
   name: string;
   /** Video rendered for this scene. */
-  video: VideoSpec;
+  video?: VideoSpec;
+  /** Loader for a scene code-split on demand; called once and cached. */
+  load?: () => Promise<VideoSpec>;
 }
 
 /** Options for `mountPreviewScenes()`. */
@@ -428,7 +430,31 @@ function validateScenes(scenes: PreviewScene[]): Set<string> {
   if (names.size !== scenes.length) {
     throw new Error('Scene names must be unique');
   }
+  for (const scene of scenes) {
+    if (!scene.video && !scene.load) {
+      throw new Error(`Scene "${scene.name}" requires a video or load function`);
+    }
+  }
   return names;
+}
+
+async function loadSceneVideo(
+  scene: PreviewScene,
+  cache: Map<string, VideoSpec>,
+): Promise<VideoSpec> {
+  if (scene.video) {
+    return scene.video;
+  }
+  const cached = cache.get(scene.name);
+  if (cached) {
+    return cached;
+  }
+  if (!scene.load) {
+    throw new Error(`Scene "${scene.name}" has no loader`);
+  }
+  const video = await scene.load();
+  cache.set(scene.name, video);
+  return video;
 }
 
 function defaultSceneName(scenes: PreviewScene[], requested?: string): string {
@@ -469,6 +495,44 @@ function updateSceneTabs(switcher: SceneSwitcher | undefined, active: string): v
   }
 }
 
+interface SceneMounter {
+  mount(name: string): Promise<void>;
+  destroy(): void;
+}
+
+function createSceneMounter(
+  canvas: HTMLCanvasElement,
+  scenes: PreviewScene[],
+  options: PreviewScenesOptions,
+): SceneMounter {
+  let handle: PreviewHandle | undefined;
+  let generation = 0;
+  const loaded = new Map<string, VideoSpec>();
+  return {
+    async mount(name) {
+      const token = ++generation;
+      const scene = scenes.find((item) => item.name === name)!;
+      let video: VideoSpec;
+      try {
+        video = await loadSceneVideo(scene, loaded);
+      } catch (error) {
+        console.error(`Failed to load scene "${scene.name}":`, error);
+        return;
+      }
+      if (token !== generation) {
+        return;
+      }
+      handle?.destroy();
+      handle = mountPreview(canvas, video, options);
+    },
+    destroy() {
+      generation += 1;
+      handle?.destroy();
+      handle = undefined;
+    },
+  };
+}
+
 /**
  * Mount a project preview with scene tabs that swap the active video without reloading.
  *
@@ -497,13 +561,8 @@ export function mountPreviewScenes(
 ): PreviewScenesHandle {
   const names = validateScenes(scenes);
   let activeName = resolveInitialScene(scenes, defaultSceneName(scenes, options.defaultScene));
-  let handle: PreviewHandle | undefined;
   let switcher: SceneSwitcher | undefined;
-  const mountActive = (): void => {
-    handle?.destroy();
-    const scene = scenes.find((item) => item.name === activeName)!;
-    handle = mountPreview(canvas, scene.video, options);
-  };
+  const mounter = createSceneMounter(canvas, scenes, options);
   const select = (name: string): void => {
     if (!names.has(name) || name === activeName) {
       return;
@@ -511,17 +570,16 @@ export function mountPreviewScenes(
     activeName = name;
     updateSceneTabs(switcher, activeName);
     writeSceneParam(activeName);
-    mountActive();
+    void mounter.mount(activeName);
   };
   switcher = mountSceneSwitcher(canvas, scenes, options, { active: activeName, onSelect: select });
   writeSceneParam(activeName);
-  mountActive();
+  void mounter.mount(activeName);
   return {
     select,
     active: () => activeName,
     destroy() {
-      handle?.destroy();
-      handle = undefined;
+      mounter.destroy();
       switcher?.bar.remove();
       switcher = undefined;
     },

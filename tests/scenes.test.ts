@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import {
   loadSceneRegistry,
+  prefetchScenes,
   resolveCliScenes,
   sceneOutputPaths,
 } from '../packages/renderer/src/host/scenes.ts';
@@ -61,6 +62,25 @@ describe('scene registry', () => {
       'scenes.json': JSON.stringify({ scenes: { arrival: 'src/video.ts' } }),
     });
     expect(loadSceneRegistry(root).defaultScene).toBe('arrival');
+  });
+});
+
+describe('scene prefetch', () => {
+  test('imports the default scene first, then the remaining scenes in order', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'video-scenes-order-')), 'order.log');
+    dirs.push(join(log, '..'));
+    const entry = (name: string) =>
+      `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, '${name}');\nexport default {};\n`;
+    const root = tempProject({
+      'src/video.ts': entry('arrival'),
+      'src/walk.ts': entry('walk'),
+      'scenes.json': JSON.stringify({
+        default: 'walk',
+        scenes: { arrival: 'src/video.ts', walk: 'src/walk.ts' },
+      }),
+    });
+    await prefetchScenes(root);
+    expect(readFileSync(log, 'utf8')).toBe('walkarrival');
   });
 });
 

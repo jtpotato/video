@@ -48,9 +48,10 @@ describe('preview page resolution', () => {
     );
     const entry = readFileSync(join(cacheDir, 'entry.ts'), 'utf8');
     expect(entry).toContain("from '@video/renderer/preview'");
-    expect(entry).toContain("const scene0 = (await import('../../../../src/video.ts')).default;");
+    expect(entry).toContain(
+      "{ name: 'default', load: () => import('../../../../src/video.ts').then((m) => m.default) },",
+    );
     expect(entry).toContain('mountPreviewScenes(');
-    expect(entry).toContain("{ name: 'default', video: scene0 }");
     expect(entry).toContain("{ defaultScene: 'default' }");
   });
 });
@@ -77,7 +78,7 @@ describe('preview page overrides', () => {
 });
 
 describe('preview page scene registry', () => {
-  test('generates one entry importing every registered scene in order', () => {
+  test('generates one entry with a lazy loader for every registered scene in order', () => {
     const root = tempProject();
     writeFileSync(join(root, 'src/walk.ts'), 'export default {};\n');
     writeFileSync(
@@ -91,10 +92,13 @@ describe('preview page scene registry', () => {
     const cacheDir = join(root, 'node_modules/.cache/@video/renderer');
     expect(page).toEqual({ htmlPath: join(cacheDir, 'index.html'), generated: true });
     const entry = readFileSync(join(cacheDir, 'entry.ts'), 'utf8');
-    expect(entry).toContain("const scene0 = (await import('../../../../src/video.ts')).default;");
-    expect(entry).toContain("const scene1 = (await import('../../../../src/walk.ts')).default;");
-    expect(entry).toContain("{ name: 'arrival', video: scene0 }");
-    expect(entry).toContain("{ name: 'walk', video: scene1 }");
+    expect(entry).toContain(
+      "{ name: 'arrival', load: () => import('../../../../src/video.ts').then((m) => m.default) },",
+    );
+    expect(entry).toContain(
+      "{ name: 'walk', load: () => import('../../../../src/walk.ts').then((m) => m.default) },",
+    );
+    expect(entry.indexOf("name: 'arrival'")).toBeLessThan(entry.indexOf("name: 'walk'"));
     expect(entry).toContain("{ defaultScene: 'walk' }");
   });
 
