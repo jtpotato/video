@@ -18,6 +18,16 @@ const avatar = await loadImage(new URL('../assets/joels-notes.jpg', import.meta.
 
 const koreanLabel = '별내별가람';
 const latinLabel = 'ByeollaeByeolgaram';
+const line4Blue = '#00A4E3';
+const ink = '#1c2430';
+const paper = '#f4f2ec';
+const codeStyle = {
+  fill: '#ffffff',
+  stroke: '#c9c4b8',
+  lineWidth: 1.5,
+  color: ink,
+  fontWeight: 600,
+};
 
 function drawArrivalLabel(f: Frame, at: Vec2, alpha: number): void {
   const korean = {
@@ -43,10 +53,78 @@ function drawArrivalLabel(f: Frame, at: Vec2, alpha: number): void {
   const height = korean.fontSize + gap + latin.fontSize + padY * 2;
   const cx = at[0];
   const cy = at[1] - 178;
-  f.plate([cx - width / 2, cy - height / 2, width, height], { radius: 16, alpha }, () => {
-    f.text(koreanLabel, cx, cy - (latin.fontSize + gap) / 2, korean);
-    f.text(latinLabel, cx, cy + (korean.fontSize + gap) / 2, latin);
+  f.plate(
+    [cx - width / 2, cy - height / 2, width, height],
+    {
+      radius: 16,
+      alpha,
+      shadowColor: 'rgba(28, 36, 48, 0.18)',
+      shadowBlur: 16,
+      shadowOffsetY: 5,
+    },
+    () => {
+      f.text(koreanLabel, cx, cy - (latin.fontSize + gap) / 2, korean);
+      f.text(latinLabel, cx, cy + (korean.fontSize + gap) / 2, latin);
+    },
+  );
+}
+
+function drawBasemap(f: Frame): void {
+  f.clear(f.theme.background);
+  f.osm(basemap, { variant: 'light' });
+}
+
+function drawLine4(f: Frame): void {
+  f.track(line4Full, {
+    color: line4Blue,
+    width: 12,
+    casing: { color: '#ffffff', width: 18 },
   });
+  f.station(buramsanStation, 'Buramsan', {
+    code: '409',
+    radius: 9,
+    color: line4Blue,
+    fill: '#ffffff',
+    dotColor: ink,
+    ringWidth: 3.5,
+    alpha: 0.9,
+    labelOffset: [0, 40],
+    labelStyle: {
+      fontSize: 20,
+      color: f.theme.muted,
+      strokeColor: paper,
+      strokeWidth: 4,
+    },
+    codeStyle,
+  });
+}
+
+function drawArrival(f: Frame): void {
+  const at = f.arrival(line4, {
+    start: 'trainApproach',
+    duration: timeline.trainArrives - timeline.trainApproach,
+    from: 0.58,
+    code: '408',
+    track: false,
+    pin: {
+      metres: 160,
+      color: '#d98a2b',
+      ring: '#ffffff',
+      ringWidth: 5,
+      glow: false,
+      shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
+      image: avatar,
+    },
+    station: {
+      radius: 14,
+      color: line4Blue,
+      fill: '#ffffff',
+      dotColor: ink,
+      ringWidth: 4,
+      codeStyle,
+    },
+  });
+  drawArrivalLabel(f, at, f.fade(timeline.trainArrives - 0.35, undefined, 0.6));
 }
 
 export default video({
@@ -54,43 +132,26 @@ export default video({
   duration: 9.5,
   markers: timeline,
   theme: {
-    background: '#071324',
-    water: '#071324',
-    land: '#102238',
-    border: '#2b5278',
-    foreground: '#eaf4ff',
-    muted: '#8aa8c6',
-    accent: '#00b4e6',
-    grid: '#1b3a58',
+    background: paper,
+    water: '#d8e4ec',
+    land: paper,
+    border: '#c9c4b8',
+    foreground: ink,
+    muted: '#6f7680',
+    accent: line4Blue,
+    grid: '#e2ded4',
+    plate: '#ffffff',
+    plateBorder: 'rgba(28, 36, 48, 0.14)',
   },
   camera: [
     [0, [127.072, 37.662, 127.125, 37.683, 0.05]],
     [timeline.trainArrives, [127.098, 37.663, 127.124, 37.675, 0.1]],
   ],
   render: [
+    drawBasemap,
     (f) => {
-      f.clear(f.theme.water);
-      f.osm(basemap);
-    },
-    (f) => {
-      f.station(buramsanStation, 'Buramsan', {
-        code: '409',
-        radius: 10,
-        alpha: 0.8,
-        labelOffset: [0, 42],
-        labelStyle: { fontSize: 22, color: f.theme.muted },
-      });
-      f.track(line4Full, { color: '#00A4E3', width: 14 });
-      const at = f.arrival(line4, {
-        start: 'trainApproach',
-        duration: timeline.trainArrives - timeline.trainApproach,
-        from: 0.58,
-        code: '408',
-        track: false,
-        pin: { metres: 160, color: '#ffd166', image: avatar },
-        station: { radius: 16 },
-      });
-      drawArrivalLabel(f, at, f.fade('trainArrives', undefined, 0.6));
+      drawLine4(f);
+      drawArrival(f);
     },
   ],
 });
