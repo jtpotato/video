@@ -49,6 +49,7 @@ video/
 │       │   │   ├── osm.ts                 # Host-side OSM CLI and re-exports of browser-safe Overpass fetch helpers
 │       │   │   ├── page.ts                # Generate the default browser preview page for a video project
 │       │   │   ├── preview.ts             # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
+│       │   │   ├── render-worker.ts       # Child-process worker: renders one frame range and encodes an H.264 segment
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation

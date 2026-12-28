@@ -124,8 +124,8 @@ at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBench
 - **Never commit easily-regenerated or large data files** (e.g. `videos/*/src/data/*.json`):
   the library should auto-fetch and cache missing data instead of requiring manual setup
   commands (ease of use: the library should just work).
-- **Renderer changes: benchmark before/after** (`bun run bench --save baseline.json`, then
-  `bun run bench --baseline baseline.json --max-regression 10`) so rendering never regresses.
+- **Benchmark renderer changes when cheap and quiet** (`bun run bench --save baseline.json`,
+  then `--baseline baseline.json --max-regression 10`); skip comparisons on a busy machine.
 - **Engine changes: change the renderer directly** — don't wait or work around it. The API
   doesn't need to stay stable (distribution is clone-the-repo). **Rewriting is free**:
   prefer the right design over preserving existing code.

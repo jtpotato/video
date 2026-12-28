@@ -253,6 +253,21 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`sceneOutputPaths`](#sceneoutputpaths-1)
 - [Host: render](#host-render)
   - [`RenderOptions`](#renderoptions)
+  - [`FrameChunk`](#framechunk)
+  - [`EncodePlan`](#encodeplan)
+  - [`OutputPlan`](#outputplan)
+  - [`RenderJob`](#renderjob)
+  - [`MIN_PARALLEL_FRAMES`](#min_parallel_frames)
+  - [`autoWorkerCount`](#autoworkercount)
+  - [`resolveWorkerCount`](#resolveworkercount)
+  - [`splitFrames`](#splitframes)
+  - [`shouldRenderParallel`](#shouldrenderparallel)
+  - [`buildConcatList`](#buildconcatlist)
+  - [`buildFFmpegArgs`](#buildffmpegargs)
+  - [`buildSegmentArgs`](#buildsegmentargs)
+  - [`buildConcatArgs`](#buildconcatargs)
+  - [`spawnFFmpeg`](#spawnffmpeg)
+  - [`streamFrames`](#streamframes)
   - [`renderVideo`](#rendervideo)
 - [Host: verify](#host-verify)
   - [`SampleOptions`](#sampleoptions)
@@ -3214,22 +3229,161 @@ Source: `packages/renderer/src/host/render.ts`
 
 Options for `renderVideo()`.
 
-| Field       | Type     | Description                                                        |
-| ----------- | -------- | ------------------------------------------------------------------ |
-| `out?`      | `string` | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`). |
-| `start?`    | `number` | Start time in seconds (default 0).                                 |
-| `duration?` | `number` | Override video duration in seconds.                                |
-| `fps?`      | `number` | Override frames per second.                                        |
-| `scale?`    | `number` | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).     |
-| `audio?`    | `string` | Override audio file (relative to `projectDir` or absolute).        |
-| `ffmpeg?`   | `string` | ffmpeg executable (default `ffmpeg`).                              |
-| `crf?`      | `number` | H.264 CRF quality, lower is better (default 18).                   |
+| Field       | Type     | Description                                                                        |
+| ----------- | -------- | ---------------------------------------------------------------------------------- |
+| `out?`      | `string` | Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`).                 |
+| `start?`    | `number` | Start time in seconds (default 0).                                                 |
+| `duration?` | `number` | Override video duration in seconds.                                                |
+| `fps?`      | `number` | Override frames per second.                                                        |
+| `scale?`    | `number` | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                     |
+| `audio?`    | `string` | Override audio file (relative to `projectDir` or absolute).                        |
+| `ffmpeg?`   | `string` | ffmpeg executable (default `ffmpeg`).                                              |
+| `crf?`      | `number` | H.264 CRF quality, lower is better (default 18).                                   |
+| `workers?`  | `number` | Worker processes for parallel export (default auto; 0 = auto, 1 = single-process). |
+| `entry?`    | `string` | Video entry module path, required for parallel export (CLI passes the scene path). |
+
+### `FrameChunk`
+
+One contiguous frame range assigned to a worker process.
+
+| Field        | Type     | Description                                           |
+| ------------ | -------- | ----------------------------------------------------- |
+| `startFrame` | `number` | Zero-based frame offset from the start of the render. |
+| `frameCount` | `number` | Number of frames in this chunk.                       |
+
+### `EncodePlan`
+
+Encoding parameters shared by the single-process and segment ffmpeg invocations.
+
+| Field    | Type     | Description                         |
+| -------- | -------- | ----------------------------------- |
+| `width`  | `number` | Output width in pixels.             |
+| `height` | `number` | Output height in pixels.            |
+| `fps`    | `number` | Frames per second.                  |
+| `crf`    | `number` | H.264 CRF quality, lower is better. |
+| `ffmpeg` | `string` | ffmpeg executable.                  |
+
+### `OutputPlan`
+
+Output parameters for the single-process and concat ffmpeg invocations.
+
+Extends `EncodePlan`.
+
+| Field        | Type     | Description                                 |
+| ------------ | -------- | ------------------------------------------- |
+| `out`        | `string` | Output .mp4 path.                           |
+| `audioPath?` | `string` | Optional audio file to mux into the output. |
+
+### `RenderJob`
+
+Job description passed to a `render-worker.ts` child process.
+
+Extends `EncodePlan`.
+
+| Field        | Type     | Description                                 |
+| ------------ | -------- | ------------------------------------------- |
+| `entry`      | `string` | Absolute path to the video entry module.    |
+| `out`        | `string` | Output .mp4 path for this worker's segment. |
+| `start`      | `number` | Time in seconds of the chunk's first frame. |
+| `frameCount` | `number` | Number of frames this worker renders.       |
+
+### `MIN_PARALLEL_FRAMES`
+
+Renders shorter than this many frames stay on the single-process path.
+
+```ts
+const MIN_PARALLEL_FRAMES = 48
+```
+
+### `autoWorkerCount`
+
+Default worker count: CPU cores minus one, capped for encoder headroom.
+
+```ts
+function autoWorkerCount(cpus: number = availableParallelism()): number
+```
+
+### `resolveWorkerCount`
+
+Resolve the requested worker count (0 = auto) and clamp it to the frame count.
+
+```ts
+function resolveWorkerCount(requested: number, frameCount: number): number
+```
+
+### `splitFrames`
+
+Split a frame range into balanced contiguous chunks, one per worker.
+
+```ts
+function splitFrames(frameCount: number, workers: number): FrameChunk[]
+```
+
+### `shouldRenderParallel`
+
+Whether a render should use parallel child processes instead of one process.
+
+```ts
+function shouldRenderParallel(
+  plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>,
+): boolean
+```
+
+### `buildConcatList`
+
+Build the ffmpeg concat-demuxer list file contents for encoded segments.
+
+```ts
+function buildConcatList(paths: string[]): string
+```
+
+### `buildFFmpegArgs`
+
+Build ffmpeg arguments for a single-process render (video + optional audio).
+
+```ts
+function buildFFmpegArgs(plan: OutputPlan): string[]
+```
+
+### `buildSegmentArgs`
+
+Build ffmpeg arguments for one video-only segment encoded by a worker.
+
+```ts
+function buildSegmentArgs(plan: EncodePlan, out: string): string[]
+```
+
+### `buildConcatArgs`
+
+Build ffmpeg arguments to concat encoded segments and mux optional audio.
+
+```ts
+function buildConcatArgs(plan: OutputPlan, listPath: string): string[]
+```
+
+### `spawnFFmpeg`
+
+Spawn ffmpeg with raw RGBA on stdin and collect its stderr for error messages.
+
+```ts
+function spawnFFmpeg(ffmpeg: string, args: string[])
+```
+
+### `streamFrames`
+
+Render a frame range into a canvas and stream raw RGBA frames into ffmpeg.
+
+```ts
+function streamFrames(
+  params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; },
+): Promise<void>
+```
 
 ### `renderVideo`
 
 Render a video deterministically with Skia and encode it with ffmpeg.
 
-Muxes `video.audio` (or `options.audio`) when the file exists; otherwise renders silent video with a warning. Returns the absolute output path.
+Long renders split the frame range across worker child processes when an `entry` path is provided; each worker encodes a segment and the segments are concatenated with `-c copy` before audio is muxed. Short renders and renders without an entry path use the single-process path. Muxes `video.audio` (or `options.audio`) when the file exists; otherwise renders silent video with a warning. Returns the absolute output path.
 
 ```ts
 function renderVideo(
@@ -3239,11 +3393,11 @@ function renderVideo(
 ): Promise<string>
 ```
 
-| Parameter    | Type            | Description                                                                         |
-| ------------ | --------------- | ----------------------------------------------------------------------------------- |
-| `video`      | `VideoSpec`     | Video to render.                                                                    |
-| `projectDir` | `string`        | Video project directory used to resolve relative paths.                             |
-| `options`    | `RenderOptions` | Output path, time range, fps, scale, audio, ffmpeg, and CRF options. (default `{}`) |
+| Parameter    | Type            | Description                                                                                        |
+| ------------ | --------------- | -------------------------------------------------------------------------------------------------- |
+| `video`      | `VideoSpec`     | Video to render.                                                                                   |
+| `projectDir` | `string`        | Video project directory used to resolve relative paths.                                            |
+| `options`    | `RenderOptions` | Output path, time range, fps, scale, audio, ffmpeg, CRF, worker, and entry options. (default `{}`) |
 
 Re-exports `totalFrames`.
 
@@ -3852,26 +4006,27 @@ bun packages/renderer/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out
 
 Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx video-renderer [video.ts ...] [flags]`. With no entry, runs every scene in the project's `scenes.json` (or `src/video.ts`).
 
-| Flag             | Value     | Description                                                                                                                                                    |
-| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                              |
-| `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                            |
-| `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                             |
-| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                            |
-| `--fps`          | `n`       | Override frames per second.                                                                                                                                    |
-| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                               |
-| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                               |
-| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                           |
-| `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects). |
-| `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                           |
-| `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).         |
-| `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                             |
-| `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.                                                           |
-| `--cols`         | `n`       | Contact sheet columns (default 3).                                                                                                                             |
-| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                                                                                              |
-| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                                                                                         |
-| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                               |
-| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                       |
+| Flag             | Value     | Description                                                                                                                                                          |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                                    |
+| `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                                  |
+| `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                                   |
+| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                                  |
+| `--fps`          | `n`       | Override frames per second.                                                                                                                                          |
+| `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                                     |
+| `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                                     |
+| `--workers`      | `n`       | Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process. |
+| `--audio`        | `path`    | Override audio file (relative to the project directory or absolute).                                                                                                 |
+| `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).       |
+| `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                                 |
+| `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).               |
+| `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                                   |
+| `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.                                                                 |
+| `--cols`         | `n`       | Contact sheet columns (default 3).                                                                                                                                   |
+| `--tile`         | `n`       | Contact sheet tile width in pixels (default 480).                                                                                                                    |
+| `--samples`      | `n`       | Number of evenly spaced contact-sheet samples (default 8; 0 disables).                                                                                               |
+| `--times`        | `a,b,c`   | Explicit contact-sheet sample times in seconds, comma-separated.                                                                                                     |
+| `--verify-scale` | `n`       | Resolution multiplier for `--check` renders (default 1).                                                                                                             |
 
 ### OSM fetch CLI
 

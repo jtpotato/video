@@ -55,7 +55,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--workers n] [--audio path] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
   '       bun packages/renderer/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url]\n' +
   '       bun packages/renderer/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url]';
@@ -84,6 +84,9 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   }),
   '--crf': numFlag('--crf', (args, value) => {
     args.options.crf = value;
+  }),
+  '--workers': numFlag('--workers', (args, value) => {
+    args.options.workers = value;
   }),
   '--audio': (args, value) => {
     args.options.audio = value;
@@ -222,6 +225,7 @@ interface SceneContext {
   args: Args;
   paths: SceneOutputPaths;
   prefix: string;
+  entry: string;
 }
 
 function runStill(context: SceneContext): void {
@@ -251,11 +255,11 @@ function runSheet(context: SceneContext): void {
 }
 
 async function runRender(context: SceneContext): Promise<void> {
-  const { video, projectDir, args, paths } = context;
+  const { video, projectDir, args, paths, entry } = context;
   if (args.still !== undefined || args.check || args.sheet) {
     return;
   }
-  const options = { ...args.options, out: args.options.out ?? paths.render };
+  const options = { ...args.options, out: args.options.out ?? paths.render, entry };
   await renderVideo(video, projectDir, options);
 }
 
@@ -264,7 +268,7 @@ async function runScene(scene: ResolvedScene, args: Args, multi: boolean): Promi
   const projectDir = findProjectDir(scene.path);
   const prefix = multi ? `[${scene.name}] ` : '';
   const paths = sceneOutputPaths(scene.name, multi, video.name, args.still ?? 0);
-  const context: SceneContext = { video, projectDir, args, paths, prefix };
+  const context: SceneContext = { video, projectDir, args, paths, prefix, entry: scene.path };
   runStill(context);
   runVerify(context);
   runSheet(context);

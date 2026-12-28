@@ -48,6 +48,12 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     description: 'H.264 CRF quality, lower is better (default 18).',
   },
   {
+    flag: '--workers',
+    value: 'n',
+    description:
+      'Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process.',
+  },
+  {
     flag: '--audio',
     value: 'path',
     description: 'Override audio file (relative to the project directory or absolute).',
