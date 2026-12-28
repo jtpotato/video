@@ -9,13 +9,20 @@ import {
   type LonLat,
   pointAlongRoute,
   type Size,
+  timeline,
   tween,
   video,
 } from '@video/renderer';
 
-import timeline from '../flights-timeline.json';
 import { flightTracks } from './data/flight-tracks.ts';
 import { flightPinStyle, stationStyle, theme, walkAmber } from './theme.ts';
+
+const cues = timeline({
+  departMel: 0.15,
+  arriveTpe: 5.55,
+  departTpe: 6.35,
+  arriveIcn: 10.55,
+});
 
 export const world = await loadWorldMap();
 
@@ -41,9 +48,9 @@ export interface FlightPose {
 }
 
 export function flightPoseAt(time: number): FlightPose {
-  const leg1 = tween(time, timeline.departMel, timeline.arriveTpe - timeline.departMel);
-  const leg2 = tween(time, timeline.departTpe, timeline.arriveIcn - timeline.departTpe);
-  const onSecondLeg = time >= timeline.departTpe;
+  const leg1 = tween(time, cues.departMel, cues.arriveTpe - cues.departMel);
+  const leg2 = tween(time, cues.departTpe, cues.arriveIcn - cues.departTpe);
+  const onSecondLeg = time >= cues.departTpe;
   const at = onSecondLeg
     ? pointAlongRoute(legRoutes.tpeIcn, leg2)
     : pointAlongRoute(legRoutes.melTpe, leg1);
@@ -76,13 +83,13 @@ export function flightCameraAt(time: number, viewport: Size): Camera {
   const pose = flightPoseAt(time);
   const leg1Camera = followCamera(legRoutes.melTpe, pose.leg1, LEG_VIEWS.leg1, viewport);
   const leg2Camera = followCamera(legRoutes.tpeIcn, pose.leg2, LEG_VIEWS.leg2, viewport);
-  if (time <= timeline.arriveTpe) {
+  if (time <= cues.arriveTpe) {
     return leg1Camera;
   }
-  if (time >= timeline.departTpe) {
+  if (time >= cues.departTpe) {
     return leg2Camera;
   }
-  const blend = tween(time, timeline.arriveTpe, timeline.departTpe - timeline.arriveTpe);
+  const blend = tween(time, cues.arriveTpe, cues.departTpe - cues.arriveTpe);
   return lerpCamera(leg1Camera, leg2Camera, blend);
 }
 
@@ -124,7 +131,7 @@ function drawLabels(f: Frame): void {
     { primary: 'Taipei', secondary: 'RCTP · TPE' },
     {
       offset: [-210, -110],
-      alpha: f.fade(timeline.arriveTpe - 1.4, undefined, 0.7),
+      alpha: f.fade(cues.arriveTpe - 1.4, undefined, 0.7),
     },
   );
   f.placeLabel(
@@ -132,7 +139,7 @@ function drawLabels(f: Frame): void {
     { primary: 'Incheon', secondary: 'RKSI · ICN' },
     {
       offset: [0, -152],
-      alpha: f.fade(timeline.arriveIcn - 1.2, undefined, 0.7),
+      alpha: f.fade(cues.arriveIcn - 1.2, undefined, 0.7),
     },
   );
 }
@@ -144,13 +151,13 @@ function drawLegCallouts(f: Frame, leg1: number, leg2: number): void {
     offset: [-170, -120],
     color: walkAmber,
     size: 22,
-    alpha: f.fade(timeline.departMel + 0.8, timeline.arriveTpe - 0.4, 0.5) * Math.min(1, leg1 * 4),
+    alpha: f.fade(cues.departMel + 0.8, cues.arriveTpe - 0.4, 0.5) * Math.min(1, leg1 * 4),
   });
   f.callout(second, 'CI160 · RCTP → RKSI', {
     offset: [180, 90],
     color: walkAmber,
     size: 22,
-    alpha: f.fade(timeline.departTpe + 0.4, timeline.arriveIcn - 0.8, 0.5) * Math.min(1, leg2 * 4),
+    alpha: f.fade(cues.departTpe + 0.4, cues.arriveIcn - 0.8, 0.5) * Math.min(1, leg2 * 4),
   });
 }
 
@@ -170,7 +177,7 @@ function drawFlights(f: Frame, pose: FlightPose): void {
 export default video({
   name: 'south-korea-flights',
   duration: 11.35,
-  markers: timeline,
+  markers: cues,
   theme,
   render: [
     (f) => {

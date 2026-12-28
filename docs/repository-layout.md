@@ -141,8 +141,7 @@ video/
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
-│   │   ├── package.json                   # Reference video scripts and dependencies
-│   │   └── timeline.json
+│   │   └── package.json                   # Reference video scripts and dependencies
 │   ├── south-korea/
 │   │   ├── src/
 │   │   │   ├── data/
@@ -161,13 +160,8 @@ video/
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
-│   │   ├── flights-timeline.json
-│   │   ├── geology-timeline.json
-│   │   ├── ktx-timeline.json
 │   │   ├── package.json
-│   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
-│   │   ├── timeline.json
-│   │   └── walk-timeline.json
+│   │   └── scenes.json                    # Scene registry: named video entries and the default preview scene
 │   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
 ├── .bun-version                           # Pinned Bun version for CI and local setup
 ├── .gitignore

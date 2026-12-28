@@ -1,9 +1,15 @@
 /** @layout Reference VideoSpec: world map, camera track, route, markers */
 
 import { loadWorldMap } from '@video/data';
-import { video } from '@video/renderer';
+import { timeline, video } from '@video/renderer';
 
-import timeline from '../timeline.json';
+const cues = timeline({
+  intro: 0,
+  zoomEurope: 2.4,
+  drawRoute: 5.0,
+  showCities: 7.4,
+  outro: 10.2,
+});
 
 const { borders, countries } = await loadWorldMap();
 
@@ -20,12 +26,12 @@ const cities: [string, [number, number], string][] = [
 const highlighted = new Set(['826', '250', '380']); // UK, France, Italy
 
 export default video({
-  markers: timeline,
+  markers: cues,
   duration: 12,
   camera: [
     [0, [-170, -60, 170, 75, 0.04]],
-    [timeline.zoomEurope, [-15, 35, 25, 60, 0.12]],
-    [timeline.drawRoute + 0.8, [-6, 38, 18, 55, 0.15]],
+    [cues.zoomEurope, [-15, 35, 25, 60, 0.12]],
+    [cues.drawRoute + 0.8, [-6, 38, 18, 55, 0.15]],
   ],
   theme: {
     background: '#081122',
@@ -52,7 +58,7 @@ export default video({
     },
     [
       0.2,
-      timeline.zoomEurope + 0.6,
+      cues.zoomEurope + 0.6,
       (f) => {
         f.text('Maps that move with your story', 90, 110, {
           size: 68,
@@ -75,7 +81,7 @@ export default video({
       [0.4, 0.8],
     ],
     [
-      timeline.showCities - 0.1,
+      cues.showCities - 0.1,
       'outro',
       (f) =>
         cities.forEach(([name, loc, color], i) =>
@@ -88,7 +94,7 @@ export default video({
       [0.3, 0.8],
     ],
     [
-      timeline.drawRoute + 2.4,
+      cues.drawRoute + 2.4,
       'outro',
       (f) =>
         f.callout(f.screen(route[1]!), 'Animated route + screen-space labels', {

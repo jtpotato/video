@@ -8,11 +8,11 @@ import {
   type GeologyHighlight,
   type LonLat,
   type LonLatBounds,
+  timeline,
   type Vec2,
   video,
 } from '@video/renderer';
 
-import timeline from '../geology-timeline.json';
 import {
   categoryForFeature,
   geologyAttributions,
@@ -27,6 +27,13 @@ import {
   towns,
 } from './geology-data.ts';
 import { paper, theme } from './theme.ts';
+
+const cues = timeline({
+  bukhansan: 1.8,
+  seoulgranite: 6.4,
+  gwanaksan: 11.0,
+  granites: 15.4,
+});
 
 export const DURATION = 18.6;
 const VIEWPORT = { width: 1920, height: 1080 };
@@ -60,10 +67,10 @@ interface Anchor {
 
 /** Granite regions in story order (clockwise around Seoul), each with its time window. */
 export const regionSchedule: RegionWindow[] = [
-  { region: graniteRegion('bukhansan'), start: timeline.bukhansan, end: timeline.seoulgranite },
-  { region: graniteRegion('seoulgranite'), start: timeline.seoulgranite, end: timeline.gwanaksan },
-  { region: graniteRegion('gwanaksan'), start: timeline.gwanaksan, end: timeline.granites },
-  { region: graniteRegion('granites'), start: timeline.granites, end: DURATION },
+  { region: graniteRegion('bukhansan'), start: cues.bukhansan, end: cues.seoulgranite },
+  { region: graniteRegion('seoulgranite'), start: cues.seoulgranite, end: cues.gwanaksan },
+  { region: graniteRegion('gwanaksan'), start: cues.gwanaksan, end: cues.granites },
+  { region: graniteRegion('granites'), start: cues.granites, end: DURATION },
 ];
 
 /** Highlight state at a moment: which granite region is up and how strongly (0..1). */
@@ -114,13 +121,13 @@ const GRANITES = graniteRegion('granites').bounds;
 /** 3D camera flight: tilt in from the overview, orbit each highlighted pluton, zoom back out. */
 export const camera3dKeys: Camera3DTimedKey[] = [
   [0, view(OVERVIEW_BOUNDS, 32, -56)],
-  [timeline.bukhansan - 0.05, view(BUKHANSAN, 55, -44)],
-  [timeline.seoulgranite - 0.45, view(BUKHANSAN, 56, -22)],
-  [timeline.seoulgranite + 0.05, view(SEOUL_GRANITE, 55, 4)],
-  [timeline.gwanaksan - 0.45, view(SEOUL_GRANITE, 56, 26)],
-  [timeline.gwanaksan + 0.05, view(GWANAKSAN, 54, 8)],
-  [timeline.granites - 0.45, view(GWANAKSAN, 55, -14)],
-  [timeline.granites + 0.2, view(GRANITES, 48, 10)],
+  [cues.bukhansan - 0.05, view(BUKHANSAN, 55, -44)],
+  [cues.seoulgranite - 0.45, view(BUKHANSAN, 56, -22)],
+  [cues.seoulgranite + 0.05, view(SEOUL_GRANITE, 55, 4)],
+  [cues.gwanaksan - 0.45, view(SEOUL_GRANITE, 56, 26)],
+  [cues.gwanaksan + 0.05, view(GWANAKSAN, 54, 8)],
+  [cues.granites - 0.45, view(GWANAKSAN, 55, -14)],
+  [cues.granites + 0.2, view(GRANITES, 48, 10)],
   [DURATION, view(GRANITES, 42, 34)],
 ];
 
@@ -245,7 +252,7 @@ function drawTown(f: Frame, town: Town): void {
 }
 
 function drawTitle(f: Frame): void {
-  const alpha = f.fade(0.15, timeline.bukhansan - 0.5, 0.6);
+  const alpha = f.fade(0.15, cues.bukhansan - 0.5, 0.6);
   if (alpha <= 0) {
     return;
   }
@@ -299,7 +306,7 @@ export function drawLegend(f: Frame): void {
 export default video({
   name: 'south-korea-geology',
   duration: DURATION,
-  markers: timeline,
+  markers: cues,
   theme,
   camera3d: camera3dKeys,
   render: [

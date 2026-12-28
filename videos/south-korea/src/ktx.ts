@@ -9,17 +9,22 @@ import {
   lonLatToWorld,
   pointAlongRoute,
   type ShapeStyle,
+  timeline,
   type Vec2,
   video,
   WORLD_SIZE,
   worldToLonLat,
 } from '@video/renderer';
 
-import timeline from '../ktx-timeline.json';
 import { dataCache } from './data/cache.ts';
 import { ktxPath, ktxRoute, type KtxStop, ktxStops } from './data/ktx.ts';
 import { simplifyBasemap } from './data/simplify.ts';
 import { stationStyle, theme, walkAmber } from './theme.ts';
+
+const cues = timeline({
+  departSeoul: 0.15,
+  arriveBusan: 10.75,
+});
 
 const DETAIL_LAYERS: readonly OsmLayer[] = [
   'green',
@@ -46,7 +51,7 @@ export const busanBasemap = simplifyBasemap(
   }),
 );
 
-const travel = timeline.arriveBusan - timeline.departSeoul;
+const travel = cues.arriveBusan - cues.departSeoul;
 
 const routeStyle = {
   color: walkAmber,
@@ -63,17 +68,17 @@ const CLOSE_SPAN = 0.32;
 const WIDE_SPAN = 2.6;
 
 function progressAt(time: number): number {
-  const raw = Math.max(0, Math.min(1, (time - timeline.departSeoul) / travel));
+  const raw = Math.max(0, Math.min(1, (time - cues.departSeoul) / travel));
   return easeInOutQuad(raw);
 }
 
 function passTime(fraction: number): number {
   const raw = fraction < 0.5 ? Math.sqrt(fraction / 2) : 1 - Math.sqrt((1 - fraction) / 2);
-  return timeline.departSeoul + raw * travel;
+  return cues.departSeoul + raw * travel;
 }
 
 function spanAt(time: number): number {
-  const raw = Math.max(0, Math.min(1, (time - timeline.departSeoul) / travel));
+  const raw = Math.max(0, Math.min(1, (time - cues.departSeoul) / travel));
   return CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * raw) ** 2;
 }
 
@@ -134,7 +139,7 @@ function drawCityBasemaps(f: Frame): void {
   if (alpha <= 0) {
     return;
   }
-  const basemap = f.time < timeline.arriveBusan / 2 ? seoulBasemap : busanBasemap;
+  const basemap = f.time < cues.arriveBusan / 2 ? seoulBasemap : busanBasemap;
   f.withAlpha(alpha, () => {
     f.rect([0, 0, f.size.width, f.size.height], f.theme.background);
     f.osm(basemap, { variant: 'light', styles: DETAIL_STYLES });
@@ -162,7 +167,7 @@ function drawRouteCallout(f: Frame): void {
     offset: [190, -110],
     color: walkAmber,
     size: 22,
-    alpha: f.fade(timeline.departSeoul + 3.6, timeline.arriveBusan - 2.6, 0.5),
+    alpha: f.fade(cues.departSeoul + 3.6, cues.arriveBusan - 2.6, 0.5),
   });
 }
 
@@ -211,7 +216,7 @@ function drawAttributions(f: Frame): void {
 export default video({
   name: 'south-korea-ktx',
   duration: DURATION,
-  markers: timeline,
+  markers: cues,
   theme,
   camera,
   render: [drawWorld, drawCityBasemaps, drawJourney, drawAttributions],
