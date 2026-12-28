@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { Frame, type FrameOptions } from '@video/renderer';
+import { Frame, type FrameOptions, renderFrame, video } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -80,4 +80,19 @@ test('accepts loaded data objects carrying an attribution list', () => {
   expect(texts()).toEqual([
     '© OpenStreetMap contributors (ODbL 1.0) · Route: OpenStreetMap (ODbL 1.0)',
   ]);
+});
+
+test('video-level attribution draws credits on top of render layers', () => {
+  const { ctx, calls } = createMockCtx();
+  const spec = video({
+    duration: 1,
+    attribution: [{ text: 'Source A' }, { text: 'Source B' }, { position: 'top-left' }],
+    render: (f) => f.text('Draw me', 10, 10, 20),
+  });
+  renderFrame(spec, ctx, 0.5);
+  const texts = calls
+    .filter((call) => call.name === 'fillText')
+    .map((call) => String(call.args[0]));
+  expect(texts).toContain('Draw me');
+  expect(texts.join(' ')).toContain('Source A · Source B');
 });

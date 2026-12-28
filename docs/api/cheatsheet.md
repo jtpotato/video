@@ -19,7 +19,8 @@ interface VideoSpec {
   theme?: ThemeOverrides;
   audio?: string;
   markers?: Record<string, number>;
-  camera?: CameraKey[];
+  attribution?: AttributionItem | readonly AttributionItem[];
+  camera?: CameraKey[] | ((frame: Frame) => Camera);
   camera3d?: Camera3DTimedKey[];
   render: SceneLayer;
 }

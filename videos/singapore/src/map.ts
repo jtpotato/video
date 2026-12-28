@@ -1,6 +1,5 @@
 /** @layout Shared basemap, MRT line tracks, and attribution layers for the singapore scenes */
 
-import type { WithAttribution } from '@video/data';
 import { type Frame, type LonLat, printStationStyle } from '@video/renderer';
 
 import { maxwellBasemap, westBasemap } from './data/basemap.ts';
@@ -8,7 +7,6 @@ import {
   boonLay,
   cityHall,
   ewlPath,
-  lineAttributions,
   marinaBay,
   nslPath,
   rafflesPlace,
@@ -16,8 +14,6 @@ import {
   telPath,
 } from './data/lines.ts';
 import { ewlGreen, nslRed, paper, telBrown } from './theme.ts';
-
-type Basemap = WithAttribution<Parameters<Frame['osm']>[0]>;
 
 type StationLabel = {
   location: LonLat;
@@ -102,8 +98,4 @@ export function drawEwl(f: Frame): void {
     casing: { color: '#ffffff', width: 18 },
   });
   drawLineStation(f, { location: boonLay, name: 'Boon Lay', code: 'EW27', color: ewlGreen });
-}
-
-export function drawAttributions(f: Frame, basemap: Basemap): void {
-  f.attribution(basemap, lineAttributions);
 }

@@ -11,9 +11,7 @@ export function drawBasemap(f: Frame): void {
   f.osm(basemap, { variant: 'light' });
 }
 
-export function drawAttributions(f: Frame): void {
-  f.attribution(basemap, line4Attributions);
-}
+export const attributions = [basemap, line4Attributions] as const;
 
 export function drawLine4(f: Frame): void {
   f.track(line4Full, {

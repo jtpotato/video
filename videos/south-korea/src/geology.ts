@@ -179,11 +179,7 @@ export default video({
   duration: DURATION,
   markers: cues,
   theme,
+  attribution: [geology, terrain, { maxWidth: 1160, margin: 24 }],
   camera3d: story.camera3d,
-  render: [
-    story.drawMap,
-    story.drawLabels,
-    story.drawLegend,
-    (f) => f.attribution(geology, terrain, { maxWidth: 1160, margin: 24 }),
-  ],
+  render: [story.drawMap, story.drawLabels, story.drawLegend],
 });

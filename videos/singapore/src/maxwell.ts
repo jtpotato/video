@@ -3,8 +3,8 @@
 import { arrivalLeg, type Frame, timeline, video } from '@video/renderer';
 
 import { maxwellBasemap } from './data/basemap.ts';
-import { telApproach } from './data/lines.ts';
-import { drawAttributions, drawMaxwellBasemap, drawNsl, drawTel } from './map.ts';
+import { lineAttributions, telApproach } from './data/lines.ts';
+import { drawMaxwellBasemap, drawNsl, drawTel } from './map.ts';
 import { pinStyle, stationStyle, telBrown, theme } from './theme.ts';
 
 const cues = timeline({
@@ -30,15 +30,10 @@ export default video({
   duration: 7.35,
   markers: cues,
   theme,
+  attribution: [maxwellBasemap, lineAttributions],
   camera: [
     [0, [103.834, 1.273, 103.862, 1.298, 0.05]],
     [cues.arrive, [103.837, 1.2735, 103.858, 1.2875, 0.1]],
   ],
-  render: [
-    drawMaxwellBasemap,
-    drawTel,
-    drawNsl,
-    drawJourney,
-    (f) => drawAttributions(f, maxwellBasemap),
-  ],
+  render: [drawMaxwellBasemap, drawTel, drawNsl, drawJourney],
 });

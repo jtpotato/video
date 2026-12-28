@@ -5,6 +5,7 @@ import {
   Frame,
   linear,
   locationToScreen,
+  renderFrame,
   scene,
   sequence,
   video,
@@ -176,4 +177,18 @@ describe('compact camera keys', () => {
     );
     expect(cam).toEqual({ x: 10, y: 20, zoom: 2, rotation: 0 });
   });
+});
+
+test('dynamic camera functions are evaluated per frame', () => {
+  const seen: number[] = [];
+  const spec = video({
+    duration: 2,
+    camera: (f) => ({ x: f.time * 10, y: 0, zoom: 1 + f.time, rotation: 0 }),
+    render: (f) => {
+      seen.push(f.camera.x);
+    },
+  });
+  const { ctx } = createMockCtx();
+  renderFrame(spec, ctx, 1.5);
+  expect(seen).toEqual([15]);
 });

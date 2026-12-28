@@ -4,6 +4,7 @@ import { isGraniteFeature, kigamCategory } from '@video/data';
 import {
   camera3DKeyframes,
   cameraForBounds,
+  type CameraKey,
   cameraKeyframes,
   clipGeology,
   drawArrival,
@@ -111,7 +112,7 @@ const aegibongPeak: LonLat = [127.100058, 37.661156];
 const walkLayers = ['road_path', 'road_minor'];
 
 function walkCameraAt(time: number) {
-  return cameraKeyframes(time, walkVideo.camera!, undefined, viewport);
+  return cameraKeyframes(time, walkVideo.camera as CameraKey[], undefined, viewport);
 }
 
 function screenAt(location: LonLat, time: number): Vec2 {

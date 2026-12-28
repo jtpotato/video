@@ -111,13 +111,6 @@ function drawWorld(f: Frame): void {
   f.geo(world.borders, { stroke: f.theme.border, width: 1.4, alpha: 0.85 });
 }
 
-function drawAttributions(f: Frame): void {
-  f.attribution(world, {
-    text: 'Flight tracks: FlightAware ADS-B',
-    url: 'https://www.flightaware.com',
-  });
-}
-
 function drawLabels(f: Frame): void {
   const melbourne = f.station(MEL, undefined, stationStyle);
   const taipei = f.station(TPE, undefined, stationStyle);
@@ -176,13 +169,17 @@ export default video({
   duration: 11.35,
   markers: cues,
   theme,
-  render: [
-    (f) => {
-      const pose = flightPoseAt(f.time);
-      f.camera = flightCameraAt(f.time, f.size);
-      drawWorld(f);
-      drawFlights(f, pose);
-      drawAttributions(f);
+  attribution: [
+    world,
+    {
+      text: 'Flight tracks: FlightAware ADS-B',
+      url: 'https://www.flightaware.com',
     },
   ],
+  camera: (f) => flightCameraAt(f.time, f.size),
+  render: (f) => {
+    const pose = flightPoseAt(f.time);
+    drawWorld(f);
+    drawFlights(f, pose);
+  },
 });

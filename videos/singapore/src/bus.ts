@@ -3,8 +3,9 @@
 import { type Frame, lonLatBounds, timeline, video, walkPath } from '@video/renderer';
 
 import { westBasemap } from './data/basemap.ts';
+import { lineAttributions } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
-import { drawAttributions, drawEwl, drawWestBasemap } from './map.ts';
+import { drawEwl, drawWestBasemap } from './map.ts';
 import { busAmber, ewlGreen, stationStyle, theme } from './theme.ts';
 
 const cues = timeline({
@@ -49,6 +50,7 @@ export default video({
   duration: 7.35,
   markers: cues,
   theme,
+  attribution: [westBasemap, lineAttributions],
   camera: [[0, lonLatBounds(route.points, 0.24)]],
-  render: [drawWestBasemap, drawEwl, drawBusJourney, (f) => drawAttributions(f, westBasemap)],
+  render: [drawWestBasemap, drawEwl, drawBusJourney],
 });

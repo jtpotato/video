@@ -3,7 +3,7 @@
 import { arrivalLeg, type Frame, lonLatBounds, timeline, video } from '@video/renderer';
 
 import { line4 } from './data/line4.ts';
-import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
+import { attributions, drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme } from './theme.ts';
 
 const cues = timeline({
@@ -30,6 +30,7 @@ export default video({
   duration: 7.35,
   markers: cues,
   theme,
+  attribution: attributions,
   camera: [
     [0, lonLatBounds(line4, 0.13)],
     [cues.trainArrives, [127.098, 37.663, 127.124, 37.675, 0.1]],
@@ -40,6 +41,5 @@ export default video({
       drawLine4(f);
       drawArrival(f);
     },
-    drawAttributions,
   ],
 });

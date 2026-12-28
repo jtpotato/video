@@ -4,7 +4,7 @@ import { type Frame, type LonLat, lonLatBounds, timeline, video, walkPath } from
 
 import { basemap } from './data/basemap.ts';
 import { byeollaeByeolgaram } from './data/line4.ts';
-import { drawAttributions, drawBasemap, drawLine4 } from './map.ts';
+import { attributions, drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
@@ -50,10 +50,11 @@ export default video({
   duration: 6.95,
   markers: cues,
   theme,
+  attribution: attributions,
   camera: [
     [0, [127.098, 37.663, 127.124, 37.675, 0.1]],
     [cues.walkStart, [127.098, 37.663, 127.124, 37.675, 0.1]],
     [cues.walkArrives, lonLatBounds(walk.points, 0.27)],
   ],
-  render: [drawBasemap, drawLine4, drawWalkScene, drawAttributions],
+  render: [drawBasemap, drawLine4, drawWalkScene],
 });

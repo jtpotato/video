@@ -202,15 +202,12 @@ function drawJourney(f: Frame): void {
   drawRouteCallout(f);
 }
 
-function drawAttributions(f: Frame): void {
-  f.attribution(world, ktxRoute, seoulBasemap, busanBasemap);
-}
-
 export default video({
   name: 'south-korea-ktx',
   duration: DURATION,
   markers: cues,
   theme,
+  attribution: [world, ktxRoute, seoulBasemap, busanBasemap],
   camera,
-  render: [drawWorld, drawCityBasemaps, drawJourney, drawAttributions],
+  render: [drawWorld, drawCityBasemaps, drawJourney],
 });

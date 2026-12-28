@@ -107,7 +107,6 @@ function staleFallback<T>(kind: string, options: CacheOptions, cached: unknown, 
     `Falling back to cached ${kind} at ${cacheLabel(options.cache)}: refetch failed (${errorMessage(error)}). Run with refresh: true once online to update it.`,
   );
   return cached as T;
-
 }
 
 async function requestBrowserRefresh(

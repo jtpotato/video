@@ -1,7 +1,8 @@
 /** @layout VideoSpec, video() factory, and renderFrame entry point */
 
+import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
-import { type CameraKey, cameraKeyframes } from './camera.ts';
+import { type Camera, type CameraKey, cameraKeyframes } from './camera.ts';
 import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
 import { Frame } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
@@ -26,8 +27,17 @@ export interface VideoSpec {
   audio?: string;
   /** Named timestamps in seconds for syncing animations to narration (declare them with `timeline()`). */
   markers?: Record<string, number>;
-  /** Camera track interpolated at `frame.time` and exposed as `frame.camera`. */
-  camera?: CameraKey[];
+  /**
+   * Credit entries or loaded data objects drawn once on every frame (see `frame.attribution()`);
+   * items are rendered on top of `render` layers and deduplicated. Pass `[data, options]` for
+   * custom placement.
+   */
+  attribution?: AttributionItem | readonly AttributionItem[];
+  /**
+   * Camera track interpolated at `frame.time`, or a `(frame) => Camera` function
+   * evaluated per frame for follow-cameras; exposed as `frame.camera`.
+   */
+  camera?: CameraKey[] | ((frame: Frame) => Camera);
   /** 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
   camera3d?: Camera3DTimedKey[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
@@ -78,7 +88,7 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     time,
     theme: video.theme,
     markers: video.markers,
-    camera: video.camera
+    camera: Array.isArray(video.camera)
       ? cameraKeyframes(time, video.camera, undefined, { width: video.width, height: video.height })
       : undefined,
     camera3d: video.camera3d
@@ -90,16 +100,28 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
         )
       : undefined,
   });
+  if (typeof video.camera === 'function') {
+    frame.camera = video.camera(frame);
+  }
   frame.clear();
   const draw = typeof video.render === 'function' ? video.render : sequence(video.render);
   try {
     draw(frame);
+    if (video.attribution !== undefined) {
+      drawAttribution(frame, attributionItems(video.attribution));
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to render "${video.name}" at t=${time.toFixed(3)}s: ${message}`, {
       cause: error,
     });
   }
+}
+
+function attributionItems(
+  attribution: AttributionItem | readonly AttributionItem[],
+): readonly AttributionItem[] {
+  return Array.isArray(attribution) ? attribution : [attribution as AttributionItem];
 }
 
 /** Convert a frame index to seconds at `fps`. */

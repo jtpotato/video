@@ -50,7 +50,9 @@ export default video({
 ```
 
 `duration` must be a positive number. Declare every cue with `timeline()` and pass it as
-`markers`; helpers accept seconds or marker names (`'arrive'`).
+`markers`; helpers accept seconds or marker names (`'arrive'`). Credits can be declared
+once on the spec (`attribution: [basemap, route]`) and are drawn on top of every frame;
+`camera` takes keyframes or a `(f) => Camera` function for follow-cameras.
 
 ## 3. Pick helpers, not primitives
 
