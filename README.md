@@ -216,6 +216,7 @@ inactive reference projects like `map-starter`.
 | `bun run test`              | `bun test` unit and Skia smoke checks                                                   |
 | `bun run bench`             | Renderer performance benchmarks with baseline comparison                                |
 | `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                           |
+| `bun run docs:api`          | Regenerate `docs/api.md` from renderer JSDoc                                            |
 
 ### Per-project commands
 
