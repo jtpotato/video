@@ -1,7 +1,7 @@
 /** @layout Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted */
 
 import { isGraniteFeature, kigamCategories, kigamCategory, loadGeology } from '@video/data';
-import { geologyStory, type GroundLabel, timeline, video } from '@video/renderer';
+import { geologyStory, geologyVideo, peakLabels, placeLabels, timeline } from '@video/renderer';
 
 import { theme } from './theme.ts';
 
@@ -20,83 +20,32 @@ const cues = timeline({
   granites: 15.4,
 });
 
-const towns: GroundLabel[] = [
-  { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
-  { at: [127.047, 37.738], name: '의정부', detail: 'Uijeongbu', major: false },
-  { at: [127.216, 37.636], name: '남양주', detail: 'Namyangju' },
-  { at: [127.13, 37.594], name: '구리', detail: 'Guri', major: false },
-  { at: [127.214, 37.539], name: '하남', detail: 'Hanam', major: false },
-  { at: [127.137, 37.42], name: '성남', detail: 'Seongnam' },
-  { at: [126.988, 37.429], name: '과천', detail: 'Gwacheon', major: false },
-  { at: [126.866, 37.479], name: '광명', detail: 'Gwangmyeong', major: false },
-  { at: [126.783, 37.504], name: '부천', detail: 'Bucheon' },
-  { at: [126.833, 37.658], name: '고양', detail: 'Goyang' },
-];
+const towns = placeLabels([
+  [126.978, 37.566, '서울', 'Seoul'],
+  [127.047, 37.738, '의정부', 'Uijeongbu', { major: false }],
+  [127.216, 37.636, '남양주', 'Namyangju'],
+  [127.13, 37.594, '구리', 'Guri', { major: false }],
+  [127.214, 37.539, '하남', 'Hanam', { major: false }],
+  [127.137, 37.42, '성남', 'Seongnam'],
+  [126.988, 37.429, '과천', 'Gwacheon', { major: false }],
+  [126.866, 37.479, '광명', 'Gwangmyeong', { major: false }],
+  [126.783, 37.504, '부천', 'Bucheon'],
+  [126.833, 37.658, '고양', 'Goyang'],
+]);
 
-const peaks: GroundLabel[] = [
-  {
-    at: [126.988, 37.658],
-    name: '북한산',
-    detail: 'Bukhansan · 836 m',
-    kind: 'peak',
-    group: 'bukhansan',
-    primary: true,
-  },
-  {
-    at: [126.958, 37.579],
-    name: '인왕산',
-    detail: 'Inwangsan · 338 m',
-    kind: 'peak',
-    group: 'bukhansan',
-  },
-  {
-    at: [127.111, 37.698],
-    name: '불암산',
-    detail: 'Bulamsan · 508 m',
-    kind: 'peak',
-    group: 'seoulgranite',
-    primary: true,
-  },
-  {
-    at: [127.015, 37.7],
-    name: '도봉산',
-    detail: 'Dobongsan · 740 m',
-    kind: 'peak',
-    group: 'seoulgranite',
-  },
-  {
-    at: [127.085, 37.698],
-    name: '수락산',
-    detail: 'Suraksan · 638 m',
-    kind: 'peak',
-    group: 'seoulgranite',
-  },
-  {
-    at: [127.055, 37.573],
-    name: '용마산',
-    detail: 'Yongmasan · 348 m',
-    kind: 'peak',
-    group: 'seoulgranite',
-  },
-  {
-    at: [126.965, 37.445],
-    name: '관악산',
-    detail: 'Gwanaksan · 629 m',
-    kind: 'peak',
-    group: 'gwanaksan',
-    primary: true,
-  },
-  {
-    at: [126.945, 37.435],
-    name: '삼성산',
-    detail: 'Samseongsan · 480 m',
-    kind: 'peak',
-    group: 'gwanaksan',
-  },
-  { at: [126.988, 37.551], name: '남산', detail: 'Namsan · 262 m', kind: 'peak' },
-  { at: [127.055, 37.408], name: '청계산', detail: 'Cheonggyesan · 618 m', kind: 'peak' },
-  { at: [127.181, 37.479], name: '남한산성', detail: 'Namhansanseong · 480 m', kind: 'peak' },
-];
+const peaks = peakLabels([
+  [126.988, 37.658, '북한산', 'Bukhansan', 836, { group: 'bukhansan', primary: true }],
+  [126.958, 37.579, '인왕산', 'Inwangsan', 338, { group: 'bukhansan' }],
+  [127.111, 37.698, '불암산', 'Bulamsan', 508, { group: 'seoulgranite', primary: true }],
+  [127.015, 37.7, '도봉산', 'Dobongsan', 740, { group: 'seoulgranite' }],
+  [127.085, 37.698, '수락산', 'Suraksan', 638, { group: 'seoulgranite' }],
+  [127.055, 37.573, '용마산', 'Yongmasan', 348, { group: 'seoulgranite' }],
+  [126.965, 37.445, '관악산', 'Gwanaksan', 629, { group: 'gwanaksan', primary: true }],
+  [126.945, 37.435, '삼성산', 'Samseongsan', 480, { group: 'gwanaksan' }],
+  [126.988, 37.551, '남산', 'Namsan', 262],
+  [127.055, 37.408, '청계산', 'Cheonggyesan', 618],
+  [127.181, 37.479, '남한산성', 'Namhansanseong', 480],
+]);
 
 export const story = geologyStory({
   data: geology.lithology,
@@ -105,6 +54,7 @@ export const story = geologyStory({
   extent: SCENE_EXTENT,
   markers: cues,
   duration: DURATION,
+  camera: { pitch: 55, orbit: 22 },
   overview: { bounds: SCENE_EXTENT, pitch: 32, heading: -56, padding: 0.1 },
   style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
   bokeh: { maxBlur: 8 },
@@ -116,9 +66,7 @@ export const story = geologyStory({
       around: '북한산',
       radiusKm: 11,
       padding: 0.3,
-      pitch: 55,
       heading: -44,
-      orbit: 22,
     },
     {
       key: 'seoulgranite',
@@ -127,9 +75,7 @@ export const story = geologyStory({
       around: '불암산',
       radiusKm: 14,
       padding: 0.26,
-      pitch: 55,
       heading: 4,
-      orbit: 22,
     },
     {
       key: 'gwanaksan',
@@ -164,7 +110,7 @@ export const story = geologyStory({
   },
 });
 
-export default video({
+export default geologyVideo(story, {
   name: 'south-korea-geology',
   duration: DURATION,
   markers: cues,
@@ -174,6 +120,4 @@ export default video({
     { text: 'Terrain: Mapzen / SRTM' },
     { text: 'Natural Earth' },
   ],
-  camera3d: story.camera3d,
-  render: [story.drawMap, story.drawLabels, story.drawLegend],
 });
