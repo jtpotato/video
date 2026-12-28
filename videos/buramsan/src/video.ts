@@ -43,11 +43,11 @@ export default video({
         start: 'trainApproach',
         duration: timeline.trainArrives - timeline.trainApproach,
         from: 0.58,
-        stopBefore: 105,
+        stopBefore: 45,
         label: '별내별가람\nByeollaeByeolgaram',
         code: '408',
         track: false,
-        train: { length: 180, width: 52, cars: 3 },
+        pin: { metres: 160, color: '#ffd166' },
         station: {
           radius: 16,
           labelOffset: [0, -112],
