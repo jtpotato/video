@@ -54,6 +54,7 @@ video/
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
 │       │   │   ├── path.ts                # Arc-length sampling and trimming helpers for projected polylines
+│       │   │   ├── pathfind.ts            # GeoJSON path graph construction and shortest-path solving
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map

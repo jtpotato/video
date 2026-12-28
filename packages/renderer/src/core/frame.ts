@@ -34,6 +34,7 @@ import {
   type PinOptions,
   type RouteOptions,
 } from '../map/overlay.ts';
+import { type PathResult, walkPath, type WalkPathOptions } from '../map/pathfind.ts';
 import type { LonLat } from '../map/projection.ts';
 import {
   type ArrivalOptions,
@@ -315,6 +316,11 @@ export class Frame {
   /** Draw a layer-tagged OSM basemap (FeatureCollection JSON) with built-in styles. */
   osm(data: unknown, options: OsmOptions = {}): void {
     drawOsm(this, data, options);
+  }
+
+  /** Solve a walking route between two lon/lat points on GeoJSON line features. */
+  walkPath(data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}): PathResult {
+    return walkPath(data, from, to, options);
   }
 
   /** Draw lon/lat points as screen-constant circles with optional labels. */

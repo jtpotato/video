@@ -215,8 +215,8 @@ custom easing:
 - Map (`map/*`): `[lon, lat]` degrees → Web Mercator (`WORLD_SIZE = 4096`) via
   `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`;
   `drawGeoJSON`, `drawOsm`, `drawPoints`, `asGeoJSON`, `drawGraticule`, `drawMarker`,
-  `drawRoute`, `pointAlongRoute`, `locationToScreen`, `drawCallout`. GeoJSON stroke widths
-  are in **screen pixels** (divided by `camera.zoom`).
+  `drawRoute`, `pointAlongRoute`, `locationToScreen`, `drawCallout`, `buildPathGraph`,
+  `solvePath`, `walkPath` (pathfinding). GeoJSON stroke widths are **screen pixels** (÷ `camera.zoom`).
 
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
 (`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.

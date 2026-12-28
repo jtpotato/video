@@ -1,0 +1,441 @@
+/** @layout GeoJSON path graph construction and shortest-path solving */
+
+import type { Vec2 } from '../core/camera.ts';
+import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
+import { asGeoJSON } from './osm.ts';
+import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
+
+export interface PathGraphOptions {
+  /** Only include features whose `properties.layer` is in this list (default: all line features). */
+  layers?: readonly string[];
+  /** Vertices within this many metres are merged into one graph node (default 1). */
+  tolerance?: number;
+}
+
+export interface PathEdge {
+  to: number;
+  metres: number;
+}
+
+export interface PathGraph {
+  nodes: LonLat[];
+  adjacency: PathEdge[][];
+}
+
+export interface SolvePathOptions {
+  /** Maximum metres from an endpoint to its nearest graph node (default 250). */
+  snapDistance?: number;
+}
+
+export type PathFailure = 'no-start' | 'no-end' | 'disconnected';
+
+export interface PathResult {
+  /** Ordered lon/lat route from `from` to `to`; empty when no route was found. */
+  points: LonLat[];
+  /** Total route length in metres, including the connectors to the snapped nodes. */
+  distanceMetres: number;
+  connected: boolean;
+  /** Metres from `from` to its snapped graph node (Infinity for an empty graph). */
+  startSnapMetres: number;
+  /** Metres from `to` to its snapped graph node (Infinity for an empty graph). */
+  endSnapMetres: number;
+  reason?: PathFailure;
+}
+
+export type WalkPathOptions = PathGraphOptions & SolvePathOptions;
+
+interface GraphBuilder {
+  nodes: LonLat[];
+  world: Vec2[];
+  adjacency: PathEdge[][];
+  cells: Map<string, number[]>;
+  cellSize: number;
+  tolerance: number;
+}
+
+interface HeapEntry {
+  distance: number;
+  node: number;
+}
+
+class MinHeap {
+  private readonly entries: HeapEntry[] = [];
+
+  get size(): number {
+    return this.entries.length;
+  }
+
+  push(entry: HeapEntry): void {
+    const entries = this.entries;
+    entries.push(entry);
+    let index = entries.length - 1;
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (entries[parent]!.distance <= entry.distance) {
+        break;
+      }
+      entries[index] = entries[parent]!;
+      index = parent;
+    }
+    entries[index] = entry;
+  }
+
+  pop(): HeapEntry | undefined {
+    const entries = this.entries;
+    const top = entries[0];
+    const last = entries.pop();
+    if (!top || !last || entries.length === 0) {
+      return top;
+    }
+    let index = 0;
+    let child = index * 2 + 1;
+    while (child < entries.length) {
+      const right = child + 1;
+      if (right < entries.length && entries[right]!.distance < entries[child]!.distance) {
+        child = right;
+      }
+      if (entries[child]!.distance >= last.distance) {
+        break;
+      }
+      entries[index] = entries[child]!;
+      index = child;
+      child = index * 2 + 1;
+    }
+    entries[index] = last;
+    return top;
+  }
+}
+
+/** Ground distance in metres between two lon/lat points (local equirectangular scale). */
+export function groundDistanceMetres(a: LonLat, b: LonLat): number {
+  const wa = lonLatToWorld(a);
+  const wb = lonLatToWorld(b);
+  const meanLat = (a[1] + b[1]) / 2;
+  return Math.hypot(wb[0] - wa[0], wb[1] - wa[1]) / worldUnitsPerMetre(meanLat);
+}
+
+function lineCoordinates(geometry: GeoJSONGeometry | null): Position[][] {
+  if (!geometry) {
+    return [];
+  }
+  if (geometry.type === 'LineString') {
+    return [geometry.coordinates];
+  }
+  if (geometry.type === 'MultiLineString') {
+    return geometry.coordinates;
+  }
+  if (geometry.type === 'GeometryCollection') {
+    return geometry.geometries.flatMap(lineCoordinates);
+  }
+  return [];
+}
+
+function collectionFeatures(geo: GeoJSON): GeoJSONFeature[] {
+  if (geo.type === 'FeatureCollection') {
+    return geo.features;
+  }
+  if (geo.type === 'Feature') {
+    return [geo];
+  }
+  return [{ type: 'Feature', geometry: geo }];
+}
+
+function featureIncluded(feature: GeoJSONFeature, layers?: readonly string[]): boolean {
+  if (!layers) {
+    return true;
+  }
+  const layer = feature.properties?.layer;
+  return typeof layer === 'string' && layers.includes(layer);
+}
+
+function createBuilder(tolerance: number): GraphBuilder {
+  return {
+    nodes: [],
+    world: [],
+    adjacency: [],
+    cells: new Map(),
+    cellSize: 0,
+    tolerance,
+  };
+}
+
+function cellKey(cx: number, cy: number): string {
+  return `${cx},${cy}`;
+}
+
+function findNearby(
+  builder: GraphBuilder,
+  world: Vec2,
+  cx: number,
+  cy: number,
+): number | undefined {
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const bucket = builder.cells.get(cellKey(cx + dx, cy + dy));
+      if (!bucket) {
+        continue;
+      }
+      for (const index of bucket) {
+        const other = builder.world[index]!;
+        if (Math.hypot(other[0] - world[0], other[1] - world[1]) <= builder.cellSize) {
+          return index;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function insertNode(builder: GraphBuilder, location: LonLat, world: Vec2): number {
+  const index = builder.nodes.length;
+  builder.nodes.push(location);
+  builder.world.push(world);
+  builder.adjacency.push([]);
+  const cx = Math.floor(world[0] / builder.cellSize);
+  const cy = Math.floor(world[1] / builder.cellSize);
+  const key = cellKey(cx, cy);
+  const bucket = builder.cells.get(key);
+  if (bucket) {
+    bucket.push(index);
+  } else {
+    builder.cells.set(key, [index]);
+  }
+  return index;
+}
+
+function findOrAddNode(builder: GraphBuilder, location: LonLat): number {
+  const world = lonLatToWorld(location);
+  if (builder.cellSize === 0) {
+    builder.cellSize = Math.max(1e-9, builder.tolerance * worldUnitsPerMetre(location[1]));
+  }
+  const cx = Math.floor(world[0] / builder.cellSize);
+  const cy = Math.floor(world[1] / builder.cellSize);
+  const existing = findNearby(builder, world, cx, cy);
+  if (existing !== undefined) {
+    return existing;
+  }
+  return insertNode(builder, location, world);
+}
+
+function addEdge(builder: GraphBuilder, a: number, b: number, metres: number): void {
+  if (a === b) {
+    return;
+  }
+  const existing = builder.adjacency[a]!.find((edge) => edge.to === b);
+  if (existing) {
+    if (metres < existing.metres) {
+      existing.metres = metres;
+      const reverse = builder.adjacency[b]!.find((edge) => edge.to === a);
+      if (reverse) {
+        reverse.metres = metres;
+      }
+    }
+    return;
+  }
+  builder.adjacency[a]!.push({ to: b, metres });
+  builder.adjacency[b]!.push({ to: a, metres });
+}
+
+function addLine(builder: GraphBuilder, line: Position[]): void {
+  let previous = -1;
+  for (const position of line) {
+    const node = findOrAddNode(builder, [position[0], position[1]]);
+    if (previous >= 0 && node !== previous) {
+      const metres = groundDistanceMetres(builder.nodes[previous]!, builder.nodes[node]!);
+      addEdge(builder, previous, node, metres);
+    }
+    previous = node;
+  }
+}
+
+/** Build a walkable graph from GeoJSON line features (LineString / MultiLineString). */
+export function buildPathGraph(data: unknown, options: PathGraphOptions = {}): PathGraph {
+  const geo = asGeoJSON(data);
+  const builder = createBuilder(options.tolerance ?? 1);
+  for (const feature of collectionFeatures(geo)) {
+    if (!featureIncluded(feature, options.layers)) {
+      continue;
+    }
+    for (const line of lineCoordinates(feature.geometry)) {
+      addLine(builder, line);
+    }
+  }
+  return { nodes: builder.nodes, adjacency: builder.adjacency };
+}
+
+function nearestNode(
+  graph: PathGraph,
+  location: LonLat,
+): { index: number; metres: number } | undefined {
+  let bestIndex = -1;
+  let bestMetres = Infinity;
+  graph.nodes.forEach((node, index) => {
+    const metres = groundDistanceMetres(node, location);
+    if (metres < bestMetres) {
+      bestMetres = metres;
+      bestIndex = index;
+    }
+  });
+  return bestIndex >= 0 ? { index: bestIndex, metres: bestMetres } : undefined;
+}
+
+function shortestPath(
+  graph: PathGraph,
+  start: number,
+  end: number,
+): { nodes: number[]; metres: number } | undefined {
+  const count = graph.nodes.length;
+  const distances = new Float64Array(count).fill(Infinity);
+  const previous = new Int32Array(count).fill(-1);
+  const heap = new MinHeap();
+  distances[start] = 0;
+  heap.push({ distance: 0, node: start });
+  while (heap.size > 0) {
+    const entry = heap.pop()!;
+    if (entry.distance > distances[entry.node]!) {
+      continue;
+    }
+    if (entry.node === end) {
+      break;
+    }
+    for (const edge of graph.adjacency[entry.node]!) {
+      const next = entry.distance + edge.metres;
+      if (next < distances[edge.to]!) {
+        distances[edge.to] = next;
+        previous[edge.to] = entry.node;
+        heap.push({ distance: next, node: edge.to });
+      }
+    }
+  }
+  const total = distances[end]!;
+  if (!Number.isFinite(total)) {
+    return undefined;
+  }
+  const nodes: number[] = [];
+  for (let node = end; node !== -1; node = previous[node]!) {
+    nodes.push(node);
+  }
+  nodes.reverse();
+  return { nodes, metres: total };
+}
+
+function failureResult(
+  reason: PathFailure,
+  startSnapMetres: number,
+  endSnapMetres: number,
+): PathResult {
+  return {
+    points: [],
+    distanceMetres: 0,
+    connected: false,
+    startSnapMetres,
+    endSnapMetres,
+    reason,
+  };
+}
+
+function samePoint(a: LonLat, b: LonLat): boolean {
+  return a[0] === b[0] && a[1] === b[1];
+}
+
+function routePoints(from: LonLat, nodes: LonLat[], to: LonLat): LonLat[] {
+  const points: LonLat[] = [from];
+  for (const node of nodes) {
+    if (!samePoint(node, points[points.length - 1]!)) {
+      points.push(node);
+    }
+  }
+  if (!samePoint(to, points[points.length - 1]!)) {
+    points.push(to);
+  }
+  return points;
+}
+
+interface Snap {
+  index: number;
+  metres: number;
+}
+
+function snapEndpoint(
+  graph: PathGraph,
+  location: LonLat,
+  snapDistance: number,
+): { snap?: Snap; metres: number } {
+  const nearest = nearestNode(graph, location);
+  if (!nearest) {
+    return { metres: Infinity };
+  }
+  if (nearest.metres > snapDistance) {
+    return { metres: nearest.metres };
+  }
+  return { snap: nearest, metres: nearest.metres };
+}
+
+/**
+ * Solve the shortest walking route between two lon/lat points on a `PathGraph`.
+ * Endpoints snap to the nearest graph node within `snapDistance`; the returned
+ * points include short connectors from the exact endpoints to those nodes.
+ */
+export function solvePath(
+  graph: PathGraph,
+  from: LonLat,
+  to: LonLat,
+  options: SolvePathOptions = {},
+): PathResult {
+  const snapDistance = options.snapDistance ?? 250;
+  const start = snapEndpoint(graph, from, snapDistance);
+  const end = snapEndpoint(graph, to, snapDistance);
+  if (!start.snap) {
+    return failureResult('no-start', start.metres, end.metres);
+  }
+  if (!end.snap) {
+    return failureResult('no-end', start.metres, end.metres);
+  }
+  const route = shortestPath(graph, start.snap.index, end.snap.index);
+  if (!route) {
+    return failureResult('disconnected', start.metres, end.metres);
+  }
+  const nodes = route.nodes.map((index) => graph.nodes[index]!);
+  return {
+    points: routePoints(from, nodes, to),
+    distanceMetres: start.metres + route.metres + end.metres,
+    connected: true,
+    startSnapMetres: start.metres,
+    endSnapMetres: end.metres,
+  };
+}
+
+const graphCache = new WeakMap<object, Map<string, PathGraph>>();
+
+function graphKey(options: PathGraphOptions): string {
+  return `${options.layers?.join(',') ?? '*'}|${options.tolerance ?? 1}`;
+}
+
+function cachedGraph(data: unknown, options: PathGraphOptions): PathGraph {
+  if (typeof data !== 'object' || data === null) {
+    return buildPathGraph(data, options);
+  }
+  let byKey = graphCache.get(data);
+  if (!byKey) {
+    byKey = new Map();
+    graphCache.set(data, byKey);
+  }
+  const key = graphKey(options);
+  const existing = byKey.get(key);
+  if (existing) {
+    return existing;
+  }
+  const graph = buildPathGraph(data, options);
+  byKey.set(key, graph);
+  return graph;
+}
+
+/** Build (and cache per GeoJSON object) a path graph, then solve a walking route. */
+export function walkPath(
+  data: unknown,
+  from: LonLat,
+  to: LonLat,
+  options: WalkPathOptions = {},
+): PathResult {
+  return solvePath(cachedGraph(data, options), from, to, options);
+}

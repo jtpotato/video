@@ -13,5 +13,6 @@ export * from './map/geojson.ts';
 export * from './map/osm.ts';
 export * from './map/overlay.ts';
 export * from './map/path.ts';
+export * from './map/pathfind.ts';
 export * from './map/projection.ts';
 export * from './map/transit.ts';

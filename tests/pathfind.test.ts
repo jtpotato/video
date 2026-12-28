@@ -1,0 +1,207 @@
+import { describe, expect, test } from 'bun:test';
+
+import { buildPathGraph, Frame, groundDistanceMetres, solvePath, walkPath } from '@video/renderer';
+
+import basemap from '../videos/buramsan/src/data/basemap.json';
+import { createMockCtx } from './helpers/mock-ctx.ts';
+
+const A: [number, number] = [127.0, 37.66];
+const B: [number, number] = [127.001, 37.66];
+const C: [number, number] = [127.001, 37.661];
+const D: [number, number] = [127.002, 37.661];
+const E: [number, number] = [127.0, 37.662];
+const F: [number, number] = [127.002, 37.662];
+const G: [number, number] = [127.02, 37.66];
+const H: [number, number] = [127.021, 37.66];
+
+function line(layer: string, coordinates: [number, number][]) {
+  return {
+    type: 'Feature' as const,
+    properties: { layer },
+    geometry: { type: 'LineString' as const, coordinates },
+  };
+}
+
+const network = {
+  type: 'FeatureCollection' as const,
+  features: [
+    line('road_path', [A, B, C, D]),
+    line('road_minor', [A, E, F, D]),
+    line('road_path', [G, H]),
+    line('rail', [A, D]),
+  ],
+};
+
+const walkLayers = ['road_path', 'road_minor'];
+
+describe('buildPathGraph', () => {
+  test('merges shared vertices and filters features by layer', () => {
+    const graph = buildPathGraph(network, { layers: walkLayers });
+    expect(graph.nodes).toHaveLength(8);
+    const edges = graph.adjacency.reduce((sum, list) => sum + list.length, 0);
+    expect(edges).toBe(14);
+    const railOnly = buildPathGraph(network, { layers: ['rail'] });
+    expect(railOnly.nodes).toHaveLength(2);
+    expect(railOnly.adjacency[0]).toHaveLength(1);
+  });
+});
+
+describe('buildPathGraph tolerance', () => {
+  test('merges near-coincident vertices and reads MultiLineString', () => {
+    const data = {
+      type: 'FeatureCollection',
+      features: [
+        line('road_path', [
+          [127.0, 37.66],
+          [127.001, 37.66],
+        ]),
+        {
+          type: 'Feature',
+          properties: { layer: 'road_path' },
+          geometry: {
+            type: 'MultiLineString',
+            coordinates: [
+              [
+                [127.0010001, 37.6600001],
+                [127.002, 37.66],
+              ],
+              [
+                [127.002, 37.66],
+                [127.003, 37.66],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    const graph = buildPathGraph(data, { layers: ['road_path'], tolerance: 1 });
+    expect(graph.nodes).toHaveLength(4);
+    const route = solvePath(graph, [127.0, 37.66], [127.003, 37.66]);
+    expect(route.connected).toBe(true);
+    expect(route.points).toHaveLength(4);
+  });
+});
+
+describe('solvePath shortest route', () => {
+  const graph = buildPathGraph(network, { layers: walkLayers });
+
+  test('picks the shortest route and includes the exact endpoints', () => {
+    const route = solvePath(graph, A, D);
+    expect(route.connected).toBe(true);
+    expect(route.points).toEqual([A, B, C, D]);
+    const expected =
+      groundDistanceMetres(A, B) + groundDistanceMetres(B, C) + groundDistanceMetres(C, D);
+    expect(route.distanceMetres).toBeCloseTo(expected, 6);
+    expect(route.startSnapMetres).toBeCloseTo(0, 6);
+    expect(route.endSnapMetres).toBeCloseTo(0, 6);
+  });
+});
+
+describe('solvePath snapping', () => {
+  const graph = buildPathGraph(network, { layers: walkLayers });
+
+  test('snaps off-network endpoints to the nearest nodes and adds connectors', () => {
+    const from: [number, number] = [127.0002, 37.6602];
+    const to: [number, number] = [127.0021, 37.6611];
+    const route = solvePath(graph, from, to);
+    expect(route.connected).toBe(true);
+    expect(route.points[0]).toEqual(from);
+    expect(route.points.at(-1)).toEqual(to);
+    expect(route.points.slice(1, -1)).toEqual([A, B, C, D]);
+    expect(route.startSnapMetres).toBeCloseTo(groundDistanceMetres(from, A), 6);
+    expect(route.endSnapMetres).toBeCloseTo(groundDistanceMetres(to, D), 6);
+    const core =
+      groundDistanceMetres(A, B) + groundDistanceMetres(B, C) + groundDistanceMetres(C, D);
+    expect(route.distanceMetres).toBeCloseTo(route.startSnapMetres + core + route.endSnapMetres, 6);
+  });
+});
+
+describe('solvePath snap failures', () => {
+  const graph = buildPathGraph(network, { layers: walkLayers });
+
+  test('reports snap failures when endpoints are beyond snapDistance', () => {
+    const far: [number, number] = [127.01, 37.66];
+    const noStart = solvePath(graph, far, D, { snapDistance: 50 });
+    expect(noStart.connected).toBe(false);
+    expect(noStart.reason).toBe('no-start');
+    expect(noStart.points).toEqual([]);
+    expect(noStart.distanceMetres).toBe(0);
+    expect(noStart.startSnapMetres).toBeGreaterThan(50);
+
+    const noEnd = solvePath(graph, A, far, { snapDistance: 50 });
+    expect(noEnd.connected).toBe(false);
+    expect(noEnd.reason).toBe('no-end');
+    expect(noEnd.endSnapMetres).toBeGreaterThan(50);
+  });
+});
+
+describe('solvePath disconnected components', () => {
+  const graph = buildPathGraph(network, { layers: walkLayers });
+
+  test('handles disconnected components and empty graphs gracefully', () => {
+    const disconnected = solvePath(graph, A, G);
+    expect(disconnected.connected).toBe(false);
+    expect(disconnected.reason).toBe('disconnected');
+    expect(disconnected.points).toEqual([]);
+    expect(disconnected.distanceMetres).toBe(0);
+    expect(disconnected.startSnapMetres).toBeCloseTo(0, 6);
+    expect(disconnected.endSnapMetres).toBeCloseTo(0, 6);
+
+    const empty = buildPathGraph({ type: 'FeatureCollection', features: [] });
+    const none = solvePath(empty, A, D);
+    expect(none.connected).toBe(false);
+    expect(none.reason).toBe('no-start');
+    expect(none.startSnapMetres).toBe(Infinity);
+    expect(none.endSnapMetres).toBe(Infinity);
+  });
+});
+
+describe('solvePath same node', () => {
+  const graph = buildPathGraph(network, { layers: walkLayers });
+
+  test('returns a zero-length route when both endpoints snap to the same node', () => {
+    const route = solvePath(graph, A, A);
+    expect(route.connected).toBe(true);
+    expect(route.points).toEqual([A]);
+    expect(route.distanceMetres).toBe(0);
+  });
+});
+
+describe('walkPath and f.walkPath', () => {
+  test('walkPath caches graphs per data object and matches solvePath', () => {
+    const expected = solvePath(buildPathGraph(network, { layers: walkLayers }), A, D);
+    const first = walkPath(network, A, D, { layers: walkLayers });
+    const second = walkPath(network, A, D, { layers: walkLayers });
+    expect(first).toEqual(expected);
+    expect(second).toEqual(expected);
+  });
+
+  test('f.walkPath delegates to walkPath', () => {
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+    const result = frame.walkPath(network, A, D, { layers: walkLayers });
+    expect(result.connected).toBe(true);
+    expect(result.points).toEqual([A, B, C, D]);
+  });
+});
+
+describe('buramsan basemap route', () => {
+  const station: [number, number] = [127.11695, 37.66809];
+  const aegibong: [number, number] = [127.100058, 37.661156];
+
+  test('solves the station to Aegibong walk on paths plus minor roads', () => {
+    const route = walkPath(basemap, station, aegibong, { layers: walkLayers });
+    expect(route.connected).toBe(true);
+    expect(route.points[0]).toEqual(station);
+    expect(route.points.at(-1)).toEqual(aegibong);
+    expect(route.points.length).toBeGreaterThan(50);
+    expect(route.distanceMetres).toBeGreaterThan(1900);
+    expect(route.distanceMetres).toBeLessThan(2500);
+  });
+
+  test('footpaths alone do not connect the station to the peak', () => {
+    const route = walkPath(basemap, station, aegibong, { layers: ['road_path'] });
+    expect(route.connected).toBe(false);
+    expect(route.reason).toBe('disconnected');
+  });
+});
