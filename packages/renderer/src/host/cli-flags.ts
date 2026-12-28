@@ -72,6 +72,11 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
       'Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).',
   },
   {
+    flag: '--sheet-out',
+    value: 'path',
+    description: 'Output path for `--sheet` (default `output/contact-sheet.png`).',
+  },
+  {
     flag: '--check',
     description:
       'Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, and blank frames.',
@@ -197,6 +202,11 @@ export const DEV_CLI_FLAGS: readonly CliFlag[] = [
     value: 'n',
     description:
       'Port to listen on (default 5174; also accepted as the first positional argument).',
+  },
+  {
+    flag: '--entry',
+    value: 'path',
+    description: 'Video entry relative to the project root (default `src/video.ts`).',
   },
 ];
 

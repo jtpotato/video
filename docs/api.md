@@ -274,6 +274,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` (part of `bun run ci`) fa
   - [`PreviewPage`](#previewpage)
   - [`PreviewPageOptions`](#previewpageoptions)
   - [`previewPageHtml`](#previewpagehtml)
+  - [`ResolvePreviewPageOptions`](#resolvepreviewpageoptions)
   - [`resolvePreviewPage`](#resolvepreviewpage)
 - [CLI reference](#cli-reference)
   - [Video renderer CLI](#video-renderer-cli)
@@ -3394,17 +3395,26 @@ function previewPageHtml(options: PreviewPageOptions): string
 | --------- | -------------------- | --------------------------------- |
 | `options` | `PreviewPageOptions` | Page title and module entry path. |
 
+### `ResolvePreviewPageOptions`
+
+Options for `resolvePreviewPage()`.
+
+| Field    | Type     | Description                                                        |
+| -------- | -------- | ------------------------------------------------------------------ |
+| `entry?` | `string` | Video entry relative to the project root (default 'src/video.ts'). |
+
 ### `resolvePreviewPage`
 
 Resolve the preview HTML entry: custom index.html if present, else a generated page.
 
 ```ts
-function resolvePreviewPage(root: string): PreviewPage
+function resolvePreviewPage( root: string, options: ResolvePreviewPageOptions = {}, ): PreviewPage
 ```
 
-| Parameter | Type     | Description              |
-| --------- | -------- | ------------------------ |
-| `root`    | `string` | Video project directory. |
+| Parameter | Type                        | Description                                        |
+| --------- | --------------------------- | -------------------------------------------------- |
+| `root`    | `string`                    | Video project directory.                           |
+| `options` | `ResolvePreviewPageOptions` | Video entry to generate a page for. (default `{}`) |
 
 ## CLI reference
 

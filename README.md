@@ -228,6 +228,9 @@ fails on render errors, non-finite numbers, or non-determinism.
 
 ## API at a glance
 
+The complete generated API reference — signatures, option fields, defaults, examples,
+host helpers, and CLI flags — lives in [docs/api.md](docs/api.md).
+
 - **`video()` / `f`** — one import; `video({ duration, render })` fills 1080p60
   defaults and `f` exposes shapes, text, images, alpha, camera transforms,
   animation, and map overlays.
@@ -246,7 +249,8 @@ fails on render errors, non-finite numbers, or non-determinism.
 - **Timeline & audio** — named markers in `timeline.json`, jump buttons in the
   preview, and automatic audio muxing on MP4 export.
 
-See [`AGENTS.md`](AGENTS.md) for the complete API reference and design notes.
+See [docs/api.md](docs/api.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
+for the agent workflow, conventions, and compact cheat sheet.
 
 ## Modding and extending
 
@@ -257,7 +261,8 @@ The intended workflow is to edit one codebase, not to work around a dependency:
 2. **Reusable capabilities** go in `packages/renderer/src/` with TypeScript types,
    JSDoc, and tests in `tests/`. Add drawing primitives in `draw/`, animation or
    camera behavior in `core/`, geographic helpers in `map/`, and host/preview
-   tooling in `host/`. Update `AGENTS.md` when you add public API.
+   tooling in `host/`. Add JSDoc to public exports and run `bun run docs:api` to update
+   `docs/api.md`; keep `AGENTS.md` to the agent-start essentials.
 3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
    switch scenes with the tabs in the preview; edits to `packages/renderer/src` are
    picked up immediately), and check every scene with `bun run verify <name>`.
@@ -267,10 +272,10 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    keep rendering deterministic from `frame.time` (no `Math.random()` at render
    time).
 
-Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) — it documents the
-API, verification workflow, and commit conventions so the agent can change the
-library and the video in the same commit and validate the result with
-`bun run ci`.
+Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) for the workflow,
+conventions, and compact API cheat sheet, and [docs/api.md](docs/api.md) for the
+complete generated API reference. The agent can change the library and the video in
+the same commit and validate the result with `bun run ci`.
 
 ## Contributing
 

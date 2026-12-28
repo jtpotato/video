@@ -1,11 +1,17 @@
-<!-- @layout Agent guide: API reference, workflow, and commit conventions -->
+<!-- @layout Agent guide: workflow, conventions, and compact API cheat sheet -->
 
 # Agents Guide — `video`
 
-This repository is the software stack for generating visualisations for YouTube videos.
-It is a **Bun workspace monorepo** containing a custom canvas rendering library and each
-video as a separate project, so a video that needs a new capability can change the library
-in the same commit / branch and immediately use it.
+This repository is the software stack for generating visualisations for YouTube videos:
+a **Bun workspace monorepo** with a custom Canvas2D renderer (`@video/renderer`) and each
+video as its own project. A video that needs a new capability changes the library in the
+same commit and uses it immediately.
+
+**Full API reference:** [docs/api.md](docs/api.md) — generated from the renderer JSDoc
+with signatures, option fields, defaults, behavior, examples, host helpers, and CLI flags.
+This file is the working-agent prompt: workflow, conventions, and the compact API
+cheat sheet. Regenerate the reference with `bun run docs:api`; CI checks it with
+`bun run lint:api`.
 
 ## Why this stack
 
@@ -40,9 +46,9 @@ and root scripts; extend `@video/renderer` instead.
 | Lint/fmt | Bun built-in (`bunfig.toml`)          | `bun lint` + `bun fmt` (~30ms), no extra deps              |
 | Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across packages, videos, tests, scripts |
 | Tests    | `bun test` (`tests/`)                 | Zero config, no extra deps (~300ms)                        |
-| Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per video (~30ms)                    |
+| Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per project (~30ms)                  |
 | Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for npm/Node              |
-| Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview page + HMR + static assets             |
+| Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview server with scene switcher + HMR       |
 | CI       | `.github/workflows/ci.yml`            | Bun version + dependency cache; checks in parallel         |
 
 ## Commands
@@ -52,14 +58,17 @@ From the repository root:
 ```bash
 bun install                 # install workspaces + build @video/renderer/dist
 bun run ci                  # build, then lint + typecheck + test + verify in parallel (~1.2s)
-bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets
+bun run lint                # bun lint + bun fmt --check + AGENTS.md budgets + layout + API docs
 bun run lint:agents         # AGENTS.md line (<300) + token (<=5000) budgets
-bun run lint:fix            # bun lint --fix + bun fmt
+bun run lint:layout         # docs/repository-layout.md is up to date
+bun run lint:api            # docs/api.md is up to date
+bun run docs:layout         # regenerate docs/repository-layout.md
+bun run docs:api            # regenerate docs/api.md from renderer JSDoc
+bun run lint:fix            # bun lint --fix + bun fmt + regenerate layout + API docs
 bun run typecheck / test / build / verify / bench / dev   # individual steps and servers
 bun run active              # list active videos from videos.json
 bun run dev [project]       # active videos by default; one project on demand
 bun run verify --all        # every workspace video, active or not
-bun --filter @video/map-starter dev|still|render  # preview, single PNG frame, full MP4
 ```
 
 Root scripts (`dev`, `still`, `render`, `verify`, `build`) only touch `videos.json`'s
@@ -71,29 +80,26 @@ Direct CLI (from a video directory, e.g. `videos/map-starter`):
 `bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every scene in
 `scenes.json` or `src/video.ts`; also `--duration 2 --scale 0.5 --out output/draft.mp4`,
 `--start 3 --duration 4 --fps 30 --crf 20`, `--audio assets/audio.m4a`). `--still <s>`
-writes `output/still-<s>.png` (or `--png <path>`) without ffmpeg.
+writes `output/still-<s>.png` (or `--png <path>`) without ffmpeg. Full flag tables:
+[docs/api.md](docs/api.md#cli-reference).
 
 ### Lint rules (Power of 10 in spirit)
 
-`bunfig.toml` configures Bun's built-in linter with control-flow and size rules inspired by
-JPL's Power of 10: `curly`, `no-else-return`, `eqeqeq` (`null: ignore`),
-`no-throw-literal` (explicit control flow, strict equality, real `Error` objects), and
-`max-params` (4), `max-lines-per-function` (39), `complexity` (8) (locally reviewable
-functions; prefer options objects and small helpers). Bun's default rules also run;
-`bun lint --type-aware` adds type-checked rules on demand. Prefer refactoring over
-`eslint-disable`; any exception must be narrow and justified. `bun run lint` also checks
-this file's budgets (under 300 lines, at most 5000 `cl100k_base` tokens) via
-`scripts/check-agents-lines.ts` and `scripts/check-agents-tokens.ts`, and runs in
-`bun run ci` so every commit is checked. See [docs/linting.md](docs/linting.md).
+`bunfig.toml` configures Bun's built-in linter with `curly`, `no-else-return`, `eqeqeq`
+(`null: ignore`), `no-throw-literal`, `max-params` (4), `max-lines-per-function` (39), and
+`complexity` (8): prefer options objects and small helpers; refactor over `eslint-disable`.
+`bun run lint` also checks AGENTS.md budgets, layout, and API docs. See
+[docs/linting.md](docs/linting.md).
 
 ### Verifying a video (preferred agent workflow)
 
 Always verify with `--check --sheet` before considering a visual change done:
-`bun --filter @video/<name> verify` (or `bun ../../packages/renderer/src/host/cli.ts
-src/video.ts --check --sheet`).
+`bun run verify <project>` (or `bun ../../packages/renderer/src/host/cli.ts src/video.ts
+--check --sheet`).
 
 - `--sheet` renders evenly spaced samples **plus every named timeline marker** into a
-  labeled `output/contact-sheet.png` grid (`--samples`, `--cols`, `--tile`, `--times`, `--png`).
+  labeled `output/contact-sheet.png` grid (`--samples`, `--cols`, `--tile`, `--times`,
+  `--sheet-out`).
 - `--check` renders sampled frames twice through an instrumented Canvas2D context and reports
   render errors, non-finite numbers, non-determinism (errors, non-zero exit), and blank
   frames (warnings); `--verify-scale 0.5` is faster. `--still <seconds>` inspects one moment.
@@ -110,11 +116,30 @@ prints per-case median deltas, lists added/removed cases, and exits non-zero pas
 at `@video/renderer/benchmark` (`runBenchmarks`, `compareReports`, `defaultBenchmarks`,
 `benchmarkVideo`).
 
+## Project rules
+
+- **Commit directly to main**; do not open pull requests unless Joel asks for one.
+- **Never commit image assets**: `.gitignore` uses a single `assets/` pattern (every folder
+  named `assets` anywhere); code must fall back gracefully when a local asset is absent.
+- **Never commit easily-regenerated or large data files**: the library should auto-fetch
+  and cache missing data instead of requiring manual setup commands (ease of use: the
+  library should just work).
+- **Renderer changes: benchmark before/after** (`bun run bench --save baseline.json`, then
+  `bun run bench --baseline baseline.json --max-regression 10`) so rendering never regresses.
+- **Engine changes: change the renderer directly** — don't wait or work around it. The API
+  doesn't need to stay stable (distribution is clone-the-repo). **Rewriting is free**:
+  prefer the right design over preserving existing code.
+- **Scenes**: a project folder (`videos/<name>/`) holds multiple independent scene videos,
+  each its own video file; scenes are not concatenated into one timeline.
+- **Commands run per project, not per scene**: `dev`/`build`/`still`/`render`/`verify`
+  operate on the whole project (all scenes); the preview server has a scene switcher UI.
+
 ## Library API (`@video/renderer`)
 
 Use the **compact API** for video code: one import, `f` for the frame, no repeated
-`frame.time` / helper arguments. Host helpers live at `@video/renderer/{preview,render,verify,cli,dev,build,benchmark,osm}`;
-the CLI is also exposed as `video-renderer`.
+`frame.time` / helper arguments. Host helpers live at
+`@video/renderer/{preview,render,verify,cli,dev,build,benchmark,osm}`; the CLI is also
+exposed as `video-renderer`. **Full reference:** [docs/api.md](docs/api.md).
 
 ### Compact API cheat sheet
 
@@ -127,7 +152,7 @@ export default video({
   duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
   markers: timeline,
   theme: { accent: '#58d5ff' }, // partial Theme override
-  audio: 'assets/audio.m4a', // optional; relative to the video dir
+  audio: 'assets/audio.m4a', // optional; relative to the video project directory
   camera: [
     // [time, value, ease?]; value = partial Camera | bbox | bounds
     [0, [-170, -60, 170, 75, 0.04]], // [west, south, east, north, padding?]
@@ -170,17 +195,13 @@ Style shorthands (full option objects work everywhere too):
   `letterSpacing`, `strokeColor`, `strokeWidth`, `alpha`.
 - `MarkerOptions.size` aliases `radius`; `CalloutOptions.size` and
   `GraticuleOptions.width` alias `fontSize` / `lineWidth`.
-- Transit: `f.track(points, { color, width, progress, alpha, casing?, ties?, tieSpacing?, glow? })`
-  draws one thick rail line (casing/ties opt-in, spaced in metres and world-anchored; glow off by
-  default). `f.station(location, label?, { code, radius, fill?, dotColor?, ringWidth?, codeStyle?, pulse?, halo?, glow? })` draws a
-  badge (halo/glow opt-in). `f.pin(location, label?, { size?, metres?, color?, ring?, ringWidth?, pulse?, glow?, shadow?, image?,
-labelOffset?, labelStyle? })` draws a location pin anchored at its tip; `metres` scales with camera
-  zoom and `image` center-crops an avatar into the pin head (replaces the hole). `f.train(points,
-progress, { length, width, cars, glow? })` draws a top-down train (glow default 0). `f.arrival(points,
-options)` draws track + station + train (or `pin`) from `from` (0..1, default 0) to the end,
-  stopping a train `stopBefore` screen px short (ignored for `pin`, whose tip lands on the station
-  beneath the badge), then pulsing; options also include `start`, `duration`, `ease`, `arrivalPulse`,
-  `label`, `code`, `track` (`false` skips the track stroke), `pin`, `train`, `station`. `f.marker` accepts `glow: false`.
+- Transit: `f.track` draws a rail line (casing/ties opt-in, spaced in metres and
+  world-anchored; glow off by default); `f.station` draws a badge (halo/glow opt-in);
+  `f.pin` anchors at its tip (`metres` scales with camera zoom; `image` center-crops an
+  avatar into the pin head); `f.train` draws a top-down train (glow default 0);
+  `f.arrival` draws track + station + train (or `pin`) from `from` (0..1) to the end,
+  stopping a train `stopBefore` screen px short (ignored for `pin`), then pulsing.
+  Full option fields and defaults: [docs/api.md](docs/api.md#transit-tracks-stations-trains-and-arrivals).
 
 Scene windows in `render` (composed in draw order, faded automatically, skipped when
 opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),
@@ -193,31 +214,15 @@ explicit fades, or `scene(in, out?, draw)` /
 `accent`, `water`, `land`, `border`, `grid`, `plate`, `plateBorder`, `fontSans` (Noto Sans +
 Noto Sans KR), `fontMono` (Noto Sans Mono), `fontSize: { title, heading, body, label }`.
 Bundled OFL fonts live in `packages/renderer/fonts/` (registered headless, served at `/fonts/`
-in preview); `f.plate` draws a frosted-glass backdrop (blurred canvas + tint, hairline border, shadow; fill fallback).
+in preview); `f.plate` draws a frosted-glass backdrop (blurred canvas + tint, hairline border,
+shadow; fill fallback).
 
-### Low-level functions (still exported)
-
-All drawing helpers are pure functions of time, available when you need explicit control or
-custom easing:
-
-- Easing: `linear`, `smoothstep`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`,
-  `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeOutQuart`, `easeInOutQuint`,
-  `easeOutBack`; `tween(time, start, duration, ease?)`, `animate`, `keyframes`,
-  `fadeWindow`, `stagger`, `pulse`, `clamp01`, `lerp`.
-- Camera (`core/camera.ts`): `Camera = { x, y, zoom, rotation }`,
-  `cameraKeyframes(time, frames, defaultEase?, viewport?)` with `{ at, value, ease? }` or
-  `[at, value, ease?]` keys; `worldToScreen`, `screenToWorld`, `applyCamera`, `lerpCamera`,
-  `fitBounds`, `identityCamera`. Zoom interpolates geometrically.
-- Map (`map/*`): `[lon, lat]` degrees → Web Mercator (`WORLD_SIZE = 4096`) via
-  `lonLatToWorld`, `worldToLonLat`, `lonLatToBounds`, `cameraForBounds`, `geometryBounds`;
-  `drawGeoJSON`, `drawOsm`, `drawPoints`, `asGeoJSON`, `drawGraticule`, `drawMarker`,
-  `drawRoute`, `pointAlongRoute`, `locationToScreen`, `drawCallout`, `buildPathGraph`,
-  `solvePath`, `walkPath` (pathfinding). GeoJSON stroke widths are **screen pixels** (÷ `camera.zoom`).
-
+Low-level easing, camera, projection, GeoJSON/OSM, overlay, pathfinding, and transit
+helpers are exported too; see [docs/api.md](docs/api.md) for signatures and option fields.
 `videos/map-starter/src/data/world.ts` loads `world-atlas` TopoJSON with `topojson-client`
 (`feature()`/`mesh()`) and passes it to `f.geo`; copy that pattern for offline vector maps.
-
-For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): one fetch command plus `f.osm` / `f.points`.
+For OSM basemaps and transit routes, see [docs/osm.md](docs/osm.md): one fetch command plus
+`f.osm` / `f.points`.
 
 ### Timeline markers & audio sync
 
@@ -263,8 +268,10 @@ with a warning.
 
 - Video-specific logic belongs in `videos/<name>/src/`.
 - Capabilities that two or more videos need (or that are genuinely general) belong in
-  `packages/renderer/src/` with TypeScript types, JSDoc, and an update to this file's API
-  section.
+  `packages/renderer/src/` with TypeScript types, JSDoc, and tests in `tests/`.
+- Add JSDoc descriptions, option-field docs, defaults, and examples to public exports, then
+  run `bun run docs:api` to regenerate [docs/api.md](docs/api.md). Keep AGENTS.md to the
+  agent-start essentials; exhaustive API detail lives in the generated reference.
 - Keep `@video/renderer/src/index.ts` browser-safe: never import Node modules or
   `@napi-rs/canvas` outside `src/host/`. Both browser and Skia must be able to run every
   drawing function.
@@ -278,9 +285,7 @@ with a warning.
 Make **regular, properly scoped commits** as work progresses — do not leave a whole
 session's changes as one giant uncommitted diff or one giant final commit. Commit at
 logical milestones: library primitive added, demo scene working, docs updated, bug fixed.
-
-- Before committing, run `bun install` (if dependencies changed) and `bun run ci` (lint,
-  typecheck, tests, build, frame verification).
+- Before committing, run `bun install` (if dependencies changed) and `bun run ci`.
 - Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
   `.DS_Store`, or temporary files.
 - Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,
