@@ -33,41 +33,49 @@
   "exports": {
     ".": {
       "bun": "./src/index.ts",
+      "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./preview": {
       "bun": "./src/host/preview.ts",
+      "development": "./src/host/preview.ts",
       "types": "./dist/host/preview.d.ts",
       "default": "./dist/host/preview.js"
     },
     "./render": {
       "bun": "./src/host/render.ts",
+      "development": "./src/host/render.ts",
       "types": "./dist/host/render.d.ts",
       "default": "./dist/host/render.js"
     },
     "./verify": {
       "bun": "./src/host/verify.ts",
+      "development": "./src/host/verify.ts",
       "types": "./dist/host/verify.d.ts",
       "default": "./dist/host/verify.js"
     },
     "./cli": {
       "bun": "./src/host/cli.ts",
+      "development": "./src/host/cli.ts",
       "types": "./dist/host/cli.d.ts",
       "default": "./dist/host/cli.js"
     },
     "./dev": {
       "bun": "./src/host/dev.ts",
+      "development": "./src/host/dev.ts",
       "types": "./dist/host/dev.d.ts",
       "default": "./dist/host/dev.js"
     },
     "./benchmark": {
       "bun": "./src/host/benchmark.ts",
+      "development": "./src/host/benchmark.ts",
       "types": "./dist/host/benchmark.d.ts",
       "default": "./dist/host/benchmark.js"
     },
     "./osm": {
       "bun": "./src/host/osm.ts",
+      "development": "./src/host/osm.ts",
       "types": "./dist/host/osm.d.ts",
       "default": "./dist/host/osm.js"
     },

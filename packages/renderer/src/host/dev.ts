@@ -17,6 +17,7 @@ const { default: page } = await import(pathToFileURL(resolve(root, 'index.html')
 
 const server = Bun.serve({
   port,
+  development: true,
   routes: { '/': page },
   fetch(request) {
     const pathname = new URL(request.url).pathname;

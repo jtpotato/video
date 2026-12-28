@@ -31,9 +31,9 @@ run `bun run docs:layout` (CI checks it with `bun run lint:layout`).
 
 Distribution: the primary way to use this repo is to **clone it (or use it as a GitHub
 template) and edit the source** — videos and renderer internals evolve together in one
-commit. `@video/renderer` is also publishable: `"bun"` exports map to `src/*.ts` (so Bun and
-`tsc` see edits immediately), other conditions to `dist/*.js` + `.d.ts` (built by
-`bun install` / `prepublishOnly`).
+commit. `@video/renderer` is also publishable: `"bun"` and `"development"` exports map to
+`src/*.ts` (so Bun, `tsc`, and the dev preview see edits immediately), other conditions to
+`dist/*.js` + `.d.ts` (built by `bun install` / `prepublishOnly`).
 
 Legacy: `videos/genshin-visions` is archived and excluded from workspace installation
 (`!videos/genshin-visions`), linting, typechecking, and `@video/*` scripts. Do not add
@@ -49,7 +49,7 @@ features there; add reusable capabilities to `@video/renderer` instead.
 | Tests    | `bun test` (`tests/`)                  | Zero config, zero extra dependencies (~300ms)                          |
 | Build    | `bun build ./index.html --outdir dist` | Static preview bundle per video (~30ms), no Vite                       |
 | Library  | `tsc -p tsconfig.build.json`           | Emits `@video/renderer` ESM + `.d.ts` into `dist/` for npm/Node        |
-| Dev      | `packages/renderer/src/host/dev.ts`    | `Bun.serve` HTML bundle with live bundling + static assets             |
+| Dev      | `packages/renderer/src/host/dev.ts`    | `Bun.serve` HTML bundle with live bundling + HMR + static assets       |
 | CI       | `.github/workflows/ci.yml`             | Bun version + dependency cache; all checks in parallel                 |
 
 ## Commands
