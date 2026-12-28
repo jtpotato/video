@@ -253,6 +253,33 @@ describe('arrival', () => {
   });
 });
 
+describe('arrival track option', () => {
+  test('track: false skips the track stroke but still draws station and train', () => {
+    const { frame, calls, writes } = makeFrame(2);
+    const at = drawArrival(frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      track: false,
+      train: { cars: 3 },
+    });
+    expect(at).toEqual(frame.screen(westToEast[2]!));
+    expect(calls.filter((c) => c.name === 'arc').length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.name === 'rotate')).toBe(true);
+    expect(writes.some((w) => w.name === 'lineWidth' && w.value === 12)).toBe(false);
+
+    const withTrack = makeFrame(2);
+    drawArrival(withTrack.frame, {
+      points: westToEast,
+      start: 0,
+      duration: 4,
+      train: { cars: 3 },
+    });
+    const lineTos = (list: { name: string }[]) => list.filter((c) => c.name === 'lineTo').length;
+    expect(lineTos(withTrack.calls) - lineTos(calls)).toBe(2); // the 3-point track polyline
+  });
+});
+
 describe('arrival from', () => {
   test('from starts the train partway along the path and combines with stopBefore', () => {
     const start = makeFrame(0);

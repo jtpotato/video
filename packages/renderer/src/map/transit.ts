@@ -305,7 +305,8 @@ export interface ArrivalOptions {
   /** Fraction of the path (0..1) where the train begins (default 0). */
   from?: number;
   alpha?: number;
-  track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'>;
+  /** Track style, or `false` to skip drawing the track (e.g. when the full line is drawn separately). */
+  track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'> | false;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
   station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
 }
@@ -332,7 +333,23 @@ function travelProgress(frame: Frame, options: ArrivalOptions, progress: number)
   return from + progress * (Math.max(from, end) - from);
 }
 
-/** One-call transit arrival: track + station + train pulling in from `from` along the path. */
+function drawArrivalTrack(frame: Frame, options: ArrivalOptions, alpha: number): void {
+  if (options.track === false) {
+    return;
+  }
+  const track = options.track ?? {};
+  drawTrack(frame, {
+    ...track,
+    points: options.points,
+    camera: options.camera,
+    alpha: alphaScale(track.alpha, alpha),
+  });
+}
+
+/**
+ * One-call transit arrival: track + station + train pulling in from `from` along the path.
+ * Pass `track: false` to draw only the station and train.
+ */
 export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   const station = options.points[options.points.length - 1];
   if (!station) {
@@ -340,15 +357,9 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
   }
   const progress = frame.tween(options.start, options.duration, options.ease);
   const alpha = alphaScale(options.alpha);
-  const track = options.track ?? {};
   const train = options.train ?? {};
   const stop = options.station ?? {};
-  drawTrack(frame, {
-    ...track,
-    points: options.points,
-    camera: options.camera,
-    alpha: alphaScale(track.alpha, alpha),
-  });
+  drawArrivalTrack(frame, options, alpha);
   const at = drawStation(frame, {
     ...stop,
     location: station,

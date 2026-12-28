@@ -147,6 +147,9 @@ f.points(
 );
 ```
 
+Pass `track: false` to `f.arrival` to draw only the station and train, e.g. when the whole
+line is highlighted separately with `f.track(fullRoute.path, { color, width: 14 })`.
+
 ## Programmatic API
 
 Import host helpers from `@video/renderer/osm`:

@@ -181,7 +181,8 @@ Style shorthands (full option objects work everywhere too):
   draws a top-down train (glow default 0). `f.arrival(points, options)` draws track +
   station + train from `from` (0..1, default 0) to the end, stopping `stopBefore` screen
   px short, then pulsing; options also include `start`, `duration`, `ease`, `arrivalPulse`,
-  `label`, `code`, `track`, `train`, `station`. `f.marker` accepts `glow: false`.
+  `label`, `code`, `track` (`false` skips the track stroke), `train`, `station`.
+  `f.marker` accepts `glow: false`.
 
 Scene windows in `render` (composed in draw order, faded automatically, skipped when
 opacity is 0): `(f) => ...` (always on), `[in, draw]` (fade in at `in`, default 0.5s),
