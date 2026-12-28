@@ -2,6 +2,8 @@
 
 import type { Camera, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { dataId } from '../draw/cache.ts';
+import { drawCachedLayer } from '../draw/layer-cache.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { drawGeoJSON, type GeoJSON, type GeoJSONFeature, type GeoJSONGeometry } from './geojson.ts';
@@ -184,8 +186,8 @@ function cachedOsmFeatureStyle(
   data: object,
   palette: Record<OsmLayer, ShapeStyle>,
   options: OsmOptions,
+  key: string,
 ): FeatureStyleFn {
-  const key = osmOptionsKey(options);
   let byKey = osmFeatureStyles.get(data);
   if (!byKey) {
     byKey = new Map();
@@ -211,11 +213,15 @@ function cachedOsmFeatureStyle(
 export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void {
   const geo = osmGeoJSON(data);
   const palette = OSM_STYLES[options.variant ?? 'dark'];
-  const featureStyle = cachedOsmFeatureStyle(geo, palette, options);
-  drawGeoJSON(frame, geo, {
-    camera: options.camera,
-    featureStyle,
-  });
+  const optionsKey = osmOptionsKey(options);
+  const featureStyle = cachedOsmFeatureStyle(geo, palette, options, optionsKey);
+  const camera = options.camera ?? frame.camera;
+  const key = `osm|${dataId(geo)}|${optionsKey}`;
+  const draw = (layer: Frame) => drawGeoJSON(layer, geo, { camera, featureStyle });
+  if (drawCachedLayer(frame, key, { camera }, draw)) {
+    return;
+  }
+  draw(frame);
 }
 
 /** Options for `drawPoints()` / `f.points()`. */

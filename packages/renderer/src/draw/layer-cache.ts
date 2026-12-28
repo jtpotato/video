@@ -173,7 +173,7 @@ export function drawCachedLayer(
     return true;
   }
   if (!entry.lastCamera || !toleranceMatches(entry.lastCamera, camera, options)) {
-    recordCamera(key, entry, camera);
+    entry.lastCamera = camera;
     return false;
   }
   return renderAndBlit(call, entry, draw);

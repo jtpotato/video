@@ -4,7 +4,8 @@ import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createPath2D } from '../core/platform.ts';
-import { type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
+import { drawCachedLayer } from '../draw/layer-cache.ts';
+import { applyShapeStyle, type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
 /** GeoJSON position `[lon, lat]` or `[lon, lat, altitude]` in degrees. */
@@ -757,32 +758,36 @@ function screenBounds(frame: Frame, camera: Camera): Bounds {
   };
 }
 
-function drawMeridians(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
+function drawGridLines(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
   const style: ShapeStyle = {
     stroke: grid.stroke,
     lineWidth: grid.lineWidth / grid.camera.zoom,
     alpha: grid.alpha,
   };
-  for (let lon = -180; lon <= 180; lon += grid.step) {
-    const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
-    if (x >= bounds.minX && x <= bounds.maxX) {
-      frame.line([x, bounds.minY], [x, bounds.maxY], style);
+  frame.withCamera(grid.camera, () => {
+    const { ctx } = frame;
+    ctx.save();
+    applyShapeStyle(ctx, style);
+    for (let lon = -180; lon <= 180; lon += grid.step) {
+      const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
+      if (x >= bounds.minX && x <= bounds.maxX) {
+        ctx.beginPath();
+        ctx.moveTo(x, bounds.minY);
+        ctx.lineTo(x, bounds.maxY);
+        ctx.stroke();
+      }
     }
-  }
-}
-
-function drawParallels(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
-  const style: ShapeStyle = {
-    stroke: grid.stroke,
-    lineWidth: grid.lineWidth / grid.camera.zoom,
-    alpha: grid.alpha,
-  };
-  for (let lat = -75; lat <= 75; lat += grid.step) {
-    const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
-    if (y >= bounds.minY && y <= bounds.maxY) {
-      frame.line([bounds.minX, y], [bounds.maxX, y], style);
+    for (let lat = -75; lat <= 75; lat += grid.step) {
+      const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
+      if (y >= bounds.minY && y <= bounds.maxY) {
+        ctx.beginPath();
+        ctx.moveTo(bounds.minX, y);
+        ctx.lineTo(bounds.maxX, y);
+        ctx.stroke();
+      }
     }
-  }
+    ctx.restore();
+  });
 }
 
 function hemisphere(value: number, negative: string, positive: string): string {
@@ -819,21 +824,44 @@ function drawLatLabels(frame: Frame, grid: GraticuleGrid): void {
   }
 }
 
+function graticuleKey(frame: Frame, grid: GraticuleGrid): string {
+  return [
+    'graticule',
+    grid.step,
+    grid.stroke,
+    grid.lineWidth,
+    grid.alpha,
+    grid.labels ? 1 : 0,
+    frame.theme.fontSize.label,
+    frame.theme.muted,
+    frame.theme.fontSans,
+  ].join('|');
+}
+
+function drawGraticuleDirect(frame: Frame, grid: GraticuleGrid): void {
+  const bounds = screenBounds(frame, grid.camera);
+  drawGridLines(frame, grid, bounds);
+  if (grid.labels) {
+    drawLonLabels(frame, grid);
+    drawLatLabels(frame, grid);
+  }
+}
+
 /**
  * Draw a latitude/longitude grid with optional degree labels.
+ *
+ * When the camera holds still, the grid and labels are cached in an offscreen layer
+ * and blitted on later frames; moving cameras draw directly.
  *
  * @param frame Current frame.
  * @param options Step, stroke, label, and camera options.
  */
 export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
   const grid = resolveGrid(frame, options);
-  const bounds = screenBounds(frame, grid.camera);
-  frame.withCamera(grid.camera, () => {
-    drawMeridians(frame, grid, bounds);
-    drawParallels(frame, grid, bounds);
-  });
-  if (grid.labels) {
-    drawLonLabels(frame, grid);
-    drawLatLabels(frame, grid);
+  const key = graticuleKey(frame, grid);
+  const draw = (layer: Frame) => drawGraticuleDirect(layer, grid);
+  if (drawCachedLayer(frame, key, { camera: grid.camera }, draw)) {
+    return;
   }
+  drawGraticuleDirect(frame, grid);
 }

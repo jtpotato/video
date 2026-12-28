@@ -228,6 +228,8 @@ Options for `drawGraticule()` / `f.grid()`.
 
 Draw a latitude/longitude grid with optional degree labels.
 
+When the camera holds still, the grid and labels are cached in an offscreen layer and blitted on later frames; moving cameras draw directly.
+
 ```ts
 function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void
 ```
