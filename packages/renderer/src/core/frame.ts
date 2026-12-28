@@ -1,6 +1,7 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
 import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
+import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
@@ -24,6 +25,13 @@ import {
   type GeoJSONStyle,
   type GraticuleOptions,
 } from '../map/geojson.ts';
+import {
+  drawGeology,
+  drawGeologyLegend,
+  type GeologyCategory,
+  type GeologyLegendOptions,
+  type GeologyOptions,
+} from '../map/geology.ts';
 import {
   drawJourney,
   type JourneyLeg,
@@ -67,21 +75,14 @@ import {
 } from './camera.ts';
 import {
   type Camera3D,
-  type Camera3DTimedKey,
   camera3DKeyframes,
+  type Camera3DTimedKey,
   identityCamera3D,
   locationToWorld3D,
-  type Projection3D,
   project3D,
+  type Projection3D,
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
-import {
-  drawGeology,
-  drawGeologyLegend,
-  type GeologyCategory,
-  type GeologyLegendOptions,
-  type GeologyOptions,
-} from '../map/geology.ts';
 import type { TimeRef } from './scene.ts';
 
 /** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
@@ -276,11 +277,7 @@ export class Frame {
    * @param elevation Elevation above ground in metres (default 0).
    * @param camera Perspective 3D camera (default `frame.camera3d`).
    */
-  screen3d(
-    location: LonLat,
-    elevation = 0,
-    camera: Camera3D = this.camera3d,
-  ): Projection3D {
+  screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D {
     return project3D(locationToWorld3D(location, elevation), camera, this.size);
   }
 
@@ -798,5 +795,16 @@ export class Frame {
     options: GeologyLegendOptions = {},
   ): void {
     drawGeologyLegend(this, categories, options);
+  }
+
+  /**
+   * Draw a scene with depth-of-field bokeh: content at the focus depth stays sharp,
+   * nearer and farther content is blurred with fast downscaled pyramid levels.
+   *
+   * @param options Focus (depth in metres or a lon/lat location), range, and blur options.
+   * @param draw Draws the scene to be depth-of-field composited.
+   */
+  bokeh(options: BokehOptions, draw: (scene: Frame) => void): void {
+    drawBokeh(this, options, draw);
   }
 }

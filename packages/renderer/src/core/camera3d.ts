@@ -232,16 +232,14 @@ function shiftTarget(camera: Camera3D, dx: number, dy: number, zoom: number): Ca
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
   const [tx, ty] = lonLatToWorld([camera.lon, camera.lat]);
-  const next = worldToLonLat([tx + (cos * dx - sin * dy) / zoom, ty + (sin * dx + cos * dy) / zoom]);
+  const next = worldToLonLat([
+    tx + (cos * dx - sin * dy) / zoom,
+    ty + (sin * dx + cos * dy) / zoom,
+  ]);
   return { ...camera, lon: next[0], lat: next[1] };
 }
 
-function fitStep(
-  camera: Camera3D,
-  corners: Vec2[],
-  viewport: Size,
-  padding: number,
-): Camera3D {
+function fitStep(camera: Camera3D, corners: Vec2[], viewport: Size, padding: number): Camera3D {
   const extent = projectedExtent(corners, camera, viewport);
   if (!extent) {
     return { ...camera, zoom: camera.zoom * 0.5 };
@@ -286,12 +284,7 @@ function initialFitCamera(
   };
 }
 
-function refineFit(
-  camera: Camera3D,
-  corners: Vec2[],
-  viewport: Size,
-  padding: number,
-): Camera3D {
+function refineFit(camera: Camera3D, corners: Vec2[], viewport: Size, padding: number): Camera3D {
   let current = camera;
   for (let i = 0; i < 10; i++) {
     const next = fitStep(current, corners, viewport, padding);
@@ -424,4 +417,78 @@ export function resolveCamera3DTimedKeys(
     }
     return [resolved, value, ease] as Camera3DKey;
   });
+}
+
+/**
+ * Camera-space depth of the camera target in metres (distance along the view axis).
+ *
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ */
+export function cameraTargetDepth(camera: Camera3D, viewport: Size): number {
+  const basis = cameraBasis(camera, viewport);
+  return basis.distance / worldUnitsPerMetre(camera.lat);
+}
+
+/**
+ * Camera-space depth in metres from the camera to a lon/lat location at an elevation.
+ *
+ * @param location Location `[lon, lat]` in degrees.
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ * @param elevation Elevation above ground in metres (default 0).
+ */
+export function depthToLocation(
+  location: LonLat,
+  camera: Camera3D,
+  viewport: Size,
+  elevation = 0,
+): number {
+  const projected = projectLocation3D(location, elevation, camera, viewport);
+  if (!projected.visible) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return projected.depth / worldUnitsPerMetre(camera.lat);
+}
+
+/**
+ * Camera-space ground depth in metres at the center of each cell of a
+ * `columns × rows` grid covering the viewport. Cells whose ray misses the ground
+ * plane (at or above the horizon) get `Infinity`. Used to build depth-of-field masks.
+ *
+ * @param camera Perspective camera.
+ * @param viewport Viewport size in pixels.
+ * @param columns Mask columns (e.g. viewport width at a reduced scale).
+ * @param rows Mask rows.
+ */
+export function groundDepthField(
+  camera: Camera3D,
+  viewport: Size,
+  columns: number,
+  rows: number,
+): Float32Array {
+  const cols = Math.max(1, Math.floor(columns));
+  const count = Math.max(1, Math.floor(rows));
+  const basis = cameraBasis(camera, viewport);
+  const { forward, right, up, target, distance, focal } = basis;
+  const cameraZ = target[2] - forward[2] * distance;
+  const scale = 1 / worldUnitsPerMetre(camera.lat);
+  const field = new Float32Array(cols * count);
+  for (let row = 0; row < count; row++) {
+    const sy = ((row + 0.5) * viewport.height) / count;
+    const uy = (viewport.height / 2 - sy) / focal;
+    for (let col = 0; col < cols; col++) {
+      const sx = ((col + 0.5) * viewport.width) / cols;
+      const ux = (sx - viewport.width / 2) / focal;
+      const dz = forward[2] + right[2] * ux + up[2] * uy;
+      const index = row * cols + col;
+      if (dz >= -1e-9) {
+        field[index] = Number.POSITIVE_INFINITY;
+        continue;
+      }
+      const t = -cameraZ / dz;
+      field[index] = t > 1e-4 ? t * scale : Number.POSITIVE_INFINITY;
+    }
+  }
+  return field;
 }

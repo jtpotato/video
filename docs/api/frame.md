@@ -633,7 +633,7 @@ toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): P
 Project a lon/lat location at an elevation onto the screen with the 3D camera.
 
 ```ts
-screen3d( location: LonLat, elevation = 0, camera: Camera3D = this.camera3d, ): Projection3D
+screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D
 ```
 
 | Parameter   | Type       | Description                                       |
@@ -683,6 +683,19 @@ geologyLegend(
 | ------------ | --------------------------------- | ---------------------------------------------------------------- |
 | `categories` | `Record<string, GeologyCategory>` | Category definitions keyed by unit name.                         |
 | `options`    | `GeologyLegendOptions`            | Entries, position, highlight, and sizing options. (default `{}`) |
+
+#### `Frame.bokeh`
+
+Draw a scene with depth-of-field bokeh: content at the focus depth stays sharp, nearer and farther content is blurred with fast downscaled pyramid levels.
+
+```ts
+bokeh(options: BokehOptions, draw: (scene: Frame) => void): void
+```
+
+| Parameter | Type                     | Description                                                             |
+| --------- | ------------------------ | ----------------------------------------------------------------------- |
+| `options` | `BokehOptions`           | Focus (depth in metres or a lon/lat location), range, and blur options. |
+| `draw`    | `(scene: Frame) => void` | Draws the scene to be depth-of-field composited.                        |
 
 ### `FrameOptions`
 

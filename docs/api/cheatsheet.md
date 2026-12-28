@@ -62,7 +62,7 @@ class Frame {
   toScreen(point: Vec2, camera: Camera = this.camera): Vec2;
   withCamera3d(camera: Camera3D, draw: () => void): void;
   toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D;
-  screen3d( location: LonLat, elevation = 0, camera: Camera3D = this.camera3d, ): Projection3D;
+  screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D;
   camera3dAt(keys: Camera3DTimedKey[], ease?: Easing): Camera3D;
   rect(rect: RectLike, style: Shape = {}): void;
   roundedRect(rect: RectLike, radius: number, style: Shape = {}): void;
@@ -102,6 +102,7 @@ class Frame {
   journey( legsOrOptions: JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
   geology(data: GeoJSON, options: GeologyOptions): void;
   geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void;
+  bokeh(options: BokehOptions, draw: (scene: Frame) => void): void;
 }
 ```
 
@@ -249,6 +250,9 @@ function fitCamera3DBounds( bounds: LonLatBounds, viewport: Size, options: Camer
 function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = easeInOutCubic, viewport: Size = { width: 1920, height: 1080 }, ): Camera3D
 type Camera3DTimedKey = | { at: number | string; value: Camera3DValue; ease?: Easing } | [at: number | string, value: Camera3DValue, ease?: Easing];
 function resolveCamera3DTimedKeys( keys: Camera3DTimedKey[], markers: Record<string, number> = {}, ): Camera3DKey[]
+function cameraTargetDepth(camera: Camera3D, viewport: Size): number
+function depthToLocation( location: LonLat, camera: Camera3D, viewport: Size, elevation = 0, ): number
+function groundDepthField( camera: Camera3D, viewport: Size, columns: number, rows: number, ): Float32Array
 interface GeologyCategory {
   label?: string;
   color: string;
@@ -284,6 +288,32 @@ interface GeologyLegendOptions {
 }
 function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void
 function drawGeologyLegend( frame: Frame, categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void
+interface BokehFocusLocation {
+  lon: number;
+  lat: number;
+  elevation?: number;
+}
+type BokehFocus = number | LonLat | BokehFocusLocation;
+interface BokehOptions {
+  camera?: Camera3D;
+  focus?: BokehFocus;
+  range?: number | [near: number, far: number];
+  falloff?: number;
+  maxBlur?: number;
+  levels?: number;
+  maskScale?: number;
+  alpha?: number;
+}
+interface DepthBlurSettings {
+  focus: number;
+  nearRange: number;
+  farRange: number;
+  falloff: number;
+}
+function resolveDepthBlurSettings( focus: number, range?: number | [number, number], falloff?: number, ): DepthBlurSettings
+function depthBlurAmount(depthMetres: number, settings: DepthBlurSettings): number
+function depthBlurWeight(amount: number, level: number, levels: number): number
+function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Frame) => void): void
 ```
 
 ## [Theme](theme.md)

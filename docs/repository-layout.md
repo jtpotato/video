@@ -84,6 +84,7 @@ video/
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
+│       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for static camera layers
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels

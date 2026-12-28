@@ -252,6 +252,59 @@ function resolveCamera3DTimedKeys(
 | `keys`    | `Camera3DTimedKey[]`     | Keys whose `at` may be a marker name.             |
 | `markers` | `Record<string, number>` | Named timeline markers in seconds. (default `{}`) |
 
+### `cameraTargetDepth`
+
+Camera-space depth of the camera target in metres (distance along the view axis).
+
+```ts
+function cameraTargetDepth(camera: Camera3D, viewport: Size): number
+```
+
+| Parameter  | Type       | Description              |
+| ---------- | ---------- | ------------------------ |
+| `camera`   | `Camera3D` | Perspective camera.      |
+| `viewport` | `Size`     | Viewport size in pixels. |
+
+### `depthToLocation`
+
+Camera-space depth in metres from the camera to a lon/lat location at an elevation.
+
+```ts
+function depthToLocation(
+  location: LonLat,
+  camera: Camera3D,
+  viewport: Size,
+  elevation = 0,
+): number
+```
+
+| Parameter   | Type       | Description                                   |
+| ----------- | ---------- | --------------------------------------------- |
+| `location`  | `LonLat`   | Location `[lon, lat]` in degrees.             |
+| `camera`    | `Camera3D` | Perspective camera.                           |
+| `viewport`  | `Size`     | Viewport size in pixels.                      |
+| `elevation` | —          | Elevation above ground in metres (default 0). |
+
+### `groundDepthField`
+
+Camera-space ground depth in metres at the center of each cell of a `columns × rows` grid covering the viewport. Cells whose ray misses the ground plane (at or above the horizon) get `Infinity`. Used to build depth-of-field masks.
+
+```ts
+function groundDepthField(
+  camera: Camera3D,
+  viewport: Size,
+  columns: number,
+  rows: number,
+): Float32Array
+```
+
+| Parameter  | Type       | Description                                            |
+| ---------- | ---------- | ------------------------------------------------------ |
+| `camera`   | `Camera3D` | Perspective camera.                                    |
+| `viewport` | `Size`     | Viewport size in pixels.                               |
+| `columns`  | `number`   | Mask columns (e.g. viewport width at a reduced scale). |
+| `rows`     | `number`   | Mask rows.                                             |
+
 ## Geology layer
 
 Categorized GeoJSON geology units with a palette and legend, per-unit highlights (dim others, emphasize the selected unit), and optional metric elevation extrusion with shaded side walls and painter depth sorting.
@@ -364,3 +417,123 @@ function drawGeologyLegend(
 | `frame`      | `Frame`                           | Current frame.                                                          |
 | `categories` | `Record<string, GeologyCategory>` | Category definitions keyed by unit name.                                |
 | `options`    | `GeologyLegendOptions`            | Entries, position, highlight, title, and sizing options. (default `{}`) |
+
+## Bokeh and depth of field
+
+Fast depth-of-field compositing for the 3D camera: scene content blurs away from a focus depth or focus location on both the near and far sides, using a downscaled mip pyramid and smooth low-resolution depth masks (no canvas filter dependency).
+
+Source: `packages/renderer/src/draw/bokeh.ts`
+
+### `BokehFocusLocation`
+
+Focus target given as a lon/lat location with optional elevation in metres.
+
+| Field        | Type     | Description                                   |
+| ------------ | -------- | --------------------------------------------- |
+| `lon`        | `number` | Longitude in degrees.                         |
+| `lat`        | `number` | Latitude in degrees.                          |
+| `elevation?` | `number` | Elevation above ground in metres (default 0). |
+
+### `BokehFocus`
+
+Focus target for `drawBokeh()` / `f.bokeh()`: camera-space depth in metres from the camera, a `[lon, lat]` location at ground, or a `{ lon, lat, elevation? }` object.
+
+```ts
+type BokehFocus = number | LonLat | BokehFocusLocation
+```
+
+### `BokehOptions`
+
+Options for `drawBokeh()` / `f.bokeh()`.
+
+| Field        | Type                                    | Description                                                                                                                                 |
+| ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `camera?`    | `Camera3D`                              | Perspective camera used for depth (default `frame.camera3d`).                                                                               |
+| `focus?`     | `BokehFocus`                            | Focus point: depth in metres from the camera, `[lon, lat]` at ground, or `{ lon, lat, elevation? }`. Defaults to the camera target.         |
+| `range?`     | `number \| [near: number, far: number]` | Depth band around the focus that stays sharp, in metres: a symmetric half-width or `[near, far]`. Defaults to `[0.15, 0.25]` × focus depth. |
+| `falloff?`   | `number`                                | Depth distance in metres past the sharp band to reach full blur (default 0.6 × focus).                                                      |
+| `maxBlur?`   | `number`                                | Maximum blur radius in screen pixels (default 16); 0 disables the blur.                                                                     |
+| `levels?`    | `number`                                | Number of blur pyramid levels (1..5; default derived from `maxBlur`).                                                                       |
+| `maskScale?` | `number`                                | Resolution scale of the depth mask relative to the viewport (default 0.125).                                                                |
+| `alpha?`     | `number`                                | Overall opacity of the composited scene (default 1).                                                                                        |
+
+### `DepthBlurSettings`
+
+Resolved near/far sharp band and falloff used by `depthBlurAmount()`.
+
+| Field       | Type     | Description                                                      |
+| ----------- | -------- | ---------------------------------------------------------------- |
+| `focus`     | `number` | Focus depth in metres from the camera.                           |
+| `nearRange` | `number` | Sharp band half-width toward the camera in metres.               |
+| `farRange`  | `number` | Sharp band half-width away from the camera in metres.            |
+| `falloff`   | `number` | Depth distance in metres over which blur ramps to full strength. |
+
+### `resolveDepthBlurSettings`
+
+Resolve the sharp depth band and falloff around a focus depth.
+
+```ts
+function resolveDepthBlurSettings(
+  focus: number,
+  range?: number | [number, number],
+  falloff?: number,
+): DepthBlurSettings
+```
+
+| Parameter  | Type                         | Description                                           |
+| ---------- | ---------------------------- | ----------------------------------------------------- |
+| `focus`    | `number`                     | Focus depth in metres from the camera.                |
+| `range?`   | `number \| [number, number]` | Symmetric half-width or `[near, far]` pair in metres. |
+| `falloff?` | `number`                     | Ramp distance in metres past the sharp band.          |
+
+### `depthBlurAmount`
+
+Continuous 0..1 blur amount for a depth: 0 inside the sharp band around focus, ramping to 1 over `falloff` on both the near and far sides. Non-finite depths are treated as fully blurred.
+
+```ts
+function depthBlurAmount(depthMetres: number, settings: DepthBlurSettings): number
+```
+
+| Parameter     | Type                | Description                                       |
+| ------------- | ------------------- | ------------------------------------------------- |
+| `depthMetres` | `number`            | Camera-space depth in metres.                     |
+| `settings`    | `DepthBlurSettings` | Resolved focus, sharp band, and falloff settings. |
+
+### `depthBlurWeight`
+
+Crossfade weight 0..1 for blur pyramid level `level` (1..levels) at a continuous blur amount. Levels are composited in increasing blur order; each weight replaces earlier levels where the amount exceeds that level's threshold.
+
+```ts
+function depthBlurWeight(amount: number, level: number, levels: number): number
+```
+
+| Parameter | Type     | Description                     |
+| --------- | -------- | ------------------------------- |
+| `amount`  | `number` | Continuous blur amount 0..1.    |
+| `level`   | `number` | Pyramid level, 1..levels.       |
+| `levels`  | `number` | Total number of pyramid levels. |
+
+### `drawBokeh`
+
+Draw a scene with depth-of-field bokeh for the perspective 3D camera.
+
+The `draw` callback renders into an offscreen scene; near/far depth is read from the 3D camera's ground projection, and blur pyramid levels (a downscaled mip chain, no per-pixel JS blur and no canvas `filter` dependency) are crossfaded through a smooth low-resolution depth mask. Content inside the sharp band around the focus stays crisp; closer and farther content blurs with distance from focus.
+
+**Example**
+
+```ts
+f.bokeh({ focus: [126.97, 37.56], range: [1200, 2500], maxBlur: 14 }, (s) => {
+  s.clear();
+  s.geology(units, { camera: s.camera3d, categories, highlight: 'granite' });
+});
+```
+
+```ts
+function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Frame) => void): void
+```
+
+| Parameter | Type                     | Description                                            |
+| --------- | ------------------------ | ------------------------------------------------------ |
+| `frame`   | `Frame`                  | Current frame.                                         |
+| `options` | `BokehOptions`           | Camera, focus, sharp range, falloff, and blur options. |
+| `draw`    | `(scene: Frame) => void` | Draws the scene to be depth-of-field composited.       |

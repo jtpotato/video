@@ -99,7 +99,15 @@ const FRAME_GROUPS: FrameGroup[] = [
   },
   {
     title: 'Frame 3D camera and geology',
-    methods: ['withCamera3d', 'toScreen3d', 'screen3d', 'camera3dAt', 'geology', 'geologyLegend'],
+    methods: [
+      'withCamera3d',
+      'toScreen3d',
+      'screen3d',
+      'camera3dAt',
+      'geology',
+      'geologyLegend',
+      'bokeh',
+    ],
   },
 ];
 
@@ -140,6 +148,12 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Perspective 3D camera orbiting a lon/lat target: pitch (tilt), heading, zoom, and field of view, with keyframe interpolation and projection of 3D world points. Use `camera3d` in a `VideoSpec` (or `f.camera3dAt`) to animate an oblique map view and extrude regions vertically.',
     files: ['packages/renderer/src/core/camera3d.ts'],
+  },
+  {
+    title: 'Bokeh and depth of field',
+    intro:
+      'Fast depth-of-field compositing for the 3D camera: scene content blurs away from a focus depth or focus location on both the near and far sides, using a downscaled mip pyramid and smooth low-resolution depth masks (no canvas filter dependency).',
+    files: ['packages/renderer/src/draw/bokeh.ts'],
   },
   {
     title: 'Theme',
@@ -374,7 +388,7 @@ const PAGES: PageSpec[] = [
     title: '3D camera and geology',
     summary:
       'Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, and the legend.',
-    sections: ['Camera 3D', 'Geology layer'],
+    sections: ['Camera 3D', 'Geology layer', 'Bokeh and depth of field'],
   },
   {
     slug: 'theme',

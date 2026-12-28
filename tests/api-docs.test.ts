@@ -141,6 +141,8 @@ describe('API docs generator — core', () => {
     expect(doc).toContain('### `camera3DKeyframes`');
     expect(doc).toContain('### `drawGeology`');
     expect(doc).toContain('### `drawGeologyLegend`');
+    expect(doc).toContain('### `drawBokeh`');
+    expect(doc).toContain('### `depthBlurAmount`');
     expect(doc).toContain('### `createTheme`');
     expect(doc).toContain('### `drawPlate`');
     expect(doc).toContain('### `loadImage`');
