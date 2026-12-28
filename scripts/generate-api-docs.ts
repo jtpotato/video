@@ -375,7 +375,8 @@ const PAGES: PageSpec[] = [
   {
     slug: 'journeys',
     title: 'Journeys',
-    summary: 'Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.',
+    summary:
+      'Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.',
     sections: ['Journeys: multi-leg travel'],
   },
   {
