@@ -289,7 +289,16 @@ describe('south-korea flights labels', () => {
       .filter((call) => call.name === 'fillText')
       .map((call) => String(call.args[0]));
     const joined = texts.join('');
-    for (const label of ['Melbourne', 'Taipei', 'Incheon', 'MEL', 'TPE', 'ICN', 'CI58', 'CI160']) {
+    for (const label of [
+      'Melbourne',
+      'Taipei',
+      'Incheon',
+      'YMML',
+      'RCTP',
+      'RKSI',
+      'CI58',
+      'CI160',
+    ]) {
       expect(joined).toContain(label);
     }
   });

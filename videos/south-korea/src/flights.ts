@@ -40,22 +40,22 @@ function drawAttributions(f: Frame): void {
 }
 
 function drawLabels(f: Frame): void {
-  const melbourne = f.station(MEL, undefined, { ...stationStyle, code: 'MEL' });
-  const taipei = f.station(TPE, undefined, { ...stationStyle, code: 'TPE' });
-  const incheon = f.station(ICN, undefined, { ...stationStyle, code: 'ICN' });
+  const melbourne = f.station(MEL, undefined, { ...stationStyle, code: 'YMML' });
+  const taipei = f.station(TPE, undefined, { ...stationStyle, code: 'RCTP' });
+  const incheon = f.station(ICN, undefined, { ...stationStyle, code: 'RKSI' });
   f.placeLabel(
     melbourne,
-    { primary: 'Melbourne', secondary: 'MEL · Australia' },
+    { primary: 'Melbourne', secondary: 'YMML · Australia' },
     { offset: [0, 118] },
   );
   f.placeLabel(
     taipei,
-    { primary: 'Taipei', secondary: 'TPE · Taiwan' },
+    { primary: 'Taipei', secondary: 'RCTP · Taiwan' },
     { offset: [-210, -110], alpha: f.fade(timeline.arriveTpe - 1.4, undefined, 0.7) },
   );
   f.placeLabel(
     incheon,
-    { primary: 'Incheon', secondary: 'ICN · South Korea' },
+    { primary: 'Incheon', secondary: 'RKSI · South Korea' },
     { offset: [0, -152], alpha: f.fade(timeline.arriveIcn - 1.2, undefined, 0.7) },
   );
 }
@@ -63,13 +63,13 @@ function drawLabels(f: Frame): void {
 function drawLegCallouts(f: Frame, leg1: number, leg2: number): void {
   const first = f.screen(pointAlongRoute(legRoutes.melTpe, 0.42));
   const second = f.screen(pointAlongRoute(legRoutes.tpeIcn, 0.5));
-  f.callout(first, 'CI58 · MEL → TPE', {
+  f.callout(first, 'CI58 · YMML → RCTP', {
     offset: [-170, -120],
     color: walkAmber,
     size: 22,
     alpha: f.fade(timeline.departMel + 0.8, timeline.arriveTpe - 0.4, 0.5) * Math.min(1, leg1 * 4),
   });
-  f.callout(second, 'CI160 · TPE → ICN', {
+  f.callout(second, 'CI160 · RCTP → RKSI', {
     offset: [180, 90],
     color: walkAmber,
     size: 22,
