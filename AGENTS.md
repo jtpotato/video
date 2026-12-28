@@ -26,7 +26,7 @@ in the same commit / branch and immediately use it.
 ## Repository layout
 
 See [docs/repository-layout.md](docs/repository-layout.md) — an auto-generated file tree
-whose descriptions come from `@layout` header comments. After adding or renaming files,
+with optional `@layout` descriptions on important files. After adding or renaming files,
 run `bun run docs:layout` (CI checks it with `bun run lint:layout`).
 
 Distribution: the primary way to use this repo is to **clone it (or use it as a GitHub

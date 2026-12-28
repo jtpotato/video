@@ -1,5 +1,3 @@
-/** @layout Full OSM Line 4 alignment (Jinjeop -> Oido) for the Buramsan scene */
-
 import type { LonLat } from '@video/renderer';
 
 /**

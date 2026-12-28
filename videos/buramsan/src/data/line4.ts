@@ -1,5 +1,3 @@
-/** @layout OSM Line 4 (Jinjeop Line) Buramsan -> ByeollaeByeolgaram segment */
-
 import type { LonLat } from '@video/renderer';
 
 import { line4Full } from './line4-full.ts';

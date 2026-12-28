@@ -1,5 +1,3 @@
-<!-- @layout Prerequisites and setup options -->
-
 # Installation
 
 ## Prerequisites

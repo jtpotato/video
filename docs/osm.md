@@ -1,5 +1,3 @@
-<!-- @layout OSM basemap and route fetch workflow -->
-
 # OSM basemaps and routes
 
 `@video/renderer` ships a fixed OSM layer taxonomy, built-in dark/light styles, and a

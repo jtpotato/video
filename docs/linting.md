@@ -1,5 +1,3 @@
-<!-- @layout Lint/format rules, migration writeup, and benchmarks -->
-
 # Linting and formatting
 
 This repo uses Bun's built-in `bun lint` and `bun fmt` configured in
@@ -91,8 +89,9 @@ reviewable for agents:
 Both run via `bun run lint:agents`, which is part of `bun run lint` and therefore `bun run ci`.
 
 `scripts/generate-layout.ts` keeps [repository-layout.md](repository-layout.md) in sync with the
-filesystem: it lists files via `git ls-files` and reads one-line `@layout` header comments for
-descriptions. `bun run lint:layout` (also part of `bun run lint`) fails on drift.
+filesystem: it lists files via `git ls-files` and reads optional one-line `@layout` header
+comments from important files for descriptions. `bun run lint:layout` (also part of `bun run lint`)
+fails on drift.
 
 `bunfmt` options in `bunfig.toml` match the previous format: 100-column width,
 single quotes, semicolons, trailing commas everywhere, and `sortImports = true`.

@@ -1,5 +1,3 @@
-<!-- @layout Package README for @video/renderer -->
-
 # @video/renderer
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

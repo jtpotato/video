@@ -1,5 +1,3 @@
-# @layout Bun lint and format rules (Power of 10 in spirit)
-
 [lint]
 ignorePatterns = ["videos/genshin-visions/**"]
 
