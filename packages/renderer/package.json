@@ -90,8 +90,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "bench": "bun src/host/bench-cli.ts",
-    "prepublishOnly": "bun run build"
+    "bench": "bun src/host/bench-cli.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1"

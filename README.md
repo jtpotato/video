@@ -15,21 +15,21 @@ single-frame PNGs, automated frame checks, and deterministic 60fps H.264 exports
 > **How can I use this?** If you want to make or modify a video — especially
 > with an AI coding agent — **clone the repo or click "Use this template" and edit
 > the source**. The renderer is ~73 KB of readable TypeScript and is designed to
-> be changed alongside the video that needs it. Installing `@video/renderer` as a
-> dependency is also supported, but is better for consuming the existing API
-> without touching rendering internals.
+> be changed alongside the video that needs it. `@video/renderer` is not
+> published to npm; you can still consume the existing API from another project
+> by pointing its dependency at your local checkout.
 
-| Goal                                               | Recommended path                          |
-| -------------------------------------------------- | ----------------------------------------- |
-| Make a video, add a primitive, or mod the renderer | Clone / "Use this template" + edit source |
-| Use the existing API inside another app            | `bun add @video/renderer`                 |
-| Fix a bug or contribute a feature                  | Fork + pull request                       |
+| Goal                                               | Recommended path                                  |
+| -------------------------------------------------- | ------------------------------------------------- |
+| Make a video, add a primitive, or mod the renderer | Clone / "Use this template" + edit source         |
+| Use the existing API inside another app            | Point a `file:` dependency at your local checkout |
+| Fix a bug or contribute a feature                  | Fork + pull request                               |
 
 ## Installation
 
 See [docs/installation.md](docs/installation.md) for prerequisites (Bun and
-ffmpeg), cloning the repo or using it as a template, and installing
-`@video/renderer` in an existing project.
+ffmpeg), cloning the repo or using it as a template, and referencing the
+renderer from a local checkout in an existing project.
 
 ## Quick start
 

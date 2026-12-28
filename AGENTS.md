@@ -31,9 +31,9 @@ See [docs/repository-layout.md](docs/repository-layout.md) — auto-generated tr
 (CI checks with `bun run lint:layout`).
 
 Distribution: **clone it (or use it as a GitHub template) and edit the source** — videos
-and renderer evolve together. `@video/renderer` is also publishable: `"bun"`/`"development"`
-exports map to `src/*.ts`; other conditions to `dist/*.js` + `.d.ts` (built by `bun install` /
-`prepublishOnly`).
+and renderer evolve together. `@video/renderer` is not published to npm; other projects
+consume a local checkout via a `file:`/path dependency. `"bun"`/`"development"` exports map
+to `src/*.ts`; other conditions to `dist/*.js` + `.d.ts` (built by `bun install`).
 
 Legacy: `videos/genshin-visions` is archived and excluded from workspaces, lint, typecheck,
 and root scripts; extend `@video/renderer` instead.
@@ -47,7 +47,7 @@ and root scripts; extend `@video/renderer` instead.
 | Types    | TypeScript 7 native (`tsconfig.json`) | One root typecheck across packages, videos, tests, scripts |
 | Tests    | `bun test` (`tests/`)                 | Zero config, no extra deps (~300ms)                        |
 | Build    | `packages/renderer/src/host/build.ts` | Static preview bundle per project (~30ms)                  |
-| Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for npm/Node              |
+| Library  | `tsc -p tsconfig.build.json`          | Emits ESM + `.d.ts` into `dist/` for Node/bundlers         |
 | Dev      | `packages/renderer/src/host/dev.ts`   | `Bun.serve` preview server with scene switcher + HMR       |
 | CI       | `.github/workflows/ci.yml`            | Renderer-only checks; videos excluded from CI              |
 

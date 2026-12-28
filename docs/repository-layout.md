@@ -73,7 +73,7 @@ video/
 │       ├── LICENSE
 │       ├── README.md
 │       ├── package.json                   # Exports, bin, build scripts, and dependencies
-│       └── tsconfig.build.json            # Emits dist ESM + .d.ts for npm/Node
+│       └── tsconfig.build.json            # Emits dist ESM + .d.ts for Node/bundlers
 ├── scripts/
 │   ├── api-docs/
 │   │   ├── parse.ts                       # Lightweight TypeScript declaration and JSDoc scanner for API docs

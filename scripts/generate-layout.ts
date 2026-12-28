@@ -20,7 +20,7 @@ const NOTES: Record<string, string> = {
   'bun.lock': 'Locked dependency versions',
   'package.json': 'Workspaces, scripts, and devDependencies',
   'packages/renderer/package.json': 'Exports, bin, build scripts, and dependencies',
-  'packages/renderer/tsconfig.build.json': 'Emits dist ESM + .d.ts for npm/Node',
+  'packages/renderer/tsconfig.build.json': 'Emits dist ESM + .d.ts for Node/bundlers',
   'tsconfig.base.json': 'Shared strict TS options (including the "bun" condition)',
   'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
   'tsconfig.renderer.json': 'Renderer-only typecheck used by GitHub CI (excludes videos)',

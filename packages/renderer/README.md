@@ -13,26 +13,24 @@ this package when you want to consume the existing API from another project.
 
 ## Installation
 
-Requires Bun 1.5+ or Node 20+. `ffmpeg` (with `libx264` and `aac`) is needed only
-for MP4 export; `@napi-rs/canvas` provides prebuilt Skia binaries for macOS,
-Linux, and Windows.
+This package is **not published to npm** — use a local checkout of
+[jtpotato/video](https://github.com/jtpotato/video). Clone it (or click **Use this
+template**) and install the package from that path:
 
 ```bash
-bun add @video/renderer
-# or
-npm install @video/renderer
-```
-
-From a local checkout of the monorepo:
-
-```bash
-bun add /path/to/video/packages/renderer
+bun add file:../video/packages/renderer
 # or
 npm install /path/to/video/packages/renderer
 ```
 
-Bun resolves the TypeScript sources directly; Node and bundlers use compiled ESM
-and `.d.ts` files from `dist/`.
+You can also copy `packages/renderer` into your own workspace. Bun resolves the
+TypeScript sources directly; Node and bundlers use the compiled ESM and `.d.ts`
+files in `dist/`, so build them once in the checkout (`bun install` at the repo
+root does this via `postinstall`, or run `bun run build` in `packages/renderer`).
+
+Requires Bun 1.5+ or Node 20+. `ffmpeg` (with `libx264` and `aac`) is needed only
+for MP4 export; `@napi-rs/canvas` provides prebuilt Skia binaries for macOS,
+Linux, and Windows.
 
 ## Usage
 
