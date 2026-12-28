@@ -106,6 +106,7 @@ export interface GeologyLegendOptions {
 interface CompiledPolygon {
   rings: Vec2[][];
   lat: number;
+  seams: boolean[][];
 }
 
 interface CompiledFeature {
@@ -125,6 +126,7 @@ interface HighlightSpec {
 
 interface Face {
   rings: number[][];
+  seams: boolean[][];
   depth: number;
   fill: string;
   alpha: number;
@@ -167,7 +169,10 @@ interface UnitInput {
 
 const CATEGORY_KEYS = ['unit', 'category', 'rock', 'geology', 'unit_name'];
 const LIGHT: Vec2 = [-0.6, -0.8];
-const geologyCache = new WeakMap<object, CompiledFeature[]>();
+const SEAM_TOLERANCE_METRES = 8;
+const SEAM_MIN_COVERAGE = 0.75;
+const SEAM_CELL = 0.01;
+const geologyCache = new WeakMap<object, Map<GeologyOptions['category'], CompiledFeature[]>>();
 
 function compilePolygon(rings: Position[][]): CompiledPolygon | null {
   const outer = rings[0];
@@ -181,6 +186,7 @@ function compilePolygon(rings: Position[][]): CompiledPolygon | null {
   return {
     rings: rings.map((ring) => ring.map((p) => lonLatToWorld([p[0] as number, p[1] as number]))),
     lat: latSum / outer.length,
+    seams: rings.map((ring) => ring.map(() => false)),
   };
 }
 
@@ -218,8 +224,184 @@ function toFeatures(data: GeoJSON): GeoJSONFeature[] {
   return [{ type: 'Feature', properties: {}, geometry: data as GeoJSONGeometry }];
 }
 
-function compileGeology(data: GeoJSON): CompiledFeature[] {
-  const cached = geologyCache.get(data);
+interface SeamSegment {
+  polygon: CompiledPolygon;
+  ring: number;
+  edge: number;
+  a: Vec2;
+  b: Vec2;
+  length: number;
+}
+
+interface SegmentBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+function segmentBounds(segment: SeamSegment): SegmentBounds {
+  return {
+    minX: Math.min(segment.a[0], segment.b[0]),
+    minY: Math.min(segment.a[1], segment.b[1]),
+    maxX: Math.max(segment.a[0], segment.b[0]),
+    maxY: Math.max(segment.a[1], segment.b[1]),
+  };
+}
+
+function collectSegments(polygons: CompiledPolygon[]): SeamSegment[] {
+  const segments: SeamSegment[] = [];
+  for (const polygon of polygons) {
+    polygon.rings.forEach((ring, ringIndex) => {
+      for (let edge = 0; edge < ring.length - 1; edge++) {
+        const a = ring[edge]!;
+        const b = ring[edge + 1]!;
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length > 1e-9) {
+          segments.push({ polygon, ring: ringIndex, edge, a, b, length });
+        }
+      }
+    });
+  }
+  return segments;
+}
+
+function gridCells(bounds: SegmentBounds, expand: number): [number, number, number, number] {
+  return [
+    Math.floor((bounds.minX - expand) / SEAM_CELL),
+    Math.floor((bounds.maxX + expand) / SEAM_CELL),
+    Math.floor((bounds.minY - expand) / SEAM_CELL),
+    Math.floor((bounds.maxY + expand) / SEAM_CELL),
+  ];
+}
+
+function indexSegments(segments: SeamSegment[]): Map<string, number[]> {
+  const grid = new Map<string, number[]>();
+  segments.forEach((segment, index) => {
+    const [minX, maxX, minY, maxY] = gridCells(segmentBounds(segment), 0);
+    for (let cx = minX; cx <= maxX; cx++) {
+      for (let cy = minY; cy <= maxY; cy++) {
+        const key = `${cx},${cy}`;
+        const list = grid.get(key);
+        if (list) {
+          list.push(index);
+        } else {
+          grid.set(key, [index]);
+        }
+      }
+    }
+  });
+  return grid;
+}
+
+function nearbySegments(
+  segment: SeamSegment,
+  tolerance: number,
+  grid: Map<string, number[]>,
+  segments: SeamSegment[],
+): SeamSegment[] {
+  const [minX, maxX, minY, maxY] = gridCells(segmentBounds(segment), tolerance);
+  const seen = new Set<number>();
+  const found: SeamSegment[] = [];
+  for (let cx = minX; cx <= maxX; cx++) {
+    for (let cy = minY; cy <= maxY; cy++) {
+      for (const index of grid.get(`${cx},${cy}`) ?? []) {
+        if (seen.has(index) || segments[index] === segment) {
+          continue;
+        }
+        seen.add(index);
+        const other = segments[index]!;
+        if (other.polygon !== segment.polygon) {
+          found.push(other);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function overlapAlong(
+  edge: SeamSegment,
+  other: SeamSegment,
+  tolerance: number,
+): [number, number] | null {
+  const ux = (edge.b[0] - edge.a[0]) / edge.length;
+  const uy = (edge.b[1] - edge.a[1]) / edge.length;
+  const offA = Math.abs((other.a[0] - edge.a[0]) * uy - (other.a[1] - edge.a[1]) * ux);
+  const offB = Math.abs((other.b[0] - edge.a[0]) * uy - (other.b[1] - edge.a[1]) * ux);
+  if (offA > tolerance || offB > tolerance) {
+    return null;
+  }
+  const alongA = (other.a[0] - edge.a[0]) * ux + (other.a[1] - edge.a[1]) * uy;
+  const alongB = (other.b[0] - edge.a[0]) * ux + (other.b[1] - edge.a[1]) * uy;
+  const lo = Math.max(0, Math.min(alongA, alongB));
+  const hi = Math.min(edge.length, Math.max(alongA, alongB));
+  return hi > lo ? [lo, hi] : null;
+}
+
+function coveredLength(intervals: [number, number][]): number {
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let start = sorted[0]![0];
+  let end = sorted[0]![1];
+  for (let i = 1; i < sorted.length; i++) {
+    const [lo, hi] = sorted[i]!;
+    if (lo <= end) {
+      end = Math.max(end, hi);
+    } else {
+      total += end - start;
+      start = lo;
+      end = hi;
+    }
+  }
+  return total + (end - start);
+}
+
+function markGroupSeams(segments: SeamSegment[]): void {
+  const grid = indexSegments(segments);
+  for (const segment of segments) {
+    const tolerance = SEAM_TOLERANCE_METRES * worldUnitsPerMetre(segment.polygon.lat);
+    const intervals: [number, number][] = [];
+    for (const other of nearbySegments(segment, tolerance, grid, segments)) {
+      const overlap = overlapAlong(segment, other, tolerance);
+      if (overlap) {
+        intervals.push(overlap);
+      }
+    }
+    if (intervals.length > 0 && coveredLength(intervals) >= segment.length * SEAM_MIN_COVERAGE) {
+      segment.polygon.seams[segment.ring]![segment.edge] = true;
+    }
+  }
+}
+
+function markCategorySeams(
+  compiled: CompiledFeature[],
+  classify: GeologyOptions['category'],
+): void {
+  const groups = new Map<string, CompiledPolygon[]>();
+  for (const entry of compiled) {
+    const key = resolveCategory(entry.feature, classify) ?? '';
+    const list = groups.get(key);
+    if (list) {
+      list.push(...entry.polygons);
+    } else {
+      groups.set(key, [...entry.polygons]);
+    }
+  }
+  for (const polygons of groups.values()) {
+    if (polygons.length > 1) {
+      markGroupSeams(collectSegments(polygons));
+    }
+  }
+}
+
+function compileGeology(data: GeoJSON, classify?: GeologyOptions['category']): CompiledFeature[] {
+  let cache = geologyCache.get(data);
+  if (!cache) {
+    cache = new Map();
+    geologyCache.set(data, cache);
+  }
+  const cached = cache.get(classify);
   if (cached) {
     return cached;
   }
@@ -228,7 +410,8 @@ function compileGeology(data: GeoJSON): CompiledFeature[] {
     appendGeometry(feature.geometry, polygons);
     return { feature, polygons };
   });
-  geologyCache.set(data, compiled);
+  markCategorySeams(compiled, classify);
+  cache.set(classify, compiled);
   return compiled;
 }
 
@@ -688,6 +871,7 @@ function pushWall({ context, a, b, topZ, style, clockwise }: WallInput): void {
   const fill = shadeColor(style.color, wallShadeFactor([b[0] - a[0], b[1] - a[1]], clockwise));
   context.faces.push({
     rings: [projected.points],
+    seams: [],
     depth: projected.depth,
     fill,
     alpha: style.alpha,
@@ -702,16 +886,17 @@ function pushWalls(
   topZ: number,
   style: UnitStyle,
 ): void {
-  for (const ring of polygon.rings) {
+  polygon.rings.forEach((ring, ringIndex) => {
     const clockwise = ringArea(ring) >= 0;
+    const seams = polygon.seams[ringIndex];
     ring.forEach((a, index) => {
       const b = ring[(index + 1) % ring.length]!;
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) {
+      if (seams?.[index] || Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) {
         return;
       }
       pushWall({ context, a, b, topZ, style, clockwise });
     });
-  }
+  });
 }
 
 function faceMargin(style: UnitStyle): number {
@@ -782,6 +967,7 @@ function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: Un
   }
   context.faces.push({
     rings: projected.rings.map((ring) => ring.points),
+    seams: polygon.seams,
     depth: projected.depthSum / projected.vertexCount,
     fill: style.color,
     alpha: style.alpha,
@@ -796,11 +982,6 @@ function pushPolygon(context: RenderContext, polygon: CompiledPolygon, style: Un
   }
 }
 
-/** Flat projected rings `[x0, y0, x1, y1, ...]`; matched faces fill their outer ring only. */
-function faceRings(face: Face): number[][] {
-  return face.matched ? face.rings.slice(0, 1) : face.rings;
-}
-
 function traceFace(ctx: CanvasRenderingContext2D, rings: number[][]): void {
   ctx.beginPath();
   for (const ring of rings) {
@@ -813,6 +994,39 @@ function traceFace(ctx: CanvasRenderingContext2D, rings: number[][]): void {
     }
     ctx.closePath();
   }
+}
+
+function traceRingEdges(ctx: CanvasRenderingContext2D, ring: number[], seams?: boolean[]): void {
+  const count = ring.length / 2;
+  if (!seams || !seams.some(Boolean)) {
+    if (count === 0) {
+      return;
+    }
+    ctx.moveTo(ring[0]!, ring[1]!);
+    for (let i = 1; i < count; i++) {
+      ctx.lineTo(ring[i * 2]!, ring[i * 2 + 1]!);
+    }
+    ctx.closePath();
+    return;
+  }
+  let drawing = false;
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    if (seams[i]) {
+      drawing = false;
+      continue;
+    }
+    if (!drawing) {
+      ctx.moveTo(ring[i * 2]!, ring[i * 2 + 1]!);
+    }
+    ctx.lineTo(ring[j * 2]!, ring[j * 2 + 1]!);
+    drawing = true;
+  }
+}
+
+function traceVisibleEdges(ctx: CanvasRenderingContext2D, face: Face): void {
+  ctx.beginPath();
+  face.rings.forEach((ring, ringIndex) => traceRingEdges(ctx, ring, face.seams[ringIndex]));
 }
 
 interface FaceState {
@@ -846,7 +1060,7 @@ function setFaceAlpha(state: FaceState, alpha: number): void {
 
 function drawFace(state: FaceState, face: Face): void {
   const { ctx } = state;
-  traceFace(ctx, faceRings(face));
+  traceFace(ctx, face.rings);
   setFaceAlpha(state, state.baseAlpha * face.alpha);
   setFaceFill(state, face.fill);
   if (face.glow) {
@@ -859,6 +1073,7 @@ function drawFace(state: FaceState, face: Face): void {
     ctx.shadowBlur = 0;
   }
   if (face.stroke && !face.outline && (face.lineWidth ?? 0) > 0) {
+    traceVisibleEdges(ctx, face);
     setFaceStroke(state, face.stroke);
     ctx.lineWidth = face.lineWidth ?? 1;
     ctx.stroke();
@@ -888,7 +1103,7 @@ function countMatchedEdges(faces: readonly Face[]): Map<string, number> {
     if (!face.matched) {
       continue;
     }
-    for (const ring of faceRings(face)) {
+    for (const ring of face.rings) {
       ringEdges(ring, (i, j) => {
         const key = edgeKey(ring, i, j);
         counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -900,18 +1115,20 @@ function countMatchedEdges(faces: readonly Face[]): Map<string, number> {
 
 function traceBoundary(
   ctx: CanvasRenderingContext2D,
-  rings: number[][],
+  face: Face,
   counts: Map<string, number>,
 ): void {
   ctx.beginPath();
-  for (const ring of rings) {
+  face.rings.forEach((ring, ringIndex) => {
+    const seams = face.seams[ringIndex];
     ringEdges(ring, (i, j) => {
-      if ((counts.get(edgeKey(ring, i, j)) ?? 0) === 1) {
-        ctx.moveTo(ring[i]!, ring[i + 1]!);
-        ctx.lineTo(ring[j]!, ring[j + 1]!);
+      if (seams?.[i / 2] || (counts.get(edgeKey(ring, i, j)) ?? 0) !== 1) {
+        return;
       }
+      ctx.moveTo(ring[i]!, ring[i + 1]!);
+      ctx.lineTo(ring[j]!, ring[j + 1]!);
     });
-  }
+  });
 }
 
 const OUTLINE_MIN_AREA = 900;
@@ -927,7 +1144,11 @@ function screenArea(ring: number[]): number {
 }
 
 function faceArea(face: Face): number {
-  return faceRings(face).reduce((sum, ring) => sum + screenArea(ring), 0);
+  let area = 0;
+  face.rings.forEach((ring, index) => {
+    area += index === 0 ? screenArea(ring) : -screenArea(ring);
+  });
+  return Math.abs(area);
 }
 
 function outlineWidth(face: Face): number {
@@ -949,9 +1170,9 @@ function drawOutline(state: FaceState, face: Face, shared?: Map<string, number>)
   }
   const { ctx } = state;
   if (shared && face.matched) {
-    traceBoundary(ctx, faceRings(face), shared);
+    traceBoundary(ctx, face, shared);
   } else {
-    traceFace(ctx, faceRings(face));
+    traceVisibleEdges(ctx, face);
   }
   setFaceAlpha(state, state.baseAlpha * face.alpha);
   setFaceStroke(state, outline.color);
@@ -1075,7 +1296,7 @@ export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions
     extrusionScale: options.extrusionScale ?? 1,
   };
   const pass: FacePass = { frame, options, highlight, context };
-  for (const entry of compileGeology(data)) {
+  for (const entry of compileGeology(data, options.category)) {
     pushFeatureFaces(pass, entry);
   }
   context.faces.sort((a, b) => b.depth - a.depth);
@@ -1109,7 +1330,8 @@ interface LegendLayout {
   fontSize: number;
   rowHeight: number;
   gap: number;
-  pad: number;
+  padX: number;
+  padY: number;
   titleHeight: number;
 }
 
@@ -1118,7 +1340,8 @@ interface LegendTextMetrics {
   fontSize: number;
   rowHeight: number;
   gap: number;
-  pad: number;
+  padX: number;
+  padY: number;
   titleHeight: number;
   width: number;
   height: number;
@@ -1133,15 +1356,18 @@ function legendTextMetrics(
   const fontSize = options.fontSize ?? frame.theme.fontSize.label;
   const rowHeight = Math.max(swatch, Math.round(fontSize * 0.95)) + 10;
   const gap = 14;
-  const pad = 16;
-  const maxLabel = Math.max(...labels.map((label) => frame.measureText(label, { fontSize })));
+  const padX = Math.max(24, Math.round(fontSize));
+  const padY = 16;
+  const maxLabel = Math.max(
+    ...labels.map((label) => frame.measureText(label, { fontSize, fontWeight: 700 })),
+  );
   const titleWidth = options.title
-    ? frame.measureText(options.title, { fontSize: fontSize + 2 })
+    ? frame.measureText(options.title, { fontSize: fontSize + 2, fontWeight: 700 })
     : 0;
-  const width = pad * 2 + swatch + gap + Math.max(maxLabel, titleWidth);
+  const width = padX * 2 + swatch + gap + Math.max(maxLabel, titleWidth);
   const titleHeight = options.title ? fontSize + 18 : 0;
-  const height = pad * 2 + titleHeight + labels.length * rowHeight;
-  return { swatch, fontSize, rowHeight, gap, pad, titleHeight, width, height };
+  const height = padY * 2 + titleHeight + labels.length * rowHeight;
+  return { swatch, fontSize, rowHeight, gap, padX, padY, titleHeight, width, height };
 }
 
 function resolveLegendPosition(
@@ -1198,7 +1424,7 @@ function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: nu
   const rowAlpha = layout.highlight === undefined || row.emphasized ? 1 : 0.55;
   frame.withAlpha(rowAlpha, () => {
     frame.withAlpha(alphas, () => {
-      frame.roundedRect([layout.at[0] + layout.pad, y, layout.swatch, layout.swatch], 4, {
+      frame.roundedRect([layout.at[0] + layout.padX, y, layout.swatch, layout.swatch], 4, {
         fill: mixGrey(
           layout.categories[row.key]?.color ?? frame.theme.muted,
           emphasized ? 0 : 0.45,
@@ -1207,7 +1433,7 @@ function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: nu
         lineWidth: emphasized ? 2.5 : 0,
       });
     });
-    const x = layout.at[0] + layout.pad + layout.swatch + layout.gap;
+    const x = layout.at[0] + layout.padX + layout.swatch + layout.gap;
     frame.text(row.label, x, y + layout.swatch / 2, {
       fontSize: layout.fontSize,
       color: frame.theme.foreground,
@@ -1239,9 +1465,9 @@ export function drawGeologyLegend(
     return;
   }
   const content = () => {
-    let y = layout.at[1] + layout.pad;
+    let y = layout.at[1] + layout.padY;
     if (options.title) {
-      frame.text(options.title, layout.at[0] + layout.pad, y + layout.fontSize + 2, {
+      frame.text(options.title, layout.at[0] + layout.padX, y + layout.fontSize + 2, {
         fontSize: layout.fontSize + 2,
         fontWeight: 700,
         color: frame.theme.foreground,

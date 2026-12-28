@@ -278,6 +278,100 @@ describe('drawGeologyLegend', () => {
     expect(alignments.length).toBeGreaterThanOrEqual(3);
     expect(alignments.every((value) => value === 'left')).toBe(true);
   });
+
+  test('pads the legend horizontally from the plate edge', () => {
+    const { ctx, calls } = createMockCtx();
+    const frame = new Frame(ctx, { width: 600, height: 400, time: 0 });
+    frame.geologyLegend(categories, { plate: false, at: [100, 100], title: 'Bedrock' });
+    const label = calls.find(
+      (call) =>
+        (call.name === 'fillText' || call.name === 'strokeText') && call.args[0] === 'Granite',
+    );
+    expect(label).toBeDefined();
+    expect(
+      Math.min(...label!.args.slice(1).filter((arg): arg is number => typeof arg === 'number')),
+    ).toBeGreaterThanOrEqual(156);
+  });
+});
+
+describe('drawGeology same-unit seams', () => {
+  test('suppresses outlines on shared edges between same-unit polygons', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56]),
+        boxFeature('b', 'granite', [126.98, 37.54, 127.0, 37.56]),
+      ],
+    };
+    const { frame } = makeSkiaFrame();
+    frame.geology(data, {
+      categories,
+      camera,
+      highlight: { category: 'granite', stroke: '#00ff00', lineWidth: 12, dim: 1 },
+    });
+    const seam = sample(frame.ctx, frame.screen3d([126.98, 37.55], 0, camera));
+    expect(seam.slice(0, 3)).toEqual([255, 0, 0]);
+    const outer = sample(frame.ctx, frame.screen3d([126.98, 37.54], 0, camera));
+    expect(outer.slice(0, 3)).toEqual([0, 255, 0]);
+  });
+
+  test('suppresses near-matching shared edges like KIGAM sheet boundaries', () => {
+    const data: GeoJSON = {
+      type: 'FeatureCollection',
+      features: [
+        boxFeature('a', 'granite', [126.96, 37.54, 126.98, 37.56]),
+        boxFeature('b', 'granite', [126.98, 37.54004, 127.0, 37.56]),
+      ],
+    };
+    const { frame } = makeSkiaFrame();
+    frame.geology(data, {
+      categories,
+      camera,
+      highlight: { category: 'granite', stroke: '#00ff00', lineWidth: 12, dim: 1 },
+    });
+    const seam = sample(frame.ctx, frame.screen3d([126.98, 37.55], 0, camera));
+    expect(seam.slice(0, 3)).toEqual([255, 0, 0]);
+  });
+});
+
+function holeFeature(): GeoJSONFeature {
+  const outer: [number, number][] = [
+    [126.96, 37.54],
+    [127.0, 37.54],
+    [127.0, 37.58],
+    [126.96, 37.58],
+    [126.96, 37.54],
+  ];
+  const hole: [number, number][] = [
+    [126.975, 37.55],
+    [126.985, 37.55],
+    [126.985, 37.57],
+    [126.975, 37.57],
+    [126.975, 37.55],
+  ];
+  return {
+    type: 'Feature',
+    id: 'ring',
+    properties: { unit: 'granite' },
+    geometry: { type: 'Polygon', coordinates: [outer, hole] },
+  };
+}
+
+describe('drawGeology holes', () => {
+  test('keeps real holes transparent on highlighted fills', () => {
+    const data: GeoJSON = { type: 'FeatureCollection', features: [holeFeature()] };
+    const camera = createCamera3D({ lon: 126.98, lat: 37.56, zoom: 500, pitch: 0, heading: 0 });
+    const { frame } = makeSkiaFrame();
+    frame.geology(data, {
+      categories,
+      camera,
+      highlight: { category: 'granite', stroke: '#00ff00', lineWidth: 4, dim: 1 },
+    });
+    const inside = sample(frame.ctx, frame.screen3d([126.98, 37.56], 0, camera));
+    expect(inside.slice(0, 3)).toEqual([255, 255, 255]);
+    const ring = sample(frame.ctx, frame.screen3d([126.967, 37.545], 0, camera));
+    expect(ring.slice(0, 3)).toEqual([255, 0, 0]);
+  });
 });
 
 describe('geologyBounds and geologyRegion', () => {
