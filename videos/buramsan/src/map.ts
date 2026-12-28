@@ -1,11 +1,11 @@
-/** @layout Shared basemap, Line 4 track, station badge, and peak marker layers */
+/** @layout Shared basemap and Line 4 track layers for the buramsan scenes */
 
-import type { Frame, Vec2 } from '@video/renderer';
+import { type Frame, printStationStyle } from '@video/renderer';
 
 import basemap from './data/basemap.json';
 import { line4Full } from './data/line4-full.ts';
 import { buramsanStation } from './data/line4.ts';
-import { codeStyle, ink, line4Blue, paper } from './theme.ts';
+import { line4Blue, paper } from './theme.ts';
 
 export function drawBasemap(f: Frame): void {
   f.clear(f.theme.background);
@@ -19,11 +19,9 @@ export function drawLine4(f: Frame): void {
     casing: { color: '#ffffff', width: 18 },
   });
   f.station(buramsanStation, 'Buramsan', {
+    ...printStationStyle,
     code: '409',
     radius: 9,
-    color: line4Blue,
-    fill: '#ffffff',
-    dotColor: ink,
     ringWidth: 3.5,
     alpha: 0.9,
     labelOffset: [0, 40],
@@ -33,22 +31,5 @@ export function drawLine4(f: Frame): void {
       strokeColor: paper,
       strokeWidth: 4,
     },
-    codeStyle,
-  });
-}
-
-export function drawPeakMarker(f: Frame, at: Vec2, alpha = 1): void {
-  f.withAlpha(alpha, () => {
-    f.circle(at, 12, { fill: '#ffffff', stroke: ink, lineWidth: 3.5 });
-    f.polygon(
-      [
-        [
-          [at[0], at[1] - 6],
-          [at[0] + 6, at[1] + 4],
-          [at[0] - 6, at[1] + 4],
-        ],
-      ],
-      { fill: ink },
-    );
   });
 }

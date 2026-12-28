@@ -32,10 +32,11 @@ video/
 │       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
+│       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
 │       │   │   ├── text.ts                # Text style resolution and Canvas2D text drawing
-│       │   │   └── theme.ts               # Default theme and partial theme overrides
+│       │   │   └── theme.ts               # Default theme, light print preset, and partial theme overrides
 │       │   ├── host/
 │       │   │   ├── bench-cli.ts           # CLI wrapper for renderer benchmarks and baseline comparison
 │       │   │   ├── benchmark-cases.ts     # Synthetic benchmark workloads
@@ -81,8 +82,8 @@ video/
 │   │   │   │   ├── line4-full.ts
 │   │   │   │   └── line4.ts
 │   │   │   ├── avatar.ts
-│   │   │   ├── labels.ts                  # Frosted-plate stacked place labels shared by the buramsan scenes
-│   │   │   ├── map.ts                     # Shared basemap, Line 4 track, station badge, and peak marker layers
+│   │   │   ├── labels.ts
+│   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the buramsan scenes
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the buramsan scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak

@@ -5,8 +5,7 @@ import { type Frame, type LonLat, pointAlongRoute, video, walkPath } from '@vide
 import timeline from '../walk-timeline.json';
 import basemap from './data/basemap.json';
 import { byeollaeByeolgaram } from './data/line4.ts';
-import { drawPlaceLabel } from './labels.ts';
-import { drawBasemap, drawLine4, drawPeakMarker } from './map.ts';
+import { drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme, walkAmber } from './theme.ts';
 
 const aegibongPeak: LonLat = [127.100058, 37.661156];
@@ -42,13 +41,19 @@ function drawWalkScene(f: Frame): void {
   f.pin(pointAlongRoute(walk.points, progress), undefined, pinStyle);
   const stationAt = f.station(byeollaeByeolgaram, undefined, { ...stationStyle, code: '408' });
   const peakAt = f.screen(aegibongPeak);
-  drawPeakMarker(f, peakAt);
-  drawPlaceLabel(f, stationAt, { korean: '별내별가람', latin: 'ByeollaeByeolgaram' }, 1);
-  drawPlaceLabel(
-    f,
+  f.peakMarker(peakAt);
+  f.placeLabel(
+    stationAt,
+    { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+    { offset: [0, -178] },
+  );
+  f.placeLabel(
     peakAt,
-    { korean: '애기봉', latin: 'Aegibong · 204 m' },
-    f.fade(timeline.walkArrives - 0.35, undefined, 0.6),
+    { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+    {
+      offset: [0, -178],
+      alpha: f.fade(timeline.walkArrives - 0.35, undefined, 0.6),
+    },
   );
 }
 

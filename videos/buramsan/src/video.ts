@@ -4,7 +4,6 @@ import { type Frame, video } from '@video/renderer';
 
 import timeline from '../timeline.json';
 import { line4 } from './data/line4.ts';
-import { drawPlaceLabel } from './labels.ts';
 import { drawBasemap, drawLine4 } from './map.ts';
 import { pinStyle, stationStyle, theme } from './theme.ts';
 
@@ -18,11 +17,13 @@ function drawArrival(f: Frame): void {
     pin: pinStyle,
     station: stationStyle,
   });
-  drawPlaceLabel(
-    f,
+  f.placeLabel(
     at,
-    { korean: '별내별가람', latin: 'ByeollaeByeolgaram' },
-    f.fade(timeline.trainArrives - 0.35, undefined, 0.6),
+    { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
+    {
+      offset: [0, -178],
+      alpha: f.fade(timeline.trainArrives - 0.35, undefined, 0.6),
+    },
   );
 }
 

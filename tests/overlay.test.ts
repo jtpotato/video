@@ -3,9 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import {
   drawCallout,
   drawMarker,
+  drawPeakMarker,
   drawPin,
   drawRoute,
   Frame,
+  lightPrintTheme,
   locationToScreen,
   type LonLat,
   pixelsPerMetre,
@@ -96,6 +98,50 @@ describe('screen-space overlays', () => {
     expect(calls.some((c) => c.name === 'lineTo' && c.args[0] === 500)).toBe(true);
     expect(calls.some((c) => c.name === 'quadraticCurveTo')).toBe(true);
     expect(calls.filter((c) => c.name === 'fillText')).toHaveLength(1);
+  });
+});
+
+describe('peakMarker', () => {
+  test('draws a white circle with an ink triangle at a screen point', () => {
+    const { ctx, calls, writes } = createMockCtx();
+    const frame = new Frame(ctx, { ...viewport, time: 0, theme: lightPrintTheme });
+    drawPeakMarker(frame, [100, 100]);
+    const arc = calls.find((call) => call.name === 'arc')!;
+    expect(arc.args.slice(0, 3)).toEqual([100, 100, 12]);
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#ffffff' });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#1c2430' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 3.5 });
+    const moves = calls.filter((call) => call.name === 'moveTo' || call.name === 'lineTo');
+    expect(moves.map((call) => call.args)).toEqual([
+      [100, 94],
+      [106, 104],
+      [94, 104],
+    ]);
+    expect(calls.some((call) => call.name === 'closePath')).toBe(true);
+  });
+});
+
+describe('peakMarker options', () => {
+  test('supports alpha, radius, and color overrides', () => {
+    const { ctx, calls, writes } = createMockCtx();
+    const frame = new Frame(ctx, { ...viewport, time: 0 });
+    drawPeakMarker(frame, [50, 60], {
+      alpha: 0.4,
+      radius: 20,
+      fill: '#000000',
+      color: '#ff0000',
+      lineWidth: 2,
+    });
+    expect(writes).toContainEqual({ name: 'globalAlpha', value: 0.4 });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#000000' });
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#ff0000' });
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 2 });
+    const moves = calls.filter((call) => call.name === 'moveTo' || call.name === 'lineTo');
+    expect(moves.map((call) => call.args)).toEqual([
+      [50, 50],
+      [60, 60 + 20 / 3],
+      [40, 60 + 20 / 3],
+    ]);
   });
 });
 

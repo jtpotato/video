@@ -90,6 +90,42 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   return [x, y];
 }
 
+export interface PeakMarkerOptions {
+  /** Marker radius in screen pixels (default 12). */
+  radius?: number;
+  /** Overall opacity multiplier (default 1). */
+  alpha?: number;
+  /** Circle fill color (default `#ffffff`). */
+  fill?: string;
+  /** Circle stroke and triangle fill color (default `theme.foreground`). */
+  color?: string;
+  /** Circle stroke width in screen pixels (default 3.5). */
+  lineWidth?: number;
+}
+
+/** Draw a summit marker: a white circle with an ink triangle at a screen-space point. */
+export function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void {
+  const radius = options.radius ?? 12;
+  const color = options.color ?? frame.theme.foreground;
+  frame.withAlpha(options.alpha ?? 1, () => {
+    frame.circle(at, radius, {
+      fill: options.fill ?? '#ffffff',
+      stroke: color,
+      lineWidth: options.lineWidth ?? 3.5,
+    });
+    frame.polygon(
+      [
+        [
+          [at[0], at[1] - radius / 2],
+          [at[0] + radius / 2, at[1] + radius / 3],
+          [at[0] - radius / 2, at[1] + radius / 3],
+        ],
+      ],
+      { fill: color },
+    );
+  });
+}
+
 /** Options for the neutral drop shadow on a pin. */
 export interface PinShadow {
   /** Shadow color (default `rgba(20, 28, 38, 0.22)`). */

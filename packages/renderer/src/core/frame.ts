@@ -1,5 +1,6 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
+import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
   applyShapeStyle,
@@ -27,10 +28,12 @@ import {
   type CalloutOptions,
   drawCallout,
   drawMarker,
+  drawPeakMarker,
   drawPin,
   drawRoute,
   locationToScreen,
   type MarkerOptions,
+  type PeakMarkerOptions,
   type PinOptions,
   type RouteOptions,
 } from '../map/overlay.ts';
@@ -389,6 +392,11 @@ export class Frame {
     drawPlate(this, rect, options, draw);
   }
 
+  /** Draw a frosted-plate stacked place label anchored at a screen-space point. */
+  placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void {
+    drawPlaceLabel(this, at, label, options);
+  }
+
   /**
    * Draw a loaded image at `[x, y]`, optionally scaled to `size`.
    *
@@ -558,6 +566,11 @@ export class Frame {
    */
   callout(at: Vec2, text: string, options: Omit<CalloutOptions, 'at' | 'text'> = {}): void {
     drawCallout(this, { ...options, at, text });
+  }
+
+  /** Draw a summit marker (white circle + ink triangle) at a screen-space point. */
+  peakMarker(at: Vec2, options: PeakMarkerOptions = {}): void {
+    drawPeakMarker(this, at, options);
   }
 
   /**

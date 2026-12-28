@@ -35,3 +35,29 @@ export async function loadImage(source: ImageSource): Promise<CanvasImageSource>
   }
   return loadHeadlessImage(source);
 }
+
+export interface OptionalImageOptions {
+  /** Label used in the fallback warning (default `Image`). */
+  label?: string;
+  /** Called with the load error instead of logging a warning. */
+  onError?: (error: unknown) => void;
+}
+
+/** Load an image, returning `undefined` with a warning when it is missing or fails to load. */
+export async function loadOptionalImage(
+  source: ImageSource,
+  options: OptionalImageOptions = {},
+): Promise<CanvasImageSource | undefined> {
+  try {
+    return await loadImage(source);
+  } catch (error) {
+    if (options.onError) {
+      options.onError(error);
+      return undefined;
+    }
+    const label = options.label ?? 'Image';
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`${label} not loaded, continuing without it: ${message}`);
+    return undefined;
+  }
+}
