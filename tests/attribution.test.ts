@@ -71,3 +71,13 @@ describe('Frame.attribution layout', () => {
     expect(texts()).toEqual([]);
   });
 });
+
+test('accepts loaded data objects carrying an attribution list', () => {
+  const { frame, texts } = makeFrame();
+  const basemap = { attribution: [{ text: '© OpenStreetMap contributors', licence: 'ODbL 1.0' }] };
+  const route = { attribution: [{ text: 'Route: OpenStreetMap', licence: 'ODbL 1.0' }] };
+  frame.attribution(basemap, route, { position: 'top-right' });
+  expect(texts()).toEqual([
+    '© OpenStreetMap contributors (ODbL 1.0) · Route: OpenStreetMap (ODbL 1.0)',
+  ]);
+});

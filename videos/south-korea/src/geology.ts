@@ -184,7 +184,6 @@ export default video({
     story.drawMap,
     story.drawLabels,
     story.drawLegend,
-    (f) =>
-      f.attribution(...geology.attribution, ...terrain.attribution, { maxWidth: 1160, margin: 24 }),
+    (f) => f.attribution(geology, terrain, { maxWidth: 1160, margin: 24 }),
   ],
 });

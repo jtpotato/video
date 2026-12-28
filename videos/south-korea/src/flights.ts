@@ -112,7 +112,7 @@ function drawWorld(f: Frame): void {
 }
 
 function drawAttributions(f: Frame): void {
-  f.attribution(...world.attribution, {
+  f.attribution(world, {
     text: 'Flight tracks: FlightAware ADS-B',
     url: 'https://www.flightaware.com',
   });

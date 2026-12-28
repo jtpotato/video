@@ -43,11 +43,27 @@ export interface AttributionOptions {
   outlineWidth?: number;
 }
 
-/** An attribution entry, a list of entries, or a trailing options object. */
-export type AttributionItem = Attribution | readonly Attribution[] | AttributionOptions;
+/** An object carrying an attribution list, such as data returned by `@video/data` loaders. */
+export interface AttributedSource {
+  /** Attribution entries attached to the source. */
+  readonly attribution: readonly Attribution[];
+}
+
+/** An attribution entry, a list of entries, a data source carrying `attribution`, or a trailing options object. */
+export type AttributionItem =
+  Attribution | readonly Attribution[] | AttributedSource | AttributionOptions;
 
 function isOptions(item: AttributionItem): item is AttributionOptions {
-  return typeof item === 'object' && !Array.isArray(item) && !('text' in item);
+  return (
+    typeof item === 'object' &&
+    !Array.isArray(item) &&
+    !('text' in item) &&
+    !('attribution' in item)
+  );
+}
+
+function isSource(item: AttributionItem): item is AttributedSource {
+  return typeof item === 'object' && !Array.isArray(item) && 'attribution' in item;
 }
 
 function flatten(items: readonly AttributionItem[]): Attribution[] {
@@ -63,6 +79,8 @@ function flatten(items: readonly AttributionItem[]): Attribution[] {
   for (const item of items) {
     if (Array.isArray(item)) {
       item.forEach(push);
+    } else if (isSource(item)) {
+      item.attribution.forEach(push);
     } else if (!isOptions(item)) {
       push(item as Attribution);
     }
@@ -165,13 +183,13 @@ function creditStyle(frame: Frame, options: AttributionOptions): TextStyle {
 /**
  * Draw a small credit line for one or more source attributions, anchored in a corner.
  *
- * Pass attribution entries directly (`f.attribution(...data.attribution)`), lists of
- * entries, and an optional trailing `AttributionOptions` object. Duplicate entries
- * are collapsed, and long lines wrap to the available width.
+ * Pass loaded data objects directly (`f.attribution(basemap, route)`), attribution
+ * entries, lists of entries, and an optional trailing `AttributionOptions` object.
+ * Duplicate entries are collapsed, and long lines wrap to the available width.
  *
  * @example
  * ```ts
- * f.attribution(...basemap.attribution, { position: 'bottom-left' });
+ * f.attribution(basemap, route, { position: 'bottom-left' });
  * ```
  */
 export function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void {

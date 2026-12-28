@@ -105,5 +105,5 @@ export function drawEwl(f: Frame): void {
 }
 
 export function drawAttributions(f: Frame, basemap: Basemap): void {
-  f.attribution(...basemap.attribution, ...lineAttributions);
+  f.attribution(basemap, lineAttributions);
 }

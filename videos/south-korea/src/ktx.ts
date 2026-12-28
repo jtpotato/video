@@ -203,12 +203,7 @@ function drawJourney(f: Frame): void {
 }
 
 function drawAttributions(f: Frame): void {
-  f.attribution(
-    ...world.attribution,
-    ...ktxRoute.attribution,
-    ...seoulBasemap.attribution,
-    ...busanBasemap.attribution,
-  );
+  f.attribution(world, ktxRoute, seoulBasemap, busanBasemap);
 }
 
 export default video({

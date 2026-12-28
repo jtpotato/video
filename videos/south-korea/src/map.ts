@@ -12,7 +12,7 @@ export function drawBasemap(f: Frame): void {
 }
 
 export function drawAttributions(f: Frame): void {
-  f.attribution(...basemap.attribution, ...line4Attributions);
+  f.attribution(basemap, line4Attributions);
 }
 
 export function drawLine4(f: Frame): void {
