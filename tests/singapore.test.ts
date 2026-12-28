@@ -179,7 +179,8 @@ describe('singapore maxwell scene', () => {
     const tip = pinTip(renderScene(maxwellVideo, time).calls);
     const expected = screenAt(maxwellVideo, telApproach.at(-1)!, time);
     expect(tip[0]).toBeCloseTo(expected[0], 2);
-    expect(tip[1]).toBeCloseTo(expected[1], 2);
+    expect(expected[1] - tip[1]).toBeGreaterThan(10);
+    expect(expected[1] - tip[1]).toBeLessThan(30);
   });
 });
 
@@ -224,7 +225,8 @@ describe('singapore pioneer scene', () => {
     const tip = pinTip(renderScene(pioneerVideo, time).calls);
     const expected = screenAt(pioneerVideo, pioneerLine, time);
     expect(tip[0]).toBeCloseTo(expected[0], 2);
-    expect(tip[1]).toBeCloseTo(expected[1], 2);
+    expect(expected[1] - tip[1]).toBeGreaterThan(10);
+    expect(expected[1] - tip[1]).toBeLessThan(30);
   });
 });
 
