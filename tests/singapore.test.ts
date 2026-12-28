@@ -17,10 +17,14 @@ import {
   boonLay,
   cityHall,
   ewlPath,
+  marinaBay,
   nslPath,
   pioneerApproach,
   pioneerLine,
   rafflesPlace,
+  shentonWay,
+  telApproach,
+  telPath,
 } from '../videos/singapore/src/data/lines.ts';
 import {
   maxwellStation,
@@ -125,6 +129,24 @@ describe('singapore MRT line geometry', () => {
   });
 });
 
+describe('singapore TEL geometry', () => {
+  test('relation runs from Woodlands North to Sungei Bedok', () => {
+    expect(telPath.length).toBeGreaterThan(400);
+    expect(telPath[0]![0]).toBeCloseTo(103.7858, 2);
+    expect(telPath[0]![1]).toBeCloseTo(1.4485, 2);
+    expect(telPath.at(-1)![0]).toBeCloseTo(103.9572, 2);
+    expect(telPath.at(-1)![1]).toBeCloseTo(1.3204, 2);
+    expect(nearestDegrees(shentonWay, telPath)).toBeLessThan(0.0005);
+    expect(nearestDegrees(marinaBay, telPath)).toBeLessThan(0.0005);
+  });
+
+  test('approach rides Marina Bay (TE20) into Maxwell (TE18)', () => {
+    expect(telApproach[0]).toEqual(marinaBay);
+    expect(nearestDegrees(maxwellStation, telApproach)).toBeLessThan(0.0005);
+    expect(telApproach.length).toBeGreaterThan(5);
+  });
+});
+
 describe('singapore maxwell scene', () => {
   const markers = maxwellVideo.markers!;
 
@@ -155,9 +177,20 @@ describe('singapore maxwell scene', () => {
   test('pin lands on Maxwell station', () => {
     const time = maxwellVideo.duration - 0.1;
     const tip = pinTip(renderScene(maxwellVideo, time).calls);
-    const expected = screenAt(maxwellVideo, maxwellStation, time);
+    const expected = screenAt(maxwellVideo, telApproach.at(-1)!, time);
     expect(tip[0]).toBeCloseTo(expected[0], 2);
     expect(tip[1]).toBeCloseTo(expected[1], 2);
+  });
+});
+
+describe('singapore maxwell TEL highlight', () => {
+  test('draws the brown track through Shenton Way and Marina Bay', () => {
+    const { calls, writes } = renderScene(maxwellVideo, maxwellVideo.duration - 0.1);
+    const joined = texts(calls);
+    for (const label of ['Shenton Way', 'TE19', 'Marina Bay', 'TE20']) {
+      expect(joined).toContain(label);
+    }
+    expect(writes).toContainEqual({ name: 'strokeStyle', value: '#734538' });
   });
 });
 

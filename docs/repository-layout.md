@@ -152,13 +152,13 @@ video/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts             # Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
 │   │   │   │   ├── cache.ts
-│   │   │   │   ├── lines.ts               # OSM MRT route relations: North-South Line and East-West Line
+│   │   │   │   ├── lines.ts               # OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines
 │   │   │   │   ├── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
 │   │   │   │   └── stations.ts            # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── avatar.ts
 │   │   │   ├── bus.ts                     # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
 │   │   │   ├── map.ts                     # Shared basemap, MRT line tracks, and attribution layers for the singapore scenes
-│   │   │   ├── maxwell.ts                 # Maxwell arrival scene: pin landing on Maxwell MRT (TE18) over the North-South Line
+│   │   │   ├── maxwell.ts                 # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                 # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
 │   │   │   └── theme.ts                   # Shared light print theme, palette, and pin styling for the singapore scenes
 │   │   ├── package.json

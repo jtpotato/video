@@ -1,16 +1,17 @@
-/** @layout OSM MRT route relations: North-South Line and East-West Line */
+/** @layout OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines */
 
 import { loadOsmRoute, type LonLat, type OsmRoute, routeSegment } from '@video/data';
 
 import { dataCache } from './cache.ts';
 
-const [nsl, ewl] = await Promise.all([
+const [nsl, ewl, tel] = await Promise.all([
   loadOsmRoute(2312797, dataCache('route-2312797.json')),
   loadOsmRoute(2312796, dataCache('route-2312796.json')),
+  loadOsmRoute(2383439, dataCache('route-2383439.json')),
 ]);
 
-/** Source attributions for both OSM route relations. */
-export const lineAttributions = [...nsl!.attribution, ...ewl!.attribution];
+/** Source attributions for the OSM route relations. */
+export const lineAttributions = [...nsl!.attribution, ...ewl!.attribution, ...tel!.attribution];
 
 function routeStation(route: OsmRoute, name: string): LonLat {
   const station = route.stations.find((entry) => entry.name === name);
@@ -26,10 +27,18 @@ export const nslPath: LonLat[] = nsl!.path;
 /** OSM relation 2312796: East-West Line (Pasir Ris -> Tuas Link). */
 export const ewlPath: LonLat[] = ewl!.path;
 
+/** OSM relation 2383439: Thomson-East Coast Line (Woodlands North -> Sungei Bedok). */
+export const telPath: LonLat[] = tel!.path;
+
 export const cityHall: LonLat = routeStation(nsl!, 'City Hall');
 export const rafflesPlace: LonLat = routeStation(nsl!, 'Raffles Place');
+export const shentonWay: LonLat = routeStation(tel!, 'Shenton Way');
+export const marinaBay: LonLat = routeStation(tel!, 'Marina Bay');
 export const boonLay: LonLat = routeStation(ewl!, 'Boon Lay');
 export const pioneerLine: LonLat = routeStation(ewl!, 'Pioneer');
 
 /** East-West Line track from Boon Lay (EW27) into Pioneer (EW28). */
 export const pioneerApproach: LonLat[] = routeSegment(ewl!, 'Boon Lay', 'Pioneer').path;
+
+/** Thomson-East Coast Line track from Marina Bay (TE20) into Maxwell (TE18). */
+export const telApproach: LonLat[] = routeSegment(tel!, 'Marina Bay', 'Maxwell').path;
