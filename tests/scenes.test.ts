@@ -137,7 +137,7 @@ describe('scene output paths', () => {
   });
 
   test('includes the scene name for multi-scene projects', () => {
-    expect(sceneOutputPaths('walk', true, 'buramsan-walk', 6)).toEqual({
+    expect(sceneOutputPaths('walk', true, 'south-korea-walk', 6)).toEqual({
       still: 'output/still-walk-6.png',
       sheet: 'output/contact-sheet-walk.png',
       render: 'output/walk.mp4',

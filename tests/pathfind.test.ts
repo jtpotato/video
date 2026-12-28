@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { buildPathGraph, Frame, groundDistanceMetres, solvePath, walkPath } from '@video/renderer';
 
-import { basemap } from '../videos/buramsan/src/data/basemap.ts';
+import { basemap } from '../videos/south-korea/src/data/basemap.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const A: [number, number] = [127.0, 37.66];
@@ -185,7 +185,7 @@ describe('walkPath and f.walkPath', () => {
   });
 });
 
-describe('buramsan basemap route', () => {
+describe('south-korea basemap route', () => {
   const station: [number, number] = [127.11695, 37.66809];
   const aegibong: [number, number] = [127.100058, 37.661156];
 

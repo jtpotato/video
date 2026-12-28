@@ -1,4 +1,4 @@
-/** @layout Shared light print theme, palette, and pin styling for the buramsan scenes */
+/** @layout Shared light print theme, palette, and pin styling for the south-korea scenes */
 
 import type { PinOptions, StationOptions, ThemeOverrides } from '@video/renderer';
 import {

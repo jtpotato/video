@@ -12,14 +12,14 @@ import {
   walkPath,
 } from '@video/renderer';
 
-import { basemap } from '../videos/buramsan/src/data/basemap.ts';
+import { basemap } from '../videos/south-korea/src/data/basemap.ts';
 import {
   buramsanStation,
   byeollaeByeolgaram,
   line4,
   line4Full,
-} from '../videos/buramsan/src/data/line4.ts';
-import walkVideo from '../videos/buramsan/src/walk.ts';
+} from '../videos/south-korea/src/data/line4.ts';
+import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const viewport = { width: 1920, height: 1080 };
@@ -56,7 +56,7 @@ function distanceToPolyline(point: Vec2, polyline: Vec2[]): number {
   return best;
 }
 
-describe('buramsan arrival path', () => {
+describe('south-korea arrival path', () => {
   test('arrival path is the drawn track segment from Buramsan to ByeollaeByeolgaram', () => {
     expect(line4).toEqual(line4Full.slice(53, 115).reverse());
     expect(line4[0]).toEqual(buramsanStation);
@@ -122,7 +122,7 @@ function pinTip(calls: { name: string; args: unknown[] }[]): Vec2 {
   throw new Error('Pin tip not found');
 }
 
-describe('buramsan walk route', () => {
+describe('south-korea walk route', () => {
   test('connects the station to Aegibong on footpaths and minor roads', () => {
     const route = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, { layers: walkLayers });
     expect(route.connected).toBe(true);
@@ -133,7 +133,7 @@ describe('buramsan walk route', () => {
   });
 });
 
-describe('buramsan walk scene', () => {
+describe('south-korea walk scene', () => {
   const walkStart = walkVideo.markers!.walkStart!;
   const walkArrives = walkVideo.markers!.walkArrives!;
 
@@ -155,7 +155,7 @@ describe('buramsan walk scene', () => {
   });
 });
 
-describe('buramsan walk pin', () => {
+describe('south-korea walk pin', () => {
   const walkStart = walkVideo.markers!.walkStart!;
   const walkArrives = walkVideo.markers!.walkArrives!;
 

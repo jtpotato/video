@@ -169,7 +169,7 @@ describe('repository active videos', () => {
   test('root scripts target only active projects by default', () => {
     const projects = loadVideoProjects(REPO_ROOT);
     const active = loadActiveVideos(REPO_ROOT, projects);
-    expect(projects.has('buramsan')).toBe(true);
+    expect(projects.has('south-korea')).toBe(true);
     expect(projects.has('map-starter')).toBe(true);
     const runs = planRuns({ root: REPO_ROOT, action: 'dev', targets: [] });
     expect(runs.map((run) => run.project)).toEqual(active);

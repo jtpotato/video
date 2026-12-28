@@ -102,21 +102,6 @@ video/
 │   ├── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
 │   └── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
 ├── videos/
-│   ├── buramsan/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   ├── basemap.ts
-│   │   │   │   ├── cache.ts
-│   │   │   │   └── line4.ts
-│   │   │   ├── avatar.ts
-│   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the buramsan scenes
-│   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the buramsan scenes
-│   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
-│   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
-│   │   ├── package.json
-│   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
-│   │   ├── timeline.json
-│   │   └── walk-timeline.json
 │   ├── map-starter/
 │   │   ├── src/
 │   │   │   ├── data/
@@ -124,6 +109,21 @@ video/
 │   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
 │   │   ├── package.json                   # Reference video scripts and dependencies
 │   │   └── timeline.json                  # Named audio-sync markers (seconds)
+│   ├── south-korea/
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   ├── basemap.ts
+│   │   │   │   ├── cache.ts
+│   │   │   │   └── line4.ts
+│   │   │   ├── avatar.ts
+│   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
+│   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
+│   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
+│   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
+│   │   ├── package.json
+│   │   ├── scenes.json                    # Scene registry: named video entries and the default preview scene
+│   │   ├── timeline.json
+│   │   └── walk-timeline.json
 │   └── genshin-visions/                   # LEGACY, FROZEN Motion Canvas project — do not extend
 ├── .bun-version                           # Pinned Bun version for CI and local setup
 ├── .gitignore

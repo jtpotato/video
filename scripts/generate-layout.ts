@@ -25,7 +25,7 @@ const NOTES: Record<string, string> = {
   'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
   'tsconfig.renderer.json': 'Renderer-only typecheck used by GitHub CI (excludes videos)',
   'videos.json': 'Active video projects included in root scripts and CI',
-  'videos/buramsan/scenes.json':
+  'videos/south-korea/scenes.json':
     'Scene registry: named video entries and the default preview scene',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
   'videos/map-starter/timeline.json': 'Named audio-sync markers (seconds)',

@@ -171,9 +171,9 @@ scenes shows tabs to switch between them in the browser (the active scene is kep
 `?scene=<name>`). To work on one project, active or not, pass its folder name:
 
 ```bash
-bun run dev buramsan
-bun run verify buramsan
-bun run render buramsan
+bun run dev south-korea
+bun run verify south-korea
+bun run render south-korea
 ```
 
 ### Active videos
@@ -183,7 +183,7 @@ at the repo root:
 
 ```json
 {
-  "active": ["buramsan"]
+  "active": ["south-korea"]
 }
 ```
 
@@ -192,7 +192,7 @@ at the repo root:
   `bun run dev map-starter`).
 - `bun run <action> --all` runs every workspace video, active or not.
 - Extra flags after the target are forwarded to the project script:
-  `bun run still buramsan --still 8`.
+  `bun run still south-korea --still 8`.
 - `bun --filter @video/<name> <script>` still works for one-off runs.
 
 `bun run ci` builds and verifies active videos only. GitHub CI runs only
@@ -230,9 +230,9 @@ They operate on the whole project: `dev` serves one preview with a scene switche
 Run them directly with Bun's workspace filter:
 
 ```bash
-bun --filter @video/buramsan dev
-bun --filter @video/buramsan verify
-bun --filter @video/buramsan render
+bun --filter @video/south-korea dev
+bun --filter @video/south-korea verify
+bun --filter @video/south-korea render
 bun --filter @video/map-starter still
 ```
 

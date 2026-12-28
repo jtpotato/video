@@ -1,4 +1,4 @@
-/** @layout Shared basemap and Line 4 track layers for the buramsan scenes */
+/** @layout Shared basemap and Line 4 track layers for the south-korea scenes */
 
 import { type Frame, printStationStyle } from '@video/renderer';
 

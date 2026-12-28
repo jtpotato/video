@@ -28,7 +28,7 @@ function drawArrival(f: Frame): void {
 }
 
 export default video({
-  name: 'buramsan',
+  name: 'south-korea',
   duration: 9.5,
   markers: timeline,
   theme,
