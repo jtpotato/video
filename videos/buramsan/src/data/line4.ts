@@ -1,4 +1,4 @@
-/** @layout OSM Line 4 (Jinjeop Line) alignment and landmark coordinates */
+/** @layout OSM Line 4 (Jinjeop Line) alignment coordinates */
 
 import type { LonLat } from '@video/renderer';
 
@@ -28,4 +28,3 @@ export const line4: LonLat[] = [
 
 export const buramsanStation: LonLat = line4[0]!;
 export const byeollaeByeolgaram: LonLat = line4[line4.length - 1]!;
-export const mtBuramsan: LonLat = [127.1063, 37.67948];

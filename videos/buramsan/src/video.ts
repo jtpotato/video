@@ -5,7 +5,7 @@ import { video } from '@video/renderer';
 import timeline from '../timeline.json';
 import basemap from './data/basemap.json';
 import { line4Full } from './data/line4-full.ts';
-import { buramsanStation, line4, mtBuramsan } from './data/line4.ts';
+import { buramsanStation, line4 } from './data/line4.ts';
 
 export default video({
   name: 'buramsan',
@@ -31,14 +31,6 @@ export default video({
       f.osm(basemap);
     },
     (f) => {
-      f.marker(mtBuramsan, 'Mt. Buramsan · 508 m', {
-        radius: 5,
-        color: '#6ee7a8',
-        alpha: 1 - f.tween(1.8, 1.2),
-        glow: false,
-        labelOffset: [0, -32],
-        labelStyle: { fontSize: 22, color: '#a7dec4' },
-      });
       f.station(buramsanStation, 'Buramsan', {
         code: '409',
         radius: 10,
@@ -52,14 +44,20 @@ export default video({
         duration: timeline.trainArrives - timeline.trainApproach,
         from: 0.58,
         stopBefore: 105,
-        label: 'ByeollaeByeolgaram',
+        label: '별내별가람\nByeollaeByeolgaram',
         code: '408',
         track: false,
         train: { length: 180, width: 52, cars: 3 },
         station: {
           radius: 16,
-          labelOffset: [0, -78],
-          labelStyle: { fontSize: 34, weight: 700 },
+          labelOffset: [0, -112],
+          labelStyle: {
+            fontSize: 32,
+            lineHeight: 1.15,
+            weight: 700,
+            fontFamily: 'Apple SD Gothic Neo',
+            alpha: f.fade('trainArrives', undefined, 0.6),
+          },
         },
       });
     },
