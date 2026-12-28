@@ -18,6 +18,7 @@ import {
 import timeline from '../ktx-timeline.json';
 import { dataCache } from './data/cache.ts';
 import { ktxPath, ktxRoute, type KtxStop, ktxStops } from './data/ktx.ts';
+import { simplifyBasemap } from './data/simplify.ts';
 import { stationStyle, theme, walkAmber } from './theme.ts';
 
 const DETAIL_LAYERS: readonly OsmLayer[] = [
@@ -32,14 +33,18 @@ const DETAIL_LAYERS: readonly OsmLayer[] = [
 const DURATION = 11.55;
 
 export const world = await loadWorldMap({ resolution: '50m' });
-export const seoulBasemap = await loadOsmBasemap([126.93, 37.52, 127.02, 37.58], {
-  ...dataCache('ktx-seoul-basemap.json'),
-  layers: DETAIL_LAYERS,
-});
-export const busanBasemap = await loadOsmBasemap([129.0, 35.08, 129.1, 35.15], {
-  ...dataCache('ktx-busan-basemap.json'),
-  layers: DETAIL_LAYERS,
-});
+export const seoulBasemap = simplifyBasemap(
+  await loadOsmBasemap([126.93, 37.52, 127.02, 37.58], {
+    ...dataCache('ktx-seoul-basemap.json'),
+    layers: DETAIL_LAYERS,
+  }),
+);
+export const busanBasemap = simplifyBasemap(
+  await loadOsmBasemap([129.0, 35.08, 129.1, 35.15], {
+    ...dataCache('ktx-busan-basemap.json'),
+    layers: DETAIL_LAYERS,
+  }),
+);
 
 const travel = timeline.arriveBusan - timeline.departSeoul;
 
@@ -115,28 +120,33 @@ function drawWorld(f: Frame): void {
   });
 }
 
-function basemapStyles(alpha: number): Partial<Record<OsmLayer, ShapeStyle>> {
-  const style = { alpha };
+function basemapStyles(): Partial<Record<OsmLayer, ShapeStyle>> {
+  const style = { alpha: 1 };
   return Object.fromEntries(DETAIL_LAYERS.map((layer) => [layer, style])) as Partial<
     Record<OsmLayer, ShapeStyle>
   >;
 }
+
+const DETAIL_STYLES = basemapStyles();
 
 function drawCityBasemaps(f: Frame): void {
   const alpha = detailAlpha(f);
   if (alpha <= 0) {
     return;
   }
+  const basemap = f.time < timeline.arriveBusan / 2 ? seoulBasemap : busanBasemap;
   f.withAlpha(alpha, () => {
     f.rect([0, 0, f.size.width, f.size.height], f.theme.background);
+    f.osm(basemap, { variant: 'light', styles: DETAIL_STYLES });
   });
-  const basemap = f.time < timeline.arriveBusan / 2 ? seoulBasemap : busanBasemap;
-  f.osm(basemap, { variant: 'light', styles: basemapStyles(alpha) });
 }
 
 function drawMidStation(f: Frame, stop: KtxStop, offset: Vec2): void {
   const pass = passTime(stop.fraction);
   const alpha = f.fade(pass - 0.8, undefined, 0.6);
+  if (alpha <= 0) {
+    return;
+  }
   const arrived = f.time >= pass;
   const anchor = f.station(stop.location, undefined, {
     ...stationStyle,

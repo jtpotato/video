@@ -131,6 +131,7 @@ video/
 │   ├── api-docs/
 │   │   ├── parse.ts                       # Lightweight TypeScript declaration and JSDoc scanner for API docs
 │   │   └── render.ts                      # Markdown renderer for the generated API reference
+│   ├── bench-ktx-zoom.ts                  # Repeatable benchmark for ktx city-zoom frame time
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
 │   ├── generate-api-docs.ts               # Generates the comprehensive API reference from renderer JSDoc
@@ -149,7 +150,8 @@ video/
 │   │   │   │   ├── cache.ts
 │   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
 │   │   │   │   ├── ktx.ts                 # Gyeongbu high-speed railway (KTX Seoul → Busan) alignment and station positions
-│   │   │   │   └── line4.ts
+│   │   │   │   ├── line4.ts
+│   │   │   │   └── simplify.ts            # Scene-local OSM basemap simplification for the ktx city close-ups
 │   │   │   ├── avatar.ts
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── geology-data.ts            # Seoul bedrock geology + terrain data, rock palette, and highlighted granite regions
