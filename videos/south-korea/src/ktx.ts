@@ -27,6 +27,7 @@ const cues = timeline({
 });
 
 const DETAIL_LAYERS: readonly OsmLayer[] = [
+  'ocean',
   'green',
   'water',
   'building',

@@ -5,17 +5,30 @@
  * the cache, and returns renderer-compatible GeoJSON or route data.
  */
 
-import type { GeoJSONFeatureCollection, OsmLayer } from '@video/renderer';
+import { type GeoJSONFeatureCollection, OSM_LAYERS, type OsmLayer } from '@video/renderer';
 
 import { OSM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
 import { type CacheOptions, loadCachedJson } from '../cache.ts';
 import {
   fetchOsm,
   fetchOsmRoute,
+  osmBasemapSpec,
   type OsmBBox,
   type OsmRoute,
   type OverpassRequestOptions,
 } from './fetch.ts';
+
+interface CachedOsmBasemap extends GeoJSONFeatureCollection {
+  osmSpec?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function matchesSpec(spec: string): (data: unknown) => boolean {
+  return (data) => isRecord(data) && data.osmSpec === spec && Array.isArray(data.features);
+}
 
 /** Options for cached OSM data loading (`loadOsmBasemap()` and `loadOsmRoute()`). */
 export interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {}
@@ -50,8 +63,12 @@ export async function loadOsmBasemap(
   options: LoadOsmBasemapOptions,
 ): Promise<WithAttribution<GeoJSONFeatureCollection>> {
   const request = requestOptions(options);
-  const data = await loadCachedJson<GeoJSONFeatureCollection>('OSM basemap', options, () =>
-    fetchOsm(bbox, { ...request, layers: options.layers }),
+  const layers = options.layers ?? OSM_LAYERS;
+  const spec = osmBasemapSpec(layers);
+  const data = await loadCachedJson<CachedOsmBasemap>(
+    'OSM basemap',
+    { ...options, validate: matchesSpec(spec) },
+    async () => ({ ...(await fetchOsm(bbox, { ...request, layers })), osmSpec: spec }),
   );
   return withAttribution(data, [{ ...OSM_ATTRIBUTION }]);
 }

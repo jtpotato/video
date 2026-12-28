@@ -48,6 +48,7 @@ video/
 │   │   │   │   ├── cli-flags.ts           # CLI flag metadata for the data fetch CLI, shared with the API reference
 │   │   │   │   └── cli.ts                 # CLI for fetching OSM basemaps and routes into cached JSON files
 │   │   │   ├── osm/
+│   │   │   │   ├── coastline.ts           # OSM coastline assembly into renderable ocean polygons clipped to a bbox
 │   │   │   │   ├── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
 │   │   │   │   └── load.ts                # Auto-fetching cached OSM basemap and route loader

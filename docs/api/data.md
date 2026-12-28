@@ -90,12 +90,13 @@ Source: `packages/data/src/cache.ts`
 
 Options shared by cached JSON loaders.
 
-| Field      | Type            | Description                                                                                    |
-| ---------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| `cache`    | `string \| URL` | Cache file path or URL (Bun) / fallback URL (browser).                                         |
-| `url?`     | `string`        | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL). |
-| `refresh?` | `boolean`       | Refetch from the network even when the cache exists (default false; Bun only).                 |
-| `label?`   | `string`        | Human-readable label used in errors (default derived from the cache path).                     |
+| Field       | Type                         | Description                                                                                    |
+| ----------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `cache`     | `string \| URL`              | Cache file path or URL (Bun) / fallback URL (browser).                                         |
+| `url?`      | `string`                     | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL). |
+| `refresh?`  | `boolean`                    | Refetch from the network even when the cache exists (default false; Bun only).                 |
+| `validate?` | `(data: unknown) => boolean` | Refetch when this returns false for an existing cached value (Bun only).                       |
+| `label?`    | `string`                     | Human-readable label used in errors (default derived from the cache path).                     |
 
 ### `loadCachedJson`
 
@@ -177,7 +178,7 @@ function loadOsmRoute(
 
 Overpass queries, GeoJSON conversion, route parsing, and route slicing. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.
 
-Source: `packages/data/src/osm/fetch.ts`
+Source: `packages/data/src/osm/fetch.ts`, `packages/data/src/osm/coastline.ts`
 
 ### `OsmBBox`
 
@@ -310,9 +311,10 @@ function buildRouteQuery(relationId: number): string
 
 Options for `overpassToGeoJSON()`.
 
-| Field     | Type                  | Description                              |
-| --------- | --------------------- | ---------------------------------------- |
-| `layers?` | `readonly OsmLayer[]` | Only include these layers (default all). |
+| Field     | Type                  | Description                                                      |
+| --------- | --------------------- | ---------------------------------------------------------------- |
+| `layers?` | `readonly OsmLayer[]` | Only include these layers (default all).                         |
+| `bbox?`   | `OsmBBox`             | Bounding box used to close coastline chains into ocean polygons. |
 
 ### `overpassToGeoJSON`
 
@@ -325,10 +327,24 @@ function overpassToGeoJSON(
 ): GeoJSONFeatureCollection
 ```
 
-| Parameter  | Type              | Description                    |
-| ---------- | ----------------- | ------------------------------ |
-| `response` | `unknown`         | Parsed Overpass JSON response. |
-| `options`  | `OsmParseOptions` | Layer filter. (default `{}`)   |
+| Parameter  | Type              | Description                                                      |
+| ---------- | ----------------- | ---------------------------------------------------------------- |
+| `response` | `unknown`         | Parsed Overpass JSON response.                                   |
+| `options`  | `OsmParseOptions` | Layer filter and bbox for ocean polygon assembly. (default `{}`) |
+
+### `osmBasemapSpec`
+
+Stable fingerprint of the Overpass fetch spec for a layer subset.
+
+`loadOsmBasemap()` stores it with the cache and refetches when the layer taxonomy or query definitions change.
+
+```ts
+function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string
+```
+
+| Parameter | Type                  | Description                                                |
+| --------- | --------------------- | ---------------------------------------------------------- |
+| `layers`  | `readonly OsmLayer[]` | Layers requested from Overpass (default all `OSM_LAYERS`). |
 
 ### `parseOsmRoute`
 
@@ -388,6 +404,24 @@ function fetchOsmRoute(
 | ------------ | ------------------------ | ---------------------------------------------------- |
 | `relationId` | `number`                 | OSM relation id of the route.                        |
 | `options`    | `OverpassRequestOptions` | Endpoint, timeout, and retry options. (default `{}`) |
+
+### `assembleOceanGeometry`
+
+Assemble `natural=coastline` ways into ocean polygons covering the sea inside a bbox.
+
+Coastline ways follow the OSM convention (land on the left, water on the right). Open chains are clipped to the bbox and closed along the bbox boundary on the sea side; closed coastline rings (islands) become holes in the enclosing ocean polygon.
+
+```ts
+function assembleOceanGeometry(
+  ways: readonly (readonly LonLat[])[],
+  bbox: OsmBBox,
+): GeoJSONGeometry | null
+```
+
+| Parameter | Type                             | Description                                       |
+| --------- | -------------------------------- | ------------------------------------------------- |
+| `ways`    | `readonly (readonly LonLat[])[]` | Coastline way geometries as lon/lat point lists.  |
+| `bbox`    | `OsmBBox`                        | Target bounding box `[west, south, east, north]`. |
 
 ## Data: geology
 

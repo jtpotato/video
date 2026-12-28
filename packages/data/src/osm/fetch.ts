@@ -23,6 +23,8 @@ import {
   type Vec2,
 } from '@video/renderer';
 
+import { assembleOceanGeometry } from './coastline.ts';
+
 /** Geographic bounding box `[west, south, east, north]` in degrees. */
 export type OsmBBox = [west: number, south: number, east: number, north: number];
 
@@ -87,8 +89,11 @@ const DEFAULT_TIMEOUT_MS = 90_000;
 const DEFAULT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 1_000;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
+const COASTLINE_MARGIN = 0.25;
+const OSM_SPEC_VERSION = 2;
 
 const LAYER_QUERIES: Record<OsmLayer, string[]> = {
+  ocean: ['way["natural"="coastline"]'],
   green: [
     'way["leisure"~"^(park|garden|nature_reserve)$"]',
     'way["landuse"~"^(forest|grass|recreation_ground|meadow)$"]',
@@ -246,12 +251,29 @@ export function validateLayers(layers: readonly OsmLayer[]): void {
 export function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_LAYERS): string {
   validateBbox(bbox);
   validateLayers(layers);
-  const [west, south, east, north] = bbox;
-  const box = `(${south},${west},${north},${east})`;
-  const filters = layers.flatMap((layer) =>
-    LAYER_QUERIES[layer].map((filter) => `${filter}${box};`),
-  );
+  const box = overpassBox(bbox);
+  const coastBox = overpassBox(expandBbox(bbox, COASTLINE_MARGIN));
+  const filters = layers.flatMap((layer) => {
+    const queryBox = layer === 'ocean' ? coastBox : box;
+    return LAYER_QUERIES[layer].map((filter) => `${filter}${queryBox};`);
+  });
   return `[out:json][timeout:60];\n(\n  ${filters.join('\n  ')}\n);\nout body geom;`;
+}
+
+function overpassBox(bbox: OsmBBox): string {
+  const [west, south, east, north] = bbox;
+  return `(${south},${west},${north},${east})`;
+}
+
+function expandBbox(bbox: OsmBBox, fraction: number): OsmBBox {
+  const [west, south, east, north] = bbox;
+  const margin = Math.max(east - west, north - south) * fraction;
+  return [
+    Math.max(-180, west - margin),
+    Math.max(-90, south - margin),
+    Math.min(180, east + margin),
+    Math.min(90, north + margin),
+  ];
 }
 
 /**
@@ -493,13 +515,38 @@ function elementToFeature(
 export interface OsmParseOptions {
   /** Only include these layers (default all). */
   layers?: readonly OsmLayer[];
+  /** Bounding box used to close coastline chains into ocean polygons. */
+  bbox?: OsmBBox;
+}
+
+function isCoastline(element: OverpassElement): boolean {
+  return element.type === 'way' && element.tags?.natural === 'coastline';
+}
+
+function coastlineWays(elements: OverpassElement[]): LonLat[][] {
+  return elements
+    .filter(isCoastline)
+    .map((element) => geometryToLocations(element.geometry))
+    .filter((way) => way.length >= 2);
+}
+
+function oceanFeature(
+  elements: OverpassElement[],
+  bbox: OsmBBox | undefined,
+  allowed: Set<OsmLayer> | undefined,
+): GeoJSONFeature | undefined {
+  if (!bbox || (allowed && !allowed.has('ocean'))) {
+    return undefined;
+  }
+  const geometry = assembleOceanGeometry(coastlineWays(elements), bbox);
+  return geometry ? { type: 'Feature', properties: { layer: 'ocean' }, geometry } : undefined;
 }
 
 /**
  * Convert an Overpass JSON response into a compact layer-tagged FeatureCollection.
  *
  * @param response Parsed Overpass JSON response.
- * @param options Layer filter.
+ * @param options Layer filter and bbox for ocean polygon assembly.
  */
 export function overpassToGeoJSON(
   response: unknown,
@@ -508,6 +555,10 @@ export function overpassToGeoJSON(
   const elements = parseOverpassResponse(response);
   const allowed = options.layers ? new Set<OsmLayer>(options.layers) : undefined;
   const features: GeoJSONFeature[] = [];
+  const ocean = oceanFeature(elements, options.bbox, allowed);
+  if (ocean) {
+    features.push(ocean);
+  }
   for (const element of elements) {
     const feature = elementToFeature(element, allowed);
     if (feature) {
@@ -515,6 +566,28 @@ export function overpassToGeoJSON(
     }
   }
   return { type: 'FeatureCollection', features };
+}
+
+/**
+ * Stable fingerprint of the Overpass fetch spec for a layer subset.
+ *
+ * `loadOsmBasemap()` stores it with the cache and refetches when the layer
+ * taxonomy or query definitions change.
+ *
+ * @param layers Layers requested from Overpass (default all `OSM_LAYERS`).
+ */
+export function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string {
+  const source = JSON.stringify({
+    version: OSM_SPEC_VERSION,
+    layers,
+    queries: layers.map((layer) => LAYER_QUERIES[layer]),
+  });
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < source.length; index++) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
 }
 
 function findNextSegment(remaining: LonLat[][], end: LonLat): number {
@@ -951,7 +1024,7 @@ export async function fetchOsm(
   const layers = options.layers ?? OSM_LAYERS;
   const query = buildOsmQuery(bbox, layers);
   const response = await overpassRequest(query, options);
-  return overpassToGeoJSON(response, { layers });
+  return overpassToGeoJSON(response, { layers, bbox });
 }
 
 /**

@@ -6,6 +6,7 @@ const BBOX: [west: number, south: number, east: number, north: number] = [
   127.05, 37.64, 127.14, 37.71,
 ];
 const LAYERS: readonly OsmLayer[] = [
+  'ocean',
   'green',
   'water',
   'building',

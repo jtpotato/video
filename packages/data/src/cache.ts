@@ -14,6 +14,8 @@ export interface CacheOptions {
   url?: string;
   /** Refetch from the network even when the cache exists (default false; Bun only). */
   refresh?: boolean;
+  /** Refetch when this returns false for an existing cached value (Bun only). */
+  validate?: (data: unknown) => boolean;
   /** Human-readable label used in errors (default derived from the cache path). */
   label?: string;
 }
@@ -97,7 +99,7 @@ async function loadBunCached<T>(
 ): Promise<T> {
   if (!options.refresh) {
     const cached = await readBunCache(runtime, kind, options.cache);
-    if (cached !== undefined) {
+    if (cached !== undefined && (!options.validate || options.validate(cached))) {
       return cached as T;
     }
   }

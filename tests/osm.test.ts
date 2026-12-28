@@ -143,6 +143,32 @@ describe('f.osm light palette', () => {
       value: OSM_STYLES.light.road_major.stroke,
     });
   });
+
+  test('fills the ocean layer with the pale blue water fill', () => {
+    const ocean = {
+      type: 'FeatureCollection' as const,
+      features: [
+        {
+          type: 'Feature' as const,
+          properties: { layer: 'ocean' },
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 0],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    const { frame, writes } = makeFrame();
+    frame.osm(ocean, { variant: 'light' });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#d8e4ec' });
+  });
 });
 
 describe('f.osm default LOD', () => {

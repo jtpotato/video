@@ -45,7 +45,9 @@ route.attribution; // OSM_ATTRIBUTION
 
 - **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:` URL.
   Missing caches are fetched from Overpass with retries and written as compact JSON.
-  `refresh: true` refetches even when a cache exists; delete the file to refetch.
+  Cached basemaps store an `osmSpec` fingerprint of the requested layers and query
+  definitions; when the taxonomy or queries change, the stale cache is refetched
+  automatically. `refresh: true` refetches even when a cache exists; delete the file to refetch.
 - **Browser preview**: the dev server and static build import every scene entry first, so
   the Bun host fetches missing caches before bundling; the browser loader then fetches the
   cached JSON from `url` (the dev server serves project files, and `build` copies
@@ -93,6 +95,7 @@ Pass `--endpoint <url>` to use another Overpass server.
 
 | Layer        | OSM tags                                                                                                      | Dark default                       | Light default (warm paper print)        |
 | ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------- |
+| `ocean`      | `natural=coastline` ways assembled into ocean polygons (see below)                                            | fill `#10263a`                     | fill `#d8e4ec`                          |
 | `green`      | `leisure=park/garden/nature_reserve`, `landuse=forest/grass/recreation_ground/meadow`, `natural=wood/scrub`   | fill `#13352d`                     | fill `#dbe7d5`                          |
 | `water`      | `natural=water`, `waterway=riverbank`, `landuse=reservoir`, waterway lines (`river/stream/canal/drain/ditch`) | stroke `#2276a6`, 2.5px, alpha 0.9 | fill `#d8e4ec`, stroke `#a9c6d8`, 2.2px |
 | `building`   | `building=*`                                                                                                  | fill `#1a3048`, alpha 0.8          | fill `#e6e3dc`                          |
@@ -103,6 +106,14 @@ Pass `--endpoint <url>` to use another Overpass server.
 
 Closed ways become `Polygon`, open ways become `LineString`, and multipolygon relations
 become `Polygon`/`MultiPolygon` with holes.
+
+The sea is not mapped as polygons in OSM, so the `ocean` layer fetches `natural=coastline`
+ways (with a 25% bbox margin so runs reach past the edges), stitches them into chains by
+shared endpoints, clips them to the bbox, and closes each chain along the bbox boundary on
+the sea side (OSM coastlines keep land on the left, water on the right). Closed coastline
+rings become island holes in the enclosing ocean polygon. The resulting single `ocean`
+feature is the first feature in the collection, so it draws under land, buildings, and
+roads. `assembleOceanGeometry(ways, bbox)` exposes the pure assembly step.
 
 ## Draw a basemap
 
@@ -273,9 +284,10 @@ lat)` → metres
 - `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
 - `routeSegment(route, from, to)` → `{ path, stations }` sliced between two stations (codes
   or names), inclusive, always running from `from` to `to`
-- `overpassToGeoJSON(response, { layers? })`, `parseOsmRoute(response, relationId?)`,
-  `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
-  `parseBbox(value)` — pure functions used by the CLI and unit tests (no network)
+- `overpassToGeoJSON(response, { layers?, bbox? })`, `assembleOceanGeometry(ways, bbox)`,
+  `osmBasemapSpec(layers?)`, `parseOsmRoute(response, relationId?)`, `classifyOsmTags(tags)`,
+  `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`, `parseBbox(value)` — pure
+  functions used by the CLI and unit tests (no network)
 - `loadWorldMap({ resolution? })` → `{ countries, borders, land }` + Natural Earth
   `attribution`
 - `OSM_ATTRIBUTION`, `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`, `TERRAIN_ATTRIBUTION`

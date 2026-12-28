@@ -13,6 +13,17 @@ import {
   routeSegment,
 } from '@video/data';
 
+function coastlineResponse(ways: [number, number][][]) {
+  return {
+    elements: ways.map((way, index) => ({
+      type: 'way',
+      id: index + 1,
+      tags: { natural: 'coastline' },
+      geometry: way.map(([lon, lat]) => ({ lon, lat })),
+    })),
+  };
+}
+
 const overpassFixture = {
   elements: [
     {
@@ -194,6 +205,75 @@ describe('overpassToGeoJSON', () => {
   });
 });
 
+const coastBbox: [number, number, number, number] = [0, 0, 10, 10];
+
+function polygonLonRange(response: unknown): [number, number] {
+  const geometry = overpassToGeoJSON(response, { bbox: coastBbox }).features[0]!.geometry;
+  expect(geometry?.type).toBe('Polygon');
+  const ring = geometry?.type === 'Polygon' ? geometry.coordinates[0]! : [];
+  const lons = ring.map((point) => point[0] as number);
+  return [Math.min(...lons), Math.max(...lons)];
+}
+
+describe('ocean coastline closure', () => {
+  test('stitches ways and closes a chain along the bbox on the sea side', () => {
+    const response = coastlineResponse([
+      [
+        [4, 5],
+        [4, 10],
+      ],
+      [
+        [4, 0],
+        [4, 5],
+      ],
+    ]);
+    const data = overpassToGeoJSON(response, { bbox: coastBbox });
+    expect(data.features).toHaveLength(1);
+    expect(data.features[0]!.properties?.layer).toBe('ocean');
+    const [west, east] = polygonLonRange(response);
+    expect(west).toBeCloseTo(4, 5);
+    expect(east).toBeCloseTo(10, 5);
+  });
+
+  test('puts the ocean on the west when the coastline runs south', () => {
+    const response = coastlineResponse([
+      [
+        [6, 10],
+        [6, 0],
+      ],
+    ]);
+    const [west, east] = polygonLonRange(response);
+    expect(west).toBeCloseTo(0, 5);
+    expect(east).toBeCloseTo(6, 5);
+  });
+});
+
+describe('ocean coastline islands and filters', () => {
+  test('uses closed coastline rings as island holes and omits ocean without a bbox', () => {
+    const response = coastlineResponse([
+      [
+        [4, 0],
+        [4, 10],
+      ],
+      [
+        [6.5, 4.5],
+        [8, 4.5],
+        [8, 5.5],
+        [6.5, 5.5],
+        [6.5, 4.5],
+      ],
+    ]);
+    const geometry = overpassToGeoJSON(response, { bbox: coastBbox }).features[0]!.geometry;
+    expect(geometry?.type).toBe('Polygon');
+    if (geometry?.type === 'Polygon') {
+      expect(geometry.coordinates).toHaveLength(2);
+    }
+    expect(overpassToGeoJSON(response).features).toHaveLength(0);
+    const otherLayers = overpassToGeoJSON(response, { bbox: coastBbox, layers: ['building'] });
+    expect(otherLayers.features).toHaveLength(0);
+  });
+});
+
 describe('parseOsmRoute', () => {
   test('chains ways in order and sorts stations along the path', () => {
     const route = parseOsmRoute(routeFixture, 100);
@@ -289,6 +369,8 @@ describe('Overpass query builders', () => {
     );
     expect(query).not.toContain('road_minor');
     expect(query).toContain('out body geom;');
+    const oceanQuery = buildOsmQuery([127, 35, 129, 37], ['ocean']);
+    expect(oceanQuery).toContain('way["natural"="coastline"](34.5,126.5,37.5,129.5);');
     expect(buildRouteQuery(2718884)).toContain('rel(2718884);');
     expect(buildRouteQuery(2718884)).toContain('node(r);');
   });

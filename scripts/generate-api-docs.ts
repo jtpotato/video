@@ -307,7 +307,7 @@ const SECTIONS: SectionSpec[] = [
     title: 'Data: Overpass fetch',
     intro:
       'Overpass queries, GeoJSON conversion, route parsing, and route slicing. See [docs/osm.md](../osm.md) for the CLI workflow, auto-fetch cache, and layer table.',
-    files: ['packages/data/src/osm/fetch.ts'],
+    files: ['packages/data/src/osm/fetch.ts', 'packages/data/src/osm/coastline.ts'],
   },
   {
     title: 'Data: geology',

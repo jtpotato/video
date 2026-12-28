@@ -18,6 +18,7 @@ import type { LonLat } from './projection.ts';
 
 /** Fixed OSM basemap layer taxonomy shared by the fetcher and `f.osm`. */
 export const OSM_LAYERS = [
+  'ocean',
   'green',
   'water',
   'building',
@@ -45,6 +46,7 @@ export const OSM_LOD: GeoJSONLod = {
 /** Built-in basemap palettes: dark for night maps, light for a warm paper print look. */
 export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
   dark: {
+    ocean: { fill: '#10263a' },
     green: { fill: '#13352d' },
     water: { stroke: '#2276a6', lineWidth: 2.5, alpha: 0.9 },
     building: { fill: '#1a3048', alpha: 0.8 },
@@ -54,6 +56,7 @@ export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
     rail: { stroke: '#3f5f82', lineWidth: 1.6, alpha: 0.7 },
   },
   light: {
+    ocean: { fill: '#d8e4ec' },
     green: { fill: '#dbe7d5' },
     water: { fill: '#d8e4ec', stroke: '#a9c6d8', lineWidth: 2.2, alpha: 1 },
     building: { fill: '#e6e3dc', alpha: 1 },

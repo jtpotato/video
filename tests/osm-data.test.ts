@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { loadOsmBasemap, loadOsmRoute, OSM_ATTRIBUTION } from '@video/data';
+import { loadOsmBasemap, loadOsmRoute, OSM_ATTRIBUTION, osmBasemapSpec } from '@video/data';
 
 const basemapResponse = {
   elements: [
@@ -75,11 +75,33 @@ function jsonFetch(payload: unknown, counter?: { calls: number }): typeof fetch 
   }) as unknown as typeof fetch;
 }
 
+describe('loadOsmBasemap cache spec', () => {
+  test('refetches a cache written by an older fetch spec', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      writeFileSync(file, JSON.stringify({ type: 'FeatureCollection', features: [] }));
+      const data = await loadOsmBasemap(bbox, {
+        cache: file,
+        layers: ['water'],
+        fetchImpl: jsonFetch(basemapResponse),
+      });
+      expect(data.features).toHaveLength(1);
+      expect(JSON.parse(readFileSync(file, 'utf8')).osmSpec).toBe(osmBasemapSpec(['water']));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('loadOsmBasemap cache', () => {
   test('reads an existing cache without fetching', async () => {
     const { dir, file } = tempCache('basemap.json');
     try {
-      const cached = { type: 'FeatureCollection' as const, features: [] };
+      const cached = {
+        type: 'FeatureCollection' as const,
+        features: [],
+        osmSpec: osmBasemapSpec(),
+      };
       writeFileSync(file, JSON.stringify(cached));
       let called = false;
       const fetchImpl = (async () => {
@@ -94,7 +116,9 @@ describe('loadOsmBasemap cache', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
 
+describe('loadOsmBasemap fetch', () => {
   test('fetches, filters layers, and writes the cache when missing', async () => {
     const { dir, file } = tempCache('basemap.json');
     try {

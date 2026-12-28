@@ -689,6 +689,7 @@ interface CacheOptions {
   cache: string | URL;
   url?: string;
   refresh?: boolean;
+  validate?: (data: unknown) => boolean;
   label?: string;
 }
 function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: () => Promise<T>, ): Promise<T>
@@ -735,12 +736,15 @@ function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_LAYERS):
 function buildRouteQuery(relationId: number): string
 interface OsmParseOptions {
   layers?: readonly OsmLayer[];
+  bbox?: OsmBBox;
 }
 function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}, ): GeoJSONFeatureCollection
+function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string
 function parseOsmRoute(response: unknown, relationId?: number): OsmRoute
 function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment
 function fetchOsm( bbox: OsmBBox, options: OsmFetchOptions = {}, ): Promise<GeoJSONFeatureCollection>
 function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}, ): Promise<OsmRoute>
+function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bbox: OsmBBox, ): GeoJSONGeometry | null
 type GeologyBBox = [west: number, south: number, east: number, north: number];
 interface GeologyUnitProperties {
   code: string;
