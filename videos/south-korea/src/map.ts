@@ -25,5 +25,13 @@ export const drawLine4 = transitLine({
   width: 12,
   casing: { color: '#ffffff', width: 18 },
   stationStyle,
-  stations: [{ at: buramsanStation, name: 'Buramsan', code: '409', alpha: 0.9 }],
+  stations: [
+    {
+      at: buramsanStation,
+      label: { primary: '불암산', secondary: 'Buramsan' },
+      code: '409',
+      labelOffset: [0, -150],
+      alpha: 0.9,
+    },
+  ],
 });

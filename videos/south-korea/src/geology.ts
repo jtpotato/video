@@ -55,7 +55,7 @@ export const story = geologyStory({
   markers: cues,
   duration: DURATION,
   camera: { pitch: 55, orbit: 22 },
-  overview: { bounds: SCENE_EXTENT, pitch: 32, heading: -56, padding: 0.1 },
+  overview: { pitch: 32, heading: -56, padding: 0.1 },
   style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
   bokeh: { maxBlur: 8 },
   targets: [
@@ -101,6 +101,7 @@ export const story = geologyStory({
     },
   ],
   labels: [...towns, ...peaks],
+  attribution: [geology],
   legend: {
     title: 'Bedrock geology',
     position: 'bottom-left',
@@ -113,8 +114,5 @@ export const story = geologyStory({
 
 export default geologyVideo(story, {
   name: 'south-korea-geology',
-  duration: DURATION,
-  markers: cues,
   theme,
-  attribution: [geology],
 });

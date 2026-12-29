@@ -10,6 +10,7 @@ import {
   drawArrival,
   Frame,
   type GeoJSONFeature,
+  type JourneyCamera,
   type LonLat,
   pointAlongRoute,
   registerCanvasPlatform,
@@ -21,6 +22,7 @@ import {
 } from '@video/renderer';
 
 import { basemap } from '../videos/south-korea/src/data/basemap.ts';
+import { flightAirports, flightTracks } from '../videos/south-korea/src/data/flight-tracks.ts';
 import { ktxPath, ktxRoute, ktxStops } from '../videos/south-korea/src/data/ktx.ts';
 import {
   buramsanStation,
@@ -28,26 +30,14 @@ import {
   line4,
   line4Full,
 } from '../videos/south-korea/src/data/line4.ts';
-import flightsVideo, {
-  flightCameraAt,
-  ICN,
-  legRoutes,
-  MEL,
-  TPE,
-} from '../videos/south-korea/src/flights.ts';
+import flightsVideo from '../videos/south-korea/src/flights.ts';
 import geologyVideo, { SCENE_EXTENT, story } from '../videos/south-korea/src/geology.ts';
+import ktxVideo from '../videos/south-korea/src/ktx.ts';
 import arrivalVideo from '../videos/south-korea/src/video.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const viewport = { width: 1920, height: 1080 };
-
-const { ctx: bakeCtx } = createMockCtx();
-registerCanvasPlatform({
-  createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: bakeCtx }),
-});
-const { default: ktxVideo } = await import('../videos/south-korea/src/ktx.ts');
-resetCanvasPlatform();
 const camera = cameraForBounds(
   { west: 127.07, south: 37.66, east: 127.125, north: 37.677 },
   viewport,
@@ -131,6 +121,12 @@ function renderArrival(time: number): { name: string; args: unknown[] }[] {
   return calls;
 }
 
+function arrivalTexts(time: number): string[] {
+  return renderArrival(time)
+    .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+    .map((call) => String(call.args[0]));
+}
+
 describe('south-korea arrival scene', () => {
   test('declares ordered approach and arrival markers within the duration', () => {
     expect(arrivalMarkers.trainApproach!).toBeGreaterThan(0);
@@ -138,13 +134,13 @@ describe('south-korea arrival scene', () => {
     expect(arrivalVideo.duration).toBeGreaterThan(arrivalMarkers.trainArrives!);
   });
 
-  test('labels ByeollaeByeolgaram and Buramsan with OSM attribution', () => {
-    const texts = renderArrival(arrivalVideo.duration - 0.2)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
-    expect(texts).toContain('별내별가람');
-    expect(texts).toContain('Buramsan');
+  test('labels Buramsan on departure and ByeollaeByeolgaram on arrival', () => {
+    const start = arrivalTexts(0);
+    expect(start).toContain('불암산');
+    expect(start.join('')).toContain('Buramsan');
+    const arrival = arrivalTexts(arrivalVideo.duration - 0.2);
+    expect(arrival).toContain('별내별가람');
+    const joined = arrival.join('');
     expect(joined).toContain('Byeollae Byeolgaram');
     expect(joined).toContain('OpenStreetMap');
   });
@@ -271,9 +267,10 @@ describe('south-korea walk pin', () => {
 });
 
 const flightMarkers = flightsVideo.markers!;
+const flightCamera = flightsVideo.camera as JourneyCamera;
 
 function flightsCameraAt(time: number) {
-  return flightCameraAt(time, viewport);
+  return flightCamera.at(time, viewport);
 }
 
 function renderFlights(time: number): { name: string; args: unknown[] }[] {
@@ -326,15 +323,16 @@ describe('south-korea flights markers and tracks', () => {
   });
 
   test('uses real tracks that start at MEL, stop at TPE, and end at ICN', () => {
-    expect(legRoutes.melTpe[0]).toEqual(MEL);
-    expect(legRoutes.melTpe.at(-1)).toEqual(TPE);
-    expect(legRoutes.tpeIcn[0]).toEqual(TPE);
-    expect(legRoutes.tpeIcn.at(-1)).toEqual(ICN);
-    expect(legRoutes.melTpe.length).toBeGreaterThan(100);
-    expect(legRoutes.tpeIcn.length).toBeGreaterThan(40);
-    expect(Math.min(...legRoutes.melTpe.map(([, lat]) => lat))).toBeLessThan(-37);
-    expect(Math.max(...legRoutes.melTpe.map(([, lat]) => lat))).toBeCloseTo(25.08, 1);
-    expect(Math.max(...legRoutes.tpeIcn.map(([, lat]) => lat))).toBeCloseTo(37.46, 1);
+    const { melTpe, tpeIcn } = flightTracks;
+    expect(melTpe.route[0]).toEqual(flightAirports.mel);
+    expect(melTpe.route.at(-1)).toEqual(flightAirports.tpe);
+    expect(tpeIcn.route[0]).toEqual(flightAirports.tpe);
+    expect(tpeIcn.route.at(-1)).toEqual(flightAirports.icn);
+    expect(melTpe.route.length).toBeGreaterThan(100);
+    expect(tpeIcn.route.length).toBeGreaterThan(40);
+    expect(Math.min(...melTpe.route.map(([, lat]) => lat))).toBeLessThan(-37);
+    expect(Math.max(...melTpe.route.map(([, lat]) => lat))).toBeCloseTo(25.08, 1);
+    expect(Math.max(...tpeIcn.route.map(([, lat]) => lat))).toBeCloseTo(37.46, 1);
   });
 });
 
@@ -345,21 +343,21 @@ describe('south-korea flights pin', () => {
     const leg2At =
       flightMarkers.departTpe! + (flightMarkers.arriveIcn! - flightMarkers.departTpe!) * 0.4;
     const tip1 = flightsPinTip(leg1At);
-    expect(distanceToPolyline(tip1, projectFlightsRoute(legRoutes.melTpe, leg1At))).toBeLessThan(
-      1e-3,
-    );
+    expect(
+      distanceToPolyline(tip1, projectFlightsRoute(flightTracks.melTpe.route, leg1At)),
+    ).toBeLessThan(1e-3);
     const tip2 = flightsPinTip(leg2At);
-    expect(distanceToPolyline(tip2, projectFlightsRoute(legRoutes.tpeIcn, leg2At))).toBeLessThan(
-      1e-3,
-    );
+    expect(
+      distanceToPolyline(tip2, projectFlightsRoute(flightTracks.tpeIcn.route, leg2At)),
+    ).toBeLessThan(1e-3);
   });
 
   test('lands at Melbourne, Taipei, and Incheon', () => {
     const finalTime = flightsVideo.duration - 0.2;
     const checks: [number, LonLat][] = [
-      [0, MEL],
-      [flightMarkers.arriveTpe!, TPE],
-      [finalTime, ICN],
+      [0, flightAirports.mel],
+      [flightMarkers.arriveTpe!, flightAirports.tpe],
+      [finalTime, flightAirports.icn],
     ];
     for (const [time, location] of checks) {
       const tip = flightsPinTip(time);
@@ -419,9 +417,35 @@ describe('south-korea flights labels', () => {
 
 const ktxMarkers = ktxVideo.markers!;
 
+function createBakeCtx(): CanvasRenderingContext2D {
+  const { ctx } = createMockCtx();
+  return new Proxy(ctx, {
+    get(target, name) {
+      if (name === 'createImageData') {
+        return (width: number, height: number) => ({
+          width,
+          height,
+          data: new Uint8ClampedArray(width * height * 4),
+        });
+      }
+      if (name === 'putImageData') {
+        return () => {};
+      }
+      return Reflect.get(target, name);
+    },
+  });
+}
+
 function renderKtx(time: number): { name: string; args: unknown[] }[] {
   const { ctx, calls } = createMockCtx();
-  renderFrame(ktxVideo, ctx, time);
+  registerCanvasPlatform({
+    createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: createBakeCtx() }),
+  });
+  try {
+    renderFrame(ktxVideo, ctx, time);
+  } finally {
+    resetCanvasPlatform();
+  }
   return calls;
 }
 
@@ -464,6 +488,13 @@ describe('south-korea ktx route', () => {
   });
 });
 
+function ktxTexts(time: number): string {
+  return renderKtx(time)
+    .filter((call) => call.name === 'fillText')
+    .map((call) => String(call.args[0]))
+    .join('');
+}
+
 describe('south-korea ktx scene', () => {
   test('declares ordered markers and a duration past arrival', () => {
     expect(ktxMarkers.departSeoul!).toBeGreaterThan(0);
@@ -472,18 +503,21 @@ describe('south-korea ktx scene', () => {
     expect(ktxVideo.duration).toBeLessThanOrEqual(16);
   });
 
-  function ktxTexts(time: number): string {
-    return renderKtx(time)
-      .filter((call) => call.name === 'fillText')
-      .map((call) => String(call.args[0]))
-      .join('');
-  }
-
   test('draws baked city basemaps at both ends of the ride', () => {
     for (const time of [0.2, ktxVideo.duration - 0.2]) {
       const images = renderKtx(time).filter((call) => call.name === 'drawImage');
       expect(images).toHaveLength(2);
     }
+  });
+
+  test('draws a terrain hillshade through the middle of the ride', () => {
+    const mid = (ktxMarkers.departSeoul! + ktxMarkers.arriveBusan!) / 2;
+    const calls = renderKtx(mid);
+    const images = calls.filter((call) => call.name === 'drawImage');
+    const attributed = calls.some(
+      (call) => call.name === 'fillText' && String(call.args[0]).includes('Terrain: Mapzen'),
+    );
+    expect(images).toHaveLength(attributed ? 1 : 0);
   });
 
   test('labels every station while it is in view and attributes OSM data', () => {

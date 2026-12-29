@@ -2,15 +2,11 @@
 
 import { loadWorldMap } from '@video/data';
 import {
-  type Camera,
   journeyCamera,
-  journeyCameraAt,
   type JourneyCameraOptions,
   journeyLayer,
   type JourneyLeg,
   type JourneyStop,
-  type LonLat,
-  type Size,
   timeline,
   video,
   worldLayer,
@@ -28,15 +24,6 @@ const cues = timeline({
 });
 
 const world = await loadWorldMap();
-
-export const MEL: LonLat = [144.841, -37.669];
-export const TPE: LonLat = [121.2328, 25.0777];
-export const ICN: LonLat = [126.4407, 37.4602];
-
-export const legRoutes = {
-  melTpe: flightTracks.melTpe.route,
-  tpeIcn: flightTracks.tpeIcn.route,
-};
 
 const legStyle = {
   color: walkAmber,
@@ -57,7 +44,7 @@ const cityStop = (primary: string, secondary: string, labelReveal: number): Jour
 const legs: JourneyLeg[] = [
   {
     mode: 'flight',
-    points: legRoutes.melTpe,
+    points: flightTracks.melTpe.route,
     start: 'departMel',
     end: 'arriveTpe',
     path: legStyle,
@@ -66,7 +53,7 @@ const legs: JourneyLeg[] = [
   },
   {
     mode: 'flight',
-    points: legRoutes.tpeIcn,
+    points: flightTracks.tpeIcn.route,
     start: 'departTpe',
     end: 'arriveIcn',
     path: legStyle,
@@ -89,11 +76,8 @@ const cameraOptions: JourneyCameraOptions = {
     [22, 17],
   ],
   lookAhead: 0.08,
+  markers: cues,
 };
-
-export function flightCameraAt(time: number, viewport: Size): Camera {
-  return journeyCameraAt(legs, time, { ...cameraOptions, viewport, markers: cues });
-}
 
 export default video({
   name: 'south-korea-flights',

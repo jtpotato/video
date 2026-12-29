@@ -9,6 +9,13 @@ interface FlightLegTrack {
   route: LonLat[];
 }
 
+/** Airport coordinates for the Melbourne → Taipei → Incheon route. */
+export const flightAirports: { mel: LonLat; tpe: LonLat; icn: LonLat } = {
+  mel: [144.841, -37.669],
+  tpe: [121.2328, 25.0777],
+  icn: [126.4407, 37.4602],
+};
+
 export const flightTracks: { melTpe: FlightLegTrack; tpeIcn: FlightLegTrack } = {
   melTpe: {
     flight: 'CI58',
