@@ -324,25 +324,42 @@ one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md))
 - **Scenes** — a project holds multiple independent scene videos (each its own
   `video()` file, listed in `scenes.json`); within a video, `render` composes
   `[in, out, draw, fade?]` windows, `scene`, `sequence`, and `reveal`.
-- **Camera** — `[time, value, ease?]` keyframes with partial cameras or
-  `[west, south, east, north, padding?]` bboxes, interpolated geometrically.
+- **Camera** — `[time, value, ease?]` keyframes with partial cameras,
+  `[west, south, east, north, padding?]` bboxes, or `{ west, south, east, north, padding? }`
+  bounds, interpolated geometrically. Key times accept seconds or timeline marker names
+  (resolved against `video.markers` by `video()` / `resolveCameraTimedKeys()`; unknown
+  names throw). `journeyCamera()` returns a callable camera with `.at(time, viewport?)`.
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
   `f.placeLabel`, `f.peakMarker`, `f.groundLabels`, `f.screen`, `f.track`, `f.station`,
   `f.train`, `f.arrival` plus Web Mercator projection and screen-pixel stroke widths.
-  Declarative layers and helpers keep map scenes short: `basemapLayer`, `worldLayer`,
-  `transitLine`, `journeyLayer` + `journeyCamera`, `arrivalLeg`, `placeLabels` /
-  `peakLabels`, `geologyVideo`, `printMapKit`, `cameraForSpan`, `routeStops`.
+  `f.worldImage()` draws world-space rasters such as baked basemaps (produced by
+  `bakeOsmBasemap()` or the lazy, memoized `createBakedBasemap()` with `span`, `viewport`,
+  and `oversample`). Declarative layers and helpers keep map scenes short: `basemapLayer`,
+  `worldLayer` (fills `land` when present and strokes shared `borders` once),
+  `transitLine` (station `name`/`label` accept a `PlaceLabel` plate), `journeyLayer` +
+  `journeyCamera`, `arrivalLeg`, `placeLabels` / `peakLabels`, `geologyVideo`,
+  `printMapKit`, `cameraForSpan`, `routeStops` (snaps to the nearest point on a path
+  segment). Station, journey-stop, and place-label `labelOffset` values are map-scaled;
+  pass `offsetSpace: 'screen'` (or `labelOptions: { offsetSpace: 'screen' }`) for raw
+  screen pixels.
 - **Geology** — `f.geology`, `f.geologyLegend`, `f.bokeh` (auto-focus from bounds), and the
   declarative `geologyStory()` builder: declare targets (`select`, `around`, `pitch`),
-  labels, and legend; it derives bounds, camera keys, highlight fades, and bokeh focus from
-  the data. Built-in KIGAM categories come from `@video/data`; see
+  labels (`GroundLabel[]` or `{ places, peaks }` rows), and legend; it derives bounds,
+  camera keys, highlight fades, and bokeh focus from the data, validates legend keys and
+  label groups, defaults `overview.bounds` to `extent`, and carries resolved
+  duration/markers/viewport/attribution into `geologyVideo()` (which also accepts
+  `width`/`height`/`fps`). Built-in KIGAM categories come from `@video/data`; see
   [docs/geology-terrain.md](docs/geology-terrain.md).
 - **Data** — `@video/data` fetches and prepares data in renderer-compatible shapes:
-  `loadOsmBasemap` / `loadOsmRoute` auto-fetch and cache basemaps and transit routes
-  (gitignored JSON), `loadWorldMap()` decodes the bundled world-atlas TopoJSON for
-  `f.geo`, and future geology/DEM/flight sources live behind the same cache; see
-  [docs/osm.md](docs/osm.md). Drawing stays pure in `@video/renderer` (`f.osm`,
-  `f.points`, built-in dark/light styles).
+  `loadOsmBasemap` / `loadOsmRoute`, `loadGeology`, and `loadTerrain` auto-fetch and
+  cache data (gitignored JSON) with attribution, `loadWorldMap()` decodes the bundled
+  world-atlas TopoJSON for `f.geo`, and all loaders share a metadata-validated cache
+  envelope (mismatched params refetch; legacy files load with a one-time warning; resolved
+  loads are memoized). `loadOsmBasemap` accepts simplification options,
+  `persistSimplify`, and coordinate `precision`; `parseOsmRoute()` falls back through
+  localized name/ref tags for station names. See [docs/osm.md](docs/osm.md) and
+  [docs/geology-terrain.md](docs/geology-terrain.md). Drawing stays pure in
+  `@video/renderer` (`f.osm`, `f.points`, built-in dark/light styles).
 - **Timeline & audio** — named markers declared in code with `timeline()` (offsets
   relative to other markers included), jump buttons in the preview, and automatic audio
   muxing on MP4 export.

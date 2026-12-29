@@ -50,38 +50,47 @@ export default video({
 ```
 
 `duration` must be a positive number. Declare every cue with `timeline()` and pass it as
-`markers`; helpers accept seconds or marker names (`'arrive'`). Credits can be declared
-once on the spec (`attribution: [basemap, route]`) and are drawn on top of every frame;
-`camera` takes keyframes or a `(f) => Camera` function for follow-cameras.
+`markers`; helpers and camera key times accept seconds or marker names (`'arrive'`);
+unknown camera marker names throw with the available markers listed. Credits can be
+declared once on the spec (`attribution: [basemap, route]`) and are drawn on top of every
+frame; `camera` takes keyframes or a `(f) => Camera` function for follow-cameras.
 
 ## 3. Pick helpers, not primitives
 
-| I want to draw…                 | Call                                                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| OSM basemap + clear             | `basemapLayer(basemap, { variant: 'light', alpha })` (data from `loadOsmBasemap(bbox, { simplify: true })`) |
-| Country outlines / world map    | `worldLayer(world)` (data from `loadWorldMap()`)                                                            |
-| Transit line + station badges   | `transitLine({ points, color, stations })`                                                                  |
-| Station badge + label           | `f.station([lon, lat], 'Name', { ...stationStyle, code })`                                                  |
-| Pin / avatar                    | `f.pin([lon, lat], undefined, pinStyle)`                                                                    |
-| Animated arrival along a path   | `journeyLayer(arrivalLeg({ points, start, end, pin, label }))` or `f.journey(leg, { origin })`              |
-| Multi-leg trip with via stops   | `journeyLayer([leg1, leg2])` — `end: 'arrive'` on a leg, `via: [{ fraction, label, station }]`              |
-| Full-path underlay beneath leg  | leg `path: { underlay: 0.2 }` (dims the whole path while the reveal draws over it)                          |
-| Follow-camera for a journey     | `camera: journeyCamera([leg], { span, lookAhead })`                                                         |
-| Camera framing a fixed span     | `cameraForSpan(center, [lonDeg, latDeg], viewport)` as a camera key value                                   |
-| Snap named stops onto a route   | `routeStops(route.path, { name: { at } })`; `routeStation(route, 'Name')` from `@video/data`                |
-| Footpath/road route over a map  | `walkPath(basemap, from, to, { layers, require: true })`                                                    |
-| Town and peak labels on 3D land | `placeLabels([[lon, lat, name, detail]])`, `peakLabels([[lon, lat, name, latin, metres]])`                  |
-| Full geology story video        | `geologyVideo(geologyStory({ data, categories, targets, labels }), { name, duration, markers })`            |
-| Print map theme + styles        | `printMapKit({ avatar, pinMetres })` → `{ theme, stationStyle, pinStyle, flightPinStyle }`                  |
-| Camera key framing plain coords | `lonLatBounds(points, 0.1)` as a `camera` key value                                                         |
-| Credits                         | `f.attribution(basemap, route, { position: 'bottom-left' })`                                                |
+| I want to draw…                 | Call                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| OSM basemap + clear             | `basemapLayer(basemap, { variant: 'light', alpha })` (data from `loadOsmBasemap(bbox, { simplify: true })`)                                            |
+| Baked basemap raster            | `createBakedBasemap(bbox, data, { variant, span, viewport, oversample })` + `.draw(f)` (lazy; falls back), or `bakeOsmBasemap()` + `f.worldImage(...)` |
+| Country outlines / world map    | `worldLayer(world)` (data from `loadWorldMap()`; fills `land`, strokes `borders` once)                                                                 |
+| Transit line + station badges   | `transitLine({ points, color, stations })` (station `name`/`label` accept a `PlaceLabel` plate)                                                        |
+| Station badge + label           | `f.station([lon, lat], 'Name', { ...stationStyle, code })` (or a `PlaceLabel` as `label`)                                                              |
+| Pin / avatar                    | `f.pin([lon, lat], undefined, pinStyle)`                                                                                                               |
+| Animated arrival along a path   | `journeyLayer(arrivalLeg({ points, start, end, pin, label }))` or `f.journey(leg, { origin })`                                                         |
+| Multi-leg trip with via stops   | `journeyLayer([leg1, leg2])` — `end: 'arrive'` on a leg, `via: [{ fraction, label, station }]`                                                         |
+| Full-path underlay beneath leg  | leg `path: { underlay: 0.2 }` (dims the whole path while the reveal draws over it)                                                                     |
+| Follow-camera for a journey     | `camera: journeyCamera([leg], { span, lookAhead, markers })`; call `.at(time, viewport)` directly                                                      |
+| Camera framing a fixed span     | `cameraForSpan(center, [lonDeg, latDeg], viewport)` as a camera key value                                                                              |
+| Snap named stops onto a route   | `routeStops(route.path, { name: { at } })` (nearest point on a segment); `routeStation(route, 'Name')`                                                 |
+| Footpath/road route over a map  | `walkPath(basemap, from, to, { layers, require: true })`                                                                                               |
+| Town and peak labels on 3D land | `placeLabels([[lon, lat, name, detail]])`, `peakLabels([[lon, lat, name, latin, metres]])`                                                             |
+| Full geology story video        | `geologyVideo(geologyStory({ data, categories, targets, labels, attribution: geology }), { name, theme })`                                             |
+| Print map theme + styles        | `printMapKit({ avatar, pinMetres })` → `{ theme, stationStyle, pinStyle, flightPinStyle }`                                                             |
+| Camera key framing plain coords | `lonLatBounds(points, 0.1)` as a `camera` key value                                                                                                    |
+| Credits                         | `f.attribution(basemap, route, { position: 'bottom-left' })`                                                                                           |
 
 One journey leg is an object (`f.journey(leg, options?)`); multiple legs are an array.
 Choose the travel mode (`'rail' | 'walk' | 'flight' | 'bus'`) and the leg picks a default
 path style and stop symbol; override with `path`, `marker`, and `stop`. A leg can set
 `duration` or `end` (seconds or marker name); `via` stops fade in as the traveller passes
 and pulse after it, and `path.underlay` draws a faint full path beneath the reveal.
-`journeyCamera` follows the active leg's marker across pauses between legs.
+`journeyLayer` returns a callable layer; `layer.state(frame)` resolves the same timing,
+progress, and marker location without drawing (e.g. `layer.state(f).legs[0]!.fraction`).
+`journeyCamera` follows the active leg's marker across pauses between legs; its returned
+camera is callable per frame and has `.at(time, viewport?, markers?)`. Stops accept
+`showBeforeArrival: false` to hide the symbol and label until the leg arrives, and
+`labelOffset` values on stops and labels are map-scaled — pass
+`labelOptions: { offsetSpace: 'screen' }` (or `offsetSpace: 'screen'` on `f.placeLabel`)
+for raw screen pixels.
 
 ## 4. Worked example: a map arrival scene
 
@@ -155,14 +164,19 @@ export default video({
 });
 ```
 
-Prefer `camera: journeyCamera(trip, { span: 0.04, lookAhead: 0.1 })` when the camera
-should track the mover instead of holding fixed keys. `flightPinStyle` from
-`printMapKit` is the screen-sized pin for world/flight maps.
+Prefer `camera: journeyCamera(trip, { span: 0.04, lookAhead: 0.1, markers: cues })` when
+the camera should track the mover instead of holding fixed keys; call
+`camera.at(time, viewport)` in tests or helpers. `flightPinStyle` from `printMapKit` is
+the screen-sized pin for world/flight maps.
 
 ## 5. Keep it concise
 
 - No manual projection maths: use `f.screen([lon, lat])`, `cameraForSpan`,
   `visibleLonSpan`, or `camera` bbox keys instead of `lonLatToWorld` / zoom arithmetic.
+- No manual bake math: `createBakedBasemap(bbox, data, { variant, span, viewport, oversample })`
+  (lazy and memoized; `.draw(f)` returns `false` without an offscreen canvas) or
+  `bakeOsmBasemap()` + `f.worldImage(baked.image, baked.at, baked.size)`; never
+  hand-compute `width` / `targetZoom`.
 - No repeated offsets or styles: put shared styles in one `stationStyle` / `labelStyle` /
   `labelOffset` base and override per item; use `printMapKit()` for the light print look.
 - No per-scene draw helpers for library features: `basemapLayer`, `worldLayer`,
@@ -207,16 +221,27 @@ const basemap = await loadOsmBasemap([127.05, 37.64, 127.14, 37.71], {
 - `loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain` fetch from the upstream
   source on first run, cache JSON under `src/data/`, and reuse it afterwards. When you
   need an OSM route relation id, `searchOsmRoutes({ bbox, query })` finds it by name.
-- Pass `simplify: true` for basemaps only drawn on screen; keep it off when you solve
-  routes over the same data (`walkPath`). `routeStation(route, 'Name')` looks up a stop
-  by name or code; `routeStops(path, { name: { at } })` snaps declared stops onto a path
-  and returns each one's `location` and `fraction` along it.
+- Pass `simplify: true` (or `{ tolerance, minBuildingSize }`) for basemaps only drawn
+  on screen; keep it off when you solve routes over the same data (`walkPath`). By
+  default simplification is applied in memory; `persistSimplify: true` writes simplified
+  geometry to the cache and records it in metadata so a later unsimplified request
+  refetches. `precision` rounds coordinates written to new caches (default 5; 0 disables).
+  `routeStation(route, 'Name')` looks up a stop by name or code; `routeStops(path, { name:
+{ at } })` snaps declared stops to the nearest point on a path segment and returns each
+  one's `location` and `fraction` along it.
 - Caches under `src/data/` are served at `/src/data/<file>` in the browser preview, so no
-  separate `url` option is needed. `refresh: true` forces a refetch.
+  separate `url` option is needed. `refresh: true` forces a refetch and rewrites the cache.
+- Cache files carry a metadata envelope (`{ cache: { format, version, kind, params }, data
+}`); a changed bbox, layer set, relation id, simplify tolerance, or precision triggers a
+  refetch in Bun (or a browser refresh via the dev server). Legacy files without metadata
+  load after structural validation with a one-time warning. Resolved loads are memoized
+  per kind, cache location, URL, and params; `clearCacheMemo()` resets memoization.
 - When a cache is stale or a refetch fails offline, the loader warns and falls back to the
   cached data instead of failing the render.
 - Every loader returns `attribution`; pass the data objects straight to
-  `f.attribution(...)` and duplicates are collapsed.
+  `f.attribution(...)` and duplicates are collapsed. `geologyStory()` / `geologyVideo()`
+  also accept `attribution: geology` (a loaded source) and carry it onto the video, so
+  geology scenes do not hardcode credits.
 
 ## 8. Verify, then render
 
@@ -240,13 +265,16 @@ inspect `videos/<name>/output/contact-sheet-<scene>.png`.
 
 ## 9. Error messages → fixes
 
-| Message                                                   | Fix                                                               |
-| --------------------------------------------------------- | ----------------------------------------------------------------- |
-| `Timeline marker "x" is not defined (available: …)`       | Typo in a marker name; use one of the listed names or declare it. |
-| `Marker "x" at 12s is outside the video duration (0–10s)` | Raise `duration` or adjust the marker time.                       |
-| `video() duration must be a positive number…`             | Pass a finite `duration > 0`.                                     |
-| `No connected route from […] to […] over layers …`        | Add the missing road/path layer or check the endpoints.           |
-| `Station "x" not found on route "y"`                      | Check the station name/code in `routeStation()`.                  |
-| `Failed to fetch … and no cache exists at …`              | First run needs network access; retry once online.                |
-| `… must export a default VideoSpec…`                      | The scene file needs `export default video(...)`.                 |
-| `Timeline marker "x" has a circular reference`            | Break the `[name, offset]` cycle in `timeline()`.                 |
+| Message                                                   | Fix                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------ |
+| `Timeline marker "x" is not defined (available: …)`       | Typo in a marker name; use one of the listed names or declare it.  |
+| `Marker "x" at 12s is outside the video duration (0–10s)` | Raise `duration` or adjust the marker time.                        |
+| `video() duration must be a positive number…`             | Pass a finite `duration > 0`.                                      |
+| `No connected route from […] to […] over layers …`        | Add the missing road/path layer or check the endpoints.            |
+| `Station "x" not found on route "y"`                      | Check the station name/code in `routeStation()`.                   |
+| `Failed to fetch … and no cache exists at …`              | First run needs network access; retry once online.                 |
+| `… must export a default VideoSpec…`                      | The scene file needs `export default video(...)`.                  |
+| `Timeline marker "x" has a circular reference`            | Break the `[name, offset]` cycle in `timeline()`.                  |
+| `Geology label "x" references unknown group "y"`          | Use a label `group` that matches a target `key` (or omit it).      |
+| `Geology target "x" legend "y" is not a category`         | Set `legend` to a key in `categories`.                             |
+| `geologyVideo() W×H does not match the story viewport`    | Pass the same `viewport` to `geologyStory()` or omit width/height. |

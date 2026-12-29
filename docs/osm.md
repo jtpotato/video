@@ -44,27 +44,41 @@ basemap.attribution; // [{ text: '© OpenStreetMap contributors', url, licence: 
 route.attribution; // OSM_ATTRIBUTION
 ```
 
-- **Simplifying**: `simplify: true` runs `simplifyBasemap()` (Douglas–Peucker with small
-  building polygons dropped) on the loaded data, without changing the cached JSON. Use it
-  for basemaps that are only drawn; leave it off when `walkPath` solves routes over the
-  same data, since heavy simplification can disconnect paths.
+- **Simplifying**: `simplify: true` (or `{ tolerance, minBuildingSize }`) runs
+  `simplifyBasemap()` (Douglas–Peucker with small building polygons dropped) on the loaded
+  data. By default this happens in memory and does not change the cached JSON; pass
+  `persistSimplify: true` to write simplified geometry into the cache. Cache metadata
+  records persisted simplification so a later unsimplified request refetches the raw data.
+  Use it for basemaps that are only drawn; leave it off when `walkPath` solves routes over
+  the same data, since heavy simplification can disconnect paths. `precision` (0–10,
+  default 5, 0 disables) rounds coordinates written to new caches.
+- **Cache metadata**: new cache files wrap their payload in
+  `{ cache: { format: 'video-data-cache', version: 1, kind, params }, data }` where
+  `params` identify the request — basemap bbox, layers, spec, precision, and persisted
+  simplify; route `relationId` and parser spec; geology bbox, simplify tolerance,
+  endpoint, and spec; terrain bbox, zoom, size, tile URL, and explicit cols/rows. A
+  mismatch triggers a refetch in Bun (or a stale refresh in the browser) and the warning
+  names the changed parameter. Legacy files without metadata are accepted after structural
+  validation with a one-time warning, so existing local caches keep working (legacy
+  basemaps still require their `osmSpec` fingerprint to match). Resolved loads are
+  memoized per kind, cache location, URL, and params; `refresh: true` bypasses the memo,
+  refetches, and rewrites the cache, and `clearCacheMemo()` clears the memo and one-time
+  legacy warnings.
 - **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:` URL.
   Missing caches are fetched from Overpass with retries and written as compact JSON.
-  Cached basemaps store an `osmSpec` fingerprint of the requested layers and query
-  definitions; when the taxonomy or queries change, the stale cache is refetched
-  automatically. `refresh: true` refetches even when a cache exists; delete the file to refetch.
+  `refresh: true` refetches even when a cache exists; delete the file to refetch.
 - **Browser preview**: the dev server and static build import every scene entry first, so
   the Bun host fetches missing caches before bundling; the browser loader then fetches the
   cached JSON from `url` (the dev server serves project files, and `build` copies
-  `src/data/*.json` into `dist/src/data/`). A cached file that fails its loader's
-  `validate` check (e.g. a pre-ocean basemap without the current `osmSpec`) makes the
-  browser POST the same URL; the dev server re-runs the scene loaders in a fresh Bun
-  process, refetches the stale cache, and returns the regenerated JSON, so stale caches
-  heal without deleting files or restarting. Static hosts without the POST endpoint fall
-  back to the stale cache with a warning.
+  `src/data/*.json` into `dist/src/data/`). A cached file that fails metadata or
+  structural validation makes the browser POST the same URL; the dev server re-runs the
+  scene loaders in a fresh Bun process, refetches the stale cache, and returns the
+  regenerated JSON, so stale caches heal without deleting files or restarting. Static
+  hosts without the POST endpoint fall back to the stale cache with a warning.
 - **Offline / fetch failure**: throws a clear error naming the cache path and suggesting a
   network retry; an invalid cached JSON file reports the parse error and asks you to delete
-  it.
+  it. When a stale cache exists, a failed refetch warns (naming the mismatch if any) and
+  falls back to the cached data.
 - **Git**: `videos/*/src/data/*.json` is ignored. Commit the small loader/derivation
   modules (e.g. `basemap.ts`, `line4.ts`, `cache.ts`), not the fetched JSON.
 - **CI**: CI fetches on demand (Overpass retries are built in) and caches
@@ -87,7 +101,9 @@ After `bun install`, the CLI is also available as `video-data osm ...` (or
 
 `--bbox` is `west,south,east,north` in degrees. The command writes a compact GeoJSON
 `FeatureCollection` whose features carry `properties.layer`; coordinates are rounded to
-5 decimals. Options:
+5 decimals. CLI output is the legacy raw format (no metadata envelope), which the cached
+loaders accept with a one-time warning; wrap output with `createCacheEnvelope(kind, params,
+data)` when writing metadata-aware caches directly. Options:
 
 - `--layers green,water,building,road_major,road_minor,road_path,rail` — fetch only some
   layers.
@@ -174,6 +190,53 @@ a clear error on bad data, so no `as unknown as GeoJSON` cast is needed). Option
 validates imported JSON when you need a typed `GeoJSON` value. GeoJSON `Point` features
 use the `radius` style option in screen pixels (`f.geo(points, { radius: 8 })`).
 
+## Bake a basemap to a raster
+
+For scenes that pan or zoom a dense basemap every frame, bake it once into an offscreen
+canvas and draw the raster in world space with `f.worldImage()`:
+
+```ts
+import { bakeOsmBasemap, video } from '@video/renderer';
+
+const bbox: [number, number, number, number] = [127.05, 37.64, 127.14, 37.71];
+const baked = bakeOsmBasemap(bbox, basemap, {
+  variant: 'light',
+  span: 0.32, // visible longitude span, or [lonSpan, latSpan] fitted in viewport
+  viewport: { width: 1920, height: 1080 },
+  oversample: 2, // raster pixels per screen pixel at targetZoom (default 2)
+});
+
+export default video({
+  duration: 10,
+  render: (f) => {
+    if (baked) {
+      f.worldImage(baked.image, baked.at, baked.size);
+    }
+  },
+});
+```
+
+`span` derives `targetZoom` and, when `width` is omitted, the raster width; stroke widths
+and LOD are pre-scaled to match live `f.osm()` drawing at that zoom, and `oversample`
+increases pixel density without changing world-space placement. Explicit `width` and
+`targetZoom` still work. `bakeOsmBasemap()` returns `undefined` when the host cannot
+create an offscreen canvas (`registerCanvasPlatform()` in headless hosts). For lazy,
+memoized baking with missing-platform handling, use `createBakedBasemap()`:
+
+```ts
+const city = createBakedBasemap(bbox, basemap, { variant: 'light', span: 0.32 });
+
+// in a render layer:
+if (!city.draw(f)) {
+  f.osm(basemap, { variant: 'light' }); // fallback when no offscreen canvas
+}
+```
+
+`createBakedBasemap()` bakes on the first `get()` or `draw()` call and reuses the raster for
+every frame. `missingPlatform` controls a missing offscreen canvas: `'warn'` (default)
+logs one warning and makes `draw()` return `false`, `'throw'` raises a clear error, and
+`'silent'` returns `false` without logging.
+
 ## Draw points
 
 ```ts
@@ -255,6 +318,12 @@ OSM's `colour` tag is community-maintained and may differ from official branding
 OSM `#009BCE` vs official `#00A4E3`), so treat it as a starting point and verify hero lines
 against official sources.
 
+Station names come from the first non-empty tag among `name`, `name:ko`, `name:en`,
+`official_name`, `local_name`, `short_name`, `alt_name`, ref tags (`ref`, `local_ref`,
+`int_ref`, `nat_ref`, `reg_ref`), other localized name tags, and member tags (node tags
+preferred), so empty `name` values fall through to localized names or refs. Legacy cached
+route JSON keeps its old names until refetched or refreshed.
+
 Use `routeSegment` to animate only part of a line, then draw it with the transit helpers:
 
 ```ts
@@ -287,9 +356,15 @@ const stops = routeStops(segment.path, {
   start: { at: origin },
   end: { at: routeStation(line4, '408') },
 });
-stops.end.location; // the snapped [lon, lat] on the path
+stops.end.location; // the nearest point on the path segment, [lon, lat]
 stops.end.fraction; // 0..1 distance along the path, ready for `via` and camera framing
 ```
+
+`routeStops(path, stops)` projects each stop onto the nearest point of the path polyline in
+projected world space, so stops off a segment snap perpendicularly onto its interior
+rather than only to vertices; `location` is on the path and `fraction` includes the partial
+segment. Each result includes the original stop fields plus `RouteStopSnap`'s
+`location`/`fraction`.
 
 `routeStation(route, name)` throws `Station "<name>" not found on route "<route>"` when
 the name/code doesn't match a station.
@@ -311,39 +386,46 @@ renderer-compatible GeoJSON (no network access):
 
 ```ts
 import { loadWorldMap } from '@video/data';
-import { video } from '@video/renderer';
+import { video, worldLayer } from '@video/renderer';
 
-const { countries, borders, land } = await loadWorldMap({ resolution: '110m' });
+const world = await loadWorldMap({ resolution: '110m' });
 
 export default video({
   duration: 8,
-  render: (f) => {
-    f.clear(f.theme.water);
-    f.geo(land, { fill: f.theme.land });
-    f.geo(countries, { fill: f.theme.land, stroke: f.theme.border, width: 1.2 });
-    f.geo(borders, { stroke: f.theme.border, width: 1.4, alpha: 0.8 });
-  },
+  render: [worldLayer(world)],
 });
 ```
 
+`worldLayer(world)` clears to `theme.water`, draws the graticule, fills `world.land` when
+present (skipping the default country fill so coastlines come from one source; otherwise
+it fills `countries`), and strokes shared `borders` once, so borders never double-stroke.
+Override `land`, `countries`, or `borders` with a style object, a per-frame style
+function, or `false` to skip; `grid`, `clear`, and `alpha` are also configurable.
+
 `countries` feature ids are ISO numeric codes; `resolution` accepts `'110m'` (default) or
-`'50m'`.
+`'50m'`. For a custom look, use `f.geo` with the same single-stroke rule: fill `land` (or
+`countries`) and stroke `borders` once instead of outlining every country.
 
 ## Programmatic API
 
 Browser-safe data helpers exported from `@video/data` (and `@video/data/osm`):
 
-- `loadOsmBasemap(bbox, { cache, url?, layers?, simplify?, refresh?, endpoint?, timeoutMs?,
-retries?, retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection` +
-  `attribution` (`simplify: true` applies `simplifyBasemap()` to the returned data)
+- `loadOsmBasemap(bbox, { cache, url?, layers?, simplify?, persistSimplify?, precision?,
+refresh?, params?, validate?, validateLegacy?, label?, endpoint?, timeoutMs?, retries?,
+retryDelayMs?, fetchImpl?, sleepImpl? })` → cached `FeatureCollection` + `attribution`.
+  `simplify` accepts `true` or `{ tolerance?, minBuildingSize? }`; `persistSimplify: true`
+  writes simplified geometry to the cache; `precision` rounds new cache coordinates
+  (default 5, 0 disables).
 - `loadOsmRoute(relationId, { cache, url?, refresh?, ...overpass })` → cached `OsmRoute` +
-  `attribution`
+  `attribution` (metadata stores `relationId` and parser spec; station names fall back
+  through localized name/ref tags)
 - `loadGeology(bbox, { cache, url?, refresh?, simplifyMetres?, endpoint?, fetchImpl? })` →
-  cached `{ lithology, faults }` + KIGAM `attribution`; `summarizeUnits(lithology)` →
-  legend, `GRANITE_UNIT_CODES` / `isGraniteUnit(code)`
+  cached `{ lithology, faults }` + KIGAM `attribution` (metadata stores bbox, simplify
+  tolerance, endpoint, and spec); `summarizeUnits(lithology)` → legend,
+  `GRANITE_UNIT_CODES` / `isGraniteUnit(code)`
 - `loadTerrain(bbox, { cache, url?, refresh?, zoom?, size?, cols?, rows?, tileUrl?,
-fetchImpl? })` → cached `TerrainGrid` + terrain `attribution`; `sampleTerrain(grid, lon,
-lat)` → metres
+fetchImpl? })` → cached `TerrainGrid` + terrain `attribution` (metadata stores bbox,
+  zoom, size, tile URL, and explicit cols/rows); `sampleTerrain(grid, lon, lat)` → metres
 - `fetchOsm(bbox, { endpoint?, layers?, timeoutMs?, retries?, retryDelayMs? })` →
   `FeatureCollection`
 - `fetchOsmRoute(relationId, { endpoint?, timeoutMs?, retries?, retryDelayMs? })` → `OsmRoute`
@@ -359,11 +441,18 @@ lat)` → metres
   `attribution`
 - `OSM_ATTRIBUTION`, `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`, `TERRAIN_ATTRIBUTION`
   — shared credit constants; `Attribution` / `WithAttribution<T>` types
-- `loadCachedJson(kind, options, fetchFresh)` — shared JSON cache for new data sources.
+- `loadCachedJson(kind, options, fetchFresh)`, `createCacheEnvelope(kind, params, data)`,
+  `clearCacheMemo()`, `CACHE_FORMAT`, `CACHE_VERSION`, and `CacheOptions` /
+  `CacheMetadata` / `CacheEnvelope` / `CacheParams` — shared metadata-validated, memoized
+  JSON cache for data loaders and tools.
 
 Drawing helpers exported from `@video/renderer`:
 
 - `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`, `simplifyBasemap`.
+- Baking and world rasters: `bakeOsmBasemap()`, `createBakedBasemap()`, `WORLD_SIZE`,
+  `f.worldImage()`.
 - Scene layers: `basemapLayer` (clear + draw a basemap, optional `alpha`), `worldLayer`
-  (world backdrop), `transitLine` (track + station badges), `routeStops`
-  (snap named stops onto a path), `cameraForSpan` / `visibleLonSpan`.
+  (world backdrop; land fill, single-stroked borders, graticule, alpha), `transitLine`
+  (track + station badges, station `name`/`label` accept `PlaceLabel` plates),
+  `routeStops` (snap named stops to the nearest point on a path segment),
+  `cameraForSpan` / `visibleLonSpan`.
