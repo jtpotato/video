@@ -17,7 +17,7 @@ import {
   type Vec2,
 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { Draw, TimeRef } from '../core/scene.ts';
+import type { TimeRef } from '../core/scene.ts';
 import { resolveMarkerTime } from '../core/timeline.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { cachedWorldGeometry } from './geometry-cache.ts';
@@ -61,9 +61,16 @@ export type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
 
 /** Decoration at a journey stop: an optional symbol plus a frosted place-label plate. */
 export interface JourneyStop {
-  /** Stacked place-label lockup drawn at the stop. */
+  /**
+   * Stacked place-label lockup drawn at the stop. When set, any `station.label` string
+   * is ignored so the stop never draws two labels.
+   */
   label?: PlaceLabel;
-  /** Screen-pixel offset for the place label. */
+  /**
+   * Offset from the stop anchor in map-scaled pixels (multiplied by the frame map scale
+   * along with the label text and plate; see `PlaceLabelOptions.offset`). Pass
+   * `labelOptions: { offsetSpace: 'screen' }` for unscaled screen pixels.
+   */
   labelOffset?: Vec2;
   /** Seconds relative to arrival when the label starts fading in (default -0.35). */
   labelReveal?: number;
@@ -83,6 +90,12 @@ export interface JourneyStop {
   alpha?: number;
   /** Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols). */
   pulse?: number | false;
+  /**
+   * Draw the stop symbol and label before the leg arrives (default `true`, keeping
+   * stop symbols visible while the arrival pulse and label wait for arrival). Set
+   * `false` to reveal the whole stop only once the leg has arrived.
+   */
+  showBeforeArrival?: boolean;
 }
 
 /** Travelling marker configuration for a journey leg. */
@@ -158,8 +171,35 @@ export interface JourneyOptions {
   origin?: JourneyStop;
 }
 
-/** Options for `arrivalLeg()`. */
-export interface ArrivalLegOptions {
+/**
+ * Options for `arrivalLeg()`.
+ *
+ * Stop decoration can be passed either as top-level `JourneyStop` fields (`label`,
+ * `labelOffset`, `labelOptions`, `labelReveal`, `labelFade`, `pulse`,
+ * `showBeforeArrival`, `peak`, `bus`, `alpha`) or through `stop`, which is merged last
+ * and wins on conflicts. `station` styles the station badge (including its `label`
+ * string); when the stop also sets `label`, the station label is ignored so only one
+ * label draws.
+ *
+ * @example
+ * ```ts
+ * const arrival = arrivalLeg({
+ *   points: approach,
+ *   start: 'trainApproach',
+ *   end: 'trainArrives',
+ *   from: 0.58,
+ *   pin: pinStyle,
+ *   station: { ...stationStyle, code: '408' },
+ *   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
+ *   labelOffset: [0, -170],
+ *   labelReveal: -0.5,
+ *   pulse: false,
+ * });
+ * ```
+ */
+export interface ArrivalLegOptions extends Partial<
+  Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset'>
+> {
   /** Ordered lon/lat waypoints ending at the arrival point. */
   points: LonLat[];
   /** Start time in seconds or a timeline marker name. */
@@ -170,11 +210,11 @@ export interface ArrivalLegOptions {
   end?: TimeRef;
   /** Fraction of the path (0..1) where travel begins (default 0). */
   from?: number;
-  /** Station badge style for the arrival stop. */
-  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse' | 'label'>;
+  /** Station badge style for the arrival stop (location, camera, and pulse are managed by the stop). */
+  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
   /** Arrival stop place label. */
   label?: PlaceLabel;
-  /** Screen-pixel offset for the label (default `[0, -150]`). */
+  /** Offset for the label in map-scaled pixels (default `[0, -150]`; see `PlaceLabelOptions.offset`). */
   labelOffset?: Vec2;
   /** Pin style for the travelling marker. */
   pin?: PinStyle;
@@ -186,35 +226,50 @@ export interface ArrivalLegOptions {
   path?: JourneyPathStyle | false;
   /** Stop symbol drawn at the arrival point (default `'station'`). */
   symbol?: JourneyStopSymbol;
-  /** Extra stop decoration options merged over the defaults. */
+  /** Extra stop decoration options merged over the top-level fields and defaults. */
   stop?: Partial<JourneyStop>;
+}
+
+type ArrivalStopOptions = Pick<
+  ArrivalLegOptions,
+  'station' | 'label' | 'labelOffset' | 'symbol' | 'stop'
+> &
+  Partial<Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset'>>;
+
+function arrivalStop(options: ArrivalStopOptions): JourneyStop {
+  const { station, label, labelOffset, symbol, stop, ...rest } = options;
+  return {
+    symbol: symbol ?? 'station',
+    ...rest,
+    ...(station === undefined ? {} : { station }),
+    ...(label === undefined ? {} : { label }),
+    labelOffset: labelOffset ?? [0, -150],
+    ...stop,
+  };
 }
 
 /**
  * Build a single-leg arrival: a pinned traveller moves along `points` and arrives at
  * a station badge and place label, with the approach path hidden.
  *
+ * Top-level stop fields (`label`, `labelOffset`, `labelOptions`, `pulse`,
+ * `showBeforeArrival`, …) configure the arrival stop; `stop` overrides them.
+ *
  * @param options Arrival path, timing, and stop styling.
  */
 export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
-  const { points, start, duration, end, from, station, label, pin, stop } = options;
+  const { points, start, duration, end, from, pin, mode, ease, path, ...stopOptions } = options;
   return {
-    mode: options.mode ?? 'rail',
+    mode: mode ?? 'rail',
     points,
     start,
     duration,
     end,
     from,
-    ease: options.ease ?? easeOutCubic,
-    path: options.path ?? false,
+    ease: ease ?? easeOutCubic,
+    path: path ?? false,
     marker: pin ? { pin } : 'pin',
-    stop: {
-      symbol: options.symbol ?? 'station',
-      station,
-      label,
-      labelOffset: options.labelOffset ?? [0, -150],
-      ...stop,
-    },
+    stop: arrivalStop(stopOptions),
   };
 }
 
@@ -565,6 +620,7 @@ interface StopDraw {
   arrived: boolean;
   labelAlpha: number;
   marker: MarkerConfig['kind'];
+  showBeforeArrival: boolean;
 }
 
 function stopLabelAlpha(
@@ -657,21 +713,29 @@ function stopSymbolAlpha(draw: StopDraw, symbol: JourneyStopSymbol): number {
   return symbol === 'peak' ? base * draw.labelAlpha : base;
 }
 
+function drawStationStop(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): void {
+  const { frame, stop } = draw;
+  const { label: stationLabel, ...station } = stop.station ?? {};
+  const label =
+    stop.label === undefined && stationLabel !== undefined ? { label: stationLabel } : {};
+  drawStation(frame, {
+    ...station,
+    ...label,
+    location: draw.location,
+    camera: draw.camera,
+    pulse: stopPulse(frame, stop, symbol, draw.arrived),
+    alpha: (stop.station?.alpha ?? 1) * stopAlpha,
+  });
+}
+
 function drawStopSymbolAt(
   draw: StopDraw,
   symbol: JourneyStopSymbol,
   anchor: Vec2,
   stopAlpha: number,
 ): void {
-  const { frame, stop } = draw;
   if (symbol === 'station') {
-    drawStation(frame, {
-      ...stop.station,
-      location: draw.location,
-      camera: draw.camera,
-      pulse: stopPulse(frame, stop, symbol, draw.arrived),
-      alpha: (stop.station?.alpha ?? 1) * stopAlpha,
-    });
+    drawStationStop(draw, symbol, stopAlpha);
     return;
   }
   drawPointStopSymbol(draw, symbol, stopAlpha, anchor);
@@ -718,6 +782,7 @@ function originStopDraw(
     arrived: true,
     labelAlpha: 1,
     marker: markerConfig(first).kind,
+    showBeforeArrival: origin.showBeforeArrival !== false,
   };
 }
 
@@ -748,9 +813,14 @@ function collectStopDraws(
       arrived: entry.arrived,
       labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
       marker: markerConfig(entry.leg).kind,
+      showBeforeArrival: stop.showBeforeArrival !== false,
     });
   }
   return list;
+}
+
+function stopVisible(entry: StopDraw): boolean {
+  return entry.arrived || entry.showBeforeArrival;
 }
 
 /**
@@ -758,7 +828,9 @@ function collectStopDraws(
  * hands over at stops, and stops draw their symbol, arrival pulse, and place label.
  *
  * Pauses are just a leg's `pause`; stops default to `station` on rail legs and none elsewhere.
- * The returned result exposes the marker's screen position and stop anchors for derived overlays.
+ * Stop symbols draw before arrival by default; set `showBeforeArrival: false` on a stop to
+ * reveal it only on arrival. The returned result exposes the marker's screen position and
+ * stop anchors for derived overlays.
  *
  * @param frame Current frame.
  * @param spec Journey legs and options.
@@ -769,7 +841,8 @@ function collectStopDraws(
  *   [
  *     { mode: 'rail', points: approach, start: 'trainApproach', duration: 2.4, from: 0.58,
  *       marker: { pin: pinStyle }, path: false,
- *       stop: { code: '408', station: stationStyle, label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' } } },
+ *       stop: { station: { ...stationStyle, code: '408' },
+ *         label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' } } },
  *     { mode: 'walk', points: footpath, duration: 5, path: { color: '#e09b2d', width: 7 } },
  *   ],
  * );
@@ -790,13 +863,17 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   const anchors = draws.map((entry) => stopAnchor(entry));
   const at = drawTraveller(draw, state);
   const stops = draws.map((entry, index) => {
-    const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
-    drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);
+    if (stopVisible(entry)) {
+      const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
+      drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);
+    }
     return anchors[index]!;
   });
-  draws.forEach((entry, index) =>
-    drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha),
-  );
+  draws.forEach((entry, index) => {
+    if (stopVisible(entry)) {
+      drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha);
+    }
+  });
   for (const entry of state.legs) {
     drawLegVia(draw, entry);
   }
@@ -867,7 +944,11 @@ function drawOneVia(draw: JourneyDraw, entry: ResolvedJourneyLeg, via: JourneyVi
     arrived: frame.time >= pass,
     labelAlpha: 1,
     marker: markerConfig(entry.leg).kind,
+    showBeforeArrival: stop.showBeforeArrival !== false,
   };
+  if (!stopVisible(stopDraw)) {
+    return;
+  }
   const symbol = stopSymbol(stop, entry.leg.mode);
   const anchor = stopAnchor(stopDraw);
   const stopAlpha = (stop.alpha ?? 1) * stopDraw.alpha;
@@ -888,7 +969,8 @@ export type JourneySpan = number | readonly [number, number];
 export interface JourneyCameraOptions {
   /**
    * Visible span: one for all legs, one per leg (as nested tuples), or a function of
-   * `(progress, legIndex)` where `progress` is the un-eased 0..1 travel of that leg.
+   * `(progress, legIndex)` where `progress` is the leg's eased 0..1 travel progress —
+   * the same value that drives the marker and path reveal.
    */
   span:
     JourneySpan | readonly JourneySpan[] | ((progress: number, legIndex: number) => JourneySpan);
@@ -896,14 +978,31 @@ export interface JourneyCameraOptions {
   lookAhead?: number;
   /** Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set). */
   lead?: number;
+  /**
+   * Named timeline markers for marker-name journey starts and ends (default none).
+   * `journeyCamera()` also reads `frame.markers` per frame and merges them over these.
+   */
+  markers?: Record<string, number>;
 }
 
 /** Options for `journeyCameraAt()`. */
 export interface JourneyCameraAtOptions extends JourneyCameraOptions {
   /** Viewport size in pixels (default 1920×1080). */
   viewport?: Size;
-  /** Named timeline markers for marker-name starts (default none). */
-  markers?: Record<string, number>;
+}
+
+/** Follow-camera returned by `journeyCamera()`: callable per frame, with `.at()` for direct evaluation. */
+export interface JourneyCamera {
+  /** Camera at the frame's time, viewport, and timeline markers. */
+  (frame: Frame): Camera;
+  /**
+   * Evaluate the follow-camera at a moment without a frame.
+   *
+   * @param time Time in seconds.
+   * @param viewport Viewport size in pixels (default 1920×1080).
+   * @param markers Named timeline markers (default `options.markers`).
+   */
+  at(time: number, viewport?: Size, markers?: Record<string, number>): Camera;
 }
 
 function asJourneySpec(spec: JourneyOptions | readonly JourneyLeg[]): JourneyOptions {
@@ -942,13 +1041,17 @@ function legFollowCamera(
 ): Camera {
   const lookAhead = options.lookAhead ?? 0;
   const lead = options.lead ?? (lookAhead > 0 ? 0.6 : 0);
-  const center = followCenter(entry.leg.points, progress, lookAhead, lead);
-  return cameraForSpan(center, spanAt(options, entry.raw, entry.index), viewport);
+  const from = clamp01(entry.leg.from ?? 0);
+  const fraction = from + progress * (1 - from);
+  const center = followCenter(entry.leg.points, fraction, lookAhead, lead);
+  return cameraForSpan(center, spanAt(options, progress, entry.index), viewport);
 }
 
 /**
  * Follow-camera for a journey at a moment: frames the travelling marker (with optional
  * look-ahead) at the span declared per leg, blending across pauses between legs.
+ * The camera center follows the marker's path fraction and span callbacks receive the
+ * same eased 0..1 travel progress that drives the marker.
  *
  * @param spec Journey legs or options (same spec as `f.journey()`).
  * @param time Time in seconds.
@@ -977,37 +1080,86 @@ export function journeyCameraAt(
 }
 
 /**
- * Declarative follow-camera: `camera: journeyCamera(trip, { span })` keeps the
+ * Declarative follow-camera: `camera: journeyCamera(trip, { span, markers })` keeps the
  * travelling marker framed as it moves along the same journey spec drawn by
- * `f.journey()` / `journeyLayer()`.
+ * `f.journey()` / `journeyLayer()`. The returned camera is callable per frame and
+ * carries `.at(time, viewport)` for direct evaluation in tests and scene helpers.
  *
  * @param spec Journey legs or options (same spec as `f.journey()`).
- * @param options Span, look-ahead, and lead weight.
+ * @param options Span, look-ahead, lead weight, and timeline markers.
+ *
+ * @example
+ * ```ts
+ * const camera = journeyCamera(legs, { span: [20, 12], markers: cues });
+ * export default video({ camera, render: [journeyLayer(legs)] });
+ * const mid = camera.at(3, { width: 1920, height: 1080 });
+ * ```
  */
 export function journeyCamera(
   spec: JourneyOptions | readonly JourneyLeg[],
   options: JourneyCameraOptions,
-): (frame: Frame) => Camera {
-  return (frame) =>
+): JourneyCamera {
+  const at = (
+    time: number,
+    viewport: Size = { width: 1920, height: 1080 },
+    markers?: Record<string, number>,
+  ): Camera =>
+    journeyCameraAt(spec, time, {
+      ...options,
+      viewport,
+      markers: markers ?? options.markers,
+    });
+  const camera = ((frame: Frame): Camera =>
     journeyCameraAt(spec, frame.time, {
       ...options,
       viewport: frame.size,
-      markers: frame.markers,
-    });
+      markers: { ...options.markers, ...frame.markers },
+    })) as JourneyCamera;
+  camera.at = at;
+  return camera;
+}
+
+/**
+ * Journey draw layer returned by `journeyLayer()`: call it with a frame to draw and
+ * receive the `JourneyResult` (assignable to `Draw` / `SceneLayer`), or call
+ * `state(frame)` to resolve timing and progress without drawing.
+ */
+export interface JourneyLayer {
+  /** Draw the journey at `frame.time` and return its resolved result. */
+  (frame: Frame): JourneyResult;
+  /**
+   * Resolve journey timing, progress, and marker location at `frame.time` without drawing.
+   *
+   * @param frame Frame providing the time and timeline markers.
+   */
+  state(frame: Frame): ResolvedJourney;
 }
 
 /**
  * Render layer that draws a journey leg or legs (same spec as `f.journey()`).
  *
+ * The returned layer is callable: `layer(frame)` draws and returns the `JourneyResult`
+ * (resolved state, marker position, stop anchors), and `layer.state(frame)` resolves the
+ * same state without drawing so scenes can derive overlays or pick layers from the
+ * journey's own timing and easing.
+ *
  * @param leg One leg or an array of legs.
  * @param options Journey-level start, origin stop, opacity, and camera.
+ *
+ * @example
+ * ```ts
+ * const journey = journeyLayer(leg, { origin });
+ * const pastDaejeon = journey.state(f).legs[0]!.fraction > ktxStops.daejeon.fraction;
+ * ```
  */
 export function journeyLayer(
   leg: JourneyLeg | readonly JourneyLeg[],
   options: Omit<JourneyOptions, 'legs'> = {},
-): Draw {
+): JourneyLayer {
   const legs = Array.isArray(leg) ? [...leg] : [leg as JourneyLeg];
-  return (frame) => {
-    drawJourney(frame, { ...options, legs });
-  };
+  const spec: JourneyOptions = { ...options, legs };
+  const draw = (frame: Frame): JourneyResult => drawJourney(frame, spec);
+  return Object.assign(draw, {
+    state: (frame: Frame): ResolvedJourney => resolveJourney(spec, frame.time, frame.markers),
+  });
 }

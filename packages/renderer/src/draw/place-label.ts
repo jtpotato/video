@@ -13,10 +13,22 @@ export interface PlaceLabel {
   secondary: string;
 }
 
+/** Coordinate space of a place label offset. */
+export type LabelOffsetSpace = 'map' | 'screen';
+
 /** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
-  /** Screen-pixel offset from the anchor point (default `[0, -120]`), clamped to the frame safe area. */
+  /**
+   * Offset from the anchor point (default `[0, -120]`), clamped to the frame safe area.
+   * Scaled by `scale` (default `frame.mapScale`) in `'map'` space so the label keeps its
+   * spacing relative to its scaled text and plate; raw screen pixels in `'screen'` space.
+   */
   offset?: Vec2;
+  /**
+   * Coordinate space of `offset` (default `'map'`): `'map'` multiplies the offset by
+   * `scale` with the label; `'screen'` uses unscaled screen pixels.
+   */
+  offsetSpace?: LabelOffsetSpace;
   /** Overall opacity multiplier (default 1). */
   alpha?: number;
   /** Primary line style overrides. */
@@ -118,9 +130,15 @@ function isOnScreen(frame: Frame, at: Vec2): boolean {
   return at[0] >= 0 && at[0] <= frame.width && at[1] >= 0 && at[1] <= frame.height;
 }
 
+function offsetFactor(options: PlaceLabelOptions, scale: number): number {
+  return (options.offsetSpace ?? 'map') === 'screen' ? 1 : scale;
+}
+
 /**
  * Draw a frosted-plate stacked place label centered at `at` plus the configured offset,
- * clamped inside the safe area. Text, padding, and offset scale with the camera zoom.
+ * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
+ * (`scale`, default `frame.mapScale`); the offset uses the same scale in `'map'` space
+ * (the default) or raw screen pixels in `'screen'` space (`options.offsetSpace`).
  */
 export function drawPlaceLabel(
   frame: Frame,
@@ -135,7 +153,8 @@ export function drawPlaceLabel(
   const styles = labelStyles(frame, options, scale);
   const { width, height, gap } = labelSize(frame, label, { styles, options, scale });
   const [ox, oy] = options.offset ?? [0, -120];
-  const [cx, cy] = clampToSafe(frame, [at[0] + ox * scale, at[1] + oy * scale], width, height);
+  const factor = offsetFactor(options, scale);
+  const [cx, cy] = clampToSafe(frame, [at[0] + ox * factor, at[1] + oy * factor], width, height);
   const primarySize = styles.primary.fontSize ?? 40 * scale;
   const secondarySize = styles.secondary.fontSize ?? 22 * scale;
   frame.withAlpha(options.alpha ?? 1, () => {

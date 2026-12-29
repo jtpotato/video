@@ -6,6 +6,7 @@ import {
   Frame,
   fromCenter,
   geologyVideo,
+  journeyCamera,
   journeyCameraAt,
   journeyLayer,
   type JourneyLeg,
@@ -159,7 +160,7 @@ describe('worldLayer', () => {
   });
 });
 
-describe('journey camera and layers', () => {
+describe('journey camera', () => {
   const cues = timeline({ depart: 0, arrive: 2, next: 4 });
   const legs: JourneyLeg[] = [
     { mode: 'flight', points: ROUTE, start: 'depart', duration: 2 },
@@ -184,6 +185,21 @@ describe('journey camera and layers', () => {
     expect(blended.y).toBeGreaterThan(next.y);
   });
 
+  test('journeyCamera exposes .at() for direct evaluation', () => {
+    const camera = journeyCamera(legs, { span: [20, 12], lookAhead: 0.1, markers: cues });
+    expect(camera.at(1, viewport)).toEqual(
+      journeyCameraAt(legs, 1, { span: [20, 12], lookAhead: 0.1, markers: cues, viewport }),
+    );
+  });
+});
+
+describe('journey layers', () => {
+  const cues = timeline({ depart: 0, arrive: 2, next: 4 });
+  const legs: JourneyLeg[] = [
+    { mode: 'flight', points: ROUTE, start: 'depart', duration: 2 },
+    { mode: 'flight', points: ROUTE, start: 'next', duration: 2 },
+  ];
+
   test('journeyLayer draws a journey leg and honours end times', () => {
     const { frame, calls } = makeFrame(1);
     journeyLayer({
@@ -195,6 +211,14 @@ describe('journey camera and layers', () => {
     })(frame);
     const strokes = calls.filter((call) => call.name === 'stroke');
     expect(strokes.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('journeyLayer exposes state() without drawing', () => {
+    const layer = journeyLayer(legs[0]!);
+    const { frame, calls } = makeFrame(1, cues);
+    expect(layer.state(frame).legs[0]!.progress).toBeCloseTo(0.5);
+    expect(calls).toHaveLength(0);
+    expect(layer(frame).state).toEqual(layer.state(frame));
   });
 });
 
