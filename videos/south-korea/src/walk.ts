@@ -11,8 +11,9 @@ import {
 
 import { basemap } from './data/basemap.ts';
 import { byeollaeByeolgaram } from './data/line4.ts';
-import { attributions, drawBasemap, drawLine4 } from './map.ts';
-import { pinStyle, stationStyle, theme, walkAmber } from './theme.ts';
+import { arrivalView, attributions, drawBasemap, drawLine4 } from './map.ts';
+import { pinStyle } from './pins.ts';
+import { stationStyle, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({ walkStart: 0.15, walkArrives: 6.15 });
 
@@ -21,10 +22,6 @@ const walk = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, {
   layers: ['road_path', 'road_minor'],
   require: true,
 });
-const arrivalView: [number, number, number, number, number] = [
-  127.098, 37.663, 127.124, 37.675, 0.1,
-];
-
 export default video({
   name: 'south-korea-walk',
   duration: 6.95,

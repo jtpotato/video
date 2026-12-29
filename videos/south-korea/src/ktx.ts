@@ -40,29 +40,29 @@ const WIDE_SPAN = 2.6;
 const DETAIL_SPAN_MAX = 0.95;
 const DETAIL_SPAN_MIN = 0.34;
 
-export const world = await loadWorldMap({ resolution: '50m' });
+const world = await loadWorldMap({ resolution: '50m' });
 const SEOUL_BBOX: [number, number, number, number] = [126.93, 37.52, 127.02, 37.58];
 const BUSAN_BBOX: [number, number, number, number] = [129.0, 35.08, 129.1, 35.15];
 // Covers the whole viewport (plus margin) while the detail basemap fades in at each end.
 const SEOUL_REGION_BBOX: [number, number, number, number] = [126.25, 36.96, 127.55, 37.69];
 const BUSAN_REGION_BBOX: [number, number, number, number] = [128.48, 34.99, 129.78, 35.75];
 
-export const seoulBasemap = await loadOsmBasemap(SEOUL_BBOX, {
+const seoulBasemap = await loadOsmBasemap(SEOUL_BBOX, {
   cache: new URL('./data/ktx-seoul-basemap.json', import.meta.url),
   layers: DETAIL_LAYERS,
   simplify: true,
 });
-export const busanBasemap = await loadOsmBasemap(BUSAN_BBOX, {
+const busanBasemap = await loadOsmBasemap(BUSAN_BBOX, {
   cache: new URL('./data/ktx-busan-basemap.json', import.meta.url),
   layers: DETAIL_LAYERS,
   simplify: true,
 });
-export const seoulRegion = await loadOsmBasemap(SEOUL_REGION_BBOX, {
+const seoulRegion = await loadOsmBasemap(SEOUL_REGION_BBOX, {
   cache: new URL('./data/ktx-seoul-region.json', import.meta.url),
   layers: REGION_LAYERS,
   simplify: true,
 });
-export const busanRegion = await loadOsmBasemap(BUSAN_REGION_BBOX, {
+const busanRegion = await loadOsmBasemap(BUSAN_REGION_BBOX, {
   cache: new URL('./data/ktx-busan-region.json', import.meta.url),
   layers: REGION_LAYERS,
   simplify: true,
@@ -125,8 +125,8 @@ function bakeCity(
   };
 }
 
-export const seoulCity = bakeCity(seoulRegion, SEOUL_REGION_BBOX, seoulBasemap, SEOUL_BBOX);
-export const busanCity = bakeCity(busanRegion, BUSAN_REGION_BBOX, busanBasemap, BUSAN_BBOX);
+const seoulCity = bakeCity(seoulRegion, SEOUL_REGION_BBOX, seoulBasemap, SEOUL_BBOX);
+const busanCity = bakeCity(busanRegion, BUSAN_REGION_BBOX, busanBasemap, BUSAN_BBOX);
 
 const routeStyle = {
   color: walkAmber,

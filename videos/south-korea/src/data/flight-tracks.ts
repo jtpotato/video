@@ -2,7 +2,7 @@
 
 import type { LonLat } from '@video/renderer';
 
-export interface FlightLegTrack {
+interface FlightLegTrack {
   flight: string;
   airline: string;
   date: string;

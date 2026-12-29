@@ -14,10 +14,50 @@ export const ktxRoute = await loadOsmRoute(11214334, {
 /** Ordered lon/lat alignment from Seoul Station to Busan Station. */
 export const ktxPath: LonLat[] = ktxRoute.path;
 
-/** Main stations along the KTX ride (coordinates from the OSM stop nodes). */
+/** Korean and Latin labels for a KTX station, plus a fallback when OSM omits its name. */
+interface KtxStopSpec {
+  korean: string;
+  latin: string;
+  /** Route endpoint to use when the OSM station has no matching name. */
+  fallback?: 'start' | 'end';
+}
+
+const KTX_STOP_SPECS = {
+  seoul: { korean: '서울', latin: 'Seoul' },
+  daejeon: { korean: '대전', latin: 'Daejeon' },
+  dongdaegu: { korean: '동대구', latin: 'Dongdaegu' },
+  busan: { korean: '부산', latin: 'Busan', fallback: 'end' },
+} as const satisfies Record<string, KtxStopSpec>;
+
+type KtxStopKey = keyof typeof KTX_STOP_SPECS;
+
+function routeStationLocation(spec: KtxStopSpec): LonLat {
+  const names = new Set([spec.korean, spec.latin]);
+  const station = ktxRoute.stations.find((entry) => names.has(entry.name));
+  if (station) {
+    return station.location;
+  }
+  const endpoint =
+    spec.fallback === 'start'
+      ? ktxRoute.stations[0]
+      : spec.fallback === 'end'
+        ? ktxRoute.stations.at(-1)
+        : undefined;
+  if (endpoint) {
+    return endpoint.location;
+  }
+  throw new Error(`KTX route is missing station "${spec.korean}"`);
+}
+
+function stop(key: KtxStopKey) {
+  const { korean, latin } = KTX_STOP_SPECS[key];
+  return { korean, latin, at: routeStationLocation(KTX_STOP_SPECS[key]) };
+}
+
+/** Main stations along the KTX ride, located from the OSM route station nodes. */
 export const ktxStops = routeStops(ktxPath, {
-  seoul: { korean: '서울', latin: 'Seoul', at: [126.9707, 37.5547] },
-  daejeon: { korean: '대전', latin: 'Daejeon', at: [127.43611, 36.33054] },
-  dongdaegu: { korean: '동대구', latin: 'Dongdaegu', at: [128.63003, 35.87993] },
-  busan: { korean: '부산', latin: 'Busan', at: [129.0422, 35.115] },
+  seoul: stop('seoul'),
+  daejeon: stop('daejeon'),
+  dongdaegu: stop('dongdaegu'),
+  busan: stop('busan'),
 });

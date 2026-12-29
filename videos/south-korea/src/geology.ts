@@ -92,6 +92,7 @@ export const story = geologyStory({
       key: 'granites',
       at: 'granites',
       select: isGraniteFeature,
+      legend: 'granite',
       padding: 0.02,
       pitch: 48,
       heading: 10,
@@ -115,9 +116,5 @@ export default geologyVideo(story, {
   duration: DURATION,
   markers: cues,
   theme,
-  attribution: [
-    { text: 'Geology: KIGAM 1:50,000', licence: 'CC BY-NC' },
-    { text: 'Terrain: Mapzen / SRTM' },
-    { text: 'Natural Earth' },
-  ],
+  attribution: [geology],
 });

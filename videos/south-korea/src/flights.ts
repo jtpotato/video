@@ -17,7 +17,8 @@ import {
 } from '@video/renderer';
 
 import { flightTracks } from './data/flight-tracks.ts';
-import { flightPinStyle, stationStyle, theme, walkAmber } from './theme.ts';
+import { flightPinStyle } from './pins.ts';
+import { stationStyle, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departMel: 0.15,
@@ -26,7 +27,7 @@ const cues = timeline({
   arriveIcn: 10.55,
 });
 
-export const world = await loadWorldMap();
+const world = await loadWorldMap();
 
 export const MEL: LonLat = [144.841, -37.669];
 export const TPE: LonLat = [121.2328, 25.0777];

@@ -12,14 +12,16 @@ import {
   type GeoJSONFeature,
   type LonLat,
   pointAlongRoute,
+  registerCanvasPlatform,
   renderFrame,
+  resetCanvasPlatform,
   resolveCamera3DTimedKeys,
   type Vec2,
   walkPath,
 } from '@video/renderer';
 
 import { basemap } from '../videos/south-korea/src/data/basemap.ts';
-import { ktxPath, ktxStops } from '../videos/south-korea/src/data/ktx.ts';
+import { ktxPath, ktxRoute, ktxStops } from '../videos/south-korea/src/data/ktx.ts';
 import {
   buramsanStation,
   byeollaeByeolgaram,
@@ -34,11 +36,18 @@ import flightsVideo, {
   TPE,
 } from '../videos/south-korea/src/flights.ts';
 import geologyVideo, { SCENE_EXTENT, story } from '../videos/south-korea/src/geology.ts';
-import ktxVideo from '../videos/south-korea/src/ktx.ts';
+import arrivalVideo from '../videos/south-korea/src/video.ts';
 import walkVideo from '../videos/south-korea/src/walk.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const viewport = { width: 1920, height: 1080 };
+
+const { ctx: bakeCtx } = createMockCtx();
+registerCanvasPlatform({
+  createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: bakeCtx }),
+});
+const { default: ktxVideo } = await import('../videos/south-korea/src/ktx.ts');
+resetCanvasPlatform();
 const camera = cameraForBounds(
   { west: 127.07, south: 37.66, east: 127.125, north: 37.677 },
   viewport,
@@ -74,11 +83,17 @@ function distanceToPolyline(point: Vec2, polyline: Vec2[]): number {
 
 describe('south-korea arrival path', () => {
   test('arrival path is the drawn track segment from Buramsan to ByeollaeByeolgaram', () => {
-    expect(line4).toEqual(line4Full.slice(53, 115).reverse());
+    const start = line4Full.findIndex(
+      ([lon, lat]) => lon === byeollaeByeolgaram[0] && lat === byeollaeByeolgaram[1],
+    );
+    const end = line4Full.findIndex(
+      ([lon, lat]) => lon === buramsanStation[0] && lat === buramsanStation[1],
+    );
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    expect(line4).toEqual(line4Full.slice(start, end + 1).reverse());
     expect(line4[0]).toEqual(buramsanStation);
     expect(line4[line4.length - 1]).toEqual(byeollaeByeolgaram);
-    expect(buramsanStation).toEqual(line4Full[114]!);
-    expect(byeollaeByeolgaram).toEqual(line4Full[53]!);
   });
 
   test('pin tip lies on the drawn Line 4 track at every progress', () => {
@@ -105,6 +120,63 @@ describe('south-korea arrival path', () => {
       const at = frame.screen(pointAlongRoute(line4, progress));
       expect(distanceToPolyline(at, drawn)).toBeLessThan(1e-3);
     }
+  });
+});
+
+const arrivalMarkers = arrivalVideo.markers!;
+
+function renderArrival(time: number): { name: string; args: unknown[] }[] {
+  const { ctx, calls } = createMockCtx();
+  renderFrame(arrivalVideo, ctx, time);
+  return calls;
+}
+
+describe('south-korea arrival scene', () => {
+  test('declares ordered approach and arrival markers within the duration', () => {
+    expect(arrivalMarkers.trainApproach!).toBeGreaterThan(0);
+    expect(arrivalMarkers.trainArrives!).toBeGreaterThan(arrivalMarkers.trainApproach!);
+    expect(arrivalVideo.duration).toBeGreaterThan(arrivalMarkers.trainArrives!);
+  });
+
+  test('labels ByeollaeByeolgaram and Buramsan with OSM attribution', () => {
+    const texts = renderArrival(arrivalVideo.duration - 0.2)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]));
+    const joined = texts.join('');
+    expect(texts).toContain('별내별가람');
+    expect(texts).toContain('Buramsan');
+    expect(joined).toContain('Byeollae Byeolgaram');
+    expect(joined).toContain('OpenStreetMap');
+  });
+});
+
+describe('south-korea arrival pin and framing', () => {
+  test('pulls the pin into ByeollaeByeolgaram at arrival', () => {
+    const tip = pinTip(renderArrival(arrivalVideo.duration - 0.2));
+    const cameraAt = cameraKeyframes(
+      arrivalVideo.duration,
+      arrivalVideo.camera as CameraKey[],
+      undefined,
+      viewport,
+    );
+    const frame = new Frame(createMockCtx().ctx, {
+      ...viewport,
+      time: arrivalVideo.duration,
+      camera: cameraAt,
+    });
+    const expected = frame.screen(byeollaeByeolgaram);
+    expect(tip[0]).toBeCloseTo(expected[0], 3);
+    expect(tip[1]).toBeCloseTo(expected[1], 3);
+  });
+
+  test('shares the arrival framing with the walk scene', () => {
+    const arrivalAt = cameraKeyframes(
+      arrivalVideo.duration,
+      arrivalVideo.camera as CameraKey[],
+      undefined,
+      viewport,
+    );
+    expect(arrivalAt).toEqual(walkCameraAt(0));
   });
 });
 
@@ -373,6 +445,23 @@ describe('south-korea ktx route', () => {
     expect(dongdaegu.fraction).toBeLessThan(0.8);
     expect(busan.fraction).toBeGreaterThan(0.95);
   });
+
+  test('locates stations from the OSM route station nodes', () => {
+    const stops = [ktxStops.seoul, ktxStops.daejeon, ktxStops.dongdaegu, ktxStops.busan];
+    for (const stop of stops) {
+      expect(stop.korean.length).toBeGreaterThan(0);
+      expect(stop.latin.length).toBeGreaterThan(0);
+      const nearest = Math.min(
+        ...ktxRoute.stations.map((station) =>
+          Math.hypot(
+            station.location[0] - stop.location[0],
+            station.location[1] - stop.location[1],
+          ),
+        ),
+      );
+      expect(nearest).toBeLessThan(1e-4);
+    }
+  });
 });
 
 describe('south-korea ktx scene', () => {
@@ -389,6 +478,13 @@ describe('south-korea ktx scene', () => {
       .map((call) => String(call.args[0]))
       .join('');
   }
+
+  test('draws baked city basemaps at both ends of the ride', () => {
+    for (const time of [0.2, ktxVideo.duration - 0.2]) {
+      const images = renderKtx(time).filter((call) => call.name === 'drawImage');
+      expect(images).toHaveLength(2);
+    }
+  });
 
   test('labels every station while it is in view and attributes OSM data', () => {
     const final = ktxTexts(ktxVideo.duration - 0.2);
@@ -526,6 +622,21 @@ describe('south-korea geology scene', () => {
       expect(joined).toContain(label);
     }
     expect(joined).not.toContain('Jdgr');
+  });
+});
+
+describe('south-korea geology credits and legend', () => {
+  test('credits the geology loader and emphasizes other granites in the legend', () => {
+    expect(story.targets.find((target) => target.key === 'granites')?.legend).toBe('granite');
+    const joined = renderGeology(geologyMarkers.granites! + 1.5)
+      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
+      .map((call) => String(call.args[0]))
+      .join('');
+    expect(joined).toContain('KIGAM 1:50,000');
+    expect(joined).toContain('CC BY-NC');
+    expect(joined).toContain('Other Jurassic granites');
+    expect(joined).not.toContain('Terrain: Mapzen');
+    expect(joined).not.toContain('Natural Earth');
   });
 });
 
