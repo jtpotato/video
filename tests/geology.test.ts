@@ -12,6 +12,7 @@ import {
   geologyBounds,
   geologyRegion,
   geologyStory,
+  geologyVideo,
 } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -553,5 +554,183 @@ describe('geologyStory layers', () => {
         targets: [{ key: 'missing', at: 1, select: 'nope' }],
       }),
     ).toThrow('matched no features');
+  });
+});
+
+describe('geologyStory timing and geologyVideo inheritance', () => {
+  test('carries duration, markers, and viewport and geologyVideo inherits them', () => {
+    const story = makeStory();
+    expect(story.duration).toBe(8);
+    expect(story.markers).toEqual({ granite: 2, schist: 5 });
+    expect(story.viewport).toEqual({ width: 400, height: 300 });
+    const spec = geologyVideo(story, { name: 'story' });
+    expect(spec.duration).toBe(8);
+    expect(spec.markers).toEqual({ granite: 2, schist: 5 });
+    expect(spec.width).toBe(400);
+    expect(spec.height).toBe(300);
+    expect(spec.fps).toBe(60);
+    expect(spec.camera3d).toBe(story.camera3d);
+    expect(spec.render).toEqual([story.drawMap, story.drawLabels, story.drawLegend]);
+  });
+
+  test('explicit video options override story timing and attribution', () => {
+    const story = makeStory();
+    const attribution = [{ text: 'Geology: KIGAM', licence: 'CC BY-NC' }];
+    const spec = geologyVideo(story, {
+      name: 'override',
+      duration: 12,
+      markers: { granite: 3 },
+      width: 400,
+      height: 300,
+      fps: 30,
+      attribution,
+    });
+    expect(spec.duration).toBe(12);
+    expect(spec.markers).toEqual({ granite: 3 });
+    expect(spec.fps).toBe(30);
+    expect(spec.attribution).toEqual(attribution);
+  });
+});
+
+describe('geologyVideo frame options', () => {
+  test('defaults the story viewport to 1920×1080 and rejects mismatched video size', () => {
+    const story = geologyStory({
+      data: twoUnits(),
+      categories,
+      targets: [{ key: 'granite', at: 1, select: 'granite' }],
+    });
+    expect(story.viewport).toEqual({ width: 1920, height: 1080 });
+    expect(story.duration).toBeGreaterThan(1);
+    expect(geologyVideo(story).width).toBe(1920);
+    const sized = makeStory();
+    expect(() => geologyVideo(sized, { width: 800, height: 600 })).toThrow(
+      'story viewport 400×300',
+    );
+  });
+
+  test('requires a duration when a story carries none', () => {
+    const layer = () => undefined;
+    expect(() =>
+      geologyVideo({
+        targets: [],
+        camera3d: [],
+        activeAt: () => undefined,
+        drawMap: layer,
+        drawLabels: layer,
+        drawLegend: layer,
+      }),
+    ).toThrow('needs a duration');
+  });
+});
+
+describe('geologyStory legend selection', () => {
+  test('derives legend from category selectors and accepts explicit legend for predicates', () => {
+    const story = geologyStory({
+      data: twoUnits(),
+      categories,
+      targets: [
+        { key: 'granite', at: 1, select: 'granite' },
+        { key: 'category', at: 3, select: { category: 'schist' } },
+        {
+          key: 'predicate',
+          at: 5,
+          select: (feature) => feature.properties?.unit === 'granite',
+          legend: 'granite',
+        },
+        { key: 'unlabeled', at: 7, select: (feature) => feature.properties?.unit === 'schist' },
+      ],
+    });
+    expect(story.targets.map((target) => target.legend)).toEqual([
+      'granite',
+      'schist',
+      'granite',
+      undefined,
+    ]);
+  });
+
+  test('validates explicit legend keys against categories', () => {
+    expect(() =>
+      geologyStory({
+        data: twoUnits(),
+        categories,
+        targets: [{ key: 'granite', at: 1, select: 'granite', legend: 'missing' }],
+      }),
+    ).toThrow('legend "missing" is not a category (available: granite, schist)');
+  });
+});
+
+describe('geologyStory labels and validation', () => {
+  test('accepts place and peak rows and resolves around from label names', () => {
+    const story = geologyStory({
+      data: twoUnits(),
+      categories,
+      targets: [{ key: 'granite', at: 1, select: 'granite', around: 'Granite peak' }],
+      labels: {
+        places: [[126.978, 37.566, '서울', 'Seoul']],
+        peaks: [[126.97, 37.55, 'Granite peak', 'Granite', 500, { group: 'granite' }]],
+      },
+    });
+    expect(story.targets[0]!.bounds.west).toBeCloseTo(126.96, 6);
+    expect(story.targets[0]!.bounds.east).toBeCloseTo(126.98, 6);
+  });
+
+  test('rejects label groups that do not match a target key', () => {
+    expect(() =>
+      geologyStory({
+        data: twoUnits(),
+        categories,
+        targets: [{ key: 'granite', at: 1, select: 'granite' }],
+        labels: [{ at: [126.97, 37.55], name: 'Peak', kind: 'peak', group: 'schist' }],
+      }),
+    ).toThrow('unknown group "schist" (targets: granite)');
+  });
+
+  test('rejects around label names that do not exist', () => {
+    expect(() =>
+      geologyStory({
+        data: twoUnits(),
+        categories,
+        targets: [{ key: 'granite', at: 1, select: 'granite', around: 'Nowhere' }],
+        labels: storyLabels,
+      }),
+    ).toThrow('references unknown label "Nowhere"');
+  });
+});
+
+describe('geologyStory overview bounds', () => {
+  test('defaults overview bounds to extent when omitted', () => {
+    const extent = { west: 126.9, south: 37.5, east: 127.05, north: 37.6 };
+    const base = {
+      data: twoUnits(),
+      categories,
+      markers: { granite: 2, schist: 5 },
+      duration: 8,
+      viewport: { width: 400, height: 300 },
+      targets: [
+        { key: 'granite', at: 'granite', select: 'granite', pitch: 50, heading: 10 },
+        { key: 'schist', at: 'schist', select: 'schist', pitch: 55, heading: 0 },
+      ],
+      labels: storyLabels,
+    };
+    const overview = { pitch: 32, heading: -45 };
+    const inferred = geologyStory({ ...base, extent, overview });
+    const explicit = geologyStory({ ...base, extent, overview: { ...overview, bounds: extent } });
+    expect(inferred.camera3d).toEqual(explicit.camera3d);
+  });
+});
+
+describe('geologyStory attribution', () => {
+  test('stores attribution on the story and inherits it in geologyVideo', () => {
+    const source = { attribution: [{ text: 'Geology: KIGAM 1:50,000', licence: 'CC BY-NC' }] };
+    const story = geologyStory({
+      data: twoUnits(),
+      categories,
+      targets: [{ key: 'granite', at: 1, select: 'granite' }],
+      attribution: source,
+    });
+    expect(story.attribution).toBe(source);
+    expect(geologyVideo(story).attribution).toBe(source);
+    const override = [{ text: 'Other' }];
+    expect(geologyVideo(story, { attribution: override }).attribution).toEqual(override);
   });
 });

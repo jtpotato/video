@@ -10,6 +10,7 @@ import {
 import type { Frame } from '../core/frame.ts';
 import { resolveMarkerTime } from '../core/timeline.ts';
 import { video, type VideoOptions, type VideoSpec } from '../core/video.ts';
+import type { AttributionItem } from '../draw/attribution.ts';
 import type { BokehOptions } from '../draw/bokeh.ts';
 import type { GroundLabel, GroundLabelsOptions } from '../draw/ground-labels.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
@@ -57,7 +58,11 @@ export interface GeologyTarget {
   around?: LonLat | string;
   /** Radius in kilometres around `around` (default 10). */
   radiusKm?: number;
-  /** Legend entry emphasized while active (defaults to the category key selector). */
+  /**
+   * Legend entry emphasized while active. Must be a key in `categories`. Defaults to the
+   * category key for string or `{ category }` selectors; set it explicitly for predicate
+   * selectors.
+   */
   legend?: string;
   /** Camera tilt while framed in degrees (default 55). */
   pitch?: number;
@@ -75,7 +80,7 @@ export interface GeologyTarget {
 
 /** Intro camera framing shown before the first target. */
 interface GeologyOverview {
-  /** Bounds to frame (defaults to the first target's bounds). */
+  /** Bounds to frame (defaults to the story `extent`, then the first target's bounds). */
   bounds?: LonLatBounds;
   /** Camera tilt in degrees (default 32). */
   pitch?: number;
@@ -90,6 +95,16 @@ export type GeologyCameraDefaults = Partial<
   Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'>
 >;
 
+/** Labels accepted by `geologyStory()`: `GroundLabel` objects or compact place/peak rows. */
+export type GeologyLabelsInput =
+  | readonly GroundLabel[]
+  | {
+      /** Town labels, as rows for `placeLabels()`. */
+      places?: readonly PlaceLabelRow[];
+      /** Peak labels, as rows for `peakLabels()`. */
+      peaks?: readonly PeakLabelRow[];
+    };
+
 /** Options for `geologyStory()`. */
 export interface GeologyStoryOptions {
   /** Lithology polygons. */
@@ -102,9 +117,15 @@ export interface GeologyStoryOptions {
   extent?: LonLatBounds;
   /** Highlighted targets in story order. */
   targets: GeologyTarget[];
-  /** Timeline markers used to resolve marker names in each target's `at`. */
+  /**
+   * Timeline markers used to resolve marker names in each target's `at`; stored on the
+   * story and inherited by `geologyVideo()` when omitted there.
+   */
   markers?: Record<string, number>;
-  /** Total scene duration in seconds; the last target holds until then. */
+  /**
+   * Total scene duration in seconds; the last target holds until then. Stored on the
+   * story and inherited by `geologyVideo()` when omitted there.
+   */
   duration?: number;
   /** Viewport the camera framing is fitted to (default 1920×1080). */
   viewport?: Size;
@@ -118,12 +139,21 @@ export interface GeologyStoryOptions {
   style?: Partial<GeologyHighlightStyle>;
   /** Bokeh options; focus is derived from the active target's bounds automatically. */
   bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
-  /** Ground labels (towns and peaks). */
-  labels?: readonly GroundLabel[];
+  /**
+   * Ground labels (towns and peaks): `GroundLabel` objects or compact
+   * `{ places, peaks }` rows. Every label `group` must match a target `key`.
+   */
+  labels?: GeologyLabelsInput;
   /** Label style overrides (active group and weight come from the active target). */
   labelStyle?: GroundLabelsOptions;
   /** Legend options (with optional `fade`), or `false` to skip the legend. */
   legend?: (GeologyLegendOptions & { fade?: [start: number, duration?: number] }) | false;
+  /**
+   * Data attribution rendered on the video: a loaded source carrying `attribution`
+   * (e.g. `geology` from `loadGeology()`) or explicit entries. Stored on the story and
+   * inherited by `geologyVideo()` when omitted there.
+   */
+  attribution?: AttributionItem | readonly AttributionItem[];
 }
 
 /** A target with its bounds and highlight window derived from the data. */
@@ -158,6 +188,14 @@ interface GeologyHighlightState {
 export interface GeologyStory {
   /** Resolved targets with derived bounds and centers. */
   targets: ResolvedGeologyTarget[];
+  /** Resolved story duration in seconds; inherited by `geologyVideo()` when omitted. */
+  duration?: number;
+  /** Timeline markers used to resolve target times; inherited by `geologyVideo()`. */
+  markers?: Record<string, number>;
+  /** Viewport the camera framing was fitted to; inherited as video width/height. */
+  viewport?: Size;
+  /** Data attribution carried to `geologyVideo()` when omitted there. */
+  attribution?: AttributionItem | readonly AttributionItem[];
   /** 3D camera keys framing the overview and each target. */
   camera3d: Camera3DTimedKey[];
   /** Active target and fade weight at `time` (undefined before the first target). */
@@ -204,6 +242,22 @@ function windowWeight(
   return Math.min(enter, leave);
 }
 
+function normalizeLabels(
+  input: GeologyLabelsInput | undefined,
+): readonly GroundLabel[] | undefined {
+  if (input === undefined) {
+    return undefined;
+  }
+  if (Array.isArray(input)) {
+    return input as readonly GroundLabel[];
+  }
+  const rows = input as Exclude<GeologyLabelsInput, readonly GroundLabel[]>;
+  return [
+    ...(rows.places === undefined ? [] : placeLabels(rows.places)),
+    ...(rows.peaks === undefined ? [] : peakLabels(rows.peaks)),
+  ];
+}
+
 function resolveAround(
   target: GeologyTarget,
   labels: readonly GroundLabel[] | undefined,
@@ -218,24 +272,82 @@ function resolveAround(
   return label.at;
 }
 
-function resolveTargets(
-  options: GeologyStoryOptions,
-  data: GeoJSON,
-  markers: Record<string, number>,
-): ResolvedGeologyTarget[] {
-  if (options.targets.length === 0) {
-    throw new Error('geologyStory() needs at least one target');
+function selectorLegend(select: GeologySelector): string | undefined {
+  if (typeof select === 'string') {
+    return select;
   }
-  const starts = options.targets.map((target) => resolveMarkerTime(target.at, markers));
+  if (typeof select === 'function') {
+    return undefined;
+  }
+  return select.category;
+}
+
+function hasCategory(categories: Record<string, GeologyCategory>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(categories, key);
+}
+
+function resolveLegend(
+  target: GeologyTarget,
+  categories: Record<string, GeologyCategory>,
+): string | undefined {
+  if (target.legend !== undefined) {
+    if (!hasCategory(categories, target.legend)) {
+      const available = Object.keys(categories).join(', ') || 'none';
+      throw new Error(
+        `Geology target "${target.key}" legend "${target.legend}" is not a category (available: ${available})`,
+      );
+    }
+    return target.legend;
+  }
+  const candidate = selectorLegend(target.select);
+  return candidate !== undefined && hasCategory(categories, candidate) ? candidate : undefined;
+}
+
+function validateLabelGroups(
+  labels: readonly GroundLabel[] | undefined,
+  targets: readonly ResolvedGeologyTarget[],
+): void {
+  if (!labels || labels.length === 0) {
+    return;
+  }
+  const keys = new Set(targets.map((target) => target.key));
+  for (const label of labels) {
+    if (label.group !== undefined && !keys.has(label.group)) {
+      const available = [...keys].join(', ') || 'none';
+      throw new Error(
+        `Geology label "${label.name}" references unknown group "${label.group}" (targets: ${available})`,
+      );
+    }
+  }
+}
+
+function resolveStarts(
+  targets: readonly GeologyTarget[],
+  markers: Record<string, number>,
+): number[] {
+  const starts = targets.map((target) => resolveMarkerTime(target.at, markers));
   for (let i = 1; i < starts.length; i++) {
     if (starts[i]! <= starts[i - 1]!) {
       throw new Error('geologyStory() targets must be declared in increasing time order');
     }
   }
+  return starts;
+}
+
+function resolveTargets(
+  options: GeologyStoryOptions,
+  data: GeoJSON,
+  markers: Record<string, number>,
+  labels: readonly GroundLabel[] | undefined,
+): ResolvedGeologyTarget[] {
+  if (options.targets.length === 0) {
+    throw new Error('geologyStory() needs at least one target');
+  }
+  const starts = resolveStarts(options.targets, markers);
   const lastEnd = options.duration ?? starts[starts.length - 1]! + DEFAULT_HOLD;
   return options.targets.map((rawTarget, index) => {
     const target: GeologyTarget = { ...options.camera, ...rawTarget };
-    const around = resolveAround(target, options.labels);
+    const around = resolveAround(target, labels);
     const region = geologyRegion(data, {
       select: target.select,
       classify: options.classify,
@@ -252,7 +364,7 @@ function resolveTargets(
       bounds: region.bounds,
       center: region.center,
       where: geologyWhere(target.select, options.classify),
-      legend: target.legend ?? (typeof target.select === 'string' ? target.select : undefined),
+      legend: resolveLegend(target, options.categories),
       target,
     };
   });
@@ -303,10 +415,11 @@ function overviewKey(
   first: ResolvedGeologyTarget,
   overview: GeologyOverview,
   viewport: Size,
+  extent: LonLatBounds | undefined,
 ): Camera3DTimedKey {
   return [
     0,
-    fitView(overview.bounds ?? first.bounds, viewport, {
+    fitView(overview.bounds ?? extent ?? first.bounds, viewport, {
       pitch: overview.pitch ?? 32,
       heading: overview.heading ?? -45,
       padding: overview.padding ?? 0.1,
@@ -327,7 +440,7 @@ function buildCameraKeys(
     holdKey(target, viewport, index === targets.length - 1, duration),
   ]);
   if (overview.bounds || first.start - ARRIVAL_LEAD > 0) {
-    keys.push(overviewKey(first, overview, viewport));
+    keys.push(overviewKey(first, overview, viewport, options.extent));
   }
   return keys.sort((a, b) => timeOfKey(a) - timeOfKey(b));
 }
@@ -370,6 +483,7 @@ function activeTargetAt(
 interface StoryContext {
   options: GeologyStoryOptions;
   data: GeoJSON;
+  labels: readonly GroundLabel[] | undefined;
   activeAt: (time: number) => GeologyHighlightState | undefined;
 }
 
@@ -388,13 +502,13 @@ function mapLayer({ options, data, activeAt }: StoryContext): (f: Frame) => void
   };
 }
 
-function labelsLayer({ options, activeAt }: StoryContext): (f: Frame) => void {
+function labelsLayer({ options, labels, activeAt }: StoryContext): (f: Frame) => void {
   return (f) => {
-    if (!options.labels || options.labels.length === 0) {
+    if (!labels || labels.length === 0) {
       return;
     }
     const state = activeAt(f.time);
-    f.groundLabels(options.labels, {
+    f.groundLabels(labels, {
       ...options.labelStyle,
       active: state?.target.key,
       weight: state?.weight ?? 1,
@@ -423,12 +537,17 @@ function legendLayer({ options, activeAt }: StoryContext): (f: Frame) => void {
  * highlight fades, focuses bokeh on the active target's geometry automatically, and
  * emphasizes the active legend entry.
  *
+ * Target `legend` keys must exist in `categories`; predicate selectors need an
+ * explicit `legend` to emphasize a legend entry. Label `group` keys must match target
+ * `key`s. The resolved `duration`, `markers`, `viewport`, and `attribution` are stored
+ * on the returned story so `geologyVideo()` can inherit them.
+ *
  * @param options Data, categories, targets, labels, legend, and styling.
  *
  * @example
  * const cues = timeline({ granite: 1.8, gneiss: 6.4 });
  * const story = geologyStory({
- *   data: geometry.lithology,
+ *   data: geology.lithology,
  *   categories: kigamCategories,
  *   classify: kigamCategory,
  *   markers: cues,
@@ -437,19 +556,27 @@ function legendLayer({ options, activeAt }: StoryContext): (f: Frame) => void {
  *     { key: 'granite', at: 'granite', select: 'Jbgr', pitch: 55, heading: -44 },
  *     { key: 'gneiss', at: 'gneiss', select: 'gneiss', pitch: 50, heading: 4 },
  *   ],
- *   labels: [{ at: [126.978, 37.566], name: '서울', detail: 'Seoul' }],
+ *   labels: { places: [[126.978, 37.566, '서울', 'Seoul']] },
+ *   attribution: geology,
  * });
  */
 export function geologyStory(options: GeologyStoryOptions): GeologyStory {
   const markers = options.markers ?? {};
   const data = options.extent ? clipGeology(options.data, options.extent) : options.data;
-  const targets = resolveTargets(options, data, markers);
+  const labels = normalizeLabels(options.labels);
+  const targets = resolveTargets(options, data, markers, labels);
+  validateLabelGroups(labels, targets);
   const duration = options.duration ?? targets[targets.length - 1]!.end;
   const fade = options.fade ?? [0.55, 0.5];
   const activeAt = (time: number) => activeTargetAt(targets, time, duration, fade);
-  const context: StoryContext = { options, data, activeAt };
+  const viewport = options.viewport ?? DEFAULT_VIEWPORT;
+  const context: StoryContext = { options, data, labels, activeAt };
   return {
     targets,
+    duration,
+    markers: options.markers,
+    viewport,
+    attribution: options.attribution,
     camera3d: buildCameraKeys(targets, options, duration),
     activeAt,
     drawMap: mapLayer(context),
@@ -511,38 +638,93 @@ export function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[] {
 /** Video options for `geologyVideo()`: the story supplies the camera and layers. */
 export type GeologyVideoOptions = Pick<
   VideoOptions,
-  'name' | 'duration' | 'markers' | 'theme' | 'attribution'
+  'name' | 'theme' | 'attribution' | 'width' | 'height' | 'fps'
 > & {
+  /** Total scene duration in seconds; defaults to the story duration. */
+  duration?: number;
+  /** Timeline markers; default to the story markers. */
+  markers?: Record<string, number>;
   /** Extra theme overrides (merged by `video()`). */
   theme?: ThemeOverrides;
 };
 
+function frameSizeError(width: number, height: number, viewport: Size): Error {
+  return new Error(
+    `geologyVideo() ${width}×${height} does not match the story viewport ${viewport.width}×${viewport.height}; pass the same viewport to geologyStory() or omit width/height`,
+  );
+}
+
+function definedSize(width: number | undefined, height: number | undefined): Partial<Size> {
+  const size: Partial<Size> = {};
+  if (width !== undefined) {
+    size.width = width;
+  }
+  if (height !== undefined) {
+    size.height = height;
+  }
+  return size;
+}
+
+function resolveSize(story: GeologyStory, options: GeologyVideoOptions): Partial<Size> {
+  const viewport = story.viewport;
+  if (!viewport) {
+    return definedSize(options.width, options.height);
+  }
+  const width = options.width ?? viewport.width;
+  const height = options.height ?? viewport.height;
+  if (width !== viewport.width || height !== viewport.height) {
+    throw frameSizeError(width, height, viewport);
+  }
+  return { width, height };
+}
+
+function resolveVideoFrame(
+  story: GeologyStory,
+  options: GeologyVideoOptions,
+): Pick<VideoOptions, 'width' | 'height' | 'fps'> {
+  const { width, height } = resolveSize(story, options);
+  return {
+    ...(width === undefined ? {} : { width }),
+    ...(height === undefined ? {} : { height }),
+    ...(options.fps === undefined ? {} : { fps: options.fps }),
+  };
+}
+
 /**
  * Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map,
- * labels, and legend in order.
+ * labels, and legend in order. Duration, markers, viewport size, and attribution are
+ * inherited from the story unless overridden here. `width`/`height` must match the
+ * viewport the story was framed for (set `viewport` on `geologyStory()` to render at a
+ * different size).
  *
  * @param story Story returned by `geologyStory()`.
- * @param options Video name, duration, markers, theme, and attribution.
+ * @param options Video name, theme, attribution, and optional overrides for duration,
+ *   markers, width, height, and fps.
  *
  * @example
  * ```ts
  * export default geologyVideo(story, {
  *   name: 'geology',
- *   duration: 18,
- *   markers: cues,
  *   theme,
- *   attribution: [geology],
+ *   attribution: geology,
  * });
  * ```
  */
-export function geologyVideo(story: GeologyStory, options: GeologyVideoOptions): VideoSpec {
+export function geologyVideo(story: GeologyStory, options: GeologyVideoOptions = {}): VideoSpec {
+  const duration = options.duration ?? story.duration;
+  if (duration === undefined) {
+    throw new Error(
+      'geologyVideo() needs a duration: set it on geologyStory() or pass it to geologyVideo()',
+    );
+  }
   return video({
     name: options.name,
-    duration: options.duration,
-    markers: options.markers,
+    duration,
+    markers: options.markers ?? story.markers,
     theme: options.theme,
-    attribution: options.attribution,
+    attribution: options.attribution ?? story.attribution,
     camera3d: story.camera3d,
     render: [story.drawMap, story.drawLabels, story.drawLegend],
+    ...resolveVideoFrame(story, options),
   });
 }
