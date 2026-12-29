@@ -91,13 +91,28 @@ describe('worldLayer overrides', () => {
     expect(events).toEqual([{ type: 'geo', data: countries, style: { fill: '#ff0000' } }]);
   });
 
-  test('applies layer alpha and ignores land style when world has no land', () => {
-    const { frame, events, writes } = layerRecorder();
+  test('applies layer alpha to drawn content after clearing', () => {
+    const { frame, events } = layerRecorder();
+    const alphas: number[] = [];
+    const originalGeo = frame.geo.bind(frame);
+    frame.geo = (data, style) => {
+      alphas.push(frame.ctx.globalAlpha);
+      originalGeo(data, style);
+    };
     worldLayer({ countries, borders }, { land: { fill: '#ff0000' }, alpha: 0.5 })(frame);
     const geos = events.filter((event) => event.type === 'geo');
     expect(geos.map((event) => event.data)).toEqual([countries, borders]);
     expect(geos[0]?.style).toEqual({ fill: frame.theme.land });
-    expect(writes).toContainEqual({ name: 'globalAlpha', value: 0.5 });
+    expect(alphas).toEqual([0.5, 0.5]);
+    expect(events[0]).toEqual({ type: 'clear', color: frame.theme.water });
+  });
+
+  test('ignores land style when world has no land', () => {
+    const { frame, events } = layerRecorder();
+    worldLayer({ countries, borders }, { land: { fill: '#ff0000' } })(frame);
+    const geos = events.filter((event) => event.type === 'geo');
+    expect(geos.map((event) => event.data)).toEqual([countries, borders]);
+    expect(geos[0]?.style).toEqual({ fill: frame.theme.land });
   });
 });
 

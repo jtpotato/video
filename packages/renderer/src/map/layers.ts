@@ -139,10 +139,10 @@ function drawWorldData(world: WorldMapData, frame: Frame, options: WorldLayerOpt
  */
 export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw {
   return (frame) => {
+    if (options.clear !== false) {
+      frame.clear(options.clear ?? frame.theme.water);
+    }
     const draw = (): void => {
-      if (options.clear !== false) {
-        frame.clear(options.clear ?? frame.theme.water);
-      }
       if (options.grid !== false) {
         frame.grid(options.grid ?? { step: 10, alpha: 0.55, labels: true });
       }

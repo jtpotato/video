@@ -81,16 +81,17 @@ describe('camera span helpers', () => {
 });
 
 describe('routeStops', () => {
-  test('snaps stops to the nearest vertex with fractions', () => {
+  test('snaps stops to the nearest point on the path with fractions', () => {
     const stops = routeStops(ROUTE, {
       start: { at: [-0.1, 0.1] as [number, number] },
       mid: { at: [1.1, -0.1] as [number, number] },
       end: { at: [3.2, 0.1] as [number, number] },
     });
     expect(stops.start.location).toEqual([0, 0]);
-    expect(stops.mid.location).toEqual([1, 0]);
+    expect(stops.mid.location[0]).toBeCloseTo(1.1, 5);
+    expect(stops.mid.location[1]).toBeCloseTo(0, 5);
     expect(stops.end.location).toEqual([3, 0]);
-    expect(stops.mid.fraction).toBeCloseTo(1 / 3, 5);
+    expect(stops.mid.fraction).toBeCloseTo(1.1 / 3, 5);
     expect(stops.end.fraction).toBeCloseTo(1, 5);
   });
 });
