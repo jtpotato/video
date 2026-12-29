@@ -31,19 +31,19 @@ function locationToScreen( location: LonLat, frame: Frame, camera: Camera = fram
 
 Options for `drawMarker()` / `f.marker()`.
 
-| Field          | Type        | Description                                           |
-| -------------- | ----------- | ----------------------------------------------------- |
-| `location`     | `LonLat`    | Marker location in lon/lat degrees.                   |
-| `camera?`      | `Camera`    | Camera to draw with (default `frame.camera`).         |
-| `label?`       | `string`    | Optional label text.                                  |
-| `color?`       | `string`    | Marker color (default `theme.accent`).                |
-| `radius?`      | `number`    | Marker radius in screen pixels (default 10).          |
-| `size?`        | `number`    | Shorter alias for `radius`.                           |
-| `alpha?`       | `number`    | Opacity multiplier (default 1).                       |
-| `pulse?`       | `number`    | 0..1 expanding ring progress, e.g. `pulse(time, 2)`.  |
-| `glow?`        | `boolean`   | Soft shadow glow around the marker (default true).    |
-| `labelOffset?` | `Vec2`      | Screen-pixel offset for the label (default [0, -34]). |
-| `labelStyle?`  | `TextStyle` | Text style overrides for the label.                   |
+| Field          | Type        | Description                                                                               |
+| -------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `location`     | `LonLat`    | Marker location in lon/lat degrees.                                                       |
+| `camera?`      | `Camera`    | Camera to draw with (default `frame.camera`).                                             |
+| `label?`       | `string`    | Optional label text.                                                                      |
+| `color?`       | `string`    | Marker color (default `theme.accent`).                                                    |
+| `radius?`      | `number`    | Marker radius in screen pixels (default 10).                                              |
+| `size?`        | `number`    | Shorter alias for `radius`.                                                               |
+| `alpha?`       | `number`    | Opacity multiplier (default 1).                                                           |
+| `pulse?`       | `number`    | 0..1 expanding ring progress, e.g. `pulse(time, 2)`.                                      |
+| `glow?`        | `boolean`   | Soft shadow glow around the marker (default true).                                        |
+| `labelOffset?` | `Vec2`      | Map-scaled label offset in pixels (multiplied by `mapScale(camera)`; default `[0, -34]`). |
+| `labelStyle?`  | `TextStyle` | Text style overrides for the label.                                                       |
 
 ### `drawMarker`
 
@@ -316,7 +316,7 @@ Options for `drawStation()` / `f.station()`.
 | `glow?`         | `boolean`                                      | Soft shadow glow around the core (default false).                                                                                                          |
 | `halo?`         | `boolean`                                      | Translucent halo behind the core (default false).                                                                                                          |
 | `codeStyle?`    | `StationCodeStyle`                             | Code pill styling overrides.                                                                                                                               |
-| `labelOffset?`  | `Vec2`                                         | Screen-pixel offset for the label, scaled with the camera zoom. Defaults to `[0, -46]` for text labels and `[0, -120]` for `PlaceLabel` plates.            |
+| `labelOffset?`  | `Vec2`                                         | Map-scaled label offset in pixels (multiplied by `mapScale(camera)`). Defaults to `[0, -46]` for text labels and `[0, -120]` for `PlaceLabel` plates.      |
 | `labelStyle?`   | `TextStyle`                                    | Text style overrides for a string label.                                                                                                                   |
 | `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Plate, padding, and text options for a `PlaceLabel` label. The offset comes from `labelOffset` and opacity from the station's `alpha`.                     |
 
@@ -460,19 +460,19 @@ function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 
 One station badge declared on a `transitLine()`.
 
-| Field           | Type                                           | Description                                                                                                                           |
-| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `at`            | `LonLat`                                       | Station location `[lon, lat]` in degrees.                                                                                             |
-| `name?`         | `StationLabel`                                 | Station name used as the label: plain text or a `PlaceLabel` frosted plate. Omit for a badge with no label.                           |
-| `label?`        | `StationLabel`                                 | Label when it differs from `name`: plain text or a `PlaceLabel` frosted plate (default `name`).                                       |
-| `code?`         | `string`                                       | Code pill text, e.g. `'NS25'` or `'409'`.                                                                                             |
-| `color?`        | `string`                                       | Badge accent color (default `style.color`, then the line color).                                                                      |
-| `labelOffset?`  | `Vec2`                                         | Screen-pixel label offset, scaled with the camera zoom. Defaults to `[0, 40]` for text labels and `[0, 110]` for `PlaceLabel` plates. |
-| `alpha?`        | `number`                                       | Opacity multiplier for the badge and label (default 0.95).                                                                            |
-| `pulse?`        | `number \| false`                              | Arrival pulse period in seconds, or `false` to disable (default false).                                                               |
-| `style?`        | `Partial<StationStyle>`                        | Station style overrides merged over the line station style.                                                                           |
-| `labelStyle?`   | `TextStyle`                                    | Text style overrides for a string label, merged over the line label style.                                                            |
-| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Plate options for a `PlaceLabel` label, merged over the line label options.                                                           |
+| Field           | Type                                           | Description                                                                                                                                         |
+| --------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`            | `LonLat`                                       | Station location `[lon, lat]` in degrees.                                                                                                           |
+| `name?`         | `StationLabel`                                 | Station name used as the label: plain text or a `PlaceLabel` frosted plate. Omit for a badge with no label.                                         |
+| `label?`        | `StationLabel`                                 | Label when it differs from `name`: plain text or a `PlaceLabel` frosted plate (default `name`).                                                     |
+| `code?`         | `string`                                       | Code pill text, e.g. `'NS25'` or `'409'`.                                                                                                           |
+| `color?`        | `string`                                       | Badge accent color (default `style.color`, then the line color).                                                                                    |
+| `labelOffset?`  | `Vec2`                                         | Map-scaled label offset in pixels (multiplied by `mapScale(camera)`). Defaults to `[0, 40]` for text labels and `[0, 110]` for `PlaceLabel` plates. |
+| `alpha?`        | `number`                                       | Opacity multiplier for the badge and label (default 0.95).                                                                                          |
+| `pulse?`        | `number \| false`                              | Arrival pulse period in seconds, or `false` to disable (default false).                                                                             |
+| `style?`        | `Partial<StationStyle>`                        | Station style overrides merged over the line station style.                                                                                         |
+| `labelStyle?`   | `TextStyle`                                    | Text style overrides for a string label, merged over the line label style.                                                                          |
+| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Plate options for a `PlaceLabel` label, merged over the line label options.                                                                         |
 
 ### `TransitLineOptions`
 

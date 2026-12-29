@@ -94,7 +94,7 @@ describe('API docs generator — page layout', () => {
     expect(cheat).toContain('function video(options: VideoOptions): VideoSpec');
     expect(cheat).toContain('class Frame {');
     expect(cheat).not.toContain('Ordered lon/lat waypoints along the rail line.');
-    expect(cheat.length).toBeLessThan(50000);
+    expect(cheat.length).toBeLessThan(60000);
   });
 });
 
@@ -121,7 +121,7 @@ describe('API docs generator — navigation', () => {
     }
     expect(index.length).toBeLessThan(7000);
     for (const [name, content] of Object.entries(files)) {
-      expect(content.length, name).toBeLessThan(50000);
+      expect(content.length, name).toBeLessThan(60000);
     }
   });
 });

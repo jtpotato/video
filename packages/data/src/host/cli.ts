@@ -12,7 +12,15 @@ import { dirname, resolve } from 'node:path';
 
 import { type GeoJSONFeatureCollection, OSM_LAYERS, type OsmLayer } from '@video/renderer';
 
-import { fetchOsm, fetchOsmRoute, parseBbox, validateLayers } from '../osm/fetch.ts';
+import { createCacheEnvelope } from '../cache.ts';
+import {
+  fetchOsm,
+  fetchOsmRoute,
+  OSM_ROUTE_SPEC_VERSION,
+  osmBasemapSpec,
+  parseBbox,
+  validateLayers,
+} from '../osm/fetch.ts';
 
 export * from '../osm/index.ts';
 
@@ -105,7 +113,12 @@ async function runBasemapFetch(bboxValue: string, args: OsmCliArgs, out: string)
   const layers = parseLayers(args.layers);
   const retries = parseRetries(args.retries);
   const data = await fetchOsm(bbox, { layers, endpoint: args.endpoint, retries });
-  writeJson(out, data);
+  const envelope = createCacheEnvelope(
+    'OSM basemap',
+    { bbox: [...bbox], layers: [...layers], spec: osmBasemapSpec(layers), precision: 5 },
+    data,
+  );
+  writeJson(out, envelope);
   console.log(`Wrote ${out} (${data.features.length} features: ${formatCounts(data)})`);
 }
 
@@ -116,7 +129,12 @@ async function runRouteFetch(routeValue: string, args: OsmCliArgs, out: string):
   }
   const retries = parseRetries(args.retries);
   const route = await fetchOsmRoute(relationId, { endpoint: args.endpoint, retries });
-  writeJson(out, route);
+  const envelope = createCacheEnvelope(
+    'OSM route',
+    { relationId, spec: OSM_ROUTE_SPEC_VERSION },
+    route,
+  );
+  writeJson(out, envelope);
   console.log(`Wrote ${out} (${route.path.length} path points, ${route.stations.length} stations)`);
 }
 

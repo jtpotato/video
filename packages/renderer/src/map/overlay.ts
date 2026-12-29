@@ -47,7 +47,7 @@ export interface MarkerOptions {
   pulse?: number;
   /** Soft shadow glow around the marker (default true). */
   glow?: boolean;
-  /** Screen-pixel offset for the label (default [0, -34]). */
+  /** Map-scaled label offset in pixels (multiplied by `mapScale(camera)`; default `[0, -34]`). */
   labelOffset?: Vec2;
   /** Text style overrides for the label. */
   labelStyle?: TextStyle;

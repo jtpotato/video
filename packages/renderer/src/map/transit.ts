@@ -348,7 +348,7 @@ export interface StationOptions {
   /** Code pill styling overrides. */
   codeStyle?: StationCodeStyle;
   /**
-   * Screen-pixel offset for the label, scaled with the camera zoom.
+   * Map-scaled label offset in pixels (multiplied by `mapScale(camera)`).
    * Defaults to `[0, -46]` for text labels and `[0, -120]` for `PlaceLabel` plates.
    */
   labelOffset?: Vec2;
@@ -821,8 +821,8 @@ export interface TransitLineStation {
   /** Badge accent color (default `style.color`, then the line color). */
   color?: string;
   /**
-   * Screen-pixel label offset, scaled with the camera zoom. Defaults to `[0, 40]` for
-   * text labels and `[0, 110]` for `PlaceLabel` plates.
+   * Map-scaled label offset in pixels (multiplied by `mapScale(camera)`). Defaults to
+   * `[0, 40]` for text labels and `[0, 110]` for `PlaceLabel` plates.
    */
   labelOffset?: Vec2;
   /** Opacity multiplier for the badge and label (default 0.95). */
