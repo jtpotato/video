@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
-import { buildPathGraph, Frame, groundDistanceMetres, solvePath, walkPath } from '@video/renderer';
+import {
+  buildPathGraph,
+  Frame,
+  groundDistanceMetres,
+  routeStops,
+  solvePath,
+  walkPath,
+} from '@video/renderer';
 
 import { basemap } from '../videos/south-korea/src/data/basemap.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -188,6 +195,92 @@ describe('walkPath and f.walkPath', () => {
     const result = frame.walkPath(network, A, D, { layers: walkLayers });
     expect(result.connected).toBe(true);
     expect(result.points).toEqual([A, B, C, D]);
+  });
+});
+
+const stopRoute: [number, number][] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [3, 0],
+];
+
+describe('routeStops segment interiors', () => {
+  test('projects stops onto segment interiors with accurate fractions', () => {
+    const stops = routeStops(stopRoute, {
+      quarter: { at: [0.25, 0.2], name: 'Quarter' },
+      half: { at: [1.5, -0.3], name: 'Half' },
+      late: { at: [2.75, 0.1], name: 'Late' },
+    });
+    expect(stops.quarter.location[0]).toBeCloseTo(0.25, 6);
+    expect(stops.quarter.location[1]).toBeCloseTo(0, 6);
+    expect(stops.quarter.fraction).toBeCloseTo(0.25 / 3, 6);
+    expect(stops.half.location[0]).toBeCloseTo(1.5, 6);
+    expect(stops.half.location[1]).toBeCloseTo(0, 6);
+    expect(stops.half.fraction).toBeCloseTo(0.5, 6);
+    expect(stops.late.location[0]).toBeCloseTo(2.75, 6);
+    expect(stops.late.fraction).toBeCloseTo(2.75 / 3, 6);
+    expect(stops.half.name).toBe('Half');
+  });
+});
+
+describe('routeStops endpoint and degenerate paths', () => {
+  test('clamps projections past the path ends to the endpoint vertices', () => {
+    const stops = routeStops(stopRoute, {
+      before: { at: [-0.5, 0.4] },
+      after: { at: [3.5, -0.4] },
+    });
+    expect(stops.before.location).toEqual([0, 0]);
+    expect(stops.before.fraction).toBe(0);
+    expect(stops.after.location).toEqual([3, 0]);
+    expect(stops.after.fraction).toBe(1);
+  });
+
+  test('handles empty, single-point, and zero-length paths', () => {
+    expect(routeStops([], { stop: { at: [1, 2] } }).stop).toEqual({
+      at: [1, 2],
+      location: [1, 2],
+      fraction: 0,
+    });
+    expect(routeStops([[4, 5]], { stop: { at: [0, 0] } }).stop).toEqual({
+      at: [0, 0],
+      location: [4, 5],
+      fraction: 0,
+    });
+    const flat = routeStops(
+      [
+        [0, 0],
+        [0, 0],
+      ],
+      { stop: { at: [0.5, 0.5] } },
+    );
+    expect(flat.stop.location).toEqual([0, 0]);
+    expect(flat.stop.fraction).toBe(0);
+  });
+});
+
+describe('routeStops bent path', () => {
+  test('projects onto the nearest segment of a bent path', () => {
+    const bent: [number, number][] = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ];
+    const stops = routeStops(bent, {
+      horizontal: { at: [0.4, 0.3] },
+      vertical: { at: [1.2, 0.5] },
+      corner: { at: [0.9, 0.9] },
+    });
+    expect(stops.horizontal.location[0]).toBeCloseTo(0.4, 6);
+    expect(stops.horizontal.location[1]).toBeCloseTo(0, 6);
+    expect(stops.horizontal.fraction).toBeCloseTo(0.2, 2);
+    expect(stops.vertical.location[0]).toBeCloseTo(1, 6);
+    expect(stops.vertical.location[1]).toBeCloseTo(0.5, 2);
+    expect(stops.vertical.fraction).toBeGreaterThan(0.6);
+    expect(stops.vertical.fraction).toBeLessThan(0.85);
+    expect(stops.corner.location[0]).toBeCloseTo(1, 6);
+    expect(stops.corner.location[1]).toBeCloseTo(0.9, 2);
+    expect(stops.corner.fraction).toBeGreaterThan(0.9);
   });
 });
 

@@ -1,9 +1,8 @@
 /** @layout Arc-length sampling and trimming helpers for projected polylines */
 
 import type { Vec2 } from '../core/camera.ts';
-import { type LonLat, lonLatToWorld } from './projection.ts';
+import { type LonLat, lonLatToWorld, worldToLonLat } from './projection.ts';
 
-/** Position and heading of a point along a polyline. */
 /** Position and heading of a point along a polyline. */
 export interface PathSample {
   /** Point on the polyline in the same space as the input. */
@@ -141,41 +140,116 @@ export function samplePath(points: Vec2[], progress: number): PathSample | undef
 
 /** A stop declared with a known location to snap onto a path in `routeStops()`. */
 export interface RouteStopInput {
-  /** Known location `[lon, lat]` in degrees, snapped to the nearest path vertex. */
+  /** Approximate stop location `[lon, lat]` in degrees; snapped to the nearest point on the path. */
   at: LonLat;
 }
 
+/** Result of snapping a stop onto a path with `routeStops()`. */
+export interface RouteStopSnap {
+  /** Nearest point on the path, `[lon, lat]` in degrees. */
+  location: LonLat;
+  /** Distance along the path from the start as a fraction of total length, 0..1. */
+  fraction: number;
+}
+
+interface SegmentProjection {
+  point: Vec2;
+  k: number;
+}
+
+function projectOnSegment(point: Vec2, a: Vec2, b: Vec2): SegmentProjection {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  const k =
+    lengthSq > 0
+      ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSq))
+      : 0;
+  return { point: [a[0] + dx * k, a[1] + dy * k], k };
+}
+
+interface PathProjection {
+  index: number;
+  k: number;
+  point: Vec2;
+}
+
+function nearestOnPath(world: Vec2[], point: Vec2): PathProjection {
+  let best: PathProjection = { index: 1, k: 0, point: world[0]! };
+  let bestDistance = Infinity;
+  for (let i = 1; i < world.length; i++) {
+    const projected = projectOnSegment(point, world[i - 1]!, world[i]!);
+    const distance = (point[0] - projected.point[0]) ** 2 + (point[1] - projected.point[1]) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { index: i, k: projected.k, point: projected.point };
+    }
+  }
+  return best;
+}
+
+function snapOnPath(
+  path: readonly LonLat[],
+  lengths: number[],
+  total: number,
+  best: PathProjection,
+): RouteStopSnap {
+  const start = path[best.index - 1];
+  const end = path[best.index];
+  const location =
+    best.k <= 0 && start ? start : best.k >= 1 && end ? end : worldToLonLat(best.point);
+  const distance =
+    lengths[best.index - 1]! + best.k * (lengths[best.index]! - lengths[best.index - 1]!);
+  return { location, fraction: Math.max(0, Math.min(1, distance / total)) };
+}
+
+function snapStop(
+  path: readonly LonLat[],
+  world: Vec2[],
+  lengths: number[],
+  target: LonLat,
+): RouteStopSnap {
+  const total = lengths[lengths.length - 1] ?? 0;
+  const first = world[0];
+  if (!first) {
+    return { location: target, fraction: 0 };
+  }
+  if (world.length === 1 || total <= 0) {
+    return { location: path[0] ?? target, fraction: 0 };
+  }
+  const best = nearestOnPath(world, lonLatToWorld(target));
+  return snapOnPath(path, lengths, total, best);
+}
+
 /**
- * Snap named stops onto a lon/lat path, adding each stop's snapped `location` and its
- * distance `fraction` (0..1) along the path.
+ * Snap named stops onto the nearest point of a lon/lat path polyline, returning each stop's
+ * original fields plus its snapped `location` on the path and its distance `fraction` (0..1)
+ * along the path. Projection happens in projected world space, so stops off a segment snap
+ * perpendicularly onto its interior rather than only to vertices.
  *
  * @param path Ordered lon/lat waypoints along the route.
  * @param stops Named stops with their approximate locations.
+ *
+ * @example
+ * ```ts
+ * const stops = routeStops(route.path, {
+ *   start: { at: [126.97, 37.55] },
+ *   mid: { at: [127.44, 36.33] },
+ * });
+ * stops.mid.location; // nearest point on the route polyline
+ * stops.mid.fraction; // 0..1 distance along the route
+ * ```
  */
 export function routeStops<const S extends Record<string, RouteStopInput>>(
   path: readonly LonLat[],
   stops: S,
-): { [K in keyof S]: S[K] & { location: LonLat; fraction: number } } {
+): { [K in keyof S]: S[K] & RouteStopSnap } {
   const world = path.map((location) => lonLatToWorld(location));
-  const { lengths, total } = cumulativeLengths(world);
-  const snap = (target: LonLat): { location: LonLat; fraction: number } => {
-    const point = lonLatToWorld(target);
-    let index = 0;
-    let best = Infinity;
-    world.forEach((candidate, i) => {
-      const distance = (candidate[0] - point[0]) ** 2 + (candidate[1] - point[1]) ** 2;
-      if (distance < best) {
-        best = distance;
-        index = i;
-      }
-    });
-    const location = path[index] ?? target;
-    return { location, fraction: total > 0 ? lengths[index]! / total : 0 };
-  };
-  const result = {} as { [K in keyof S]: S[K] & { location: LonLat; fraction: number } };
+  const { lengths } = cumulativeLengths(world);
+  const result = {} as { [K in keyof S]: S[K] & RouteStopSnap };
   for (const key of Object.keys(stops) as (keyof S & string)[]) {
     const stop = stops[key]!;
-    result[key] = { ...stop, ...snap(stop.at) };
+    result[key] = { ...stop, ...snapStop(path, world, lengths, stop.at) };
   }
   return result;
 }
