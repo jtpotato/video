@@ -306,25 +306,34 @@ Two-line place name lockup drawn inside a frosted plate.
 | `primary`   | `string` | Primary line, e.g. a local-script place name.              |
 | `secondary` | `string` | Secondary line, e.g. a Latin transliteration or elevation. |
 
+### `LabelOffsetSpace`
+
+Coordinate space of a place label offset.
+
+```ts
+type LabelOffsetSpace = 'map' | 'screen'
+```
+
 ### `PlaceLabelOptions`
 
 Options for `drawPlaceLabel()` and `Frame.placeLabel()`.
 
-| Field             | Type           | Description                                                                                      |
-| ----------------- | -------------- | ------------------------------------------------------------------------------------------------ |
-| `offset?`         | `Vec2`         | Screen-pixel offset from the anchor point (default `[0, -120]`), clamped to the frame safe area. |
-| `alpha?`          | `number`       | Overall opacity multiplier (default 1).                                                          |
-| `primaryStyle?`   | `TextStyle`    | Primary line style overrides.                                                                    |
-| `secondaryStyle?` | `TextStyle`    | Secondary line style overrides.                                                                  |
-| `paddingX?`       | `number`       | Horizontal padding inside the plate in pixels (default 26).                                      |
-| `paddingY?`       | `number`       | Vertical padding inside the plate in pixels (default 16).                                        |
-| `gap?`            | `number`       | Gap between the two lines in pixels (default 6).                                                 |
-| `plate?`          | `PlateOptions` | Plate options (radius, blur, tint, shadow, border).                                              |
-| `scale?`          | `number`       | Map-scale override (default derived from the camera zoom).                                       |
+| Field             | Type               | Description                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `offset?`         | `Vec2`             | Offset from the anchor point (default `[0, -120]`), clamped to the frame safe area. Scaled by `scale` (default `frame.mapScale`) in `'map'` space so the label keeps its spacing relative to its scaled text and plate; raw screen pixels in `'screen'` space. |
+| `offsetSpace?`    | `LabelOffsetSpace` | Coordinate space of `offset` (default `'map'`): `'map'` multiplies the offset by `scale` with the label; `'screen'` uses unscaled screen pixels.                                                                                                               |
+| `alpha?`          | `number`           | Overall opacity multiplier (default 1).                                                                                                                                                                                                                        |
+| `primaryStyle?`   | `TextStyle`        | Primary line style overrides.                                                                                                                                                                                                                                  |
+| `secondaryStyle?` | `TextStyle`        | Secondary line style overrides.                                                                                                                                                                                                                                |
+| `paddingX?`       | `number`           | Horizontal padding inside the plate in pixels (default 26).                                                                                                                                                                                                    |
+| `paddingY?`       | `number`           | Vertical padding inside the plate in pixels (default 16).                                                                                                                                                                                                      |
+| `gap?`            | `number`           | Gap between the two lines in pixels (default 6).                                                                                                                                                                                                               |
+| `plate?`          | `PlateOptions`     | Plate options (radius, blur, tint, shadow, border).                                                                                                                                                                                                            |
+| `scale?`          | `number`           | Map-scale override (default derived from the camera zoom).                                                                                                                                                                                                     |
 
 ### `drawPlaceLabel`
 
-Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area. Text, padding, and offset scale with the camera zoom.
+Draw a frosted-plate stacked place label centered at `at` plus the configured offset, clamped inside the safe area. Text, padding, and plate scale with the camera zoom (`scale`, default `frame.mapScale`); the offset uses the same scale in `'map'` space (the default) or raw screen pixels in `'screen'` space (`options.offsetSpace`).
 
 ```ts
 function drawPlaceLabel(

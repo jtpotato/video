@@ -41,7 +41,7 @@ type Timeline<K extends string = string> = Record<K, number> & Record<string, nu
 
 Declare named timeline markers in code.
 
-Returns a plain `Record<string, number>` of markers in seconds, ready for `video({ markers })`. Declare each marker as absolute seconds, or as `[name, offset]` to place it relative to another declared marker (chains and negative offsets work; cycles throw); for expressions spanning several markers, compute a `const` first and pass it in. Reference markers by name from `f.at`, `f.tween`, `f.stagger`, `f.fade`, scene windows, `camera` / `camera3d` keys, and journey starts — or read the typed values directly off the returned object.
+Returns a plain `Record<string, number>` of markers in seconds, ready for `video({ markers })`. Declare each marker as absolute seconds, or as `[name, offset]` to place it relative to another declared marker (chains and negative offsets work; cycles throw); for expressions spanning several markers, compute a `const` first and pass it in. Reference markers by name from `f.at`, `f.tween`, `f.stagger`, `f.fade`, scene windows, 2D `camera` keys and 3D `camera3d` keys (resolved against `video.markers`; unknown names throw with the available markers listed), journey `start` / `end` times, and `journeyCamera` options — or read the typed values directly off the returned object.
 
 **Example**
 

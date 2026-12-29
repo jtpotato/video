@@ -15,20 +15,20 @@ Source: `packages/renderer/src/map/geology-story.ts`
 
 One highlighted rock region in a `geologyStory()`.
 
-| Field       | Type                             | Description                                                                                                                                                         |
-| ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`       | `string`                         | Key used for label groups and lookups.                                                                                                                              |
-| `at`        | `number \| string`               | Start time in seconds or a timeline marker name.                                                                                                                    |
-| `select`    | `GeologySelector`                | Selector for the highlighted features (category key, predicate, or selector object).                                                                                |
-| `around?`   | `LonLat \| string`               | Frame the selection around this place: a label name from `labels` or a `[lon, lat]` location. Use it to pick one pluton of a unit that crops out in several places. |
-| `radiusKm?` | `number`                         | Radius in kilometres around `around` (default 10).                                                                                                                  |
-| `legend?`   | `string`                         | Legend entry emphasized while active (defaults to the category key selector).                                                                                       |
-| `pitch?`    | `number`                         | Camera tilt while framed in degrees (default 55).                                                                                                                   |
-| `heading?`  | `number`                         | Camera heading on arrival in degrees clockwise from north (default 0).                                                                                              |
-| `orbit?`    | `number`                         | Heading change during the hold in degrees (default 18).                                                                                                             |
-| `endPitch?` | `number`                         | Pitch at the end of the hold (default `pitch + 1`, or `pitch - 6` for the last).                                                                                    |
-| `padding?`  | `number`                         | Viewport padding when framing the target's bounds (default 0.1).                                                                                                    |
-| `style?`    | `Partial<GeologyHighlightStyle>` | Per-target highlight style overrides.                                                                                                                               |
+| Field       | Type                             | Description                                                                                                                                                                          |
+| ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`       | `string`                         | Key used for label groups and lookups.                                                                                                                                               |
+| `at`        | `number \| string`               | Start time in seconds or a timeline marker name.                                                                                                                                     |
+| `select`    | `GeologySelector`                | Selector for the highlighted features (category key, predicate, or selector object).                                                                                                 |
+| `around?`   | `LonLat \| string`               | Frame the selection around this place: a label name from `labels` or a `[lon, lat]` location. Use it to pick one pluton of a unit that crops out in several places.                  |
+| `radiusKm?` | `number`                         | Radius in kilometres around `around` (default 10).                                                                                                                                   |
+| `legend?`   | `string`                         | Legend entry emphasized while active. Must be a key in `categories`. Defaults to the category key for string or `{ category }` selectors; set it explicitly for predicate selectors. |
+| `pitch?`    | `number`                         | Camera tilt while framed in degrees (default 55).                                                                                                                                    |
+| `heading?`  | `number`                         | Camera heading on arrival in degrees clockwise from north (default 0).                                                                                                               |
+| `orbit?`    | `number`                         | Heading change during the hold in degrees (default 18).                                                                                                                              |
+| `endPitch?` | `number`                         | Pitch at the end of the hold (default `pitch + 1`, or `pitch - 6` for the last).                                                                                                     |
+| `padding?`  | `number`                         | Viewport padding when framing the target's bounds (default 0.1).                                                                                                                     |
+| `style?`    | `Partial<GeologyHighlightStyle>` | Per-target highlight style overrides.                                                                                                                                                |
 
 ### `GeologyCameraDefaults`
 
@@ -38,28 +38,39 @@ Story-level camera defaults merged under each target's own framing fields.
 type GeologyCameraDefaults = Partial< Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'> >
 ```
 
+### `GeologyLabelsInput`
+
+Labels accepted by `geologyStory()`: `GroundLabel` objects or compact place/peak rows.
+
+```ts
+type GeologyLabelsInput =
+  | readonly GroundLabel[]
+  | { /** Town labels, as rows for `placeLabels()`. */ places?: readonly PlaceLabelRow[]; /** Peak labels, as rows for `peakLabels()`. */ peaks?: readonly PeakLabelRow[]; }
+```
+
 ### `GeologyStoryOptions`
 
 Options for `geologyStory()`.
 
-| Field         | Type                                                                              | Description                                                                         |
-| ------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `data`        | `GeoJSON`                                                                         | Lithology polygons.                                                                 |
-| `categories`  | `Record<string, GeologyCategory>`                                                 | Category definitions keyed by the classifier's output.                              |
-| `classify?`   | `GeologyOptions['category']`                                                      | Feature classifier (default category property lookup).                              |
-| `extent?`     | `LonLatBounds`                                                                    | Clip features to this geographic extent before drawing and measuring.               |
-| `targets`     | `GeologyTarget[]`                                                                 | Highlighted targets in story order.                                                 |
-| `markers?`    | `Record<string, number>`                                                          | Timeline markers used to resolve marker names in each target's `at`.                |
-| `duration?`   | `number`                                                                          | Total scene duration in seconds; the last target holds until then.                  |
-| `viewport?`   | `Size`                                                                            | Viewport the camera framing is fitted to (default 1920×1080).                       |
-| `fade?`       | `[number, number]`                                                                | Fade-in and fade-out lengths for each highlight in seconds (default `[0.55, 0.5]`). |
-| `camera?`     | `GeologyCameraDefaults`                                                           | Default camera framing merged under every target (target fields win).               |
-| `overview?`   | `GeologyOverview`                                                                 | Intro camera framing shown before the first target.                                 |
-| `style?`      | `Partial<GeologyHighlightStyle>`                                                  | Default highlight style for every target.                                           |
-| `bokeh?`      | `Omit<BokehOptions, 'focus' \| 'camera'>`                                         | Bokeh options; focus is derived from the active target's bounds automatically.      |
-| `labels?`     | `readonly GroundLabel[]`                                                          | Ground labels (towns and peaks).                                                    |
-| `labelStyle?` | `GroundLabelsOptions`                                                             | Label style overrides (active group and weight come from the active target).        |
-| `legend?`     | `(GeologyLegendOptions & { fade?: [start: number, duration?: number] }) \| false` | Legend options (with optional `fade`), or `false` to skip the legend.               |
+| Field          | Type                                                                              | Description                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data`         | `GeoJSON`                                                                         | Lithology polygons.                                                                                                                                                                                                 |
+| `categories`   | `Record<string, GeologyCategory>`                                                 | Category definitions keyed by the classifier's output.                                                                                                                                                              |
+| `classify?`    | `GeologyOptions['category']`                                                      | Feature classifier (default category property lookup).                                                                                                                                                              |
+| `extent?`      | `LonLatBounds`                                                                    | Clip features to this geographic extent before drawing and measuring.                                                                                                                                               |
+| `targets`      | `GeologyTarget[]`                                                                 | Highlighted targets in story order.                                                                                                                                                                                 |
+| `markers?`     | `Record<string, number>`                                                          | Timeline markers used to resolve marker names in each target's `at`; stored on the story and inherited by `geologyVideo()` when omitted there.                                                                      |
+| `duration?`    | `number`                                                                          | Total scene duration in seconds; the last target holds until then. Stored on the story and inherited by `geologyVideo()` when omitted there.                                                                        |
+| `viewport?`    | `Size`                                                                            | Viewport the camera framing is fitted to (default 1920×1080).                                                                                                                                                       |
+| `fade?`        | `[number, number]`                                                                | Fade-in and fade-out lengths for each highlight in seconds (default `[0.55, 0.5]`).                                                                                                                                 |
+| `camera?`      | `GeologyCameraDefaults`                                                           | Default camera framing merged under every target (target fields win).                                                                                                                                               |
+| `overview?`    | `GeologyOverview`                                                                 | Intro camera framing shown before the first target.                                                                                                                                                                 |
+| `style?`       | `Partial<GeologyHighlightStyle>`                                                  | Default highlight style for every target.                                                                                                                                                                           |
+| `bokeh?`       | `Omit<BokehOptions, 'focus' \| 'camera'>`                                         | Bokeh options; focus is derived from the active target's bounds automatically.                                                                                                                                      |
+| `labels?`      | `GeologyLabelsInput`                                                              | Ground labels (towns and peaks): `GroundLabel` objects or compact `{ places, peaks }` rows. Every label `group` must match a target `key`.                                                                          |
+| `labelStyle?`  | `GroundLabelsOptions`                                                             | Label style overrides (active group and weight come from the active target).                                                                                                                                        |
+| `legend?`      | `(GeologyLegendOptions & { fade?: [start: number, duration?: number] }) \| false` | Legend options (with optional `fade`), or `false` to skip the legend.                                                                                                                                               |
+| `attribution?` | `AttributionItem \| readonly AttributionItem[]`                                   | Data attribution rendered on the video: a loaded source carrying `attribution` (e.g. `geology` from `loadGeology()`) or explicit entries. Stored on the story and inherited by `geologyVideo()` when omitted there. |
 
 ### `ResolvedGeologyTarget`
 
@@ -80,25 +91,31 @@ A target with its bounds and highlight window derived from the data.
 
 Declarative geology story returned by `geologyStory()`.
 
-| Field                    | Type                                 | Description                                                                  |
-| ------------------------ | ------------------------------------ | ---------------------------------------------------------------------------- |
-| `targets`                | `ResolvedGeologyTarget[]`            | Resolved targets with derived bounds and centers.                            |
-| `camera3d`               | `Camera3DTimedKey[]`                 | 3D camera keys framing the overview and each target.                         |
-| `activeAt(time: number)` | `GeologyHighlightState \| undefined` | Active target and fade weight at `time` (undefined before the first target). |
-| `drawMap(f: Frame)`      | `void`                               | Layer: bokeh-focused, highlighted geology map.                               |
-| `drawLabels(f: Frame)`   | `void`                               | Layer: ground labels with active group emphasis.                             |
-| `drawLegend(f: Frame)`   | `void`                               | Layer: legend with the active target's entry emphasized.                     |
+| Field                    | Type                                            | Description                                                                     |
+| ------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `targets`                | `ResolvedGeologyTarget[]`                       | Resolved targets with derived bounds and centers.                               |
+| `duration?`              | `number`                                        | Resolved story duration in seconds; inherited by `geologyVideo()` when omitted. |
+| `markers?`               | `Record<string, number>`                        | Timeline markers used to resolve target times; inherited by `geologyVideo()`.   |
+| `viewport?`              | `Size`                                          | Viewport the camera framing was fitted to; inherited as video width/height.     |
+| `attribution?`           | `AttributionItem \| readonly AttributionItem[]` | Data attribution carried to `geologyVideo()` when omitted there.                |
+| `camera3d`               | `Camera3DTimedKey[]`                            | 3D camera keys framing the overview and each target.                            |
+| `activeAt(time: number)` | `GeologyHighlightState \| undefined`            | Active target and fade weight at `time` (undefined before the first target).    |
+| `drawMap(f: Frame)`      | `void`                                          | Layer: bokeh-focused, highlighted geology map.                                  |
+| `drawLabels(f: Frame)`   | `void`                                          | Layer: ground labels with active group emphasis.                                |
+| `drawLegend(f: Frame)`   | `void`                                          | Layer: legend with the active target's entry emphasized.                        |
 
 ### `geologyStory`
 
 Build a declarative geology story: declare categories, highlighted targets (by category or predicate), and optional labels; the library derives each target's bounds and center from the data, fits the 3D camera to them, schedules the highlight fades, focuses bokeh on the active target's geometry automatically, and emphasizes the active legend entry.
+
+Target `legend` keys must exist in `categories`; predicate selectors need an explicit `legend` to emphasize a legend entry. Label `group` keys must match target `key`s. The resolved `duration`, `markers`, `viewport`, and `attribution` are stored on the returned story so `geologyVideo()` can inherit them.
 
 **Example**
 
 ```ts
 const cues = timeline({ granite: 1.8, gneiss: 6.4 });
 const story = geologyStory({
-  data: geometry.lithology,
+  data: geology.lithology,
   categories: kigamCategories,
   classify: kigamCategory,
   markers: cues,
@@ -107,7 +124,8 @@ const story = geologyStory({
     { key: 'granite', at: 'granite', select: 'Jbgr', pitch: 55, heading: -44 },
     { key: 'gneiss', at: 'gneiss', select: 'gneiss', pitch: 50, heading: 4 },
   ],
-  labels: [{ at: [126.978, 37.566], name: '서울', detail: 'Seoul' }],
+  labels: { places: [[126.978, 37.566, '서울', 'Seoul']] },
+  attribution: geology,
 });
 ```
 
@@ -164,30 +182,28 @@ function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[]
 Video options for `geologyVideo()`: the story supplies the camera and layers.
 
 ```ts
-type GeologyVideoOptions = Pick< VideoOptions, 'name' | 'duration' | 'markers' | 'theme' | 'attribution' > & { /** Extra theme overrides (merged by `video()`). */ theme?: ThemeOverrides; }
+type GeologyVideoOptions = Pick< VideoOptions, 'name' | 'theme' | 'attribution' | 'width' | 'height' | 'fps' > & { /** Total scene duration in seconds; defaults to the story duration. */ duration?: number; /** Timeline markers; default to the story markers. */ markers?: Record<string, number>; /** Extra theme overrides (merged by `video()`). */ theme?: ThemeOverrides; }
 ```
 
 ### `geologyVideo`
 
-Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map, labels, and legend in order.
+Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map, labels, and legend in order. Duration, markers, viewport size, and attribution are inherited from the story unless overridden here. `width`/`height` must match the viewport the story was framed for (set `viewport` on `geologyStory()` to render at a different size).
 
 **Example**
 
 ```ts
 export default geologyVideo(story, {
   name: 'geology',
-  duration: 18,
-  markers: cues,
   theme,
-  attribution: [geology],
+  attribution: geology,
 });
 ```
 
 ```ts
-function geologyVideo(story: GeologyStory, options: GeologyVideoOptions): VideoSpec
+function geologyVideo(story: GeologyStory, options: GeologyVideoOptions = {}): VideoSpec
 ```
 
-| Parameter | Type                  | Description                                            |
-| --------- | --------------------- | ------------------------------------------------------ |
-| `story`   | `GeologyStory`        | Story returned by `geologyStory()`.                    |
-| `options` | `GeologyVideoOptions` | Video name, duration, markers, theme, and attribution. |
+| Parameter | Type                  | Description                                                                                                          |
+| --------- | --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `story`   | `GeologyStory`        | Story returned by `geologyStory()`.                                                                                  |
+| `options` | `GeologyVideoOptions` | Video name, theme, attribution, and optional overrides for duration, markers, width, height, and fps. (default `{}`) |

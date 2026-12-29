@@ -435,7 +435,7 @@ type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBo
 
 ### `CameraKeyframe`
 
-A full camera keyframe `{ at, value, ease? }`.
+A full numeric camera keyframe `{ at, value, ease? }`.
 
 ```ts
 type CameraKeyframe = Keyframe<Partial<Camera>>
@@ -443,17 +443,49 @@ type CameraKeyframe = Keyframe<Partial<Camera>>
 
 ### `CameraKey`
 
-Compact `[at, value, ease?]` camera keyframe, or the `{ at, value, ease? }` form.
+Compact numeric `[at, value, ease?]` camera keyframe, or the `{ at, value, ease? }` form.
 
 ```ts
 type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing]
 ```
+
+### `CameraTimedKey`
+
+Camera keyframe whose `at` may be a timeline marker name: `[at, value, ease?]` or `{ at, value, ease? }`. Resolve names with `resolveCameraTimedKeys()` before passing numeric keys to `cameraKeyframes()`; `video({ camera })` resolves them automatically against `video.markers`.
+
+```ts
+type CameraTimedKey =
+  | { at: TimeRef; value: CameraValue; ease?: Easing }
+  | [at: TimeRef, value: CameraValue, ease?: Easing]
+```
+
+### `resolveCameraTimedKeys`
+
+Resolve timeline marker names in 2D camera keys into numeric times.
+
+Throws a clear error listing available markers when a name is unknown.
+
+```ts
+function resolveCameraTimedKeys(
+  keys: CameraTimedKey[],
+  markers: Record<string, number> = {},
+  context?: string,
+): CameraKey[]
+```
+
+| Parameter  | Type                     | Description                                                   |
+| ---------- | ------------------------ | ------------------------------------------------------------- |
+| `keys`     | `CameraTimedKey[]`       | Keys whose `at` may be a marker name.                         |
+| `markers`  | `Record<string, number>` | Named timeline markers in seconds. (default `{}`)             |
+| `context?` | `string`                 | Optional owner name shown in the error (e.g. the video name). |
 
 ### `cameraKeyframes`
 
 Smoothly move a camera through a list of keyframes as a pure function of time.
 
 Each key's value can be a partial `Camera`, a `{ west, south, east, north, padding? }` geographic bounds object, or a `[west, south, east, north, padding?]` bbox. Partial cameras inherit unspecified fields from the previous key.
+
+Keys use numeric `at` times; resolve marker names with `resolveCameraTimedKeys()` first (or pass marker-named keys to `video({ camera })`, which does this for you).
 
 ```ts
 function cameraKeyframes(
@@ -464,12 +496,12 @@ function cameraKeyframes(
 ): Camera
 ```
 
-| Parameter     | Type          | Description                                                         |
-| ------------- | ------------- | ------------------------------------------------------------------- |
-| `time`        | `number`      | Current time in seconds.                                            |
-| `frames`      | `CameraKey[]` | Camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form. |
-| `defaultEase` | `Easing`      | Easing used when a key omits `ease` (default `easeInOutCubic`).     |
-| `viewport`    | `Size`        | Viewport used to fit geographic bounds (default 1920×1080).         |
+| Parameter     | Type          | Description                                                                 |
+| ------------- | ------------- | --------------------------------------------------------------------------- |
+| `time`        | `number`      | Current time in seconds.                                                    |
+| `frames`      | `CameraKey[]` | Numeric camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form. |
+| `defaultEase` | `Easing`      | Easing used when a key omits `ease` (default `easeInOutCubic`).             |
+| `viewport`    | `Size`        | Viewport used to fit geographic bounds (default 1920×1080).                 |
 
 ### `fitBounds`
 

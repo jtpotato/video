@@ -82,12 +82,42 @@ function worldToLonLat([x, y]: Vec2): LonLat
 
 Geographic bounding box in degrees.
 
+Projection helpers also accept the equivalent `[west, south, east, north]` tuple (`LonLatBBox` / `LonLatBoundsLike`); `lonLatBounds()` returns this object form.
+
 | Field   | Type     | Description                   |
 | ------- | -------- | ----------------------------- |
 | `west`  | `number` | Western longitude in degrees. |
 | `south` | `number` | Southern latitude in degrees. |
 | `east`  | `number` | Eastern longitude in degrees. |
 | `north` | `number` | Northern latitude in degrees. |
+
+### `LonLatBBox`
+
+`[west, south, east, north]` geographic bounding box tuple in degrees.
+
+```ts
+type LonLatBBox = readonly [west: number, south: number, east: number, north: number]
+```
+
+### `LonLatBoundsLike`
+
+Geographic bounds accepted by projection helpers: object or `[west, south, east, north]`.
+
+```ts
+type LonLatBoundsLike = (LonLatBounds & { padding?: number }) | LonLatBBox
+```
+
+### `toLonLatBounds`
+
+Normalize geographic bounds from either an object or a `[west, south, east, north]` tuple.
+
+```ts
+function toLonLatBounds(bounds: LonLatBoundsLike): LonLatBounds
+```
+
+| Parameter | Type               | Description                   |
+| --------- | ------------------ | ----------------------------- |
+| `bounds`  | `LonLatBoundsLike` | Geographic bounds in degrees. |
 
 ### `lonLatBounds`
 
@@ -107,12 +137,12 @@ function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLat
 World-space bounding box for a geographic bounding box.
 
 ```ts
-function lonLatToBounds(bounds: LonLatBounds): Bounds
+function lonLatToBounds(bounds: LonLatBoundsLike): Bounds
 ```
 
-| Parameter | Type           | Description                   |
-| --------- | -------------- | ----------------------------- |
-| `bounds`  | `LonLatBounds` | Geographic bounds in degrees. |
+| Parameter | Type               | Description                                                                                     |
+| --------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `bounds`  | `LonLatBoundsLike` | Geographic bounds in degrees as `{ west, south, east, north }` or `[west, south, east, north]`. |
 
 ### `cameraForBounds`
 
@@ -120,17 +150,17 @@ Convenience: camera centered on a lon/lat bounding box.
 
 ```ts
 function cameraForBounds(
-  bounds: LonLatBounds,
+  bounds: LonLatBoundsLike,
   viewport: { width: number; height: number },
-  padding = 0.1,
+  padding?: number,
 )
 ```
 
-| Parameter  | Type                                | Description                                                         |
-| ---------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `bounds`   | `LonLatBounds`                      | Geographic bounds in degrees.                                       |
-| `viewport` | `{ width: number; height: number }` | Viewport size in pixels.                                            |
-| `padding`  | —                                   | Fraction of the viewport kept as margin on each side (default 0.1). |
+| Parameter  | Type                                | Description                                                                                                                |
+| ---------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `bounds`   | `LonLatBoundsLike`                  | Geographic bounds in degrees as `{ west, south, east, north }` or `[west, south, east, north]`.                            |
+| `viewport` | `{ width: number; height: number }` | Viewport size in pixels.                                                                                                   |
+| `padding?` | `number`                            | Fraction of the viewport kept as margin on each side (default: the bounds object's `padding` when present, otherwise 0.1). |
 
 ### `visibleLonSpan`
 
@@ -391,10 +421,11 @@ function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): D
 
 World datasets drawn by `worldLayer()` (e.g. the result of `loadWorldMap()`).
 
-| Field       | Type      | Description             |
-| ----------- | --------- | ----------------------- |
-| `countries` | `GeoJSON` | Country polygons.       |
-| `borders`   | `GeoJSON` | Shared country borders. |
+| Field       | Type      | Description                                                                                                                                                                    |
+| ----------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `countries` | `GeoJSON` | Country polygons.                                                                                                                                                              |
+| `borders`   | `GeoJSON` | Shared country borders (stroked once, without duplicate country outlines).                                                                                                     |
+| `land?`     | `GeoJSON` | Optional land polygons (from `loadWorldMap().land`). When present, `worldLayer()` fills them by default and skips the default country fill so coastlines come from one source. |
 
 ### `WorldStyleValue`
 
@@ -408,26 +439,27 @@ type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | false
 
 Options for `worldLayer()`.
 
-| Field        | Type                        | Description                                                                                   |
-| ------------ | --------------------------- | --------------------------------------------------------------------------------------------- |
-| `clear?`     | `string \| false`           | Clear color before drawing; `false` skips clearing (default `theme.water`).                   |
-| `grid?`      | `GraticuleOptions \| false` | Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`). |
-| `countries?` | `WorldStyleValue`           | Country fill/border style, or `false` to skip (default land fill with a 1.2px border).        |
-| `borders?`   | `WorldStyleValue`           | Shared-border style, or `false` to skip (default 1.4px border at 0.85 alpha).                 |
-| `alpha?`     | `number`                    | Opacity multiplier 0..1 (default 1).                                                          |
+| Field        | Type                        | Description                                                                                                                                                                                                       |
+| ------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clear?`     | `string \| false`           | Clear color before drawing; `false` skips clearing (default `theme.water`).                                                                                                                                       |
+| `grid?`      | `GraticuleOptions \| false` | Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`).                                                                                                                     |
+| `land?`      | `WorldStyleValue`           | Land fill style for `world.land`, or `false` to skip it (default `{ fill: theme.land }` when `world.land` is present).                                                                                            |
+| `countries?` | `WorldStyleValue`           | Country style, or `false` to skip it. Defaults to a fill-only `{ fill: theme.land }` when `world.land` is absent, and to skipped when `world.land` provides the land fill. Borders are stroked once by `borders`. |
+| `borders?`   | `WorldStyleValue`           | Shared-border style, or `false` to skip it (default 1.4px `theme.border` at 0.85 alpha).                                                                                                                          |
+| `alpha?`     | `number`                    | Opacity multiplier 0..1 (default 1).                                                                                                                                                                              |
 
 ### `worldLayer`
 
-Render layer: clear to water color, draw the graticule, country fills, and shared borders for a whole-world backdrop.
+Render layer: clear to water color, draw the graticule, land/country fill, and shared borders for a whole-world backdrop. Shared borders are stroked once by default (country fills have no outline), so borders never double-stroke.
 
 ```ts
 function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw
 ```
 
-| Parameter | Type                | Description                                                           |
-| --------- | ------------------- | --------------------------------------------------------------------- |
-| `world`   | `WorldMapData`      | World datasets (`countries` and `borders`).                           |
-| `options` | `WorldLayerOptions` | Clear color, grid, country/border styles, and opacity. (default `{}`) |
+| Parameter | Type                | Description                                                                |
+| --------- | ------------------- | -------------------------------------------------------------------------- |
+| `world`   | `WorldMapData`      | World datasets (`countries`, `borders`, and optional `land`).              |
+| `options` | `WorldLayerOptions` | Clear color, grid, land/country/border styles, and opacity. (default `{}`) |
 
 ## Path sampling and pathfinding
 
@@ -541,13 +573,33 @@ function samplePath(points: Vec2[], progress: number): PathSample | undefined
 
 A stop declared with a known location to snap onto a path in `routeStops()`.
 
-| Field | Type     | Description                                                                 |
-| ----- | -------- | --------------------------------------------------------------------------- |
-| `at`  | `LonLat` | Known location `[lon, lat]` in degrees, snapped to the nearest path vertex. |
+| Field | Type     | Description                                                                                  |
+| ----- | -------- | -------------------------------------------------------------------------------------------- |
+| `at`  | `LonLat` | Approximate stop location `[lon, lat]` in degrees; snapped to the nearest point on the path. |
+
+### `RouteStopSnap`
+
+Result of snapping a stop onto a path with `routeStops()`.
+
+| Field      | Type     | Description                                                                 |
+| ---------- | -------- | --------------------------------------------------------------------------- |
+| `location` | `LonLat` | Nearest point on the path, `[lon, lat]` in degrees.                         |
+| `fraction` | `number` | Distance along the path from the start as a fraction of total length, 0..1. |
 
 ### `routeStops`
 
-Snap named stops onto a lon/lat path, adding each stop's snapped `location` and its distance `fraction` (0..1) along the path.
+Snap named stops onto the nearest point of a lon/lat path polyline, returning each stop's original fields plus its snapped `location` on the path and its distance `fraction` (0..1) along the path. Projection happens in projected world space, so stops off a segment snap perpendicularly onto its interior rather than only to vertices.
+
+**Example**
+
+```ts
+const stops = routeStops(route.path, {
+  start: { at: [126.97, 37.55] },
+  mid: { at: [127.44, 36.33] },
+});
+stops.mid.location; // nearest point on the route polyline
+stops.mid.fraction; // 0..1 distance along the route
+```
 
 ```ts
 function routeStops<const S extends Record<string, RouteStopInput>>(

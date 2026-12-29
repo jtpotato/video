@@ -184,8 +184,9 @@ video/
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
-│   │   │   ├── map.ts                     # Shared basemap and Line 4 track layers for the south-korea scenes
-│   │   │   ├── theme.ts                   # Shared light print theme, palette, and pin styling for the south-korea scenes
+│   │   │   ├── map.ts                     # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
+│   │   │   ├── pins.ts                    # Avatar pin styles for south-korea scenes that show a travelling pin
+│   │   │   ├── theme.ts                   # Shared light print theme, palette, and station styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json

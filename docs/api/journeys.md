@@ -41,19 +41,20 @@ type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none'
 
 Decoration at a journey stop: an optional symbol plus a frosted place-label plate.
 
-| Field           | Type                                                      | Description                                                                                           |
-| --------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `label?`        | `PlaceLabel`                                              | Stacked place-label lockup drawn at the stop.                                                         |
-| `labelOffset?`  | `Vec2`                                                    | Screen-pixel offset for the place label.                                                              |
-| `labelReveal?`  | `number`                                                  | Seconds relative to arrival when the label starts fading in (default -0.35).                          |
-| `labelFade?`    | `number`                                                  | Label fade-in duration in seconds (default 0.6).                                                      |
-| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>`            | Place-label style, padding, and plate options (offset and alpha are managed by the stop).             |
-| `symbol?`       | `JourneyStopSymbol`                                       | Symbol drawn at the stop (default `'station'` on rail legs, `'bus'` on bus legs, `'none'` otherwise). |
-| `station?`      | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse'>` | Station badge options (including `code`, `label`); used when `symbol` is `'station'`.                 |
-| `peak?`         | `PeakMarkerOptions`                                       | Peak marker options; used when `symbol` is `'peak'`.                                                  |
-| `bus?`          | `Omit<BusOptions, 'location' \| 'camera' \| 'pulse'>`     | Bus-stop badge options; used when `symbol` is `'bus'`.                                                |
-| `alpha?`        | `number`                                                  | Opacity multiplier for the stop (default 1).                                                          |
-| `pulse?`        | `number \| false`                                         | Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols).             |
+| Field                | Type                                                      | Description                                                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `label?`             | `PlaceLabel`                                              | Stacked place-label lockup drawn at the stop. When set, any `station.label` string is ignored so the stop never draws two labels.                                                                                                    |
+| `labelOffset?`       | `Vec2`                                                    | Offset from the stop anchor in map-scaled pixels (multiplied by the frame map scale along with the label text and plate; see `PlaceLabelOptions.offset`). Pass `labelOptions: { offsetSpace: 'screen' }` for unscaled screen pixels. |
+| `labelReveal?`       | `number`                                                  | Seconds relative to arrival when the label starts fading in (default -0.35).                                                                                                                                                         |
+| `labelFade?`         | `number`                                                  | Label fade-in duration in seconds (default 0.6).                                                                                                                                                                                     |
+| `labelOptions?`      | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>`            | Place-label style, padding, and plate options (offset and alpha are managed by the stop).                                                                                                                                            |
+| `symbol?`            | `JourneyStopSymbol`                                       | Symbol drawn at the stop (default `'station'` on rail legs, `'bus'` on bus legs, `'none'` otherwise).                                                                                                                                |
+| `station?`           | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse'>` | Station badge options (including `code`, `label`); used when `symbol` is `'station'`.                                                                                                                                                |
+| `peak?`              | `PeakMarkerOptions`                                       | Peak marker options; used when `symbol` is `'peak'`.                                                                                                                                                                                 |
+| `bus?`               | `Omit<BusOptions, 'location' \| 'camera' \| 'pulse'>`     | Bus-stop badge options; used when `symbol` is `'bus'`.                                                                                                                                                                               |
+| `alpha?`             | `number`                                                  | Opacity multiplier for the stop (default 1).                                                                                                                                                                                         |
+| `pulse?`             | `number \| false`                                         | Arrival pulse period in seconds, or `false` to disable (default 1.8 for station symbols).                                                                                                                                            |
+| `showBeforeArrival?` | `boolean`                                                 | Draw the stop symbol and label before the leg arrives (default `true`, keeping stop symbols visible while the arrival pulse and label wait for arrival). Set `false` to reveal the whole stop only once the leg has arrived.         |
 
 ### `JourneyMarkerStyle`
 
@@ -117,26 +118,49 @@ Options for `drawJourney()` / `f.journey()`.
 
 Options for `arrivalLeg()`.
 
-| Field          | Type                                                                 | Description                                                    |
-| -------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `points`       | `LonLat[]`                                                           | Ordered lon/lat waypoints ending at the arrival point.         |
-| `start`        | `TimeRef`                                                            | Start time in seconds or a timeline marker name.               |
-| `duration?`    | `number`                                                             | Travel duration in seconds.                                    |
-| `end?`         | `TimeRef`                                                            | End time or marker name as an alternative to `duration`.       |
-| `from?`        | `number`                                                             | Fraction of the path (0..1) where travel begins (default 0).   |
-| `station?`     | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse' \| 'label'>` | Station badge style for the arrival stop.                      |
-| `label?`       | `PlaceLabel`                                                         | Arrival stop place label.                                      |
-| `labelOffset?` | `Vec2`                                                               | Screen-pixel offset for the label (default `[0, -150]`).       |
-| `pin?`         | `PinStyle`                                                           | Pin style for the travelling marker.                           |
-| `mode?`        | `JourneyMode`                                                        | Travel mode (default `'rail'`).                                |
-| `ease?`        | `Easing`                                                             | Easing for travel progress (default `easeOutCubic`).           |
-| `path?`        | `JourneyPathStyle \| false`                                          | Leg path style, or `false` to hide the path (default `false`). |
-| `symbol?`      | `JourneyStopSymbol`                                                  | Stop symbol drawn at the arrival point (default `'station'`).  |
-| `stop?`        | `Partial<JourneyStop>`                                               | Extra stop decoration options merged over the defaults.        |
+Stop decoration can be passed either as top-level `JourneyStop` fields (`label`, `labelOffset`, `labelOptions`, `labelReveal`, `labelFade`, `pulse`, `showBeforeArrival`, `peak`, `bus`, `alpha`) or through `stop`, which is merged last and wins on conflicts. `station` styles the station badge (including its `label` string); when the stop also sets `label`, the station label is ignored so only one label draws.
+
+**Example**
+
+```ts
+const arrival = arrivalLeg({
+  points: approach,
+  start: 'trainApproach',
+  end: 'trainArrives',
+  from: 0.58,
+  pin: pinStyle,
+  station: { ...stationStyle, code: '408' },
+  label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
+  labelOffset: [0, -170],
+  labelReveal: -0.5,
+  pulse: false,
+});
+```
+
+Extends `Partial< Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset'> >`.
+
+| Field          | Type                                                      | Description                                                                                      |
+| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `points`       | `LonLat[]`                                                | Ordered lon/lat waypoints ending at the arrival point.                                           |
+| `start`        | `TimeRef`                                                 | Start time in seconds or a timeline marker name.                                                 |
+| `duration?`    | `number`                                                  | Travel duration in seconds.                                                                      |
+| `end?`         | `TimeRef`                                                 | End time or marker name as an alternative to `duration`.                                         |
+| `from?`        | `number`                                                  | Fraction of the path (0..1) where travel begins (default 0).                                     |
+| `station?`     | `Omit<StationOptions, 'location' \| 'camera' \| 'pulse'>` | Station badge style for the arrival stop (location, camera, and pulse are managed by the stop).  |
+| `label?`       | `PlaceLabel`                                              | Arrival stop place label.                                                                        |
+| `labelOffset?` | `Vec2`                                                    | Offset for the label in map-scaled pixels (default `[0, -150]`; see `PlaceLabelOptions.offset`). |
+| `pin?`         | `PinStyle`                                                | Pin style for the travelling marker.                                                             |
+| `mode?`        | `JourneyMode`                                             | Travel mode (default `'rail'`).                                                                  |
+| `ease?`        | `Easing`                                                  | Easing for travel progress (default `easeOutCubic`).                                             |
+| `path?`        | `JourneyPathStyle \| false`                               | Leg path style, or `false` to hide the path (default `false`).                                   |
+| `symbol?`      | `JourneyStopSymbol`                                       | Stop symbol drawn at the arrival point (default `'station'`).                                    |
+| `stop?`        | `Partial<JourneyStop>`                                    | Extra stop decoration options merged over the top-level fields and defaults.                     |
 
 ### `arrivalLeg`
 
 Build a single-leg arrival: a pinned traveller moves along `points` and arrives at a station badge and place label, with the approach path hidden.
+
+Top-level stop fields (`label`, `labelOffset`, `labelOptions`, `pulse`, `showBeforeArrival`, …) configure the arrival stop; `stop` overrides them.
 
 ```ts
 function arrivalLeg(options: ArrivalLegOptions): JourneyLeg
@@ -204,7 +228,7 @@ function resolveJourney(
 
 Draw a multi-leg journey: each leg's path reveals as travel progresses, a pin (or train) hands over at stops, and stops draw their symbol, arrival pulse, and place label.
 
-Pauses are just a leg's `pause`; stops default to `station` on rail legs and none elsewhere. The returned result exposes the marker's screen position and stop anchors for derived overlays.
+Pauses are just a leg's `pause`; stops default to `station` on rail legs and none elsewhere. Stop symbols draw before arrival by default; set `showBeforeArrival: false` on a stop to reveal it only on arrival. The returned result exposes the marker's screen position and stop anchors for derived overlays.
 
 **Example**
 
@@ -213,7 +237,8 @@ f.journey(
   [
     { mode: 'rail', points: approach, start: 'trainApproach', duration: 2.4, from: 0.58,
       marker: { pin: pinStyle }, path: false,
-      stop: { code: '408', station: stationStyle, label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' } } },
+      stop: { station: { ...stationStyle, code: '408' },
+        label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' } } },
     { mode: 'walk', points: footpath, duration: 5, path: { color: '#e09b2d', width: 7 } },
   ],
 );
@@ -240,11 +265,12 @@ type JourneySpan = number | readonly [number, number]
 
 Options for `journeyCamera()` and `journeyCameraAt()`.
 
-| Field        | Type                                                                                             | Description                                                                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `span`       | `JourneySpan \| readonly JourneySpan[] \| ((progress: number, legIndex: number) => JourneySpan)` | Visible span: one for all legs, one per leg (as nested tuples), or a function of `(progress, legIndex)` where `progress` is the un-eased 0..1 travel of that leg. |
-| `lookAhead?` | `number`                                                                                         | Path fraction ahead of the traveller sampled for framing (default 0).                                                                                             |
-| `lead?`      | `number`                                                                                         | Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set).                                                                                        |
+| Field        | Type                                                                                             | Description                                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `span`       | `JourneySpan \| readonly JourneySpan[] \| ((progress: number, legIndex: number) => JourneySpan)` | Visible span: one for all legs, one per leg (as nested tuples), or a function of `(progress, legIndex)` where `progress` is the leg's eased 0..1 travel progress — the same value that drives the marker and path reveal. |
+| `lookAhead?` | `number`                                                                                         | Path fraction ahead of the traveller sampled for framing (default 0).                                                                                                                                                     |
+| `lead?`      | `number`                                                                                         | Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set).                                                                                                                                                |
+| `markers?`   | `Record<string, number>`                                                                         | Named timeline markers for marker-name journey starts and ends (default none). `journeyCamera()` also reads `frame.markers` per frame and merges them over these.                                                         |
 
 ### `JourneyCameraAtOptions`
 
@@ -252,14 +278,22 @@ Options for `journeyCameraAt()`.
 
 Extends `JourneyCameraOptions`.
 
-| Field       | Type                     | Description                                                   |
-| ----------- | ------------------------ | ------------------------------------------------------------- |
-| `viewport?` | `Size`                   | Viewport size in pixels (default 1920×1080).                  |
-| `markers?`  | `Record<string, number>` | Named timeline markers for marker-name starts (default none). |
+| Field       | Type   | Description                                  |
+| ----------- | ------ | -------------------------------------------- |
+| `viewport?` | `Size` | Viewport size in pixels (default 1920×1080). |
+
+### `JourneyCamera`
+
+Follow-camera returned by `journeyCamera()`: callable per frame, with `.at()` for direct evaluation.
+
+| Field                                                                 | Type     | Description                                                 |
+| --------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `(frame: Frame)`                                                      | `Camera` | Camera at the frame's time, viewport, and timeline markers. |
+| `at(time: number, viewport?: Size, markers?: Record<string, number>)` | `Camera` | Evaluate the follow-camera at a moment without a frame.     |
 
 ### `journeyCameraAt`
 
-Follow-camera for a journey at a moment: frames the travelling marker (with optional look-ahead) at the span declared per leg, blending across pauses between legs.
+Follow-camera for a journey at a moment: frames the travelling marker (with optional look-ahead) at the span declared per leg, blending across pauses between legs. The camera center follows the marker's path fraction and span callbacks receive the same eased 0..1 travel progress that drives the marker.
 
 ```ts
 function journeyCameraAt(
@@ -277,29 +311,55 @@ function journeyCameraAt(
 
 ### `journeyCamera`
 
-Declarative follow-camera: `camera: journeyCamera(trip, { span })` keeps the travelling marker framed as it moves along the same journey spec drawn by `f.journey()` / `journeyLayer()`.
+Declarative follow-camera: `camera: journeyCamera(trip, { span, markers })` keeps the travelling marker framed as it moves along the same journey spec drawn by `f.journey()` / `journeyLayer()`. The returned camera is callable per frame and carries `.at(time, viewport)` for direct evaluation in tests and scene helpers.
+
+**Example**
+
+```ts
+const camera = journeyCamera(legs, { span: [20, 12], markers: cues });
+export default video({ camera, render: [journeyLayer(legs)] });
+const mid = camera.at(3, { width: 1920, height: 1080 });
+```
 
 ```ts
 function journeyCamera(
   spec: JourneyOptions | readonly JourneyLeg[],
   options: JourneyCameraOptions,
-): (frame: Frame) => Camera
+): JourneyCamera
 ```
 
 | Parameter | Type                                      | Description                                           |
 | --------- | ----------------------------------------- | ----------------------------------------------------- |
 | `spec`    | `JourneyOptions \| readonly JourneyLeg[]` | Journey legs or options (same spec as `f.journey()`). |
-| `options` | `JourneyCameraOptions`                    | Span, look-ahead, and lead weight.                    |
+| `options` | `JourneyCameraOptions`                    | Span, look-ahead, lead weight, and timeline markers.  |
+
+### `JourneyLayer`
+
+Journey draw layer returned by `journeyLayer()`: call it with a frame to draw and receive the `JourneyResult` (assignable to `Draw` / `SceneLayer`), or call `state(frame)` to resolve timing and progress without drawing.
+
+| Field                 | Type              | Description                                                                            |
+| --------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `(frame: Frame)`      | `JourneyResult`   | Draw the journey at `frame.time` and return its resolved result.                       |
+| `state(frame: Frame)` | `ResolvedJourney` | Resolve journey timing, progress, and marker location at `frame.time` without drawing. |
 
 ### `journeyLayer`
 
 Render layer that draws a journey leg or legs (same spec as `f.journey()`).
 
+The returned layer is callable: `layer(frame)` draws and returns the `JourneyResult` (resolved state, marker position, stop anchors), and `layer.state(frame)` resolves the same state without drawing so scenes can derive overlays or pick layers from the journey's own timing and easing.
+
+**Example**
+
+```ts
+const journey = journeyLayer(leg, { origin });
+const pastDaejeon = journey.state(f).legs[0]!.fraction > ktxStops.daejeon.fraction;
+```
+
 ```ts
 function journeyLayer(
   leg: JourneyLeg | readonly JourneyLeg[],
   options: Omit<JourneyOptions, 'legs'> = {},
-): Draw
+): JourneyLayer
 ```
 
 | Parameter | Type                                  | Description                                                           |

@@ -132,44 +132,119 @@ function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void
 
 A static raster of an OSM basemap, positioned in world space.
 
-| Field   | Type                | Description                                          |
-| ------- | ------------------- | ---------------------------------------------------- |
-| `image` | `CanvasImageSource` | Rasterized basemap canvas.                           |
-| `at`    | `Vec2`              | World-space top-left corner where the raster starts. |
-| `size`  | `Size`              | World-space size the raster covers.                  |
+| Field        | Type                | Description                                                                            |
+| ------------ | ------------------- | -------------------------------------------------------------------------------------- |
+| `image`      | `CanvasImageSource` | Rasterized basemap canvas.                                                             |
+| `at`         | `Vec2`              | World-space top-left corner where the raster starts.                                   |
+| `size`       | `Size`              | World-space size the raster covers.                                                    |
+| `pixelSize`  | `Size`              | Raster pixel dimensions (before world-space scaling).                                  |
+| `targetZoom` | `number`            | Display zoom the raster is sized for; strokes and LOD match live drawing at this zoom. |
+| `oversample` | `number`            | Raster pixels per screen pixel at `targetZoom` (actual oversampling factor).           |
 
 ### `BakeOsmOptions`
 
-Options for `bakeOsmBasemap()`.
+Options for `bakeOsmBasemap()` and `createBakedBasemap()`.
 
 Extends `OsmOptions`.
 
-| Field         | Type     | Description                                                                                                                                              |
-| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `width`       | `number` | Raster width in pixels; height follows the bounding box's world aspect.                                                                                  |
-| `targetZoom?` | `number` | Camera zoom the raster is expected to be drawn at (default: the bake zoom). Stroke widths are pre-scaled so they match normal live drawing at this zoom. |
+| Field         | Type                                  | Description                                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `viewport?`   | `Size`                                | Viewport the raster is sized for (default 1920×1080).                                                                                                                                                                                                                                                                                     |
+| `span?`       | `number \| readonly [number, number]` | Visible geographic span the raster is sized for, in degrees: a longitude span (like `visibleLonSpan()`/`cameraForSpan()`), or `[lonSpan, latSpan]` fitted inside `viewport`. Derives `targetZoom` and, when `width` is omitted, the raster width. When both `span` and `width` are omitted, the bbox is fitted across the viewport width. |
+| `oversample?` | `number`                              | Raster pixel density multiplier relative to the target viewport (default 2).                                                                                                                                                                                                                                                              |
+| `width?`      | `number`                              | Explicit raster width in pixels; overrides the span-derived width.                                                                                                                                                                                                                                                                        |
+| `targetZoom?` | `number`                              | Explicit display zoom for stroke and LOD scaling (default: derived from `span`, or the bake zoom when only `width` is given).                                                                                                                                                                                                             |
 
 ### `bakeOsmBasemap`
 
 Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
 
-Draw the result with `f.image(baked.image, baked.at, baked.size)` inside `f.withCamera()` so a static basemap costs one image blit per frame instead of re-rasterizing vector geometry as the camera zooms. Pass `targetZoom` so stroke widths and LOD match normal live drawing at the zoom the raster is shown at.
+Size the raster from the visible map view with `span` and `viewport` (or pass an explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for crisp downscaling without changing world-space placement.
+
+Draw the result in world space with `f.worldImage(baked.image, baked.at, baked.size)`. For lazy, memoized baking with missing-platform reporting use `createBakedBasemap()`.
 
 **Returns:** The raster and its world-space placement, or `undefined` without offscreen canvas support.
 
+**Example**
+
+```ts
+const baked = bakeOsmBasemap(bbox, data, {
+  variant: 'light',
+  span: 0.32,
+  viewport: { width: 1920, height: 1080 },
+});
+if (baked) {
+  frame.worldImage(baked.image, baked.at, baked.size);
+}
+```
+
 ```ts
 function bakeOsmBasemap(
-  bbox: [west: number, south: number, east: number, north: number],
+  bbox: LonLatBoundsLike,
   data: unknown,
-  options: BakeOsmOptions,
+  options: BakeOsmOptions = {},
 ): BakedOsmBasemap | undefined
 ```
 
-| Parameter | Type                                                         | Description                                                            |
-| --------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `bbox`    | `[west: number, south: number, east: number, north: number]` | Geographic bounds `[west, south, east, north]` the raster covers.      |
-| `data`    | `unknown`                                                    | OSM FeatureCollection JSON (validated with `asGeoJSON()`).             |
-| `options` | `BakeOsmOptions`                                             | Palette, layer filter, style overrides, target zoom, and raster width. |
+| Parameter | Type               | Description                                                                                      |
+| --------- | ------------------ | ------------------------------------------------------------------------------------------------ |
+| `bbox`    | `LonLatBoundsLike` | Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.             |
+| `data`    | `unknown`          | OSM FeatureCollection JSON (validated with `asGeoJSON()`).                                       |
+| `options` | `BakeOsmOptions`   | Palette, layers, styles, viewport/span/oversample, and explicit width/targetZoom. (default `{}`) |
+
+### `BakedBasemapOptions`
+
+Options for `createBakedBasemap()`.
+
+Extends `BakeOsmOptions`.
+
+| Field              | Type                            | Description                                                                                                                                                                                                                                 |
+| ------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `missingPlatform?` | `'warn' \| 'throw' \| 'silent'` | How to handle a host without offscreen canvas support when the raster is first needed: `'warn'` logs one clear warning and makes `draw()` return false (default), `'throw'` throws a clear error, `'silent'` returns false without logging. |
+
+### `BakedBasemap`
+
+A lazily baked, memoized OSM basemap positioned in world space.
+
+| Field                                 | Type                           | Description                                                                                  |
+| ------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `baked`                               | `boolean`                      | True once the raster has been baked successfully.                                            |
+| `get()`                               | `BakedOsmBasemap \| undefined` | Bake on first call and return the memoized raster (`undefined` without an offscreen canvas). |
+| `draw(frame: Frame, camera?: Camera)` | `boolean`                      | Draw the raster in world space (lazily baking once on first draw).                           |
+
+### `createBakedBasemap`
+
+Create a lazily baked, memoized OSM basemap handle.
+
+The raster is baked on the first `get()` or `draw()` call instead of at module load, then reused for every frame. When the host cannot create an offscreen canvas, `draw()` returns `false` so the caller can fall back to live `f.osm()` drawing; `missingPlatform` controls whether that is warned once (default), thrown, or silent.
+
+**Example**
+
+```ts
+const city = createBakedBasemap(bbox, data, {
+  variant: 'light',
+  span: 0.32,
+  viewport: { width: 1920, height: 1080 },
+});
+// in render(frame):
+if (!city.draw(f)) {
+  f.osm(data, { variant: 'light' });
+}
+```
+
+```ts
+function createBakedBasemap(
+  bbox: LonLatBoundsLike,
+  data: unknown,
+  options: BakedBasemapOptions = {},
+): BakedBasemap
+```
+
+| Parameter | Type                  | Description                                                                                  |
+| --------- | --------------------- | -------------------------------------------------------------------------------------------- |
+| `bbox`    | `LonLatBoundsLike`    | Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.         |
+| `data`    | `unknown`             | OSM FeatureCollection JSON (validated with `asGeoJSON()`).                                   |
+| `options` | `BakedBasemapOptions` | Palette, layers, styles, viewport/span/oversample, and missing-platform mode. (default `{}`) |
 
 ### `PointsOptions`
 

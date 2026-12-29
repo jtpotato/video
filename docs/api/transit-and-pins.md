@@ -287,29 +287,38 @@ Style overrides for the station code pill.
 | `fontWeight?` | `number \| string` | Code text weight (default 700).                                        |
 | `fontFamily?` | `string`           | Code text font family (default `theme.fontMono`).                      |
 
+### `StationLabel`
+
+Label drawn beside a station badge: plain text or a `PlaceLabel` frosted plate.
+
+```ts
+type StationLabel = string | PlaceLabel
+```
+
 ### `StationOptions`
 
 Options for `drawStation()` / `f.station()`.
 
-| Field          | Type               | Description                                             |
-| -------------- | ------------------ | ------------------------------------------------------- |
-| `location`     | `LonLat`           | Station location in lon/lat degrees.                    |
-| `camera?`      | `Camera`           | Camera to draw with (default `frame.camera`).           |
-| `label?`       | `string`           | Optional station label.                                 |
-| `code?`        | `string`           | Small line/station code badge, e.g. "408".              |
-| `color?`       | `string`           | Ring and accent color (default `theme.accent`).         |
-| `fill?`        | `string`           | Core fill (default `theme.background`).                 |
-| `dotColor?`    | `string`           | Center dot color (default `theme.foreground`).          |
-| `ringWidth?`   | `number`           | Ring stroke width in screen pixels (default 4).         |
-| `radius?`      | `number`           | Core radius in screen pixels (default 13).              |
-| `size?`        | `number`           | Shorter alias for `radius`.                             |
-| `alpha?`       | `number`           | Opacity multiplier (default 1).                         |
-| `pulse?`       | `number`           | 0..1 expanding ring progress, e.g. `f.pulse(1.8)`.      |
-| `glow?`        | `boolean`          | Soft shadow glow around the core (default false).       |
-| `halo?`        | `boolean`          | Translucent halo behind the core (default false).       |
-| `codeStyle?`   | `StationCodeStyle` | Code pill styling overrides.                            |
-| `labelOffset?` | `Vec2`             | Screen-pixel offset for the label (default `[0, -46]`). |
-| `labelStyle?`  | `TextStyle`        | Text style overrides for the label.                     |
+| Field           | Type                                           | Description                                                                                                                                                |
+| --------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `location`      | `LonLat`                                       | Station location in lon/lat degrees.                                                                                                                       |
+| `camera?`       | `Camera`                                       | Camera to draw with (default `frame.camera`).                                                                                                              |
+| `label?`        | `StationLabel`                                 | Optional station label: plain text, or a `PlaceLabel` two-line frosted plate. String labels are styled with `labelStyle`; plate labels use `labelOptions`. |
+| `code?`         | `string`                                       | Small line/station code badge, e.g. "408".                                                                                                                 |
+| `color?`        | `string`                                       | Ring and accent color (default `theme.accent`).                                                                                                            |
+| `fill?`         | `string`                                       | Core fill (default `theme.background`).                                                                                                                    |
+| `dotColor?`     | `string`                                       | Center dot color (default `theme.foreground`).                                                                                                             |
+| `ringWidth?`    | `number`                                       | Ring stroke width in screen pixels (default 4).                                                                                                            |
+| `radius?`       | `number`                                       | Core radius in screen pixels (default 13).                                                                                                                 |
+| `size?`         | `number`                                       | Shorter alias for `radius`.                                                                                                                                |
+| `alpha?`        | `number`                                       | Opacity multiplier (default 1).                                                                                                                            |
+| `pulse?`        | `number`                                       | 0..1 expanding ring progress, e.g. `f.pulse(1.8)`.                                                                                                         |
+| `glow?`         | `boolean`                                      | Soft shadow glow around the core (default false).                                                                                                          |
+| `halo?`         | `boolean`                                      | Translucent halo behind the core (default false).                                                                                                          |
+| `codeStyle?`    | `StationCodeStyle`                             | Code pill styling overrides.                                                                                                                               |
+| `labelOffset?`  | `Vec2`                                         | Screen-pixel offset for the label, scaled with the camera zoom. Defaults to `[0, -46]` for text labels and `[0, -120]` for `PlaceLabel` plates.            |
+| `labelStyle?`   | `TextStyle`                                    | Text style overrides for a string label.                                                                                                                   |
+| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Plate, padding, and text options for a `PlaceLabel` label. The offset comes from `labelOffset` and opacity from the station's `alpha`.                     |
 
 ### `StationStyle`
 
@@ -321,7 +330,7 @@ type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code
 
 ### `drawStation`
 
-Draw a transit station badge with optional pulse ring, code badge, and label. Badge size, code pill, label, and offsets scale with the camera zoom.
+Draw a transit station badge with optional pulse ring, code badge, and label. `label` may be plain text (stroked text scaled with the camera) or a `PlaceLabel` frosted plate (drawn via `drawPlaceLabel`). Badge size, code pill, label, and offsets scale with the camera zoom.
 
 ```ts
 function drawStation(frame: Frame, options: StationOptions): Vec2
@@ -411,7 +420,7 @@ Options for `drawArrival()` / `f.arrival()`.
 | `duration`      | `number`                                                                       | Travel duration in seconds.                                                                                                           |
 | `ease?`         | `Easing`                                                                       | Easing function for travel (default `easeInOutCubic`).                                                                                |
 | `camera?`       | `Camera`                                                                       | Camera to draw with (default `frame.camera`).                                                                                         |
-| `label?`        | `string`                                                                       | Station label.                                                                                                                        |
+| `label?`        | `StationLabel`                                                                 | Station label: plain text or a `PlaceLabel` frosted plate.                                                                            |
 | `code?`         | `string`                                                                       | Station code badge text.                                                                                                              |
 | `arrivalPulse?` | `number`                                                                       | Pulse period in seconds after arrival; 0 disables (default 1.8).                                                                      |
 | `stopBefore?`   | `number`                                                                       | Screen pixels to stop a train short of the station marker (default 0). Ignored when `pin` is set so the pin tip lands on the station. |
@@ -424,7 +433,7 @@ Options for `drawArrival()` / `f.arrival()`.
 
 ### `drawArrival`
 
-One-call transit arrival: track + station + train (or pin) pulling in from `from` along the path. Pass `track: false` to draw only the station and marker. Pins are drawn beneath the station badge and ignore `stopBefore`, so the pin tip lands on the station center.
+One-call transit arrival: track + station + train (or pin) pulling in from `from` along the path. Pass `track: false` to draw only the station and marker. Pins are drawn beneath the station badge and ignore `stopBefore`, so the pin tip lands on the station center. `label` accepts plain text or a `PlaceLabel` frosted plate.
 
 **Example**
 
@@ -451,38 +460,42 @@ function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
 
 One station badge declared on a `transitLine()`.
 
-| Field          | Type                    | Description                                                             |
-| -------------- | ----------------------- | ----------------------------------------------------------------------- |
-| `at`           | `LonLat`                | Station location `[lon, lat]` in degrees.                               |
-| `name?`        | `string`                | Station name used as the label; omit for a badge with no label.         |
-| `label?`       | `string`                | Label text when it differs from `name` (default `name`).                |
-| `code?`        | `string`                | Code pill text, e.g. `'NS25'` or `'409'`.                               |
-| `color?`       | `string`                | Badge accent color (default the line color).                            |
-| `labelOffset?` | `Vec2`                  | Screen-pixel label offset (default `[0, 40]`).                          |
-| `alpha?`       | `number`                | Opacity multiplier for the badge and label (default 0.95).              |
-| `pulse?`       | `number \| false`       | Arrival pulse period in seconds, or `false` to disable (default false). |
-| `style?`       | `Partial<StationStyle>` | Station style overrides merged over the line station style.             |
-| `labelStyle?`  | `TextStyle`             | Label text style overrides merged over the line label style.            |
+| Field           | Type                                           | Description                                                                                                                           |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`            | `LonLat`                                       | Station location `[lon, lat]` in degrees.                                                                                             |
+| `name?`         | `StationLabel`                                 | Station name used as the label: plain text or a `PlaceLabel` frosted plate. Omit for a badge with no label.                           |
+| `label?`        | `StationLabel`                                 | Label when it differs from `name`: plain text or a `PlaceLabel` frosted plate (default `name`).                                       |
+| `code?`         | `string`                                       | Code pill text, e.g. `'NS25'` or `'409'`.                                                                                             |
+| `color?`        | `string`                                       | Badge accent color (default `style.color`, then the line color).                                                                      |
+| `labelOffset?`  | `Vec2`                                         | Screen-pixel label offset, scaled with the camera zoom. Defaults to `[0, 40]` for text labels and `[0, 110]` for `PlaceLabel` plates. |
+| `alpha?`        | `number`                                       | Opacity multiplier for the badge and label (default 0.95).                                                                            |
+| `pulse?`        | `number \| false`                              | Arrival pulse period in seconds, or `false` to disable (default false).                                                               |
+| `style?`        | `Partial<StationStyle>`                        | Station style overrides merged over the line station style.                                                                           |
+| `labelStyle?`   | `TextStyle`                                    | Text style overrides for a string label, merged over the line label style.                                                            |
+| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Plate options for a `PlaceLabel` label, merged over the line label options.                                                           |
 
 ### `TransitLineOptions`
 
 Declaration for `transitLine()`: a styled line with optional station badges.
 
-| Field           | Type                            | Description                                                                                         |
-| --------------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `points`        | `LonLat[]`                      | Ordered lon/lat waypoints along the line.                                                           |
-| `color?`        | `string`                        | Line color (default `theme.accent`).                                                                |
-| `width?`        | `number`                        | Line width in screen pixels (default 12).                                                           |
-| `casing?`       | `boolean \| TrackCasing`        | Casing stroke, or `false` to skip it (default white, `width + 6`).                                  |
-| `progress?`     | `number`                        | Reveal progress 0..1 (default 1).                                                                   |
-| `alpha?`        | `number`                        | Opacity multiplier for the track and its stations (default 1).                                      |
-| `stations?`     | `readonly TransitLineStation[]` | Stations drawn on the line.                                                                         |
-| `stationStyle?` | `Partial<StationStyle>`         | Base station style merged under each station (default print transit badge: radius 9, ring 3.5).     |
-| `labelStyle?`   | `TextStyle`                     | Base label style merged under each station label (default 20px muted with a 4px background stroke). |
+| Field           | Type                                           | Description                                                                                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `points`        | `LonLat[]`                                     | Ordered lon/lat waypoints along the line.                                                                                                                                                                                                                                |
+| `color?`        | `string`                                       | Line color (default `theme.accent`).                                                                                                                                                                                                                                     |
+| `width?`        | `number`                                       | Line width in screen pixels (default 12).                                                                                                                                                                                                                                |
+| `casing?`       | `boolean \| TrackCasing`                       | Casing stroke, or `false` to skip it (default white, `width + 6`).                                                                                                                                                                                                       |
+| `progress?`     | `number`                                       | Reveal progress 0..1 (default 1).                                                                                                                                                                                                                                        |
+| `alpha?`        | `number`                                       | Opacity multiplier for the track and its stations (default 1).                                                                                                                                                                                                           |
+| `stations?`     | `readonly TransitLineStation[]`                | Stations drawn on the line.                                                                                                                                                                                                                                              |
+| `stationStyle?` | `Partial<StationStyle>`                        | Base station style merged under each station. Defaults to `printStationStyle` (white fill, ink dot, print code pill) at a compact line-map size: radius 9 and ringWidth 3.5. Pass `{ radius: 14, ringWidth: 4 }` or `printStationStyle` to match arrival station badges. |
+| `labelStyle?`   | `TextStyle`                                    | Base text style merged under each string station label (default 20px muted with a 4px background stroke).                                                                                                                                                                |
+| `labelOptions?` | `Omit<PlaceLabelOptions, 'offset' \| 'alpha'>` | Base plate options merged under each `PlaceLabel` station label.                                                                                                                                                                                                         |
 
 ### `transitLine`
 
 Declarative transit line layer: draws a track (with optional casing and reveal progress) and its station badges/labels in one call, using the print transit look by default.
+
+Station labels may be plain strings (drawn below each badge by default) or `PlaceLabel` plates (`{ primary, secondary }`, drawn with `drawPlaceLabel`). Badges default to `printStationStyle` at a compact line-map size (radius 9, ring 3.5); override them with `stationStyle` and each station's `style`.
 
 **Example**
 
@@ -493,6 +506,12 @@ const tel = transitLine({
   stations: [
     { at: shentonWay, name: 'Shenton Way', code: 'TE19' },
     { at: marinaBay, name: 'Marina Bay', code: 'TE20', labelOffset: [-115, 44] },
+    {
+      at: cityHall,
+      label: { primary: 'City Hall', secondary: 'NS25 · EW13' },
+      code: 'NS25',
+      labelOffset: [0, 110],
+    },
   ],
 });
 ```

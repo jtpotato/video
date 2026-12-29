@@ -71,7 +71,7 @@ const FRAME_GROUPS: FrameGroup[] = [
   },
   {
     title: 'Frame text and images',
-    methods: ['text', 'measureText', 'image', 'attribution'],
+    methods: ['text', 'measureText', 'image', 'worldImage', 'attribution'],
   },
   {
     title: 'Frame time and animation',
