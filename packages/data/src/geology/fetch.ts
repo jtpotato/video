@@ -59,6 +59,11 @@ export interface KigamFetchOptions {
   fetchImpl?: typeof fetch;
 }
 
+/** Default Douglas–Peucker tolerance in metres for KIGAM geology geometry. */
+export const DEFAULT_GEOLOGY_SIMPLIFY_METRES = 33;
+/** Version of the compacted geology output; bump to invalidate metadata-aware caches. */
+export const GEOLOGY_SPEC_VERSION = 1;
+
 /** Public KIGAM GeoServer WFS endpoint. */
 export const KIGAM_WFS_ENDPOINT = 'https://data.kigam.re.kr/mgeo/geoserver/ows';
 /** KIGAM 1:50,000 lithology polygon layer. */
@@ -66,7 +71,6 @@ export const KIGAM_LITHO_LAYER = 'geoOpen:l_50k_geology_litho_latest';
 /** KIGAM 1:50,000 fault line layer. */
 export const KIGAM_FAULT_LAYER = 'geoOpen:l_50k_geology_fault_latest';
 
-const DEFAULT_SIMPLIFY_METRES = 33;
 const METRES_PER_DEGREE = 111_320;
 const KIGAM_HEADERS: Record<string, string> = {
   'User-Agent':
@@ -297,7 +301,7 @@ export async function fetchKigamGeology(
 ): Promise<GeologyData> {
   const endpoint = options.endpoint ?? KIGAM_WFS_ENDPOINT;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const simplifyMetres = options.simplifyMetres ?? DEFAULT_SIMPLIFY_METRES;
+  const simplifyMetres = options.simplifyMetres ?? DEFAULT_GEOLOGY_SIMPLIFY_METRES;
   const tolerance = simplifyMetres / METRES_PER_DEGREE;
   const cosLat = Math.cos((((bbox[1] + bbox[3]) / 2) * Math.PI) / 180);
   const [lithology, faults] = await Promise.all([

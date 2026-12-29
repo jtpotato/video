@@ -4,12 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  clearCacheMemo,
+  DEFAULT_GEOLOGY_SIMPLIFY_METRES,
   fetchKigamGeology,
+  GEOLOGY_SPEC_VERSION,
   GRANITE_UNIT_CODES,
   isGraniteUnit,
   KIGAM_ATTRIBUTION,
   KIGAM_FAULT_LAYER,
   KIGAM_LITHO_LAYER,
+  KIGAM_WFS_ENDPOINT,
   loadGeology,
   summarizeUnits,
 } from '@video/data';
@@ -99,6 +103,25 @@ function storedJson(data: object): Record<string, unknown> {
   return rest;
 }
 
+function storedEnvelope(file: string): {
+  cache: { kind: string; params: Record<string, unknown> };
+  data: unknown;
+} {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function captureWarnings(): { warnings: string[]; restore: () => void } {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message: unknown) => warnings.push(String(message));
+  return {
+    warnings,
+    restore: () => {
+      console.warn = original;
+    },
+  };
+}
+
 function compactFeature(
   code: string,
   sheet: string,
@@ -173,7 +196,7 @@ describe('fetchKigamGeology simplification', () => {
 });
 
 describe('loadGeology fetch', () => {
-  test('returns data with the KIGAM attribution and caches the plain data', async () => {
+  test('returns data with the KIGAM attribution and caches metadata with the data', async () => {
     const { dir, file } = tempCache();
     try {
       const geology = await loadGeology(bbox, { cache: file, fetchImpl: kigamFetch() });
@@ -181,16 +204,26 @@ describe('loadGeology fetch', () => {
       expect(geology.attribution[0]!.licence).toBe('CC BY-NC');
       expect(geology.attribution[0]!.text).toContain('KIGAM');
       expect(geology.lithology.features).toHaveLength(3);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(storedJson(geology));
+      const stored = storedEnvelope(file);
+      expect(stored.cache.kind).toBe('KIGAM geology');
+      expect(stored.cache.params).toEqual({
+        bbox,
+        simplifyMetres: DEFAULT_GEOLOGY_SIMPLIFY_METRES,
+        endpoint: KIGAM_WFS_ENDPOINT,
+        spec: GEOLOGY_SPEC_VERSION,
+      });
+      expect(stored.data).toEqual(storedJson(geology));
     } finally {
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
 describe('loadGeology cache', () => {
-  test('reads an existing cache without fetching and re-attaches attribution', async () => {
+  test('reads an existing legacy cache without fetching, re-attaches attribution, and warns once', async () => {
     const { dir, file } = tempCache();
+    const { warnings, restore } = captureWarnings();
     try {
       const cached = {
         lithology: { type: 'FeatureCollection' as const, features: [] },
@@ -206,10 +239,76 @@ describe('loadGeology cache', () => {
       expect(geology).toEqual({ ...cached, attribution: [KIGAM_ATTRIBUTION] });
       expect(called).toBe(false);
       expect(existsSync(file)).toBe(true);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('legacy cache format');
     } finally {
+      restore();
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test('loadGeology refetches when the bbox changes', async () => {
+  const { dir, file } = tempCache();
+  try {
+    let calls = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      calls++;
+      const url = String(input);
+      const payload = url.includes('litho') ? lithoPayload : faultPayload;
+      return new Response(JSON.stringify(payload), { status: 200 });
+    }) as unknown as typeof fetch;
+    await loadGeology(bbox, { cache: file, fetchImpl });
+    const other: [number, number, number, number] = [126.8, 37.4, 127.1, 37.6];
+    await loadGeology(other, { cache: file, fetchImpl });
+    expect(calls).toBe(4);
+    expect(storedEnvelope(file).cache.params.bbox).toEqual(other);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadGeology refetches when simplifyMetres or endpoint changes', async () => {
+  const { dir, file } = tempCache();
+  try {
+    let calls = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      calls++;
+      const url = String(input);
+      const payload = url.includes('litho') ? lithoPayload : faultPayload;
+      return new Response(JSON.stringify(payload), { status: 200 });
+    }) as unknown as typeof fetch;
+    await loadGeology(bbox, { cache: file, fetchImpl });
+    await loadGeology(bbox, { cache: file, simplifyMetres: 0, fetchImpl });
+    expect(calls).toBe(4);
+    expect(storedEnvelope(file).cache.params.simplifyMetres).toBe(0);
+    await loadGeology(bbox, {
+      cache: file,
+      simplifyMetres: 0,
+      endpoint: 'https://wfs.test/ows',
+      fetchImpl,
+    });
+    expect(calls).toBe(6);
+    expect(storedEnvelope(file).cache.params.endpoint).toBe('https://wfs.test/ows');
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadGeology refetches an invalid legacy cache', async () => {
+  const { dir, file } = tempCache();
+  try {
+    writeFileSync(file, JSON.stringify({ lithology: { type: 'FeatureCollection' } }));
+    const geology = await loadGeology(bbox, { cache: file, fetchImpl: kigamFetch() });
+    expect(geology.lithology.features).toHaveLength(3);
+    expect(storedEnvelope(file).cache.params.bbox).toEqual(bbox);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe('granite unit set', () => {

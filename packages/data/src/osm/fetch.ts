@@ -52,11 +52,15 @@ export interface OsmFetchOptions extends OverpassRequestOptions {
 
 /** A station on an OSM route relation. */
 export interface OsmRouteStation {
-  /** Station name. */
+  /**
+   * Station name resolved from the first non-empty tag among `name`, `name:ko`,
+   * `name:en`, `official_name`, `local_name`, `short_name`, `alt_name`, ref tags,
+   * any other localized name tag, and member tags (empty when no label exists).
+   */
   name: string;
   /** Station location in lon/lat degrees. */
   location: LonLat;
-  /** Optional station code. */
+  /** Optional station code (from `ref` or `local_ref`). */
   code?: string;
 }
 
@@ -119,7 +123,24 @@ const DEFAULT_RETRY_DELAY_MS = 1_000;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const COASTLINE_MARGIN = 0.25;
 const OSM_SPEC_VERSION = 3;
+/** Version of the route parser output; bump to invalidate metadata-aware route caches. */
+export const OSM_ROUTE_SPEC_VERSION = 1;
 const ROUTE_SEARCH_TYPES = ['train', 'subway', 'light_rail', 'tram', 'bus'] as const;
+const STATION_NAME_KEYS = [
+  'name',
+  'name:ko',
+  'name:en',
+  'official_name',
+  'local_name',
+  'short_name',
+  'alt_name',
+  'ref',
+  'local_ref',
+  'int_ref',
+  'nat_ref',
+  'reg_ref',
+] as const;
+const STATION_NAME_KEY_PATTERN = /^(name|official_name|local_name|short_name|alt_name)(:|$)/;
 
 const LAYER_QUERIES: Record<OsmLayer, string[]> = {
   ocean: ['way["natural"="coastline"]'],
@@ -600,7 +621,7 @@ export function overpassToGeoJSON(
 /**
  * Stable fingerprint of the Overpass fetch spec for a layer subset.
  *
- * `loadOsmBasemap()` stores it with the cache and refetches when the layer
+ * `loadOsmBasemap()` stores it in cache metadata and refetches when the layer
  * taxonomy or query definitions change.
  *
  * @param layers Layers requested from Overpass (default all `OSM_LAYERS`).
@@ -679,12 +700,42 @@ function memberLocation(
   return roundLocation(lon, lat);
 }
 
+function nonEmptyTag(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : undefined;
+}
+
+function mergeStationTags(nodeTags: OsmTags | undefined, memberTags: OsmTags | undefined): OsmTags {
+  const merged: OsmTags = { ...(memberTags ?? {}) };
+  for (const [key, value] of Object.entries(nodeTags ?? {})) {
+    if (nonEmptyTag(value) || merged[key] === undefined) {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
 function stationName(tags: OsmTags): string {
-  return tags.name ?? tags['name:en'] ?? '';
+  for (const key of STATION_NAME_KEYS) {
+    const value = nonEmptyTag(tags[key]);
+    if (value) {
+      return value;
+    }
+  }
+  for (const [key, raw] of Object.entries(tags)) {
+    if (!STATION_NAME_KEY_PATTERN.test(key)) {
+      continue;
+    }
+    const value = nonEmptyTag(raw);
+    if (value) {
+      return value;
+    }
+  }
+  return '';
 }
 
 function stationCode(tags: OsmTags): string | undefined {
-  return tags.ref ?? tags.local_ref;
+  return nonEmptyTag(tags.ref) ?? nonEmptyTag(tags.local_ref);
 }
 
 function stationFromMember(
@@ -696,7 +747,7 @@ function stationFromMember(
   if (!location) {
     return undefined;
   }
-  const tags = node?.tags ?? member.tags ?? {};
+  const tags = mergeStationTags(node?.tags, member.tags);
   const station: OsmRouteStation = { name: stationName(tags), location };
   const code = stationCode(tags);
   if (code) {

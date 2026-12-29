@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import {
+  clearCacheMemo,
   decodePng,
   fetchTerrainGrid,
   loadTerrain,
   sampleTerrain,
   TERRAIN_ATTRIBUTION,
   type TerrainGrid,
+  TERRARIUM_TILE_URL,
 } from '@video/data';
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
@@ -116,6 +118,25 @@ function storedJson(data: object): Record<string, unknown> {
   return rest;
 }
 
+function storedEnvelope(file: string): {
+  cache: { kind: string; params: Record<string, unknown> };
+  data: unknown;
+} {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function captureWarnings(): { warnings: string[]; restore: () => void } {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message: unknown) => warnings.push(String(message));
+  return {
+    warnings,
+    restore: () => {
+      console.warn = original;
+    },
+  };
+}
+
 const tileOptions = {
   zoom: 0,
   tileUrl: 'https://tiles.test/{z}/{x}/{y}.png',
@@ -184,7 +205,7 @@ describe('fetchTerrainGrid tiles', () => {
 });
 
 describe('loadTerrain fetch', () => {
-  test('returns the grid with terrain attribution and caches the plain grid', async () => {
+  test('returns the grid with terrain attribution and caches metadata with the grid', async () => {
     const { dir, file } = tempCache();
     try {
       const terrain = await loadTerrain([126.9, 37.5, 127.0, 37.6], {
@@ -197,16 +218,26 @@ describe('loadTerrain fetch', () => {
       expect(terrain.attribution[0]!.text).toContain('Terrain');
       expect(terrain.rows).toBe(4);
       expect(terrain.cols).toBe(3);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(storedJson(terrain));
+      const stored = storedEnvelope(file);
+      expect(stored.cache.kind).toBe('terrain grid');
+      expect(stored.cache.params).toEqual({
+        bbox: [126.9, 37.5, 127.0, 37.6],
+        zoom: 0,
+        size: 4,
+        tileUrl: tileOptions.tileUrl,
+      });
+      expect(stored.data).toEqual(storedJson(terrain));
     } finally {
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
 describe('loadTerrain cache', () => {
-  test('reads an existing cache without fetching and re-attaches attribution', async () => {
+  test('reads an existing legacy cache without fetching, re-attaches attribution, and warns once', async () => {
     const { dir, file } = tempCache();
+    const { warnings, restore } = captureWarnings();
     try {
       const cached: TerrainGrid = {
         bbox: [126.9, 37.5, 127.0, 37.6],
@@ -225,10 +256,118 @@ describe('loadTerrain cache', () => {
       const terrain = await loadTerrain([126.9, 37.5, 127.0, 37.6], { cache: file, fetchImpl });
       expect(terrain).toEqual({ ...cached, attribution: [TERRAIN_ATTRIBUTION] });
       expect(called).toBe(false);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('legacy cache format');
     } finally {
+      restore();
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test('loadTerrain refetches when zoom, cols, or rows change', async () => {
+  const { dir, file } = tempCache();
+  try {
+    const counter = { calls: 0 };
+    await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      ...tileOptions,
+      cache: file,
+      size: 4,
+      fetchImpl: tileFetch(counter),
+    });
+    expect(counter.calls).toBe(1);
+    await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      ...tileOptions,
+      cache: file,
+      zoom: 1,
+      size: 4,
+      fetchImpl: tileFetch(counter),
+    });
+    expect(counter.calls).toBeGreaterThan(1);
+    expect(storedEnvelope(file).cache.params.zoom).toBe(1);
+    const before = counter.calls;
+    await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      ...tileOptions,
+      cache: file,
+      zoom: 1,
+      size: 4,
+      cols: 2,
+      rows: 2,
+      fetchImpl: tileFetch(counter),
+    });
+    expect(counter.calls).toBeGreaterThan(before);
+    expect(storedEnvelope(file).cache.params.cols).toBe(2);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadTerrain refetches when the bbox changes', async () => {
+  const { dir, file } = tempCache();
+  try {
+    const counter = { calls: 0 };
+    await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      ...tileOptions,
+      cache: file,
+      size: 4,
+      fetchImpl: tileFetch(counter),
+    });
+    const before = counter.calls;
+    await loadTerrain([127.1, 37.5, 127.2, 37.6], {
+      ...tileOptions,
+      cache: file,
+      size: 4,
+      fetchImpl: tileFetch(counter),
+    });
+    expect(counter.calls).toBeGreaterThan(before);
+    expect(storedEnvelope(file).cache.params.bbox).toEqual([127.1, 37.5, 127.2, 37.6]);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadTerrain refetches a legacy cache whose bbox does not match', async () => {
+  const { dir, file } = tempCache();
+  try {
+    const cached: TerrainGrid = {
+      bbox: [0, 0, 1, 1],
+      cols: 2,
+      rows: 2,
+      heights: [1, 2, 3, 4],
+      min: 1,
+      max: 4,
+    };
+    writeFileSync(file, JSON.stringify(cached));
+    const terrain = await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      ...tileOptions,
+      cache: file,
+      size: 4,
+      fetchImpl: tileFetch(),
+    });
+    expect(terrain.bbox).toEqual([126.9, 37.5, 127.0, 37.6]);
+    expect(storedEnvelope(file).cache.params.bbox).toEqual([126.9, 37.5, 127.0, 37.6]);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadTerrain includes the default tile template in metadata', async () => {
+  const { dir, file } = tempCache();
+  try {
+    await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+      cache: file,
+      size: 4,
+      fetchImpl: tileFetch(),
+    });
+    expect(storedEnvelope(file).cache.params.tileUrl).toBe(TERRARIUM_TILE_URL);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe('sampleTerrain', () => {

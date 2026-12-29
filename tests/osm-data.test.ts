@@ -5,10 +5,13 @@ import { join } from 'node:path';
 
 import {
   buildRouteSearchQuery,
+  clearCacheMemo,
   loadOsmBasemap,
   loadOsmRoute,
   OSM_ATTRIBUTION,
+  OSM_ROUTE_SPEC_VERSION,
   osmBasemapSpec,
+  parseOsmRoute,
   parseOsmRouteMatches,
   searchOsmRoutes,
 } from '@video/data';
@@ -83,6 +86,25 @@ function jsonFetch(payload: unknown, counter?: { calls: number }): typeof fetch 
   }) as unknown as typeof fetch;
 }
 
+function captureWarnings(): { warnings: string[]; restore: () => void } {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message: unknown) => warnings.push(String(message));
+  return {
+    warnings,
+    restore: () => {
+      console.warn = original;
+    },
+  };
+}
+
+function storedEnvelope(file: string): {
+  cache: { format: string; version: number; kind: string; params: Record<string, unknown> };
+  data: unknown;
+} {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
 describe('loadOsmBasemap cache spec', () => {
   test('refetches a cache written by an older fetch spec', async () => {
     const { dir, file } = tempCache('basemap.json');
@@ -94,7 +116,13 @@ describe('loadOsmBasemap cache spec', () => {
         fetchImpl: jsonFetch(basemapResponse),
       });
       expect(data.features).toHaveLength(1);
-      expect(JSON.parse(readFileSync(file, 'utf8')).osmSpec).toBe(osmBasemapSpec(['water']));
+      const stored = storedEnvelope(file);
+      expect(stored.cache.params).toEqual({
+        bbox,
+        layers: ['water'],
+        precision: 5,
+        spec: osmBasemapSpec(['water']),
+      });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -102,8 +130,9 @@ describe('loadOsmBasemap cache spec', () => {
 });
 
 describe('loadOsmBasemap cache', () => {
-  test('reads an existing cache without fetching', async () => {
+  test('reads an existing legacy cache without fetching and warns once', async () => {
     const { dir, file } = tempCache('basemap.json');
+    const { warnings, restore } = captureWarnings();
     try {
       const cached = {
         type: 'FeatureCollection' as const,
@@ -120,14 +149,18 @@ describe('loadOsmBasemap cache', () => {
       expect(data.features).toEqual(cached.features);
       expect(data.attribution).toEqual([OSM_ATTRIBUTION]);
       expect(called).toBe(false);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('legacy cache format');
     } finally {
+      restore();
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
 describe('loadOsmBasemap fetch', () => {
-  test('fetches, filters layers, and writes the cache when missing', async () => {
+  test('fetches, filters layers, and writes metadata with the cache', async () => {
     const { dir, file } = tempCache('basemap.json');
     try {
       const data = await loadOsmBasemap(bbox, {
@@ -140,8 +173,17 @@ describe('loadOsmBasemap fetch', () => {
       expect(data.attribution).toEqual([OSM_ATTRIBUTION]);
       expect(existsSync(file)).toBe(true);
       const { attribution: _attribution, ...cachedData } = data;
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(cachedData);
+      const stored = storedEnvelope(file);
+      expect(stored.cache.kind).toBe('OSM basemap');
+      expect(stored.cache.params).toEqual({
+        bbox,
+        layers: ['water'],
+        precision: 5,
+        spec: osmBasemapSpec(['water']),
+      });
+      expect(stored.data).toEqual(cachedData);
     } finally {
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -159,11 +201,59 @@ describe('loadOsmBasemap refresh', () => {
       });
       expect(data.features).toHaveLength(2);
       const { attribution: _attribution, ...cachedData } = data;
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(cachedData);
+      expect(storedEnvelope(file).data).toEqual(cachedData);
     } finally {
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test('loadOsmBasemap refetches when the bbox changes', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const counter = { calls: 0 };
+    await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: ['water'],
+      fetchImpl: jsonFetch(basemapResponse, counter),
+    });
+    const other: [number, number, number, number] = [127.2, 37.7, 127.3, 37.8];
+    await loadOsmBasemap(other, {
+      cache: file,
+      layers: ['water'],
+      fetchImpl: jsonFetch(basemapResponse, counter),
+    });
+    expect(counter.calls).toBe(2);
+    expect(storedEnvelope(file).cache.params.bbox).toEqual(other);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmBasemap refetches when the layer set changes', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const counter = { calls: 0 };
+    const first = await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: ['water'],
+      fetchImpl: jsonFetch(basemapResponse, counter),
+    });
+    expect(first.features).toHaveLength(1);
+    const second = await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: ['water', 'road_minor'],
+      fetchImpl: jsonFetch(basemapResponse, counter),
+    });
+    expect(counter.calls).toBe(2);
+    expect(second.features).toHaveLength(2);
+    expect(storedEnvelope(file).cache.params.layers).toEqual(['water', 'road_minor']);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe('loadOsmBasemap errors', () => {
@@ -274,8 +364,12 @@ describe('loadOsmRoute', () => {
       expect(route.stations.map((station) => station.code)).toEqual(['409', '408']);
       expect(route.attribution).toEqual([OSM_ATTRIBUTION]);
       const { attribution: _attribution, ...cachedRoute } = route;
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(cachedRoute);
+      const stored = storedEnvelope(file);
+      expect(stored.cache.kind).toBe('OSM route');
+      expect(stored.cache.params).toEqual({ relationId: 100, spec: OSM_ROUTE_SPEC_VERSION });
+      expect(stored.data).toEqual(cachedRoute);
     } finally {
+      clearCacheMemo();
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -381,4 +475,322 @@ test('uses one fetch attempt when a stale cache exists and refetch fails', async
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+function routeResponseFor(id: number, name: string) {
+  return {
+    elements: [
+      {
+        ...routeResponse.elements[0],
+        id,
+        tags: { ...routeResponse.elements[0]!.tags, name },
+      },
+      ...routeResponse.elements.slice(1),
+    ],
+  };
+}
+
+test('loadOsmRoute refetches when the relation id changes', async () => {
+  const { dir, file } = tempCache('route.json');
+  try {
+    const counter = { calls: 0 };
+    await loadOsmRoute(100, { cache: file, fetchImpl: jsonFetch(routeResponse, counter) });
+    const route = await loadOsmRoute(101, {
+      cache: file,
+      fetchImpl: jsonFetch(routeResponseFor(101, 'Line 101'), counter),
+    });
+    expect(counter.calls).toBe(2);
+    expect(route.name).toBe('Line 101');
+    expect(storedEnvelope(file).cache.params).toEqual({
+      relationId: 101,
+      spec: OSM_ROUTE_SPEC_VERSION,
+    });
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmRoute accepts a legacy route cache with a warning without fetching', async () => {
+  const { dir, file } = tempCache('route.json');
+  const { warnings, restore } = captureWarnings();
+  try {
+    const cached = {
+      name: 'Legacy line',
+      ref: 'L',
+      path: [
+        [127.08, 37.66],
+        [127.09, 37.67],
+      ],
+      stations: [{ name: 'A', location: [127.08, 37.66], code: '1' }],
+    };
+    writeFileSync(file, JSON.stringify(cached));
+    const fetchImpl = (async () => {
+      throw new Error('should not fetch a valid legacy cache');
+    }) as unknown as typeof fetch;
+    const route = await loadOsmRoute(100, { cache: file, fetchImpl });
+    expect(route.name).toBe('Legacy line');
+    expect(route.attribution).toEqual([OSM_ATTRIBUTION]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('legacy cache format');
+  } finally {
+    restore();
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const simplifyResponse = {
+  elements: [
+    {
+      type: 'way',
+      id: 1,
+      tags: { building: 'yes' },
+      geometry: [
+        { lat: 37.66, lon: 127.08 },
+        { lat: 37.66, lon: 127.08005 },
+        { lat: 37.66005, lon: 127.08005 },
+        { lat: 37.66005, lon: 127.08 },
+        { lat: 37.66, lon: 127.08 },
+      ],
+    },
+    {
+      type: 'way',
+      id: 2,
+      tags: { highway: 'footway' },
+      geometry: [
+        { lat: 37.66, lon: 127.08 },
+        { lat: 37.660001, lon: 127.08001 },
+        { lat: 37.660002, lon: 127.08002 },
+        { lat: 37.67, lon: 127.09 },
+      ],
+    },
+    {
+      type: 'way',
+      id: 3,
+      tags: { highway: 'residential' },
+      geometry: [
+        { lat: 37.66, lon: 127.08 },
+        { lat: 37.67, lon: 127.09 },
+      ],
+    },
+  ],
+};
+const simplifyLayers = ['building', 'road_path', 'road_minor'] as const;
+
+test('loadOsmBasemap simplifies returned data without persisting by default', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const data = await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: simplifyLayers,
+      simplify: true,
+      fetchImpl: jsonFetch(simplifyResponse),
+    });
+    expect(data.features).toHaveLength(2);
+    const path = data.features.find((feature) => feature.properties?.layer === 'road_path');
+    expect(path?.geometry?.type).toBe('LineString');
+    if (path?.geometry?.type === 'LineString') {
+      expect(path.geometry.coordinates).toHaveLength(2);
+    }
+    const stored = storedEnvelope(file);
+    expect(stored.cache.params.simplify).toBeUndefined();
+    expect((stored.data as typeof data).features).toHaveLength(3);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmBasemap persists simplified data and reuses it', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const counter = { calls: 0 };
+    const options = {
+      cache: file,
+      layers: simplifyLayers,
+      simplify: true,
+      persistSimplify: true,
+      fetchImpl: jsonFetch(simplifyResponse, counter),
+    };
+    const first = await loadOsmBasemap(bbox, options);
+    expect(first.features).toHaveLength(2);
+    expect(counter.calls).toBe(1);
+    const stored = storedEnvelope(file);
+    expect(stored.cache.params.simplify).toEqual({
+      tolerance: 0.00005,
+      minBuildingSize: 0.0001,
+    });
+    expect((stored.data as typeof first).features).toHaveLength(2);
+    const second = await loadOsmBasemap(bbox, options);
+    expect(counter.calls).toBe(1);
+    expect(second.features).toEqual(first.features);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmBasemap refetches unsimplified data after a persisted simplification', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const counter = { calls: 0 };
+    await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: simplifyLayers,
+      simplify: true,
+      persistSimplify: true,
+      fetchImpl: jsonFetch(simplifyResponse, counter),
+    });
+    const unsimplified = await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: simplifyLayers,
+      fetchImpl: jsonFetch(simplifyResponse, counter),
+    });
+    expect(counter.calls).toBe(2);
+    expect(unsimplified.features).toHaveLength(3);
+    expect(unsimplified.features.map((feature) => feature.properties?.layer).sort()).toEqual([
+      'building',
+      'road_minor',
+      'road_path',
+    ]);
+    expect(storedEnvelope(file).cache.params.simplify).toBeUndefined();
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmBasemap validates simplify and persistSimplify options', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    await expect(loadOsmBasemap(bbox, { cache: file, persistSimplify: true })).rejects.toThrow(
+      /persistSimplify requires simplify/,
+    );
+    await expect(
+      loadOsmBasemap(bbox, { cache: file, simplify: { tolerance: -1 } }),
+    ).rejects.toThrow(/non-negative/);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const preciseResponse = {
+  elements: [
+    {
+      type: 'way',
+      id: 1,
+      tags: { natural: 'water' },
+      geometry: [
+        { lat: 37.654321, lon: 127.123456 },
+        { lat: 37.654999, lon: 127.124999 },
+      ],
+    },
+  ],
+};
+
+test('loadOsmBasemap rounds persisted coordinates to the requested precision', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    const data = await loadOsmBasemap(bbox, {
+      cache: file,
+      layers: ['water'],
+      precision: 3,
+      fetchImpl: jsonFetch(preciseResponse),
+    });
+    expect(data.features[0]!.geometry).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [127.123, 37.654],
+        [127.125, 37.655],
+      ],
+    });
+    const stored = storedEnvelope(file);
+    expect(stored.cache.params.precision).toBe(3);
+    expect((stored.data as typeof data).features[0]!.geometry).toEqual(data.features[0]!.geometry);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOsmBasemap rejects invalid precision values', async () => {
+  const { dir, file } = tempCache('basemap.json');
+  try {
+    await expect(loadOsmBasemap(bbox, { cache: file, precision: 11 })).rejects.toThrow(/precision/);
+  } finally {
+    clearCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const fallbackRouteResponse = {
+  elements: [
+    {
+      type: 'relation',
+      id: 200,
+      tags: { type: 'route', route: 'train', name: 'KTX', ref: 'KTX' },
+      members: [
+        { type: 'node', ref: 1, role: 'stop', lat: 35.11, lon: 129.04 },
+        { type: 'node', ref: 2, role: 'stop', lat: 35.2, lon: 129.02 },
+        { type: 'node', ref: 3, role: 'stop', lat: 35.3, lon: 129.0 },
+        { type: 'node', ref: 4, role: 'stop', lat: 35.4, lon: 128.98 },
+        { type: 'node', ref: 5, role: 'stop', lat: 35.5, lon: 128.96 },
+        {
+          type: 'node',
+          ref: 6,
+          role: 'stop',
+          lat: 35.6,
+          lon: 128.94,
+          tags: { 'name:en': 'Member Stop' },
+        },
+        {
+          type: 'way',
+          ref: 10,
+          role: '',
+          geometry: [
+            { lat: 35.11, lon: 129.04 },
+            { lat: 35.2, lon: 129.02 },
+            { lat: 35.3, lon: 129.0 },
+            { lat: 35.4, lon: 128.98 },
+            { lat: 35.5, lon: 128.96 },
+            { lat: 35.6, lon: 128.94 },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'node',
+      id: 1,
+      lat: 35.11,
+      lon: 129.04,
+      tags: { name: '', 'name:ko': '부산', 'name:en': 'Busan' },
+    },
+    {
+      type: 'node',
+      id: 2,
+      lat: 35.2,
+      lon: 129.02,
+      tags: { name: '   ', 'name:en': 'Busan Station' },
+    },
+    { type: 'node', id: 3, lat: 35.3, lon: 129.0, tags: { name: '', ref: 'KTX' } },
+    { type: 'node', id: 4, lat: 35.4, lon: 128.98, tags: { official_name: 'Seoul Station' } },
+    { type: 'node', id: 5, lat: 35.5, lon: 128.96, tags: { local_name: 'Daejeon' } },
+  ],
+};
+
+describe('parseOsmRoute station name fallback', () => {
+  test('falls back through localized names, ref, official/local names, and member tags', () => {
+    const route = parseOsmRoute(fallbackRouteResponse, 200);
+    expect(route.stations.map((station) => station.name)).toEqual([
+      '부산',
+      'Busan Station',
+      'KTX',
+      'Seoul Station',
+      'Daejeon',
+      'Member Stop',
+    ]);
+    expect(route.stations[2]!.code).toBe('KTX');
+  });
 });
