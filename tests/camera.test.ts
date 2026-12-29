@@ -7,7 +7,12 @@ import {
   fitBounds,
   identityCamera,
   lerpCamera,
+  linear,
+  renderFrame,
+  resolveCameraTimedKeys,
   screenToWorld,
+  timeline,
+  video,
   worldToScreen,
 } from '@video/renderer';
 
@@ -71,6 +76,67 @@ describe('lerpCamera and cameraKeyframes', () => {
     expect(cameraTrack.y).toBe(20);
     expect(cameraTrack.zoom).toBeCloseTo(8, 10);
     expect(cameraTrack.rotation).toBe(0.5);
+  });
+});
+
+describe('resolveCameraTimedKeys', () => {
+  test('resolves marker names and rejects unknown markers', () => {
+    const keys = resolveCameraTimedKeys(
+      [
+        ['start', { x: 0, y: 0, zoom: 1 }],
+        { at: 'zoomed', value: { x: 100, zoom: 4 }, ease: linear },
+      ],
+      { start: 1, zoomed: 3 },
+      'demo',
+    );
+    expect(cameraKeyframes(1, keys)).toEqual({ x: 0, y: 0, zoom: 1, rotation: 0 });
+    expect(cameraKeyframes(3, keys)).toEqual({ x: 100, y: 0, zoom: 4, rotation: 0 });
+    expect(() => resolveCameraTimedKeys([['missing', { x: 1 }]], { start: 0 }, 'demo')).toThrow(
+      'Timeline marker "missing" is not defined in demo (available: start)',
+    );
+  });
+});
+
+describe('video camera marker keys', () => {
+  test('accepts marker names from video.markers', () => {
+    const cues = timeline({ start: 1, zoomed: 3 });
+    const seen: Camera[] = [];
+    const spec = video({
+      name: 'camera-markers',
+      duration: 5,
+      markers: cues,
+      camera: [
+        ['start', { x: 0, y: 0, zoom: 1 }],
+        ['zoomed', { x: 100, y: 20, zoom: 4 }],
+      ],
+      render: (f) => {
+        seen.push({ ...f.camera });
+      },
+    });
+    const { ctx } = createMockCtx();
+    renderFrame(spec, ctx, 1);
+    renderFrame(spec, ctx, 2);
+    renderFrame(spec, ctx, 3);
+    expect(seen[0]).toEqual({ x: 0, y: 0, zoom: 1, rotation: 0 });
+    expect(seen[1]!.x).toBeCloseTo(50, 10);
+    expect(seen[1]!.zoom).toBeCloseTo(2, 10);
+    expect(seen[2]).toEqual({ x: 100, y: 20, zoom: 4, rotation: 0 });
+  });
+});
+
+describe('video camera marker errors', () => {
+  test('throws a clear error for an unknown marker', () => {
+    const spec = video({
+      name: 'broken-camera',
+      duration: 2,
+      markers: { start: 0 },
+      camera: [['missing', { x: 0 }]],
+      render: () => {},
+    });
+    const { ctx } = createMockCtx();
+    expect(() => renderFrame(spec, ctx, 0)).toThrow(
+      'Timeline marker "missing" is not defined in broken-camera (available: start)',
+    );
   });
 });
 

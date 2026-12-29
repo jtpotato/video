@@ -61,8 +61,10 @@ function resolveMarker(name: string, context: TimelineContext): number {
  * to place it relative to another declared marker (chains and negative offsets work;
  * cycles throw); for expressions spanning several markers, compute a `const` first and
  * pass it in. Reference markers by name from `f.at`, `f.tween`, `f.stagger`,
- * `f.fade`, scene windows, `camera` / `camera3d` keys, and journey starts — or read the
- * typed values directly off the returned object.
+ * `f.fade`, scene windows, 2D `camera` keys and 3D `camera3d` keys (resolved against
+ * `video.markers`; unknown names throw with the available markers listed), journey
+ * `start` / `end` times, and `journeyCamera` options — or read the typed values
+ * directly off the returned object.
  *
  * @param declarations Marker names mapped to seconds or `[name, offset]` references.
  *

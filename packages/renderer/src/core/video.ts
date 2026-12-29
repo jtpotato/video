@@ -2,13 +2,17 @@
 
 import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
-import { type Camera, type CameraKey, cameraKeyframes } from './camera.ts';
+import {
+  type Camera,
+  cameraKeyframes,
+  type CameraTimedKey,
+  resolveCameraTimedKeys,
+} from './camera.ts';
 import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
 import { resolveMarkerTime } from './timeline.ts';
 
-/** A video is a pure function from time (seconds) to pixels. */
 /** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec {
   /** Video name used for output filenames and error messages (default `'video'`). */
@@ -35,9 +39,10 @@ export interface VideoSpec {
   attribution?: AttributionItem | readonly AttributionItem[];
   /**
    * Camera track interpolated at `frame.time`, or a `(frame) => Camera` function
-   * evaluated per frame for follow-cameras; exposed as `frame.camera`.
+   * evaluated per frame for follow-cameras; exposed as `frame.camera`. Key `at`
+   * values accept seconds or timeline marker names resolved against `video.markers`.
    */
-  camera?: CameraKey[] | ((frame: Frame) => Camera);
+  camera?: CameraTimedKey[] | ((frame: Frame) => Camera);
   /** 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
   camera3d?: Camera3DTimedKey[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
@@ -80,6 +85,18 @@ export function video(options: VideoOptions): VideoSpec {
   return { name: 'video', width: 1920, height: 1080, fps: 60, ...options };
 }
 
+function videoCamera(video: VideoSpec, time: number): Camera | undefined {
+  if (!Array.isArray(video.camera)) {
+    return undefined;
+  }
+  return cameraKeyframes(
+    time,
+    resolveCameraTimedKeys(video.camera, video.markers, video.name),
+    undefined,
+    { width: video.width, height: video.height },
+  );
+}
+
 /** Render one frame of `video` at `time` into a Canvas2D context. */
 export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
   const frame = new Frame(ctx, {
@@ -89,9 +106,7 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     theme: video.theme,
     markers: video.markers,
     safe: attributionSafe(video),
-    camera: Array.isArray(video.camera)
-      ? cameraKeyframes(time, video.camera, undefined, { width: video.width, height: video.height })
-      : undefined,
+    camera: videoCamera(video, time),
     camera3d: video.camera3d
       ? camera3DKeyframes(
           time,
