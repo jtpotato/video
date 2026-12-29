@@ -15,7 +15,14 @@ import {
   type GeoJSONLod,
 } from './geojson.ts';
 import { locationToScreen } from './overlay.ts';
-import { type LonLat, lonLatToBounds } from './projection.ts';
+import {
+  type LonLat,
+  type LonLatBoundsLike,
+  lonLatToBounds,
+  lonLatToWorld,
+  WORLD_SIZE,
+  worldToLonLat,
+} from './projection.ts';
 
 /** Fixed OSM basemap layer taxonomy shared by the fetcher and `f.osm`. */
 export const OSM_LAYERS = [
@@ -315,17 +322,108 @@ export interface BakedOsmBasemap {
   at: Vec2;
   /** World-space size the raster covers. */
   size: Size;
+  /** Raster pixel dimensions (before world-space scaling). */
+  pixelSize: Size;
+  /** Display zoom the raster is sized for; strokes and LOD match live drawing at this zoom. */
+  targetZoom: number;
+  /** Raster pixels per screen pixel at `targetZoom` (actual oversampling factor). */
+  oversample: number;
 }
 
-/** Options for `bakeOsmBasemap()`. */
+/** Options for `bakeOsmBasemap()` and `createBakedBasemap()`. */
 export interface BakeOsmOptions extends OsmOptions {
-  /** Raster width in pixels; height follows the bounding box's world aspect. */
-  width: number;
+  /** Viewport the raster is sized for (default 1920×1080). */
+  viewport?: Size;
   /**
-   * Camera zoom the raster is expected to be drawn at (default: the bake zoom).
-   * Stroke widths are pre-scaled so they match normal live drawing at this zoom.
+   * Visible geographic span the raster is sized for, in degrees: a longitude span
+   * (like `visibleLonSpan()`/`cameraForSpan()`), or `[lonSpan, latSpan]` fitted inside
+   * `viewport`. Derives `targetZoom` and, when `width` is omitted, the raster width.
+   * When both `span` and `width` are omitted, the bbox is fitted across the viewport width.
+   */
+  span?: number | readonly [number, number];
+  /** Raster pixel density multiplier relative to the target viewport (default 2). */
+  oversample?: number;
+  /** Explicit raster width in pixels; overrides the span-derived width. */
+  width?: number;
+  /**
+   * Explicit display zoom for stroke and LOD scaling (default: derived from `span`,
+   * or the bake zoom when only `width` is given).
    */
   targetZoom?: number;
+}
+
+const DEFAULT_BAKE_VIEWPORT: Size = { width: 1920, height: 1080 };
+const DEFAULT_BAKE_OVERSAMPLE = 2;
+const MISSING_PLATFORM_MESSAGE =
+  'Baked OSM basemap needs an offscreen canvas: register a canvas platform (registerCanvasPlatform()) in headless hosts, or draw live with f.osm()';
+
+function positiveNumber(value: number, label: string): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${label} must be a positive number`);
+  }
+  return value;
+}
+
+function resolveBakeViewport(viewport: Size | undefined): Size {
+  const resolved = viewport ?? DEFAULT_BAKE_VIEWPORT;
+  return {
+    width: positiveNumber(resolved.width, 'viewport.width'),
+    height: positiveNumber(resolved.height, 'viewport.height'),
+  };
+}
+
+function spanZoom(
+  span: number | readonly [number, number],
+  viewport: Size,
+  bounds: Bounds,
+): number {
+  if (typeof span === 'number') {
+    return viewport.width / ((positiveNumber(span, 'span') / 360) * WORLD_SIZE);
+  }
+  const [lonSpan, latSpan] = span;
+  positiveNumber(lonSpan, 'span[0]');
+  positiveNumber(latSpan, 'span[1]');
+  const center = worldToLonLat([(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2]);
+  const top = lonLatToWorld([center[0], center[1] + latSpan / 2])[1];
+  const bottom = lonLatToWorld([center[0], center[1] - latSpan / 2])[1];
+  const zoomX = viewport.width / ((lonSpan / 360) * WORLD_SIZE);
+  const zoomY = viewport.height / Math.max(1e-9, Math.abs(bottom - top));
+  return Math.min(zoomX, zoomY);
+}
+
+function resolveTargetZoom(options: BakeOsmOptions, viewport: Size, bounds: Bounds): number {
+  if (options.targetZoom !== undefined) {
+    return positiveNumber(options.targetZoom, 'targetZoom');
+  }
+  const worldWidth = bounds.maxX - bounds.minX;
+  if (options.span !== undefined) {
+    return spanZoom(options.span, viewport, bounds);
+  }
+  if (options.width !== undefined) {
+    return positiveNumber(options.width, 'width') / worldWidth;
+  }
+  return viewport.width / worldWidth;
+}
+
+function resolveRasterWidth(
+  options: BakeOsmOptions,
+  bounds: Bounds,
+  targetZoom: number,
+  oversample: number,
+): number {
+  if (options.width !== undefined) {
+    return Math.max(1, Math.round(positiveNumber(options.width, 'width')));
+  }
+  const worldWidth = bounds.maxX - bounds.minX;
+  return Math.max(1, Math.ceil(worldWidth * targetZoom * oversample));
+}
+
+function bakeBounds(bbox: LonLatBoundsLike): Bounds {
+  const bounds = lonLatToBounds(bbox);
+  if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) {
+    throw new Error('bakeOsmBasemap() needs a non-empty bbox');
+  }
+  return bounds;
 }
 
 function scaledStrokeStyle(style: ShapeStyle, scale: number): ShapeStyle {
@@ -346,11 +444,11 @@ function scaledFeatureStyle(base: FeatureStyleFn, scale: number): FeatureStyleFn
   };
 }
 
-function bakeCamera(bounds: Bounds, width: number): Camera {
+function bakeCamera(bounds: Bounds, zoom: number): Camera {
   return {
     x: (bounds.minX + bounds.maxX) / 2,
     y: (bounds.minY + bounds.maxY) / 2,
-    zoom: width / (bounds.maxX - bounds.minX),
+    zoom,
     rotation: 0,
   };
 }
@@ -382,62 +480,97 @@ function drawBakedOsm(draw: BakedOsmDraw): void {
 /**
  * Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
  *
- * Draw the result with `f.image(baked.image, baked.at, baked.size)` inside
- * `f.withCamera()` so a static basemap costs one image blit per frame instead of
- * re-rasterizing vector geometry as the camera zooms. Pass `targetZoom` so stroke
- * widths and LOD match normal live drawing at the zoom the raster is shown at.
+ * Size the raster from the visible map view with `span` and `viewport` (or pass an
+ * explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live
+ * `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for
+ * crisp downscaling without changing world-space placement.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` the raster covers.
+ * Draw the result in world space with `f.worldImage(baked.image, baked.at, baked.size)`.
+ * For lazy, memoized baking with missing-platform reporting use `createBakedBasemap()`.
+ *
+ * @param bbox Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.
  * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layer filter, style overrides, target zoom, and raster width.
+ * @param options Palette, layers, styles, viewport/span/oversample, and explicit width/targetZoom.
  * @returns The raster and its world-space placement, or `undefined` without offscreen canvas support.
+ *
+ * @example
+ * ```ts
+ * const baked = bakeOsmBasemap(bbox, data, {
+ *   variant: 'light',
+ *   span: 0.32,
+ *   viewport: { width: 1920, height: 1080 },
+ * });
+ * if (baked) {
+ *   frame.worldImage(baked.image, baked.at, baked.size);
+ * }
+ * ```
  */
 export function bakeOsmBasemap(
-  bbox: [west: number, south: number, east: number, north: number],
+  bbox: LonLatBoundsLike,
   data: unknown,
-  options: BakeOsmOptions,
+  options: BakeOsmOptions = {},
 ): BakedOsmBasemap | undefined {
   const geo = osmGeoJSON(data);
-  const palette = OSM_STYLES[options.variant ?? 'dark'];
-  const bounds = lonLatToBounds({ west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3] });
-  const width = Math.max(1, Math.round(options.width));
-  const height = Math.max(
-    1,
-    Math.round((width * (bounds.maxY - bounds.minY)) / (bounds.maxX - bounds.minX)),
-  );
-  const surface = createOffscreenSurface(width, height);
+  const bounds = bakeBounds(bbox);
+  const viewport = resolveBakeViewport(options.viewport);
+  const oversample = positiveNumber(options.oversample ?? DEFAULT_BAKE_OVERSAMPLE, 'oversample');
+  const targetZoom = resolveTargetZoom(options, viewport, bounds);
+  const worldWidth = bounds.maxX - bounds.minX;
+  const worldHeight = bounds.maxY - bounds.minY;
+  const pixelWidth = resolveRasterWidth(options, bounds, targetZoom, oversample);
+  const pixelHeight = Math.max(1, Math.round((pixelWidth * worldHeight) / worldWidth));
+  const surface = createOffscreenSurface(pixelWidth, pixelHeight);
   if (!surface) {
     return undefined;
   }
-  const camera = bakeCamera(bounds, width);
-  const strokeScale = options.targetZoom === undefined ? 1 : camera.zoom / options.targetZoom;
+  const bakeZoom = pixelWidth / worldWidth;
+  const strokeScale = bakeZoom / targetZoom;
+  const palette = OSM_STYLES[options.variant ?? 'dark'];
   const baseStyle = cachedOsmFeatureStyle(geo, palette, options, osmOptionsKey(options));
   drawBakedOsm({
     surface,
-    size: { width, height },
+    size: { width: pixelWidth, height: pixelHeight },
     geo,
-    camera,
+    camera: bakeCamera(bounds, bakeZoom),
     featureStyle: scaledFeatureStyle(baseStyle, strokeScale),
     lod: bakeLod(options, strokeScale),
   });
   return {
     image: surface.canvas as CanvasImageSource,
     at: [bounds.minX, bounds.minY],
-    size: { width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY },
+    size: { width: worldWidth, height: worldHeight },
+    pixelSize: { width: pixelWidth, height: pixelHeight },
+    targetZoom,
+    oversample: strokeScale,
   };
 }
 
-function scaleLodSizes(lod: GeoJSONLod, scale: number): GeoJSONLod {
-  const scaled: GeoJSONLod = {
-    minFeatureSize: lod.minFeatureSize === undefined ? undefined : lod.minFeatureSize * scale,
-    layerMinSize: lod.layerMinSize
-      ? Object.fromEntries(
-          Object.entries(lod.layerMinSize).map(([layer, size]) => [layer, size * scale]),
-        )
-      : undefined,
-    layerZooms: lod.layerZooms,
-  };
-  return scaled;
+function scaleLodSizes(
+  sizes: Record<string, number> | undefined,
+  scale: number,
+): Record<string, number> | undefined {
+  if (!sizes) {
+    return undefined;
+  }
+  return Object.fromEntries(Object.entries(sizes).map(([layer, size]) => [layer, size * scale]));
+}
+
+function scaleLodZooms(
+  zooms: Record<string, { minZoom?: number; maxZoom?: number }> | undefined,
+  scale: number,
+): Record<string, { minZoom?: number; maxZoom?: number }> | undefined {
+  if (!zooms) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    Object.entries(zooms).map(([layer, range]) => [
+      layer,
+      {
+        minZoom: range.minZoom === undefined ? undefined : range.minZoom * scale,
+        maxZoom: range.maxZoom === undefined ? undefined : range.maxZoom * scale,
+      },
+    ]),
+  );
 }
 
 function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | undefined {
@@ -445,7 +578,114 @@ function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | und
   if (!lod || strokeScale === 1) {
     return lod;
   }
-  return scaleLodSizes(lod, 1 / strokeScale);
+  return {
+    minFeatureSize: lod.minFeatureSize === undefined ? undefined : lod.minFeatureSize * strokeScale,
+    layerMinSize: scaleLodSizes(lod.layerMinSize, strokeScale),
+    layerZooms: scaleLodZooms(lod.layerZooms, strokeScale),
+  };
+}
+
+/** Options for `createBakedBasemap()`. */
+export interface BakedBasemapOptions extends BakeOsmOptions {
+  /**
+   * How to handle a host without offscreen canvas support when the raster is first
+   * needed: `'warn'` logs one clear warning and makes `draw()` return false (default),
+   * `'throw'` throws a clear error, `'silent'` returns false without logging.
+   */
+  missingPlatform?: 'warn' | 'throw' | 'silent';
+}
+
+/** A lazily baked, memoized OSM basemap positioned in world space. */
+export interface BakedBasemap {
+  /** True once the raster has been baked successfully. */
+  readonly baked: boolean;
+  /** Bake on first call and return the memoized raster (`undefined` without an offscreen canvas). */
+  get(): BakedOsmBasemap | undefined;
+  /**
+   * Draw the raster in world space (lazily baking once on first draw).
+   *
+   * @param frame Current frame.
+   * @param camera Camera to draw with (default `frame.camera`).
+   * @returns `true` when the raster drew, `false` when the host has no offscreen canvas.
+   */
+  draw(frame: Frame, camera?: Camera): boolean;
+}
+
+interface MissingState {
+  warned: boolean;
+}
+
+function reportMissingPlatform(
+  mode: BakedBasemapOptions['missingPlatform'],
+  state: MissingState,
+): void {
+  if (mode === 'throw') {
+    throw new Error(MISSING_PLATFORM_MESSAGE);
+  }
+  if (mode === 'silent' || state.warned) {
+    return;
+  }
+  state.warned = true;
+  console.warn(MISSING_PLATFORM_MESSAGE);
+}
+
+/**
+ * Create a lazily baked, memoized OSM basemap handle.
+ *
+ * The raster is baked on the first `get()` or `draw()` call instead of at module load,
+ * then reused for every frame. When the host cannot create an offscreen canvas,
+ * `draw()` returns `false` so the caller can fall back to live `f.osm()` drawing;
+ * `missingPlatform` controls whether that is warned once (default), thrown, or silent.
+ *
+ * @param bbox Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.
+ * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
+ * @param options Palette, layers, styles, viewport/span/oversample, and missing-platform mode.
+ *
+ * @example
+ * ```ts
+ * const city = createBakedBasemap(bbox, data, {
+ *   variant: 'light',
+ *   span: 0.32,
+ *   viewport: { width: 1920, height: 1080 },
+ * });
+ * // in render(frame):
+ * if (!city.draw(f)) {
+ *   f.osm(data, { variant: 'light' });
+ * }
+ * ```
+ */
+export function createBakedBasemap(
+  bbox: LonLatBoundsLike,
+  data: unknown,
+  options: BakedBasemapOptions = {},
+): BakedBasemap {
+  const { missingPlatform, ...bakeOptions } = options;
+  let cached: BakedOsmBasemap | undefined;
+  const state: MissingState = { warned: false };
+  const get = (): BakedOsmBasemap | undefined => {
+    if (cached) {
+      return cached;
+    }
+    cached = bakeOsmBasemap(bbox, data, bakeOptions);
+    if (!cached) {
+      reportMissingPlatform(missingPlatform, state);
+    }
+    return cached;
+  };
+  return {
+    get baked(): boolean {
+      return cached !== undefined;
+    },
+    get,
+    draw(frame: Frame, camera?: Camera): boolean {
+      const baked = get();
+      if (!baked) {
+        return false;
+      }
+      frame.worldImage(baked.image, baked.at, baked.size, camera);
+      return true;
+    },
+  };
 }
 
 /** Options for `drawPoints()` / `f.points()`. */

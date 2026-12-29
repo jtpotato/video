@@ -1,16 +1,28 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
+import { createCanvas } from '@napi-rs/canvas';
 import {
   asGeoJSON,
   bakeOsmBasemap,
+  cameraForSpan,
+  clearLayerCache,
+  createBakedBasemap,
   Frame,
+  lonLatToBounds,
   lonLatToWorld,
   OSM_STYLES,
   registerCanvasPlatform,
   resetCanvasPlatform,
+  WORLD_SIZE,
 } from '@video/renderer';
 
+import { registerHostPlatform } from '../packages/renderer/src/host/platform.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
+
+afterEach(() => {
+  resetCanvasPlatform();
+  clearLayerCache();
+});
 
 function makeFrame(camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 }) {
   const { ctx, calls, writes } = createMockCtx();
@@ -243,26 +255,462 @@ describe('f.points and GeoJSON point radius', () => {
   });
 });
 
-describe('bakeOsmBasemap', () => {
-  test('rasterizes into a world-space rectangle', () => {
-    const { ctx, calls } = createMockCtx();
+const BAKE_VIEWPORT = { width: 1920, height: 1080 };
+
+const ROAD_FIXTURE = {
+  type: 'FeatureCollection' as const,
+  features: [
+    {
+      type: 'Feature' as const,
+      properties: { layer: 'road_major' },
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [0, 0],
+          [1, 0],
+        ],
+      },
+    },
+  ],
+};
+
+const TINY_BUILDING_FIXTURE = {
+  type: 'FeatureCollection' as const,
+  features: [
+    {
+      type: 'Feature' as const,
+      properties: { layer: 'building' },
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: [
+          [
+            [0, 0],
+            [0.0001, 0],
+            [0.0001, 0.0001],
+            [0, 0.0001],
+            [0, 0],
+          ],
+        ],
+      },
+    },
+  ],
+};
+
+const COMPARISON_FIXTURE = {
+  type: 'FeatureCollection' as const,
+  features: [
+    {
+      type: 'Feature' as const,
+      properties: { layer: 'green' },
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: [
+          [
+            [0.1, 0.05],
+            [0.6, 0.05],
+            [0.6, 0.35],
+            [0.1, 0.35],
+            [0.1, 0.05],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature' as const,
+      properties: { layer: 'road_major' },
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [0.05, 0.25],
+          [0.95, 0.25],
+        ],
+      },
+    },
+  ],
+};
+
+function zoomForSpan(span: number, viewport = BAKE_VIEWPORT): number {
+  return viewport.width / ((span / 360) * WORLD_SIZE);
+}
+
+function registerMockSurface() {
+  const surface = createMockCtx();
+  const sizes: { width: number; height: number }[] = [];
+  registerCanvasPlatform({
+    createCanvas: (width, height) => {
+      sizes.push({ width, height });
+      return { canvas: {} as CanvasImageSource, ctx: surface.ctx };
+    },
+  });
+  return { ...surface, sizes };
+}
+
+function lineWidths(writes: { name: string; value: unknown }[]): number[] {
+  return writes.filter((write) => write.name === 'lineWidth').map((write) => write.value as number);
+}
+
+function hasLineWidth(writes: { name: string; value: unknown }[], expected: number): boolean {
+  return lineWidths(writes).some((width) => Math.abs(width - expected) < 1e-9);
+}
+
+function renderLive(
+  fixture: unknown,
+  camera: { x: number; y: number; zoom: number; rotation: number },
+  viewport: { width: number; height: number },
+): Uint8ClampedArray {
+  const canvas = createCanvas(viewport.width, viewport.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const frame = new Frame(ctx, { ...viewport, time: 0, camera });
+  frame.clear('#000000');
+  frame.osm(fixture, { variant: 'light' });
+  return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
+}
+
+function renderBaked(
+  baked: NonNullable<ReturnType<typeof bakeOsmBasemap>>,
+  camera: { x: number; y: number; zoom: number; rotation: number },
+  viewport: { width: number; height: number },
+): Uint8ClampedArray {
+  const canvas = createCanvas(viewport.width, viewport.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const frame = new Frame(ctx, { ...viewport, time: 0, camera });
+  frame.clear('#000000');
+  frame.worldImage(baked.image, baked.at, baked.size);
+  return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
+}
+
+function pixelStats(live: Uint8ClampedArray, rendered: Uint8ClampedArray) {
+  let sum = 0;
+  let lit = 0;
+  for (let i = 0; i < live.length; i += 4) {
+    sum +=
+      Math.abs(live[i]! - rendered[i]!) +
+      Math.abs(live[i + 1]! - rendered[i + 1]!) +
+      Math.abs(live[i + 2]! - rendered[i + 2]!);
+    if (rendered[i]! + rendered[i + 1]! + rendered[i + 2]! > 30) {
+      lit++;
+    }
+  }
+  return { mean: sum / (live.length / 4) / 3, lit };
+}
+
+describe('bakeOsmBasemap legacy options', () => {
+  test('rasterizes into a world-space rectangle with width/targetZoom', () => {
+    const { ctx, calls, writes } = createMockCtx();
     registerCanvasPlatform({
       createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx }),
     });
-    const baked = bakeOsmBasemap([0, 0, 1, 1], osmDrawFixture, { variant: 'light', width: 200 });
-    resetCanvasPlatform();
+    const baked = bakeOsmBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      targetZoom: 100,
+    });
     const topLeft = lonLatToWorld([0, 1]);
     const bottomRight = lonLatToWorld([1, 0]);
+    const worldWidth = bottomRight[0] - topLeft[0];
     expect(baked?.at[0]).toBeCloseTo(topLeft[0]);
     expect(baked?.at[1]).toBeCloseTo(topLeft[1]);
-    expect(baked?.size.width).toBeCloseTo(bottomRight[0] - topLeft[0]);
+    expect(baked?.size.width).toBeCloseTo(worldWidth);
     expect(baked?.size.height).toBeCloseTo(bottomRight[1] - topLeft[1]);
+    expect(baked?.pixelSize.width).toBe(200);
+    expect(baked?.targetZoom).toBe(100);
+    expect(baked?.oversample).toBeCloseTo(200 / worldWidth / 100, 8);
     expect(calls.some((call) => call.name === 'fill')).toBe(true);
+    expect(hasLineWidth(writes, 5 / 100)).toBe(true);
   });
 
   test('returns undefined without offscreen canvas support', () => {
     resetCanvasPlatform();
     const baked = bakeOsmBasemap([0, 0, 1, 1], osmDrawFixture, { variant: 'light', width: 200 });
     expect(baked).toBeUndefined();
+  });
+});
+
+describe('bakeOsmBasemap span sizing', () => {
+  test('derives width, targetZoom, and oversample from viewport and span', () => {
+    const mock = registerMockSurface();
+    const span = 0.32;
+    const baked = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      span,
+      viewport: BAKE_VIEWPORT,
+    });
+    expect(baked).toBeDefined();
+    const bounds = lonLatToBounds([0, 0, 1, 1]);
+    const worldWidth = bounds.maxX - bounds.minX;
+    const worldHeight = bounds.maxY - bounds.minY;
+    const expectedZoom = zoomForSpan(span);
+    const expectedWidth = Math.ceil(worldWidth * expectedZoom * 2);
+    const expectedHeight = Math.max(1, Math.round((expectedWidth * worldHeight) / worldWidth));
+    expect(mock.sizes).toEqual([{ width: expectedWidth, height: expectedHeight }]);
+    expect(baked!.targetZoom).toBeCloseTo(expectedZoom, 8);
+    expect(baked!.pixelSize).toEqual({ width: expectedWidth, height: expectedHeight });
+    expect(baked!.oversample).toBeCloseTo(expectedWidth / worldWidth / expectedZoom, 8);
+    expect(baked!.oversample).toBeGreaterThanOrEqual(2);
+    expect(baked!.oversample).toBeLessThan(2.01);
+    expect(hasLineWidth(mock.writes, 5 / expectedZoom)).toBe(true);
+  });
+});
+
+describe('bakeOsmBasemap region targetZoom', () => {
+  test('region spans derive their own targetZoom instead of a close span', () => {
+    const mock = registerMockSurface();
+    const regionZoom = zoomForSpan(0.55);
+    const baked = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      span: 0.55,
+      viewport: BAKE_VIEWPORT,
+    });
+    expect(baked?.targetZoom).toBeCloseTo(regionZoom, 8);
+    expect(baked?.targetZoom).not.toBeCloseTo(zoomForSpan(0.32), 2);
+    expect(hasLineWidth(mock.writes, 5 / regionZoom)).toBe(true);
+  });
+});
+
+describe('bakeOsmBasemap oversample', () => {
+  test('oversample multiplies raster density without changing strokes', () => {
+    const single = registerMockSurface();
+    const base = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      span: 0.32,
+      viewport: BAKE_VIEWPORT,
+      oversample: 1,
+    });
+    const doubled = registerMockSurface();
+    const high = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      span: 0.32,
+      viewport: BAKE_VIEWPORT,
+      oversample: 2,
+    });
+    expect(base).toBeDefined();
+    expect(high).toBeDefined();
+    expect(high!.pixelSize.width).toBeGreaterThanOrEqual(base!.pixelSize.width * 2 - 1);
+    expect(high!.targetZoom).toBeCloseTo(base!.targetZoom, 8);
+    expect(high!.size).toEqual(base!.size);
+    expect(high!.oversample / base!.oversample).toBeCloseTo(2, 2);
+    expect(lineWidths(doubled.writes)[0]).toBeCloseTo(lineWidths(single.writes)[0]!, 8);
+  });
+});
+
+describe('bakeOsmBasemap LOD', () => {
+  test('scales LOD thresholds for display zoom, not oversampled bake zoom', () => {
+    const mock = registerMockSurface();
+    const skipSpan = (BAKE_VIEWPORT.width * 360) / (WORLD_SIZE * 1000);
+    const skipped = bakeOsmBasemap([0, 0, 1, 1], TINY_BUILDING_FIXTURE, {
+      variant: 'light',
+      span: skipSpan,
+      viewport: BAKE_VIEWPORT,
+    });
+    expect(skipped?.targetZoom).toBeCloseTo(1000, 6);
+    expect(mock.calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    mock.calls.length = 0;
+    const keepSpan = (BAKE_VIEWPORT.width * 360) / (WORLD_SIZE * 1200);
+    const kept = bakeOsmBasemap([0, 0, 1, 1], TINY_BUILDING_FIXTURE, {
+      variant: 'light',
+      span: keepSpan,
+      viewport: BAKE_VIEWPORT,
+    });
+    expect(kept?.targetZoom).toBeCloseTo(1200, 6);
+    expect(mock.calls.filter((call) => call.name === 'fill').length).toBeGreaterThan(0);
+  });
+});
+
+describe('bakeOsmBasemap bounds and spans', () => {
+  test('accepts object bounds and a [lonSpan, latSpan] tuple span', () => {
+    registerMockSurface();
+    const center: [number, number] = [127, 37.5];
+    const bbox = {
+      west: center[0] - 0.1,
+      south: center[1] - 0.1,
+      east: center[0] + 0.1,
+      north: center[1] + 0.1,
+    };
+    const baked = bakeOsmBasemap(bbox, ROAD_FIXTURE, {
+      variant: 'light',
+      span: [0.4, 0.2],
+      viewport: BAKE_VIEWPORT,
+    });
+    const expected = cameraForSpan(center, [0.4, 0.2], BAKE_VIEWPORT).zoom;
+    expect(baked?.targetZoom).toBeCloseTo(expected, 2);
+    const tuple = bakeOsmBasemap([bbox.west, bbox.south, bbox.east, bbox.north], ROAD_FIXTURE, {
+      variant: 'light',
+      span: [0.4, 0.2],
+      viewport: BAKE_VIEWPORT,
+    });
+    expect(tuple?.targetZoom).toBeCloseTo(baked?.targetZoom ?? 0, 8);
+    expect(tuple?.pixelSize).toEqual(baked?.pixelSize);
+  });
+});
+
+describe('bakeOsmBasemap default fit', () => {
+  test('fits the bbox across the viewport when span and width are omitted', () => {
+    registerMockSurface();
+    const baked = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { variant: 'light' });
+    const bounds = lonLatToBounds([0, 0, 1, 1]);
+    const worldWidth = bounds.maxX - bounds.minX;
+    expect(baked?.targetZoom).toBeCloseTo(1920 / worldWidth, 8);
+    expect(baked?.pixelSize.width).toBe(Math.ceil(worldWidth * (baked?.targetZoom ?? 0) * 2));
+    expect(Math.abs((baked?.pixelSize.width ?? 0) - 3840)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('bakeOsmBasemap validation', () => {
+  test('validates bake options with clear errors', () => {
+    registerMockSurface();
+    expect(() => bakeOsmBasemap([1, 0, 0, 1], ROAD_FIXTURE, { variant: 'light' })).toThrow(
+      /non-empty bbox/,
+    );
+    expect(() => bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { span: 0 })).toThrow(/span/);
+    expect(() => bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { oversample: -1 })).toThrow(
+      /oversample/,
+    );
+    expect(() => bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { targetZoom: 0 })).toThrow(
+      /targetZoom/,
+    );
+    expect(() =>
+      bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { viewport: { width: 0, height: 100 } }),
+    ).toThrow(/viewport/);
+  });
+});
+
+describe('bakeOsmBasemap real canvas', () => {
+  test('baked raster matches live drawing at targetZoom', () => {
+    registerHostPlatform();
+    const viewport = { width: 400, height: 240 };
+    const bbox = { west: 0, south: 0, east: 1, north: 0.5 };
+    const baked = bakeOsmBasemap(bbox, COMPARISON_FIXTURE, {
+      variant: 'light',
+      span: 1,
+      viewport,
+      oversample: 2,
+    });
+    expect(baked).toBeDefined();
+    const bounds = lonLatToBounds(bbox);
+    const camera = {
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: (bounds.minY + bounds.maxY) / 2,
+      zoom: baked!.targetZoom,
+      rotation: 0,
+    };
+    const live = renderLive(COMPARISON_FIXTURE, camera, viewport);
+    const rendered = renderBaked(baked!, camera, viewport);
+    const stats = pixelStats(live, rendered);
+    expect(stats.lit).toBeGreaterThan(1000);
+    expect(stats.mean).toBeLessThan(3);
+  });
+});
+
+describe('createBakedBasemap lazy draw', () => {
+  test('bakes lazily once and draws in world space', () => {
+    let bakes = 0;
+    const surface = createMockCtx();
+    registerCanvasPlatform({
+      createCanvas: () => {
+        bakes++;
+        return { canvas: {} as CanvasImageSource, ctx: surface.ctx };
+      },
+    });
+    const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+    });
+    expect(handle.baked).toBe(false);
+    expect(bakes).toBe(0);
+    const first = handle.get();
+    expect(first).toBeDefined();
+    expect(handle.baked).toBe(true);
+    expect(bakes).toBe(1);
+    expect(handle.get()).toBe(first);
+    expect(bakes).toBe(1);
+    const { ctx, calls } = createMockCtx();
+    const camera = { x: 2048, y: 2048, zoom: 2, rotation: 0 };
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera });
+    expect(handle.draw(frame)).toBe(true);
+    expect(bakes).toBe(1);
+    expect(calls.find((call) => call.name === 'drawImage')?.args).toEqual([
+      first!.image,
+      first!.at[0],
+      first!.at[1],
+      first!.size.width,
+      first!.size.height,
+    ]);
+    expect(calls.some((call) => call.name === 'scale')).toBe(true);
+  });
+});
+
+describe('createBakedBasemap missing platform', () => {
+  test('warns once and draw returns false', () => {
+    resetCanvasPlatform();
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+        variant: 'light',
+        width: 200,
+      });
+      expect(handle.get()).toBeUndefined();
+      const { ctx } = createMockCtx();
+      const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+      expect(handle.draw(frame)).toBe(false);
+      expect(handle.baked).toBe(false);
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('offscreen canvas');
+  });
+});
+
+describe('createBakedBasemap missing platform modes', () => {
+  test('supports throw and silent modes', () => {
+    resetCanvasPlatform();
+    const throwing = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      missingPlatform: 'throw',
+    });
+    expect(() => throwing.get()).toThrow(/offscreen canvas/);
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const silent = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+        variant: 'light',
+        width: 200,
+        missingPlatform: 'silent',
+      });
+      expect(silent.get()).toBeUndefined();
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings).toHaveLength(0);
+  });
+});
+
+describe('createBakedBasemap late platform', () => {
+  test('retries baking when a canvas platform is registered later', () => {
+    resetCanvasPlatform();
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    let handle;
+    try {
+      handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+        variant: 'light',
+        width: 200,
+      });
+      expect(handle.get()).toBeUndefined();
+    } finally {
+      console.warn = original;
+    }
+    const surface = createMockCtx();
+    registerCanvasPlatform({
+      createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: surface.ctx }),
+    });
+    expect(handle?.get()).toBeDefined();
+    expect(handle?.baked).toBe(true);
+    expect(warnings).toHaveLength(1);
   });
 });

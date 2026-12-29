@@ -293,7 +293,11 @@ export class Frame {
   /**
    * Project a world-space point to screen pixels using `camera` (default current).
    *
-   * @param point World-space point.
+   * The point is already in Web Mercator world pixels (for example from
+   * `lonLatToWorld()`). To project a geographic `[lon, lat]` location directly, use
+   * `screen(location, camera)` instead.
+   *
+   * @param point World-space point `[x, y]` in Web Mercator pixels.
    * @param camera Camera to project with (default `frame.camera`).
    */
   toScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
@@ -601,11 +605,14 @@ export class Frame {
   }
 
   /**
-   * Draw a loaded image at `[x, y]`, optionally scaled to `size`.
+   * Draw a loaded image in screen pixels at `[x, y]`, optionally scaled to `size`.
+   *
+   * For a world-space raster that should pan and zoom with the map (such as the
+   * output of `bakeOsmBasemap()`), use `worldImage()` instead.
    *
    * @param image Loaded image (see `loadImage()`).
-   * @param at Top-left position `[x, y]` in pixels.
-   * @param size Optional target size in pixels; omit to draw at natural size.
+   * @param at Top-left position `[x, y]` in screen pixels.
+   * @param size Optional target size in screen pixels; omit to draw at natural size.
    */
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void {
     if (size) {
@@ -613,6 +620,30 @@ export class Frame {
     } else {
       this.ctx.drawImage(image, x, y);
     }
+  }
+
+  /**
+   * Draw a loaded image in world coordinates under a camera transform.
+   *
+   * Use for world-space rasters such as `bakeOsmBasemap()` output: `at` and `size` are
+   * world pixels, so the image pans and zooms with the map. For screen-space images use
+   * `image()`.
+   *
+   * @param image Loaded image or baked raster.
+   * @param at World-space top-left position `[x, y]`.
+   * @param size Optional world-space size; omit to draw at the image's natural size in world units.
+   * @param camera Camera to draw with (default `frame.camera`).
+   *
+   * @example
+   * ```ts
+   * const baked = bakeOsmBasemap(bbox, data, { span: 0.32 });
+   * if (baked) {
+   *   f.worldImage(baked.image, baked.at, baked.size);
+   * }
+   * ```
+   */
+  worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void {
+    this.withCamera(camera, () => this.image(image, at, size));
   }
 
   /**
@@ -736,12 +767,16 @@ export class Frame {
   }
 
   /**
-   * Screen-space position of a `[lon, lat]` location.
+   * Screen-space position of a geographic `[lon, lat]` location.
+   *
+   * Converts lon/lat degrees to Web Mercator world pixels and projects them through
+   * `camera`. For an already-projected world point use `toScreen(point, camera)`.
    *
    * @param location Location `[lon, lat]` in degrees.
+   * @param camera Camera to project with (default `frame.camera`).
    */
-  screen(location: LonLat): Vec2 {
-    return locationToScreen(location, this);
+  screen(location: LonLat, camera: Camera = this.camera): Vec2 {
+    return locationToScreen(location, this, camera);
   }
 
   /**

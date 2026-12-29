@@ -52,8 +52,14 @@ export function basemapLayer(data: BasemapSource, options: BasemapLayerOptions =
 export interface WorldMapData {
   /** Country polygons. */
   countries: GeoJSON;
-  /** Shared country borders. */
+  /** Shared country borders (stroked once, without duplicate country outlines). */
   borders: GeoJSON;
+  /**
+   * Optional land polygons (from `loadWorldMap().land`). When present, `worldLayer()`
+   * fills them by default and skips the default country fill so coastlines come from
+   * one source.
+   */
+  land?: GeoJSON;
 }
 
 /** A style value or a per-frame style factory for `worldLayer()`. */
@@ -65,9 +71,18 @@ export interface WorldLayerOptions {
   clear?: string | false;
   /** Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`). */
   grid?: GraticuleOptions | false;
-  /** Country fill/border style, or `false` to skip (default land fill with a 1.2px border). */
+  /**
+   * Land fill style for `world.land`, or `false` to skip it (default `{ fill: theme.land }`
+   * when `world.land` is present).
+   */
+  land?: WorldStyleValue;
+  /**
+   * Country style, or `false` to skip it. Defaults to a fill-only `{ fill: theme.land }`
+   * when `world.land` is absent, and to skipped when `world.land` provides the land fill.
+   * Borders are stroked once by `borders`.
+   */
   countries?: WorldStyleValue;
-  /** Shared-border style, or `false` to skip (default 1.4px border at 0.85 alpha). */
+  /** Shared-border style, or `false` to skip it (default 1.4px `theme.border` at 0.85 alpha). */
   borders?: WorldStyleValue;
   /** Opacity multiplier 0..1 (default 1). */
   alpha?: number;
@@ -76,7 +91,7 @@ export interface WorldLayerOptions {
 function resolveWorldStyle(
   value: WorldStyleValue | undefined,
   frame: Frame,
-  fallback: GeoJSONStyle,
+  fallback: GeoJSONStyle | undefined,
 ): GeoJSONStyle | undefined {
   if (value === false) {
     return undefined;
@@ -87,12 +102,40 @@ function resolveWorldStyle(
   return typeof value === 'function' ? value(frame) : value;
 }
 
+function drawWorldData(world: WorldMapData, frame: Frame, options: WorldLayerOptions): void {
+  const land = resolveWorldStyle(
+    options.land,
+    frame,
+    world.land ? { fill: frame.theme.land } : undefined,
+  );
+  if (land && world.land) {
+    frame.geo(world.land, land);
+  }
+  const countries = resolveWorldStyle(
+    options.countries,
+    frame,
+    world.land ? undefined : { fill: frame.theme.land },
+  );
+  if (countries) {
+    frame.geo(world.countries, countries);
+  }
+  const borders = resolveWorldStyle(options.borders, frame, {
+    stroke: frame.theme.border,
+    width: 1.4,
+    alpha: 0.85,
+  });
+  if (borders) {
+    frame.geo(world.borders, borders);
+  }
+}
+
 /**
- * Render layer: clear to water color, draw the graticule, country fills, and shared
- * borders for a whole-world backdrop.
+ * Render layer: clear to water color, draw the graticule, land/country fill, and shared
+ * borders for a whole-world backdrop. Shared borders are stroked once by default
+ * (country fills have no outline), so borders never double-stroke.
  *
- * @param world World datasets (`countries` and `borders`).
- * @param options Clear color, grid, country/border styles, and opacity.
+ * @param world World datasets (`countries`, `borders`, and optional `land`).
+ * @param options Clear color, grid, land/country/border styles, and opacity.
  */
 export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw {
   return (frame) => {
@@ -103,22 +146,7 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
       if (options.grid !== false) {
         frame.grid(options.grid ?? { step: 10, alpha: 0.55, labels: true });
       }
-      const countries = resolveWorldStyle(options.countries, frame, {
-        fill: frame.theme.land,
-        stroke: frame.theme.border,
-        width: 1.2,
-      });
-      if (countries) {
-        frame.geo(world.countries, countries);
-      }
-      const borders = resolveWorldStyle(options.borders, frame, {
-        stroke: frame.theme.border,
-        width: 1.4,
-        alpha: 0.85,
-      });
-      if (borders) {
-        frame.geo(world.borders, borders);
-      }
+      drawWorldData(world, frame, options);
     };
     const alpha = options.alpha ?? 1;
     if (alpha >= 1) {

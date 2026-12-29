@@ -56,7 +56,12 @@ export function worldToLonLat([x, y]: Vec2): LonLat {
   return [lon, lat];
 }
 
-/** Geographic bounding box in degrees. */
+/**
+ * Geographic bounding box in degrees.
+ *
+ * Projection helpers also accept the equivalent `[west, south, east, north]` tuple
+ * (`LonLatBBox` / `LonLatBoundsLike`); `lonLatBounds()` returns this object form.
+ */
 export interface LonLatBounds {
   /** Western longitude in degrees. */
   west: number;
@@ -66,6 +71,25 @@ export interface LonLatBounds {
   east: number;
   /** Northern latitude in degrees. */
   north: number;
+}
+
+/** `[west, south, east, north]` geographic bounding box tuple in degrees. */
+export type LonLatBBox = readonly [west: number, south: number, east: number, north: number];
+
+/** Geographic bounds accepted by projection helpers: object or `[west, south, east, north]`. */
+export type LonLatBoundsLike = (LonLatBounds & { padding?: number }) | LonLatBBox;
+
+/**
+ * Normalize geographic bounds from either an object or a `[west, south, east, north]` tuple.
+ *
+ * @param bounds Geographic bounds in degrees.
+ */
+export function toLonLatBounds(bounds: LonLatBoundsLike): LonLatBounds {
+  if ('west' in bounds) {
+    return { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north };
+  }
+  const [west, south, east, north] = bounds;
+  return { west, south, east, north };
 }
 
 /**
@@ -99,11 +123,13 @@ export function lonLatBounds(
 /**
  * World-space bounding box for a geographic bounding box.
  *
- * @param bounds Geographic bounds in degrees.
+ * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or
+ * `[west, south, east, north]`.
  */
-export function lonLatToBounds(bounds: LonLatBounds): Bounds {
-  const topLeft = lonLatToWorld([bounds.west, bounds.north]);
-  const bottomRight = lonLatToWorld([bounds.east, bounds.south]);
+export function lonLatToBounds(bounds: LonLatBoundsLike): Bounds {
+  const box = toLonLatBounds(bounds);
+  const topLeft = lonLatToWorld([box.west, box.north]);
+  const bottomRight = lonLatToWorld([box.east, box.south]);
   return {
     minX: topLeft[0],
     minY: topLeft[1],
@@ -112,19 +138,26 @@ export function lonLatToBounds(bounds: LonLatBounds): Bounds {
   };
 }
 
+function boundsPadding(bounds: LonLatBoundsLike): number | undefined {
+  return 'west' in bounds ? bounds.padding : undefined;
+}
+
 /**
  * Convenience: camera centered on a lon/lat bounding box.
  *
- * @param bounds Geographic bounds in degrees.
+ * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or
+ * `[west, south, east, north]`.
  * @param viewport Viewport size in pixels.
- * @param padding Fraction of the viewport kept as margin on each side (default 0.1).
+ * @param padding Fraction of the viewport kept as margin on each side (default: the
+ * bounds object's `padding` when present, otherwise 0.1).
  */
 export function cameraForBounds(
-  bounds: LonLatBounds,
+  bounds: LonLatBoundsLike,
   viewport: { width: number; height: number },
-  padding = 0.1,
+  padding?: number,
 ) {
-  return fitBounds(lonLatToBounds(bounds), viewport, padding);
+  const resolved = padding ?? boundsPadding(bounds) ?? 0.1;
+  return fitBounds(lonLatToBounds(bounds), viewport, resolved);
 }
 
 /**
