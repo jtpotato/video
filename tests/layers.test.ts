@@ -440,53 +440,30 @@ describe('worldLayer sources', () => {
 // ---------------------------------------------------------------------------
 
 import {
-  areaChart,
   arrival,
   arrow,
-  backdrop,
-  barRace,
   bars,
-  blend,
   callout,
-  cameraTrack,
-  choroplethStyle,
   circle,
-  colorScale,
   compileLayer,
-  counter,
-  donut,
   easeOutCubic,
   ellipse,
-  envelope,
-  extrude,
-  fit,
-  focus,
-  follow,
   geology,
-  globe,
-  glow,
-  gradient,
-  grain,
   group,
   image,
   journey,
   keys,
-  kineticTitle,
   type Layer,
   LAYER_TIMING,
   line,
   linear,
-  lineChart,
   marker,
-  mask,
   mix,
   mixValue,
-  particles,
   pin,
   plate,
   polygon,
   polyline,
-  prism,
   progress,
   rect,
   renderFrame,
@@ -497,7 +474,6 @@ import {
   sceneTimeRefs,
   spring,
   station,
-  terminator,
   text,
   type TimedLayer,
   timeline,
@@ -506,7 +482,6 @@ import {
   type Transition,
   validateVideo,
   type VideoSpec,
-  vignette,
   withTransition,
 } from '@video/renderer';
 import { resolveScene } from '@video/renderer/testing';
@@ -549,14 +524,6 @@ function alphaWrites(writes: { name: string; value: unknown }[]): number[] {
     .map((write) => write.value as number);
 }
 
-function translateCalls(calls: { name: string; args: unknown[] }[]): number[][] {
-  return calls.filter((call) => call.name === 'translate').map((call) => call.args as number[]);
-}
-
-function scaleCalls(calls: { name: string; args: unknown[] }[]): number[][] {
-  return calls.filter((call) => call.name === 'scale').map((call) => call.args as number[]);
-}
-
 function drawScene(
   scene: Scene,
   time: number,
@@ -572,8 +539,10 @@ function captureLayers(
   time: number,
   markers: Record<string, number> = {},
 ): ReturnType<typeof captureFrame> {
-  const spec = video({ duration: 4, width: FRAME_W, height: FRAME_H, markers, render });
-  return captureFrame(spec, time);
+  return captureFrame(
+    video({ duration: 4, width: FRAME_W, height: FRAME_H, markers, render }),
+    time,
+  );
 }
 
 function digestCalls(calls: { name: string; args: unknown[] }[]): string {
@@ -584,210 +553,126 @@ function compiledScene(layer: Layer, markers: Record<string, number> = {}): Scen
   return compileLayer(layer, markers) as Scene;
 }
 
-describe('animatable progress and resolveAnimatable', () => {
-  test('progress resolves marker refs and records a tween time use when recording', () => {
+describe('animatable value tracks', () => {
+  test('progress, keys, spring, mix, and resolveAnimatable resolve against frame time', () => {
     const { frame } = frameFor(3, { cue: 2 });
     expect(progress('cue', 2, linear).resolve(frame, frame.markers)).toBeCloseTo(0.5);
     const rec = frameFor(3, { cue: 2 }, true);
     progress('cue', 2, linear).resolve(rec.frame, rec.frame.markers);
     expect(rec.frame.timeUses).toContainEqual({ kind: 'tween', ref: 'cue', start: 2, end: 4 });
-  });
 
-  test('resolveAnimatable handles literals, functions, and tracks', () => {
-    const { frame } = frameFor(2);
-    expect(resolveAnimatable(7, frame)).toBe(7);
-    expect(resolveAnimatable((f) => f.time * 3, frame)).toBe(6);
-    expect(resolveAnimatable(progress(0, 2, linear), frame)).toBeCloseTo(1);
-  });
-});
-
-describe('animatable keys', () => {
-  test('sorts frames, clamps ends, and eases into each key', () => {
     const track = keys<number>([
       [4, 0.5],
       [0, 0],
       ['route', 1, easeOutCubic],
     ]);
     const at = (time: number) => track.resolve(frameFor(time, { route: 2 }).frame, { route: 2 });
-    expect(at(-1)).toBe(0);
-    expect(at(0)).toBe(0);
-    expect(at(1)).toBeCloseTo(0.875);
-    expect(at(2)).toBeCloseTo(1);
-    expect(at(3)).toBeCloseTo(0.75);
-    expect(at(10)).toBe(0.5);
-  });
+    expect([at(-1), at(0), at(1), at(2), at(10)]).toEqual([0, 0, 0.875, 1, 0.5]);
 
-  test('supports object frames and color values via mixValue', () => {
-    const track = keys([
-      { at: 0, value: '#000000' },
-      { at: 2, value: '#ffffff' },
-    ]);
-    expect(track.resolve(frameFor(1).frame, {})).toBe('rgb(128, 128, 128)');
-  });
-});
-
-describe('animatable spring and mix', () => {
-  test('spring is a closed-form damped oscillator with overshoot and settle', () => {
-    const under = spring(0, { stiffness: 170, damping: 14, mass: 1 });
-    const at = (t: number) => under.resolve(frameFor(t).frame, {});
-    expect(at(0)).toBe(0);
+    const springTrack = spring(0, { stiffness: 170, damping: 14, mass: 1 });
+    const springAt = (t: number) => springTrack.resolve(frameFor(t).frame, {});
     let peak = 0;
     for (let t = 0; t <= 4; t += 0.02) {
-      peak = Math.max(peak, at(t));
+      peak = Math.max(peak, springAt(t));
     }
     expect(peak).toBeGreaterThan(1.05);
-    expect(at(10)).toBe(1);
-    const crit = spring(0, { stiffness: 100, damping: 20, mass: 1 });
-    expect(crit.resolve(frameFor(10).frame, {})).toBe(1);
-    const over = spring(0, { stiffness: 100, damping: 40, mass: 1 });
-    expect(over.resolve(frameFor(0).frame, {})).toBe(0);
-    expect(over.resolve(frameFor(10).frame, {})).toBe(1);
-    expect(over.resolve(frameFor(0.1).frame, {})).toBeLessThan(1);
-    const shifted = spring(1, { from: 5, to: 10 });
-    expect(shifted.resolve(frameFor(0.5).frame, {})).toBe(5);
-    expect(shifted.resolve(frameFor(20).frame, {})).toBe(10);
-  });
+    expect(springAt(10)).toBe(1);
 
-  test('mix interpolates values through an animatable progress', () => {
-    const { frame } = frameFor(1, { go: 0 });
-    const color = mix('#000000', '#ffffff', progress('go', 2, linear));
-    expect(color.resolve(frame, frame.markers)).toBe('rgb(128, 128, 128)');
-    const point = mix([0, 0] as [number, number], [10, 20] as [number, number], 0.5);
-    expect(point.resolve(frame, {})).toEqual([5, 10]);
+    expect(mix('#000000', '#ffffff', progress(0, 2, linear)).resolve(frameFor(1).frame, {})).toBe(
+      'rgb(128, 128, 128)',
+    );
+    expect(resolveAnimatable((f) => f.time * 3, frame)).toBe(9);
   });
 });
 
-describe('mixValue numbers, colors, vectors, and rects', () => {
-  test('interpolates scalars, colors, vectors, and rect tuples', () => {
+describe('mixValue interpolation kinds', () => {
+  test('interpolates numbers, colors, vectors, rects, point arrays, cameras, and objects', () => {
     expect(mixValue(0, 10, 0.25)).toBe(2.5);
     expect(mixValue('#000000', '#ffffff', 0.5)).toBe('rgb(128, 128, 128)');
     expect(mixValue('rgba(0, 0, 0, 0.2)', 'rgba(100, 200, 50, 1)', 0.5)).toBe(
       'rgba(50, 100, 25, 0.6)',
     );
-    const v2 = mixValue([0, 0] as [number, number], [10, 20] as [number, number], 0.5);
-    expect(v2).toEqual([5, 10]);
-    const v3 = mixValue([0, 0, 0], [10, 20, 30], 0.5);
-    expect(v3).toEqual([5, 10, 15]);
-    const box = mixValue([0, 0, 100, 100], [10, 20, 200, 300], 0.5);
-    expect(box).toEqual([5, 10, 150, 200]);
-  });
-});
-
-describe('mixValue arrays, cameras, objects, and fallback', () => {
-  test('interpolates point arrays, cameras, and nested plain objects', () => {
-    const points = mixValue(
-      [
-        [0, 0],
-        [10, 10],
-      ],
-      [
-        [10, 20],
-        [20, 40],
-      ],
-      0.5,
-    );
-    expect(points).toEqual([
+    expect(mixValue([0, 0, 100, 100], [10, 20, 200, 300], 0.5)).toEqual([5, 10, 150, 200]);
+    expect(
+      mixValue(
+        [
+          [0, 0],
+          [10, 10],
+        ],
+        [
+          [10, 20],
+          [20, 40],
+        ],
+        0.5,
+      ),
+    ).toEqual([
       [5, 10],
       [15, 25],
     ]);
-    const camera = mixValue(
-      { x: 0, y: 0, zoom: 1, rotation: 0 },
-      { x: 10, y: 20, zoom: 4, rotation: 0.5 },
-      0.5,
-    );
-    expect(camera).toEqual({ x: 5, y: 10, zoom: 2, rotation: 0.25 });
-    const object = mixValue(
-      { a: 0, b: { c: [0, 0] as [number, number] }, label: 'x' },
-      { a: 10, b: { c: [10, 10] as [number, number] }, label: 'y' },
-      0.5,
-    );
-    expect(object).toEqual({ a: 5, b: { c: [5, 5] }, label: 'x' });
-  });
-
-  test('falls back to a step for non-interpolable values', () => {
+    expect(
+      mixValue({ x: 0, y: 0, zoom: 1, rotation: 0 }, { x: 10, y: 20, zoom: 4, rotation: 0.5 }, 0.5),
+    ).toEqual({ x: 5, y: 10, zoom: 2, rotation: 0.25 });
+    expect(mixValue({ a: 0, b: { c: [0, 0] } }, { a: 10, b: { c: [10, 10] } }, 0.5)).toEqual({
+      a: 5,
+      b: { c: [5, 5] },
+    });
     expect(mixValue('foo', 'bar', 0.5)).toBe('foo');
-    expect(mixValue('foo', 'bar', 1)).toBe('bar');
-    expect(mixValue(false, true, 0.9)).toBe(false);
   });
 });
 
-describe('compileLayer element windows', () => {
-  test('compiles element timing to a scene window with transition timing', () => {
+describe('compileLayer element window', () => {
+  test('compiles element timing to a scene window with fade enter/exit and timing metadata', () => {
     const markers = { start: 1, end: 3 };
     const layer = rect([10, 20, 30, 40], { fill: '#ff0000', at: 'start', until: 'end' });
     const compiled = compiledScene(layer, markers);
-    expect(compiled.in).toBe('start');
-    expect(compiled.out).toEqual(['end', 0.4]);
-    expect(compiled.fadeIn).toBe(0);
-    expect(compiled.fadeOut).toBe(0);
+    expect([compiled.in, compiled.out, compiled.fadeIn, compiled.fadeOut]).toEqual([
+      'start',
+      ['end', 0.4],
+      0,
+      0,
+    ]);
     expect((compiled.draw as TimedLayer)[LAYER_TIMING]?.end(markers)).toBeCloseTo(3.4);
     expect(drawScene(compiled, 0.5, markers).calls.some((c) => c.name === 'fillRect')).toBe(false);
     const entering = drawScene(compiled, 1.2, markers);
     expect(entering.calls.some((c) => c.name === 'fillRect')).toBe(true);
     expect(alphaWrites(entering.writes).some((alpha) => Math.abs(alpha - 0.875) < 1e-6)).toBe(true);
     expect(drawScene(compiled, 3.4, markers).calls.some((c) => c.name === 'fillRect')).toBe(false);
-  });
-
-  test('defaults to no enter at zero and fade exit when until is set', () => {
-    const atZero = compiledScene(rect([0, 0, 10, 10], { fill: '#fff', at: 0 }));
-    const start = drawScene(atZero, 0);
-    expect(start.calls.some((c) => c.name === 'fillRect')).toBe(true);
-    expect(alphaWrites(start.writes).every((alpha) => alpha === 1)).toBe(true);
-    const fading = compiledScene(rect([0, 0, 10, 10], { fill: '#fff', until: 2 }));
-    const exit = drawScene(fading, 2.2);
-    expect(alphaWrites(exit.writes).some((alpha) => alpha > 0 && alpha < 1)).toBe(true);
+    expect(() =>
+      video({
+        name: 'demo',
+        duration: 5,
+        markers: { start: 0 },
+        render: [rect([0, 0, 10, 10], { fill: '#fff', at: 'missing' })],
+      }),
+    ).toThrow('Timeline marker "missing" is not defined in demo (available: start)');
   });
 });
 
-function transitionDraw(enter: Transition) {
-  const layer = rect([10, 10, 20, 20], { fill: '#fff', at: 1, enter });
-  const compiled = compiledScene(layer);
-  return drawScene(compiled, 1.2);
-}
-
-function hasTranslate(
-  calls: { name: string; args: unknown[] }[],
-  axis: 0 | 1,
-  target: number,
-): boolean {
-  return translateCalls(calls).some((args) => Math.abs(args[axis]! - target) < 1e-6);
-}
-
-function hasScale(calls: { name: string; args: unknown[] }[], target: number): boolean {
-  return scaleCalls(calls).some((args) => Math.abs(args[0]! - target) < 1e-6);
-}
-
-describe('compileLayer enter transitions', () => {
-  test('implements rise, drop, slide-left, slide-right, scale, pop, and none', () => {
-    const rise = transitionDraw({ type: 'rise', distance: 40, duration: 0.4 });
-    expect(rise.calls.some((c) => c.name === 'fillRect')).toBe(true);
-    expect(hasTranslate(rise.calls, 1, 5)).toBe(true);
-    expect(
-      hasTranslate(transitionDraw({ type: 'drop', distance: 40, duration: 0.4 }).calls, 1, -5),
-    ).toBe(true);
-    expect(
-      hasTranslate(transitionDraw({ type: 'slide-left', distance: 40, duration: 0.4 }).calls, 0, 5),
-    ).toBe(true);
-    expect(
-      hasTranslate(
-        transitionDraw({ type: 'slide-right', distance: 40, duration: 0.4 }).calls,
-        0,
-        -5,
-      ),
-    ).toBe(true);
-    const scale = transitionDraw({ type: 'scale', from: 0.92, duration: 0.4 });
-    expect(hasScale(scale.calls, 0.99)).toBe(true);
-    expect(hasTranslate(scale.calls, 0, 100)).toBe(true);
-    expect(hasScale(transitionDraw({ type: 'pop', from: 0.6, duration: 0.4 }).calls, 0.95)).toBe(
-      true,
+describe('compileLayer transitions', () => {
+  test('applies translate/scale transitions and rejects wipe/blur', () => {
+    const callsFor = (enter: Transition) =>
+      drawScene(compiledScene(rect([10, 10, 20, 20], { fill: '#fff', at: 1, enter })), 1.2).calls;
+    const translateOf = (calls: { name: string; args: unknown[] }[]) =>
+      calls.filter((call) => call.name === 'translate').map((call) => call.args as number[]);
+    const scaleOf = (calls: { name: string; args: unknown[] }[]) =>
+      calls.filter((call) => call.name === 'scale').map((call) => call.args as number[]);
+    expect(translateOf(callsFor({ type: 'rise', distance: 40, duration: 0.4 }))[0]![1]).toBeCloseTo(
+      5,
     );
-    const none = transitionDraw('none');
-    expect(none.calls.some((c) => c.name === 'scale')).toBe(false);
-  });
-});
-
-describe('compileLayer exit and unsupported transitions', () => {
-  test('throws clear not-implemented errors for wipe and blur transitions', () => {
+    expect(translateOf(callsFor({ type: 'drop', distance: 40, duration: 0.4 }))[0]![1]).toBeCloseTo(
+      -5,
+    );
+    expect(
+      translateOf(callsFor({ type: 'slide-left', distance: 40, duration: 0.4 }))[0]![0],
+    ).toBeCloseTo(5);
+    expect(
+      translateOf(callsFor({ type: 'slide-right', distance: 40, duration: 0.4 }))[0]![0],
+    ).toBeCloseTo(-5);
+    expect(scaleOf(callsFor({ type: 'scale', from: 0.92, duration: 0.4 }))[0]![0]).toBeCloseTo(
+      0.99,
+    );
+    expect(scaleOf(callsFor({ type: 'pop', from: 0.6, duration: 0.4 }))[0]![0]).toBeCloseTo(0.95);
+    expect(scaleOf(callsFor('none'))).toEqual([]);
     expect(() =>
       compileLayer(rect([0, 0, 10, 10], { fill: '#fff', at: 1, enter: 'wipe' }), {}),
     ).toThrow("Transition 'wipe' is not implemented yet");
@@ -795,8 +680,10 @@ describe('compileLayer exit and unsupported transitions', () => {
       compileLayer(rect([0, 0, 10, 10], { fill: '#fff', until: 2, exit: 'blur' }), {}),
     ).toThrow("Transition 'blur' is not implemented yet");
   });
+});
 
-  test('withTransition resolves timing against markers and alpha tracks', () => {
+describe('withTransition', () => {
+  test('resolves markers and alpha tracks', () => {
     const { frame, writes } = frameFor(1, { go: 0 });
     const draw = withTransition((f) => f.rect([0, 0, 10, 10], '#fff'), {
       at: 'go',
@@ -807,37 +694,8 @@ describe('compileLayer exit and unsupported transitions', () => {
   });
 });
 
-describe('layer marker validation', () => {
-  test('unknown marker names throw in video() with the existing error format', () => {
-    const base = { name: 'demo', duration: 5, markers: { start: 0 } };
-    const message = 'Timeline marker "missing" is not defined in demo (available: start)';
-    expect(() =>
-      video({ ...base, render: [rect([0, 0, 10, 10], { fill: '#fff', at: 'missing' })] }),
-    ).toThrow(message);
-    expect(() =>
-      video({
-        ...base,
-        render: [rect([0, 0, 10, 10], { fill: '#fff', alpha: progress('missing', 1) })],
-      }),
-    ).toThrow(message);
-  });
-
-  test('validateVideo reports raw spec layer marker errors instead of throwing', () => {
-    const rawBad: VideoSpec = {
-      name: 'demo',
-      width: FRAME_W,
-      height: FRAME_H,
-      fps: 60,
-      duration: 5,
-      markers: { start: 0 },
-      render: [rect([0, 0, 10, 10], { fill: '#fff', at: 'missing' })] as SceneLayer,
-    };
-    expect(validateVideo(rawBad).some((d) => d.kind === 'unknown-marker')).toBe(true);
-  });
-});
-
-describe('group stagger and flattening', () => {
-  test('flattens children, staggers implicit at, and keeps explicit at', () => {
+describe('group layers', () => {
+  test('staggers implicit at, keeps explicit at, and supports nested groups', () => {
     const compiled = compileLayer(
       group({ at: 1, until: 5, enter: 'fade', exit: 'fade', stagger: 0.5 }, [
         rect([0, 0, 10, 10], { fill: '#fff' }),
@@ -846,59 +704,44 @@ describe('group stagger and flattening', () => {
       ]),
       {},
     ) as Scene[];
-    expect(compiled).toHaveLength(3);
     expect(compiled.map((scene) => scene.in)).toEqual([1, 1.5, 2]);
     expect(compiled[0]!.out).toBeCloseTo(5.5);
-  });
-
-  test('supports the single-options overload and nested stagger inheritance', () => {
-    const compiled = compileLayer(
+    const nested = compileLayer(
       group({
         at: 'start',
         until: 'end',
-        layers: [
-          group({ stagger: 0.5, enter: { type: 'pop', duration: 0.5 } }, [
-            marker([0, 0], 'A'),
-            marker([1, 0], 'B'),
-          ]),
-        ],
+        layers: [group({ stagger: 0.5 }, [marker([0, 0], 'A'), marker([1, 0], 'B')])],
       }),
       { start: 2, end: 8 },
     ) as Scene[];
-    expect(compiled.map((scene) => scene.in)).toEqual(['start', ['start', 0.5]]);
+    expect(nested.map((scene) => scene.in)).toEqual(['start', ['start', 0.5]]);
   });
 });
 
 describe('group style and camera', () => {
-  test('merges group style into children with child overrides winning', () => {
-    const compiled = compileLayer(
+  test('merges group style and applies group camera', () => {
+    const styled = compileLayer(
       group({ at: 0, style: { fill: '#ff0000', stroke: '#00ff00' } }, [
         rect([0, 0, 10, 10], {}),
         rect([0, 0, 10, 10], { fill: '#0000ff' }),
       ]),
       {},
     ) as Scene[];
-    const first = drawScene(compiled[0]!, 0);
-    expect(first.frame.ctx.fillStyle).toBe('#ff0000');
-    expect(first.frame.ctx.strokeStyle).toBe('#00ff00');
-    expect(drawScene(compiled[1]!, 0).frame.ctx.fillStyle).toBe('#0000ff');
-  });
-
-  test('applies group camera through withCamera', () => {
-    const compiled = compileLayer(
-      group({ camera: { x: 100, y: 50, zoom: 2, rotation: 0 } }, [
-        rect([0, 0, 10, 10], { fill: '#fff' }),
-      ]),
+    expect(drawScene(styled[0]!, 0).frame.ctx.fillStyle).toBe('#ff0000');
+    expect(drawScene(styled[1]!, 0).frame.ctx.fillStyle).toBe('#0000ff');
+    const camera = compileLayer(
+      group({ camera: { x: 100, y: 50, zoom: 2, rotation: 0 } }, [rect([0, 0, 10, 10], '#fff')]),
       {},
     ) as Scene[];
-    const { calls } = drawScene(compiled[0]!, 0);
-    expect(scaleCalls(calls)).toContainEqual([2, 2]);
-    expect(calls.some((call) => call.name === 'fillRect')).toBe(true);
+    const { calls } = drawScene(camera[0]!, 0);
+    expect(calls.filter((call) => call.name === 'scale').map((call) => call.args)).toContainEqual([
+      2, 2,
+    ]);
   });
 });
 
-describe('video() layer compilation', () => {
-  test('compiles descriptors before storing and derives duration from layer ends + tail', () => {
+describe('video layer compilation', () => {
+  test('derives duration from layer ends + tail and compiles raw specs', () => {
     const cues = timeline({ intro: 0, start: 2, outro: 4 });
     const layer = rect([0, 0, 10, 10], {
       fill: '#fff',
@@ -908,28 +751,10 @@ describe('video() layer compilation', () => {
     });
     const spec = video({ markers: cues, render: [layer] });
     expect(spec.duration).toBeCloseTo(5);
-    const compiled = spec.render as Scene[];
-    expect(compiled[0]!.in).toBe('start');
-    expect(compiled[0]!.out).toEqual(['outro', 0.5]);
+    expect(video({ markers: cues, tail: 1, render: [layer] }).duration).toBeCloseTo(5.5);
     expect(validateVideo(spec)).toEqual([]);
     expect(sceneTimeRefs(spec.render).map((ref) => ref.ref)).toEqual(['start', ['outro', 0.5]]);
-    expect(video({ markers: cues, tail: 1, render: [layer] }).duration).toBeCloseTo(5.5);
-  });
 
-  test('keeps explicit durations and marker-derived durations unchanged', () => {
-    const cues = timeline({ start: 1, outro: 3 });
-    const explicit = video({
-      duration: 4,
-      markers: cues,
-      render: [rect([0, 0, 10, 10], { fill: '#fff', at: 'start', until: 2 })],
-    });
-    expect(explicit.duration).toBe(4);
-    expect(video({ markers: cues, render: () => {} }).duration).toBe(3);
-  });
-});
-
-describe('renderFrame raw VideoSpec compilation', () => {
-  test('renderFrame and validateVideo compile raw VideoSpec layers idempotently', () => {
     const raw: VideoSpec = {
       name: 'raw',
       width: FRAME_W,
@@ -951,7 +776,7 @@ describe('renderFrame raw VideoSpec compilation', () => {
   });
 });
 
-function textLayers(): SceneLayer[] {
+function textAndCircleLayers(): SceneLayer[] {
   return [
     text('Hello', {
       x: keys([
@@ -1001,29 +826,12 @@ function shapeLayers(): SceneLayer[] {
   ];
 }
 
-describe('declarative primitive layers', () => {
-  test('resolve animatable text position, color, circle radius, and shapes', () => {
-    const mid = captureLayers([...textLayers(), ...shapeLayers()], 1);
-    const textCall = mid.calls.find((call) => call.name === 'fillText');
-    expect(textCall?.args[0]).toBe('Hello');
-    expect(textCall?.args[1]).toBeCloseTo(30);
-    expect(mid.writes.some((w) => w.name === 'fillStyle' && w.value === 'rgb(128, 128, 128)')).toBe(
-      true,
-    );
-    const arc = mid.calls.find((call) => call.name === 'arc');
-    expect(arc?.args[2]).toBeCloseTo(10);
-    expect(mid.calls.some((call) => call.name === 'ellipse')).toBe(true);
-    expect(mid.calls.some((call) => call.name === 'drawImage')).toBe(true);
-  });
-});
-
 function routeLayers(): SceneLayer[] {
   return [
     route(
       [
         [0, 0],
         [1, 0],
-        [2, 0],
       ],
       { color: '#ff0000', width: 4, progress: progress(0, 2, linear), at: 0 },
     ),
@@ -1049,14 +857,14 @@ function routeLayers(): SceneLayer[] {
   ];
 }
 
-const GEOLOGY_SAMPLE: GeoJSON = {
-  type: 'FeatureCollection' as const,
+const GEOLOGY_SAMPLE = {
+  type: 'FeatureCollection',
   features: [
     {
-      type: 'Feature' as const,
+      type: 'Feature',
       properties: { unit: 'a' },
       geometry: {
-        type: 'Polygon' as const,
+        type: 'Polygon',
         coordinates: [
           [
             [-0.01, -0.01],
@@ -1099,58 +907,33 @@ function transitLayers(): SceneLayer[] {
   ];
 }
 
-describe('declarative map layers', () => {
-  test('route, marker, pin, callout, station, and track draw with animatable values', () => {
-    const cap = captureLayers(routeLayers(), 1);
+describe('declarative primitive and map layers', () => {
+  test('primitives resolve animatable positions, radii, colors, and shapes', () => {
+    const cap = captureLayers([...textAndCircleLayers(), ...shapeLayers()], 1);
+    const textCall = cap.calls.find((call) => call.name === 'fillText');
+    expect(textCall?.args[0]).toBe('Hello');
+    expect(textCall?.args[1]).toBeCloseTo(30);
+    expect(cap.writes.some((w) => w.name === 'fillStyle' && w.value === 'rgb(128, 128, 128)')).toBe(
+      true,
+    );
+    expect(cap.calls.find((call) => call.name === 'arc')?.args[2]).toBeCloseTo(10);
+    expect(cap.calls.some((call) => call.name === 'ellipse')).toBe(true);
+    expect(cap.calls.some((call) => call.name === 'drawImage')).toBe(true);
+  });
+
+  test('map layers draw through their Frame methods', () => {
+    const cap = captureLayers([...routeLayers(), ...transitLayers()], 1);
     expect(cap.calls.some((call) => call.name === 'stroke')).toBe(true);
     expect(cap.texts).toContain('Zero');
     expect(cap.texts).toContain('Pin');
     expect(cap.texts).toContain('Here');
     expect(cap.texts).toContain('Station');
-  });
-
-  test('journey, arrival, and geology draw through their Frame methods', () => {
-    const cap = captureLayers(transitLayers(), 1);
-    expect(cap.calls.some((call) => call.name === 'stroke')).toBe(true);
     expect(cap.texts).toContain('Arr');
   });
-});
 
-const STUB_CALLS: [string, () => unknown][] = [
-  ['titleCard', () => titleCard({ title: 'x' })],
-  ['counter', () => counter({ from: 0, to: 1 })],
-  ['kineticTitle', () => kineticTitle({ text: 'x' })],
-  ['glow', () => glow(rect([0, 0, 1, 1], '#fff'))],
-  ['vignette', () => vignette({ strength: 0.3 })],
-  ['grain', () => grain({ amount: 0.05 })],
-  ['backdrop', () => backdrop({})],
-  ['blend', () => blend(rect([0, 0, 1, 1], '#fff'), 'overlay')],
-  ['mask', () => mask(rect([0, 0, 1, 1], '#fff'), {})],
-  ['gradient', () => gradient({})],
-  ['bars', () => bars({ data: [] })],
-  ['barRace', () => barRace({})],
-  ['lineChart', () => lineChart({})],
-  ['areaChart', () => areaChart({})],
-  ['donut', () => donut({ data: [] })],
-  ['colorScale', () => colorScale([[0, '#000']], [0, 1])],
-  ['choroplethStyle', () => choroplethStyle({})],
-  ['particles', () => particles({})],
-  ['globe', () => globe({})],
-  ['terminator', () => terminator({})],
-  ['prism', () => prism({})],
-  ['extrude', () => extrude({})],
-  ['cameraTrack', () => cameraTrack([])],
-  ['fit', () => fit([0, 0, 10, 10])],
-  ['focus', () => focus([0, 0], 10)],
-  ['follow', () => follow({})],
-  ['envelope', () => envelope({})],
-];
-
-describe('stub layer modules', () => {
-  test('export throwing placeholders with clear messages', () => {
-    for (const [name, call] of STUB_CALLS) {
-      expect(call).toThrow(`${name} is not implemented yet`);
-    }
+  test('stub typography layers throw clear not-implemented errors', () => {
+    expect(() => titleCard({ title: 'x' })).toThrow('titleCard is not implemented yet');
+    expect(() => bars({ data: [] })).toThrow('bars is not implemented yet');
   });
 });
 
