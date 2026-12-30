@@ -38,6 +38,22 @@
         "@video/renderer": "workspace:*",
       },
     },
+    "demos/quake-pulse": {
+      "name": "@video/demo-quake-pulse",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
+    "demos/world-cities": {
+      "name": "@video/demo-world-cities",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
     "packages/data": {
       "name": "@video/data",
       "version": "0.1.0",
@@ -180,6 +196,10 @@
     "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
 
     "@video/demo-map-styles": ["@video/demo-map-styles@workspace:demos/map-styles"],
+
+    "@video/demo-quake-pulse": ["@video/demo-quake-pulse@workspace:demos/quake-pulse"],
+
+    "@video/demo-world-cities": ["@video/demo-world-cities@workspace:demos/world-cities"],
 
     "@video/genshin-visions-port": ["@video/genshin-visions-port@workspace:videos/genshin-visions-port"],
 

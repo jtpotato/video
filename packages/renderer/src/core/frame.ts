@@ -11,7 +11,6 @@ import {
 } from '../draw/attribution.ts';
 import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
 import { type DotCloudOptions, drawDotCloud } from '../draw/dots.ts';
-import { drawExtrude, drawPrism, type ExtrudeOptions, type PrismOptions } from '../draw/extrude.ts';
 import {
   type BackdropOptions,
   drawBackdrop,
@@ -26,6 +25,7 @@ import {
   type MaskOptions,
   type VignetteOptions,
 } from '../draw/effects.ts';
+import { drawExtrude, drawPrism, type ExtrudeOptions, type PrismOptions } from '../draw/extrude.ts';
 import {
   drawGroundLabels,
   type GroundLabel,

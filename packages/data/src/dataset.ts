@@ -25,8 +25,8 @@ import {
   NATURAL_EARTH_ATTRIBUTION,
   OSM_ATTRIBUTION,
   OWID_ATTRIBUTION,
-  USGS_ATTRIBUTION,
   TERRAIN_ATTRIBUTION,
+  USGS_ATTRIBUTION,
   type WithAttribution,
   withAttribution,
 } from './attribution.ts';
@@ -43,6 +43,16 @@ import {
   type ResolvedCacheOptions,
   stableStringify,
 } from './cache.ts';
+import {
+  DEFAULT_EARTHQUAKE_MIN_MAGNITUDE,
+  DEFAULT_EARTHQUAKE_WINDOW,
+  EARTHQUAKE_SPEC_VERSION,
+  earthquakeMinMagnitude,
+  type EarthquakeQueryOptions,
+  type EarthquakeRow,
+  earthquakeWindow,
+  USGS_EARTHQUAKE_FEED,
+} from './earthquakes.ts';
 import {
   DEFAULT_GEOLOGY_SIMPLIFY_METRES,
   GEOLOGY_SPEC_VERSION,
@@ -68,16 +78,6 @@ import {
   type OwidFetchOptions,
   type OwidFilters,
 } from './owid.ts';
-import {
-  DEFAULT_EARTHQUAKE_MIN_MAGNITUDE,
-  DEFAULT_EARTHQUAKE_WINDOW,
-  EARTHQUAKE_SPEC_VERSION,
-  earthquakeMinMagnitude,
-  type EarthquakeQueryOptions,
-  type EarthquakeRow,
-  earthquakeWindow,
-  USGS_EARTHQUAKE_FEED,
-} from './earthquakes.ts';
 import {
   DEFAULT_PLACES_RESOLUTION,
   filterPlaces,
