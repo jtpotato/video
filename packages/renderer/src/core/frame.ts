@@ -87,6 +87,7 @@ import {
   type TrainOptions,
 } from '../map/transit.ts';
 import {
+  clamp01,
   type Easing,
   type EnterOptions,
   type EnterState,
@@ -155,6 +156,66 @@ export interface FadeOptions {
   fadeOut?: number;
   /** Easing function (default `FADE_EASE` = `easeOutCubic`). */
   ease?: Easing;
+}
+
+/** 2D transform applied around a draw callback by `Frame.withTransform()`. */
+export interface Transform {
+  /** Pixel translation `[dx, dy]` applied after scaling and rotation. */
+  translate?: Vec2;
+  /** Uniform scale factor or `[scaleX, scaleY]` pair (default 1). */
+  scale?: number | Vec2;
+  /** Clockwise rotation in radians (default 0). */
+  rotate?: number;
+  /** Pivot point for scale/rotation in pixels (default `[0, 0]`). */
+  origin?: Vec2;
+  /** Extra opacity multiplier 0..1 applied during the transform. */
+  alpha?: number;
+}
+
+/** Clip shape accepted by `Frame.withClip()`: a (rounded) rectangle or a circle. */
+export type ClipShape =
+  | {
+      /** Clip rectangle as `{ x, y, width, height }` or `[x, y, width, height]`. */
+      rect: RectLike;
+      /** Corner radius in pixels (default 0). */
+      radius?: number;
+    }
+  | {
+      /** Clip circle center and radius in pixels. */
+      circle: {
+        /** Center point `[x, y]` in pixels. */
+        center: Vec2;
+        /** Radius in pixels. */
+        radius: number;
+      };
+    };
+
+function applyScale(ctx: CanvasRenderingContext2D, scale: number | Vec2): void {
+  if (typeof scale === 'number') {
+    ctx.scale(scale, scale);
+  } else {
+    ctx.scale(scale[0], scale[1]);
+  }
+}
+
+function applyTransformToContext(ctx: CanvasRenderingContext2D, transform: Transform): void {
+  if (transform.alpha !== undefined) {
+    ctx.globalAlpha *= clamp01(transform.alpha);
+  }
+  const origin = transform.origin ?? [0, 0];
+  if (transform.rotate !== undefined || transform.scale !== undefined) {
+    ctx.translate(origin[0], origin[1]);
+    if (transform.rotate !== undefined) {
+      ctx.rotate(transform.rotate);
+    }
+    if (transform.scale !== undefined) {
+      applyScale(ctx, transform.scale);
+    }
+    ctx.translate(-origin[0], -origin[1]);
+  }
+  if (transform.translate !== undefined) {
+    ctx.translate(transform.translate[0], transform.translate[1]);
+  }
 }
 
 /** Marker-aware options for the object form of `Frame.stagger()`. */
@@ -416,6 +477,67 @@ export class Frame {
       draw();
     } finally {
       this.alphaDepth--;
+      this.ctx.restore();
+    }
+  }
+
+  /**
+   * Draw inside a temporary screen-space transform (translation, scale, rotation,
+   * and optional opacity) around an origin point.
+   *
+   * @param transform Translation, scale, rotation, origin, and optional alpha.
+   * @param draw Callback that draws with the transform applied.
+   */
+  withTransform(transform: Transform, draw: () => void): void {
+    this.ctx.save();
+    applyTransformToContext(this.ctx, transform);
+    try {
+      draw();
+    } finally {
+      this.ctx.restore();
+    }
+  }
+
+  /**
+   * Draw inside a temporary rectangular or circular clip path.
+   *
+   * @param shape Clip rectangle (with optional corner radius) or circle.
+   * @param draw Callback that draws inside the clip.
+   */
+  withClip(shape: ClipShape, draw: () => void): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.beginPath();
+    if ('rect' in shape) {
+      const rect = toRect(shape.rect);
+      if (shape.radius !== undefined && shape.radius > 0) {
+        roundedRectPath(ctx, rect, shape.radius);
+      } else {
+        ctx.rect(rect.x, rect.y, rect.width, rect.height);
+      }
+    } else {
+      ctx.arc(shape.circle.center[0], shape.circle.center[1], shape.circle.radius, 0, Math.PI * 2);
+    }
+    ctx.clip();
+    try {
+      draw();
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draw with a temporary Canvas2D composite blend mode (for example `'screen'`).
+   *
+   * @param mode Composite operation applied while `draw` runs.
+   * @param draw Callback that draws with the blend mode applied.
+   */
+  withBlend(mode: GlobalCompositeOperation, draw: () => void): void {
+    this.ctx.save();
+    this.ctx.globalCompositeOperation = mode;
+    try {
+      draw();
+    } finally {
       this.ctx.restore();
     }
   }
