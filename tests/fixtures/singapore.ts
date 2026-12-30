@@ -69,7 +69,6 @@ const lines: SingaporeLines = {
   pioneerLine,
   pioneerApproach: [boonLay, [103.7016, 1.338], pioneerLine],
   telApproach: [marinaBay, shentonWay, maxwellStation],
-  lineAttributions: OSM_CREDITS,
 };
 
 const maxwellBasemap: MaxwellBasemap = collection([
