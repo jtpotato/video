@@ -126,9 +126,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L174)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L160)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L279)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L176)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L162)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L281)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -174,6 +174,7 @@ Entry: `packages/renderer/src/index.ts`
   - `attribution(...items: AttributionItem[]): void`
   - `image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void`
   - `worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void`
+  - `raster(image: LoadedRaster, options: RasterDrawOptions = {}): void`
   - `tween(start: TimeRef, duration: number, ease?: Easing): number`
   - `stagger(index: number, start: TimeRef, step: number, duration: number, ease?: Easing): number`
   - `pulse(period: number, offset = 0): number`
@@ -203,10 +204,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L218)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L214)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L143)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L166)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L220)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L216)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L145)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L168)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -250,6 +251,14 @@ Entry: `packages/renderer/src/index.ts`
 - `function platformEpoch(): number` — [src](../../packages/renderer/src/core/platform.ts#L16)
 - `function registerCanvasPlatform(platform: CanvasPlatform): void` — [src](../../packages/renderer/src/core/platform.ts#L20)
 - `function resetCanvasPlatform(): void` — [src](../../packages/renderer/src/core/platform.ts#L25)
+
+### `packages/renderer/src/core/raster.ts`
+
+- `const GLOBAL_RASTER_BOUNDS` — [src](../../packages/renderer/src/core/raster.ts#L27)
+- `interface LoadedRaster` — [src](../../packages/renderer/src/core/raster.ts#L17)
+- `async function loadRaster(source: RasterImage): Promise<LoadedRaster>` — [src](../../packages/renderer/src/core/raster.ts#L51)
+- `type RasterBounds` — [src](../../packages/renderer/src/core/raster.ts#L7)
+- `interface RasterImage` — [src](../../packages/renderer/src/core/raster.ts#L9)
 
 ### `packages/renderer/src/core/scene-definition.ts`
 
@@ -446,6 +455,12 @@ Entry: `packages/renderer/src/index.ts`
 - `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L155)
 - `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L46)
 
+### `packages/renderer/src/draw/globe-raster.ts`
+
+- `function drawGlobeRaster( frame: Frame, day: LoadedRaster, options: GlobeRasterDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/globe-raster.ts#L523)
+- `interface GlobeRasterDrawOptions` — [src](../../packages/renderer/src/draw/globe-raster.ts#L22)
+- `interface GlobeSun` — [src](../../packages/renderer/src/draw/globe-raster.ts#L14)
+
 ### `packages/renderer/src/draw/globe.ts`
 
 - `interface CapBand` — [src](../../packages/renderer/src/draw/globe.ts#L110)
@@ -516,6 +531,14 @@ Entry: `packages/renderer/src/index.ts`
 
 - `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L212)
 - `interface PlateOptions` — [src](../../packages/renderer/src/draw/plate.ts#L8)
+
+### `packages/renderer/src/draw/raster.ts`
+
+- `function drawRaster( frame: Frame, raster: LoadedRaster, options: RasterDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/raster.ts#L218)
+- `function parseRgb(color: string): Rgb | undefined` — [src](../../packages/renderer/src/draw/raster.ts#L26)
+- `type RasterDrawOptions` — [src](../../packages/renderer/src/draw/raster.ts#L18)
+- `interface RasterStyle` — [src](../../packages/renderer/src/draw/raster.ts#L8)
+- `type Rgb` — [src](../../packages/renderer/src/draw/raster.ts#L20)
 
 ### `packages/renderer/src/draw/shapes.ts`
 
@@ -686,6 +709,13 @@ Entry: `packages/renderer/src/index.ts`
 - `type ShapeLayerStyle` — [src](../../packages/renderer/src/layers/primitives.ts#L26)
 - `function text<K extends string = string>( value: string, options: TextLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/primitives.ts#L129)
 - `type TextLayerOptions` — [src](../../packages/renderer/src/layers/primitives.ts#L28)
+
+### `packages/renderer/src/layers/raster.ts`
+
+- `function globeRaster<K extends string = string>( image: LoadedRaster, options: GlobeRasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L88)
+- `interface GlobeRasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L23)
+- `function raster<K extends string = string>( image: LoadedRaster, options: RasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L72)
+- `interface RasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L18)
 
 ### `packages/renderer/src/layers/terminator.ts`
 
@@ -1136,10 +1166,10 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/adapters/index.ts`
 
-- `function adapterFor(kind: string): Adapter | undefined` — [src](../../packages/data/src/adapters/index.ts#L34)
-- `const ADAPTERS` — [src](../../packages/data/src/adapters/index.ts#L24)
-- `function listAdapters(): Adapter[]` — [src](../../packages/data/src/adapters/index.ts#L42)
-- `function registerAdapter(adapter: Adapter): void` — [src](../../packages/data/src/adapters/index.ts#L38)
+- `function adapterFor(kind: string): Adapter | undefined` — [src](../../packages/data/src/adapters/index.ts#L36)
+- `const ADAPTERS` — [src](../../packages/data/src/adapters/index.ts#L25)
+- `function listAdapters(): Adapter[]` — [src](../../packages/data/src/adapters/index.ts#L44)
+- `function registerAdapter(adapter: Adapter): void` — [src](../../packages/data/src/adapters/index.ts#L40)
 
 ### `packages/data/src/adapters/rate-limit.ts`
 
@@ -1196,42 +1226,44 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/dataset.ts`
 
-- `function attachProvenance<T>(value: T, provenance: DatasetProvenance): T` — [src](../../packages/data/src/dataset.ts#L421)
-- `type Dataset` — [src](../../packages/data/src/dataset.ts#L133)
-- `class DatasetError` — [src](../../packages/data/src/dataset.ts#L146)
-- `type DatasetErrorCode` — [src](../../packages/data/src/dataset.ts#L138)
-- `interface DatasetFactoryContext` — [src](../../packages/data/src/dataset.ts#L272)
-- `interface DatasetKit` — [src](../../packages/data/src/dataset.ts#L286)
-- `interface DatasetKitOptions` — [src](../../packages/data/src/dataset.ts#L194)
-- `interface DatasetManifestEntry` — [src](../../packages/data/src/dataset.ts#L180)
-- `interface DatasetMeta` — [src](../../packages/data/src/dataset.ts#L120)
-- `interface DatasetOptions` — [src](../../packages/data/src/dataset.ts#L108)
-- `interface DatasetProgressEvent` — [src](../../packages/data/src/dataset.ts#L171)
-- `interface DatasetProvenance` — [src](../../packages/data/src/dataset.ts#L96)
-- `type DatasetResult` — [src](../../packages/data/src/dataset.ts#L280)
-- `function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit` — [src](../../packages/data/src/dataset.ts#L1329)
-- `interface DatasetSpec` — [src](../../packages/data/src/dataset.ts#L255)
-- `function defineDataset<T>( spec: DatasetSpec<T>, context: DatasetFactoryContext = {}): Dataset<WithAttribution<T>>` — [src](../../packages/data/src/dataset.ts#L1251)
-- `function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>( deps: D, compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>, options: DeriveOptions = {}): Dataset<WithAttribution<T>>` — [src](../../packages/data/src/dataset.ts#L1290)
-- `interface DeriveOptions` — [src](../../packages/data/src/dataset.ts#L248)
-- `function describeDatasets(data: Record<string, Dataset<unknown>>): DatasetManifestEntry[]` — [src](../../packages/data/src/dataset.ts#L444)
-- `function earthquakesDataset( options: EarthquakesOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<EarthquakeRow[]>>` — [src](../../packages/data/src/dataset.ts#L1039)
-- `interface EarthquakesOptions` — [src](../../packages/data/src/dataset.ts#L224)
-- `function geologyDataset( options: GeologyOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<GeologyData>>` — [src](../../packages/data/src/dataset.ts#L955)
-- `interface GeologyOptions` — [src](../../packages/data/src/dataset.ts#L219)
-- `function osmBasemapDataset( options: OsmBasemapOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/dataset.ts#L831)
-- `interface OsmBasemapOptions` — [src](../../packages/data/src/dataset.ts#L199)
-- `function osmRouteDataset( options: OsmRouteOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/dataset.ts#L864)
-- `interface OsmRouteOptions` — [src](../../packages/data/src/dataset.ts#L209)
-- `function owidDataset( options: OwidOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<OwidData>>` — [src](../../packages/data/src/dataset.ts#L1083)
-- `interface OwidOptions` — [src](../../packages/data/src/dataset.ts#L230)
-- `function paramsHash(params: CacheParams): string` — [src](../../packages/data/src/dataset.ts#L411)
-- `function placesDataset( options: PlacesOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<PlacesData>>` — [src](../../packages/data/src/dataset.ts#L1112)
-- `interface PlacesOptions` — [src](../../packages/data/src/dataset.ts#L235)
-- `function provenanceOf(value: unknown): DatasetProvenance | undefined` — [src](../../packages/data/src/dataset.ts#L433)
-- `function terrainDataset( options: TerrainOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<TerrainGrid>>` — [src](../../packages/data/src/dataset.ts#L916)
-- `interface TerrainOptions` — [src](../../packages/data/src/dataset.ts#L214)
-- `function worldMapDataset( options: WorldMapOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<WorldMap>>` — [src](../../packages/data/src/dataset.ts#L1170)
+- `function attachProvenance<T>(value: T, provenance: DatasetProvenance): T` — [src](../../packages/data/src/dataset.ts#L442)
+- `type Dataset` — [src](../../packages/data/src/dataset.ts#L141)
+- `class DatasetError` — [src](../../packages/data/src/dataset.ts#L154)
+- `type DatasetErrorCode` — [src](../../packages/data/src/dataset.ts#L146)
+- `interface DatasetFactoryContext` — [src](../../packages/data/src/dataset.ts#L290)
+- `interface DatasetKit` — [src](../../packages/data/src/dataset.ts#L304)
+- `interface DatasetKitOptions` — [src](../../packages/data/src/dataset.ts#L202)
+- `interface DatasetManifestEntry` — [src](../../packages/data/src/dataset.ts#L188)
+- `interface DatasetMeta` — [src](../../packages/data/src/dataset.ts#L128)
+- `interface DatasetOptions` — [src](../../packages/data/src/dataset.ts#L116)
+- `interface DatasetProgressEvent` — [src](../../packages/data/src/dataset.ts#L179)
+- `interface DatasetProvenance` — [src](../../packages/data/src/dataset.ts#L104)
+- `type DatasetResult` — [src](../../packages/data/src/dataset.ts#L298)
+- `function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit` — [src](../../packages/data/src/dataset.ts#L1416)
+- `interface DatasetSpec` — [src](../../packages/data/src/dataset.ts#L273)
+- `function defineDataset<T>( spec: DatasetSpec<T>, context: DatasetFactoryContext = {}): Dataset<WithAttribution<T>>` — [src](../../packages/data/src/dataset.ts#L1338)
+- `function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>( deps: D, compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>, options: DeriveOptions = {}): Dataset<WithAttribution<T>>` — [src](../../packages/data/src/dataset.ts#L1377)
+- `interface DeriveOptions` — [src](../../packages/data/src/dataset.ts#L266)
+- `function describeDatasets(data: Record<string, Dataset<unknown>>): DatasetManifestEntry[]` — [src](../../packages/data/src/dataset.ts#L465)
+- `function earthquakesDataset( options: EarthquakesOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<EarthquakeRow[]>>` — [src](../../packages/data/src/dataset.ts#L1060)
+- `interface EarthquakesOptions` — [src](../../packages/data/src/dataset.ts#L242)
+- `function geologyDataset( options: GeologyOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<GeologyData>>` — [src](../../packages/data/src/dataset.ts#L976)
+- `interface GeologyOptions` — [src](../../packages/data/src/dataset.ts#L227)
+- `function osmBasemapDataset( options: OsmBasemapOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/dataset.ts#L852)
+- `interface OsmBasemapOptions` — [src](../../packages/data/src/dataset.ts#L207)
+- `function osmRouteDataset( options: OsmRouteOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/dataset.ts#L885)
+- `interface OsmRouteOptions` — [src](../../packages/data/src/dataset.ts#L217)
+- `function owidDataset( options: OwidOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<OwidData>>` — [src](../../packages/data/src/dataset.ts#L1104)
+- `interface OwidOptions` — [src](../../packages/data/src/dataset.ts#L248)
+- `function paramsHash(params: CacheParams): string` — [src](../../packages/data/src/dataset.ts#L432)
+- `function placesDataset( options: PlacesOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<PlacesData>>` — [src](../../packages/data/src/dataset.ts#L1133)
+- `interface PlacesOptions` — [src](../../packages/data/src/dataset.ts#L253)
+- `function provenanceOf(value: unknown): DatasetProvenance | undefined` — [src](../../packages/data/src/dataset.ts#L454)
+- `function rasterDataset( options: RasterOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<RasterData>>` — [src](../../packages/data/src/dataset.ts#L1228)
+- `interface RasterOptions` — [src](../../packages/data/src/dataset.ts#L232)
+- `function terrainDataset( options: TerrainOptions & DatasetOptions, context: DatasetFactoryContext = {}): Dataset<WithAttribution<TerrainGrid>>` — [src](../../packages/data/src/dataset.ts#L937)
+- `interface TerrainOptions` — [src](../../packages/data/src/dataset.ts#L222)
+- `function worldMapDataset( options: WorldMapOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}): Dataset<WithAttribution<WorldMap>>` — [src](../../packages/data/src/dataset.ts#L1257)
 
 ### `packages/data/src/earthquakes.ts`
 
@@ -1410,6 +1442,33 @@ Entry: `packages/data/src/index.ts`
 - `function placesSourceUrl( resolution: PlacesResolution, endpoint: string = NATURAL_EARTH_PLACES_ENDPOINT): string` — [src](../../packages/data/src/places.ts#L53)
 - `function placesToLocations(places: readonly Place[]): LonLat[]` — [src](../../packages/data/src/places.ts#L175)
 - `function topPlaces(places: readonly Place[], limit = 10): Place[]` — [src](../../packages/data/src/places.ts#L167)
+
+### `packages/data/src/raster/adapter.ts`
+
+- `const gibsRasterAdapter` — [src](../../packages/data/src/raster/adapter.ts#L181)
+- `interface RasterData` — [src](../../packages/data/src/raster/adapter.ts#L20)
+- `function rasterRequest(params: CacheParams): RasterRequest` — [src](../../packages/data/src/raster/adapter.ts#L51)
+
+### `packages/data/src/raster/gibs.ts`
+
+- `function autoGibsZoom(bbox: BBoxTuple, maxZoom: number): number` — [src](../../packages/data/src/raster/gibs.ts#L231)
+- `const GIBS_DEFAULT_EDGE` — [src](../../packages/data/src/raster/gibs.ts#L13)
+- `const GIBS_DEGREES_PER_PIXEL_AT_ZERO` — [src](../../packages/data/src/raster/gibs.ts#L10)
+- `const GIBS_ENDPOINT` — [src](../../packages/data/src/raster/gibs.ts#L7)
+- `const GIBS_LAYERS` — [src](../../packages/data/src/raster/gibs.ts#L33)
+- `const GIBS_MAX_PIXELS` — [src](../../packages/data/src/raster/gibs.ts#L12)
+- `const GIBS_MAX_TILES` — [src](../../packages/data/src/raster/gibs.ts#L11)
+- `const GIBS_TILE_SIZE` — [src](../../packages/data/src/raster/gibs.ts#L9)
+- `function gibsAttribution(layer: GibsLayer): Attribution` — [src](../../packages/data/src/raster/gibs.ts#L97)
+- `function gibsGrid(bbox: BBoxTuple, zoom: number): GibsGrid` — [src](../../packages/data/src/raster/gibs.ts#L185)
+- `interface GibsGrid` — [src](../../packages/data/src/raster/gibs.ts#L119)
+- `function gibsLayer(id: string): GibsLayer` — [src](../../packages/data/src/raster/gibs.ts#L87)
+- `interface GibsLayer` — [src](../../packages/data/src/raster/gibs.ts#L23)
+- `type GibsLayerId` — [src](../../packages/data/src/raster/gibs.ts#L15)
+- `interface GibsTile` — [src](../../packages/data/src/raster/gibs.ts#L207)
+- `interface GibsTileRef` — [src](../../packages/data/src/raster/gibs.ts#L105)
+- `function gibsTiles(grid: GibsGrid): GibsTile[]` — [src](../../packages/data/src/raster/gibs.ts#L215)
+- `function gibsTileUrl(layer: GibsLayer, ref: GibsTileRef): string` — [src](../../packages/data/src/raster/gibs.ts#L113)
 
 ### `packages/data/src/terrain/fetch.ts`
 

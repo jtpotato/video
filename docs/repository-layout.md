@@ -77,6 +77,7 @@ video/
 │   │   ├── owid.md
 │   │   ├── particles.md
 │   │   ├── places.md
+│   │   ├── raster.md
 │   │   ├── scene-definition.md
 │   │   ├── style.md
 │   │   ├── theme-presets.md
@@ -104,6 +105,7 @@ video/
 │   ├── owid.ts                              # Example: Our World in Data CSV fixture filtered and drawn as population bars
 │   ├── particles.ts                         # Example: seeded particle bursts and expanding map ripple rings
 │   ├── places.ts                            # Example: populated places fixture rendered as population-scaled points over the world map
+│   ├── raster.ts                            # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
 │   ├── scene-definition.ts                  # Example: lazy defineScene with typed data loaders and marker-timed video
 │   ├── style.ts                             # Example: house style title card composed with demoKit
 │   ├── theme-presets.ts                     # Example: mapStylePresets palettes and mixTheme interpolation
@@ -152,6 +154,10 @@ video/
 │   │   │   │   ├── index.ts                 # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
 │   │   │   │   ├── load.ts                  # Auto-fetching cached OSM basemap and route loaders (legacy wrappers over datasets)
 │   │   │   │   └── route.ts                 # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
+│   │   │   ├── raster/
+│   │   │   │   ├── adapter.ts               # Adapter: stitch NASA GIBS WMTS tiles into one encoded geo-raster
+│   │   │   │   ├── gibs.ts                  # NASA GIBS EPSG:4326 layer registry, WMTS URLs, and tile grid math
+│   │   │   │   └── index.ts                 # Raster imagery datasets: NASA GIBS WMTS tiles stitched into encoded geo-rasters
 │   │   │   ├── terrain/
 │   │   │   │   ├── fetch.ts                 # Terrain height grid from Mapzen/AWS terrarium tiles
 │   │   │   │   ├── grid.ts                  # Terrain grid sampling helper
@@ -195,6 +201,7 @@ video/
 │       │   │   ├── layer.ts                 # Declarative layer descriptors, enter/exit transitions, and layer compiler
 │       │   │   ├── platform.ts              # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── projector3d.ts           # Internal perspective projection helpers for many points sharing one camera
+│       │   │   ├── raster.ts                # Geo-referenced raster image decoding and pixel access
 │       │   │   ├── scene-definition.ts      # Lazy scene definitions: defineScene(), resolveScene(), and scene module description
 │       │   │   ├── scene.ts                 # Scene windows, sequence composition, reveal helpers, and scene-tree walking
 │       │   │   ├── timeline.ts              # Code-declared timeline markers and relative-time resolution
@@ -208,6 +215,7 @@ video/
 │       │   │   ├── dots.ts                  # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts               # Extruded 3D building and prism solids projected through the perspective camera
+│       │   │   ├── globe-raster.ts          # Photoreal orthographic globe: day/night rasters shaded by the live sun
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)
@@ -216,6 +224,7 @@ video/
 │       │   │   ├── particles.ts             # Seeded particle fields and expanding map ripple rings
 │       │   │   ├── place-label.ts           # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts                 # Frosted-glass plate backdrop for labels and callouts
+│       │   │   ├── raster.ts                # World-space raster imagery: Mercator warp, colour grading, and blend
 │       │   │   ├── shapes.ts                # Canvas2D shape styles and path helpers
 │       │   │   ├── terminator.ts            # Solar terminator math and globe night-side overlay
 │       │   │   ├── text.ts                  # Text style resolution and Canvas2D text drawing
@@ -254,6 +263,7 @@ video/
 │       │   │   ├── map.ts                   # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
 │       │   │   ├── particles.ts             # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts            # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
+│       │   │   ├── raster.ts                # Declarative raster imagery layers: world-space imagery and photoreal globe
 │       │   │   ├── terminator.ts            # Declarative solar terminator layer
 │       │   │   ├── transition.ts            # Transition presets for declarative enter and exit timings
 │       │   │   └── typography.ts            # Declarative typography layers: title cards, counters, and kinetic titles

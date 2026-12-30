@@ -11,3 +11,5 @@ demos/*/src/data/*.png
 demos/*/src/data/*.jpg
 demos/*/src/data/*.jpeg
 demos/*/src/data/*.webp
+
+examples/.cache/
