@@ -49,7 +49,7 @@ ffmpeg -version
 git clone https://github.com/jtpotato/video.git
 cd video
 bun install
-bun run ci
+bun run ci:local
 bun --filter @video/map-starter dev
 ```
 

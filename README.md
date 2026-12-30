@@ -120,7 +120,7 @@ switcher, `build` bundles every scene, and `still` / `render` / `verify` process
 every scene in `scenes.json` (or `src/video.ts` when there is no registry).
 
 Then `bun install` and `bun run dev <name>`. Add the folder name to `active` in
-[`videos.json`](videos.json) to include it in root scripts and CI. See
+[`videos.json`](videos.json) to include it in root scripts and the local check tier. See
 [`videos/map-starter`](videos/map-starter) for a full example with a world map,
 camera track, animated route, markers, callouts, and timeline markers.
 
@@ -217,35 +217,49 @@ at the repo root:
   `bun run still south-korea --still 8`.
 - `bun --filter @video/<name> <script>` still works for one-off runs.
 
-`bun run ci` builds and verifies active videos only. GitHub CI runs only
-`bun run ci:renderer` (renderer package, scripts, tests and docs — nothing under
-`videos/`), so video projects can keep local data and assets that CI never fetches.
-After renderer changes, run
+### Check tiers: GitHub vs local/agent
+
+The root checks are split into two deliberate tiers:
+
+- **GitHub tier — `bun run ci:github`**: what
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs. Builds the renderer
+  and data packages, then lints, typechecks, and runs the fixture tests in `tests/`.
+  It never touches `videos/`, never renders video frames with Skia, and never fetches
+  data or needs gitignored caches, so it stays cheap and offline-safe on GitHub. Keep
+  video checks out of this tier.
+- **Local/agent tier — `bun run ci:local`**: the full check agents and humans run
+  locally before reporting. Builds previews, then lints, typechecks, runs all tests,
+  and runs `bun run verify` (Skia frame checks + contact sheets) for every active
+  video. This is fine to run locally and deliberately too expensive for GitHub;
+  video projects can keep local data caches (`videos/*/src/data/*.json`, gitignored)
+  and assets that CI never fetches.
+
+`bun run ci:local` covers active videos only. After renderer changes, run
 `bun run build --all && bun run verify --all` to check every video, including
 inactive reference projects like `map-starter`.
 
 ### Root commands
 
-| Command                     | What it does                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| `bun install`               | Install workspaces and build package `dist` bundles (postinstall)                     |
-| `bun run dev [project]`     | Start one preview server per active project (or one project); switch scenes in the UI |
-| `bun run verify [project]`  | Frame checks + contact sheets for every scene of active projects (or one project)     |
-| `bun run render [project]`  | Export every scene of active projects (or one project) to MP4                         |
-| `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)         |
-| `bun run build [project]`   | Build package `dist` bundles and static previews for active projects (or one project) |
-| `bun run active`            | List active video projects from `videos.json`                                         |
-| `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel |
-| `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`) |
-| `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and API-doc checks in parallel        |
-| `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel                                 |
-| `bun run check:changed`     | Same, but tests only affected files (`bun test --parallel --changed`)                 |
-| `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                     |
-| `bun run test`              | `bun test --parallel` unit and Skia smoke checks                                      |
-| `bun run bench`             | Renderer performance benchmarks with baseline comparison                              |
-| `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                         |
-| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc            |
-| `bun run lint:api`          | Verify `docs/api/` matches the generator output without rewriting it                  |
+| Command                     | What it does                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------- |
+| `bun install`               | Install workspaces and build package `dist` bundles (postinstall)                      |
+| `bun run dev [project]`     | Start one preview server per active project (or one project); switch scenes in the UI  |
+| `bun run verify [project]`  | Frame checks + contact sheets for every scene of active projects (or one project)      |
+| `bun run render [project]`  | Export every scene of active projects (or one project) to MP4                          |
+| `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)          |
+| `bun run build [project]`   | Build package `dist` bundles and static previews for active projects (or one project)  |
+| `bun run active`            | List active video projects from `videos.json`                                          |
+| `bun run ci:local`          | Full local/agent check: build, lint, typecheck, test, and verify active videos         |
+| `bun run ci:github`         | GitHub-tier check: renderer/data build, lint, typecheck, and fixture tests (no videos) |
+| `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and API-doc checks in parallel         |
+| `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel (no build or video verify)       |
+| `bun run check:changed`     | Same, but tests only affected files (`bun test --parallel --changed`)                  |
+| `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                      |
+| `bun run test`              | `bun test --parallel` unit and Skia smoke checks                                       |
+| `bun run bench`             | Renderer performance benchmarks with baseline comparison                               |
+| `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                          |
+| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc             |
+| `bun run lint:api`          | Verify `docs/api/` matches the generator output without rewriting it                   |
 
 ### Per-project commands
 
@@ -420,7 +434,7 @@ The intended workflow is to edit one codebase, not to work around a dependency:
 Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) for the workflow,
 conventions, and compact API cheat sheet, and [docs/api/index.md](docs/api/index.md) for the
 complete generated API reference. The agent can change the library and the video in
-the same commit and validate the result with `bun run ci`.
+the same commit and validate the result with `bun run ci:local`.
 
 ## Contributing
 
@@ -430,12 +444,12 @@ Issues and pull requests are welcome.
 git clone https://github.com/jtpotato/video.git
 cd video
 bun install
-bun run ci
+bun run ci:local
 bun run verify map-starter
 ```
 
 Use conventional commit messages (`feat(renderer): ...`, `fix(map): ...`,
-`docs: ...`). CI runs the renderer-only checks (`bun run ci:renderer`) on paths outside `videos/`.
+`docs: ...`). CI runs only the cheap GitHub tier (`bun run ci:github`: renderer/data checks on paths outside `videos/`).
 
 ## License
 

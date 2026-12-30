@@ -514,7 +514,7 @@ Helper notes:
   one on a mock context).
 - `captureFrame(..., { record: true })` exposes `frame.timeUses`, `frame.labels`, and
   `frame.credits` for diagnostics-style assertions.
-- Fixture tests run in `ci:renderer` without caches or network. Data-backed
+- Fixture tests run in the GitHub tier (`ci:github`) without caches or network. Data-backed
   integration tests are gated with `hasVideoCaches(project, files)` from
   `tests/helpers/scene-data.ts` and skip cleanly when caches are absent. `tests/helpers/mock-ctx.ts`
   re-exports `createMockContext` as `createMockCtx` for older tests.

@@ -147,9 +147,10 @@ true` bypasses the memo, refetches, and rewrites the cache, and `clearCacheMemo(
   mismatch if any) and falls back to the cached data.
 - **Git**: `videos/*/src/data/*.json` is ignored. Commit the small loader/derivation
   modules (e.g. `basemap.ts`, `line4.ts`, `cache.ts`), not the fetched JSON.
-- **CI**: `ci:renderer` runs scene fixture tests without caches or network; data-backed
-  integration tests skip cleanly when caches are absent (`hasVideoCaches()`). Fetch
-  caches locally with `bun run verify <project>` or the CLI.
+- **CI**: the GitHub tier (`ci:github`) runs scene fixture tests without caches or
+  network; data-backed integration tests skip cleanly when caches are absent
+  (`hasVideoCaches()`). Fetch caches locally with `bun run verify <project>` or the
+  CLI.
 
 ## Fetch a basemap manually
 

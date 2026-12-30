@@ -522,7 +522,7 @@ Testing rules:
   `KtxSceneData`, `SingaporeLines`, `PrintPinStyles`, `GeologyData`). Keep them small and
   assert `describeScene(scene).dataKeys` matches the fixture keys so they cannot
   drift.
-- **Fixture tests run in `ci:renderer`** with no caches or network: `tests/scene-modules.test.ts`
+- **Fixture tests run in the GitHub tier (`ci:github`)** with no caches or network: `tests/scene-modules.test.ts`
   imports every active scene module (proving laziness), resolves active scenes with
   fixtures, checks `validateVideo` has no errors, and asserts deterministic
   `captureFrame` output. GitHub CI paths include `videos/south-korea/**`,

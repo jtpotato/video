@@ -11,7 +11,6 @@ immediately.
 [docs/authoring.md](docs/authoring.md) (checklist, errors, helpers),
 [docs/api/index.md](docs/api/index.md) (generated reference; `cheatsheet.md` is
 signatures only), [docs/osm.md](docs/osm.md), [docs/geology-terrain.md](docs/geology-terrain.md).
-This file is the working-agent prompt: workflow, conventions, compact API cheat sheet.
 
 ## Why this stack
 
@@ -36,7 +35,8 @@ with `bun run lint:layout`). Distribution is **clone and edit the source** —
 Bun (`.bun-version`) runs TS directly as runtime, linter (`bunfig.toml`), formatter
 (`bun fmt`, ~30ms), test runner, and bundler; TypeScript 7 gives one root typecheck, and
 `tsc -p tsconfig.build.json` emits each package's `dist/`. Preview bundles come from
-`host/build.ts`, the preview server from `host/dev.ts`; CI is `.github/workflows/ci.yml`.
+`host/build.ts`, the preview server from `host/dev.ts`; GitHub CI (`.github/workflows/ci.yml`)
+runs only `ci:github`.
 
 ## Commands
 
@@ -45,8 +45,8 @@ From the repository root:
 ```bash
 bun install                 # install workspaces + build package dist bundles
 bun run new <name>          # scaffold videos/<name> (package.json, scenes.json, src/video.ts)
-bun run ci                  # full local check: build, lint, typecheck, test, verify active videos
-bun run ci:renderer         # renderer/data checks (what GitHub CI runs)
+bun run ci:local            # full local/agent check: build, lint, typecheck, test, verify videos
+bun run ci:github           # GitHub tier: renderer/data build, lint, typecheck, fixture tests
 bun run lint                # lint:code + lint:agents + lint:layout + lint:api
 bun run docs:layout / docs:api  # regenerate layout doc / API reference
 bun run lint:fix            # lint --fix + fmt + regenerate layout/API docs
@@ -54,8 +54,8 @@ bun run typecheck / test / build / verify / bench / dev   # individual steps
 ```
 
 Root scripts touch only `videos.json`'s `active` projects; `bun run <action> <project>`
-runs one, `--all` runs all. CI (`ci:renderer`) skips videos; `bun run ci` covers active
-videos locally. Commands are project-level (all scenes); `dev` serves one preview with a
+runs one, `--all` runs all. GitHub runs `ci:github` (no videos); `ci:local` covers active
+videos. Commands are project-level (all scenes); `dev` serves one preview with a
 scene switcher, while `still`/`render`/`verify` process every scene. Direct CLI (from a
 video directory): `bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every
 scene in `scenes.json` or `src/video.ts`); full flags:
@@ -254,7 +254,7 @@ muxes `video.audio` (or `--audio`) when present, else silent video with a warnin
    when data-free) from each scene file; shared helpers live in `src/` (`src/data/`).
    Project scripts run every scene. Follow
    [docs/walkthrough-map-scene.md](docs/walkthrough-map-scene.md).
-4. Add the folder to `active` in `videos.json`, then `bun install`, `bun run ci`,
+4. Add the folder to `active` in `videos.json`, then `bun install`, `bun run ci:local`,
    `bun run verify <name>`.
 
 ## Extending the library
@@ -275,7 +275,7 @@ muxes `video.audio` (or `--audio`) when present, else silent video with a warnin
 Make **regular, scoped commits** at logical milestones (library primitive, demo scene,
 docs, bug fix) — not one giant final commit.
 
-- Before committing, run `bun install` (if dependencies changed) and `bun run ci`.
+- Before committing, run `bun install` (if dependencies changed) and `bun run ci:local`.
 - Stage only intentional files. Never commit `node_modules/`, `output/`, `dist/`,
   `.DS_Store`, or temporary files.
 - Use conventional-style messages (`feat(renderer): ...`, `fix(map): ...`, `docs: ...`,

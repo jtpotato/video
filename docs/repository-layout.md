@@ -221,8 +221,8 @@ video/
 ├── tests/                                 # bun test suite (unit + Skia smoke checks)
 ├── tsconfig.base.json                     # Shared strict TS options (including the "bun" condition)
 ├── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
-├── tsconfig.renderer.json                 # Renderer-only typecheck used by GitHub CI (excludes videos)
-└── videos.json                            # Active video projects included in root scripts and CI
+├── tsconfig.renderer.json                 # GitHub-tier typecheck (excludes videos)
+└── videos.json                            # Active video projects included in root scripts and ci:local
 ```
 
 ## Keeping this in sync
@@ -237,4 +237,4 @@ maps in `scripts/generate-layout.ts`. After adding or renaming files, run:
 bun run docs:layout
 ```
 
-`bun run lint:layout` (part of `bun run ci`) fails when the generated file is stale.
+`bun run lint:layout` (part of `bun run lint`) fails when the generated file is stale.

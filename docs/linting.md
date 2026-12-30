@@ -67,6 +67,8 @@ and prefer refactoring over `eslint-disable` comments.
 ## Commands
 
 ```bash
+bun run ci:github       # GitHub tier: renderer/data build, lint, typecheck, fixture tests
+bun run ci:local        # local/agent tier: build, lint, typecheck, tests, verify active videos
 bun run lint            # lint:code + lint:agents + lint:layout + lint:api in parallel
 bun run lint:code       # bun lint + bun fmt --check (source formatting and rules)
 bun run lint:agents     # AGENTS.md line + token budget checks
@@ -93,7 +95,8 @@ reviewable for agents:
 - `scripts/check-agents-tokens.ts` uses `js-tiktoken` (`cl100k_base`, offline) and fails
   when `AGENTS.md` exceeds 5000 tokens.
 
-Both run via `bun run lint:agents`, which is part of `bun run lint` and therefore `bun run ci`.
+Both run via `bun run lint:agents`, which is part of `bun run lint`, so both check tiers
+(`bun run ci:github` and `bun run ci:local`) run them.
 
 `scripts/generate-layout.ts` keeps [repository-layout.md](repository-layout.md) in sync with the
 filesystem: it lists files via `git ls-files` and reads optional one-line `@layout` header
@@ -153,10 +156,17 @@ Run `bun run docs:api` and read [docs/api/testing.md](api/testing.md) for
 
 ## Verification
 
-Run `bun run ci` from the repository root. It checks lint, types, tests, preview
-builds, and frame verification in parallel. GitHub CI runs only `bun run ci:renderer`
-(renderer package, data package, scripts, tests, and docs); `videos/` never builds or
-fetches data in CI, so use `bun run ci` locally for video changes. Scene fixture tests
-under `tests/fixtures/` run without network or caches; data-backed integration tests
-skip cleanly when local caches are missing, so fetch them with `bun run verify <project>`
-before relying on those checks.
+The root checks come in two deliberate tiers:
+
+- **GitHub tier — `bun run ci:github`**: what `.github/workflows/ci.yml` runs. It
+  builds the renderer and data packages and checks lint, types, and the fixture tests
+  under `tests/`. It never builds or renders `videos/`, needs no Skia video renders,
+  and never fetches data or needs gitignored caches, so it stays cheap on GitHub.
+- **Local/agent tier — `bun run ci:local`**: the full check to run locally before
+  reporting. It builds previews and checks lint, types, tests, and frame verification
+  (`bun run verify`) for active videos in parallel. This is fine to run locally and
+  deliberately too expensive for GitHub.
+
+Scene fixture tests under `tests/fixtures/` run without network or caches in both
+tiers; data-backed integration tests skip cleanly when local caches are missing, so
+fetch them with `bun run verify <project>` before relying on those checks.
