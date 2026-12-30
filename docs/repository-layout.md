@@ -39,7 +39,7 @@ video/
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
-│   ├── particles.ts                       # Example: seeded particle field, fountain sparks, and pulsing ripples
+│   ├── particles.ts                       # Example: seeded particle bursts and expanding map ripple rings
 │   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
 │   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
 ├── guides/
@@ -134,6 +134,7 @@ video/
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
+│       │   │   ├── particles.ts           # Seeded particle fields and expanding map ripple rings
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
@@ -171,7 +172,7 @@ video/
 │       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
-│       │   │   ├── particles.ts           # Declarative particle and ripple layers
+│       │   │   ├── particles.ts           # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
