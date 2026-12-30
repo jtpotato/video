@@ -292,3 +292,40 @@ describe('resolveScene() build diagnostics', () => {
     );
   });
 });
+
+describe('resolveScene() module namespaces', () => {
+  test('resolves a definition exported as the default of a module namespace', async () => {
+    let loads = 0;
+    const definition = defineScene({
+      name: 'module',
+      data: {
+        n: () => {
+          loads++;
+          return 3;
+        },
+      },
+      build: ({ n }) => makeVideo(`n-${n}`),
+    });
+    const resolved = await resolveScene({ default: definition });
+    expect(resolved.name).toBe('n-3');
+    expect(loads).toBe(1);
+  });
+
+  test('evicts failed builds so a retry can resolve', async () => {
+    let builds = 0;
+    const definition = defineScene({
+      name: 'flaky',
+      build: () => {
+        builds++;
+        if (builds === 1) {
+          throw new Error('first build fails');
+        }
+        return makeVideo(`build-${builds}`);
+      },
+    });
+    await expect(resolveScene(definition)).rejects.toThrow('first build fails');
+    const resolved = await resolveScene(definition);
+    expect(resolved.name).toBe('build-2');
+    expect(await resolveScene(definition)).toBe(resolved);
+  });
+});

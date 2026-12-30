@@ -15,16 +15,17 @@ import './font-env.ts';
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { createCanvas } from '@napi-rs/canvas';
 
+import { formatDiagnostic } from '../core/diagnostics.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
 import { registerHostPlatform } from './platform.ts';
 import { type RenderOptions, type RenderProgress, renderVideo } from './render.ts';
 import {
+  importSceneEntry,
   resolveCliScenes,
   type ResolvedSceneEntry,
   type SceneOutputPaths,
@@ -205,14 +206,7 @@ function assertSingleScenePaths(args: Args, multi: boolean): void {
 }
 
 async function loadSceneVideo(scene: ResolvedSceneEntry): Promise<VideoSpec> {
-  const module = (await import(pathToFileURL(scene.path).href)) as { default?: VideoSpec };
-  const video = module.default;
-  if (!video || video.render === undefined) {
-    throw new Error(
-      `${scene.path} must export a default VideoSpec with a render function or layer list`,
-    );
-  }
-  return video;
+  return importSceneEntry(scene.path);
 }
 
 function writeStill(video: VideoSpec, projectDir: string, out: string, time: number): void {
@@ -235,13 +229,13 @@ interface SceneVerifyResult {
 
 function printCheck(report: VerifyReport, prefix: string, sheet?: string): void {
   for (const issue of report.issues) {
-    console.log(
-      `${prefix}[${issue.severity}] t=${issue.time.toFixed(3)}s ${issue.kind}: ${issue.message}`,
-    );
+    console.log(formatDiagnostic(issue, { prefix }));
   }
+  const errors = report.issues.filter((issue) => issue.severity === 'error').length;
+  const warnings = report.issues.length - errors;
   const sheetNote = sheet ? ` · sheet: ${sheet}` : '';
   console.log(
-    `${prefix}Checked ${report.frames} frames: ${report.issues.length} issue(s)${sheetNote}`,
+    `${prefix}Checked ${report.frames} frames: ${errors} error(s), ${warnings} warning(s)${sheetNote}`,
   );
 }
 

@@ -17,6 +17,7 @@ import {
   type SceneModule,
   type SceneValue,
 } from '../core/scene-definition.ts';
+import type { MarkerSource } from '../core/timeline.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { ATTRIBUTION_STRIP } from '../draw/attribution.ts';
 
@@ -112,7 +113,13 @@ export function drawnTexts(calls: readonly RecordedCall[]): string[] {
 
 /** Last pin/traveller tip anchor found in recorded calls (throws a descriptive error when absent). */
 export function pinTip(calls: readonly RecordedCall[]): Vec2 {
-  const bezier = calls.findIndex((call) => call.name === 'bezierCurveTo');
+  let bezier = -1;
+  for (let index = calls.length - 1; index >= 0; index--) {
+    if (calls[index]!.name === 'bezierCurveTo') {
+      bezier = index;
+      break;
+    }
+  }
   if (bezier < 0) {
     throw new Error('Pin tip not found: no pin curve was drawn in the recorded calls');
   }
@@ -125,25 +132,39 @@ export function pinTip(calls: readonly RecordedCall[]): Vec2 {
   throw new Error('Pin tip not found: no moveTo call precedes the pin curve');
 }
 
-function resolveCamera(video: VideoSpec, time: number, frame: Frame): Camera | undefined {
+interface CameraWithAt {
+  at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
+}
+
+function viewportOf(video: VideoSpec): Size {
+  return { width: video.width, height: video.height };
+}
+
+function hasCameraAt(camera: unknown): camera is CameraWithAt {
+  return typeof camera === 'function' && typeof (camera as { at?: unknown }).at === 'function';
+}
+
+function resolveCamera(
+  video: VideoSpec,
+  time: number,
+  viewport: Size,
+  frame?: Frame,
+): Camera | undefined {
   if (Array.isArray(video.camera)) {
-    return cameraKeyframes(
-      time,
-      resolveCameraTimedKeys(video.camera, video.markers, video.name),
-      undefined,
-      frame.size,
-    );
+    const keys = resolveCameraTimedKeys(video.camera, video.markers ?? {}, video.name);
+    return cameraKeyframes(time, keys, undefined, viewport);
   }
-  if (typeof video.camera === 'function') {
+  if (hasCameraAt(video.camera)) {
+    return video.camera.at(time, viewport, video.markers);
+  }
+  if (typeof video.camera === 'function' && frame !== undefined) {
     return video.camera(frame);
   }
   return undefined;
 }
 
-/** Build a Frame at `time` with the video's resolved camera (for `frame.screen(lonLat)` queries). */
-export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D): Frame {
-  const context = ctx ?? createMockContext().ctx;
-  const frame = new Frame(context, {
+function createFrame(video: VideoSpec, time: number, ctx: CanvasRenderingContext2D): Frame {
+  return new Frame(ctx, {
     width: video.width,
     height: video.height,
     time,
@@ -151,7 +172,12 @@ export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingCon
     markers: video.markers,
     ...(video.attribution === undefined ? {} : { safe: { bottom: ATTRIBUTION_STRIP } }),
   });
-  const camera = resolveCamera(video, time, frame);
+}
+
+/** Build a Frame at `time` with the video's resolved camera (for `frame.screen(lonLat)` queries). */
+export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D): Frame {
+  const frame = createFrame(video, time, ctx ?? createMockContext().ctx);
+  const camera = resolveCamera(video, time, frame.size, frame);
   if (camera !== undefined) {
     frame.camera = camera;
   }
@@ -163,17 +189,17 @@ export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingCon
  * mock-context Frame). Uses `createMockContext` when a Frame is needed.
  */
 export function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): Camera | undefined {
+  const size = viewport ?? viewportOf(video);
   if (Array.isArray(video.camera)) {
-    const size = viewport ?? { width: video.width, height: video.height };
-    return cameraKeyframes(
-      time,
-      resolveCameraTimedKeys(video.camera, video.markers, video.name),
-      undefined,
-      size,
-    );
+    const keys = resolveCameraTimedKeys(video.camera, video.markers ?? {}, video.name);
+    return cameraKeyframes(time, keys, undefined, size);
+  }
+  if (hasCameraAt(video.camera)) {
+    return video.camera.at(time, size, video.markers);
   }
   if (typeof video.camera === 'function') {
-    return video.camera(frameAt(video, time));
+    const frame = createFrame(video, time, createMockContext().ctx);
+    return video.camera(frame);
   }
   return undefined;
 }

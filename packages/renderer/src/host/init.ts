@@ -42,6 +42,7 @@ function starterScene(name: string): string {
 
 import { easeOutCubic, timeline, video } from '@video/renderer';
 
+// For scenes that load data lazily, use defineScene({ name, data, build }) from '@video/renderer'.
 const cues = timeline({
   title: 0.2,
   settle: 1.4,

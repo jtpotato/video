@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 
 import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 
+import { type Diagnostic, validateVideo } from '../core/diagnostics.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
@@ -22,22 +23,10 @@ export interface SampleOptions {
   includeMarkers?: boolean;
 }
 
-/** One problem found while verifying a frame. */
-export interface VerifyIssue {
-  /** `'error'` fails verification; `'warning'` is informational. */
-  severity: 'error' | 'warning';
-  /** Frame time in seconds. */
+/** One problem found while verifying a frame or validating the video spec. */
+export interface VerifyIssue extends Diagnostic {
+  /** Frame time in seconds (0 when not time-localized). */
   time: number;
-  /** Issue category. */
-  kind:
-    | 'render-error'
-    | 'non-finite'
-    | 'nondeterministic'
-    | 'blank'
-    | 'no-motion-start'
-    | 'marker-out-of-range';
-  /** Human-readable description. */
-  message: string;
 }
 
 /** Result of `verifyVideo()`. */
@@ -60,6 +49,10 @@ export interface VerifyOptions extends SampleOptions {
   startMotionWindow?: number;
   /** Number of frames sampled across the opening window (default 6). */
   startMotionSamples?: number;
+  /** Run static authoring diagnostics from `validateVideo()` (default true). */
+  diagnostics?: boolean;
+  /** Check recorded map labels for off-screen, safe-area, and overlap issues (default true). */
+  labels?: boolean;
 }
 
 /** Options for `contactSheet()`. */
@@ -285,15 +278,11 @@ function checkStartMotion(
   }
 }
 
-function markerIssues(video: VideoSpec): VerifyIssue[] {
-  return markerEntries(video.markers)
-    .filter(([, at]) => at < 0 || at > video.duration)
-    .map(([name, at]) => ({
-      severity: 'error' as const,
-      time: Math.max(0, Math.min(video.duration, at)),
-      kind: 'marker-out-of-range' as const,
-      message: `Marker "${name}" at ${at}s is outside the video duration (0–${video.duration}s)`,
-    }));
+function diagnosticsToIssues(diagnostics: readonly Diagnostic[]): VerifyIssue[] {
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    time: Math.max(0, diagnostic.time ?? 0),
+  }));
 }
 
 function createVerifyContext(
@@ -324,7 +313,8 @@ function runVerification(
   registerHostPlatform();
   const state = createVerifyContext(video, options.scale ?? 1, onFrame);
   const times = sampleTimes(video, options);
-  const issues: VerifyIssue[] = markerIssues(video);
+  const issues: VerifyIssue[] =
+    options.diagnostics === false ? [] : diagnosticsToIssues(validateVideo(video));
   for (const time of times) {
     verifyFrame(state, time, issues);
   }
@@ -347,12 +337,13 @@ function runVerification(
 }
 
 /**
- * Verify sampled frames: render errors, non-finite coordinates/styles,
- * non-determinism, uniform (accidentally blank) frames, markers outside the
- * video duration, and no motion at the start of the video.
+ * Verify sampled frames and static authoring diagnostics: render errors, non-finite
+ * coordinates/styles, non-determinism, uniform (accidentally blank) frames, static
+ * `validateVideo()` diagnostics (markers, camera keys, scene windows, audits), and no
+ * motion at the start of the video. Warnings are reported without failing verification.
  *
  * @param video Video to verify.
- * @param options Sample times, render scale, and start-motion window.
+ * @param options Sample times, render scale, start-motion window, and diagnostics toggles.
  */
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
   return runVerification(video, options).report;

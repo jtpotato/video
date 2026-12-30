@@ -111,10 +111,80 @@ describe('video spec checks', () => {
     );
   });
 
-  test('verifyVideo reports timeline markers outside the video duration', () => {
+  test('verifyVideo reports timeline markers outside the video duration once', () => {
     const report = verifyVideo({ ...testVideo(() => {}), markers: { late: 3 } }, { times: [0] });
     expect(report.ok).toBe(false);
-    expect(report.issues.some((issue) => issue.kind === 'marker-out-of-range')).toBe(true);
+    const markers = report.issues.filter((issue) => issue.kind === 'marker-out-of-range');
+    expect(markers).toHaveLength(1);
+    expect(markers[0]).toMatchObject({
+      severity: 'error',
+      subject: 'late',
+      time: 2,
+      message: 'Marker "late" is at 3s, after the video duration (2s).',
+    });
+    expect(markers[0]!.hint).toContain('Raise duration above 3s');
+  });
+});
+
+function animatedVideo(overrides: Partial<VideoSpec> = {}): VideoSpec {
+  return {
+    name: 'animated',
+    width: 64,
+    height: 64,
+    fps: 10,
+    duration: 2,
+    render: (frame) => {
+      frame.rect({ x: 0, y: 0, width: 64, height: 64 }, { fill: frame.theme.background });
+      frame.circle([frame.time * 20 + 5, 32], 8, { fill: frame.theme.accent });
+    },
+    ...overrides,
+  };
+}
+
+describe('verify diagnostics integration — warnings', () => {
+  test('reports static camera warnings without failing and includes hints in issues', () => {
+    const report = verifyVideo(animatedVideo({ camera: [[3, { x: 0, y: 0, zoom: 1 }]] }), {
+      times: [0, 1],
+    });
+    expect(report.ok).toBe(true);
+    const camera = report.issues.filter((issue) => issue.kind === 'camera-key-out-of-range');
+    expect(camera).toHaveLength(1);
+    expect(camera[0]).toMatchObject({
+      severity: 'warning',
+      subject: 'camera key 0',
+      time: 3,
+      message:
+        'Camera key 0 is at 3s, after the video duration (2s); the camera move never finishes.',
+      hint: 'Raise duration or move the key earlier.',
+    });
+  });
+});
+
+describe('verify diagnostics integration — toggles and sheets', () => {
+  test('diagnostics: false disables static validateVideo issues', () => {
+    const spec = animatedVideo({ markers: { late: 3 } });
+    const withDiagnostics = verifyVideo(spec, { times: [0, 1] });
+    expect(withDiagnostics.issues.some((issue) => issue.kind === 'marker-out-of-range')).toBe(true);
+    const disabled = verifyVideo(spec, { times: [0, 1], diagnostics: false });
+    expect(disabled.issues.some((issue) => issue.kind === 'marker-out-of-range')).toBe(false);
+    expect(disabled.ok).toBe(true);
+  });
+
+  test('verifyWithSheet includes validateVideo diagnostics in its report', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-verify-sheet-diagnostics-'));
+    try {
+      const result = verifyWithSheet(
+        animatedVideo({ camera: [[3, { x: 0, y: 0, zoom: 1 }]] }),
+        dir,
+        { times: [0, 1] },
+      );
+      expect(result.report.ok).toBe(true);
+      expect(result.report.issues.some((issue) => issue.kind === 'camera-key-out-of-range')).toBe(
+        true,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

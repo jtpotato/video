@@ -1,7 +1,14 @@
 /** @layout Authoring diagnostics, video audits, and build-time diagnostic collection */
 
-import type { MarkerSource, TimeRef } from './timeline.ts';
-import { markerEntries } from './timeline.ts';
+import { type Scene, sceneTimeRefs, walkSceneTree } from './scene.ts';
+import {
+  LAYER_TIMING,
+  markerEntries,
+  type MarkerSource,
+  resolveMarkerTime,
+  type TimedLayer,
+  type TimeRef,
+} from './timeline.ts';
 import type { VideoSpec } from './video.ts';
 
 /** Severity of an authoring diagnostic (`error` fails verify; `warning` is advisory). */
@@ -109,6 +116,15 @@ export interface LabelRecord {
   time: number;
 }
 
+interface IssueSpec {
+  severity: DiagnosticSeverity;
+  kind: DiagnosticKind;
+  message: string;
+  subject?: string;
+  time?: number;
+  hint: string;
+}
+
 const collectors: Diagnostic[][] = [];
 const warned = new Set<string>();
 const audits = new WeakMap<object, Array<(context: AuditContext) => Diagnostic[]>>();
@@ -213,6 +229,18 @@ export function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: st
   return `${prefix}[${diagnostic.severity}] ${diagnostic.kind}${where}: ${diagnostic.message}${hint}`;
 }
 
+function pushIssue(diagnostics: Diagnostic[], video: VideoSpec, spec: IssueSpec): void {
+  diagnostics.push({
+    severity: spec.severity,
+    kind: spec.kind,
+    video: video.name,
+    ...(spec.subject === undefined ? {} : { subject: spec.subject }),
+    ...(spec.time === undefined ? {} : { time: spec.time }),
+    message: spec.message,
+    hint: spec.hint,
+  });
+}
+
 function collectAudit(diagnostics: Diagnostic[], run: () => Diagnostic[]): void {
   try {
     diagnostics.push(...run());
@@ -301,6 +329,558 @@ function collectMarkers(video: VideoSpec, diagnostics: Diagnostic[]): void {
   }
 }
 
+type CameraKind = 'camera' | 'camera3d';
+
+interface CameraKeyParts {
+  at: unknown;
+  value: unknown;
+}
+
+interface CameraContext {
+  video: VideoSpec;
+  kind: CameraKind;
+  markers: MarkerSource;
+  diagnostics: Diagnostic[];
+}
+
+interface CameraOrderState {
+  at: number;
+  index: number;
+}
+
+const CAMERA_VALUE_FIELDS: Record<CameraKind, readonly string[]> = {
+  camera: ['x', 'y', 'zoom', 'rotation', 'padding', 'west', 'south', 'east', 'north'],
+  camera3d: [
+    'lon',
+    'lat',
+    'zoom',
+    'pitch',
+    'heading',
+    'fov',
+    'padding',
+    'west',
+    'south',
+    'east',
+    'north',
+  ],
+};
+
+function cameraLabel(kind: CameraKind): string {
+  return kind === 'camera' ? 'Camera' : 'Camera3D';
+}
+
+function cameraKeyParts(key: unknown): CameraKeyParts | undefined {
+  if (Array.isArray(key)) {
+    return key.length >= 2 ? { at: key[0], value: key[1] } : undefined;
+  }
+  if (typeof key === 'object' && key !== null && 'at' in key && 'value' in key) {
+    const record = key as { at: unknown; value: unknown };
+    return { at: record.at, value: record.value };
+  }
+  return undefined;
+}
+
+function numberProblem(value: number): string | undefined {
+  return Number.isFinite(value) ? undefined : String(value);
+}
+
+function keyRefProblem(at: unknown): string | undefined {
+  if (typeof at === 'number') {
+    return numberProblem(at);
+  }
+  if (typeof at === 'string') {
+    return undefined;
+  }
+  if (Array.isArray(at)) {
+    return typeof at[1] === 'number' ? numberProblem(at[1]) : undefined;
+  }
+  return String(at);
+}
+
+function resolveKeyTime(
+  ctx: CameraContext,
+  index: number,
+  at: unknown,
+): { at?: number; diagnostic?: Diagnostic } {
+  const subject = `${ctx.kind} key ${index}`;
+  const label = cameraLabel(ctx.kind);
+  const problem = keyRefProblem(at);
+  if (problem !== undefined) {
+    return {
+      diagnostic: {
+        severity: 'error',
+        kind: 'camera-key-out-of-range',
+        video: ctx.video.name,
+        subject,
+        message: `${label} key ${index} time must be a finite number of seconds; got ${problem}.`,
+        hint: 'Use a finite time in seconds, a marker name, or [marker, offset].',
+      },
+    };
+  }
+  try {
+    return { at: resolveMarkerTime(at as TimeRef, ctx.markers, `${ctx.kind} key ${index}`) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      diagnostic: {
+        severity: 'error',
+        kind: 'unknown-marker',
+        video: ctx.video.name,
+        subject,
+        message,
+        hint: 'Use one of the available marker names or declare it in timeline().',
+      },
+    };
+  }
+}
+
+function nonFiniteFields(kind: CameraKind, value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) =>
+      typeof item === 'number' && !Number.isFinite(item) ? [`bbox[${index}]`] : [],
+    );
+  }
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  const record = value as Record<string, unknown>;
+  return CAMERA_VALUE_FIELDS[kind].filter(
+    (field) => typeof record[field] === 'number' && !Number.isFinite(record[field]),
+  );
+}
+
+function collectCameraValue(
+  ctx: CameraContext,
+  index: number,
+  value: unknown,
+  time: number | undefined,
+): void {
+  for (const field of nonFiniteFields(ctx.kind, value)) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'error',
+      kind: 'camera-non-finite',
+      subject: `${ctx.kind} key ${index}`,
+      ...(time === undefined ? {} : { time }),
+      message: `${cameraLabel(ctx.kind)} key ${index} has a non-finite ${field} value.`,
+      hint: 'Check camera keys for divisions by zero or unresolved markers.',
+    });
+  }
+}
+
+function cameraRangeDiagnostics(ctx: CameraContext, index: number, at: number): void {
+  const label = cameraLabel(ctx.kind);
+  const subject = `${ctx.kind} key ${index}`;
+  if (at < 0) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'camera-key-out-of-range',
+      subject,
+      time: at,
+      message: `${label} key ${index} is at ${formatSeconds(at)}s, before the timeline start (0s).`,
+      hint: 'Move the key to 0s or later.',
+    });
+  }
+  if (Number.isFinite(ctx.video.duration) && at > ctx.video.duration + 1e-9) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'camera-key-out-of-range',
+      subject,
+      time: at,
+      message: `${label} key ${index} is at ${formatSeconds(at)}s, after the video duration (${formatSeconds(ctx.video.duration)}s); the camera move never finishes.`,
+      hint: 'Raise duration or move the key earlier.',
+    });
+  }
+}
+
+function cameraOrderDiagnostic(
+  ctx: CameraContext,
+  index: number,
+  at: number,
+  previous: CameraOrderState,
+): Diagnostic | undefined {
+  if (at > previous.at) {
+    return undefined;
+  }
+  const label = cameraLabel(ctx.kind);
+  const duplicate = at === previous.at;
+  return {
+    severity: 'warning',
+    kind: 'camera-key-order',
+    video: ctx.video.name,
+    subject: `${ctx.kind} key ${index}`,
+    time: at,
+    message: duplicate
+      ? `${label} key ${index} duplicates key ${previous.index} at ${formatSeconds(at)}s; keys are sorted by time, so check the intended order.`
+      : `${label} key ${index} at ${formatSeconds(at)}s comes before key ${previous.index} at ${formatSeconds(previous.at)}s; keys are sorted by time, so check the intended order.`,
+    hint: duplicate
+      ? 'Give each key a distinct time.'
+      : 'Put keys in chronological order (or swap the values).',
+  };
+}
+
+function checkCameraKey(
+  ctx: CameraContext,
+  index: number,
+  key: unknown,
+  previous: CameraOrderState | undefined,
+): CameraOrderState | undefined {
+  const parts = cameraKeyParts(key);
+  if (!parts) {
+    return previous;
+  }
+  const resolved = resolveKeyTime(ctx, index, parts.at);
+  if (resolved.diagnostic) {
+    ctx.diagnostics.push(resolved.diagnostic);
+  }
+  collectCameraValue(ctx, index, parts.value, resolved.at);
+  if (resolved.at === undefined) {
+    return previous;
+  }
+  cameraRangeDiagnostics(ctx, index, resolved.at);
+  if (previous) {
+    const order = cameraOrderDiagnostic(ctx, index, resolved.at, previous);
+    if (order) {
+      ctx.diagnostics.push(order);
+    }
+  }
+  return { at: resolved.at, index };
+}
+
+function collectCameraKeys(ctx: CameraContext, keys: readonly unknown[]): void {
+  if (keys.length === 0) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'camera-invalid',
+      message: `${ctx.kind} is an empty key list; the camera stays at the identity camera.`,
+      hint:
+        ctx.kind === 'camera'
+          ? 'Add at least one [time, value] key or use cameraForSpan().'
+          : 'Add at least one [time, value] key or use fitCamera3DBounds().',
+    });
+    return;
+  }
+  let previous: CameraOrderState | undefined;
+  keys.forEach((key, index) => {
+    previous = checkCameraKey(ctx, index, key, previous);
+  });
+}
+
+function collectCameras(video: VideoSpec, markers: MarkerSource, diagnostics: Diagnostic[]): void {
+  if (Array.isArray(video.camera)) {
+    collectCameraKeys({ video, kind: 'camera', markers, diagnostics }, video.camera);
+  }
+  if (Array.isArray(video.camera3d)) {
+    collectCameraKeys({ video, kind: 'camera3d', markers, diagnostics }, video.camera3d);
+  }
+}
+
+interface TreeContext {
+  video: VideoSpec;
+  markers: MarkerSource;
+  audit: AuditContext;
+  diagnostics: Diagnostic[];
+  resolvedRefs: Map<string, number>;
+}
+
+function pathLabel(path: number[]): string {
+  return `render${path.map((index) => `[${index}]`).join('')}`;
+}
+
+function windowLabel(scene: Scene, path: number[]): string {
+  return scene.name ?? pathLabel(path);
+}
+
+function refKey(path: number[], field: 'in' | 'out'): string {
+  return `${path.join('.')}:${field}`;
+}
+
+interface WindowRefResult {
+  at?: number;
+  diagnostic?: Diagnostic;
+}
+
+function resolveWindowRef(
+  ctx: TreeContext,
+  ref: TimeRef,
+  field: 'in' | 'out',
+  label: string,
+): WindowRefResult {
+  if (typeof ref === 'number') {
+    if (Number.isFinite(ref)) {
+      return { at: ref };
+    }
+    return {
+      diagnostic: {
+        severity: 'error',
+        kind: 'scene-window-out-of-range',
+        video: ctx.video.name,
+        subject: label,
+        message: `Scene window "${label}" has a non-finite "${field}" time: ${String(ref)}.`,
+        hint: 'Use a finite time in seconds or a timeline marker.',
+      },
+    };
+  }
+  try {
+    return { at: resolveMarkerTime(ref, ctx.markers, `scene window "${label}"`) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      diagnostic: {
+        severity: 'error',
+        kind: 'unknown-marker',
+        video: ctx.video.name,
+        subject: label,
+        message,
+        hint: 'Use one of the available marker names or declare it in timeline().',
+      },
+    };
+  }
+}
+
+function collectWindowRefs(ctx: TreeContext): void {
+  for (const ref of sceneTimeRefs(ctx.video.render)) {
+    if (ref.scene === undefined) {
+      continue;
+    }
+    const label = windowLabel(ref.scene, ref.path);
+    const result = resolveWindowRef(ctx, ref.ref, ref.field, label);
+    if (result.diagnostic) {
+      ctx.diagnostics.push(result.diagnostic);
+    } else if (result.at !== undefined) {
+      ctx.resolvedRefs.set(refKey(ref.path, ref.field), result.at);
+    }
+  }
+}
+
+function windowTime(
+  ctx: TreeContext,
+  scene: Scene,
+  field: 'in' | 'out',
+  path: number[],
+): number | undefined {
+  const ref = scene[field];
+  if (ref === undefined) {
+    return field === 'in' ? 0 : undefined;
+  }
+  if (typeof ref === 'number') {
+    const result = resolveWindowRef(ctx, ref, field, windowLabel(scene, path));
+    if (result.diagnostic) {
+      ctx.diagnostics.push(result.diagnostic);
+    }
+    return result.at;
+  }
+  return ctx.resolvedRefs.get(refKey(path, field));
+}
+
+function checkFadeValue(
+  ctx: TreeContext,
+  scene: Scene,
+  label: string,
+  field: 'fadeIn' | 'fadeOut',
+): void {
+  const value = scene[field];
+  if (value === undefined) {
+    return;
+  }
+  if (!Number.isFinite(value)) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'error',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      message: `Scene window "${label}" has a non-finite ${field}: ${String(value)}.`,
+      hint: 'Use a finite, non-negative fade duration.',
+    });
+  } else if (value < 0) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      message: `Scene window "${label}" has a negative ${field} (${formatSeconds(value)}s); fades must be ≥ 0s.`,
+      hint: 'Use a non-negative fade duration.',
+    });
+  }
+}
+
+function checkFadeOutOverrun(
+  ctx: TreeContext,
+  scene: Scene,
+  label: string,
+  outAt: number | undefined,
+): void {
+  const fadeOut = scene.fadeOut ?? 0.5;
+  const duration = ctx.video.duration;
+  if (
+    outAt === undefined ||
+    !Number.isFinite(outAt) ||
+    !Number.isFinite(fadeOut) ||
+    outAt > duration + 1e-6 ||
+    outAt + fadeOut <= duration + 1e-6
+  ) {
+    return;
+  }
+  pushIssue(ctx.diagnostics, ctx.video, {
+    severity: 'warning',
+    kind: 'scene-window-out-of-range',
+    subject: label,
+    time: outAt,
+    message: `Scene window "${label}" fades out starting at ${formatSeconds(outAt)}s and runs until ${formatSeconds(outAt + fadeOut)}s, after the video duration (${formatSeconds(duration)}s); the fade never completes.`,
+    hint: 'Raise duration or shorten the fade-out.',
+  });
+}
+
+function checkWindowOut(
+  ctx: TreeContext,
+  label: string,
+  inAt: number | undefined,
+  outAt: number,
+): void {
+  if (inAt !== undefined && outAt <= inAt) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'error',
+      kind: 'scene-window-order',
+      subject: label,
+      time: outAt,
+      message: `Scene window "${label}" ends at ${formatSeconds(outAt)}s before it starts at ${formatSeconds(inAt)}s.`,
+      hint: 'Swap in/out or fix the marker times.',
+    });
+    return;
+  }
+  if (outAt < 0) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      time: outAt,
+      message: `Scene window "${label}" ends at ${formatSeconds(outAt)}s before the timeline start (0s).`,
+      hint: 'Move "out" to 0s or later.',
+    });
+  } else if (Number.isFinite(ctx.video.duration) && outAt > ctx.video.duration + 1e-6) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      time: outAt,
+      message: `Scene window "${label}" fades out starting at ${formatSeconds(outAt)}s, after the video duration (${formatSeconds(ctx.video.duration)}s); the fade never completes.`,
+      hint: 'Raise duration or move "out" earlier.',
+    });
+  }
+}
+
+function checkWindowIn(ctx: TreeContext, label: string, inAt: number): void {
+  if (inAt < 0) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      time: inAt,
+      message: `Scene window "${label}" starts at ${formatSeconds(inAt)}s before the timeline start (0s).`,
+      hint: 'Move "in" to 0s or later.',
+    });
+  } else if (Number.isFinite(ctx.video.duration) && inAt > ctx.video.duration + 1e-6) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'error',
+      kind: 'scene-window-out-of-range',
+      subject: label,
+      time: inAt,
+      message: `Scene window "${label}" starts at ${formatSeconds(inAt)}s, after the video duration (${formatSeconds(ctx.video.duration)}s); the layer never appears.`,
+      hint: 'Move "in" earlier or raise duration.',
+    });
+  }
+}
+
+function checkSceneWindow(ctx: TreeContext, scene: Scene, path: number[]): void {
+  const label = windowLabel(scene, path);
+  const inAt = windowTime(ctx, scene, 'in', path);
+  const outAt = windowTime(ctx, scene, 'out', path);
+  if (inAt !== undefined) {
+    checkWindowIn(ctx, label, inAt);
+  }
+  if (outAt !== undefined) {
+    checkWindowOut(ctx, label, inAt, outAt);
+  }
+  checkFadeValue(ctx, scene, label, 'fadeIn');
+  checkFadeValue(ctx, scene, label, 'fadeOut');
+  checkFadeOutOverrun(ctx, scene, label, outAt);
+}
+
+function timedLayerFailure(ctx: TreeContext, name: string, path: number[], error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const markerError = /marker|time reference|offset|not defined/i.test(message);
+  pushIssue(ctx.diagnostics, ctx.video, {
+    severity: 'error',
+    kind: markerError ? 'unknown-marker' : 'audit-error',
+    subject: name,
+    message: `Layer "${name}" (${pathLabel(path)}): ${message}`,
+    hint: markerError
+      ? 'Use one of the available marker names or declare it in timeline().'
+      : 'This is likely a library bug; report the layer and message.',
+  });
+}
+
+function checkTimedLayer(ctx: TreeContext, draw: TimedLayer, path: number[]): void {
+  const timing = draw[LAYER_TIMING];
+  if (timing === undefined) {
+    return;
+  }
+  let end: number;
+  try {
+    end = timing.end(ctx.markers);
+  } catch (error) {
+    timedLayerFailure(ctx, timing.name, path, error);
+    return;
+  }
+  if (!Number.isFinite(end)) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'error',
+      kind: 'layer-out-of-range',
+      subject: timing.name,
+      message: `Layer "${timing.name}" (${pathLabel(path)}) ends at ${String(end)}, which is not a finite time.`,
+      hint: 'Check the layer timing metadata.',
+    });
+    return;
+  }
+  if (Number.isFinite(ctx.video.duration) && end > ctx.video.duration + 1e-6) {
+    pushIssue(ctx.diagnostics, ctx.video, {
+      severity: 'warning',
+      kind: 'layer-out-of-range',
+      subject: timing.name,
+      time: end,
+      message: `Layer "${timing.name}" ends at ${formatSeconds(end)}s, after the video duration (${formatSeconds(ctx.video.duration)}s); raise duration or shorten the layer.`,
+      hint: `Raise duration to at least ${formatSeconds(end + 0.4)}s or shorten the layer.`,
+    });
+  }
+}
+
+function checkLayerAudit(draw: object, context: AuditContext, diagnostics: Diagnostic[]): void {
+  const audit = (draw as Auditable).audit;
+  if (typeof audit === 'function') {
+    collectAudit(diagnostics, () => audit.call(draw, context));
+  }
+}
+
+function collectTreeChecks(
+  video: VideoSpec,
+  markers: MarkerSource,
+  audit: AuditContext,
+  diagnostics: Diagnostic[],
+): void {
+  const ctx: TreeContext = {
+    video,
+    markers,
+    audit,
+    diagnostics,
+    resolvedRefs: new Map(),
+  };
+  collectWindowRefs(ctx);
+  walkSceneTree(video.render, (entry) => {
+    if (entry.scene !== undefined) {
+      checkSceneWindow(ctx, entry.scene, entry.path);
+    }
+    checkTimedLayer(ctx, entry.draw as TimedLayer, entry.path);
+    checkLayerAudit(entry.draw, audit, diagnostics);
+  });
+}
+
 function collectAudits(video: VideoSpec, context: AuditContext, diagnostics: Diagnostic[]): void {
   const camera = video.camera as Auditable | undefined;
   if (typeof video.camera === 'function' && typeof camera?.audit === 'function') {
@@ -316,7 +896,6 @@ function dedupe(diagnostics: Diagnostic[]): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const diagnostic of diagnostics) {
     const key = [
-      diagnostic.severity,
       diagnostic.kind,
       diagnostic.subject ?? '',
       diagnostic.message,
@@ -342,8 +921,9 @@ function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
 /**
  * Static authoring checks for a video spec; never renders and never throws for authoring mistakes.
  *
- * WP0 provides the initial core checks (duration, markers, build diagnostics, audits);
- * camera, scene-window, timed-layer, and label checks are added by the D5 WP2 implementation.
+ * Checks build diagnostics, duration, markers, 2D/3D camera keys (unknown markers, range,
+ * order, finiteness), scene windows and timed layers through `walkSceneTree()`/`sceneTimeRefs()`,
+ * layer/camera/registered audits, dedupes, and sorts errors before warnings by time.
  *
  * @param video Video spec to validate.
  * @param options Validation options (include build-time diagnostics).
@@ -362,14 +942,17 @@ export function validateVideo(video: VideoSpec, options: ValidateVideoOptions = 
       hint: 'Pass a positive duration or derive it with cues.end(tail).',
     });
   }
+  const markers: MarkerSource = video.markers ?? {};
   collectMarkers(video, diagnostics);
+  collectCameras(video, markers, diagnostics);
   const context: AuditContext = {
     name: video.name,
     duration: video.duration,
-    markers: video.markers ?? {},
+    markers,
     width: video.width,
     height: video.height,
   };
+  collectTreeChecks(video, markers, context, diagnostics);
   collectAudits(video, context, diagnostics);
   return sortDiagnostics(dedupe(diagnostics));
 }

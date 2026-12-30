@@ -4,6 +4,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { formatDiagnostic, validateVideo } from '../core/diagnostics.ts';
+import { resolveScene, type SceneModule } from '../core/scene-definition.ts';
+import type { VideoSpec } from '../core/video.ts';
+
 /** One scene entry in a project's `scenes.json` registry. */
 export interface SceneEntry {
   /** Scene name used in the preview switcher, URLs, and output filenames. */
@@ -126,13 +130,58 @@ function defaultSceneFirst(registry: SceneRegistry): SceneEntry[] {
   return first ? [first, ...registry.scenes.filter((scene) => scene !== first)] : registry.scenes;
 }
 
+/** Options for `prefetchScenes()`. */
+export interface PrefetchScenesOptions {
+  /** Log static `validateVideo()` diagnostics for each scene (default true). */
+  diagnostics?: boolean;
+}
+
 /**
- * Import every registered scene entry so top-level data loaders fetch and cache their data.
+ * Import a scene entry module and resolve its default export to a `VideoSpec`
+ * (plain `video()` specs and lazy `defineScene()` definitions are both accepted).
  *
- * The default scene imports first so the preview can paint without waiting on the other
- * scenes; the rest follow sequentially because their top-level data loaders share modules.
+ * @param entryPath Absolute or relative path to the scene entry file.
+ * @param options Context label included in error messages (defaults to `entryPath`).
  */
-export async function prefetchScenes(root: string): Promise<void> {
+export async function importSceneEntry(
+  entryPath: string,
+  options?: { context?: string },
+): Promise<VideoSpec> {
+  const module = (await import(pathToFileURL(entryPath).href)) as SceneModule;
+  try {
+    return await resolveScene(module, { context: options?.context ?? entryPath });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.startsWith('Expected a VideoSpec or defineScene() definition')) {
+      throw new Error(
+        `${entryPath} must export a default VideoSpec or defineScene(...) definition`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+function logSceneDiagnostics(sceneName: string, video: VideoSpec): void {
+  for (const diagnostic of validateVideo(video)) {
+    console.warn(formatDiagnostic(diagnostic, { prefix: `[${sceneName}] ` }));
+  }
+}
+
+/**
+ * Resolve every registered scene entry so lazy data loaders fetch and cache their data,
+ * logging static authoring diagnostics for each scene.
+ *
+ * The default scene resolves first so the preview can paint without waiting on the other
+ * scenes; the rest follow sequentially because their data loaders share modules.
+ *
+ * @param root Video project directory.
+ * @param options Set `diagnostics: false` to skip diagnostic logging.
+ */
+export async function prefetchScenes(
+  root: string,
+  options: PrefetchScenesOptions = {},
+): Promise<void> {
   const registryPath = resolve(root, REGISTRY_FILE);
   const fallbackEntry = resolve(root, DEFAULT_ENTRY);
   if (!existsSync(registryPath) && !existsSync(fallbackEntry)) {
@@ -140,7 +189,11 @@ export async function prefetchScenes(root: string): Promise<void> {
   }
   const registry = loadSceneRegistry(root);
   for (const scene of defaultSceneFirst(registry)) {
-    await import(pathToFileURL(resolve(root, scene.entry)).href);
+    const entryPath = resolve(root, scene.entry);
+    const video = await importSceneEntry(entryPath, { context: entryPath });
+    if (options.diagnostics !== false) {
+      logSceneDiagnostics(scene.name, video);
+    }
   }
 }
 

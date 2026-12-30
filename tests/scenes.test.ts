@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { refreshScenes } from '../packages/renderer/src/host/refresh.ts';
 import {
+  importSceneEntry,
   loadSceneRegistry,
   prefetchScenes,
   resolveCliScenes,
@@ -74,7 +75,7 @@ describe('scene prefetch', () => {
     const log = join(mkdtempSync(join(tmpdir(), 'video-scenes-order-')), 'order.log');
     dirs.push(join(log, '..'));
     const entry = (name: string) =>
-      `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, '${name}');\nexport default {};\n`;
+      `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, '${name}');\nexport default { name: '${name}', width: 16, height: 16, fps: 10, duration: 1, render: () => {} };\n`;
     const root = tempProject({
       'src/video.ts': entry('arrival'),
       'src/walk.ts': entry('walk'),
@@ -93,11 +94,16 @@ describe('scene data refresh', () => {
     const cacheModule = pathToFileURL(
       resolve(import.meta.dir, '../packages/data/src/cache.ts'),
     ).href;
+    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
     const scene = [
+      `import { defineScene, video } from ${JSON.stringify(rendererUrl)};`,
       `import { loadCachedJson } from ${JSON.stringify(cacheModule)};`,
       `const isCurrent = (value: unknown) => (value as { version?: number } | null)?.version === 2;`,
-      `await loadCachedJson('scenes test', { cache: new URL('./data/basemap.json', import.meta.url), validate: isCurrent }, async () => ({ version: 2 }));`,
-      'export default {};',
+      `export default defineScene({`,
+      `  name: 'cache',`,
+      `  data: { data: () => loadCachedJson('scenes test', { cache: new URL('./data/basemap.json', import.meta.url), validate: isCurrent }, async () => ({ version: 2 })) },`,
+      `  build: () => video({ name: 'cache', duration: 1, render: () => {} }),`,
+      `});`,
     ].join('\n');
     const root = tempProject({
       'src/video.ts': scene,
@@ -233,5 +239,125 @@ describe('registry entry types', () => {
     const resolved: ResolvedSceneEntry = { ...entry, path: '/tmp/project/src/video.ts' };
     expect(resolved.name).toBe('arrival');
     expect(resolved.path).toContain('src/video.ts');
+  });
+});
+
+describe('importSceneEntry', () => {
+  test('resolves plain VideoSpec and defineScene() entry modules', async () => {
+    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
+    const root = tempProject({
+      'src/plain.ts': `import { video } from ${JSON.stringify(rendererUrl)};\nexport default video({ name: 'plain', duration: 1, render: () => {} });\n`,
+      'src/lazy.ts': `import { defineScene, video } from ${JSON.stringify(rendererUrl)};\nexport default defineScene({ name: 'lazy', data: { n: () => 2 }, build: ({ n }) => video({ name: 'lazy', duration: n, render: () => {} }) });\n`,
+    });
+    expect((await importSceneEntry(join(root, 'src/plain.ts'))).name).toBe('plain');
+    const lazy = await importSceneEntry(join(root, 'src/lazy.ts'));
+    expect(lazy.name).toBe('lazy');
+    expect(lazy.duration).toBe(2);
+  });
+
+  test('throws a descriptive error for missing or invalid default exports', async () => {
+    const root = tempProject({
+      'src/invalid.ts': 'export default { nope: true };\n',
+      'src/none.ts': 'export const x = 1;\n',
+    });
+    const invalidPath = join(root, 'src/invalid.ts');
+    await expect(importSceneEntry(invalidPath)).rejects.toThrow(
+      `${invalidPath} must export a default VideoSpec or defineScene(...) definition`,
+    );
+    const nonePath = join(root, 'src/none.ts');
+    await expect(importSceneEntry(nonePath)).rejects.toThrow(
+      `${nonePath} must export a default VideoSpec or defineScene(...) definition`,
+    );
+  });
+
+  test('propagates lazy loader failures with scene context', async () => {
+    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
+    const root = tempProject({
+      'src/broken.ts': `import { defineScene, video } from ${JSON.stringify(rendererUrl)};\nexport default defineScene({ name: 'broken', data: { map: () => { throw new Error('loader boom'); } }, build: () => video({ duration: 1, render: () => {} }) });\n`,
+    });
+    const path = join(root, 'src/broken.ts');
+    await expect(importSceneEntry(path)).rejects.toThrow(
+      `Failed to load scene data "map" for "broken" (${path}): loader boom`,
+    );
+  });
+});
+
+describe('prefetch diagnostics', () => {
+  const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
+
+  test('logs validateVideo diagnostics once per scene, errors before warnings', async () => {
+    const source = (name: string) =>
+      `import { video } from ${JSON.stringify(rendererUrl)};\nexport default video({ name: '${name}', duration: 2, markers: { late: 3 }, camera: [[3, { x: 0 }]], render: () => {} });\n`;
+    const root = tempProject({
+      'src/video.ts': source('alpha'),
+      'scenes.json': JSON.stringify({ default: 'alpha', scenes: { alpha: 'src/video.ts' } }),
+    });
+    const original = console.warn;
+    const warnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+    try {
+      await prefetchScenes(root);
+      expect(warnings).toHaveLength(2);
+      expect(warnings[0]).toContain('[alpha] [error] marker-out-of-range');
+      expect(warnings[0]).toContain('Marker "late" is at 3s, after the video duration (2s).');
+      expect(warnings[1]).toContain('[alpha] [warning] camera-key-out-of-range');
+      expect(warnings[1]).toContain('Raise duration or move the key earlier.');
+
+      warnings.length = 0;
+      await prefetchScenes(root, { diagnostics: false });
+      expect(warnings).toEqual([]);
+    } finally {
+      console.warn = original;
+    }
+  });
+});
+
+const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
+
+function warningScene(name: string): string {
+  return [
+    `import { video } from ${JSON.stringify(rendererUrl)};`,
+    `export default video({ name: '${name}', width: 32, height: 32, fps: 10, duration: 2,`,
+    `  camera: [[3, { x: 0, y: 0, zoom: 1 }]],`,
+    `  render: (f) => { f.clear('#000000'); f.circle([5 + f.time * 10, 16], 4, '#ffffff'); } });`,
+    '',
+  ].join('\n');
+}
+
+describe('CLI diagnostic output', () => {
+  test('prints formatted warnings with hints and error/warning counts without failing', () => {
+    const cli = resolve('packages/renderer/src/host/cli.ts');
+    const root = tempProject({ 'src/video.ts': warningScene('warn') });
+    const result = Bun.spawnSync(['bun', cli, '--check', '--times', '0,1'], { cwd: root });
+    const stdout = result.stdout.toString();
+    expect(result.exitCode).toBe(0);
+    expect(stdout).toContain(
+      '[warning] camera-key-out-of-range (warn, t=3s): Camera key 0 is at 3s, after the video duration (2s); the camera move never finishes. — Raise duration or move the key earlier.',
+    );
+    expect(stdout).toContain('Checked 2 frames: 0 error(s), 1 warning(s)');
+  });
+
+  test('includes subject and hint in JSON issues', () => {
+    const cli = resolve('packages/renderer/src/host/cli.ts');
+    const root = tempProject({ 'src/video.ts': warningScene('warn') });
+    const result = Bun.spawnSync(['bun', cli, '--check', '--json', '--times', '0,1'], {
+      cwd: root,
+    });
+    expect(result.exitCode).toBe(0);
+    const report = JSON.parse(result.stdout.toString()) as {
+      ok: boolean;
+      scenes: { issues: { kind: string; subject?: string; hint?: string; time: number }[] }[];
+    };
+    expect(report.ok).toBe(true);
+    const issues = report.scenes[0]!.issues;
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      kind: 'camera-key-out-of-range',
+      subject: 'camera key 0',
+      hint: 'Raise duration or move the key earlier.',
+      time: 3,
+    });
   });
 });

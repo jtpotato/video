@@ -1,5 +1,7 @@
 /** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
 
+import { type Diagnostic, validateVideo } from '../core/diagnostics.ts';
+import { resolveScene, type SceneValue } from '../core/scene-definition.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { createPreviewActions } from './preview-actions.ts';
@@ -15,6 +17,8 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
   /** Scene name sent to the dev server's Render button (default: project default scene). */
   scene?: string;
+  /** Show static authoring diagnostics in a panel below the stage (default true). */
+  diagnostics?: boolean;
 }
 
 /** Handle returned by `mountPreview()` for tearing down the preview. */
@@ -30,7 +34,7 @@ export interface PreviewScene {
   /** Video rendered for this scene. */
   video?: VideoSpec;
   /** Loader for a scene code-split on demand; called once and cached. */
-  load?: () => Promise<VideoSpec>;
+  load?: () => Promise<SceneValue>;
 }
 
 /** Options for `mountPreviewScenes()`. */
@@ -573,6 +577,92 @@ function mountPreviewControls(
   return { clock, scrub, onScrub, audio, controls, destroyActions: actions.destroy };
 }
 
+function diagnosticSummaryLabel(count: number, severity: 'error' | 'warning'): string {
+  return `${count} ${severity}${count === 1 ? '' : 's'}`;
+}
+
+function createDiagnosticItem(
+  diagnostic: Diagnostic,
+  seek: (time: number) => void,
+): HTMLButtonElement {
+  const button = createButton('', () => {
+    if (diagnostic.time !== undefined) {
+      seek(diagnostic.time);
+    }
+  });
+  button.className = `vp-diagnostic vp-diagnostic-${diagnostic.severity}`;
+  button.dataset.severity = diagnostic.severity;
+  button.dataset.kind = diagnostic.kind;
+  if (diagnostic.time !== undefined) {
+    button.dataset.time = String(diagnostic.time);
+  }
+  button.append(
+    textSpan(
+      'vp-diagnostic-line',
+      `${diagnostic.severity} · ${diagnostic.kind} · ${diagnostic.message}`,
+    ),
+  );
+  if (diagnostic.hint) {
+    button.append(textSpan('vp-diagnostic-hint', diagnostic.hint));
+  }
+  return button;
+}
+
+function createDiagnosticsSummary(diagnostics: readonly Diagnostic[]): HTMLDivElement {
+  const summary = document.createElement('div');
+  summary.className = 'vp-diagnostics-summary';
+  for (const severity of ['error', 'warning'] as const) {
+    const count = diagnostics.filter((item) => item.severity === severity).length;
+    if (count > 0) {
+      summary.append(
+        textSpan(
+          `vp-diagnostics-badge vp-diagnostic-${severity}`,
+          diagnosticSummaryLabel(count, severity),
+        ),
+      );
+    }
+  }
+  return summary;
+}
+
+function createDiagnosticsPanel(
+  diagnostics: readonly Diagnostic[],
+  seek: (time: number) => void,
+): HTMLDivElement | undefined {
+  if (diagnostics.length === 0) {
+    return undefined;
+  }
+  const panel = document.createElement('div');
+  panel.className = 'vp-diagnostics';
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', 'Authoring diagnostics');
+  panel.append(createDiagnosticsSummary(diagnostics));
+  for (const diagnostic of diagnostics) {
+    panel.append(createDiagnosticItem(diagnostic, seek));
+  }
+  return panel;
+}
+
+function mountDiagnosticsPanel(
+  canvas: HTMLCanvasElement,
+  video: VideoSpec,
+  options: PreviewOptions,
+  mounted: MountedControls,
+): void {
+  if (options.diagnostics === false) {
+    return;
+  }
+  const target = options.controlsContainer ?? canvas.parentElement;
+  if (!target) {
+    return;
+  }
+  const panel = createDiagnosticsPanel(validateVideo(video), mounted.clock.seek);
+  if (panel) {
+    target.append(panel);
+    mounted.controls.push(panel);
+  }
+}
+
 /**
  * Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
  *
@@ -604,6 +694,7 @@ export function mountPreview(
   injectPreviewStyles();
   const ctx = prepareCanvas(canvas, video);
   const mounted = mountPreviewControls(canvas, video, options, ctx);
+  mountDiagnosticsPanel(canvas, video, options, mounted);
   const { clock } = mounted;
   const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
   window.addEventListener('keydown', onKeydown);
@@ -704,7 +795,7 @@ async function loadSceneVideo(
   if (!scene.load) {
     throw new Error(`Scene "${scene.name}" has no loader`);
   }
-  const video = await scene.load();
+  const video = await resolveScene(await scene.load());
   cache.set(scene.name, video);
   return video;
 }
