@@ -1079,6 +1079,51 @@ interface WorldLayerOptions {
   alpha?: number | ((frame: Frame) => number);
 }
 function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw
+interface TerrainGrid {
+  bbox: BBox;
+  cols: number;
+  rows: number;
+  heights: number[];
+  min: number;
+  max: number;
+}
+type TerrainRgb = readonly [number, number, number];
+interface TerrainLight {
+  x: number;
+  y: number;
+  z: number;
+}
+interface HillshadeRaster {
+  image: CanvasImageSource;
+  at: Vec2;
+  size: Size;
+}
+interface HillshadeOptions {
+  light?: TerrainLight;
+  exaggeration?: number;
+  smoothPasses?: number;
+  seaLevel?: number;
+  paper?: TerrainRgb;
+  shadow?: TerrainRgb;
+  highlight?: TerrainRgb;
+  shadowRange?: number;
+  highlightRange?: number;
+  oversample?: number;
+  missingPlatform?: 'warn' | 'silent' | 'throw';
+  attribution?: AttributionItem | readonly AttributionItem[];
+}
+interface TerrainLayerOptions extends HillshadeOptions {
+  alpha?: number | ((frame: Frame) => number);
+}
+interface Hillshade extends SourcedDraw {
+  baked: boolean;
+  get(): HillshadeRaster | undefined;
+  draw(frame: Frame, camera?: Camera, alpha?: number): boolean;
+  (frame: Frame): void;
+  sources: readonly AttributedSource[];
+}
+function createHillshade(grid: TerrainGrid, options: HillshadeOptions = {}): Hillshade
+function terrainLayer( grid: TerrainGrid | undefined, options: TerrainLayerOptions = {}, ): SourcedDraw
 interface PathSample {
   at: Vec2;
   angle: number;
@@ -1438,14 +1483,6 @@ interface KigamStoryData {
 type KigamStorySource = Pick<GeologyData, 'lithology'> & { attribution?: readonly Attribution[]; };
 function kigamStoryData(source: KigamStorySource): KigamStoryData
 type TerrainBBox = BBox;
-interface TerrainGrid {
-  bbox: BBox;
-  cols: number;
-  rows: number;
-  heights: number[];
-  min: number;
-  max: number;
-}
 interface TerrainFetchOptions {
   zoom?: number;
   size?: number;

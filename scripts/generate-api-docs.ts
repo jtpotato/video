@@ -258,6 +258,12 @@ const SECTIONS: SectionSpec[] = [
     ],
   },
   {
+    title: 'Terrain hillshade',
+    intro:
+      'Terrain elevation grids rasterised as a paper-style hillshade: lazy memoized offscreen rasters positioned in world space (`createHillshade()`), a per-frame-alpha render layer (`terrainLayer()`), automatic terrain attribution, and the shared `TerrainGrid` type re-exported by `@video/data`.',
+    files: ['packages/renderer/src/map/terrain.ts'],
+  },
+  {
     title: 'Geology layer',
     intro:
       'Categorized GeoJSON geology units with a palette and legend, per-unit highlights (dim others, emphasize the selected unit), optional metric elevation extrusion with shaded side walls and painter depth sorting, and bounds helpers that measure the extent of selected units from the data.',
@@ -512,8 +518,8 @@ const PAGES: PageSpec[] = [
     slug: 'map-and-geo',
     title: 'Map and GeoJSON',
     summary:
-      'Projection, `BBox`/`GeoBounds`, GeoJSON, basemap/world layers, paths, and pathfinding.',
-    sections: ['Map projection and GeoJSON', 'Path sampling and pathfinding'],
+      'Projection, `BBox`/`GeoBounds`, GeoJSON, basemap/world layers, terrain hillshade, paths, and pathfinding.',
+    sections: ['Map projection and GeoJSON', 'Terrain hillshade', 'Path sampling and pathfinding'],
   },
   {
     slug: 'osm',
