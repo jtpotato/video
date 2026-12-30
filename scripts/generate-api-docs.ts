@@ -51,7 +51,17 @@ interface PageSpec {
 const FRAME_GROUPS: FrameGroup[] = [
   {
     title: 'Frame state and transforms',
-    methods: ['clear', 'withAlpha', 'withCamera', 'worldToScreen', 'worldRect', 'child'],
+    methods: [
+      'clear',
+      'withAlpha',
+      'withCamera',
+      'withTransform',
+      'withClip',
+      'withBlend',
+      'worldToScreen',
+      'worldRect',
+      'child',
+    ],
   },
   {
     title: 'Frame shapes and plates',
@@ -148,6 +158,26 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/renderer/src/core/scene.ts'],
   },
   {
+    title: 'Declarative layers',
+    intro:
+      'Declarative layer descriptors: element layers, `group()` containers with stagger/style/camera, enter/exit transitions, `compileLayer()`, and the layer factory modules (primitives, map, typography, effects, charts, particles, globe, terminator, extrude, camera, audio).',
+    files: [
+      'packages/renderer/src/core/layer.ts',
+      'packages/renderer/src/layers/primitives.ts',
+      'packages/renderer/src/layers/map.ts',
+      'packages/renderer/src/layers/typography.ts',
+      'packages/renderer/src/layers/transition.ts',
+      'packages/renderer/src/layers/effects.ts',
+      'packages/renderer/src/layers/chart.ts',
+      'packages/renderer/src/layers/particles.ts',
+      'packages/renderer/src/layers/globe.ts',
+      'packages/renderer/src/layers/terminator.ts',
+      'packages/renderer/src/layers/extrude.ts',
+      'packages/renderer/src/layers/camera.ts',
+      'packages/renderer/src/layers/audio.ts',
+    ],
+  },
+  {
     title: 'Scene definitions',
     intro:
       'Lazy scene definitions: `defineScene({ name?, data, build })` declares named data loaders plus a synchronous `build(data) => VideoSpec`; `resolveScene()` runs loaders in parallel, applies fixture overrides, and validates the built spec. Importing a scene module never fetches or awaits data.',
@@ -170,6 +200,15 @@ const SECTIONS: SectionSpec[] = [
     intro:
       'Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods. `MOTION_EASE` and `FADE_EASE` are the shared defaults for motion and fades.',
     files: ['packages/renderer/src/core/animation.ts'],
+  },
+  {
+    title: 'Animatable values',
+    intro:
+      'Declarative animation values: `progress()`, `keys()`, `spring()`, and `mix()` return pure `ValueTrack`s resolved by `resolveAnimatable()`, and `mixValue()` interpolates numbers, colors, vectors, rects, point arrays, cameras, and plain objects.',
+    files: [
+      'packages/renderer/src/core/animatable.ts',
+      'packages/renderer/src/core/interpolate.ts',
+    ],
   },
   {
     title: 'Camera',
@@ -450,6 +489,13 @@ const PAGES: PageSpec[] = [
     sections: ['Timeline markers', 'Scenes and composition'],
   },
   {
+    slug: 'layers',
+    title: 'Declarative layers',
+    summary:
+      'Declarative layer descriptors, `group()`, enter/exit transitions, `compileLayer()`, and the layer factories.',
+    sections: ['Declarative layers'],
+  },
+  {
     slug: 'scene-definitions',
     title: 'Scene definitions',
     summary:
@@ -475,8 +521,8 @@ const PAGES: PageSpec[] = [
     slug: 'animation-and-camera',
     title: 'Animation and camera',
     summary:
-      'Easing, tween, keyframe, fade, stagger, and pulse helpers, plus the world-space camera.',
-    sections: ['Animation and easing', 'Camera'],
+      'Easing, tween, keyframe, fade, stagger, pulse, animatable tracks, and the world-space camera.',
+    sections: ['Animation and easing', 'Animatable values', 'Camera'],
   },
   {
     slug: 'camera-3d-and-geology',

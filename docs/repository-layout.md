@@ -30,6 +30,7 @@ video/
 │   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── index.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── journeys.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── layers.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── osm.md                         # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── scene-definitions.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -92,12 +93,15 @@ video/
 │       │   └── OFL-NotoSansMono.txt
 │       ├── src/
 │       │   ├── core/
+│       │   │   ├── animatable.ts          # Declarative animatable values: progress, keys, spring, and mix tracks
 │       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, pulses, and vector helpers
 │       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── camera3d.ts            # Perspective 3D camera, keyframe interpolation, and projection
 │       │   │   ├── diagnostics.ts         # Authoring diagnostics, video audits, and build-time diagnostic collection
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
+│       │   │   ├── interpolate.ts         # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
+│       │   │   ├── layer.ts               # Declarative layer descriptors, enter/exit transitions, and layer compiler
 │       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── projector3d.ts         # Internal perspective projection helpers for many points sharing one camera
 │       │   │   ├── scene-definition.ts    # Lazy scene definitions: defineScene(), resolveScene(), and scene module description
@@ -140,6 +144,20 @@ video/
 │       │   │   ├── render.ts              # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   ├── scenes.ts              # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
+│       │   ├── layers/
+│       │   │   ├── audio.ts               # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
+│       │   │   ├── camera.ts              # Camera track and framing helpers (stubs for the Wave 2 motion thread)
+│       │   │   ├── chart.ts               # Declarative chart layers (stubs for the Wave 2 charts thread)
+│       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
+│       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── index.ts               # Re-exports every declarative layer family module
+│       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
+│       │   │   ├── particles.ts           # Declarative particle layers (stubs for the Wave 2 particles thread)
+│       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
+│       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
+│       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
 │       │   ├── map/
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates

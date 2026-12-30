@@ -120,7 +120,7 @@ Options for `video()`; `width`, `height`, `fps` and `name` have sensible default
 type VideoOptions<M extends MarkerSource = MarkerSource> = Omit< VideoSpec<M>, 'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d' > & { /** Video name used for output filenames and error messages (default `'video'`). */ name?: string; /** Canvas width in pixels (default 1920). */ width?: number; /** Canvas height in pixels (default 1080). */ height?: number; /** Frames per second (default 60). */ fps?: number; /**
    * Duration in seconds, a marker name, `[markerName, tailSeconds]`, or `timeline.end(tail)`.
    * Default: `markers.end()` for a `timeline()` result, else the latest marker time.
-   */ duration?: DurationRef<MarkerName<M>>; /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */ markers?: M; /** Timed camera keys; marker names are checked against `markers` keys at compile time. */ camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera); /** Timed 3D camera keys; marker names are checked against `markers` keys. */ camera3d?: Camera3DTimedKey<MarkerName<M>>[]; }
+   */ duration?: DurationRef<MarkerName<M>>; /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */ markers?: M; /** Timed camera keys; marker names are checked against `markers` keys at compile time. */ camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera); /** Timed 3D camera keys; marker names are checked against `markers` keys. */ camera3d?: Camera3DTimedKey<MarkerName<M>>[]; /** Extra seconds appended after the derived end when `duration` is omitted (default 0.5). */ tail?: number; }
 ```
 
 ### `video`

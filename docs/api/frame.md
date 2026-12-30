@@ -87,6 +87,45 @@ withCamera(camera: Camera, draw: () => void): void
 | `camera`  | `Camera`     | Camera to apply for the duration of `draw`. |
 | `draw`    | `() => void` | Callback that draws in world coordinates.   |
 
+#### `Frame.withTransform`
+
+Draw inside a temporary screen-space transform (translation, scale, rotation, and optional opacity) around an origin point.
+
+```ts
+withTransform(transform: Transform, draw: () => void): void
+```
+
+| Parameter   | Type         | Description                                               |
+| ----------- | ------------ | --------------------------------------------------------- |
+| `transform` | `Transform`  | Translation, scale, rotation, origin, and optional alpha. |
+| `draw`      | `() => void` | Callback that draws with the transform applied.           |
+
+#### `Frame.withClip`
+
+Draw inside a temporary rectangular or circular clip path.
+
+```ts
+withClip(shape: ClipShape, draw: () => void): void
+```
+
+| Parameter | Type         | Description                                             |
+| --------- | ------------ | ------------------------------------------------------- |
+| `shape`   | `ClipShape`  | Clip rectangle (with optional corner radius) or circle. |
+| `draw`    | `() => void` | Callback that draws inside the clip.                    |
+
+#### `Frame.withBlend`
+
+Draw with a temporary Canvas2D composite blend mode (for example `'screen'`).
+
+```ts
+withBlend(mode: GlobalCompositeOperation, draw: () => void): void
+```
+
+| Parameter | Type                       | Description                                      |
+| --------- | -------------------------- | ------------------------------------------------ |
+| `mode`    | `GlobalCompositeOperation` | Composite operation applied while `draw` runs.   |
+| `draw`    | `() => void`               | Callback that draws with the blend mode applied. |
+
 #### `Frame.worldToScreen`
 
 Project a world-space point to screen pixels using `camera` (default current).
@@ -921,6 +960,28 @@ Asymmetric fade durations and easing for positional `Frame.fade()`.
 | `fadeIn?`  | `number` | Fade-in duration in seconds (default 0.5).              |
 | `fadeOut?` | `number` | Fade-out duration in seconds (default 0.5).             |
 | `ease?`    | `Easing` | Easing function (default `FADE_EASE` = `easeOutCubic`). |
+
+### `Transform`
+
+2D transform applied around a draw callback by `Frame.withTransform()`.
+
+| Field        | Type             | Description                                                      |
+| ------------ | ---------------- | ---------------------------------------------------------------- |
+| `translate?` | `Vec2`           | Pixel translation `[dx, dy]` applied after scaling and rotation. |
+| `scale?`     | `number \| Vec2` | Uniform scale factor or `[scaleX, scaleY]` pair (default 1).     |
+| `rotate?`    | `number`         | Clockwise rotation in radians (default 0).                       |
+| `origin?`    | `Vec2`           | Pivot point for scale/rotation in pixels (default `[0, 0]`).     |
+| `alpha?`     | `number`         | Extra opacity multiplier 0..1 applied during the transform.      |
+
+### `ClipShape`
+
+Clip shape accepted by `Frame.withClip()`: a (rounded) rectangle or a circle.
+
+```ts
+type ClipShape =
+  | { /** Clip rectangle as `{ x, y, width, height }` or `[x, y, width, height]`. */ rect: RectLike; /** Corner radius in pixels (default 0). */ radius?: number; }
+  | { /** Clip circle center and radius in pixels. */ circle: { /** Center point `[x, y]` in pixels. */ center: Vec2; /** Radius in pixels. */ radius: number; }; }
+```
 
 ### `FrameStaggerOptions`
 

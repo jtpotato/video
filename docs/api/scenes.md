@@ -275,10 +275,10 @@ type SceneWindow<K extends string = string> =
 
 ### `SceneLayer`
 
-A continuous layer, a time-windowed scene, or a compact window tuple.
+A declarative layer, a legacy scene/draw/window, or a nested array of layers.
 
 ```ts
-type SceneLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | SceneLayer<K>[]
+type SceneLayer<K extends string = string> = Layer<K> | SceneLayer<K>[]
 ```
 
 ### `SEQUENCE_LAYERS`

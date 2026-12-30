@@ -35,7 +35,7 @@ interface VideoSpec {
 type VideoOptions<M extends MarkerSource = MarkerSource> = Omit< VideoSpec<M>, 'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d' > & { /** Video name used for output filenames and error messages (default `'video'`). */ name?: string; /** Canvas width in pixels (default 1920). */ width?: number; /** Canvas height in pixels (default 1080). */ height?: number; /** Frames per second (default 60). */ fps?: number; /**
    * Duration in seconds, a marker name, `[markerName, tailSeconds]`, or `timeline.end(tail)`.
    * Default: `markers.end()` for a `timeline()` result, else the latest marker time.
-   */ duration?: DurationRef<MarkerName<M>>; /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */ markers?: M; /** Timed camera keys; marker names are checked against `markers` keys at compile time. */ camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera); /** Timed 3D camera keys; marker names are checked against `markers` keys. */ camera3d?: Camera3DTimedKey<MarkerName<M>>[]; };
+   */ duration?: DurationRef<MarkerName<M>>; /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */ markers?: M; /** Timed camera keys; marker names are checked against `markers` keys at compile time. */ camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera); /** Timed 3D camera keys; marker names are checked against `markers` keys. */ camera3d?: Camera3DTimedKey<MarkerName<M>>[]; /** Extra seconds appended after the derived end when `duration` is omitted (default 0.5). */ tail?: number; };
 function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }, ): VideoSpec<ResolvedMarkers<M>>
 function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}, ): Camera | undefined
 function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}, ): Camera3D | undefined
@@ -60,6 +60,14 @@ interface FadeOptions {
   fadeOut?: number;
   ease?: Easing;
 }
+interface Transform {
+  translate?: Vec2;
+  scale?: number | Vec2;
+  rotate?: number;
+  origin?: Vec2;
+  alpha?: number;
+}
+type ClipShape = | { /** Clip rectangle as `{ x, y, width, height }` or `[x, y, width, height]`. */ rect: RectLike; /** Corner radius in pixels (default 0). */ radius?: number; } | { /** Clip circle center and radius in pixels. */ circle: { /** Center point `[x, y]` in pixels. */ center: Vec2; /** Radius in pixels. */ radius: number; }; };
 type FrameStaggerOptions = Omit<StaggerOptions, 'start'> & { /** Start time of the first item in seconds or a timeline marker name. */ start: TimeRef; };
 interface FrameOptions {
   width: number;
@@ -95,6 +103,9 @@ class Frame {
   noteLabel(record: Omit<LabelRecord, 'time'>): void;
   clear(color?: string): void;
   withAlpha(alpha: number, draw: () => void): void;
+  withTransform(transform: Transform, draw: () => void): void;
+  withClip(shape: ClipShape, draw: () => void): void;
+  withBlend(mode: GlobalCompositeOperation, draw: () => void): void;
   withCamera(camera: Camera, draw: () => void): void;
   worldToScreen(point: Vec2, camera: Camera = this.camera): Vec2;
   worldRect(bounds: GeoBounds, style: Shape = {}): void;
@@ -202,7 +213,7 @@ interface Scene extends RevealOptions {
 }
 type Draw = (frame: Frame) => void;
 type SceneWindow<K extends string = string> = | [inAt: TimeRef<K>, draw: Draw] | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw] | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
-type SceneLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | SceneLayer<K>[];
+type SceneLayer<K extends string = string> = Layer<K> | SceneLayer<K>[];
 declare const SEQUENCE_LAYERS: unique symbol;
 type SequencedDraw = Draw & { readonly [SEQUENCE_LAYERS]?: readonly (Scene | Draw)[]; };
 interface SceneTreeEntry {
@@ -226,6 +237,120 @@ function walkSceneTree(layer: SceneLayer, visit: (entry: SceneTreeEntry) => void
 function walkLayers(layer: SceneLayer, visit: (draw: Draw) => void): void
 function sceneTimeRefs(layer: SceneLayer): SceneTimeRef[]
 function validateSceneTimes( layer: SceneLayer, markers: MarkerSource, context?: string, ): void
+```
+
+## [Declarative layers](layers.md)
+
+```ts
+type TransitionType = | 'fade' | 'rise' | 'drop' | 'slide-left' | 'slide-right' | 'scale' | 'pop' | 'wipe' | 'blur' | 'none';
+interface TransitionSpec {
+  type: TransitionType;
+  duration?: number;
+  ease?: Easing;
+  distance?: number;
+  origin?: Vec2 | 'center' | 'left' | 'right' | 'top' | 'bottom';
+  from?: number;
+  direction?: 'left' | 'right' | 'up' | 'down';
+  blur?: number;
+  delay?: TimeRef<K>;
+}
+type Transition<K extends string = string> = TransitionType | TransitionSpec<K>;
+interface LayerTimingOptions {
+  at?: TimeRef<K>;
+  dur?: number;
+  until?: TimeRef<K>;
+  enter?: Transition<K>;
+  exit?: Transition<K>;
+  alpha?: Animatable<number, K>;
+  name?: string;
+  when?: (frame: Frame) => boolean;
+}
+type LayerOptions<K extends string = string> = LayerTimingOptions<K> & Record<string, unknown>;
+declare const LAYER_ELEMENT: unique symbol;
+declare const LAYER_GROUP: unique symbol;
+interface ElementLayer extends LayerTimingOptions<K> {
+  [LAYER_ELEMENT]: true;
+  kind: string;
+  draw(frame: Frame): void;
+}
+interface GroupLayer extends LayerTimingOptions<K> {
+  [LAYER_GROUP]: true;
+  layers: readonly Layer<K>[];
+  stagger?: number;
+  camera?: Camera | ((frame: Frame) => Camera);
+  style?: ShapeStyle & TextStyle;
+}
+type LegacyLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | LegacyLayer<K>[];
+type Layer<K extends string = string> = ElementLayer<K> | GroupLayer<K> | LegacyLayer<K>;
+function isElementLayer<K extends string = string>( layer: unknown, ): layer is ElementLayer<K>
+function isGroupLayer<K extends string = string>(layer: unknown): layer is GroupLayer<K>
+function group<K extends string = string>( options: Omit<GroupLayer<K>, typeof LAYER_GROUP>, ): GroupLayer<K>;
+function group<K extends string = string>( timing: Omit<GroupLayer<K>, typeof LAYER_GROUP | 'layers'>, layers: readonly Layer<K>[], ): GroupLayer<K>;
+function withTransition<K extends string = string>( draw: Draw, timing: LayerTimingOptions<K>, ): Draw
+function compileLayer<K extends string = string>( layer: Layer<K>, markers: MarkerSource = {}, context?: string, ): LegacyLayer
+type ShapeLayerOptions<K extends string = string> = Omit< ShapeStyle, 'fill' | 'stroke' | 'alpha' > & { /** Fill color or animatable color track. */ fill?: Animatable<string, K>; /** Stroke color or animatable color track. */ stroke?: Animatable<string, K>; } & LayerTimingOptions<K>;
+type ShapeLayerStyle<K extends string = string> = Shape | ShapeLayerOptions<K>;
+type TextLayerOptions<K extends string = string> = Omit< TextStyle, 'color' | 'alpha' | 'size' | 'fontSize' | 'outline' | 'strokeColor' | 'strokeWidth' > & { /** Horizontal anchor in pixels (animatable). */ x: Animatable<number, K>; /** Vertical anchor in pixels (animatable). */ y: Animatable<number, K>; /** Font size in pixels (animatable). */ size?: Animatable<number, K>; /** Font size in pixels (animatable; `size` wins when both are set). */ fontSize?: Animatable<number, K>; /** Fill color (animatable). */ color?: Animatable<string, K>; /** Outline stroke width (animatable). */ outline?: Animatable<number, K>; /** Outline stroke color (animatable). */ strokeColor?: Animatable<string, K>; /** Outline stroke width in pixels (animatable). */ strokeWidth?: Animatable<number, K>; } & LayerTimingOptions<K>;
+type PlateLayerOptions<K extends string = string> = Omit<PlateOptions, 'alpha'> & LayerTimingOptions<K>;
+function text<K extends string = string>( value: string, options: TextLayerOptions<K>, ): ElementLayer<K>
+function rect<K extends string = string>( rectValue: RectLike, style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function circle<K extends string = string>( at: Animatable<Vec2, K>, radius: Animatable<number, K>, style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function ellipse<K extends string = string>( at: Animatable<Vec2, K>, radii: Animatable<Vec2, K>, style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function line<K extends string = string>( from: Animatable<Vec2, K>, to: Animatable<Vec2, K>, style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function polyline<K extends string = string>( points: Animatable<Vec2[], K>, style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function polygon<K extends string = string>( rings: Vec2[][], style?: ShapeLayerStyle<K>, ): ElementLayer<K>
+function arrow<K extends string = string>( from: Animatable<Vec2, K>, to: Animatable<Vec2, K>, style?: ShapeLayerStyle<K> & { headSize?: number }, ): ElementLayer<K>
+function plate<K extends string = string>( rectValue: RectLike, options: PlateLayerOptions<K> = {}, draw?: (frame: Frame) => void, ): ElementLayer<K>
+function image<K extends string = string>( source: CanvasImageSource, at: Animatable<Vec2, K>, size?: Size, timing: LayerTimingOptions<K> = {}, ): ElementLayer<K>
+type RouteLayerOptions<K extends string = string> = Omit< RouteOptions, 'points' | 'alpha' | 'progress' | 'color' > & { /** Fraction of the route revealed, 0..1 (animatable). */ progress?: Animatable<number, K>; /** Route color (animatable). */ color?: Animatable<string, K>; } & LayerTimingOptions<K>;
+type MarkerLayerOptions<K extends string = string> = Omit< MarkerOptions, 'location' | 'label' | 'alpha' | 'radius' | 'size' | 'pulse' | 'color' | 'fill' > & { /** Marker radius in screen pixels (animatable). */ radius?: Animatable<number, K>; /** Shorter alias for `radius` (animatable). */ size?: Animatable<number, K>; /** 0..1 expanding ring progress (animatable). */ pulse?: Animatable<number, K>; /** Marker color (animatable). */ color?: Animatable<string, K>; /** Alias for `color` (animatable). */ fill?: Animatable<string, K>; } & LayerTimingOptions<K>;
+type PinLayerOptions<K extends string = string> = Omit< PinOptions, 'location' | 'label' | 'alpha' | 'pulse' | 'size' | 'color' | 'ring' > & { /** Pin height in screen pixels (animatable). */ size?: Animatable<number, K>; /** Pin body color (animatable). */ color?: Animatable<string, K>; /** Outline and avatar ring color (animatable). */ ring?: Animatable<string, K>; /** 0..1 expanding ring progress at the pin tip (animatable). */ pulse?: Animatable<number, K>; } & LayerTimingOptions<K>;
+type CalloutLayerOptions<K extends string = string> = Omit< CalloutOptions, 'at' | 'text' | 'alpha' | 'color' | 'fontSize' | 'size' > & { /** Treat the first argument as a lon/lat location and project it to screen pixels. */ geo?: boolean; /** Leader and border color (animatable). */ color?: Animatable<string, K>; /** Text size in pixels (animatable). */ fontSize?: Animatable<number, K>; /** Shorter alias for `fontSize` (animatable). */ size?: Animatable<number, K>; } & LayerTimingOptions<K>;
+type StationLayerOptions<K extends string = string> = Omit< StationOptions, 'location' | 'label' | 'alpha' | 'pulse' | 'radius' | 'color' | 'fill' > & { /** Core radius in screen pixels (animatable). */ radius?: Animatable<number, K>; /** Ring and accent color (animatable). */ color?: Animatable<string, K>; /** Core fill (animatable). */ fill?: Animatable<string, K>; /** 0..1 expanding ring progress (animatable). */ pulse?: Animatable<number, K>; } & LayerTimingOptions<K>;
+type TrackLayerOptions<K extends string = string> = Omit< TrackOptions, 'points' | 'alpha' | 'progress' | 'color' > & { /** Fraction of the track revealed, 0..1 (animatable). */ progress?: Animatable<number, K>; /** Rail line color (animatable). */ color?: Animatable<string, K>; } & LayerTimingOptions<K>;
+type ArrivalLayerOptions<K extends string = string> = Omit< ArrivalOptions, 'points' | 'alpha' | 'start' > & { /** Time when the train starts moving; defaults to the layer `at` (or 0). */ start?: TimeRef<K>; } & LayerTimingOptions<K>;
+function route<K extends string = string>( points: LonLat[], options: RouteLayerOptions<K> = {}, ): ElementLayer<K>
+function marker<K extends string = string>( location: LonLat, label?: string | MarkerLayerOptions<K>, options?: Omit<MarkerLayerOptions<K>, 'location' | 'label'>, ): ElementLayer<K>
+function pin<K extends string = string>( location: LonLat, label?: string | PinLayerOptions<K>, options?: Omit<PinLayerOptions<K>, 'location' | 'label'>, ): ElementLayer<K>
+function callout<K extends string = string>( anchor: Vec2 | LonLat, value: string, options: CalloutLayerOptions<K> = {}, ): ElementLayer<K>
+function station<K extends string = string>( location: LonLat, label?: string | StationLayerOptions<K>, options?: Omit<StationLayerOptions<K>, 'location' | 'label'>, ): ElementLayer<K>
+function track<K extends string = string>( points: LonLat[], options: TrackLayerOptions<K> = {}, ): ElementLayer<K>
+function journey<K extends string = string>( input: JourneyInput, options: Omit<JourneyLayerOptions, 'alpha'> & LayerTimingOptions<K> = {}, ): ElementLayer<K>
+function arrival<K extends string = string>( points: LonLat[], options: ArrivalLayerOptions<K>, ): ElementLayer<K>
+function geology<K extends string = string>( data: GeoJSON, options: Omit<GeologyOptions, 'alpha'> & LayerTimingOptions<K>, ): ElementLayer<K>
+function titleCard<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function counter<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function kineticTitle<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+declare const transitionPresets: Readonly<Record<string, TransitionSpec>>;
+function glow<K extends string = string>( layer: Layer<K>, options: LayerOptions<K> = {}, ): ElementLayer<K>
+function vignette<K extends string = string>( options: LayerOptions<K> = {}, ): ElementLayer<K>
+function grain<K extends string = string>(options: LayerOptions<K> = {}): ElementLayer<K>
+function backdrop<K extends string = string>( options: LayerOptions<K> = {}, ): ElementLayer<K>
+function blend<K extends string = string>( layer: Layer<K>, mode: GlobalCompositeOperation, options: LayerOptions<K> = {}, ): ElementLayer<K>
+function mask<K extends string = string>( layer: Layer<K>, options: LayerOptions<K> = {}, ): ElementLayer<K>
+function gradient<K extends string = string>( options: LayerOptions<K> = {}, ): ElementLayer<K>
+function bars<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function barRace<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function lineChart<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function areaChart<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function donut<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function colorScale( stops: readonly [number, string][], domain: readonly [number, number], ): (value: number) => string
+function choroplethStyle<K extends string = string>( values: Record<string, number>, options: LayerOptions<K> = {}, ): ShapeStyle
+function particles<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function globe<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function terminator<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function prism<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+function extrude<K extends string = string>(options: LayerOptions<K>): ElementLayer<K>
+type CameraTrackKey<K extends string = string> = | { /** Time: seconds, marker name, or `[name, offset]`. */ at: TimeRef<K>; /** Camera value, bounds, or per-frame camera function. */ view: CameraValue | Camera | ((frame: Frame) => Camera); /** Easing used to travel into this key. */ ease?: Easing; } | readonly [ at: TimeRef<K>, view: CameraValue | Camera | ((frame: Frame) => Camera), ease?: Easing, ];
+function cameraTrack<K extends string = string>( keys: readonly CameraTrackKey<K>[], ): CameraTimedKey<K>[]
+function fit( bounds: GeoBounds, padding?: number, ):
+function focus( center: LonLat, span: number | [number, number], options: Record<string, unknown> = {}, ): Camera
+function follow( target: unknown, options: Record<string, unknown> = {}, ): (frame: Frame) => Camera
+interface EnvelopeTrack {
+  band(name: string, offset?: number): ValueTrack<number>;
+  level(start: TimeRef, duration?: number): ValueTrack<number>;
+}
+function envelope( audio: unknown, options: Record<string, unknown> = {}, ): ValueTrack<number> & EnvelopeTrack
 ```
 
 ## [Scene definitions](scene-definitions.md)
@@ -380,6 +505,26 @@ interface EnterState {
   alpha: number;
   dy: number;
 }
+declare const VALUE_TRACK: unique symbol;
+type Animatable<T, K extends string = string> = T | ((frame: Frame) => T) | ValueTrack<T, K>;
+interface ValueTrack {
+  [VALUE_TRACK]: true;
+  resolve(frame: Frame, markers: MarkerSource): T;
+}
+type KeyframeInput<T, K extends string = string> = readonly [at: TimeRef<K>, value: T, ease?: Easing] | { at: TimeRef<K>; value: T; ease?: Easing };
+interface SpringOptions {
+  stiffness?: number;
+  damping?: number;
+  mass?: number;
+  from?: number;
+  to?: number;
+}
+function resolveAnimatable<T, K extends string = string>( value: Animatable<T, K>, frame: Frame, ): T
+function progress<K extends string = string>( start: TimeRef<K>, duration: number, ease?: Easing, ): ValueTrack<number, K>
+function keys<T, K extends string = string>( frames: readonly KeyframeInput<T, K>[], options: { ease?: Easing } = {}, ): ValueTrack<T, K>
+function spring<K extends string = string>( start: TimeRef<K>, options: SpringOptions = {}, ): ValueTrack<number, K>
+function mix<T, K extends string = string>( a: T, b: T, t: Animatable<number, K>, ): ValueTrack<T, K>
+function mixValue<T>(a: T, b: T, t: number): T
 type Vec2 = [number, number];
 interface Size {
   width: number;
