@@ -2,13 +2,25 @@
  * @layout Cached KIGAM geology loader with attribution
  */
 
-import { KIGAM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
-import { type CacheOptions, type CacheParams, loadCachedJson } from '../cache.ts';
+import type { GeoBounds } from '@video/renderer';
+
+import {
+  attachAttribution,
+  KIGAM_ATTRIBUTION,
+  type WithAttribution,
+  withAttribution,
+} from '../attribution.ts';
+import { type BBoxTuple, validatedBBox } from '../bounds.ts';
+import {
+  type CacheOptions,
+  type CacheParams,
+  loadCachedJson,
+  resolveCacheLocation,
+} from '../cache.ts';
 import {
   DEFAULT_GEOLOGY_SIMPLIFY_METRES,
   fetchKigamGeology,
   GEOLOGY_SPEC_VERSION,
-  type GeologyBBox,
   type GeologyData,
   KIGAM_WFS_ENDPOINT,
   type KigamFetchOptions,
@@ -36,9 +48,9 @@ function combineValidate(
   return (data) => required(data) && (extra ? extra(data) : true);
 }
 
-function geologyParams(bbox: GeologyBBox, options: LoadGeologyOptions): CacheParams {
+function geologyParams(bbox: BBoxTuple, options: LoadGeologyOptions): CacheParams {
   return {
-    bbox: [...bbox],
+    bbox: [bbox[0], bbox[1], bbox[2], bbox[3]],
     simplifyMetres: options.simplifyMetres ?? DEFAULT_GEOLOGY_SIMPLIFY_METRES,
     endpoint: options.endpoint ?? KIGAM_WFS_ENDPOINT,
     spec: GEOLOGY_SPEC_VERSION,
@@ -61,28 +73,31 @@ function fetchOptions(options: LoadGeologyOptions): KigamFetchOptions {
  * output spec; requesting different parameters refetches (or refreshes in the browser).
  * Legacy geology caches without metadata are accepted after structural validation with a
  * one-time warning. Returns the geology data with an `attribution` list crediting KIGAM
- * (CC BY-NC).
+ * (CC BY-NC); `lithology` and `faults` carry the same credits non-enumerably.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` in degrees.
- * @param options Cache location and KIGAM fetch options.
+ * @param bbox Geographic bounds (tuple or object in degrees).
+ * @param options Cache location (`cache` or `dir`; default filename `geology.json`) and
+ *   KIGAM fetch options.
  */
 export async function loadGeology(
-  bbox: GeologyBBox,
+  bbox: GeoBounds,
   options: LoadGeologyOptions,
 ): Promise<WithAttribution<GeologyData>> {
+  const box = validatedBBox(bbox, 'loadGeology()');
   const validate = combineValidate(isGeologyData, options.validate);
+  const resolved = resolveCacheLocation(options, 'geology.json', 'loadGeology');
   const data = await loadCachedJson<GeologyData>(
     'KIGAM geology',
     {
-      cache: options.cache,
-      url: options.url,
-      refresh: options.refresh,
-      label: options.label,
-      params: geologyParams(bbox, options),
+      ...resolved,
+      params: geologyParams(box, options),
       validate,
       validateLegacy: validate,
     },
-    () => fetchKigamGeology(bbox, fetchOptions(options)),
+    () => fetchKigamGeology(box, fetchOptions(options)),
   );
-  return withAttribution(data, [KIGAM_ATTRIBUTION]);
+  const credits = [{ ...KIGAM_ATTRIBUTION }];
+  attachAttribution(data.lithology, credits);
+  attachAttribution(data.faults, credits);
+  return withAttribution(data, credits);
 }

@@ -12,7 +12,9 @@
  */
 
 import {
+  type BBox,
   cumulativeLengths,
+  type GeoBounds,
   type GeoJSONFeature,
   type GeoJSONFeatureCollection,
   type GeoJSONGeometry,
@@ -20,13 +22,16 @@ import {
   lonLatToWorld,
   OSM_LAYERS,
   type OsmLayer,
+  type SimplifyBasemapOptions,
   type Vec2,
 } from '@video/renderer';
 
+import { type BBoxTuple, osmBBox } from '../bounds.ts';
+import { type CacheParams } from '../cache.ts';
 import { assembleOceanGeometry } from './coastline.ts';
 
-/** Geographic bounding box `[west, south, east, north]` in degrees. */
-export type OsmBBox = [west: number, south: number, east: number, north: number];
+/** @deprecated Use `BBox`. */
+export type OsmBBox = BBox;
 
 /** Options for Overpass HTTP requests. */
 export interface OverpassRequestOptions {
@@ -96,8 +101,8 @@ export interface OsmRouteMatch {
 
 /** Options for `searchOsmRoutes()`. */
 export interface OsmRouteSearchOptions extends OverpassRequestOptions {
-  /** Geographic area to search, `[west, south, east, north]` in degrees. */
-  bbox: OsmBBox;
+  /** Geographic area to search (tuple or object bounds in degrees). */
+  bbox: GeoBounds;
   /** Case-insensitive substring matched against `name`, `ref`, and `operator`. */
   query?: string;
   /** OSM `route` values to include (default `train`, `subway`, `light_rail`, `tram`, `bus`). */
@@ -247,37 +252,17 @@ export function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined
   return highwayLayer(tags.highway);
 }
 
-function bboxInRange(bbox: OsmBBox): boolean {
-  const [west, south, east, north] = bbox;
-  return west >= -180 && east <= 180 && south >= -90 && north <= 90;
-}
-
-function validateBbox(bbox: OsmBBox): void {
-  if (bbox.length !== 4 || !bbox.every(Number.isFinite)) {
-    throw new Error('Bounding box must be [west, south, east, north] with finite numbers');
-  }
-  const [west, south, east, north] = bbox;
-  if (west >= east || south >= north) {
-    throw new Error(`Invalid bbox [${bbox.join(', ')}]: expected west < east and south < north`);
-  }
-  if (!bboxInRange(bbox)) {
-    throw new Error(`Invalid bbox [${bbox.join(', ')}]: coordinates out of range`);
-  }
-}
-
 /**
- * Parse a `west,south,east,north` CLI value into a validated bbox.
+ * Parse a `west,south,east,north` CLI value into a validated `BBox`.
  *
  * @param value Comma-separated bbox string.
  */
-export function parseBbox(value: string): OsmBBox {
+export function parseBbox(value: string): BBox {
   const parts = value.split(',').map((part) => Number(part.trim()));
   if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) {
     throw new Error(`Expected --bbox west,south,east,north, got "${value}"`);
   }
-  const bbox: OsmBBox = [parts[0]!, parts[1]!, parts[2]!, parts[3]!];
-  validateBbox(bbox);
-  return bbox;
+  return osmBBox([parts[0]!, parts[1]!, parts[2]!, parts[3]!], '--bbox');
 }
 
 /** Validate that every layer name is in the fixed OSM layer taxonomy. */
@@ -295,27 +280,27 @@ export function validateLayers(layers: readonly OsmLayer[]): void {
 /**
  * Build the Overpass QL query for a basemap bbox and layer subset.
  *
- * @param bbox Geographic bounds in degrees.
+ * @param bbox Geographic bounds in degrees (tuple or object form).
  * @param layers Layers to include (default all `OSM_LAYERS`).
  */
-export function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_LAYERS): string {
-  validateBbox(bbox);
+export function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string {
+  const box = osmBBox(bbox, 'buildOsmQuery()');
   validateLayers(layers);
-  const box = overpassBox(bbox);
-  const coastBox = overpassBox(expandBbox(bbox, COASTLINE_MARGIN));
+  const queryBox = overpassBox(box);
+  const coastBox = overpassBox(expandBbox(box, COASTLINE_MARGIN));
   const filters = layers.flatMap((layer) => {
-    const queryBox = layer === 'ocean' ? coastBox : box;
-    return LAYER_QUERIES[layer].map((filter) => `${filter}${queryBox};`);
+    const layerBox = layer === 'ocean' ? coastBox : queryBox;
+    return LAYER_QUERIES[layer].map((filter) => `${filter}${layerBox};`);
   });
   return `[out:json][timeout:60];\n(\n  ${filters.join('\n  ')}\n);\nout body geom;`;
 }
 
-function overpassBox(bbox: OsmBBox): string {
+function overpassBox(bbox: BBoxTuple): string {
   const [west, south, east, north] = bbox;
   return `(${south},${west},${north},${east})`;
 }
 
-function expandBbox(bbox: OsmBBox, fraction: number): OsmBBox {
+function expandBbox(bbox: BBoxTuple, fraction: number): BBoxTuple {
   const [west, south, east, north] = bbox;
   const margin = Math.max(east - west, north - south) * fraction;
   return [
@@ -324,6 +309,44 @@ function expandBbox(bbox: OsmBBox, fraction: number): OsmBBox {
     Math.min(180, east + margin),
     Math.min(90, north + margin),
   ];
+}
+
+/**
+ * Build the cache metadata parameters for an OSM basemap request.
+ * Shared by `loadOsmBasemap()` and the data CLI so both write identical metadata.
+ *
+ * @param bbox Geographic bounds in degrees (normalized to a 4-number tuple).
+ * @param layers Requested layer subset (default all `OSM_LAYERS`).
+ * @param simplify Persisted simplification options, when `persistSimplify` is set.
+ * @param precision Decimal places persisted for coordinates (default 5).
+ */
+export function basemapCacheParams(
+  bbox: GeoBounds,
+  layers: readonly OsmLayer[] = OSM_LAYERS,
+  simplify?: Required<SimplifyBasemapOptions>,
+  precision = 5,
+): CacheParams {
+  const box = osmBBox(bbox, 'basemapCacheParams()');
+  const params: CacheParams = {
+    bbox: [box[0], box[1], box[2], box[3]],
+    layers: [...layers],
+    spec: osmBasemapSpec(layers),
+    precision,
+  };
+  if (simplify) {
+    params.simplify = simplify;
+  }
+  return params;
+}
+
+/**
+ * Build the cache metadata parameters for an OSM route request.
+ * Shared by `loadOsmRoute()` and the data CLI so both write identical metadata.
+ *
+ * @param relationId OSM relation id of the route.
+ */
+export function routeCacheParams(relationId: number): CacheParams {
+  return { relationId, spec: OSM_ROUTE_SPEC_VERSION };
 }
 
 /**
@@ -565,8 +588,8 @@ function elementToFeature(
 export interface OsmParseOptions {
   /** Only include these layers (default all). */
   layers?: readonly OsmLayer[];
-  /** Bounding box used to close coastline chains into ocean polygons. */
-  bbox?: OsmBBox;
+  /** Bounding box used to close coastline chains into ocean polygons (tuple or object). */
+  bbox?: GeoBounds;
 }
 
 function isCoastline(element: OverpassElement): boolean {
@@ -582,13 +605,16 @@ function coastlineWays(elements: OverpassElement[]): LonLat[][] {
 
 function oceanFeature(
   elements: OverpassElement[],
-  bbox: OsmBBox | undefined,
+  bbox: GeoBounds | undefined,
   allowed: Set<OsmLayer> | undefined,
 ): GeoJSONFeature | undefined {
   if (!bbox || (allowed && !allowed.has('ocean'))) {
     return undefined;
   }
-  const geometry = assembleOceanGeometry(coastlineWays(elements), bbox);
+  const geometry = assembleOceanGeometry(
+    coastlineWays(elements),
+    osmBBox(bbox, 'overpassToGeoJSON()'),
+  );
   return geometry ? { type: 'Feature', properties: { layer: 'ocean' }, geometry } : undefined;
 }
 
@@ -877,67 +903,6 @@ export function parseOsmRoute(response: unknown, relationId?: number): OsmRoute 
   return route;
 }
 
-function findRouteStation(
-  route: OsmRoute,
-  query: string,
-): { station: OsmRouteStation; index: number } {
-  const index = route.stations.findIndex(
-    (station) => station.code === query || station.name === query,
-  );
-  if (index < 0) {
-    const available = route.stations
-      .map((station) => (station.code ? `${station.code} ${station.name}` : station.name))
-      .join(', ');
-    const suffix = available ? ` (available: ${available})` : '';
-    throw new Error(`Station "${query}" not found on route "${route.name}"${suffix}`);
-  }
-  return { station: route.stations[index]!, index };
-}
-
-function nearestPathIndex(path: LonLat[], location: LonLat): number {
-  if (path.length === 0) {
-    throw new Error('Route has no path points');
-  }
-  const target = lonLatToWorld(location);
-  let bestIndex = 0;
-  let bestDistance = Infinity;
-  path.forEach((point, index) => {
-    const world = lonLatToWorld(point);
-    const distance = (world[0] - target[0]) ** 2 + (world[1] - target[1]) ** 2;
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
-    }
-  });
-  return bestIndex;
-}
-
-/**
- * Slice a route between two stations (codes or names), inclusive, always running from `from` to `to`.
- * Reverse direction slices the path backwards and reverses it so the result starts at `from`.
- *
- * @param route Parsed OSM route.
- * @param from Start station code or name.
- * @param to End station code or name.
- */
-export function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment {
-  const start = findRouteStation(route, from);
-  const end = findRouteStation(route, to);
-  const startVertex = nearestPathIndex(route.path, start.station.location);
-  const endVertex = nearestPathIndex(route.path, end.station.location);
-  const forward = startVertex <= endVertex;
-  const lowVertex = forward ? startVertex : endVertex;
-  const highVertex = forward ? endVertex : startVertex;
-  const path = route.path.slice(lowVertex, highVertex + 1);
-  const lowStation = Math.min(start.index, end.index);
-  const highStation = Math.max(start.index, end.index);
-  const stations = route.stations.slice(lowStation, highStation + 1);
-  return {
-    path: forward ? path : [...path].reverse(),
-    stations: forward ? stations : [...stations].reverse(),
-  };
-}
-
 function snippet(text: string): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
   return collapsed.length > 160 ? `${collapsed.slice(0, 157)}...` : collapsed;
@@ -1103,17 +1068,18 @@ async function overpassRequest(query: string, options: OverpassRequestOptions): 
 /**
  * Fetch an OSM basemap for a bbox from Overpass and convert it to layer-tagged GeoJSON.
  *
- * @param bbox Geographic bounds in degrees.
+ * @param bbox Geographic bounds in degrees (tuple or object form).
  * @param options Endpoint, timeout, retry, and layer options.
  */
 export async function fetchOsm(
-  bbox: OsmBBox,
+  bbox: GeoBounds,
   options: OsmFetchOptions = {},
 ): Promise<GeoJSONFeatureCollection> {
+  const box = osmBBox(bbox, 'fetchOsm()');
   const layers = options.layers ?? OSM_LAYERS;
-  const query = buildOsmQuery(bbox, layers);
+  const query = buildOsmQuery(box, layers);
   const response = await overpassRequest(query, options);
-  return overpassToGeoJSON(response, { layers, bbox });
+  return overpassToGeoJSON(response, { layers, bbox: box });
 }
 
 function routePattern(routes: readonly string[]): string {
@@ -1126,15 +1092,15 @@ function routePattern(routes: readonly string[]): string {
 /**
  * Build the Overpass QL query that searches transit route relations in a bbox.
  *
- * @param bbox Geographic area `[west, south, east, north]` in degrees.
+ * @param bbox Geographic area (tuple or object bounds in degrees).
  * @param routes OSM `route` tag values to include.
  */
 export function buildRouteSearchQuery(
-  bbox: OsmBBox,
+  bbox: GeoBounds,
   routes: readonly string[] = ROUTE_SEARCH_TYPES,
 ): string {
-  validateBbox(bbox);
-  return `[out:json][timeout:60];\nrelation["type"="route"]["route"~"^(${routePattern(routes)})$"]${overpassBox(bbox)};\nout tags;`;
+  const box = osmBBox(bbox, 'buildRouteSearchQuery()');
+  return `[out:json][timeout:60];\nrelation["type"="route"]["route"~"^(${routePattern(routes)})$"]${overpassBox(box)};\nout tags;`;
 }
 
 function optionalTag(tags: OsmTags, key: string): string | undefined {
@@ -1232,18 +1198,4 @@ export async function fetchOsmRoute(
   const query = buildRouteQuery(relationId);
   const response = await overpassRequest(query, options);
   return parseOsmRoute(response, relationId);
-}
-
-/**
- * Look up a station's location on a parsed OSM route by name or code.
- *
- * @param route Parsed OSM route.
- * @param name Station name or code.
- */
-export function routeStation(route: OsmRoute, name: string): LonLat {
-  const match = route.stations.find((entry) => entry.name === name || entry.code === name);
-  if (!match) {
-    throw new Error(`Station "${name}" not found on route "${route.name}"`);
-  }
-  return match.location;
 }

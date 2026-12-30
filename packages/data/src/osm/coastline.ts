@@ -1,8 +1,8 @@
 /** @layout OSM coastline assembly into renderable ocean polygons clipped to a bbox */
 
-import type { GeoJSONGeometry, LonLat } from '@video/renderer';
+import type { GeoBounds, GeoJSONGeometry, LonLat } from '@video/renderer';
 
-import type { OsmBBox } from './fetch.ts';
+import { type BBoxTuple, osmBBox } from '../bounds.ts';
 
 type Ring = LonLat[];
 
@@ -64,7 +64,7 @@ function tightenRange(range: [number, number], p: number, q: number): [number, n
   return r < range[0] ? null : [range[0], Math.min(range[1], r)];
 }
 
-function clipSegment(a: LonLat, b: LonLat, bbox: OsmBBox): [LonLat, LonLat] | null {
+function clipSegment(a: LonLat, b: LonLat, bbox: BBoxTuple): [LonLat, LonLat] | null {
   const [west, south, east, north] = bbox;
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
@@ -87,7 +87,7 @@ function clipSegment(a: LonLat, b: LonLat, bbox: OsmBBox): [LonLat, LonLat] | nu
   return samePoint(start, end) ? null : [start, end];
 }
 
-function clipPolyline(points: LonLat[], bbox: OsmBBox): LonLat[][] {
+function clipPolyline(points: LonLat[], bbox: BBoxTuple): LonLat[][] {
   const parts: LonLat[][] = [];
   let current: LonLat[] = [];
   for (let index = 1; index < points.length; index++) {
@@ -173,7 +173,7 @@ function chainBoundary(graph: OceanGraph, side: BoundarySide): void {
   }
 }
 
-function addBoundaryEdges(graph: OceanGraph, bbox: OsmBBox): void {
+function addBoundaryEdges(graph: OceanGraph, bbox: BBoxTuple): void {
   const [west, south, east, north] = bbox;
   const nearX = (value: number) => (point: LonLat) => Math.abs(point[0] - value) <= BOUNDARY_EPS;
   const nearY = (value: number) => (point: LonLat) => Math.abs(point[1] - value) <= BOUNDARY_EPS;
@@ -350,12 +350,13 @@ function formatGeometry(polygons: Ring[][]): GeoJSONGeometry | null {
  * kept as ocean, with closed coastline rings (islands) becoming holes.
  *
  * @param ways Coastline way geometries as lon/lat point lists.
- * @param bbox Target bounding box `[west, south, east, north]`.
+ * @param bounds Target bounding box `[west, south, east, north]` or bounds object.
  */
 export function assembleOceanGeometry(
   ways: readonly (readonly LonLat[])[],
-  bbox: OsmBBox,
+  bounds: GeoBounds,
 ): GeoJSONGeometry | null {
+  const bbox = osmBBox(bounds, 'assembleOceanGeometry()');
   const parts: LonLat[][] = [];
   for (const way of ways) {
     const cleaned = cleanWay(way);

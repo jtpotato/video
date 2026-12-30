@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { Frame, type FrameOptions, renderFrame, video } from '@video/renderer';
+import {
+  attachAttribution,
+  attributionOf,
+  type WithAttribution,
+  withAttribution,
+} from '@video/data';
+import { Frame, type FrameOptions, type LonLat, renderFrame, video } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -95,4 +101,47 @@ test('video-level attribution draws credits on top of render layers', () => {
     .map((call) => String(call.args[0]));
   expect(texts).toContain('Draw me');
   expect(texts.join(' ')).toContain('Source A · Source B');
+});
+
+describe('data attribution tagging', () => {
+  const credit = { text: 'Source', licence: 'CC' };
+
+  test('attachAttribution tags in place non-enumerably and returns the typed value', () => {
+    const path: LonLat[] = [
+      [0, 0],
+      [1, 1],
+    ];
+    const tagged: WithAttribution<LonLat[]> = attachAttribution(path, [credit]);
+    expect(tagged === path).toBe(true);
+    expect(tagged.attribution).toEqual([credit]);
+    expect(Object.keys(path)).toEqual(['0', '1']);
+    expect(Object.getOwnPropertyDescriptor(path, 'attribution')?.enumerable).toBe(false);
+    expect(JSON.parse(JSON.stringify(path))).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+    expect(attributionOf(path)).toEqual([credit]);
+  });
+
+  test('withAttribution copies arrays non-enumerably and keeps object attribution enumerable', () => {
+    const path: LonLat[] = [[0, 0]];
+    const tagged = withAttribution(path, [credit]);
+    expect(tagged === (path as unknown)).toBe(false);
+    expect([...tagged]).toEqual(path);
+    expect(attributionOf(path)).toBeUndefined();
+    expect(tagged.attribution).toEqual([credit]);
+    expect(Object.getOwnPropertyDescriptor(tagged, 'attribution')?.enumerable).toBe(false);
+    const object = withAttribution({ name: 'x' }, [credit]);
+    expect(object.attribution).toEqual([credit]);
+    expect(Object.getOwnPropertyDescriptor(object, 'attribution')?.enumerable).toBe(true);
+    expect(JSON.parse(JSON.stringify(object))).toEqual({ name: 'x', attribution: [credit] });
+  });
+
+  test('attributionOf reads enumerable and non-enumerable entries and ignores other values', () => {
+    expect(attributionOf({ attribution: [credit] })).toEqual([credit]);
+    expect(attributionOf(attachAttribution({}, [credit]))).toEqual([credit]);
+    expect(attributionOf({ attribution: 'nope' })).toBeUndefined();
+    expect(attributionOf(null)).toBeUndefined();
+    expect(attributionOf([1, 2])).toBeUndefined();
+  });
 });

@@ -2,11 +2,18 @@
  * @layout Cached terrain loader with attribution
  */
 
+import type { BBox, GeoBounds } from '@video/renderer';
+
 import { TERRAIN_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
-import { type CacheOptions, type CacheParams, loadCachedJson } from '../cache.ts';
+import { type BBoxTuple, validatedBBox } from '../bounds.ts';
+import {
+  type CacheOptions,
+  type CacheParams,
+  loadCachedJson,
+  resolveCacheLocation,
+} from '../cache.ts';
 import {
   fetchTerrainGrid,
-  type TerrainBBox,
   type TerrainFetchOptions,
   type TerrainGrid,
   TERRARIUM_TILE_URL,
@@ -22,7 +29,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isBbox(value: unknown): value is TerrainBBox {
+function isBbox(value: unknown): value is BBox {
   return (
     Array.isArray(value) &&
     value.length === 4 &&
@@ -45,7 +52,7 @@ function isTerrainGridData(data: unknown): data is TerrainGrid {
   return typeof data.min === 'number' && typeof data.max === 'number';
 }
 
-function sameBbox(a: TerrainBBox, b: TerrainBBox): boolean {
+function sameBbox(a: BBox, b: BBoxTuple): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 }
 
@@ -56,10 +63,7 @@ function combineValidate(
   return (data) => required(data) && (extra ? extra(data) : true);
 }
 
-function matchesRequest(
-  bbox: TerrainBBox,
-  options: LoadTerrainOptions,
-): (data: unknown) => boolean {
+function matchesRequest(bbox: BBoxTuple, options: LoadTerrainOptions): (data: unknown) => boolean {
   return (data) => {
     if (!isTerrainGridData(data) || !sameBbox(data.bbox, bbox)) {
       return false;
@@ -74,9 +78,9 @@ function matchesRequest(
   };
 }
 
-function terrainParams(bbox: TerrainBBox, options: LoadTerrainOptions): CacheParams {
+function terrainParams(bbox: BBoxTuple, options: LoadTerrainOptions): CacheParams {
   const params: CacheParams = {
-    bbox: [...bbox],
+    bbox: [bbox[0], bbox[1], bbox[2], bbox[3]],
     zoom: options.zoom ?? DEFAULT_TERRAIN_ZOOM,
     size: options.size ?? DEFAULT_TERRAIN_SIZE,
     tileUrl: options.tileUrl ?? TERRARIUM_TILE_URL,
@@ -111,26 +115,26 @@ function fetchOptions(options: LoadTerrainOptions): TerrainFetchOptions {
  * cols/rows match, with a one-time warning. Returns the grid with an `attribution` list
  * crediting the terrain tile sources.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` in degrees.
- * @param options Cache location and terrain fetch options.
+ * @param bbox Geographic bounds (tuple or object in degrees).
+ * @param options Cache location (`cache` or `dir`; default filename `terrain.json`) and
+ *   terrain fetch options.
  */
 export async function loadTerrain(
-  bbox: TerrainBBox,
+  bbox: GeoBounds,
   options: LoadTerrainOptions,
 ): Promise<WithAttribution<TerrainGrid>> {
-  const validate = combineValidate(matchesRequest(bbox, options), options.validate);
+  const box = validatedBBox(bbox, 'loadTerrain()');
+  const validate = combineValidate(matchesRequest(box, options), options.validate);
+  const resolved = resolveCacheLocation(options, 'terrain.json', 'loadTerrain');
   const data = await loadCachedJson<TerrainGrid>(
     'terrain grid',
     {
-      cache: options.cache,
-      url: options.url,
-      refresh: options.refresh,
-      label: options.label,
-      params: terrainParams(bbox, options),
+      ...resolved,
+      params: terrainParams(box, options),
       validate,
       validateLegacy: validate,
     },
-    () => fetchTerrainGrid(bbox, fetchOptions(options)),
+    () => fetchTerrainGrid(box, fetchOptions(options)),
   );
-  return withAttribution(data, [TERRAIN_ATTRIBUTION]);
+  return withAttribution(data, [{ ...TERRAIN_ATTRIBUTION }]);
 }

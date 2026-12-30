@@ -5,15 +5,18 @@
  * resamples them into a row-major elevation grid in metres (north row first).
  */
 
+import type { BBox, GeoBounds } from '@video/renderer';
+
+import { type BBoxTuple, validatedBBox } from '../bounds.ts';
 import { type DecodedPng, decodePng } from './png.ts';
 
-/** Bounding box `[west, south, east, north]` in degrees. */
-export type TerrainBBox = [west: number, south: number, east: number, north: number];
+/** @deprecated Use `BBox`. */
+export type TerrainBBox = BBox;
 
 /** Geographic elevation grid in metres, row-major with the north edge first. */
 export interface TerrainGrid {
   /** Geographic bounds `[west, south, east, north]` in degrees. */
-  bbox: TerrainBBox;
+  bbox: BBox;
   /** Number of columns (west to east samples). */
   cols: number;
   /** Number of rows (north to south samples). */
@@ -81,7 +84,7 @@ function latToTile(lat: number, zoom: number): number {
   return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * 2 ** zoom;
 }
 
-function tileRange(bbox: TerrainBBox, zoom: number): TileRange {
+function tileRange(bbox: BBoxTuple, zoom: number): TileRange {
   const minX = Math.floor(lonToTile(bbox[0], zoom));
   const maxX = Math.max(minX, Math.ceil(lonToTile(bbox[2], zoom)) - 1);
   const minY = Math.floor(latToTile(bbox[3], zoom));
@@ -152,7 +155,7 @@ function copyTileElevation(
 }
 
 async function buildMosaic(
-  bbox: TerrainBBox,
+  bbox: BBoxTuple,
   zoom: number,
   template: string,
   fetchImpl: typeof fetch,
@@ -205,7 +208,7 @@ interface GridSize {
   rows: number;
 }
 
-function resolveGridSize(bbox: TerrainBBox, options: TerrainFetchOptions): GridSize {
+function resolveGridSize(bbox: BBoxTuple, options: TerrainFetchOptions): GridSize {
   const midLat = (((bbox[1] + bbox[3]) / 2) * Math.PI) / 180;
   const width = (bbox[2] - bbox[0]) * KM_PER_DEGREE_LON * Math.cos(midLat);
   const height = (bbox[3] - bbox[1]) * METRES_PER_DEGREE_LAT;
@@ -232,27 +235,28 @@ function minMax(heights: number[]): { min: number; max: number } {
 /**
  * Fetch a terrain elevation grid for a bounding box from terrarium tiles.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` in degrees.
+ * @param bbox Geographic bounds (tuple or object in degrees).
  * @param options Tile zoom, grid size, tile template, and fetch options.
  */
 export async function fetchTerrainGrid(
-  bbox: TerrainBBox,
+  bbox: GeoBounds,
   options: TerrainFetchOptions = {},
 ): Promise<TerrainGrid> {
+  const box = validatedBBox(bbox, 'fetchTerrainGrid()');
   const zoom = options.zoom ?? DEFAULT_ZOOM;
   const template = options.tileUrl ?? TERRARIUM_TILE_URL;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const mosaic = await buildMosaic(bbox, zoom, template, fetchImpl);
-  const { cols, rows } = resolveGridSize(bbox, options);
+  const mosaic = await buildMosaic(box, zoom, template, fetchImpl);
+  const { cols, rows } = resolveGridSize(box, options);
   const heights: number[] = new Array(cols * rows);
-  const lonSpan = bbox[2] - bbox[0];
-  const latSpan = bbox[3] - bbox[1];
+  const lonSpan = box[2] - box[0];
+  const latSpan = box[3] - box[1];
   for (let row = 0; row < rows; row++) {
-    const lat = bbox[3] - ((row + 0.5) / rows) * latSpan;
+    const lat = box[3] - ((row + 0.5) / rows) * latSpan;
     for (let col = 0; col < cols; col++) {
-      const lon = bbox[0] + ((col + 0.5) / cols) * lonSpan;
+      const lon = box[0] + ((col + 0.5) / cols) * lonSpan;
       heights[row * cols + col] = Math.round(sampleMosaic(mosaic, lon, lat, zoom));
     }
   }
-  return { bbox: [bbox[0], bbox[1], bbox[2], bbox[3]], cols, rows, heights, ...minMax(heights) };
+  return { bbox: [box[0], box[1], box[2], box[3]], cols, rows, heights, ...minMax(heights) };
 }

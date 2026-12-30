@@ -4,12 +4,16 @@
 
 import type { GeoJSONFeature, GeologyCategory } from '@video/renderer';
 
-import { isGraniteUnit } from './units.ts';
+import { isGraniteCode } from './units.ts';
 
 /** Named Jurassic granite units that get their own category and colour. */
 const NAMED_GRANITE_CODES: readonly string[] = ['Jbgr', 'Jsgr', 'Jdgr'];
 
 const NAMED_GRANITE_SET = new Set(NAMED_GRANITE_CODES);
+
+/** Category keys returned by `kigamCategory()` and used by `kigamCategories`. */
+export type KigamCategory =
+  'Jbgr' | 'Jsgr' | 'Jdgr' | 'granite' | 'gneiss' | 'alluvium' | 'water' | 'other';
 
 function propertyString(feature: GeoJSONFeature, key: string): string {
   const value = feature.properties?.[key];
@@ -21,7 +25,7 @@ function propertyString(feature: GeoJSONFeature, key: string): string {
  * returned by `kigamCategory()`. Named Jurassic granites are warm and saturated,
  * basement and cover units muted; entries are in legend order.
  */
-export const kigamCategories: Record<string, GeologyCategory> = {
+export const kigamCategories: Record<KigamCategory, GeologyCategory> = {
   Jbgr: {
     label: 'Bukhansan biotite granite',
     color: '#df6a7d',
@@ -59,12 +63,12 @@ export const kigamCategories: Record<string, GeologyCategory> = {
  *
  * @param feature Lithology feature with `{ code, era, … }` properties.
  */
-export function kigamCategory(feature: GeoJSONFeature): string {
+export function kigamCategory(feature: GeoJSONFeature): KigamCategory {
   const code = propertyString(feature, 'code');
   if (NAMED_GRANITE_SET.has(code)) {
-    return code;
+    return code as KigamCategory;
   }
-  if (isGraniteUnit(code)) {
+  if (isGraniteCode(code)) {
     return 'granite';
   }
   if (code === '수계') {
@@ -86,5 +90,5 @@ export function kigamCategory(feature: GeoJSONFeature): string {
  * @param feature Lithology feature with a `code` property.
  */
 export function isGraniteFeature(feature: GeoJSONFeature): boolean {
-  return isGraniteUnit(propertyString(feature, 'code'));
+  return isGraniteCode(propertyString(feature, 'code'));
 }

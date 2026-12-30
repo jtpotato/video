@@ -248,7 +248,10 @@ describe('geology label helpers and video', () => {
     const video = geologyVideo(
       {
         targets: [],
+        duration: 4,
+        viewport: { width: 1920, height: 1080 },
         camera3d: [],
+        layers: [],
         activeAt: () => undefined,
         drawMap: layer,
         drawLabels: layer,

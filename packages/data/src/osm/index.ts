@@ -3,3 +3,4 @@
 export * from './coastline.ts';
 export * from './fetch.ts';
 export * from './load.ts';
+export * from './route.ts';

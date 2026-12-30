@@ -33,10 +33,57 @@ export const TERRAIN_ATTRIBUTION: Attribution = {
 /** Any loaded data object with its source attributions attached. */
 export type WithAttribution<T> = T & { attribution: Attribution[] };
 
-/** Return a shallow copy of `data` with `attribution` metadata attached. */
+/**
+ * Attach attribution entries non-enumerably to an array or nested GeoJSON piece
+ * (in place) and return the typed value.
+ *
+ * Non-enumerable entries are readable as normal properties (including by renderer
+ * auto-credit hooks) but are dropped by `JSON.stringify`, object spread, and
+ * `structuredClone`; propagate them explicitly with `attachAttribution()` or
+ * `attributionOf()` where needed.
+ *
+ * @param data Array or nested GeoJSON object to tag in place.
+ * @param attribution Source attribution entries.
+ */
+export function attachAttribution<T extends object>(
+  data: T,
+  attribution: readonly Attribution[],
+): WithAttribution<T> {
+  Object.defineProperty(data, 'attribution', {
+    value: attribution,
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  });
+  return data as WithAttribution<T>;
+}
+
+/**
+ * Return a shallow copy of `data` with attribution attached. Arrays are copied with a
+ * non-enumerable `.attribution`; plain objects keep an enumerable `.attribution`.
+ *
+ * @param data Data value to tag (object or array).
+ * @param attribution Source attribution entries.
+ */
 export function withAttribution<T extends object>(
   data: T,
   attribution: Attribution[],
 ): WithAttribution<T> {
-  return { ...data, attribution };
+  if (Array.isArray(data)) {
+    return attachAttribution([...data] as T, attribution);
+  }
+  return { ...data, attribution } as WithAttribution<T>;
+}
+
+/**
+ * Read attribution attached to a value (enumerable or non-enumerable), if any.
+ *
+ * @param value Any loaded data value, array, or nested GeoJSON piece.
+ */
+export function attributionOf(value: unknown): readonly Attribution[] | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const attribution = (value as { attribution?: unknown }).attribution;
+  return Array.isArray(attribution) ? (attribution as readonly Attribution[]) : undefined;
 }

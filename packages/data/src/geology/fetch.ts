@@ -6,10 +6,18 @@
  * geometry with Douglas–Peucker so the data plays back smoothly.
  */
 
-import type { GeoJSONFeatureCollection, GeoJSONGeometry, LonLat } from '@video/renderer';
+import type {
+  BBox,
+  GeoBounds,
+  GeoJSONFeatureCollection,
+  GeoJSONGeometry,
+  LonLat,
+} from '@video/renderer';
 
-/** Bounding box `[west, south, east, north]` in degrees. */
-export type GeologyBBox = [west: number, south: number, east: number, north: number];
+import { type BBoxTuple, validatedBBox } from '../bounds.ts';
+
+/** @deprecated Use `BBox`. */
+export type GeologyBBox = BBox;
 
 /** Properties of a KIGAM 1:50,000 lithology polygon. */
 export interface GeologyUnitProperties {
@@ -78,7 +86,7 @@ const KIGAM_HEADERS: Record<string, string> = {
   Referer: 'https://data.kigam.re.kr/',
 };
 
-function buildWfsUrl(endpoint: string, layer: string, bbox: GeologyBBox): string {
+function buildWfsUrl(endpoint: string, layer: string, bbox: BBoxTuple): string {
   const bounds = `${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]},EPSG:4326`;
   return (
     `${endpoint}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${layer}` +
@@ -89,7 +97,7 @@ function buildWfsUrl(endpoint: string, layer: string, bbox: GeologyBBox): string
 async function fetchLayer(
   endpoint: string,
   layer: string,
-  bbox: GeologyBBox,
+  bbox: BBoxTuple,
   fetchImpl: typeof fetch,
 ): Promise<GeoJSONFeatureCollection> {
   const response = await fetchImpl(buildWfsUrl(endpoint, layer, bbox), {
@@ -292,21 +300,22 @@ function compactFeatures<P extends object>(
 /**
  * Fetch the KIGAM 1:50,000 lithology polygons and fault lines for a bounding box.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` in degrees.
+ * @param bbox Geographic bounds (tuple or object in degrees).
  * @param options Simplification and request options.
  */
 export async function fetchKigamGeology(
-  bbox: GeologyBBox,
+  bbox: GeoBounds,
   options: KigamFetchOptions = {},
 ): Promise<GeologyData> {
+  const box = validatedBBox(bbox, 'fetchKigamGeology()');
   const endpoint = options.endpoint ?? KIGAM_WFS_ENDPOINT;
   const fetchImpl = options.fetchImpl ?? fetch;
   const simplifyMetres = options.simplifyMetres ?? DEFAULT_GEOLOGY_SIMPLIFY_METRES;
   const tolerance = simplifyMetres / METRES_PER_DEGREE;
-  const cosLat = Math.cos((((bbox[1] + bbox[3]) / 2) * Math.PI) / 180);
+  const cosLat = Math.cos((((box[1] + box[3]) / 2) * Math.PI) / 180);
   const [lithology, faults] = await Promise.all([
-    fetchLayer(endpoint, KIGAM_LITHO_LAYER, bbox, fetchImpl),
-    fetchLayer(endpoint, KIGAM_FAULT_LAYER, bbox, fetchImpl),
+    fetchLayer(endpoint, KIGAM_LITHO_LAYER, box, fetchImpl),
+    fetchLayer(endpoint, KIGAM_FAULT_LAYER, box, fetchImpl),
   ]);
   return {
     lithology: compactFeatures(lithology, lithologyProperties, tolerance, cosLat),

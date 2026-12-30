@@ -5,7 +5,14 @@ import { type Camera3D, type Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import { createProjector3D, type ProjectedPoint3D, type Projector3D } from '../core/projector3d.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
-import { type LonLat, type LonLatBounds, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
+import {
+  type GeoBounds,
+  type LonLat,
+  type LonLatBounds,
+  lonLatToWorld,
+  validateGeoBounds,
+  worldUnitsPerMetre,
+} from './projection.ts';
 
 /** Definition of one geology category (rock unit). */
 export interface GeologyCategory {
@@ -416,12 +423,12 @@ function compileGeology(data: GeoJSON, classify?: GeologyOptions['category']): C
 }
 
 /** Selector matching geology features by category key, predicate, id, or properties. */
-export type GeologySelector =
-  | string
+export type GeologySelector<C extends string = string> =
+  | C
   | ((feature: GeoJSONFeature) => boolean)
   | {
       /** Category key to match. */
-      category?: string;
+      category?: C;
       /** Feature id to match. */
       id?: string | number;
       /** Feature properties that must all match. */
@@ -617,33 +624,50 @@ export function geologyRegion(
   };
 }
 
+function copyAttributionDescriptor(from: object, to: object): void {
+  const descriptor = Object.getOwnPropertyDescriptor(from, 'attribution');
+  if (descriptor) {
+    Object.defineProperty(to, 'attribution', descriptor);
+  }
+}
+
 /**
  * Clip geology features to a geographic extent (features overlapping the extent are kept).
+ * Preserves any top-level `attribution` property descriptor (enumerable or non-enumerable)
+ * from `data` onto the returned collection, so loaded-data credits survive clipping.
  *
  * @param data Geology GeoJSON (FeatureCollection or Feature).
- * @param extent Geographic extent in degrees.
+ * @param extent Geographic extent in degrees (tuple or object form).
  */
-export function clipGeology(data: GeoJSON, extent: LonLatBounds): GeoJSON {
+export function clipGeology(data: GeoJSON, extent: GeoBounds): GeoJSON {
+  const box = validateGeoBounds(extent, 'clipGeology()');
   const overlaps = (feature: GeoJSONFeature): boolean => {
     const bounds = geometryBounds(feature.geometry);
     if (!bounds) {
       return false;
     }
     return !(
-      bounds.east < extent.west ||
-      bounds.west > extent.east ||
-      bounds.north < extent.south ||
-      bounds.south > extent.north
+      bounds.east < box.west ||
+      bounds.west > box.east ||
+      bounds.north < box.south ||
+      bounds.south > box.north
     );
   };
   if (data.type === 'FeatureCollection') {
-    return { type: 'FeatureCollection', features: data.features.filter(overlaps) };
+    const clipped: GeoJSON = {
+      type: 'FeatureCollection',
+      features: data.features.filter(overlaps),
+    };
+    copyAttributionDescriptor(data, clipped);
+    return clipped;
   }
   if (data.type === 'Feature') {
-    return {
+    const clipped: GeoJSON = {
       type: 'FeatureCollection',
       features: overlaps(data) ? [data] : [],
     };
+    copyAttributionDescriptor(data, clipped);
+    return clipped;
   }
   return data;
 }

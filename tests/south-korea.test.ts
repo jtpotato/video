@@ -537,7 +537,7 @@ describe('south-korea ktx scene', () => {
   });
 });
 
-const geologyMarkers = geologyVideo.markers as Record<string, number>;
+const geologyMarkers = geologyVideo.markers!;
 
 function geologyCameraAt(time: number) {
   return camera3DKeyframes(time, resolveCamera3DTimedKeys(geologyVideo.camera3d!, geologyMarkers));

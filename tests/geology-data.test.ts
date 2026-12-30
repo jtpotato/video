@@ -2,20 +2,31 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
+  attributionOf,
   clearCacheMemo,
   DEFAULT_GEOLOGY_SIMPLIFY_METRES,
   fetchKigamGeology,
   GEOLOGY_SPEC_VERSION,
+  type GeologyData,
   GRANITE_UNIT_CODES,
+  isGraniteCode,
+  isGraniteFeature,
   isGraniteUnit,
   KIGAM_ATTRIBUTION,
   KIGAM_FAULT_LAYER,
   KIGAM_LITHO_LAYER,
   KIGAM_WFS_ENDPOINT,
+  kigamCategories,
+  type KigamCategory,
+  kigamCategory,
+  kigamStoryData,
   loadGeology,
   summarizeUnits,
+  type WithAttribution,
+  withAttribution,
 } from '@video/data';
 import type { GeoJSONFeatureCollection, LonLat } from '@video/renderer';
 
@@ -340,5 +351,148 @@ describe('summarizeUnits', () => {
     const expected = 2 * 0.01 * 111.32 * Math.cos((37.505 * Math.PI) / 180) * 0.01 * 110.574;
     expect(granite.areaKm2).toBeCloseTo(expected, 2);
     expect(units[1]!.granite).toBe(false);
+  });
+});
+
+describe('geology bounds normalization', () => {
+  test('fetchKigamGeology accepts object bounds and ignores padding', async () => {
+    const seen: SeenRequest[] = [];
+    await fetchKigamGeology(
+      { west: 126.6, south: 37.35, east: 127.35, north: 37.85, padding: 0.2 },
+      { fetchImpl: kigamFetch(seen) },
+    );
+    const litho = seen.find((request) => request.url.includes(KIGAM_LITHO_LAYER))!;
+    expect(litho.url).toContain('bbox=126.6,37.35,127.35,37.85,EPSG:4326');
+  });
+
+  test('tuple and object bounds share canonical cache params and reuse the cache', async () => {
+    const { dir, file } = tempCache();
+    try {
+      let calls = 0;
+      const fetchImpl = (async (input: RequestInfo | URL) => {
+        calls++;
+        const url = String(input);
+        return new Response(JSON.stringify(url.includes('litho') ? lithoPayload : faultPayload), {
+          status: 200,
+        });
+      }) as unknown as typeof fetch;
+      await loadGeology(
+        { west: 126.6, south: 37.35, east: 127.35, north: 37.85, padding: 0.15 },
+        { cache: file, fetchImpl },
+      );
+      expect(calls).toBe(2);
+      expect(storedEnvelope(file).cache.params.bbox).toEqual(bbox);
+      clearCacheMemo();
+      await loadGeology(bbox, { cache: file, fetchImpl });
+      expect(calls).toBe(2);
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('geology cache directory', () => {
+  test('loadGeology defaults the cache file under dir to geology.json', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-geology-dir-'));
+    try {
+      const geology = await loadGeology(bbox, {
+        dir: pathToFileURL(`${dir}/`),
+        fetchImpl: kigamFetch(),
+      });
+      expect(geology.lithology.features).toHaveLength(3);
+      expect(existsSync(join(dir, 'geology.json'))).toBe(true);
+      expect(storedEnvelope(join(dir, 'geology.json')).cache.kind).toBe('KIGAM geology');
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadGeology attribution tagging', () => {
+  test('tags lithology and faults non-enumerably and keeps top-level attribution enumerable', async () => {
+    const { dir, file } = tempCache();
+    try {
+      const geology = await loadGeology(bbox, { cache: file, fetchImpl: kigamFetch() });
+      expect(geology.attribution).toEqual([KIGAM_ATTRIBUTION]);
+      expect(Object.getOwnPropertyDescriptor(geology, 'attribution')?.enumerable).toBe(true);
+      for (const piece of [geology.lithology, geology.faults]) {
+        expect(attributionOf(piece)).toEqual([KIGAM_ATTRIBUTION]);
+        expect(Object.getOwnPropertyDescriptor(piece, 'attribution')?.enumerable).toBe(false);
+        expect(Object.keys(piece)).not.toContain('attribution');
+      }
+      const serialized = JSON.parse(JSON.stringify(geology));
+      expect(serialized.attribution).toEqual([KIGAM_ATTRIBUTION]);
+      expect(serialized.lithology.attribution).toBeUndefined();
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('kigamCategory typing and granite naming', () => {
+  function feature(code: string, era: string): Parameters<typeof kigamCategory>[0] {
+    return { type: 'Feature', properties: { code, era }, geometry: null };
+  }
+
+  test('returns KigamCategory keys for every category', () => {
+    const cases: [string, string, KigamCategory][] = [
+      ['Jbgr', '중생대', 'Jbgr'],
+      ['Jsgr', '중생대', 'Jsgr'],
+      ['Jdgr', '중생대', 'Jdgr'],
+      ['Jgbgr', '중생대', 'granite'],
+      ['수계', '', 'water'],
+      ['Qa', '신생대 제4기', 'alluvium'],
+      ['PCEbgn', '선캄브리아', 'gneiss'],
+      ['Kct', '백악기', 'other'],
+    ];
+    for (const [code, era, expected] of cases) {
+      const category: KigamCategory = kigamCategory(feature(code, era));
+      expect(category).toBe(expected);
+      expect(kigamCategories[category].color).toBeTruthy();
+    }
+  });
+
+  test('isGraniteCode and isGraniteFeature stay distinct with a deprecated alias', () => {
+    expect(isGraniteCode('Jbgr')).toBe(true);
+    expect(isGraniteCode('Qa')).toBe(false);
+    expect(isGraniteCode(undefined)).toBe(false);
+    expect(isGraniteFeature(feature('Jbgr', ''))).toBe(true);
+    expect(isGraniteFeature(feature('Qa', ''))).toBe(false);
+    const alias: typeof isGraniteCode = isGraniteUnit;
+    expect(alias('Jsgr')).toBe(true);
+    expect(alias('Qa')).toBe(false);
+  });
+});
+
+describe('kigamStoryData preset', () => {
+  const lithology = lithoPayload as unknown as GeoJSONFeatureCollection;
+  const faults = faultPayload as unknown as GeoJSONFeatureCollection;
+  const geology: GeologyData = { lithology, faults };
+
+  test('builds data, categories, classifier, and default KIGAM attribution', () => {
+    const preset = kigamStoryData(geology);
+    expect(preset.categories).toBe(kigamCategories);
+    expect(preset.classify).toBe(kigamCategory);
+    expect(preset.attribution).toEqual([KIGAM_ATTRIBUTION]);
+    expect(preset.data).not.toBe(lithology);
+    expect(preset.data.features).toBe(lithology.features);
+    expect(attributionOf(preset.data)).toEqual([KIGAM_ATTRIBUTION]);
+    expect(Object.getOwnPropertyDescriptor(preset.data, 'attribution')?.enumerable).toBe(false);
+  });
+
+  test('uses source attribution when non-empty and falls back when empty', () => {
+    const custom = [{ text: 'Custom geology', licence: 'CC0' }];
+    const tagged: WithAttribution<GeologyData> = withAttribution(geology, [KIGAM_ATTRIBUTION]);
+    const fromSource = kigamStoryData(tagged);
+    expect(fromSource.attribution).toEqual([KIGAM_ATTRIBUTION]);
+    const fromCustom = kigamStoryData({ lithology, attribution: custom });
+    expect(fromCustom.attribution).toEqual(custom);
+    expect(fromCustom.attribution).not.toBe(custom);
+    expect(attributionOf(fromCustom.data)).toEqual(custom);
+    const fromEmpty = kigamStoryData({ lithology, attribution: [] });
+    expect(fromEmpty.attribution).toEqual([KIGAM_ATTRIBUTION]);
   });
 });

@@ -6,6 +6,7 @@
  */
 
 import {
+  type GeoBounds,
   type GeoJSONFeatureCollection,
   type GeoJSONGeometry,
   type LonLat,
@@ -15,16 +16,27 @@ import {
   type SimplifyBasemapOptions,
 } from '@video/renderer';
 
-import { OSM_ATTRIBUTION, type WithAttribution, withAttribution } from '../attribution.ts';
-import { type CacheOptions, type CacheParams, type FetchHint, loadCachedJson } from '../cache.ts';
 import {
+  attachAttribution,
+  OSM_ATTRIBUTION,
+  type WithAttribution,
+  withAttribution,
+} from '../attribution.ts';
+import { type BBoxTuple, osmBBox } from '../bounds.ts';
+import {
+  type CacheOptions,
+  type FetchHint,
+  loadCachedJson,
+  resolveCacheLocation,
+} from '../cache.ts';
+import {
+  basemapCacheParams,
   fetchOsm,
   fetchOsmRoute,
-  OSM_ROUTE_SPEC_VERSION,
   osmBasemapSpec,
-  type OsmBBox,
   type OsmRoute,
   type OverpassRequestOptions,
+  routeCacheParams,
 } from './fetch.ts';
 
 const DEFAULT_PRECISION = 5;
@@ -163,24 +175,11 @@ function quantizeBasemap(
 }
 
 interface BasemapRequest {
-  bbox: OsmBBox;
+  bbox: BBoxTuple;
   layers: readonly OsmLayer[];
   spec: string;
   simplify?: Required<SimplifyBasemapOptions>;
   precision: number;
-}
-
-function basemapParams(request: BasemapRequest): CacheParams {
-  const params: CacheParams = {
-    bbox: [...request.bbox],
-    layers: [...request.layers],
-    spec: request.spec,
-    precision: request.precision,
-  };
-  if (request.simplify) {
-    params.simplify = request.simplify;
-  }
-  return params;
 }
 
 function prepareFreshBasemap(
@@ -242,7 +241,7 @@ function fetchRequestOptions(
   return hint.cached ? { ...request, retries: 0 } : request;
 }
 
-function requestOptions(options: OsmDataCacheOptions): OverpassRequestOptions {
+function requestOptions(options: OverpassRequestOptions): OverpassRequestOptions {
   return {
     endpoint: options.endpoint,
     timeoutMs: options.timeoutMs,
@@ -254,7 +253,7 @@ function requestOptions(options: OsmDataCacheOptions): OverpassRequestOptions {
 }
 
 async function fetchBasemap(
-  bbox: OsmBBox,
+  bbox: BBoxTuple,
   request: BasemapRequest,
   options: OsmDataCacheOptions,
   hint: FetchHint,
@@ -275,35 +274,39 @@ async function fetchBasemap(
  * spec validation with a one-time warning. The returned FeatureCollection includes an
  * OSM `attribution` array for `f.attribution()`.
  *
- * @param bbox Geographic bounds `[west, south, east, north]` in degrees.
- * @param options Cache location, layer filter, simplification, and Overpass request options.
+ * @param bbox Geographic bounds (tuple or object in degrees).
+ * @param options Cache location (`cache` or `dir`), layer filter, simplification, and
+ *   Overpass request options.
  */
 export async function loadOsmBasemap(
-  bbox: OsmBBox,
+  bbox: GeoBounds,
   options: LoadOsmBasemapOptions,
 ): Promise<WithAttribution<GeoJSONFeatureCollection>> {
+  const box = osmBBox(bbox, 'loadOsmBasemap()');
   const layers = options.layers ?? OSM_LAYERS;
   const spec = osmBasemapSpec(layers);
   const simplify = resolveSimplify(options.simplify);
   if (options.persistSimplify && !simplify) {
     throw new Error('loadOsmBasemap: persistSimplify requires simplify');
   }
+  const precision = resolvePrecision(options.precision);
   const request: BasemapRequest = {
-    bbox,
+    bbox: box,
     layers,
     spec,
     simplify: options.persistSimplify ? simplify : undefined,
-    precision: resolvePrecision(options.precision),
+    precision,
   };
+  const resolved = resolveCacheLocation(options, 'basemap.json', 'loadOsmBasemap');
   const data = await loadCachedJson<GeoJSONFeatureCollection>(
     'OSM basemap',
     {
-      ...options,
-      params: basemapParams(request),
+      ...resolved,
+      params: basemapCacheParams(box, layers, request.simplify, precision),
       validate: combineValidate(isFeatureCollectionData, options.validate),
       validateLegacy: combineValidate(matchesSpec(spec), options.validate),
     },
-    (hint) => fetchBasemap(bbox, request, options, hint),
+    (hint) => fetchBasemap(box, request, options, hint),
   );
   const result = simplifyLoadedBasemap(data, simplify, request.simplify !== undefined);
   return withAttribution(result, [{ ...OSM_ATTRIBUTION }]);
@@ -315,24 +318,127 @@ export async function loadOsmBasemap(
  * The cache stores metadata with the route `relationId` and parser spec; requesting a
  * different relation refetches (or refreshes in the browser). Legacy route caches
  * without metadata are accepted after structural validation with a one-time warning.
- * The returned route includes an OSM `attribution` array for `f.attribution()`.
+ * The returned route includes an OSM `attribution` array for `f.attribution()`; its
+ * `path` and station locations carry the same credits non-enumerably.
  *
  * @param relationId OSM relation id of the route.
- * @param options Cache location and Overpass request options.
+ * @param options Cache location (`cache` or `dir`; default filename
+ *   `route-<relationId>.json` under `dir`) and Overpass request options.
  */
 export async function loadOsmRoute(
   relationId: number,
   options: OsmDataCacheOptions,
 ): Promise<WithAttribution<OsmRoute>> {
+  const resolved = resolveCacheLocation(options, `route-${relationId}.json`, 'loadOsmRoute');
   const route = await loadCachedJson<OsmRoute>(
     'OSM route',
     {
-      ...options,
-      params: { relationId, spec: OSM_ROUTE_SPEC_VERSION },
+      ...resolved,
+      params: routeCacheParams(relationId),
       validate: combineValidate(isOsmRouteData, options.validate),
       validateLegacy: combineValidate(isOsmRouteData, options.validate),
     },
     (hint) => fetchOsmRoute(relationId, fetchRequestOptions(options, hint)),
   );
-  return withAttribution(route, [{ ...OSM_ATTRIBUTION }]);
+  const credits = [{ ...OSM_ATTRIBUTION }];
+  attachAttribution(route.path, credits);
+  for (const station of route.stations) {
+    attachAttribution(station.location, credits);
+  }
+  return withAttribution(route, credits);
+}
+
+/** One named basemap request in `loadOsmBasemaps()`. */
+export interface OsmBasemapRequest {
+  /** Geographic bounds (tuple or object in degrees). */
+  bbox: GeoBounds;
+  /** Restrict the fetch to these layers (default all). */
+  layers?: readonly OsmLayer[];
+  /** Simplify geometry for drawing (default false). */
+  simplify?: boolean | SimplifyBasemapOptions;
+  /** Persist simplified geometry in the cache (default false). */
+  persistSimplify?: boolean;
+  /** Decimal places persisted for coordinates in new caches (default 5). */
+  precision?: number;
+  /** Cache filename under the batch `dir` (default `<requestName>.json`). */
+  file?: string;
+}
+
+/** Options for `loadOsmBasemaps()`. */
+export interface LoadOsmBasemapsOptions extends OverpassRequestOptions {
+  /** Cache directory URL, e.g. `dataDir(import.meta.url)`. */
+  dir: string | URL;
+  /** Refetch every basemap even when cached (default false). */
+  refresh?: boolean;
+}
+
+/**
+ * Load named OSM basemaps sequentially (predictable memory; no concurrency option) and
+ * return them keyed by name. Each request caches under `dir` as `request.file` or
+ * `<requestName>.json`.
+ *
+ * @param requests Named basemap requests.
+ * @param options Cache directory, refresh flag, and Overpass request options.
+ */
+export async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>(
+  requests: R,
+  options: LoadOsmBasemapsOptions,
+): Promise<{ [K in keyof R]: WithAttribution<GeoJSONFeatureCollection> }> {
+  const base = requestOptions(options);
+  const result = {} as { [K in keyof R]: WithAttribution<GeoJSONFeatureCollection> };
+  for (const name of Object.keys(requests) as (keyof R & string)[]) {
+    const request = requests[name]!;
+    const { cache } = resolveCacheLocation(
+      { dir: options.dir },
+      request.file ?? `${name}.json`,
+      'loadOsmBasemaps',
+    );
+    result[name] = await loadOsmBasemap(request.bbox, {
+      ...base,
+      refresh: options.refresh,
+      cache,
+      layers: request.layers,
+      simplify: request.simplify,
+      persistSimplify: request.persistSimplify,
+      precision: request.precision,
+    });
+  }
+  return result;
+}
+
+/** Options for `loadOsmRoutes()`. */
+export interface LoadOsmRoutesOptions extends OverpassRequestOptions {
+  /** Cache directory URL, e.g. `dataDir(import.meta.url)`; files are `route-<relationId>.json`. */
+  dir: string | URL;
+  /** Refetch every route even when cached (default false). */
+  refresh?: boolean;
+}
+
+/**
+ * Load named route relations and return them keyed by name (cache files are
+ * `route-<relationId>.json` under `dir`).
+ *
+ * @param relations Relation ids keyed by caller name.
+ * @param options Cache directory, refresh flag, and Overpass request options.
+ */
+export async function loadOsmRoutes<const R extends Record<string, number>>(
+  relations: R,
+  options: LoadOsmRoutesOptions,
+): Promise<{ [K in keyof R]: WithAttribution<OsmRoute> }> {
+  const base = requestOptions(options);
+  const result = {} as { [K in keyof R]: WithAttribution<OsmRoute> };
+  for (const name of Object.keys(relations) as (keyof R & string)[]) {
+    const relationId = relations[name]!;
+    const { cache } = resolveCacheLocation(
+      { dir: options.dir },
+      `route-${relationId}.json`,
+      'loadOsmRoutes',
+    );
+    result[name] = await loadOsmRoute(relationId, {
+      ...base,
+      refresh: options.refresh,
+      cache,
+    });
+  }
+  return result;
 }

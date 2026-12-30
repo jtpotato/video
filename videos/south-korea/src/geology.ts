@@ -108,7 +108,7 @@ export const story = geologyStory({
     margin: 36,
     swatchSize: 18,
     fontSize: 24,
-    fade: [0.2, 0.6],
+    fade: { at: 0.2, duration: 0.6 },
   },
 });
 

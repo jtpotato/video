@@ -2,19 +2,36 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
+  attachAttribution,
+  attributionOf,
+  buildOsmQuery,
   buildRouteSearchQuery,
   clearCacheMemo,
+  type GeoBounds,
+  joinRoutes,
   loadOsmBasemap,
+  loadOsmBasemaps,
   loadOsmRoute,
+  loadOsmRoutes,
+  type LonLat,
   OSM_ATTRIBUTION,
   OSM_ROUTE_SPEC_VERSION,
   osmBasemapSpec,
+  type OsmLayer,
+  type OsmRoute,
   parseOsmRoute,
   parseOsmRouteMatches,
+  routeSegment,
+  routeStation,
+  routeStops,
   searchOsmRoutes,
+  type WithAttribution,
+  withAttribution,
 } from '@video/data';
+import { type PlaceLabel, routeStops as rendererRouteStops } from '@video/renderer';
 
 const basemapResponse = {
   elements: [
@@ -792,5 +809,415 @@ describe('parseOsmRoute station name fallback', () => {
       'Member Stop',
     ]);
     expect(route.stations[2]!.code).toBe('KTX');
+  });
+});
+
+describe('OSM bounds cache params', () => {
+  test('tuple and object bounds produce identical cache params and reuse the cache', async () => {
+    const { dir, file } = tempCache('basemap.json');
+    try {
+      const counter = { calls: 0 };
+      await loadOsmBasemap(
+        { west: 127.08, south: 37.65, east: 127.1, north: 37.67, padding: 0.2 },
+        { cache: file, layers: ['water'], fetchImpl: jsonFetch(basemapResponse, counter) },
+      );
+      expect(counter.calls).toBe(1);
+      expect(storedEnvelope(file).cache.params.bbox).toEqual([127.08, 37.65, 127.1, 37.67]);
+      clearCacheMemo();
+      await loadOsmBasemap(bbox, {
+        cache: file,
+        layers: ['water'],
+        fetchImpl: jsonFetch(basemapResponse, counter),
+      });
+      expect(counter.calls).toBe(1);
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('OSM bounds query helpers', () => {
+  test('buildOsmQuery, fetchOsm, and searchOsmRoutes accept object bounds', async () => {
+    const objectBounds: GeoBounds = { west: 127.05, south: 37.64, east: 127.14, north: 37.71 };
+    expect(buildOsmQuery(objectBounds, ['building'])).toBe(
+      buildOsmQuery([127.05, 37.64, 127.14, 37.71], ['building']),
+    );
+    const queries: string[] = [];
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      queries.push(new URLSearchParams(String(init?.body)).get('data') ?? '');
+      return new Response(JSON.stringify({ elements: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { fetchOsm } = await import('@video/data');
+    await fetchOsm(objectBounds, { layers: ['building'], fetchImpl, retries: 0 });
+    expect(queries[0]).toContain('(37.64,127.05,37.71,127.14)');
+    const matches = await searchOsmRoutes({ bbox: objectBounds, fetchImpl });
+    expect(matches).toEqual([]);
+    expect(queries[1]).toContain('(37.64,127.05,37.71,127.14)');
+  });
+});
+
+describe('loadOsmRoute cache directory and attribution tagging', () => {
+  test('defaults the cache file under dir to route-<id>.json and tags path and stations', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-osm-dir-'));
+    try {
+      const route = await loadOsmRoute(100, {
+        dir: pathToFileURL(`${dir}/`),
+        fetchImpl: jsonFetch(routeResponse),
+      });
+      const file = join(dir, 'route-100.json');
+      expect(existsSync(file)).toBe(true);
+      expect(storedEnvelope(file).cache.params).toEqual({
+        relationId: 100,
+        spec: OSM_ROUTE_SPEC_VERSION,
+      });
+      expect(Object.getOwnPropertyDescriptor(route, 'attribution')?.enumerable).toBe(true);
+      expect(route.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(attributionOf(route.path)).toEqual([OSM_ATTRIBUTION]);
+      expect(Object.getOwnPropertyDescriptor(route.path, 'attribution')?.enumerable).toBe(false);
+      for (const station of route.stations) {
+        expect(attributionOf(station.location)).toEqual([OSM_ATTRIBUTION]);
+        expect(Object.getOwnPropertyDescriptor(station.location, 'attribution')?.enumerable).toBe(
+          false,
+        );
+      }
+      const serialized = JSON.parse(JSON.stringify(route));
+      expect(serialized.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(serialized.path.attribution).toBeUndefined();
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+function basemapBatchRequests() {
+  return {
+    seoul: { bbox, layers: ['water'] as OsmLayer[], file: 'seoul-basemap.json' },
+    busan: {
+      bbox: { west: 129.0, south: 35.08, east: 129.1, north: 35.15 },
+      layers: ['water'] as OsmLayer[],
+      simplify: true,
+    },
+  };
+}
+
+function basemapBatchFetch(calls: string[]): typeof fetch {
+  return (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(new URLSearchParams(String(init?.body)).get('data') ?? '');
+    return new Response(JSON.stringify(basemapResponse), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+
+describe('loadOsmBasemaps', () => {
+  test('loads named basemaps sequentially with default and explicit files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-osm-batch-'));
+    try {
+      const calls: string[] = [];
+      const basemaps = await loadOsmBasemaps(basemapBatchRequests(), {
+        dir: pathToFileURL(`${dir}/`),
+        retries: 0,
+        fetchImpl: basemapBatchFetch(calls),
+      });
+      expect(Object.keys(basemaps)).toEqual(['seoul', 'busan']);
+      expect(basemaps.seoul.features).toHaveLength(1);
+      expect(basemaps.busan.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toContain('(37.65,127.08,37.67,127.1)');
+      expect(calls[1]).toContain('(35.08,129,35.15,129.1)');
+      expect(existsSync(join(dir, 'seoul-basemap.json'))).toBe(true);
+      expect(existsSync(join(dir, 'busan.json'))).toBe(true);
+      expect(storedEnvelope(join(dir, 'busan.json')).cache.params).toEqual({
+        bbox: [129.0, 35.08, 129.1, 35.15],
+        layers: ['water'],
+        precision: 5,
+        spec: osmBasemapSpec(['water']),
+      });
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmBasemaps errors', () => {
+  test('propagates request errors', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-osm-batch-'));
+    try {
+      const fetchImpl = (async () => {
+        throw new TypeError('fetch failed');
+      }) as unknown as typeof fetch;
+      await expect(
+        loadOsmBasemaps(
+          { broken: { bbox, layers: ['water'] } },
+          { dir: pathToFileURL(`${dir}/`), retries: 0, fetchImpl },
+        ),
+      ).rejects.toThrow(/Failed to fetch OSM basemap/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadOsmRoutes', () => {
+  test('loads named relations keyed by name using route-<id>.json files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-osm-routes-'));
+    try {
+      const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const query = new URLSearchParams(String(init?.body)).get('data') ?? '';
+        const match = /rel\((\d+)\)/.exec(query);
+        const id = Number(match?.[1] ?? 0);
+        return new Response(JSON.stringify(routeResponseFor(id, `Line ${id}`)), { status: 200 });
+      }) as unknown as typeof fetch;
+      const routes = await loadOsmRoutes(
+        { first: 100, second: 101 },
+        { dir: pathToFileURL(`${dir}/`), retries: 0, fetchImpl },
+      );
+      expect(Object.keys(routes)).toEqual(['first', 'second']);
+      expect(routes.first.name).toBe('Line 100');
+      expect(routes.second.name).toBe('Line 101');
+      expect(routes.first.attribution).toEqual([OSM_ATTRIBUTION]);
+      expect(attributionOf(routes.second.path)).toEqual([OSM_ATTRIBUTION]);
+      expect(existsSync(join(dir, 'route-100.json'))).toBe(true);
+      expect(existsSync(join(dir, 'route-101.json'))).toBe(true);
+      expect(storedEnvelope(join(dir, 'route-101.json')).cache.params).toEqual({
+        relationId: 101,
+        spec: OSM_ROUTE_SPEC_VERSION,
+      });
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+const creditA = { text: 'Route A', licence: 'CC0' };
+const creditB = { text: 'Route B', licence: 'CC0' };
+
+function pathOf(...points: LonLat[]): LonLat[] {
+  return points.map(([lon, lat]) => [lon, lat]);
+}
+
+describe('routeSegment attribution', () => {
+  test('attaches the route credits to the returned path non-enumerably', () => {
+    const route: OsmRoute = {
+      name: 'Line 4',
+      ref: '4',
+      path: attachAttribution(pathOf([127.08, 37.66], [127.09, 37.67], [127.1, 37.68]), [creditA]),
+      stations: [
+        { name: 'Buramsan', location: [127.08, 37.66], code: '409' },
+        { name: 'ByeollaeByeolgaram', location: [127.09, 37.67], code: '408' },
+        { name: 'Sadang', location: [127.1, 37.68], code: '410' },
+      ],
+    };
+    const segment = routeSegment(withAttribution(route, [creditA]), '409', '410');
+    expect(segment.path).toEqual([
+      [127.08, 37.66],
+      [127.09, 37.67],
+      [127.1, 37.68],
+    ]);
+    expect(attributionOf(segment.path)).toEqual([creditA]);
+    expect(Object.getOwnPropertyDescriptor(segment.path, 'attribution')?.enumerable).toBe(false);
+  });
+});
+
+describe('joinRoutes junction and credits', () => {
+  test('drops the shared junction vertex and dedupes tagged credits', () => {
+    const first = attachAttribution(pathOf([0, 0], [1, 0]), [creditA]);
+    const second = attachAttribution(pathOf([1, 0], [2, 0]), [creditA, creditB]);
+    const joined: WithAttribution<LonLat[]> = joinRoutes([first, second]);
+    expect([...joined]).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(attributionOf(joined)).toEqual([creditA, creditB]);
+    expect(Object.getOwnPropertyDescriptor(joined, 'attribution')?.enumerable).toBe(false);
+    const assignable: LonLat[] = joined;
+    expect(assignable === joined).toBe(true);
+  });
+
+  test('accepts routeSegment objects and collects path credits', () => {
+    const route: OsmRoute = {
+      name: 'Line',
+      ref: 'L',
+      path: attachAttribution(pathOf([0, 0], [1, 0], [2, 0]), [creditA]),
+      stations: [
+        { name: 'A', location: [0, 0], code: '1' },
+        { name: 'B', location: [1, 0], code: '2' },
+        { name: 'C', location: [2, 0], code: '3' },
+      ],
+    };
+    const tagged = withAttribution(route, [creditA]);
+    const joined = joinRoutes([routeSegment(tagged, '1', '2'), routeSegment(tagged, '2', '3')]);
+    expect([...joined]).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(attributionOf(joined)).toEqual([creditA]);
+  });
+});
+
+describe('joinRoutes tolerance and gaps', () => {
+  test('uses a 1e-4 degree tolerance by default, strict 0, and reports gaps', () => {
+    const near = joinRoutes([pathOf([0, 0], [1, 0]), pathOf([1.00005, 0], [2, 0])]);
+    expect([...near]).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(() =>
+      joinRoutes([pathOf([0, 0], [1, 0]), pathOf([1.00005, 0], [2, 0])], { toleranceDeg: 0 }),
+    ).toThrow(
+      /joinRoutes\(\) gap between segment 0 ending at \[1, 0\] and segment 1 starting at \[1\.00005, 0\]/,
+    );
+    expect([
+      ...joinRoutes([pathOf([0, 0], [1, 0]), pathOf([1, 0], [2, 0])], { toleranceDeg: 0 }),
+    ]).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(() => joinRoutes([pathOf([0, 0], [1, 0]), pathOf([1.01, 0], [2, 0])])).toThrow(
+      /gap.*is 0\.01/,
+    );
+    expect(() => joinRoutes([pathOf([0, 0]), pathOf([0, 0])], { toleranceDeg: -1 })).toThrow(
+      /toleranceDeg/,
+    );
+  });
+});
+
+const ktxRouteFixture: OsmRoute = {
+  name: '경부선 KTX: 서울 → 부산',
+  ref: 'KTX',
+  path: [
+    [126.97, 37.55],
+    [127.38, 36.35],
+    [128.6, 35.87],
+    [129.04, 35.11],
+  ],
+  stations: [
+    { name: '서울', location: [126.97, 37.55], code: 'S' },
+    { name: '대전', location: [127.38, 36.35], code: 'D' },
+    { name: '동대구', location: [128.6, 35.87], code: 'G' },
+    { name: '', location: [129.04, 35.11], code: 'B' },
+  ],
+};
+
+const KTX_STOP_SPECS = {
+  seoul: {
+    station: 'S',
+    korean: '서울',
+    latin: 'Seoul',
+    label: { primary: '서울', secondary: 'Seoul' },
+  },
+  busan: {
+    station: '부산',
+    korean: '부산',
+    latin: 'Busan',
+    fallback: 'last' as const,
+    label: { primary: '부산', secondary: 'Busan' },
+  },
+} as const;
+
+describe('routeStops station resolution and field inference', () => {
+  test('resolves stations, preserves extra fields, and infers KTX field types', () => {
+    const stops = routeStops(ktxRouteFixture, KTX_STOP_SPECS);
+    const label: PlaceLabel = stops.seoul.label;
+    const korean: string = stops.seoul.korean;
+    const station: string | undefined = stops.busan.station;
+    const fallback: 'last' | undefined = stops.busan.fallback;
+    const at: LonLat = stops.busan.at;
+    const location: LonLat = stops.busan.location;
+    const fraction: number = stops.busan.fraction;
+    expect(label).toEqual({ primary: '서울', secondary: 'Seoul' });
+    expect(korean).toBe('서울');
+    expect(station).toBe('부산');
+    expect(fallback).toBe('last');
+    expect(stops.seoul.at).toEqual([126.97, 37.55]);
+    expect(stops.seoul.location).toEqual([126.97, 37.55]);
+    expect(stops.seoul.fraction).toBeCloseTo(0, 6);
+    expect(stops.seoul.label).toEqual({ primary: '서울', secondary: 'Seoul' });
+    expect(stops.seoul.korean).toBe('서울');
+    expect(stops.busan.at).toEqual([129.04, 35.11]);
+    expect(stops.busan.location).toEqual([129.04, 35.11]);
+    expect(stops.busan.fraction).toBeCloseTo(1, 6);
+    expect(stops.busan.label).toEqual({ primary: '부산', secondary: 'Busan' });
+    expect(at).toEqual([129.04, 35.11]);
+    expect(location).toEqual([129.04, 35.11]);
+    expect(fraction).toBeCloseTo(1, 6);
+  });
+});
+
+describe('routeStops fallback and explicit at', () => {
+  test('supports fallback endpoints and explicit at locations', () => {
+    const fallback = routeStops(ktxRouteFixture, {
+      start: { station: 'missing', fallback: 'first' },
+      end: { station: 'missing', fallback: 'last' },
+    });
+    expect(fallback.start.at).toEqual([126.97, 37.55]);
+    expect(fallback.end.at).toEqual([129.04, 35.11]);
+    const explicit = routeStops(ktxRouteFixture, {
+      mid: { station: 'S', at: [127.38, 36.35] },
+    });
+    expect(explicit.mid.at).toEqual([127.38, 36.35]);
+    expect(explicit.mid.fraction).toBeGreaterThan(0);
+    expect(explicit.mid.fraction).toBeLessThan(1);
+    expect(explicit.mid.location[0]).toBeCloseTo(127.38, 6);
+    expect(explicit.mid.location[1]).toBeCloseTo(36.35, 6);
+  });
+});
+
+describe('routeStops custom and plain paths', () => {
+  test('snaps against custom paths and plain path input', () => {
+    const customPath = routeStops(ktxRouteFixture, {
+      mid: {
+        station: 'D',
+        path: [
+          [127.0, 37.0],
+          [127.38, 36.35],
+        ],
+      },
+    });
+    expect(customPath.mid.location).toEqual([127.38, 36.35]);
+    expect(customPath.mid.fraction).toBeCloseTo(1, 6);
+    const plain = routeStops(
+      [
+        [0, 0],
+        [2, 0],
+      ],
+      { mid: { at: [1, 0], tag: 'x' } },
+    );
+    expect(plain.mid.at).toEqual([1, 0]);
+    expect(plain.mid.location[0]).toBeCloseTo(1, 6);
+    expect(plain.mid.fraction).toBeCloseTo(0.5, 6);
+    expect(plain.mid.tag).toBe('x');
+  });
+});
+
+describe('routeStops parity and errors', () => {
+  test('matches renderer routeStops fractions and reports clear errors', () => {
+    const snapped = routeStops(ktxRouteFixture, {
+      daejeon: { at: [127.38, 36.35] },
+    }).daejeon;
+    const rendererSnapped = rendererRouteStops(ktxRouteFixture.path, {
+      daejeon: { at: [127.38, 36.35] },
+    }).daejeon;
+    expect(snapped.location).toEqual(rendererSnapped.location);
+    expect(snapped.fraction).toBeCloseTo(rendererSnapped.fraction, 12);
+    expect(routeStation(ktxRouteFixture, 'S')).toEqual([126.97, 37.55]);
+    expect(() => routeStops(ktxRouteFixture, { x: { station: 'nowhere' } })).toThrow(
+      /Station "nowhere" not found on route "경부선 KTX: 서울 → 부산"/,
+    );
+    expect(() => routeStops(ktxRouteFixture, { x: {} })).toThrow(
+      'routeStops() stop "x" needs a station name on the route or an explicit at location',
+    );
+    expect(() => routeStops(ktxRouteFixture.path, { x: { station: 'S' } })).toThrow(
+      'routeStops() stop "x" needs a station name on the route or an explicit at location',
+    );
+    expect(() => routeStops(ktxRouteFixture, { x: { at: [Number.NaN, 1] } })).toThrow(
+      /finite \[lon, lat\]/,
+    );
   });
 });

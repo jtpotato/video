@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 import {
@@ -389,5 +390,59 @@ describe('sampleTerrain', () => {
   test('clamps out-of-bounds positions to the grid edge', () => {
     expect(sampleTerrain(grid, -5, 5)).toBeCloseTo(0);
     expect(sampleTerrain(grid, 5, -5)).toBeCloseTo(30);
+  });
+});
+
+describe('terrain bounds normalization', () => {
+  test('accepts object bounds and returns a canonical tuple bbox', async () => {
+    const fetchImpl = (async () => pngResponse(28)) as unknown as typeof fetch;
+    const grid = await fetchTerrainGrid(
+      { west: 126.9, south: 37.5, east: 127.0, north: 37.6, padding: 0.2 },
+      { ...tileOptions, cols: 2, rows: 2, fetchImpl },
+    );
+    expect(grid.bbox).toEqual([126.9, 37.5, 127.0, 37.6]);
+  });
+
+  test('tuple and object bounds share canonical cache params and reuse the cache', async () => {
+    const { dir, file } = tempCache();
+    try {
+      const counter = { calls: 0 };
+      await loadTerrain(
+        { west: 126.9, south: 37.5, east: 127.0, north: 37.6, padding: 0.1 },
+        { ...tileOptions, cache: file, size: 4, fetchImpl: tileFetch(counter) },
+      );
+      const before = counter.calls;
+      expect(storedEnvelope(file).cache.params.bbox).toEqual([126.9, 37.5, 127.0, 37.6]);
+      clearCacheMemo();
+      await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+        ...tileOptions,
+        cache: file,
+        size: 4,
+        fetchImpl: tileFetch(counter),
+      });
+      expect(counter.calls).toBe(before);
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('terrain cache directory', () => {
+  test('loadTerrain defaults the cache file under dir to terrain.json', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-terrain-dir-'));
+    try {
+      await loadTerrain([126.9, 37.5, 127.0, 37.6], {
+        ...tileOptions,
+        dir: pathToFileURL(`${dir}/`),
+        size: 4,
+        fetchImpl: tileFetch(),
+      });
+      expect(existsSync(join(dir, 'terrain.json'))).toBe(true);
+      expect(storedEnvelope(join(dir, 'terrain.json')).cache.kind).toBe('terrain grid');
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

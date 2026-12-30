@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { loadWorldMap, NATURAL_EARTH_ATTRIBUTION } from '@video/data';
+import { attributionOf, loadWorldMap, NATURAL_EARTH_ATTRIBUTION } from '@video/data';
 
 describe('loadWorldMap', () => {
   test('returns GeoJSON countries, borders, and land for the renderer', async () => {
@@ -18,4 +18,14 @@ describe('loadWorldMap', () => {
     expect(map.attribution).toEqual([NATURAL_EARTH_ATTRIBUTION]);
     expect(map.attribution[0]!.licence).toBe('Public domain');
   });
+});
+
+test('tags countries, borders, and land non-enumerably while keeping map attribution enumerable', async () => {
+  const map = await loadWorldMap();
+  for (const piece of [map.countries, map.borders, map.land]) {
+    expect(attributionOf(piece)).toEqual([NATURAL_EARTH_ATTRIBUTION]);
+    expect(Object.getOwnPropertyDescriptor(piece, 'attribution')?.enumerable).toBe(false);
+    expect(Object.keys(piece)).not.toContain('attribution');
+  }
+  expect(Object.getOwnPropertyDescriptor(map, 'attribution')?.enumerable).toBe(true);
 });

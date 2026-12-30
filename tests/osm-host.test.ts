@@ -1,15 +1,26 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
+  basemapCacheParams,
+  type BBox,
   buildOsmQuery,
   buildRouteQuery,
   classifyOsmTags,
+  clearCacheMemo,
+  createCacheEnvelope,
   fetchOsm,
   fetchOsmRoute,
+  loadOsmBasemap,
+  loadOsmRoute,
+  type OsmLayer,
   type OsmRoute,
   overpassToGeoJSON,
   parseBbox,
   parseOsmRoute,
+  routeCacheParams,
   routeSegment,
 } from '@video/data';
 
@@ -419,9 +430,11 @@ describe('Overpass query builders', () => {
   });
 
   test('parses and validates CLI bboxes', () => {
-    expect(parseBbox('127.05, 37.64, 127.14, 37.71')).toEqual([127.05, 37.64, 127.14, 37.71]);
+    const parsed: BBox = parseBbox('127.05, 37.64, 127.14, 37.71');
+    expect(parsed).toEqual([127.05, 37.64, 127.14, 37.71]);
     expect(() => parseBbox('127.05,37.64')).toThrow(/west,south,east,north/);
-    expect(() => parseBbox('127.14,37.64,127.05,37.71')).toThrow(/west < east/);
+    expect(() => parseBbox('127.14,37.64,127.05,37.71')).toThrow(/west .* must be less than east/);
+    expect(() => parseBbox('-200,37.64,127.05,37.71')).toThrow(/out of range/);
   });
 });
 
@@ -555,5 +568,34 @@ describe('Overpass retries disabled', () => {
       fetchOsm([0, 0, 1, 1], { fetchImpl, retries: 0, retryDelayMs: 0, sleepImpl: async () => {} }),
     ).rejects.toThrow(/HTTP 504/);
     expect(calls).toBe(1);
+  });
+});
+
+describe('CLI cache envelopes', () => {
+  test('basemap and route envelopes match loader metadata params', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-osm-cli-'));
+    try {
+      const bbox = parseBbox('127.05,37.64,127.14,37.71');
+      const layers: readonly OsmLayer[] = ['water'];
+      const cliBasemap = createCacheEnvelope('OSM basemap', basemapCacheParams(bbox, layers), {});
+      const cliRoute = createCacheEnvelope('OSM route', routeCacheParams(100), {});
+      const basemapFile = join(dir, 'basemap.json');
+      const routeFile = join(dir, 'route-100.json');
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const query = new URLSearchParams(String(init?.body)).get('data') ?? '';
+        const payload = query.includes('rel(100)') ? routeFixture : { elements: [] };
+        return new Response(JSON.stringify(payload), { status: 200 });
+      }) as unknown as typeof fetch;
+      await loadOsmBasemap(bbox, { cache: basemapFile, layers, fetchImpl, retries: 0 });
+      await loadOsmRoute(100, { cache: routeFile, fetchImpl, retries: 0 });
+      const storedBasemap = JSON.parse(readFileSync(basemapFile, 'utf8'));
+      const storedRoute = JSON.parse(readFileSync(routeFile, 'utf8'));
+      expect(storedBasemap.cache).toEqual(cliBasemap.cache);
+      expect(storedRoute.cache).toEqual(cliRoute.cache);
+      expect(storedRoute.cache.params).toEqual({ relationId: 100, spec: 1 });
+    } finally {
+      clearCacheMemo();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

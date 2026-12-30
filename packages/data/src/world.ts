@@ -9,7 +9,12 @@ import type { GeoJSONFeatureCollection, GeoJSONGeometry } from '@video/renderer'
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 
-import { NATURAL_EARTH_ATTRIBUTION, type WithAttribution, withAttribution } from './attribution.ts';
+import {
+  attachAttribution,
+  NATURAL_EARTH_ATTRIBUTION,
+  type WithAttribution,
+  withAttribution,
+} from './attribution.ts';
 
 /** Natural Earth world-atlas resolution. */
 export type WorldResolution = '110m' | '50m';
@@ -47,7 +52,9 @@ async function loadTopology(resolution: WorldResolution): Promise<WorldTopology>
 /**
  * Load a world basemap from the bundled `world-atlas` TopoJSON.
  *
- * The returned map includes a Natural Earth `attribution` array for `f.attribution()`.
+ * The returned map includes a Natural Earth `attribution` array for `f.attribution()`;
+ * `countries`, `borders`, and `land` carry the same credits non-enumerably so drawn
+ * layers can auto-credit them.
  *
  * @param options Resolution options (default `'110m'`).
  */
@@ -55,15 +62,18 @@ export async function loadWorldMap(
   options: WorldMapOptions = {},
 ): Promise<WithAttribution<WorldMap>> {
   const topology = await loadTopology(options.resolution ?? '110m');
-  return withAttribution(
-    {
-      countries: feature(
-        topology,
-        topology.objects.countries,
-      ) as unknown as GeoJSONFeatureCollection,
-      borders: mesh(topology, topology.objects.countries) as unknown as GeoJSONGeometry,
-      land: feature(topology, topology.objects.land) as unknown as GeoJSONFeatureCollection,
-    },
-    [{ ...NATURAL_EARTH_ATTRIBUTION }],
+  const credits = [{ ...NATURAL_EARTH_ATTRIBUTION }];
+  const countries = attachAttribution(
+    feature(topology, topology.objects.countries) as unknown as GeoJSONFeatureCollection,
+    credits,
   );
+  const borders = attachAttribution(
+    mesh(topology, topology.objects.countries) as unknown as GeoJSONGeometry,
+    credits,
+  );
+  const land = attachAttribution(
+    feature(topology, topology.objects.land) as unknown as GeoJSONFeatureCollection,
+    credits,
+  );
+  return withAttribution({ countries, borders, land }, credits);
 }

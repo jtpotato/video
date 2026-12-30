@@ -40,13 +40,77 @@ export interface CacheEnvelope<T = unknown> {
   data: T;
 }
 
+/**
+ * Resolve the `src/data/` directory URL of the video project containing `metaUrl`.
+ * Works from any module under the project's `src/` tree (`src/scene.ts` or
+ * `src/data/line4.ts`).
+ *
+ * Throws when `metaUrl` has no `/src/` segment, so a module placed outside the
+ * project's `src/` directory fails fast in Bun instead of only in the browser.
+ *
+ * @param metaUrl Usually `import.meta.url` of the calling module.
+ */
+export function dataDir(metaUrl: string | URL): URL {
+  const href = metaHref(metaUrl);
+  const withoutQuery = href.split(/[?#]/, 1)[0] ?? href;
+  const normalized = withoutQuery.replaceAll('\\', '/');
+  const marker = '/src/';
+  const index = normalized.lastIndexOf(marker);
+  if (index < 0) {
+    throw new Error(
+      `dataDir() could not find a "/src/" directory in module URL "${href}"; pass an explicit cache path or dir instead`,
+    );
+  }
+  const base = `${normalized.slice(0, index)}${marker}data/`;
+  try {
+    return new URL(base);
+  } catch (error) {
+    throw new Error(`dataDir() needs an absolute module URL, got "${href}"`, { cause: error });
+  }
+}
+
+/**
+ * Resolve a cache file under the project's `src/data/` directory.
+ * `name` is relative to `src/data/` (e.g. `'geology.json'`, `'ktx/region.json'`).
+ *
+ * Throws for absolute paths, URL schemes, `..` escapes, or module URLs outside `src/`.
+ *
+ * @param name File name relative to `src/data/`.
+ * @param metaUrl Usually `import.meta.url` of the calling module.
+ */
+export function dataFile(name: string, metaUrl: string | URL): URL {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) {
+    throw new Error('dataFile() needs a non-empty file name relative to src/data/');
+  }
+  if (URL_SCHEME.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('\\')) {
+    throw new Error(`dataFile() name must be relative to src/data/, got "${name}"`);
+  }
+  const relative = trimmed.replaceAll('\\', '/');
+  if (relative.split('/').some((segment) => segment === '..')) {
+    throw new Error(`dataFile() name must stay inside src/data/, got "${name}"`);
+  }
+  const dir = dataDir(metaUrl);
+  const file = new URL(relative, dir);
+  if (!file.href.startsWith(dir.href)) {
+    throw new Error(`dataFile() name must stay inside src/data/, got "${name}"`);
+  }
+  return file;
+}
+
 /** Options shared by cached JSON loaders. */
 export interface CacheOptions {
   /**
-   * Cache file path or URL (Bun) / fallback URL (browser). Paths under `src/data/`
-   * are served at `/src/data/<file>` in the browser preview automatically.
+   * Cache file path or URL (Bun) / fallback URL (browser). Use
+   * `dataFile('name.json', import.meta.url)` so it lives under `src/data/` and is
+   * served by the browser preview and static build. Required unless `dir` is given.
    */
-  cache: string | URL;
+  cache?: string | URL;
+  /**
+   * Cache directory URL (e.g. `dataDir(import.meta.url)`) used with the loader's default
+   * filename when `cache` is omitted. `cache` wins when both are set.
+   */
+  dir?: string | URL;
   /**
    * URL to fetch the cached JSON from in the browser (default: `cache` when it is an
    * http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).
@@ -66,6 +130,36 @@ export interface CacheOptions {
   validateLegacy?: (data: unknown) => boolean;
   /** Human-readable label used in errors (default derived from the cache path). */
   label?: string;
+}
+
+/** Resolved cache location passed to `loadCachedJson()`. */
+export interface ResolvedCacheOptions extends CacheOptions {
+  /** Resolved cache file path or URL. */
+  cache: string | URL;
+}
+
+/**
+ * Resolve `cache` or `dir` + default filename for a loader.
+ * `cache` wins when both are set.
+ *
+ * @param options Cache options from the loader call.
+ * @param defaultName Default filename under `dir` (e.g. `'geology.json'`).
+ * @param owner Loader name shown in the missing-location error.
+ */
+export function resolveCacheLocation(
+  options: CacheOptions,
+  defaultName: string,
+  owner: string,
+): ResolvedCacheOptions {
+  if (options.cache !== undefined) {
+    return { ...options, cache: options.cache };
+  }
+  if (options.dir !== undefined) {
+    return { ...options, cache: new URL(defaultName, normalizeCacheDir(options.dir)) };
+  }
+  throw new Error(
+    `${owner}() needs a cache file: pass cache: dataFile("${defaultName}", import.meta.url) or dir: dataDir(import.meta.url)`,
+  );
 }
 
 interface BunFileLike {
@@ -103,7 +197,28 @@ function bunRuntime(): BunRuntime | undefined {
   return (globalThis as { Bun?: BunRuntime }).Bun;
 }
 
-function cacheLabel(cache: string | URL): string {
+const URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+function metaHref(metaUrl: string | URL): string {
+  if (metaUrl instanceof URL) {
+    return metaUrl.href;
+  }
+  try {
+    return new URL(metaUrl).href;
+  } catch {
+    return metaUrl.replaceAll('\\', '/');
+  }
+}
+
+function normalizeCacheDir(dir: string | URL): URL {
+  const href = dir instanceof URL ? dir.href : dir;
+  return new URL(href.endsWith('/') ? href : `${href}/`);
+}
+
+function cacheLabel(cache: string | URL | undefined): string {
+  if (cache === undefined) {
+    return '(no cache file)';
+  }
   return typeof cache === 'string' ? cache : cache.href;
 }
 
@@ -298,15 +413,19 @@ function browserCacheUrl(options: CacheOptions): string | undefined {
   if (options.url) {
     return options.url;
   }
-  if (options.cache instanceof URL) {
-    const protocol = options.cache.protocol;
-    if (protocol === 'http:' || protocol === 'https:') {
-      return options.cache.href;
-    }
-  } else if (/^https?:\/\//.test(options.cache)) {
-    return options.cache;
+  const cache = options.cache;
+  if (cache === undefined) {
+    return undefined;
   }
-  return projectDataUrl(options.cache);
+  if (cache instanceof URL) {
+    const protocol = cache.protocol;
+    if (protocol === 'http:' || protocol === 'https:') {
+      return cache.href;
+    }
+  } else if (/^https?:\/\//.test(cache)) {
+    return cache;
+  }
+  return projectDataUrl(cache);
 }
 
 async function readBrowserCache(kind: string, url: string): Promise<unknown> {
@@ -376,7 +495,7 @@ export async function loadBrowserCachedJson<T = unknown>(
   const url = browserCacheUrl(options);
   if (!url) {
     throw new Error(
-      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Pass a "url" option or run through the renderer dev server or build.`,
+      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Use cache: dataFile("<name>.json", import.meta.url) (or pass a "url" option), or run through the renderer dev server or build.`,
     );
   }
   const raw = await readBrowserCache(kind, url);
@@ -393,7 +512,7 @@ export async function loadBrowserCachedJson<T = unknown>(
 async function writeCached<T>(
   runtime: BunRuntime,
   kind: string,
-  options: CacheOptions,
+  options: ResolvedCacheOptions,
   data: T,
 ): Promise<void> {
   const payload =
@@ -403,7 +522,7 @@ async function writeCached<T>(
 
 async function fetchFreshResult<T>(
   kind: string,
-  options: CacheOptions,
+  options: ResolvedCacheOptions,
   fetchFresh: CachedFetcher<T>,
   stale: CacheInspection | undefined,
 ): Promise<LoadedResult<T>> {
@@ -424,7 +543,7 @@ async function fetchFreshResult<T>(
 async function loadBunCached<T>(
   runtime: BunRuntime,
   kind: string,
-  options: CacheOptions,
+  options: ResolvedCacheOptions,
   fetchFresh: CachedFetcher<T>,
 ): Promise<LoadedResult<T>> {
   const raw = await readBunCache(runtime, kind, options.cache);
@@ -490,7 +609,7 @@ export function createCacheEnvelope<T>(
  */
 export async function loadCachedJson<T>(
   kind: string,
-  options: CacheOptions,
+  options: ResolvedCacheOptions,
   fetchFresh: CachedFetcher<T>,
 ): Promise<T> {
   const key = cacheKey(kind, options);

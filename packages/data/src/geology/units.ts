@@ -21,10 +21,17 @@ const GRANITE_CODES = new Set(GRANITE_UNIT_CODES);
 const KM_PER_DEGREE_LAT = 110.574;
 const KM_PER_DEGREE_LON = 111.32;
 
-/** Whether a KIGAM unit code is one of the granite units highlighted for Seoul. */
-export function isGraniteUnit(code: string | undefined): boolean {
+/**
+ * Whether a KIGAM unit code is one of the granite units highlighted for Seoul.
+ *
+ * @param code KIGAM unit code (e.g. `Jbgr`), or undefined.
+ */
+export function isGraniteCode(code: string | undefined): boolean {
   return code !== undefined && GRANITE_CODES.has(code);
 }
+
+/** @deprecated Use `isGraniteCode(code)`. */
+export const isGraniteUnit: typeof isGraniteCode = isGraniteCode;
 
 /** One unit aggregated from every polygon that shares a KIGAM unit code. */
 export interface GeologyUnitSummary {
@@ -96,7 +103,7 @@ function stringProp(value: unknown): string | undefined {
 }
 
 function createUnit(code: string): MutableUnit {
-  return { code, sheets: [], areaKm2: 0, granite: isGraniteUnit(code), sheetSet: new Set() };
+  return { code, sheets: [], areaKm2: 0, granite: isGraniteCode(code), sheetSet: new Set() };
 }
 
 function mergeFeature(

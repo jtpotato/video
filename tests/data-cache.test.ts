@@ -8,8 +8,11 @@ import {
   CACHE_VERSION,
   clearCacheMemo,
   createCacheEnvelope,
+  dataDir,
+  dataFile,
   loadBrowserCachedJson,
   loadCachedJson,
+  resolveCacheLocation,
 } from '@video/data';
 
 interface FetchCall {
@@ -407,4 +410,66 @@ test('cache re-validates memoized values before reusing them', async () => {
     clearCacheMemo();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe('dataDir and dataFile helpers', () => {
+  test('resolve src/data/ from modules anywhere under src/', () => {
+    expect(dataDir('file:///project/videos/demo/src/scene.ts').href).toBe(
+      'file:///project/videos/demo/src/data/',
+    );
+    expect(dataDir('file:///project/videos/demo/src/data/line4.ts').href).toBe(
+      'file:///project/videos/demo/src/data/',
+    );
+    expect(dataFile('geology.json', 'file:///project/videos/demo/src/scene.ts').href).toBe(
+      'file:///project/videos/demo/src/data/geology.json',
+    );
+    expect(dataFile('ktx/region.json', 'file:///project/videos/demo/src/data/line4.ts').href).toBe(
+      'file:///project/videos/demo/src/data/ktx/region.json',
+    );
+  });
+
+  test('rejects modules outside src/ and escaping file names', () => {
+    expect(() => dataDir('file:///project/videos/demo/scripts/fetch.ts')).toThrow(/\/src\//);
+    const meta = 'file:///project/videos/demo/src/scene.ts';
+    expect(() => dataFile('/etc/passwd', meta)).toThrow(/relative to src\/data/);
+    expect(() => dataFile('file:///tmp/x.json', meta)).toThrow(/relative to src\/data/);
+    expect(() => dataFile('https://example.com/x.json', meta)).toThrow(/relative to src\/data/);
+    expect(() => dataFile('../escape.json', meta)).toThrow(/inside src\/data/);
+    expect(() => dataFile('a/../../escape.json', meta)).toThrow(/inside src\/data/);
+    expect(() => dataFile('', meta)).toThrow(/non-empty/);
+  });
+});
+
+describe('resolveCacheLocation', () => {
+  test('prefers cache over dir and appends a slash to dir when missing', () => {
+    const explicit = resolveCacheLocation(
+      { cache: 'file:///tmp/custom.json', dir: 'file:///tmp/dir' },
+      'geology.json',
+      'loadGeology',
+    );
+    expect(String(explicit.cache)).toBe('file:///tmp/custom.json');
+    const fromDir = resolveCacheLocation({ dir: 'file:///tmp/dir' }, 'geology.json', 'loadGeology');
+    expect((fromDir.cache as URL).href).toBe('file:///tmp/dir/geology.json');
+    const urlDir = resolveCacheLocation(
+      { dir: new URL('file:///tmp/url-dir/') },
+      'route-1.json',
+      'loadOsmRoute',
+    );
+    expect((urlDir.cache as URL).href).toBe('file:///tmp/url-dir/route-1.json');
+  });
+
+  test('throws a message naming dataFile and dataDir when neither is given', () => {
+    expect(() => resolveCacheLocation({}, 'geology.json', 'loadGeology')).toThrow(
+      'loadGeology() needs a cache file: pass cache: dataFile("geology.json", import.meta.url) or dir: dataDir(import.meta.url)',
+    );
+  });
+});
+
+describe('browser cache errors', () => {
+  test('mentions dataFile when the cache has no browser URL', async () => {
+    await expect(loadBrowserCachedJson('OSM basemap', { cache: 'relative.json' })).rejects.toThrow(
+      /dataFile\("/,
+    );
+    await expect(loadBrowserCachedJson('OSM basemap', {})).rejects.toThrow(/dataFile\("/);
+  });
 });
