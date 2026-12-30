@@ -3,7 +3,7 @@
 import {
   createOffscreenSurface,
   type Frame,
-  loadOptionalImage,
+  loadProjectImage,
   type LonLat,
   type OffscreenSurface,
 } from '@video/renderer';
@@ -54,10 +54,10 @@ async function readPixels(
   source: CanvasImageSource,
   width: number,
   height: number,
-): Promise<Uint8ClampedArray> {
+): Promise<Uint8ClampedArray | undefined> {
   const surface = createOffscreenSurface(width, height);
   if (!surface) {
-    throw new Error('Earth imagery needs an offscreen canvas');
+    return undefined;
   }
   surface.ctx.drawImage(source, 0, 0, width, height);
   return surface.ctx.getImageData(0, 0, width, height).data;
@@ -106,21 +106,20 @@ function gradeNight(pixels: Uint8ClampedArray, night: Uint8Array): void {
 
 export async function loadEarth(metaUrl: string | URL): Promise<EarthTextures | undefined> {
   const [day, nightImage] = await Promise.all([
-    loadOptionalImage(new URL('../assets/earth/day.jpg', metaUrl), {
-      label: 'Earth day imagery',
-    }),
-    loadOptionalImage(new URL('../assets/earth/night.jpg', metaUrl), {
-      label: 'Earth night imagery',
-    }),
+    loadProjectImage('earth/day.jpg', metaUrl, { label: 'Earth day imagery' }),
+    loadProjectImage('earth/night.jpg', metaUrl, { label: 'Earth night imagery' }),
   ]);
-  if (!day) {
+  const dayPixels = day ? await readPixels(day, TEX_W, TEX_H) : undefined;
+  if (!dayPixels) {
+    console.warn('Earth imagery unavailable; drawing the plain sphere instead');
     return undefined;
   }
   const albedo = new Uint8Array(TEX_W * TEX_H * 3);
   const night = new Uint8Array(TEX_W * TEX_H);
-  gradeDay(await readPixels(day, TEX_W, TEX_H), albedo);
-  if (nightImage) {
-    gradeNight(await readPixels(nightImage, TEX_W, TEX_H), night);
+  gradeDay(dayPixels, albedo);
+  const nightPixels = nightImage ? await readPixels(nightImage, TEX_W, TEX_H) : undefined;
+  if (nightPixels) {
+    gradeNight(nightPixels, night);
   }
   return { width: TEX_W, height: TEX_H, albedo, night };
 }

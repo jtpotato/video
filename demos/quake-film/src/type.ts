@@ -30,6 +30,11 @@ function shortDate(iso: string): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]!.slice(0, 3)}`;
 }
 
+function compactDate(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]!.slice(0, 3).toUpperCase()} ${date.getUTCFullYear()}`;
+}
+
 function longDate(iso: string): string {
   const date = new Date(iso);
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
@@ -197,7 +202,7 @@ function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): voi
       });
       kicker(
         f,
-        `${longDate(beat.row.time).toUpperCase()}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
+        `${compactDate(beat.row.time)}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
         [plate.x + 40, plate.y + 198],
         { alpha, color: MUTED },
       );

@@ -45,11 +45,11 @@ export default defineScene({
         (f) => f.clear(INK),
         (f) => drawStars(f, 0.55 + 0.45 * f.tween(0.2, 1.6)),
         (f) => drawWorld(f, reel, earth),
-        [cues.intro, cues.sweep, (f) => drawTitle(f, shot(f)), [0.3, 0.38]],
-        [cues.sweep + 0.06, cues.outro + 0.1, (f) => drawClock(f, shot(f)), [0.45, 0.4]],
+        [cues.intro, cues.sweep - 0.15, (f) => drawTitle(f, shot(f)), [0.3, 0.5]],
+        [cues.sweep + 0.12, cues.outro + 0.1, (f) => drawClock(f, shot(f)), [0.45, 0.4]],
         [cues.sweep, cues.top + 0.65, (f) => drawLedger(f, shot(f)), [0.4, 0.4]],
-        [cues.top + 1.2, cues.outro + 0.2, (f) => drawHighlight(f, shot(f)), [0.3, 0.4]],
-        [cues.outro, END, (f) => drawOutro(f, shot(f)), [0.5, 0]],
+        [cues.top + 1.2, cues.outro, (f) => drawHighlight(f, shot(f)), [0.3, 0.35]],
+        [cues.outro + 0.1, END, (f) => drawOutro(f, shot(f)), [0.5, 0]],
         (f) => {
           f.vignette({ strength: 0.42 });
           f.grain({ amount: 0.05, fps: 24 });
