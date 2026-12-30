@@ -1,21 +1,8 @@
-/**
- * @layout Callable lazy dataset descriptors with caching, provenance, and attribution
- *
- * `datasets(import.meta.url)` binds factories to a module's `src/data/` cache
- * directory. Each factory returns a callable `Dataset<T>` (a lazy loader plus `.meta`)
- * that performs no I/O until called, so `defineScene({ data })` and `resolveScene()`
- * work unchanged. Resolved values carry `.attribution` (renderer auto-credit) and a
- * non-enumerable `.provenance` record (`provenanceOf()`); derived datasets merge their
- * dependencies' credits. Cache policy options (`refresh`, `offline`, `ttlMs`,
- * `optional`, `fallback`, `staleFallback`) and failure codes are shared with
- * `cache.ts`; failures throw `DatasetError` naming the cache and a fix.
- */
+/** @layout Callable lazy dataset descriptors with caching, provenance, and attribution */
 
 import {
   type Attribution,
-  type BBox,
   type GeoBounds,
-  type GeoJSONFeature,
   type GeoJSONFeatureCollection,
   type GeoJSONGeometry,
   OSM_LAYERS,
@@ -26,6 +13,10 @@ import {
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 
+import { dataFetchHint } from './adapters/hints.ts';
+import { adapterFor } from './adapters/index.ts';
+import type { Adapter, AdapterContext } from './adapters/types.ts';
+import { isRecord, matchesOsmSpec } from './adapters/validate.ts';
 import {
   attachAttribution,
   attributionOf,
@@ -52,7 +43,6 @@ import {
 } from './cache.ts';
 import {
   DEFAULT_GEOLOGY_SIMPLIFY_METRES,
-  fetchKigamGeology,
   GEOLOGY_SPEC_VERSION,
   type GeologyData,
   KIGAM_WFS_ENDPOINT,
@@ -60,103 +50,59 @@ import {
 } from './geology/fetch.ts';
 import {
   basemapCacheParams,
-  buildOsmQuery,
-  classifyOsmTags,
   DEFAULT_OVERPASS_ENDPOINT,
-  fetchOsm,
-  fetchOsmRoute,
   OSM_ROUTE_SPEC_VERSION,
   osmBasemapSpec,
   type OsmRoute,
   type OverpassRequestOptions,
-  overpassToGeoJSON,
   routeCacheParams,
 } from './osm/fetch.ts';
-import {
-  fetchTerrainGrid,
-  type TerrainFetchOptions,
-  type TerrainGrid,
-  TERRARIUM_TILE_URL,
-} from './terrain/fetch.ts';
+import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
+import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
 
-/** Provenance recorded on every resolved dataset value (`provenanceOf()`). */
 export interface DatasetProvenance {
-  /** Human-readable kind, e.g. `'OSM basemap'`, `'derived'`, `'fixture'`. */
   kind: string;
-  /** Canonical request parameters used to identify the payload. */
   params: CacheParams;
-  /** Payload/spec version; bumping invalidates caches. */
   version: number;
-  /** Upstream URL or source identifier, e.g. `'bundled:world-atlas'` or `'derived'`. */
   source: string;
-  /** Attribution entries carried by the value. */
   attribution: Attribution[];
-  /** Resolved cache path or URL (absent for bundled/derived datasets). */
   cache?: string;
-  /** ISO-8601 fetch time from cache metadata, when known. */
   fetchedAt?: string;
-  /** Payload size in bytes from cache metadata, when known. */
   bytes?: number;
-  /** True when the value came from an existing cache (or bundled/derived resolution). */
   fromCache: boolean;
 }
 
-/** Cache and failure policy options accepted by every dataset descriptor. */
 export interface DatasetOptions {
-  /** Explicit cache path; default: `dataFile('<kindSlug>-<paramsHash8>.json', metaUrl)`. */
   cache?: string | URL;
-  /** Human label for errors and progress (default: factory label or kind). */
   label?: string;
-  /** Refetch even when a valid cache exists (`VIDEO_DATA_REFRESH=1` also enables). */
   refresh?: boolean;
-  /** Never touch the network; throw `DatasetError('offline-miss')` on miss/stale (`VIDEO_DATA_OFFLINE=1` also enables). */
   offline?: boolean;
-  /** Revalidate when cached payload metadata is older than `ttlMs` milliseconds. */
   ttlMs?: number;
-  /** Resolve to `undefined` (warn once) on failure instead of throwing. */
   optional?: boolean;
-  /** Resolve to this value (warn once) on failure instead of throwing. */
   fallback?: unknown;
-  /** Return an existing stale cache when refetching fails (default true). */
   staleFallback?: boolean;
-  /** Browser URL override for the cache file (legacy `CacheOptions.url`). */
   url?: string;
 }
 
-/** Metadata describing a dataset descriptor (available without I/O). */
 export interface DatasetMeta {
-  /** Human-readable kind, e.g. `'OSM basemap'`; also the cache metadata kind. */
   kind: string;
-  /** Human label used in errors and progress. */
   label: string;
-  /** Canonical request parameters hashed into the default cache filename. */
   params: CacheParams;
-  /** Payload/spec version; bumping invalidates caches. */
   version: number;
-  /** Upstream URL or source identifier. */
   source: string;
-  /** Attribution entries attached to resolved values. */
   attribution: readonly Attribution[];
-  /** Default auto cache filename (e.g. `'osm-basemap-3f9a2c1d.json'`); absent when bundled. */
   defaultFile?: string;
-  /** Resolved cache path or URL; absent for bundled datasets. */
   cache?: string | URL;
-  /** User-supplied dataset options. */
   options: DatasetOptions;
-  /** Structural validation used for cached payloads. */
   validate: (data: unknown) => boolean;
 }
 
-/** Callable lazy loader; `T` is the resolved value type (usually `WithAttribution<Payload>`). */
 export type Dataset<T> = (() => Promise<T>) & {
-  /** Discriminator for dataset descriptors. */
   readonly kind: 'dataset';
-  /** Descriptor metadata (kind, params, cache, attribution, validation). */
   readonly meta: DatasetMeta;
 };
 
-/** Machine-readable failure codes on `DatasetError`. */
 export type DatasetErrorCode =
   | 'missing-cache'
   | 'offline-miss'
@@ -165,15 +111,10 @@ export type DatasetErrorCode =
   | 'upstream-failed'
   | 'timeout';
 
-/** Error thrown by dataset descriptors and cache loads, naming the cache and source. */
 export class DatasetError extends Error {
-  /** Machine-readable failure code. */
   readonly code: DatasetErrorCode;
-  /** Dataset kind, e.g. `'OSM basemap'`. */
   readonly kind: string;
-  /** Resolved cache path or URL involved in the failure. */
   readonly cache?: string;
-  /** Upstream source involved in the failure. */
   readonly source?: string;
 
   constructor(
@@ -195,200 +136,120 @@ export class DatasetError extends Error {
   }
 }
 
-/** Progress event emitted by dataset loads (`datasets(metaUrl, { onProgress })`). */
 export interface DatasetProgressEvent {
-  /** Dataset kind. */
   kind: string;
-  /** Human label (defaults to kind). */
   label: string;
-  /** Current load state. */
   state: 'cached' | 'fetching' | 'fetched' | 'revalidated' | 'stale' | 'failed' | 'skipped';
-  /** Elapsed milliseconds for fetch steps. */
   ms?: number;
-  /** Payload size in bytes when known. */
   bytes?: number;
-  /** Resolved cache path or URL. */
   cache?: string;
 }
 
-/** One row of the browser-safe dataset manifest returned by `describeDatasets()`. */
 export interface DatasetManifestEntry {
-  /** Key in the input data map. */
   key: string;
-  /** Dataset kind. */
   kind: string;
-  /** Human label. */
   label: string;
-  /** Canonical request parameters. */
   params: CacheParams;
-  /** Payload/spec version. */
   version: number;
-  /** Upstream source identifier. */
   source: string;
-  /** Attribution entries. */
   attribution: readonly Attribution[];
-  /** Default auto cache filename, when the dataset has one. */
   defaultFile?: string;
-  /** Resolved cache path or URL, absent for bundled/derived datasets. */
   cache?: string;
-  /** True when `optional: true` was requested. */
   optional: boolean;
-  /** True when the dataset resolves without a cache file (bundled or derived). */
   bundled: boolean;
 }
 
-/** Options for `datasets()`. */
 export interface DatasetKitOptions {
-  /** Default cache directory URL/string (overrides the module's `src/data/`). */
   dir?: string | URL;
-  /** Progress callback forwarded to every descriptor load. */
   onProgress?: (event: DatasetProgressEvent) => void;
 }
 
-/** Options for `d.osmBasemap()`. */
 export interface OsmBasemapOptions extends OverpassRequestOptions {
-  /** Geographic bounds (tuple or object in degrees). */
   bbox: GeoBounds;
-  /** Restrict the fetch to these layers (default all `OSM_LAYERS`). */
   layers?: readonly OsmLayer[];
-  /** Simplify geometry for drawing (default false). */
   simplify?: boolean | SimplifyBasemapOptions;
-  /** Persist simplified geometry in the cache (default false). */
   persistSimplify?: boolean;
-  /** Decimal places persisted for coordinates in new caches (default 5; `0` disables). */
   precision?: number;
-  /** OSM tag keys kept on `feature.properties.tags` (e.g. `['height', 'building:levels']`). */
   keepTags?: readonly string[];
-  /** Extra structural validation for cached payloads. */
   validate?: (data: unknown) => boolean;
 }
 
-/** Options for `d.osmRoute()`. */
 export interface OsmRouteOptions extends OverpassRequestOptions {
-  /** OSM relation id of the route. */
   relation: number;
-  /** Extra structural validation for cached payloads. */
   validate?: (data: unknown) => boolean;
 }
 
-/** Options for `d.terrain()`. */
 export interface TerrainOptions extends TerrainFetchOptions {
-  /** Geographic bounds (tuple or object in degrees). */
   bbox: GeoBounds;
-  /** Extra structural validation for cached payloads. */
   validate?: (data: unknown) => boolean;
 }
 
-/** Options for `d.geology()`. */
 export interface GeologyOptions extends KigamFetchOptions {
-  /** Geographic bounds (tuple or object in degrees). */
   bbox: GeoBounds;
-  /** Extra structural validation for cached payloads. */
   validate?: (data: unknown) => boolean;
 }
 
-/** Options for `d.derive()`. */
 export interface DeriveOptions {
-  /** Human label for errors/progress (default `'derived'`). */
   label?: string;
-  /** Recompute even when a memoized derived value exists. */
   refresh?: boolean;
-  /** Resolve to `undefined` (warn once) when a dependency or `compute` fails. */
   optional?: boolean;
-  /** Resolve to this value (warn once) when a dependency or `compute` fails. */
   fallback?: unknown;
 }
 
-/** Spec for the generic `d.define()` / `d.custom()` dataset escape hatch. */
 export interface DatasetSpec<T = unknown> {
-  /** Human-readable kind used in cache metadata, errors, and provenance. */
   kind: string;
-  /** Human label for errors/progress (default: kind). */
   label?: string;
-  /** Filename slug for auto caches (default: kebab-case of kind). */
   slug?: string;
-  /** Canonical request params (default `{}`). */
   params?: CacheParams;
-  /** Payload/spec version; bumping invalidates caches (default 1). */
   version?: number;
-  /** Upstream URL or source identifier (default: kind). */
   source?: string;
-  /** Attribution entries attached to resolved values. */
   attribution?: readonly Attribution[];
-  /** Explicit cache path override. */
   cache?: string | URL;
-  /** Structural validation for cached payloads. */
   validate?: (data: unknown) => boolean;
-  /** Structural validation for legacy caches without metadata (default: `validate`). */
   validateLegacy?: (data: unknown) => boolean;
-  /** Fetch fresh payload from upstream (cached descriptors). */
   fetch?: (hint: FetchHint) => Promise<T>;
-  /** Resolve directly without a cache file (bundled/inline descriptors). */
   load?: () => Promise<T> | T;
-  /** Finalize payload before attribution wrapping (e.g. attach nested credits). */
   finalize?: (payload: T, attribution: Attribution[]) => T;
-  /** Cache and failure policy options. */
   options?: DatasetOptions;
 }
 
-/** Context passed to low-level dataset builders (kit binding or legacy wrapper owner). */
 export interface DatasetFactoryContext {
-  /** Module URL used for default cache locations. */
   metaUrl?: string | URL;
-  /** Default cache directory (overrides `metaUrl`). */
   dir?: string | URL;
-  /** Progress callback forwarded to loads. */
   onProgress?: (event: DatasetProgressEvent) => void;
-  /** Owner name used in validation error messages (legacy wrappers). */
   owner?: string;
-  /**
-   * Write additive envelope metadata (`fetchedAt`, `source`, `bytes`, `specVersion`).
-   * Defaults to true; legacy wrappers disable it to keep their four-field envelopes
-   * identical to earlier releases and the data CLI.
-   */
   envelopeMeta?: boolean;
 }
 
-/** Result type of a dataset factory given its options (widened by `optional`/`fallback`). */
 export type DatasetResult<T, O> = O extends { optional: true }
   ? WithAttribution<T> | undefined
   : O extends { fallback: infer V }
     ? WithAttribution<T> | V
     : WithAttribution<T>;
 
-/** Factories bound to one module URL by `datasets(metaUrl)`. */
 export interface DatasetKit {
-  /** Module URL the kit resolves default cache locations from. */
   readonly metaUrl: string | URL;
-  /** Cached OSM basemap descriptor (auto cache `osm-basemap-<hash>.json`). */
   osmBasemap<const O extends OsmBasemapOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<GeoJSONFeatureCollection, O>>;
-  /** Cached OSM route descriptor (auto cache `osm-route-<hash>.json`). */
   osmRoute<const O extends OsmRouteOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<OsmRoute, O>>;
-  /** Cached terrain height grid descriptor (auto cache `terrain-<hash>.json`). */
   terrain<const O extends TerrainOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<TerrainGrid, O>>;
-  /** Cached KIGAM geology descriptor (auto cache `geology-<hash>.json`). */
   geology<const O extends GeologyOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<GeologyData, O>>;
-  /** Bundled world-atlas basemap descriptor (no cache file). */
   worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(
     options?: O,
   ): Dataset<DatasetResult<WorldMap, O>>;
-  /** Derived descriptor whose value merges its dependencies' deduped attribution. */
   derive<D extends Record<string, Dataset<unknown>>, T extends object>(
     deps: D,
     compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>,
     options?: DeriveOptions,
   ): Dataset<WithAttribution<T>>;
-  /** Generic cached descriptor escape hatch for new data sources. */
   define<T>(spec: DatasetSpec<T>): Dataset<WithAttribution<T>>;
-  /** Alias of `define()` for custom source descriptors. */
   custom<T>(spec: DatasetSpec<T>): Dataset<WithAttribution<T>>;
 }
 
@@ -435,7 +296,6 @@ const DEFAULT_SIMPLIFY_TOLERANCE = 0.00005;
 const DEFAULT_SIMPLIFY_MIN_BUILDING_SIZE = 0.0001;
 const DEFAULT_TERRAIN_ZOOM = 11;
 const DEFAULT_TERRAIN_SIZE = 256;
-const OVERPASS_USER_AGENT = 'video-renderer-osm/0.1 (https://github.com/jtpotato/video)';
 
 const descriptorMemo = new Map<string, Promise<unknown>>();
 const descriptorWarned = new Set<number>();
@@ -445,10 +305,6 @@ onCacheMemoClear(() => {
   descriptorMemo.clear();
   descriptorWarned.clear();
 });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
@@ -485,12 +341,6 @@ function kebabCase(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/**
- * Hash canonical request parameters to 8 lowercase hex characters (FNV-1a over
- * `stableStringify(params)`); browser-safe and used for auto cache filenames.
- *
- * @param params Canonical request parameters.
- */
 export function paramsHash(params: CacheParams): string {
   const source = stableStringify(params ?? {});
   let hash = 0x811c9dc5;
@@ -501,12 +351,6 @@ export function paramsHash(params: CacheParams): string {
   return hash.toString(16).padStart(8, '0');
 }
 
-/**
- * Attach a provenance record non-enumerably to a resolved value (object or array).
- *
- * @param value Resolved dataset value.
- * @param provenance Provenance to record.
- */
 export function attachProvenance<T>(value: T, provenance: DatasetProvenance): T {
   if (isObject(value)) {
     Object.defineProperty(value, 'provenance', {
@@ -519,11 +363,6 @@ export function attachProvenance<T>(value: T, provenance: DatasetProvenance): T 
   return value;
 }
 
-/**
- * Read provenance attached to a resolved value (enumerable or non-enumerable).
- *
- * @param value Any loaded data value.
- */
 export function provenanceOf(value: unknown): DatasetProvenance | undefined {
   if (!isObject(value)) {
     return undefined;
@@ -535,11 +374,6 @@ export function provenanceOf(value: unknown): DatasetProvenance | undefined {
   return provenance as unknown as DatasetProvenance;
 }
 
-/**
- * Browser-safe dataset manifest (no I/O): one row per dataset for prefetch/status/docs/tests.
- *
- * @param data Record of dataset descriptors keyed by scene data key.
- */
 export function describeDatasets(data: Record<string, Dataset<unknown>>): DatasetManifestEntry[] {
   return Object.entries(data).map(([key, dataset]) => manifestEntry(key, dataset.meta));
 }
@@ -675,13 +509,34 @@ function warnDescriptorFailure<T>(spec: InternalDatasetSpec<T>, id: number, erro
   );
 }
 
+function stripOldFetchHint(message: string): string {
+  return message
+    .replace(/\s*Check your network connection and retry, or run `[^`]+` to prefetch it\./, '')
+    .replace(/\s*Run `[^`]+` online to download it, then retry offline\./, '')
+    .trim();
+}
+
+function datasetErrorMessage<T>(
+  spec: InternalDatasetSpec<T>,
+  code: DatasetErrorCode,
+  base: string,
+): string {
+  const cache = cacheString(spec.cache);
+  const hint = dataFetchHint({ cache });
+  if (code === 'missing-cache' || code === 'offline-miss') {
+    const subject = spec.label ?? spec.kind;
+    return `Missing cached data for "${subject}" (${cache ?? 'no cache file'}). ${hint}`;
+  }
+  return `${stripOldFetchHint(base)} ${hint}`;
+}
+
 function toDatasetError<T>(error: unknown, spec: InternalDatasetSpec<T>): DatasetError {
   if (error instanceof DatasetError) {
     return error;
   }
   const code = error instanceof CacheLoadError ? error.code : 'upstream-failed';
-  const message = error instanceof Error ? error.message : String(error);
-  return new DatasetError(message, {
+  const base = error instanceof Error ? error.message : String(error);
+  return new DatasetError(datasetErrorMessage(spec, code, base), {
     code,
     kind: spec.kind,
     cache: cacheString(spec.cache),
@@ -776,46 +631,6 @@ function combineValidate(
   return (data) => required(data) && (extra ? extra(data) : true);
 }
 
-function isFeatureCollectionData(data: unknown): data is GeoJSONFeatureCollection {
-  return isRecord(data) && data.type === 'FeatureCollection' && Array.isArray(data.features);
-}
-
-function matchesSpec(spec: string, extra?: (data: unknown) => boolean): (data: unknown) => boolean {
-  return (data) =>
-    isRecord(data) &&
-    data.osmSpec === spec &&
-    isFeatureCollectionData(data) &&
-    (!extra || extra(data));
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-function isLonLatData(value: unknown): boolean {
-  return Array.isArray(value) && isFiniteNumber(value[0]) && isFiniteNumber(value[1]);
-}
-
-function isRouteStationData(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-  if (typeof value.name !== 'string' || !isLonLatData(value.location)) {
-    return false;
-  }
-  return value.code === undefined || typeof value.code === 'string';
-}
-
-function isOsmRouteData(data: unknown): data is OsmRoute {
-  if (!isRecord(data) || typeof data.name !== 'string' || typeof data.ref !== 'string') {
-    return false;
-  }
-  if (!Array.isArray(data.path) || !data.path.every(isLonLatData)) {
-    return false;
-  }
-  return Array.isArray(data.stations) && data.stations.every(isRouteStationData);
-}
-
 function validateSimplifyValue(name: string, value: number): number {
   if (!Number.isFinite(value) || value < 0) {
     throw new Error(`OSM basemap simplify.${name} must be a non-negative number, got "${value}"`);
@@ -845,55 +660,6 @@ function resolvePrecision(value: number | undefined): number {
     throw new Error(`OSM basemap precision must be an integer between 0 and 10, got "${value}"`);
   }
   return precision;
-}
-
-function roundCoord(value: number, precision: number): number {
-  if (precision === 0) {
-    return value;
-  }
-  const factor = 10 ** precision;
-  const rounded = Math.round(value * factor) / factor;
-  return rounded === 0 ? 0 : rounded;
-}
-
-function quantizeCoordinates(value: unknown, precision: number): unknown {
-  if (!Array.isArray(value)) {
-    return value;
-  }
-  if (typeof value[0] === 'number') {
-    return value.map((part) => (typeof part === 'number' ? roundCoord(part, precision) : part));
-  }
-  return value.map((child) => quantizeCoordinates(child, precision));
-}
-
-function quantizeGeometry(geometry: GeoJSONGeometry, precision: number): GeoJSONGeometry {
-  if (geometry.type === 'GeometryCollection') {
-    return {
-      ...geometry,
-      geometries: geometry.geometries.map((child) => quantizeGeometry(child, precision)),
-    };
-  }
-  return {
-    ...geometry,
-    coordinates: quantizeCoordinates(geometry.coordinates, precision),
-  } as GeoJSONGeometry;
-}
-
-function quantizeBasemap(
-  data: GeoJSONFeatureCollection,
-  precision: number,
-): GeoJSONFeatureCollection {
-  if (precision === 0) {
-    return data;
-  }
-  return {
-    ...data,
-    features: data.features.map((featureItem) =>
-      featureItem.geometry
-        ? { ...featureItem, geometry: quantizeGeometry(featureItem.geometry, precision) }
-        : featureItem,
-    ),
-  };
 }
 
 function canonicalKeepTags(tags: readonly string[] | undefined): readonly string[] | undefined {
@@ -940,14 +706,6 @@ function basemapParams(request: BasemapRequest): CacheParams {
   return params;
 }
 
-function prepareFreshBasemap(
-  data: GeoJSONFeatureCollection,
-  request: BasemapRequest,
-): GeoJSONFeatureCollection {
-  const simplified = request.simplify ? simplifyBasemap(data, request.simplify) : data;
-  return quantizeBasemap(simplified, request.precision);
-}
-
 function isLegacyBasemap(data: unknown): boolean {
   return isRecord(data) && typeof data.osmSpec === 'string';
 }
@@ -966,135 +724,43 @@ function simplifyLoadedBasemap(
   return simplifyBasemap(data, simplify);
 }
 
-function requestOptions(options: OverpassRequestOptions): OverpassRequestOptions {
-  return {
-    endpoint: options.endpoint,
-    timeoutMs: options.timeoutMs,
-    retries: options.retries,
-    retryDelayMs: options.retryDelayMs,
-    fetchImpl: options.fetchImpl,
-    sleepImpl: options.sleepImpl,
-  };
+function adapterForKind(kind: string): Adapter {
+  const adapter = adapterFor(kind);
+  if (!adapter) {
+    throw new Error(`No adapter registered for dataset kind "${kind}"`);
+  }
+  return adapter;
 }
 
-function fetchRequestOptions(
-  options: OverpassRequestOptions,
-  hint: FetchHint,
-): OverpassRequestOptions {
-  const request = requestOptions(options);
-  return hint.cached ? { ...request, retries: 0 } : request;
+interface AdapterRequestOptions {
+  endpoint?: string;
+  timeoutMs?: number;
+  retries?: number;
+  fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
 }
 
-function isCoastlineElement(element: unknown): boolean {
-  return (
-    isRecord(element) &&
-    element.type === 'way' &&
-    isRecord(element.tags) &&
-    element.tags.natural === 'coastline'
-  );
+function adapterContext(options: AdapterRequestOptions, hint: FetchHint): AdapterContext {
+  const ctx: AdapterContext = {};
+  if (options.endpoint !== undefined) {
+    ctx.endpoint = options.endpoint;
+  }
+  if (options.timeoutMs !== undefined) {
+    ctx.timeoutMs = options.timeoutMs;
+  }
+  const retries = hint.cached ? 0 : options.retries;
+  if (retries !== undefined) {
+    ctx.retries = retries;
+  }
+  if (options.fetchImpl !== undefined) {
+    ctx.fetchImpl = options.fetchImpl;
+  }
+  if (options.sleepImpl !== undefined) {
+    ctx.sleepImpl = options.sleepImpl;
+  }
+  return ctx;
 }
 
-function pickTags(
-  tags: Record<string, unknown>,
-  keepTags: readonly string[] | undefined,
-): Record<string, string> | undefined {
-  if (!keepTags || keepTags.length === 0) {
-    return undefined;
-  }
-  const picked: Record<string, string> = {};
-  let count = 0;
-  for (const key of keepTags) {
-    const value = tags[key];
-    if (typeof value === 'string') {
-      picked[key] = value;
-      count++;
-    }
-  }
-  return count > 0 ? picked : undefined;
-}
-
-function elementFeatureWithTags(
-  element: unknown,
-  request: BasemapRequest,
-): GeoJSONFeature | undefined {
-  if (!isRecord(element) || !isRecord(element.tags)) {
-    return undefined;
-  }
-  const layer = classifyOsmTags(element.tags as Record<string, string>);
-  if (!layer || !request.layers.includes(layer)) {
-    return undefined;
-  }
-  const converted = overpassToGeoJSON({ elements: [element] }, { layers: request.layers });
-  const featureItem = converted.features[0];
-  if (!featureItem) {
-    return undefined;
-  }
-  const tags = pickTags(element.tags, request.keepTags);
-  if (tags) {
-    featureItem.properties = { ...featureItem.properties, tags };
-  }
-  return featureItem;
-}
-
-function overpassWithTags(raw: unknown, request: BasemapRequest): GeoJSONFeatureCollection {
-  const elements = isRecord(raw) && Array.isArray(raw.elements) ? raw.elements : [];
-  const features: GeoJSONFeature[] = [];
-  const coastline = elements.filter((element) => isCoastlineElement(element));
-  if (coastline.length > 0 && request.layers.includes('ocean')) {
-    const ocean = overpassToGeoJSON(
-      { elements: coastline },
-      { layers: request.layers, bbox: request.bbox },
-    );
-    features.push(...ocean.features);
-  }
-  for (const element of elements) {
-    const converted = elementFeatureWithTags(element, request);
-    if (converted) {
-      features.push(converted);
-    }
-  }
-  return { type: 'FeatureCollection', features };
-}
-
-async function fetchOverpassRaw(query: string, options: OverpassRequestOptions): Promise<unknown> {
-  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
-  const timeoutMs = options.timeoutMs ?? 90_000;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': OVERPASS_USER_AGENT,
-    },
-    body: new URLSearchParams({ data: query }).toString(),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!response.ok) {
-    throw new Error(`Overpass request failed (HTTP ${response.status})`);
-  }
-  return response.json();
-}
-
-async function fetchBasemapPayload(
-  request: BasemapRequest,
-  options: OverpassRequestOptions,
-  hint: FetchHint,
-): Promise<GeoJSONFeatureCollection> {
-  const requestOpts = fetchRequestOptions(options, hint);
-  if (request.keepTags && request.keepTags.length > 0) {
-    const raw = await fetchOverpassRaw(buildOsmQuery(request.bbox, request.layers), requestOpts);
-    return prepareFreshBasemap(overpassWithTags(raw, request), request);
-  }
-  const data = await fetchOsm(request.bbox, { ...requestOpts, layers: request.layers });
-  return prepareFreshBasemap(data, request);
-}
-
-/**
- * Build an OSM basemap descriptor bound to explicit options (kit and legacy wrapper).
- *
- * @param options Basemap options plus dataset cache policy.
- * @param context Cache location and progress context.
- */
 export function osmBasemapDataset(
   options: OsmBasemapOptions & DatasetOptions,
   context: DatasetFactoryContext = {},
@@ -1104,8 +770,9 @@ export function osmBasemapDataset(
   const params = basemapParams(request);
   const defaultFile = `osm-basemap-${paramsHash(params)}.json`;
   const cache = resolveDatasetCache(options.cache, defaultFile, context);
-  const validate = combineValidate(isFeatureCollectionData, options.validate);
-  const validateLegacy = combineValidate(matchesSpec(request.spec), options.validate);
+  const adapter = adapterForKind('OSM basemap');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const validateLegacy = combineValidate(matchesOsmSpec(request.spec), options.validate);
   const spec: InternalDatasetSpec<GeoJSONFeatureCollection> = {
     kind: 'OSM basemap',
     label: options.label,
@@ -1120,18 +787,13 @@ export function osmBasemapDataset(
     options: pickDatasetOptions(options),
     onProgress: context.onProgress,
     envelopeMeta: context.envelopeMeta !== false,
-    fetch: (hint) => fetchBasemapPayload(request, options, hint),
+    fetch: (hint) =>
+      adapter.adapt(params, adapterContext(options, hint)) as Promise<GeoJSONFeatureCollection>,
     finalize: (payload) => simplifyLoadedBasemap(payload, simplify, request.simplify !== undefined),
   };
   return createDescriptor(spec);
 }
 
-/**
- * Build an OSM route descriptor bound to explicit options (kit and legacy wrapper).
- *
- * @param options Route options plus dataset cache policy.
- * @param context Cache location and progress context.
- */
 export function osmRouteDataset(
   options: OsmRouteOptions & DatasetOptions,
   context: DatasetFactoryContext = {},
@@ -1140,7 +802,8 @@ export function osmRouteDataset(
   const params = routeCacheParams(relationId);
   const defaultFile = `osm-route-${paramsHash(params)}.json`;
   const cache = resolveDatasetCache(options.cache, defaultFile, context);
-  const validate = combineValidate(isOsmRouteData, options.validate);
+  const adapter = adapterForKind('OSM route');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
   const spec: InternalDatasetSpec<OsmRoute> = {
     kind: 'OSM route',
     label: options.label,
@@ -1155,7 +818,7 @@ export function osmRouteDataset(
     options: pickDatasetOptions(options),
     onProgress: context.onProgress,
     envelopeMeta: context.envelopeMeta !== false,
-    fetch: (hint) => fetchOsmRoute(relationId, fetchRequestOptions(options, hint)),
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<OsmRoute>,
     finalize: (route, credits) => {
       attachAttribution(route.path, credits);
       for (const station of route.stations) {
@@ -1165,51 +828,6 @@ export function osmRouteDataset(
     },
   };
   return createDescriptor(spec);
-}
-
-function isBbox(value: unknown): value is [number, number, number, number] {
-  return (
-    Array.isArray(value) &&
-    value.length === 4 &&
-    value.every((part) => typeof part === 'number' && Number.isFinite(part))
-  );
-}
-
-function isTerrainGridData(data: unknown): data is TerrainGrid {
-  if (!isRecord(data) || !isBbox(data.bbox)) {
-    return false;
-  }
-  if (!Number.isInteger(data.cols) || !Number.isInteger(data.rows)) {
-    return false;
-  }
-  const cols = data.cols as number;
-  const rows = data.rows as number;
-  if (!Array.isArray(data.heights) || data.heights.length !== cols * rows) {
-    return false;
-  }
-  return typeof data.min === 'number' && typeof data.max === 'number';
-}
-
-function sameBbox(a: BBox, b: BBoxTuple): boolean {
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
-}
-
-function matchesTerrainRequest(
-  bbox: BBoxTuple,
-  options: TerrainOptions,
-): (data: unknown) => boolean {
-  return (data) => {
-    if (!isTerrainGridData(data) || !sameBbox(data.bbox, bbox)) {
-      return false;
-    }
-    if (options.cols !== undefined && data.cols !== options.cols) {
-      return false;
-    }
-    if (options.rows !== undefined && data.rows !== options.rows) {
-      return false;
-    }
-    return true;
-  };
 }
 
 function terrainParams(bbox: BBoxTuple, options: TerrainOptions): CacheParams {
@@ -1228,23 +846,6 @@ function terrainParams(bbox: BBoxTuple, options: TerrainOptions): CacheParams {
   return params;
 }
 
-function terrainFetchOptions(options: TerrainOptions): TerrainFetchOptions {
-  return {
-    zoom: options.zoom,
-    size: options.size,
-    cols: options.cols,
-    rows: options.rows,
-    tileUrl: options.tileUrl,
-    fetchImpl: options.fetchImpl,
-  };
-}
-
-/**
- * Build a terrain grid descriptor bound to explicit options (kit and legacy wrapper).
- *
- * @param options Terrain options plus dataset cache policy.
- * @param context Cache location and progress context.
- */
 export function terrainDataset(
   options: TerrainOptions & DatasetOptions,
   context: DatasetFactoryContext = {},
@@ -1254,7 +855,8 @@ export function terrainDataset(
   const params = terrainParams(box, options);
   const defaultFile = `terrain-${paramsHash(params)}.json`;
   const cache = resolveDatasetCache(options.cache, defaultFile, context);
-  const validate = combineValidate(matchesTerrainRequest(box, options), options.validate);
+  const adapter = adapterForKind('terrain grid');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
   const spec: InternalDatasetSpec<TerrainGrid> = {
     kind: 'terrain grid',
     label: options.label,
@@ -1269,17 +871,9 @@ export function terrainDataset(
     options: pickDatasetOptions(options),
     onProgress: context.onProgress,
     envelopeMeta: context.envelopeMeta !== false,
-    fetch: () => fetchTerrainGrid(box, terrainFetchOptions(options)),
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<TerrainGrid>,
   };
   return createDescriptor(spec);
-}
-
-function isFeatureCollection(value: unknown): boolean {
-  return isRecord(value) && value.type === 'FeatureCollection' && Array.isArray(value.features);
-}
-
-function isGeologyData(data: unknown): data is GeologyData {
-  return isRecord(data) && isFeatureCollection(data.lithology) && isFeatureCollection(data.faults);
 }
 
 function geologyParams(bbox: BBoxTuple, options: GeologyOptions): CacheParams {
@@ -1291,20 +885,6 @@ function geologyParams(bbox: BBoxTuple, options: GeologyOptions): CacheParams {
   };
 }
 
-function geologyFetchOptions(options: GeologyOptions): KigamFetchOptions {
-  return {
-    simplifyMetres: options.simplifyMetres,
-    endpoint: options.endpoint,
-    fetchImpl: options.fetchImpl,
-  };
-}
-
-/**
- * Build a KIGAM geology descriptor bound to explicit options (kit and legacy wrapper).
- *
- * @param options Geology options plus dataset cache policy.
- * @param context Cache location and progress context.
- */
 export function geologyDataset(
   options: GeologyOptions & DatasetOptions,
   context: DatasetFactoryContext = {},
@@ -1314,7 +894,8 @@ export function geologyDataset(
   const params = geologyParams(box, options);
   const defaultFile = `geology-${paramsHash(params)}.json`;
   const cache = resolveDatasetCache(options.cache, defaultFile, context);
-  const validate = combineValidate(isGeologyData, options.validate);
+  const adapter = adapterForKind('KIGAM geology');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
   const spec: InternalDatasetSpec<GeologyData> = {
     kind: 'KIGAM geology',
     label: options.label,
@@ -1329,7 +910,7 @@ export function geologyDataset(
     options: pickDatasetOptions(options),
     onProgress: context.onProgress,
     envelopeMeta: context.envelopeMeta !== false,
-    fetch: () => fetchKigamGeology(box, geologyFetchOptions(options)),
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<GeologyData>,
     finalize: (data, credits) => {
       attachAttribution(data.lithology, credits);
       attachAttribution(data.faults, credits);
@@ -1362,12 +943,6 @@ async function decodeWorldMap(resolution: WorldResolution): Promise<WorldMap> {
   };
 }
 
-/**
- * Build a bundled world-atlas map descriptor (no cache file, no network).
- *
- * @param options Resolution and dataset policy options.
- * @param context Progress context.
- */
 export function worldMapDataset(
   options: WorldMapOptions & DatasetOptions = {},
   context: DatasetFactoryContext = {},
@@ -1449,13 +1024,6 @@ function defineLabel<T>(spec: DatasetSpec<T>): string | undefined {
   return spec.label ?? spec.options?.label;
 }
 
-/**
- * Build a generic dataset descriptor from a spec (cached via `fetch` or bundled via
- * `load`); used by `d.define()` / `d.custom()` for new data sources.
- *
- * @param spec Dataset specification.
- * @param context Cache location and progress context.
- */
 export function defineDataset<T>(
   spec: DatasetSpec<T>,
   context: DatasetFactoryContext = {},
@@ -1495,14 +1063,6 @@ async function resolveDeriveValues<D extends Record<string, Dataset<unknown>>>(
   return { input, credits: dedupeAttribution(entries) };
 }
 
-/**
- * Build a derived dataset descriptor: awaits dependency descriptors, runs `compute`,
- * merges their deduped attribution, and records `'derived'` provenance.
- *
- * @param deps Dependency descriptors keyed by argument name.
- * @param compute Pure function receiving resolved dependency values.
- * @param options Label and failure policy options.
- */
 export function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>(
   deps: D,
   compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>,
@@ -1542,13 +1102,6 @@ export function deriveDataset<D extends Record<string, Dataset<unknown>>, T exte
   return createDescriptor(spec);
 }
 
-/**
- * Bind dataset factories to a module URL; default caches resolve under its
- * `src/data/` directory (or `options.dir`).
- *
- * @param metaUrl Usually `import.meta.url` of the module defining datasets.
- * @param options Default cache directory and progress callback.
- */
 export function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit {
   const context: DatasetFactoryContext = {
     metaUrl,

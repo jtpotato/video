@@ -398,7 +398,8 @@ test('offline mode errors with offline-miss naming the cache and command, and re
     expect(error).toBeInstanceOf(DatasetError);
     expect((error as DatasetError).code).toBe('offline-miss');
     expect((error as DatasetError).message).toContain(basemap.meta.defaultFile as string);
-    expect((error as DatasetError).message).toContain('video-data fetch <project>');
+    expect((error as DatasetError).message).toContain('bun run data:fetch');
+    expect((error as DatasetError).message).toContain('another worktree');
     const options = { bbox, layers: ['building'] as const };
     await d.osmBasemap({ ...options, fetchImpl: jsonFetch(basemapResponse, counter) })();
     process.env.VIDEO_DATA_OFFLINE = '1';

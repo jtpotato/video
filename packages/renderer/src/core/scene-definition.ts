@@ -3,24 +3,17 @@
 import { attachBuildDiagnostics, collectDiagnostics } from './diagnostics.ts';
 import type { VideoSpec } from './video.ts';
 
-/** A lazy scene data loader: returns its data synchronously or asynchronously. */
 export type SceneDataLoader<T> = () => T | Promise<T>;
 
-/** Map of named lazy data loaders declared by a scene definition. */
 export type SceneDataLoaders = Record<string, SceneDataLoader<unknown>>;
 
-/** Resolved value of each loader in `L` (awaited). */
 export type SceneData<L extends SceneDataLoaders> = {
   [K in keyof L]: Awaited<ReturnType<L[K]>>;
 };
 
-/** Options for `defineScene()`. `build` is synchronous; all I/O belongs in `data` loaders. */
 export interface SceneDefinitionOptions<L extends SceneDataLoaders> {
-  /** Optional scene name used in diagnostics and host error messages. */
   name?: string;
-  /** Lazy data loaders keyed by name; run in parallel when the scene resolves. */
   data?: L;
-  /** Build the video from resolved data (synchronous and pure). */
   build: (data: SceneData<L>) => VideoSpec;
 }
 
@@ -28,43 +21,30 @@ type SceneDefinitionData<D extends Record<string, unknown>> = [D] extends [never
   ? Record<string, SceneDataLoader<unknown>>
   : { [K in keyof D]: SceneDataLoader<D[K]> };
 
-/** A scene module's default export when it declares lazy data. */
 export interface SceneDefinition<D extends Record<string, unknown> = Record<string, never>> {
-  /** Discriminant identifying a scene definition. */
   readonly kind: 'scene';
-  /** Optional scene name for diagnostics and host messages. */
   readonly name?: string;
-  /** Lazy data loaders keyed by data name. */
   readonly data?: SceneDefinitionData<D>;
-  /** Build the video from resolved data (synchronous). */
   readonly build: (data: D) => VideoSpec;
 }
 
-/** Default export accepted from a scene entry module: plain spec or lazy definition. */
 export type SceneValue = VideoSpec | SceneDefinition<never>;
 
-/** Module namespace with a default scene export. */
 export interface SceneModule {
-  /** Default scene export. */
   default: SceneValue;
 }
 
-/** Options for `resolveScene()`. */
 export interface ResolveSceneOptions<D extends Record<string, unknown> = Record<string, unknown>> {
-  /** Data overrides keyed like `defineScene({ data })`; provided keys skip their loaders. */
   data?: Partial<D>;
-  /** Context label (usually the scene entry path) included in error messages. */
   context?: string;
 }
 
 let sceneMemo = new WeakMap<object, Promise<VideoSpec>>();
 
-/** Clear the `resolveScene()` memoization WeakMap (tests/hosts that need fresh resolution). */
 export function clearSceneMemo(): void {
   sceneMemo = new WeakMap();
 }
 
-/** True when `value` was created by `defineScene()`. */
 export function isSceneDefinition(value: unknown): value is SceneDefinition<never> {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -84,14 +64,6 @@ function validateDataLoaders(data: unknown): void {
   }
 }
 
-/**
- * Declare a scene whose data loads lazily when a host or test resolves it.
- *
- * `build` must be synchronous; all I/O (including image loading) belongs in `data`
- * loaders. Validates shape only and never runs loaders.
- *
- * @param options Scene name, lazy data loaders, and synchronous build function.
- */
 export function defineScene<L extends SceneDataLoaders>(
   options: SceneDefinitionOptions<L>,
 ): SceneDefinition<SceneData<L>> {
@@ -139,17 +111,9 @@ function assertVideoSpec(value: unknown, context?: string): VideoSpec {
   throw new Error(`Expected a VideoSpec or defineScene() definition${where}`);
 }
 
-/**
- * Describe a scene source synchronously without running any loaders.
- *
- * @param source Scene definition, plain `VideoSpec`, or module namespace with a default export.
- */
 export function describeScene(source: SceneValue | SceneModule): {
-  /** Definition or video name when known. */
   name?: string;
-  /** True for `defineScene()` definitions, false for plain `VideoSpec`s. */
   lazy: boolean;
-  /** Declared data keys in definition order (empty for plain specs). */
   dataKeys: string[];
 } {
   const value = unwrapScene(source);
@@ -168,14 +132,154 @@ export function describeScene(source: SceneValue | SceneModule): {
   };
 }
 
+const DATA_ERROR_CODES = new Set([
+  'missing-cache',
+  'offline-miss',
+  'invalid-cache',
+  'params-mismatch',
+  'upstream-failed',
+  'timeout',
+]);
+
+interface NodeFsLike {
+  existsSync: (path: string) => boolean;
+  readFileSync: (path: string, encoding: string) => string;
+}
+
+interface ProcessLike {
+  getBuiltinModule?: (id: string) => unknown;
+  cwd?: () => string;
+}
+
+function processLike(): ProcessLike | undefined {
+  return (globalThis as { process?: ProcessLike }).process;
+}
+
+function fsLike(): NodeFsLike | undefined {
+  const fs = processLike()?.getBuiltinModule?.('node:fs') as Partial<NodeFsLike> | undefined;
+  if (!fs?.existsSync || !fs.readFileSync) {
+    return undefined;
+  }
+  return fs as NodeFsLike;
+}
+
+function normalizePath(path: string): string {
+  return path.replaceAll('\\', '/').replace(/\/+$/, '');
+}
+
+function projectDirFromContext(context: string | undefined): string | undefined {
+  if (!context) {
+    return undefined;
+  }
+  const raw = context.startsWith('file://') ? context.slice('file://'.length) : context;
+  const path = normalizePath(raw);
+  const index = path.lastIndexOf('/src/');
+  return index < 0 ? undefined : path.slice(0, index);
+}
+
+function findGitRoot(start: string): string | undefined {
+  const fs = fsLike();
+  if (!fs) {
+    return undefined;
+  }
+  let current = normalizePath(start);
+  while (current.length > 0) {
+    if (fs.existsSync(`${current}/.git`)) {
+      return current;
+    }
+    const slash = current.lastIndexOf('/');
+    if (slash <= 0) {
+      return undefined;
+    }
+    current = current.slice(0, slash);
+  }
+  return undefined;
+}
+
+function mainRootOf(root: string): string | undefined {
+  const fs = fsLike();
+  if (!fs) {
+    return undefined;
+  }
+  try {
+    const text = fs.readFileSync(`${root}/.git`, 'utf8');
+    const match = /gitdir:\s*(.+)/.exec(text);
+    const gitdir = match?.[1]?.trim();
+    const main = gitdir ? /^(.*?)\/\.git\/worktrees\/[^/]+\/?$/.exec(normalizePath(gitdir)) : null;
+    return main?.[1];
+  } catch {
+    return root;
+  }
+}
+
+function relativeInside(base: string, target: string): string | undefined {
+  const root = normalizePath(base);
+  const path = normalizePath(target);
+  return path === root
+    ? '.'
+    : path.startsWith(`${root}/`)
+      ? path.slice(root.length + 1)
+      : undefined;
+}
+
+function relativeArg(base: string | undefined, target: string): string | undefined {
+  if (!base) {
+    return undefined;
+  }
+  const rel = relativeInside(base, target);
+  return rel && rel !== '.' ? rel : undefined;
+}
+
+function projectArgFor(projectDir: string): string {
+  const rel =
+    relativeArg(findGitRoot(projectDir), projectDir) ??
+    relativeArg(processLike()?.cwd?.(), projectDir);
+  return rel ?? normalizePath(projectDir);
+}
+
+function mainDataDirFor(projectDir: string): string | undefined {
+  const root = findGitRoot(projectDir);
+  if (!root) {
+    return undefined;
+  }
+  const main = mainRootOf(root);
+  const rel = relativeInside(root, projectDir);
+  if (!main || rel === undefined) {
+    return undefined;
+  }
+  return `${rel === '.' ? main : `${main}/${rel}`}/src/data/`;
+}
+
+function dataFetchHint(projectDir: string | undefined): string {
+  const arg = projectDir ? projectArgFor(projectDir) : '<project>';
+  const main = projectDir ? mainDataDirFor(projectDir) : undefined;
+  const mainNote = main ? ` (main checkout: ${main})` : '';
+  return `Run: bun run data:fetch ${arg} — or copy it from another worktree; caches are gitignored per worktree${mainNote}.`;
+}
+
+function dataError(error: unknown): (Error & { code: string }) | undefined {
+  if (!(error instanceof Error) || error.name !== 'DatasetError') {
+    return undefined;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && DATA_ERROR_CODES.has(code)
+    ? (error as Error & { code: string })
+    : undefined;
+}
+
 function loaderError(
   name: string | undefined,
   key: string,
   context: string | undefined,
   error: unknown,
 ): Error {
-  const message = error instanceof Error ? error.message : String(error);
   const where = context ? ` (${context})` : '';
+  const data = dataError(error);
+  if (data && (data.code === 'missing-cache' || data.code === 'offline-miss')) {
+    const hint = dataFetchHint(projectDirFromContext(context));
+    return new Error(`Missing cached data for "${key}"${where}. ${hint}`, { cause: error });
+  }
+  const message = error instanceof Error ? error.message : String(error);
   return new Error(
     `Failed to load scene data "${key}" for "${name ?? 'scene'}"${where}: ${message}`,
     { cause: error },
@@ -242,12 +346,10 @@ function resolveDefinition<D extends Record<string, unknown>>(
   return promise;
 }
 
-/** Resolve a scene definition to a `VideoSpec` (runs `data` loaders in parallel, then `build`). */
 export function resolveScene<D extends Record<string, unknown>>(
   source: SceneDefinition<D>,
   options?: ResolveSceneOptions<D>,
 ): Promise<VideoSpec>;
-/** Resolve any scene source (module namespace, definition, or plain `VideoSpec`). */
 export function resolveScene(
   source: SceneValue | SceneModule,
   options?: ResolveSceneOptions,

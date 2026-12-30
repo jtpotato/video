@@ -281,7 +281,7 @@ describe('loadOsmBasemap errors', () => {
         throw new TypeError('fetch failed');
       }) as unknown as typeof fetch;
       await expect(loadOsmBasemap(bbox, { cache: file, retries: 0, fetchImpl })).rejects.toThrow(
-        /Failed to fetch OSM basemap.*Check your network connection/,
+        /Failed to fetch OSM basemap.*bun run data:fetch/,
       );
       expect(existsSync(file)).toBe(false);
     } finally {
