@@ -55,7 +55,6 @@ const BASEMAP_EDGE_FADE = 0.035;
 const COVERAGE_FADE_START = 0.35;
 
 interface KtxCity {
-  detailBbox: BBox;
   regionBbox: BBox;
   detail: BakedBasemap;
   region: BakedBasemap;
@@ -76,19 +75,20 @@ function createCity({ detailBbox, regionBbox, detailData, regionData }: CityInpu
     background: theme.land,
   };
   return {
-    detailBbox,
     regionBbox,
     detail: createBakedBasemap(detailBbox, detailData, {
       ...common,
       layers: DETAIL_LAYERS,
       span: CLOSE_SPAN,
       oversample: DETAIL_OVERSAMPLE,
+      alpha: (f) => detailAlpha(f, visibleLonSpan(f.camera, f.size), detailBbox),
     }),
     region: createBakedBasemap(regionBbox, regionData, {
       ...common,
       layers: REGION_LAYERS,
       span: REGION_BAKE_SPAN,
       oversample: REGION_OVERSAMPLE,
+      alpha: (f) => regionAlpha(f, visibleLonSpan(f.camera, f.size), regionBbox),
     }),
   };
 }
@@ -170,25 +170,9 @@ function detailAlpha(f: Frame, span: number, bbox: BBox): number {
   return basemapAlpha(zoom, bbox, f);
 }
 
-interface CityAlphas {
-  region: number;
-  detail: number;
-}
-
-function cityAlphas(f: Frame, city: KtxCity, span: number): CityAlphas {
-  return {
-    region: regionAlpha(f, span, city.regionBbox),
-    detail: detailAlpha(f, span, city.detailBbox),
-  };
-}
-
-function drawCity(f: Frame, city: KtxCity, alphas: CityAlphas): void {
-  if (alphas.region > 0) {
-    f.withAlpha(alphas.region, () => city.region(f));
-  }
-  if (alphas.detail > 0) {
-    f.withAlpha(alphas.detail, () => city.detail(f));
-  }
+function drawCity(f: Frame, city: KtxCity): void {
+  city.region(f);
+  city.detail(f);
 }
 
 type CityPicker = (f: Frame) => KtxCity;
@@ -205,15 +189,7 @@ function createCityPicker(
 }
 
 function createDrawCityBasemaps(cityAt: CityPicker): (f: Frame) => void {
-  return (f) => {
-    const city = cityAt(f);
-    const span = visibleLonSpan(f.camera, f.size);
-    const alphas = cityAlphas(f, city, span);
-    if (alphas.region <= 0 && alphas.detail <= 0) {
-      return;
-    }
-    drawCity(f, city, alphas);
-  };
+  return (f) => drawCity(f, cityAt(f));
 }
 
 const HILLSHADE_LIGHT = { x: -0.55, y: -0.55, z: 0.63 };

@@ -743,7 +743,9 @@ function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | und
 }
 
 /** Options for `createBakedBasemap()`. */
-export interface BakedBasemapOptions extends BakeOsmOptions {
+export interface BakedBasemapOptions extends Omit<BakeOsmOptions, 'alpha'> {
+  /** Opacity multiplier 0..1, or a per-frame function (default 1); values `<= 0` skip drawing. */
+  alpha?: number | ((frame: Frame) => number);
   /**
    * Draw live with the same styles/options when the host has no offscreen canvas
    * (default `true`).
@@ -766,8 +768,9 @@ export interface BakedBasemap extends SourcedDraw {
   /** Bake on first call and return the memoized raster (`undefined` without an offscreen canvas). */
   get(): BakedOsmBasemap | undefined;
   /**
-   * Draw the raster in world space (or the live fallback); credits the data and
-   * returns `true` when anything drew, `false` when nothing could draw.
+   * Draw the raster in world space (or the live fallback) at the configured alpha;
+   * credits the data and returns `true` when anything drew, `false` when nothing
+   * could draw (including `alpha <= 0`).
    *
    * @param frame Current frame.
    * @param camera Camera to draw with (default `frame.camera`).
@@ -810,7 +813,6 @@ function resolveBakedOptions(options: BakedBasemapOptions): {
     cull: options.cull,
     cullMargin: options.cullMargin,
     lod: options.lod,
-    alpha: options.alpha,
   };
   return {
     live,
@@ -844,14 +846,21 @@ function drawBakedRaster(
   frame: Frame,
   baked: BakedOsmBasemap,
   camera: Camera | undefined,
-  alpha: number | undefined,
+  alpha: number,
 ): void {
   const draw = (): void => frame.worldImage(baked.image, baked.at, baked.size, camera);
-  if (alpha !== undefined && alpha < 1) {
+  if (alpha < 1) {
     frame.withAlpha(alpha, draw);
   } else {
     draw();
   }
+}
+
+function resolveBakedAlpha(alpha: BakedBasemapOptions['alpha'], frame: Frame): number {
+  if (typeof alpha === 'function') {
+    return alpha(frame);
+  }
+  return alpha ?? 1;
 }
 
 interface BakedDrawContext {
@@ -859,28 +868,49 @@ interface BakedDrawContext {
   background?: string;
   data: GeoJSONFeatureCollection;
   live: OsmOptions;
+  alpha: BakedBasemapOptions['alpha'];
   attribution: BakedBasemapOptions['attribution'];
   fallback: boolean;
   missingPlatform: BakedBasemapOptions['missingPlatform'];
   get: () => BakedOsmBasemap | undefined;
 }
 
-function drawBakedFallback(frame: Frame, context: BakedDrawContext): void {
+function drawBakedFallback(frame: Frame, context: BakedDrawContext, alpha: number): void {
   creditBaked(frame, context.data, context.attribution);
-  const alpha = context.live.alpha;
-  const fade = alpha !== undefined && alpha < 1;
-  const live = fade ? { ...context.live, alpha: 1 } : context.live;
   const draw = (): void => {
     if (context.background) {
       frame.worldRect(context.bbox, context.background);
     }
-    drawOsm(frame, context.data, live);
+    drawOsm(frame, context.data, context.live);
   };
-  if (fade) {
+  if (alpha < 1) {
     frame.withAlpha(alpha, draw);
   } else {
     draw();
   }
+}
+
+interface BakedContextInput {
+  bbox: GeoBounds;
+  data: GeoJSONFeatureCollection;
+  options: BakedBasemapOptions;
+  live: OsmOptions;
+  get: () => BakedOsmBasemap | undefined;
+}
+
+function bakedDrawContext(input: BakedContextInput): BakedDrawContext {
+  const { bbox, data, options, live, get } = input;
+  return {
+    bbox,
+    background: options.background,
+    data,
+    live,
+    alpha: options.alpha,
+    attribution: options.attribution,
+    fallback: options.fallback ?? true,
+    missingPlatform: options.missingPlatform,
+    get,
+  };
 }
 
 function drawBakedBasemap(
@@ -888,14 +918,18 @@ function drawBakedBasemap(
   camera: Camera | undefined,
   context: BakedDrawContext,
 ): boolean {
+  const alpha = resolveBakedAlpha(context.alpha, frame);
+  if (alpha <= 0) {
+    return false;
+  }
   const baked = context.get();
   if (baked) {
     creditBaked(frame, context.data, context.attribution);
-    drawBakedRaster(frame, baked, camera, context.live.alpha);
+    drawBakedRaster(frame, baked, camera, alpha);
     return true;
   }
   if (context.fallback && context.missingPlatform !== 'throw') {
-    drawBakedFallback(frame, context);
+    drawBakedFallback(frame, context, alpha);
     return true;
   }
   return false;
@@ -905,7 +939,9 @@ function drawBakedBasemap(
  * Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport`
  * + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses
  * the same options for raster and live fallback, and credits `data` +
- * `options.attribution` on draw.
+ * `options.attribution` on draw. `alpha` may be a number or a per-frame function
+ * resolved on each draw for both the baked raster and the live fallback; values
+ * `<= 0` skip drawing (and crediting).
  *
  * Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has
  * no offscreen canvas it falls back to live `f.osm()` drawing with identical options
@@ -944,16 +980,7 @@ export function createBakedBasemap(
     }
     return cached;
   };
-  const context: BakedDrawContext = {
-    bbox,
-    background: options.background,
-    data,
-    live,
-    attribution: options.attribution,
-    fallback: options.fallback ?? true,
-    missingPlatform: options.missingPlatform,
-    get,
-  };
+  const context = bakedDrawContext({ bbox, data, options, live, get });
   const draw = (frame: Frame, camera?: Camera): boolean => drawBakedBasemap(frame, camera, context);
   const layer = ((frame: Frame): void => {
     draw(frame);

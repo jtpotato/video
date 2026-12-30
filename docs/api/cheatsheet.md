@@ -1217,7 +1217,8 @@ interface BakeOsmOptions extends OsmOptions {
   targetZoom?: number;
 }
 function bakeOsmBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakeOsmOptions = {}, ): BakedOsmBasemap | undefined
-interface BakedBasemapOptions extends BakeOsmOptions {
+interface BakedBasemapOptions extends Omit<BakeOsmOptions, 'alpha'> {
+  alpha?: number | ((frame: Frame) => number);
   fallback?: boolean;
   missingPlatform?: 'warn' | 'silent' | 'throw';
   attribution?: AttributionItem | readonly AttributionItem[];

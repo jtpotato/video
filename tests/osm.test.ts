@@ -958,6 +958,65 @@ describe('createBakedBasemap callable layer', () => {
   });
 });
 
+describe('createBakedBasemap per-frame alpha (baked)', () => {
+  test('resolves alpha per frame for the baked raster and skips at zero', () => {
+    const surface = createMockCtx();
+    registerCanvasPlatform({
+      createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: surface.ctx }),
+    });
+    const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      alpha: (frame) => (frame.time < 1 ? 0.25 : frame.time < 2 ? 0.75 : 0),
+    });
+    const camera = { x: 2048, y: 2048, zoom: 2, rotation: 0 };
+    const drawAt = (time: number) => {
+      const mock = createMockCtx();
+      const frame = new Frame(mock.ctx, { width: 100, height: 100, time, camera });
+      return { ...mock, drew: handle.draw(frame) };
+    };
+    const early = drawAt(0.5);
+    expect(early.drew).toBe(true);
+    expect(early.writes).toContainEqual({ name: 'globalAlpha', value: 0.25 });
+    expect(early.calls.some((call) => call.name === 'drawImage')).toBe(true);
+    const mid = drawAt(1.5);
+    expect(mid.drew).toBe(true);
+    expect(mid.writes).toContainEqual({ name: 'globalAlpha', value: 0.75 });
+    const off = drawAt(2.5);
+    expect(off.drew).toBe(false);
+    expect(off.calls.some((call) => call.name === 'drawImage')).toBe(false);
+    expect(off.writes.some((write) => write.name === 'globalAlpha')).toBe(false);
+  });
+});
+
+describe('createBakedBasemap per-frame alpha (fallback)', () => {
+  test('resolves alpha per frame for the live fallback and skips at zero', () => {
+    resetCanvasPlatform();
+    const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      missingPlatform: 'silent',
+      background: '#ff0000',
+      alpha: (frame) => (frame.time < 1 ? 0.5 : 0),
+    });
+    const camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 };
+    const drawAt = (time: number) => {
+      const mock = createMockCtx();
+      const frame = new Frame(mock.ctx, { width: 100, height: 100, time, camera });
+      return { ...mock, drew: handle.draw(frame) };
+    };
+    const faded = drawAt(0.5);
+    expect(faded.drew).toBe(true);
+    expect(faded.writes).toContainEqual({ name: 'globalAlpha', value: 0.5 });
+    expect(faded.writes).toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+    expect(faded.calls.some((call) => call.name === 'fill')).toBe(true);
+    const off = drawAt(1.5);
+    expect(off.drew).toBe(false);
+    expect(off.calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    expect(off.writes).not.toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+  });
+});
+
 describe('createBakedBasemap credits and throw', () => {
   test('missingPlatform throw throws from draw even with fallback enabled', () => {
     resetCanvasPlatform();

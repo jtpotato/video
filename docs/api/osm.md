@@ -201,10 +201,11 @@ function bakeOsmBasemap(
 
 Options for `createBakedBasemap()`.
 
-Extends `BakeOsmOptions`.
+Extends `Omit<BakeOsmOptions, 'alpha'>`.
 
 | Field              | Type                                            | Description                                                                                                                                                                  |
 | ------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alpha?`           | `number \| ((frame: Frame) => number)`          | Opacity multiplier 0..1, or a per-frame function (default 1); values `<= 0` skip drawing.                                                                                    |
 | `fallback?`        | `boolean`                                       | Draw live with the same styles/options when the host has no offscreen canvas (default `true`).                                                                               |
 | `missingPlatform?` | `'warn' \| 'silent' \| 'throw'`                 | Missing-platform handling: `'warn'` logs one warning and falls back when enabled (default), `'silent'` falls back without logging, `'throw'` throws instead of falling back. |
 | `attribution?`     | `AttributionItem \| readonly AttributionItem[]` | Extra attribution entries/sources collected when this basemap draws.                                                                                                         |
@@ -215,17 +216,17 @@ A lazily baked, memoized OSM basemap positioned in world space; callable as a Dr
 
 Extends `SourcedDraw`.
 
-| Field                                 | Type                           | Description                                                                                                                                     |
-| ------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baked`                               | `boolean`                      | True once the raster has been baked successfully.                                                                                               |
-| `get()`                               | `BakedOsmBasemap \| undefined` | Bake on first call and return the memoized raster (`undefined` without an offscreen canvas).                                                    |
-| `draw(frame: Frame, camera?: Camera)` | `boolean`                      | Draw the raster in world space (or the live fallback); credits the data and returns `true` when anything drew, `false` when nothing could draw. |
-| `(frame: Frame)`                      | `void`                         | Layer form: `render: [city]` or inside `f.withAlpha(alpha, () => city(f))`.                                                                     |
-| `sources`                             | `readonly AttributedSource[]`  | Attributed data/options sources drawn by this basemap (populated on draw).                                                                      |
+| Field                                 | Type                           | Description                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `baked`                               | `boolean`                      | True once the raster has been baked successfully.                                                                                                                                                |
+| `get()`                               | `BakedOsmBasemap \| undefined` | Bake on first call and return the memoized raster (`undefined` without an offscreen canvas).                                                                                                     |
+| `draw(frame: Frame, camera?: Camera)` | `boolean`                      | Draw the raster in world space (or the live fallback) at the configured alpha; credits the data and returns `true` when anything drew, `false` when nothing could draw (including `alpha <= 0`). |
+| `(frame: Frame)`                      | `void`                         | Layer form: `render: [city]` or inside `f.withAlpha(alpha, () => city(f))`.                                                                                                                      |
+| `sources`                             | `readonly AttributedSource[]`  | Attributed data/options sources drawn by this basemap (populated on draw).                                                                                                                       |
 
 ### `createBakedBasemap`
 
-Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport` + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses the same options for raster and live fallback, and credits `data` + `options.attribution` on draw.
+Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport` + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses the same options for raster and live fallback, and credits `data` + `options.attribution` on draw. `alpha` may be a number or a per-frame function resolved on each draw for both the baked raster and the live fallback; values `<= 0` skip drawing (and crediting).
 
 Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has no offscreen canvas it falls back to live `f.osm()` drawing with identical options (`fallback` defaults true); `missingPlatform` controls warning/throwing.
 
