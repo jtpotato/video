@@ -3,6 +3,7 @@
 import { datasets, gibsRasterSpec, type Place } from '@video/data';
 import {
   clamp01,
+  createOffscreenSurface,
   defineScene,
   demoKit,
   demoTheme,
@@ -142,25 +143,69 @@ function cosSunAt(f: Frame, lonLat: LonLat, view: EarthView): number {
   return sunVector[0] * point[0] + sunVector[1] * point[1] + sunVector[2] * point[2];
 }
 
-function drawStars(f: Frame): void {
-  for (const star of STARS) {
-    f.circle([star.x, star.y], star.r, { fill: star.color, alpha: star.a });
-  }
-}
+let spaceLayer: { width: number; height: number; canvas: CanvasImageSource } | undefined;
 
-function drawSpace(f: Frame): void {
-  f.rect([0, 0, f.width, f.height], { fill: '#020308' });
-  const glow = f.ctx.createRadialGradient(1140, 520, 120, 1140, 520, 1020);
+function paintSpace(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  ctx.fillStyle = '#020308';
+  ctx.fillRect(0, 0, width, height);
+  const glow = ctx.createRadialGradient(1140, 520, 120, 1140, 520, 1020);
   glow.addColorStop(0, 'rgba(22, 42, 88, 0.6)');
   glow.addColorStop(0.45, 'rgba(9, 18, 40, 0.38)');
   glow.addColorStop(1, 'rgba(2, 3, 8, 0)');
-  f.ctx.fillStyle = glow;
-  f.ctx.fillRect(0, 0, f.width, f.height);
-  drawStars(f);
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  for (const star of STARS) {
+    ctx.globalAlpha = star.a;
+    ctx.fillStyle = star.color;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawSpace(f: Frame): void {
+  if (!spaceLayer || spaceLayer.width !== f.width || spaceLayer.height !== f.height) {
+    const surface = createOffscreenSurface(f.width, f.height);
+    if (surface) {
+      paintSpace(surface.ctx, f.width, f.height);
+      spaceLayer = { width: f.width, height: f.height, canvas: surface.canvas };
+    }
+  }
+  if (spaceLayer) {
+    f.ctx.save();
+    f.ctx.globalCompositeOperation = 'copy';
+    f.ctx.drawImage(spaceLayer.canvas, 0, 0);
+    f.ctx.restore();
+    return;
+  }
+  paintSpace(f.ctx, f.width, f.height);
 }
 
 function onScreen(f: Frame, x: number, y: number, margin: number): boolean {
   return x >= margin && x <= f.width - margin && y >= margin && y <= f.height - margin;
+}
+
+const GLOW_SPRITE_SIZE = 64;
+let glowSprite: CanvasImageSource | undefined;
+
+function glowLayer(): CanvasImageSource | undefined {
+  if (glowSprite) {
+    return glowSprite;
+  }
+  const surface = createOffscreenSurface(GLOW_SPRITE_SIZE, GLOW_SPRITE_SIZE);
+  if (!surface) {
+    return undefined;
+  }
+  const half = GLOW_SPRITE_SIZE / 2;
+  const gradient = surface.ctx.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, 'rgba(255, 199, 130, 0.2)');
+  gradient.addColorStop(0.4, 'rgba(255, 163, 86, 0.09)');
+  gradient.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  surface.ctx.fillStyle = gradient;
+  surface.ctx.fillRect(0, 0, GLOW_SPRITE_SIZE, GLOW_SPRITE_SIZE);
+  glowSprite = surface.canvas;
+  return glowSprite;
 }
 
 function drawPlaceGlow(f: Frame, view: EarthView, place: Place, zoom: number): void {
@@ -176,14 +221,11 @@ function drawPlaceGlow(f: Frame, view: EarthView, place: Place, zoom: number): v
     return;
   }
   const radius = (2.2 + Math.sqrt(place.population) * 0.0038) * zoom;
-  const gradient = f.ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, radius);
-  gradient.addColorStop(0, 'rgba(255, 199, 130, 0.2)');
-  gradient.addColorStop(0.4, 'rgba(255, 163, 86, 0.09)');
-  gradient.addColorStop(1, 'rgba(255, 140, 60, 0)');
-  f.ctx.fillStyle = gradient;
-  f.ctx.beginPath();
-  f.ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-  f.ctx.fill();
+  const sprite = glowLayer();
+  if (!sprite) {
+    return;
+  }
+  f.ctx.drawImage(sprite, point.x - radius, point.y - radius, radius * 2, radius * 2);
 }
 
 function drawCityGlow(f: Frame, places: readonly Place[]): void {
@@ -387,13 +429,52 @@ function drawLabels(f: Frame, labels: readonly CityLabel[]): void {
   }
 }
 
+interface Scrim {
+  width: number;
+  height: number;
+  canvas: CanvasImageSource;
+}
+
+let leftScrim: Scrim | undefined;
+let bottomScrim: Scrim | undefined;
+
+function scrimSurface(
+  cached: Scrim | undefined,
+  width: number,
+  height: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): Scrim | undefined {
+  if (cached && cached.width === width && cached.height === height) {
+    return cached;
+  }
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  paint(surface.ctx);
+  return { width, height, canvas: surface.canvas };
+}
+
+function drawScrim(f: Frame, scrim: Scrim | undefined, at: [number, number], alpha: number): void {
+  if (!scrim) {
+    return;
+  }
+  f.ctx.save();
+  f.ctx.globalAlpha = alpha;
+  f.ctx.drawImage(scrim.canvas, at[0], at[1]);
+  f.ctx.restore();
+}
+
 function scrimLeft(f: Frame, alpha: number): void {
-  const gradient = f.ctx.createLinearGradient(0, 0, 820, 0);
-  gradient.addColorStop(0, `rgba(3, 5, 11, ${0.9 * alpha})`);
-  gradient.addColorStop(0.6, `rgba(3, 5, 11, ${0.48 * alpha})`);
-  gradient.addColorStop(1, 'rgba(3, 5, 11, 0)');
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, 0, 820, f.height);
+  leftScrim = scrimSurface(leftScrim, 820, f.height, (ctx) => {
+    const gradient = ctx.createLinearGradient(0, 0, 820, 0);
+    gradient.addColorStop(0, 'rgba(3, 5, 11, 0.9)');
+    gradient.addColorStop(0.6, 'rgba(3, 5, 11, 0.48)');
+    gradient.addColorStop(1, 'rgba(3, 5, 11, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 820, f.height);
+  });
+  drawScrim(f, leftScrim, [0, 0], alpha);
 }
 
 function drawOpening(f: Frame): void {
@@ -436,12 +517,16 @@ function drawCaption(f: Frame): void {
 }
 
 function scrimBottom(f: Frame, alpha: number): void {
-  const gradient = f.ctx.createLinearGradient(0, 520, 0, f.height);
-  gradient.addColorStop(0, 'rgba(3, 5, 11, 0)');
-  gradient.addColorStop(0.55, `rgba(3, 5, 11, ${0.62 * alpha})`);
-  gradient.addColorStop(1, `rgba(3, 5, 11, ${0.9 * alpha})`);
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, 520, f.width, f.height - 520);
+  const height = f.height - 520;
+  bottomScrim = scrimSurface(bottomScrim, f.width, height, (ctx) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, 'rgba(3, 5, 11, 0)');
+    gradient.addColorStop(0.55, 'rgba(3, 5, 11, 0.62)');
+    gradient.addColorStop(1, 'rgba(3, 5, 11, 0.9)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, f.width, height);
+  });
+  drawScrim(f, bottomScrim, [0, 520], alpha);
 }
 
 function drawEndCard(f: Frame, placeCount: number): void {

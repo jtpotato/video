@@ -431,15 +431,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L489)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L37)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L49)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L19)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L14)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L25)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L21)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L134)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L114)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1046)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L52)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L64)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L34)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L29)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L40)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L36)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L260)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L240)
 
 ### `packages/renderer/src/draw/effects.ts`
 
