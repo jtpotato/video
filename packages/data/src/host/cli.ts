@@ -1,11 +1,4 @@
-/**
- * @layout CLI for fetching OSM basemaps and routes into cached JSON files
- *
- * ```bash
- * bun packages/data/src/host/cli.ts osm --bbox 127.05,37.64,127.14,37.71 --out src/data/basemap.json
- * bun packages/data/src/host/cli.ts osm --route 2718884 --out src/data/line4.json
- * ```
- */
+/** @layout CLI entry: video-data fetch/adapt/status/clean declared datasets and raw OSM */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -21,6 +14,7 @@ import {
   routeCacheParams,
   validateLayers,
 } from '../osm/fetch.ts';
+import { DATA_CLI_USAGE, runDataCli } from './fetch-cli.ts';
 
 export * from '../osm/index.ts';
 
@@ -36,6 +30,8 @@ interface OsmCliArgs {
 const OSM_USAGE =
   'Usage: bun packages/data/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]\n' +
   '       bun packages/data/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]';
+
+const CLI_USAGE = `${DATA_CLI_USAGE}\n\n${OSM_USAGE}`;
 
 const OSM_FLAGS: Record<string, keyof OsmCliArgs> = {
   '--bbox': 'bbox',
@@ -130,11 +126,6 @@ async function runRouteFetch(routeValue: string, args: OsmCliArgs, out: string):
   console.log(`Wrote ${out} (${route.path.length} path points, ${route.stations.length} stations)`);
 }
 
-/**
- * CLI entry for `osm ...`; prints clear errors and sets a non-zero exit code.
- *
- * @param argv Arguments after the `osm` subcommand.
- */
 export async function runOsmCli(argv: string[]): Promise<void> {
   try {
     const args = parseOsmArgs(argv);
@@ -153,6 +144,26 @@ export async function runOsmCli(argv: string[]): Promise<void> {
   }
 }
 
+const DATA_COMMANDS = new Set(['fetch', 'adapt', 'status', 'clean']);
+
+export async function runCli(argv: string[]): Promise<void> {
+  const command = argv[0];
+  if (command && DATA_COMMANDS.has(command)) {
+    process.exitCode = await runDataCli(argv);
+    return;
+  }
+  if (command === 'osm') {
+    await runOsmCli(argv.slice(1));
+    return;
+  }
+  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
+    console.log(CLI_USAGE);
+    return;
+  }
+  console.error(`video-data: unknown command "${command}"\n${CLI_USAGE}`);
+  process.exitCode = 1;
+}
+
 if (import.meta.main) {
-  await runOsmCli(process.argv.slice(2));
+  await runCli(process.argv.slice(2));
 }

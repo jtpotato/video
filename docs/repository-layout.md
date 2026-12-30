@@ -43,6 +43,16 @@ video/
 ├── packages/
 │   ├── data/
 │   │   ├── src/
+│   │   │   ├── adapters/
+│   │   │   │   ├── geology.ts             # Adapter: KIGAM 1:50,000 geology (lithology polygons and fault lines)
+│   │   │   │   ├── hints.ts               # Actionable data-fetch hints (command, project path, worktree copy location)
+│   │   │   │   ├── index.ts               # Adapter registry: one entry per dataset kind (add a kind here plus one file)
+│   │   │   │   ├── osm-basemap.ts         # Adapter: OSM basemap (Overpass elements to layer-tagged GeoJSON FeatureCollection)
+│   │   │   │   ├── osm-route.ts           # Adapter: OSM route (Overpass relation to ordered path, stations, and metadata)
+│   │   │   │   ├── rate-limit.ts          # Rate-limit aware fetch wrapper: visible waits on 429/503/504/Retry-After or fail fast
+│   │   │   │   ├── terrain.ts             # Adapter: terrain height grid from Mapzen/AWS terrarium tiles
+│   │   │   │   ├── types.ts               # Adapter registry types: one adapter per dataset kind, shared by CLI and descriptors
+│   │   │   │   └── validate.ts            # Structural validators shared by dataset descriptors and adapters
 │   │   │   ├── geology/
 │   │   │   │   ├── categories.ts          # Built-in KIGAM rock categories, palette, and feature classifier
 │   │   │   │   ├── fetch.ts               # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
@@ -51,8 +61,11 @@ video/
 │   │   │   │   ├── story-data.ts          # Spreadable KIGAM geology story preset (data, categories, classifier, attribution)
 │   │   │   │   └── units.ts               # Granite unit set and legend aggregation for KIGAM geology data
 │   │   │   ├── host/
+│   │   │   │   ├── cache-state.ts         # Inspect and write adapted dataset caches for the data CLI
 │   │   │   │   ├── cli-flags.ts           # CLI flag metadata for the data fetch CLI, shared with the API reference
-│   │   │   │   └── cli.ts                 # CLI for fetching OSM basemaps and routes into cached JSON files
+│   │   │   │   ├── cli.ts                 # CLI entry: video-data fetch/adapt/status/clean declared datasets and raw OSM
+│   │   │   │   ├── fetch-cli.ts           # Data CLI: fetch/adapt/status/clean declared project datasets with rate-limit waits
+│   │   │   │   └── project.ts             # Resolve video project scenes and declared dataset descriptors for the data CLI
 │   │   │   ├── osm/
 │   │   │   │   ├── buildings.ts           # Building height helpers for OSM basemap features
 │   │   │   │   ├── coastline.ts           # OSM coastline assembly into renderable ocean polygons clipped to a bbox

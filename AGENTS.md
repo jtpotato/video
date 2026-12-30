@@ -198,17 +198,17 @@ tint, border, shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPale
 
 ### Data, credits, geology, diagnostics
 
-Data fetching lives in `@video/data` (the renderer stays pure drawing). Put lazy loader
-thunks in `src/data/` resolved through `defineScene()`: `dataFile(name, import.meta.url)`
-/ `dataDir(import.meta.url)` resolve `src/data/` cache paths;
-`loadOsmBasemap`/`loadOsmRoute`/`loadGeology`/`loadTerrain`/`loadWorldMap` (plus batch
-`loadOsmBasemaps`/`loadOsmRoutes` and route helpers `routeStation`, `routeSegment`,
-`joinRoutes`, route-aware `routeStops`) auto-fetch and cache gitignored JSON with
-`attribution`. Caches store request metadata: mismatches refetch, legacy files warn once,
-loads are memoized (`clearCacheMemo()` resets). Attributed data drawn through
-`basemapLayer`, `worldLayer`, `transitLine`, `journeyLayer`, `geologyVideo`,
-`createBakedBasemap`, `f.osm`, `f.geo`, `f.points` is credited automatically; `f.credit()`
-/ `f.drawCredits()` and the `credit` option cover manual credits. See
+Data lives in `@video/data`. Declare lazy `datasets(import.meta.url)` descriptors in
+`defineScene({ data })`; run `bun run data:fetch <project>` to download and adapt them
+into gitignored `src/data/` caches (`--refresh`, `--offline`, `--wait`/`--no-wait`,
+`--concurrency`, `--timeout`, `--json`; `data:status`, `data:clean`, `data:adapt`).
+Renders read cache only; missing-data errors name the command and another worktree to
+copy from. Legacy loaders (`loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain`,
+`loadWorldMap`, route helpers `routeStation`, `routeSegment`, `joinRoutes`, `routeStops`)
+still auto-fetch and cache with `attribution`; `dataFile`/`dataDir` resolve `src/data/`
+paths. Attributed data drawn through `basemapLayer`, `worldLayer`, `transitLine`,
+`journeyLayer`, `geologyVideo`, `createBakedBasemap`, `f.osm`, `f.geo`, `f.points` is
+credited automatically; `f.credit()`/`f.drawCredits()` and `credit` cover manual credits. See
 [guides/osm.md](guides/osm.md) and [guides/geology-terrain.md](guides/geology-terrain.md).
 
 Geology: `kigamStoryData(geology)` spreads `data`, `categories`, `classify`, `attribution`
