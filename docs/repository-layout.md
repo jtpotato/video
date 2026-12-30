@@ -18,6 +18,7 @@ video/
 │   │   ├── animatable.md
 │   │   ├── charts.md
 │   │   ├── datasets.md
+│   │   ├── globe.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
@@ -29,6 +30,7 @@ video/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
 │   ├── charts.ts                          # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── globe.ts                           # Example: rotating orthographic globe with an arc and the solar terminator
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
@@ -123,12 +125,14 @@ video/
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── chart.ts               # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
+│       │   │   ├── globe.ts               # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
+│       │   │   ├── terminator.ts          # Solar terminator math and globe night-side overlay
 │       │   │   ├── text.ts                # Text style resolution and Canvas2D text drawing
 │       │   │   ├── theme-presets.ts       # Named map style theme presets and theme interpolation
 │       │   │   └── theme.ts               # Default theme, light print preset, and partial theme overrides
@@ -160,12 +164,12 @@ video/
 │       │   │   ├── chart.ts               # Declarative chart layers: bars, bar race, line/area charts, donut, color scales, choropleth
 │       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
 │       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
-│       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── globe.ts               # Declarative orthographic globe layer
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
 │       │   │   ├── particles.ts           # Declarative particle layers (stubs for the Wave 2 particles thread)
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
-│       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── terminator.ts          # Declarative solar terminator layer
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
 │       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
 │       │   ├── map/
