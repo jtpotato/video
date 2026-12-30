@@ -108,21 +108,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/diagnostics.ts`
 
-- `function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L130)
-- `interface Auditable` — [src](../../packages/renderer/src/core/diagnostics.ts#L68)
-- `interface AuditContext` — [src](../../packages/renderer/src/core/diagnostics.ts#L60)
-- `function buildDiagnostics(video: VideoSpec): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L134)
-- `function collectDiagnostics<T>(fn: () => T):` — [src](../../packages/renderer/src/core/diagnostics.ts#L104)
-- `interface Diagnostic` — [src](../../packages/renderer/src/core/diagnostics.ts#L50)
+- `function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L131)
+- `interface Auditable` — [src](../../packages/renderer/src/core/diagnostics.ts#L69)
+- `interface AuditContext` — [src](../../packages/renderer/src/core/diagnostics.ts#L61)
+- `function buildDiagnostics(video: VideoSpec): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L135)
+- `function collectDiagnostics<T>(fn: () => T):` — [src](../../packages/renderer/src/core/diagnostics.ts#L105)
+- `interface Diagnostic` — [src](../../packages/renderer/src/core/diagnostics.ts#L51)
 - `type DiagnosticKind` — [src](../../packages/renderer/src/core/diagnostics.ts#L17)
 - `type DiagnosticSeverity` — [src](../../packages/renderer/src/core/diagnostics.ts#L15)
-- `function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string` — [src](../../packages/renderer/src/core/diagnostics.ts#L154)
-- `interface LabelRecord` — [src](../../packages/renderer/src/core/diagnostics.ts#L83)
-- `function registerVideoAudit( video: VideoSpec, audit: (context: AuditContext) => Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L138)
-- `function reportDiagnostic(diagnostic: Diagnostic): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L115)
-- `interface TimeRefUse` — [src](../../packages/renderer/src/core/diagnostics.ts#L76)
-- `function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L880)
-- `interface ValidateVideoOptions` — [src](../../packages/renderer/src/core/diagnostics.ts#L72)
+- `function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string` — [src](../../packages/renderer/src/core/diagnostics.ts#L155)
+- `interface LabelRecord` — [src](../../packages/renderer/src/core/diagnostics.ts#L84)
+- `function registerVideoAudit( video: VideoSpec, audit: (context: AuditContext) => Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L139)
+- `function reportDiagnostic(diagnostic: Diagnostic): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L116)
+- `interface TimeRefUse` — [src](../../packages/renderer/src/core/diagnostics.ts#L77)
+- `function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L881)
+- `interface ValidateVideoOptions` — [src](../../packages/renderer/src/core/diagnostics.ts#L73)
 
 ### `packages/renderer/src/core/frame.ts`
 
@@ -420,48 +420,53 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/draw/effects.ts`
 
 - `interface BackdropOptions` — [src](../../packages/renderer/src/draw/effects.ts#L53)
-- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L379)
-- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L584)
-- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L447)
-- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L193)
-- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L343)
-- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L576)
-- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L243)
+- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L380)
+- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L628)
+- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L508)
+- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L194)
+- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L344)
+- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L620)
+- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L244)
 - `interface GlowOptions` — [src](../../packages/renderer/src/draw/effects.ts#L61)
 - `interface GradientOptions` — [src](../../packages/renderer/src/draw/effects.ts#L19)
 - `type GradientStopInput` — [src](../../packages/renderer/src/draw/effects.ts#L17)
 - `interface GrainOptions` — [src](../../packages/renderer/src/draw/effects.ts#L43)
-- `interface MaskOptions` — [src](../../packages/renderer/src/draw/effects.ts#L67)
+- `interface MaskOptions` — [src](../../packages/renderer/src/draw/effects.ts#L68)
 - `interface VignetteOptions` — [src](../../packages/renderer/src/draw/effects.ts#L34)
 
 ### `packages/renderer/src/draw/extrude.ts`
 
-- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L549)
-- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L536)
-- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L24)
-- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L26)
+- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L638)
+- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L625)
+- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L31)
+- `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L24)
+- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L33)
 - `interface ExtrudeShadowOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L17)
 - `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L15)
-- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L136)
-- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L38)
+- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L155)
+- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L46)
 
 ### `packages/renderer/src/draw/globe.ts`
 
-- `interface CapBand` — [src](../../packages/renderer/src/draw/globe.ts#L92)
-- `function drawGlobe(frame: Frame, world: GlobeWorld, options: GlobeDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/globe.ts#L550)
-- `function fillCap(frame: Frame, view: GlobeView, dir: Vec3, band: CapBand): void` — [src](../../packages/renderer/src/draw/globe.ts#L388)
-- `interface GlobeArc` — [src](../../packages/renderer/src/draw/globe.ts#L19)
-- `interface GlobeDrawOptions` — [src](../../packages/renderer/src/draw/globe.ts#L522)
-- `interface GlobePoint` — [src](../../packages/renderer/src/draw/globe.ts#L27)
-- `interface GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L44)
-- `interface GlobeViewOptions` — [src](../../packages/renderer/src/draw/globe.ts#L35)
-- `type GlobeWorld` — [src](../../packages/renderer/src/draw/globe.ts#L13)
-- `function isFeatureCollection(world: GlobeWorld): world is GeoJSONFeatureCollection` — [src](../../packages/renderer/src/draw/globe.ts#L15)
-- `function projectGlobe(lonLat: LonLat, view: GlobeView): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L86)
-- `function resolveGlobeView(frame: Frame, options: GlobeViewOptions = {}): GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L52)
-- `function viewToScreen(point: Vec3, view: GlobeView): Vec2` — [src](../../packages/renderer/src/draw/globe.ts#L80)
-- `function viewVector(lon: number, lat: number, center: LonLat): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L64)
-- `function visibleRuns(points: readonly Vec3[]): number[][]` — [src](../../packages/renderer/src/draw/globe.ts#L314)
+- `interface CapBand` — [src](../../packages/renderer/src/draw/globe.ts#L110)
+- `function drawGlobe(frame: Frame, world: GlobeWorld, options: GlobeDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/globe.ts#L754)
+- `function drawGlobeLights(frame: Frame, options: GlobeLightsOptions): void` — [src](../../packages/renderer/src/draw/globe.ts#L706)
+- `function fillCap(frame: Frame, view: GlobeView, dir: Vec3, band: CapBand): void` — [src](../../packages/renderer/src/draw/globe.ts#L426)
+- `interface GlobeArc` — [src](../../packages/renderer/src/draw/globe.ts#L21)
+- `interface GlobeDayNight` — [src](../../packages/renderer/src/draw/globe.ts#L45)
+- `interface GlobeDrawOptions` — [src](../../packages/renderer/src/draw/globe.ts#L725)
+- `interface GlobeLightsOptions` — [src](../../packages/renderer/src/draw/globe.ts#L700)
+- `interface GlobePoint` — [src](../../packages/renderer/src/draw/globe.ts#L36)
+- `interface GlobePointGlow` — [src](../../packages/renderer/src/draw/globe.ts#L29)
+- `interface GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L62)
+- `interface GlobeViewOptions` — [src](../../packages/renderer/src/draw/globe.ts#L53)
+- `type GlobeWorld` — [src](../../packages/renderer/src/draw/globe.ts#L15)
+- `function isFeatureCollection(world: GlobeWorld): world is GeoJSONFeatureCollection` — [src](../../packages/renderer/src/draw/globe.ts#L17)
+- `function projectGlobe(lonLat: LonLat, view: GlobeView): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L104)
+- `function resolveGlobeView(frame: Frame, options: GlobeViewOptions = {}): GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L70)
+- `function viewToScreen(point: Vec3, view: GlobeView): Vec2` — [src](../../packages/renderer/src/draw/globe.ts#L98)
+- `function viewVector(lon: number, lat: number, center: LonLat): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L82)
+- `function visibleRuns(points: readonly Vec3[]): number[][]` — [src](../../packages/renderer/src/draw/globe.ts#L352)
 
 ### `packages/renderer/src/draw/ground-labels.ts`
 
@@ -628,10 +633,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/layers/globe.ts`
 
-- `function globe<K extends string = string>(options: GlobeLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/globe.ts#L85)
-- `interface GlobeArcOptions` — [src](../../packages/renderer/src/layers/globe.ts#L28)
-- `interface GlobeLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L32)
-- `interface GlobeViewLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L19)
+- `function globe<K extends string = string>(options: GlobeLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/globe.ts#L96)
+- `interface GlobeArcOptions` — [src](../../packages/renderer/src/layers/globe.ts#L31)
+- `interface GlobeLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L35)
+- `interface GlobeLightsLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L50)
+- `interface GlobeViewLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L22)
+- `function lights<K extends string = string>( options: GlobeLightsLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/globe.ts#L116)
 
 ### `packages/renderer/src/layers/map.ts`
 
@@ -964,6 +971,17 @@ Entry: `packages/renderer/src/index.ts`
 - `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L685)
 - `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L680)
 
+### `packages/renderer/src/presets/demoKit.ts`
+
+- `function accentRule( f: Frame, rect: [number, number, number, number], style: ShapeStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L60)
+- `const demoKit` — [src](../../packages/renderer/src/presets/demoKit.ts#L9)
+- `function demoTheme(overrides: Partial<Theme> = {}): Partial<Theme>` — [src](../../packages/renderer/src/presets/demoKit.ts#L38)
+- `function heroText(f: Frame, text: string, at: Vec2, style: TextStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L68)
+- `function labelPlate( f: Frame, text: string, at: Vec2, options: LabelPlateOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L202)
+- `interface LabelPlateOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L168)
+- `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L133)
+- `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L80)
+
 ## `@video/renderer/preview`
 
 Entry: `packages/renderer/src/host/preview.ts`
@@ -975,8 +993,8 @@ Entry: `packages/renderer/src/host/preview.ts`
   - `record(now: number, drawMs: number): FpsSample | undefined`
   - `reset(): void`
 - `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L38)
-- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L624)
-- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L815)
+- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L625)
+- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L816)
 - `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L18)
 - `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L10)
 - `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L22)
@@ -1021,8 +1039,10 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L923)
+- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1006)
 - `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L54)
+- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L257)
+- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L259)
 - `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L29)
 - `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L68)
 - `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L35)
@@ -1030,8 +1050,8 @@ Entry: `packages/renderer/src/host/verify.ts`
 - `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L39)
 - `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L60)
 - `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L62)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L837)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L940)
+- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L920)
+- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1023)
 
 ## `@video/renderer/cli`
 

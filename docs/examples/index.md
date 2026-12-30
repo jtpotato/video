@@ -13,14 +13,16 @@ example, then run `bun run docs`.
 | [Dataset descriptors](datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
-| [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows while prism() grows a landmark bar over a camera3d orbit. |
+| [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
+| [Earth at night](night-lights.md) | Dark orthographic globe with additive city-light sprites that glow on the night side and dim in daylight, under the live solar terminator. |
 | [Our World in Data](owid.md) | adaptOwid() parses grapher CSV rows, filters them, and draws bars. |
 | [Particles and ripples](particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Populated places](places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
 | [Lazy scene definitions](scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
+| [House style kit](style.md) | demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, accent rule, label plate. |
 | [Theme presets and blending](theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |
 | [Typography layers](typography.md) | Title card with enter/exit, ticking counter, and kinetic title presets. |
