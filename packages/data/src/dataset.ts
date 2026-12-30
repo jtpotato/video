@@ -23,8 +23,8 @@ import {
   dedupeAttribution,
   KIGAM_ATTRIBUTION,
   NATURAL_EARTH_ATTRIBUTION,
-  OWID_ATTRIBUTION,
   OSM_ATTRIBUTION,
+  OWID_ATTRIBUTION,
   TERRAIN_ATTRIBUTION,
   type WithAttribution,
   withAttribution,
@@ -59,6 +59,15 @@ import {
   routeCacheParams,
 } from './osm/fetch.ts';
 import {
+  OWID_GRAPHER_ENDPOINT,
+  OWID_KIND,
+  owidChart,
+  type OwidData,
+  owidEntities,
+  type OwidFetchOptions,
+  type OwidFilters,
+} from './owid.ts';
+import {
   DEFAULT_PLACES_RESOLUTION,
   filterPlaces,
   NATURAL_EARTH_PLACES_ENDPOINT,
@@ -69,15 +78,6 @@ import {
   type PlacesResolution,
   placesSourceUrl,
 } from './places.ts';
-import {
-  OWID_GRAPHER_ENDPOINT,
-  OWID_KIND,
-  owidChart,
-  type OwidData,
-  owidEntities,
-  type OwidFetchOptions,
-  type OwidFilters,
-} from './owid.ts';
 import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
 import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
