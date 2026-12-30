@@ -6,7 +6,14 @@ import { type Animatable, resolveAnimatable, VALUE_TRACK } from './animatable.ts
 import { easeOutCubic, type Easing, FADE_EASE, tween } from './animation.ts';
 import type { Camera, Vec2 } from './camera.ts';
 import type { Frame, Transform } from './frame.ts';
-import { type Draw, type Scene, type SceneLayer, type SceneWindow, sequence } from './scene.ts';
+import {
+  type Draw,
+  isWindow,
+  type Scene,
+  type SceneLayer,
+  type SceneWindow,
+  sequence,
+} from './scene.ts';
 import {
   LAYER_TIMING,
   type LayerTiming,
@@ -885,7 +892,7 @@ function compileList<K extends string>(
 ): LegacyLayer[] {
   const result: LegacyLayer[] = [];
   for (const layer of layers) {
-    if (Array.isArray(layer)) {
+    if (Array.isArray(layer) && !isWindow(layer)) {
       result.push(...compileList(layer as readonly Layer<K>[], markers, context));
       continue;
     }

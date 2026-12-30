@@ -64,7 +64,7 @@ function isTimeRef(value: unknown): value is TimeRef {
   );
 }
 
-function isWindow(value: unknown): value is SceneWindow {
+export function isWindow(value: unknown): value is SceneWindow {
   if (!Array.isArray(value) || !isTimeRef(value[0]) || value.length < 2 || value.length > 4) {
     return false;
   }
