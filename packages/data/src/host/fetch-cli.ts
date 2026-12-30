@@ -9,7 +9,7 @@ import { dataFetchHint } from '../adapters/hints.ts';
 import { adapterFor } from '../adapters/index.ts';
 import { rateLimitedFetch, type RateLimitWaitEvent } from '../adapters/rate-limit.ts';
 import type { AdapterContext } from '../adapters/types.ts';
-import { provenanceOf } from '../dataset.ts';
+import { type DatasetMeta, provenanceOf } from '../dataset.ts';
 import {
   byteSize,
   type CacheInspection,
@@ -381,7 +381,14 @@ function lineBase(declared: DeclaredDataset): DatasetLineBase {
   };
 }
 
-function adapterContext(run: FetchRun): AdapterContext {
+function endpointOf(meta: DatasetMeta): string | undefined {
+  if (typeof meta.params.endpoint === 'string') {
+    return meta.params.endpoint;
+  }
+  return /^https?:\/\//.test(meta.source) ? meta.source : undefined;
+}
+
+function adapterContext(run: FetchRun, meta: DatasetMeta): AdapterContext {
   const wrapped = rateLimitedFetch({
     fetchImpl: run.io.fetchImpl,
     sleepImpl: run.io.sleepImpl,
@@ -389,6 +396,10 @@ function adapterContext(run: FetchRun): AdapterContext {
     onWait: (wait) => emitWait(run.emit, wait),
   });
   const ctx: AdapterContext = { fetchImpl: wrapped, sleepImpl: run.io.sleepImpl };
+  const endpoint = endpointOf(meta);
+  if (endpoint !== undefined) {
+    ctx.endpoint = endpoint;
+  }
   if (run.flags.timeoutMs !== undefined) {
     ctx.timeoutMs = run.flags.timeoutMs;
   }
@@ -422,7 +433,7 @@ async function loadAdapted(
     const value = await declared.dataset();
     return provenanceOf(value)?.bytes ?? byteSize(value);
   }
-  const payload = await adapter.adapt(meta.params, adapterContext(run));
+  const payload = await adapter.adapt(meta.params, adapterContext(run, meta));
   if (!meta.validate(payload)) {
     throw new Error(`Adapted ${meta.kind} data for "${declared.key}" failed validation`);
   }
