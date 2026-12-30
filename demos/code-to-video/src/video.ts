@@ -1,13 +1,13 @@
-/** @layout Demo: code-to-video — split screen: a snippet types itself out beside the frame it renders */
+/** @layout Demo: code-to-video — a snippet types itself out beside the frame it renders */
 
 import { loadWorldMap, type WorldMap } from '@video/data';
 import {
   type Camera,
   cameraForBounds,
   defineScene,
+  demoKit,
+  demoTheme,
   type Frame,
-  marker,
-  plate,
   pointAlongRoute,
   progress,
   route,
@@ -22,41 +22,52 @@ import { SNIPPET } from './source.ts';
 const W = 1920;
 const H = 1080;
 const FPS = 60;
-const FONT_MONO = '"Noto Sans Mono", monospace';
+
+const { palette, fonts } = demoKit;
+const MONO = fonts.mono;
+const SANS = fonts.sans;
+const SERIF = fonts.display;
+const HAIRLINE = '#23262d';
 
 const LINES = SNIPPET.replace(/\n$/, '').split('\n');
 const LINE_COUNT = LINES.length;
 const MAX_LEN = Math.max(1, ...LINES.map((line) => line.length));
 
-const TYPE_AT = 0.9;
-const LINE_STEP = 0.4;
-const LINE_TAIL = 0.28;
+const TYPE_AT = 0.5;
+const LINE_STEP = 0.22;
+const LINE_TAIL = 0.2;
 const TYPE_END = TYPE_AT + LINE_COUNT * LINE_STEP + LINE_TAIL;
-const END_AT = TYPE_END + 0.9;
-const DURATION = END_AT + 6.8;
+const PLATE_AT = 9.4;
+const END_AT = Math.max(TYPE_END + 0.8, PLATE_AT + 1.6);
+const DURATION = END_AT + 6.2;
 
 const cues = timeline({
   intro: 0,
-  map: 1.0,
-  push: 4.2,
-  route: 8.8,
-  plate: 12.0,
+  map: 1,
+  push: 4.4,
+  route: 5.6,
+  plate: PLATE_AT,
   outro: END_AT,
 });
 
-const LEFT = { x: 52, y: 136, w: 860, h: 808 };
-const RIGHT = { x: 942, y: 136, w: 926, h: 808 };
-const MAP = { x: RIGHT.x + 8, y: RIGHT.y + 50, w: RIGHT.w - 16, h: RIGHT.h - 58 };
-const HEADER_H = 50;
-const STATUS_H = 38;
-const STATUS_Y = LEFT.y + LEFT.h - STATUS_H;
-const CODE_TOP = LEFT.y + HEADER_H + 38;
-const LINE_H = 34;
-const VISIBLE = 19;
-const GUTTER_X = LEFT.x + 64;
-const CODE_X = LEFT.x + 86;
-const CODE_W = LEFT.x + LEFT.w - 22 - CODE_X;
-const CODE_SIZE = Math.min(21, Math.floor(CODE_W / MAX_LEN / 0.61));
+const MARGIN = 72;
+const RULE_Y = 104;
+const EDITOR = { x: MARGIN, y: 132, w: 1000, h: 796 };
+const PREVIEW = { x: 1120, y: 132, w: 728, h: 796 };
+const CAPTION_Y = 964;
+const FOOTER_Y = 996;
+const PROGRESS_Y = 1048;
+
+const FILE_Y = EDITOR.y + 34;
+const FILE_RULE_Y = EDITOR.y + 62;
+const CODE_TOP = EDITOR.y + 78;
+const CODE_CLIP_Y = FILE_RULE_Y + 8;
+const LINE_H = 44;
+const VISIBLE = 16;
+const GUTTER_X = EDITOR.x + 48;
+const CODE_X = EDITOR.x + 72;
+const CODE_W = EDITOR.x + EDITOR.w - 16 - CODE_X;
+const CODE_SIZE = Math.min(28, Math.floor(CODE_W / MAX_LEN / 0.61));
 
 const ROUTE: [number, number][] = [
   [-0.1276, 51.5072],
@@ -65,37 +76,30 @@ const ROUTE: [number, number][] = [
   [12.4964, 41.9028],
 ];
 
-const STOPS: [string, [number, number], number][] = [
-  ['London', ROUTE[0]!, 0],
-  ['Paris', ROUTE[1]!, 1.1],
-  ['Zurich', ROUTE[2]!, 2.3],
-  ['Rome', ROUTE[3]!, 3.8],
+interface StopSpec {
+  name: string;
+  at: [number, number];
+  offset: number;
+  dx: number;
+  align: CanvasTextAlign;
+}
+
+const STOPS: StopSpec[] = [
+  { name: 'London', at: ROUTE[0]!, offset: 0, dx: -18, align: 'right' },
+  { name: 'Paris', at: ROUTE[1]!, offset: 1.0, dx: -22, align: 'right' },
+  { name: 'Zurich', at: ROUTE[2]!, offset: 2.2, dx: 20, align: 'left' },
+  { name: 'Rome', at: ROUTE[3]!, offset: 3.2, dx: 20, align: 'left' },
 ];
 
 function panelCamera(bounds: [number, number, number, number, number]): Camera {
-  const base = cameraForBounds(bounds, { width: MAP.w, height: MAP.h });
-  const shiftX = MAP.x + MAP.w / 2 - W / 2;
-  const shiftY = MAP.y + MAP.h / 2 - H / 2;
+  const base = cameraForBounds(bounds, { width: PREVIEW.w, height: PREVIEW.h });
+  const shiftX = PREVIEW.x + PREVIEW.w / 2 - W / 2;
+  const shiftY = PREVIEW.y + PREVIEW.h / 2 - H / 2;
   return { ...base, x: base.x - shiftX / base.zoom, y: base.y - shiftY / base.zoom };
 }
 
 const CAM_WORLD = panelCamera([-30, 15, 55, 70, 0.04]);
 const CAM_EUROPE = panelCamera([-12, 36, 24, 58, 0.14]);
-const CAM_CLOSE = panelCamera([-6, 40, 18, 54, 0.18]);
-
-const INK = {
-  keyword: '#c792ea',
-  string: '#c3e88d',
-  number: '#f78c6c',
-  type: '#ffcb6b',
-  call: '#58d5ff',
-  comment: '#5c7291',
-  plain: '#dbe6f7',
-  panel: '#0b1322',
-  chrome: '#0a1120',
-  gutter: '#485c7c',
-  bg: '#060a14',
-};
 
 const KEYWORDS = new Set([
   'import',
@@ -139,37 +143,20 @@ interface Token {
 }
 
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
-const QUOTES = new Set(["'", '"', '`']);
-const isDigit = (ch: string): boolean => ch >= '0' && ch <= '9';
-const isUpper = (ch: string): boolean => ch >= 'A' && ch <= 'Z';
 
-function tokenColor(text: string, line: string, col: number): string {
-  const first = text[0] ?? '';
+function tokenColor(text: string): string {
   if (text.startsWith('//')) {
-    return INK.comment;
+    return palette.muted;
   }
-  if (QUOTES.has(first)) {
-    return INK.string;
-  }
-  if (isDigit(first)) {
-    return INK.number;
-  }
-  if (KEYWORDS.has(text)) {
-    return INK.keyword;
-  }
-  if (isUpper(first)) {
-    return INK.type;
-  }
-  return line[col + text.length] === '(' ? INK.call : INK.plain;
+  return KEYWORDS.has(text) ? palette.accent : palette.paper;
 }
 
 function tokenize(line: string): Token[] {
   const tokens: Token[] = [];
   for (const match of line.matchAll(TOKEN_RE)) {
     const text = match[0];
-    const col = match.index ?? 0;
     if (!/^\s+$/.test(text)) {
-      tokens.push({ text, col, color: tokenColor(text, line, col) });
+      tokens.push({ text, col: match.index ?? 0, color: tokenColor(text) });
     }
   }
   return tokens;
@@ -188,115 +175,62 @@ function activeIndex(time: number): number {
 
 function editorScroll(time: number): number {
   const typed = (time - TYPE_AT) / LINE_STEP;
-  return Math.max(0, Math.min(Math.max(0, LINE_COUNT - VISIBLE), typed - VISIBLE * 0.62));
+  const maxScroll = Math.max(0, LINE_COUNT - VISIBLE);
+  return Math.max(0, Math.min(maxScroll, typed - VISIBLE * 0.72));
 }
 
-function drawGlow(f: Frame, center: [number, number], radius: number, color: string): void {
-  const steps = 26;
-  for (let step = steps; step >= 1; step -= 1) {
-    f.circle(center, (radius * step) / steps, { fill: color, alpha: 0.015 });
-  }
+function drawRule(f: Frame, rect: [number, number, number], color: string): void {
+  f.rect([rect[0], rect[1], rect[2], 1], color);
 }
 
-function drawBackdrop(f: Frame): void {
-  drawGlow(f, [240, 40], 760, '#2f6fe0');
-  drawGlow(f, [1820, 1060], 840, '#6a45c8');
+function drawMasthead(f: Frame): void {
+  f.text('Code to video', MARGIN, 62, {
+    align: 'left',
+    font: SERIF,
+    size: 44,
+    color: palette.paper,
+    baseline: 'middle',
+  });
+  f.text('@video/renderer', W - MARGIN, 62, {
+    align: 'right',
+    font: MONO,
+    size: 24,
+    color: palette.muted,
+    baseline: 'middle',
+  });
+  drawRule(f, [MARGIN, RULE_Y, W - MARGIN * 2], HAIRLINE);
+}
+
+function drawBreadcrumb(f: Frame): void {
+  const path = 'demos/code-to-video/';
+  const file = 'src/source.ts';
+  const style = { align: 'left' as const, font: MONO, size: 24, baseline: 'middle' as const };
+  const pathW = f.measureText(path, { ...style, color: palette.muted });
+  f.text(path, EDITOR.x, FILE_Y, { ...style, color: palette.muted });
+  f.text(file, EDITOR.x + pathW, FILE_Y, { ...style, color: palette.paper });
+  f.text('TypeScript', EDITOR.x + EDITOR.w, FILE_Y, {
+    align: 'right',
+    font: MONO,
+    size: 24,
+    color: palette.muted,
+    baseline: 'middle',
+  });
+  drawRule(f, [EDITOR.x, FILE_RULE_Y, EDITOR.w], HAIRLINE);
+}
+
+function drawPreviewFrame(f: Frame): void {
+  f.rect([PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h], {
+    stroke: HAIRLINE,
+    lineWidth: 1,
+  });
 }
 
 function drawScrim(f: Frame): void {
-  f.rect([0, 0, W, MAP.y], INK.bg);
-  f.rect([0, MAP.y + MAP.h, W, H - MAP.y - MAP.h], INK.bg);
-  f.rect([0, MAP.y, MAP.x, MAP.h], INK.bg);
-  f.rect([MAP.x + MAP.w, MAP.y, W - MAP.x - MAP.w, MAP.h], INK.bg);
-}
-
-function drawPreviewChrome(f: Frame): void {
-  f.rect([RIGHT.x, RIGHT.y, RIGHT.w, HEADER_H], { fill: INK.chrome });
-  const midY = RIGHT.y + HEADER_H / 2;
-  f.circle([RIGHT.x + 28, midY], 6, { fill: '#ff5f57' });
-  f.text('preview', RIGHT.x + 48, midY, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 19,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  f.text('1920 x 1080 - 60 fps', RIGHT.x + RIGHT.w - 22, midY, {
-    align: 'right',
-    font: FONT_MONO,
-    size: 19,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  f.rect([RIGHT.x, RIGHT.y, RIGHT.w, RIGHT.h], { stroke: f.theme.border, lineWidth: 2 });
-}
-
-function drawScreenChrome(f: Frame): void {
-  const midY = 68;
-  f.text('@video/renderer', 52, midY, {
-    align: 'left',
-    size: 30,
-    weight: 700,
-    baseline: 'middle',
-  });
-  f.text('code-to-video', W - 52, midY, {
-    align: 'right',
-    font: FONT_MONO,
-    size: 22,
-    color: f.theme.accent,
-    baseline: 'middle',
-  });
-  const footY = 1002;
-  f.text('deterministic - one function of time', 52, footY, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 19,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  f.text(LINE_COUNT + ' lines - no image assets', W - 52, footY, {
-    align: 'right',
-    font: FONT_MONO,
-    size: 19,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  const bar = clamp01(f.time / DURATION);
-  f.rect([52, 1032, W - 104, 3], { fill: '#1b2a42' });
-  if (bar > 0) {
-    f.rect([52, 1032, Math.max(3, (W - 104) * bar), 3], { fill: f.theme.accent });
-  }
-}
-
-function drawEditorChrome(f: Frame): void {
-  f.roundedRect([LEFT.x, LEFT.y, LEFT.w, LEFT.h], 18, {
-    fill: INK.panel,
-    stroke: f.theme.border,
-    lineWidth: 2,
-    shadowColor: '#000000',
-    shadowBlur: 40,
-    shadowOffsetY: 14,
-  });
-  const dots = ['#ff5f57', '#febc2e', '#28c840'];
-  dots.forEach((color, index) => {
-    f.circle([LEFT.x + 30 + index * 24, LEFT.y + 25], 6, { fill: color, alpha: 0.85 });
-  });
-  f.text('src/source.ts', LEFT.x + 108, LEFT.y + 25, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 20,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  f.text('TypeScript', LEFT.x + LEFT.w - 24, LEFT.y + 25, {
-    align: 'right',
-    font: FONT_MONO,
-    size: 20,
-    color: f.theme.accent,
-    baseline: 'middle',
-  });
-  const y = LEFT.y + HEADER_H;
-  f.line([LEFT.x, y], [LEFT.x + LEFT.w, y], { stroke: f.theme.border, width: 1.5 });
+  const ink = palette.ink;
+  f.rect([0, 0, W, PREVIEW.y], ink);
+  f.rect([0, PREVIEW.y + PREVIEW.h, W, H - PREVIEW.y - PREVIEW.h], ink);
+  f.rect([0, PREVIEW.y, PREVIEW.x, PREVIEW.h], ink);
+  f.rect([PREVIEW.x + PREVIEW.w, PREVIEW.y, W - PREVIEW.x - PREVIEW.w, PREVIEW.h], ink);
 }
 
 interface RowSpec {
@@ -307,9 +241,11 @@ interface RowSpec {
 }
 
 function drawCursor(f: Frame, x: number, midY: number, size: number): void {
-  if ((f.time * 2) % 1 < 0.62) {
-    f.rect([x + 2, midY - size * 0.62, 3, size * 1.24], f.theme.accent);
+  if ((f.time * 1.8) % 1 >= 0.62) {
+    return;
   }
+  const height = size * 1.32;
+  f.rect([x + 2, midY - height / 2, 3, height], palette.accent);
 }
 
 function drawTokens(f: Frame, spec: RowSpec, chars: number): number {
@@ -321,7 +257,7 @@ function drawTokens(f: Frame, spec: RowSpec, chars: number): number {
     const slice = token.text.slice(0, chars - shown);
     f.text(slice, CODE_X + token.col * spec.charW, spec.row + LINE_H * 0.55, {
       align: 'left',
-      font: FONT_MONO,
+      font: MONO,
       size: spec.size,
       color: token.color,
       baseline: 'middle',
@@ -331,25 +267,26 @@ function drawTokens(f: Frame, spec: RowSpec, chars: number): number {
   return shown;
 }
 
+function drawActiveLine(f: Frame, row: number): void {
+  f.rect([EDITOR.x, row - 3, EDITOR.w, LINE_H], { fill: palette.paper, alpha: 0.045 });
+  f.rect([EDITOR.x, row - 3, 3, LINE_H], palette.accent);
+}
+
 function drawRow(f: Frame, spec: RowSpec): void {
+  const active = spec.index === activeIndex(f.time);
   const reveal = revealAt(f.time, spec.index);
-  if (reveal <= 0) {
+  if (reveal <= 0 && !active) {
     return;
   }
-  const active = spec.index === activeIndex(f.time) && reveal < 1;
   const midY = spec.row + LINE_H * 0.55;
   if (active) {
-    f.rect([LEFT.x + 12, spec.row - 2, LEFT.w - 24, LINE_H], {
-      fill: f.theme.accent,
-      alpha: 0.09,
-    });
-    f.rect([LEFT.x + 12, spec.row - 2, 3, LINE_H], f.theme.accent);
+    drawActiveLine(f, spec.row);
   }
-  f.text(String(spec.index + 1).padStart(3, ' '), GUTTER_X, midY, {
+  f.text(String(spec.index + 1).padStart(2, ' '), GUTTER_X, midY, {
     align: 'right',
-    font: FONT_MONO,
-    size: spec.size - 3,
-    color: active ? f.theme.accent : INK.gutter,
+    font: MONO,
+    size: 24,
+    color: active ? palette.paper : '#484c54',
     baseline: 'middle',
   });
   const chars = Math.ceil((LINES[spec.index] ?? '').length * reveal);
@@ -360,60 +297,232 @@ function drawRow(f: Frame, spec: RowSpec): void {
 }
 
 function drawCode(f: Frame): void {
-  const charW = f.measureText('0', { font: FONT_MONO, size: CODE_SIZE });
+  const charW = f.measureText('0', { font: MONO, size: CODE_SIZE });
   const top = editorScroll(f.time);
   const first = Math.floor(top);
-  for (let offset = 0; offset <= VISIBLE + 1; offset += 1) {
-    const index = first + offset;
-    if (index >= LINE_COUNT) {
-      break;
+  f.withClip({ rect: [EDITOR.x, CODE_CLIP_Y, EDITOR.w, VISIBLE * LINE_H + 12] }, () => {
+    for (let offset = 0; offset <= VISIBLE; offset += 1) {
+      const index = first + offset;
+      if (index >= LINE_COUNT) {
+        break;
+      }
+      const row = CODE_TOP + (index - top) * LINE_H;
+      drawRow(f, { index, row, charW, size: CODE_SIZE });
     }
-    const row = CODE_TOP + (index - top) * LINE_H;
-    if (row > CODE_TOP + (VISIBLE - 1) * LINE_H + 4) {
-      break;
-    }
-    drawRow(f, { index, row, charW, size: CODE_SIZE });
+  });
+}
+
+function currentColumn(time: number): number {
+  const index = activeIndex(time);
+  const reveal = revealAt(time, index);
+  return Math.ceil((LINES[index] ?? '').length * reveal) + 1;
+}
+
+function drawEditorCaption(f: Frame): void {
+  const line = activeIndex(f.time) + 1;
+  const caption = { font: MONO, size: 24, color: palette.muted, baseline: 'middle' as const };
+  f.text(`ln ${line} · col ${currentColumn(f.time)}`, EDITOR.x, CAPTION_Y, {
+    ...caption,
+    align: 'left',
+  });
+  f.text(`${LINE_COUNT} lines`, EDITOR.x + EDITOR.w, CAPTION_Y, {
+    ...caption,
+    align: 'right',
+  });
+}
+
+function drawPreviewCaption(f: Frame): void {
+  const caption = { font: MONO, size: 24, color: palette.muted, baseline: 'middle' as const };
+  f.text('1920 × 1080 · 60 fps', PREVIEW.x, CAPTION_Y, { ...caption, align: 'left' });
+  const frame = String(Math.floor(f.time * FPS)).padStart(4, '0');
+  f.text(`frame ${frame}`, PREVIEW.x + PREVIEW.w, CAPTION_Y, { ...caption, align: 'right' });
+}
+
+function drawFooter(f: Frame): void {
+  const caption = { font: MONO, size: 24, color: palette.muted, baseline: 'middle' as const };
+  f.text('deterministic · one function of time', MARGIN, FOOTER_Y, {
+    ...caption,
+    align: 'left',
+  });
+  f.drawCredits({
+    position: 'bottom-right',
+    margin: MARGIN,
+    fontSize: 24,
+    color: palette.muted,
+    outlineWidth: 0,
+    showLicence: false,
+    alpha: 1,
+  });
+  const track = W - MARGIN * 2;
+  f.rect([MARGIN, PROGRESS_Y, track, 2], { fill: HAIRLINE });
+  const bar = clamp01(f.time / DURATION);
+  if (bar > 0) {
+    f.rect([MARGIN, PROGRESS_Y, Math.max(2, track * bar), 2], palette.accent);
   }
 }
 
-function drawEditorStatus(f: Frame): void {
-  f.rect([LEFT.x + 1, STATUS_Y, LEFT.w - 2, STATUS_H], { fill: INK.chrome });
-  f.line([LEFT.x, STATUS_Y], [LEFT.x + LEFT.w, STATUS_Y], {
-    stroke: f.theme.border,
-    width: 1.5,
-  });
-  const midY = STATUS_Y + STATUS_H / 2;
-  f.text('main  TypeScript', LEFT.x + 24, midY, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 18,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  const line = Math.min(activeIndex(f.time) + 1, LINE_COUNT);
-  const label = 'ln ' + String(line).padStart(3, ' ') + ' / ' + LINE_COUNT + '   UTF-8';
-  f.text(label, LEFT.x + LEFT.w - 24, midY, {
-    align: 'right',
-    font: FONT_MONO,
-    size: 18,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-  const bar = clamp01((f.time - TYPE_AT) / (LINE_COUNT * LINE_STEP));
-  const barX = LEFT.x + LEFT.w / 2 - 150;
-  f.roundedRect([barX, midY - 4, 300, 8], 4, { fill: '#1b2a42' });
-  if (bar > 0) {
-    f.roundedRect([barX, midY - 4, Math.max(8, 300 * bar), 8], 4, { fill: f.theme.accent });
+function drawMapTitle(f: Frame): void {
+  const alpha = clamp01((f.time - cues.plate) / 0.4);
+  if (alpha <= 0) {
+    return;
   }
+  const x = PREVIEW.x + 30;
+  const y = PREVIEW.y + PREVIEW.h - 62;
+  f.withAlpha(alpha, () => {
+    f.text('London to Rome', x, y, {
+      align: 'left',
+      font: SERIF,
+      size: 62,
+      color: palette.paper,
+      baseline: 'middle',
+    });
+  });
 }
 
 function drawStage(f: Frame): void {
   drawScrim(f);
-  drawPreviewChrome(f);
-  drawScreenChrome(f);
-  drawEditorChrome(f);
+  drawPreviewFrame(f);
+  drawMasthead(f);
+  drawBreadcrumb(f);
   drawCode(f);
-  drawEditorStatus(f);
+  drawEditorCaption(f);
+  drawPreviewCaption(f);
+  drawFooter(f);
+  drawMapTitle(f);
+}
+
+function drawStop(f: Frame, stop: StopSpec): number {
+  const appear = clamp01((f.time - cues.route - stop.offset) / 0.25);
+  if (appear <= 0) {
+    return 0;
+  }
+  const [x, y] = f.screen(stop.at);
+  f.circle([x, y], 7, { fill: palette.paper, stroke: palette.ink, lineWidth: 3, alpha: appear });
+  f.text(stop.name, x + stop.dx, y + 1, {
+    align: stop.align,
+    font: MONO,
+    size: 26,
+    weight: 500,
+    color: palette.paper,
+    strokeColor: palette.ink,
+    strokeWidth: 5,
+    baseline: 'middle',
+    alpha: appear,
+  });
+  return appear;
+}
+
+function drawStops(f: Frame): void {
+  for (const stop of STOPS) {
+    drawStop(f, stop);
+  }
+}
+
+function drawPulse(f: Frame): void {
+  const p = f.tween('route', 3.4);
+  if (p <= 0 || p >= 1) {
+    return;
+  }
+  const [x, y] = f.screen(pointAlongRoute(ROUTE, p));
+  const phase = (f.time * 1.5) % 1;
+  f.circle([x, y], 12 + phase * 26, {
+    stroke: palette.accent,
+    width: 2.5,
+    alpha: (1 - phase) * 0.6,
+  });
+}
+
+function drawDim(f: Frame): void {
+  const alpha = clamp01((f.time - cues.outro) / 0.35) * 0.97;
+  if (alpha > 0) {
+    f.rect([0, 0, W, H], { fill: palette.ink, alpha });
+  }
+}
+
+function fadeIn(f: Frame, delay: number, draw: () => void): void {
+  const alpha = clamp01((f.time - cues.outro - delay) / 0.5);
+  if (alpha > 0) {
+    f.withAlpha(alpha, draw);
+  }
+}
+
+function drawEndTitle(f: Frame): void {
+  const head = `${LINE_COUNT} lines`;
+  const arrow = ' → ';
+  const tail = '1080p60 MP4';
+  const style = {
+    align: 'left' as const,
+    font: SERIF,
+    size: 128,
+    color: palette.paper,
+    baseline: 'middle' as const,
+  };
+  const headW = f.measureText(head, style);
+  const arrowW = f.measureText(arrow, style);
+  const tailW = f.measureText(tail, style);
+  const x = W / 2 - (headW + arrowW + tailW) / 2;
+  f.rect([W / 2 - 48, 352, 96, 4], palette.accent);
+  f.text(head, x, 470, style);
+  f.text(arrow, x + headW, 470, { ...style, color: palette.accent });
+  f.text(tail, x + headW + arrowW, 470, style);
+}
+
+function drawEndCommand(f: Frame): void {
+  const prompt = '$ ';
+  const command = 'bun run demo:render code-to-video';
+  const style = {
+    align: 'left' as const,
+    font: MONO,
+    size: 34,
+    color: palette.paper,
+    baseline: 'middle' as const,
+  };
+  const promptW = f.measureText(prompt, style);
+  const commandW = f.measureText(command, style);
+  const x = W / 2 - (promptW + commandW) / 2;
+  f.text(prompt, x, 612, { ...style, color: palette.accent });
+  f.text(command, x + promptW, 612, style);
+}
+
+function drawEndNote(f: Frame): void {
+  f.text('one TypeScript file · every frame a function of time', W / 2, 688, {
+    align: 'center',
+    font: SANS,
+    size: 28,
+    color: palette.muted,
+    baseline: 'middle',
+  });
+}
+
+function drawEndCard(f: Frame): void {
+  fadeIn(f, 0, () => drawEndTitle(f));
+  fadeIn(f, 0.16, () => drawEndCommand(f));
+  fadeIn(f, 0.3, () => drawEndNote(f));
+}
+
+function drawPanel(f: Frame, world: WorldMap): void {
+  worldLayer(world, {
+    grid: false,
+    land: { fill: '#15171d' },
+    borders: { stroke: '#2a2e37', width: 1 },
+    alpha: f.tween('map', 1.4),
+  })(f);
+}
+
+function mapLayers(world: WorldMap): SceneLayer[] {
+  return [
+    (f) => drawPanel(f, world),
+    route(ROUTE, {
+      progress: progress('route', 3.4),
+      width: 5,
+      color: palette.accent,
+      head: true,
+      until: 'outro',
+      exit: 'fade',
+    }),
+    (f) => drawFaded(f, { inAt: 0, outAt: cues.outro, fade: 0.3, draw: drawStops }),
+    (f) => drawFaded(f, { inAt: cues.route, outAt: cues.outro, fade: 0.3, draw: drawPulse }),
+  ];
 }
 
 interface FadeSpec {
@@ -426,171 +535,21 @@ interface FadeSpec {
 function drawFaded(f: Frame, spec: FadeSpec): void {
   const alpha =
     clamp01((f.time - spec.inAt) / spec.fade) * clamp01((spec.outAt - f.time) / spec.fade);
-  if (alpha <= 0) {
-    return;
+  if (alpha > 0) {
+    f.withAlpha(alpha, () => spec.draw(f));
   }
-  f.withAlpha(alpha, () => spec.draw(f));
-}
-
-function drawPulse(f: Frame): void {
-  const p = f.tween('route', 3.8);
-  if (p <= 0 || p >= 1) {
-    return;
-  }
-  const [x, y] = f.screen(pointAlongRoute(ROUTE, p));
-  const phase = (f.time * 1.6) % 1;
-  f.circle([x, y], 14 + phase * 28, {
-    stroke: f.theme.accent,
-    width: 3,
-    alpha: (1 - phase) * 0.8,
-  });
-}
-
-function drawTitlePlate(f: Frame): void {
-  const x = MAP.x + 26;
-  const baseY = MAP.y + MAP.h - 144;
-  f.text('London → Rome', x, baseY + 40, {
-    align: 'left',
-    size: 44,
-    weight: 800,
-    baseline: 'middle',
-  });
-  f.text('four coordinates, one map', x, baseY + 86, {
-    align: 'left',
-    size: 24,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-}
-
-function drawDim(f: Frame): void {
-  f.rect([0, 0, W, H], { fill: '#04070e', alpha: 0.78 });
-}
-
-function drawEndReceipt(f: Frame): void {
-  const head = LINE_COUNT + ' lines';
-  const tail = ' → 1080p60 MP4';
-  const size = 92;
-  const headW = f.measureText(head, { size, weight: 800 });
-  const tailW = f.measureText(tail, { size, weight: 800 });
-  const startX = W / 2 - (headW + tailW) / 2;
-  f.text(head, startX, 478, {
-    align: 'left',
-    size,
-    weight: 800,
-    color: f.theme.accent,
-    baseline: 'middle',
-  });
-  f.text(tail, startX + headW, 478, {
-    align: 'left',
-    size,
-    weight: 800,
-    color: f.theme.foreground,
-    baseline: 'middle',
-  });
-}
-
-function drawCommandChip(f: Frame): void {
-  f.roundedRect([W / 2 - 420, 552, 840, 84], 16, {
-    fill: INK.chrome,
-    stroke: f.theme.border,
-    lineWidth: 2,
-  });
-  f.text('$ bun run demo:render code-to-video', W / 2, 594, {
-    align: 'center',
-    font: FONT_MONO,
-    size: 32,
-    color: f.theme.accent,
-    baseline: 'middle',
-  });
-}
-
-function drawEndPlate(f: Frame): void {
-  f.text('CODE-TO-VIDEO', W / 2, 380, {
-    align: 'center',
-    font: FONT_MONO,
-    size: 24,
-    color: f.theme.accent,
-    letterSpacing: 6,
-    baseline: 'middle',
-  });
-  drawEndReceipt(f);
-  drawCommandChip(f);
-  f.text('one file of TypeScript · every frame a function of time', W / 2, 700, {
-    align: 'center',
-    size: 27,
-    color: f.theme.muted,
-    baseline: 'middle',
-  });
-}
-
-const THEME = {
-  background: '#060a14',
-  foreground: '#eef4ff',
-  muted: '#8fa7c7',
-  accent: '#58d5ff',
-  border: '#27406a',
-  water: '#0a1c34',
-  land: '#1b3559',
-};
-
-const PLATE_SKIN = {
-  tint: '#0b1322',
-  border: '#2a4166',
-  borderWidth: 1.5,
-};
-
-function mapLayers(world: WorldMap): SceneLayer[] {
-  return [
-    (f) => drawBackdrop(f),
-    worldLayer(world, { grid: { labels: false }, alpha: (f) => f.tween('map', 1.6) }),
-    route(ROUTE, {
-      progress: progress('route', 3.8),
-      width: 6,
-      color: '#58d5ff',
-      head: true,
-      until: 'outro',
-      exit: 'fade',
-    }),
-    ...STOPS.map(([name, at, offset]) =>
-      marker(at, name, {
-        at: ['route', offset],
-        until: 'outro',
-        exit: 'fade',
-        enter: 'pop',
-        color: '#58d5ff',
-        labelStyle: { size: 22, weight: 600 },
-      }),
-    ),
-    (f) => drawFaded(f, { inAt: cues.route, outAt: cues.outro, fade: 0.4, draw: drawPulse }),
-  ];
 }
 
 function overlayLayers(): SceneLayer[] {
-  return [
-    (f) => drawFaded(f, { inAt: cues.intro, outAt: cues.outro, fade: 0.4, draw: drawStage }),
-    plate(
-      [MAP.x + 24, MAP.y + MAP.h - 152, 500, 128],
-      {
-        ...PLATE_SKIN,
-        at: 'plate',
-        until: 'outro',
-        enter: 'rise',
-        exit: 'fade',
-        radius: 18,
-        tintAlpha: 0.75,
-      },
-      drawTitlePlate,
-    ),
-    (f) =>
-      drawFaded(f, { inAt: cues.outro, outAt: Number.POSITIVE_INFINITY, fade: 0.4, draw: drawDim }),
-    plate(
-      [300, 322, 1320, 440],
-      { ...PLATE_SKIN, at: 'outro', enter: 'rise', radius: 26, tintAlpha: 0.82 },
-      drawEndPlate,
-    ),
-  ];
+  return [(f) => drawStage(f), (f) => drawDim(f), (f) => drawEndCard(f)];
 }
+
+const THEME = demoTheme({
+  water: palette.ink,
+  land: '#15171d',
+  border: HAIRLINE,
+  plate: palette.ink,
+});
 
 export default defineScene({
   name: 'code-to-video',
@@ -604,18 +563,10 @@ export default defineScene({
       duration: DURATION,
       markers: cues,
       theme: THEME,
-      attribution: [
-        {
-          text: 'Natural Earth',
-          url: 'https://www.naturalearthdata.com',
-          licence: 'Public domain',
-        },
-      ],
       camera: [
         ['intro', CAM_WORLD],
         ['push', CAM_WORLD],
-        ['route', CAM_EUROPE],
-        ['plate', CAM_CLOSE],
+        ['plate', CAM_EUROPE],
       ],
       render: [...mapLayers(world), ...overlayLayers()],
     }),

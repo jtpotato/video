@@ -19,7 +19,7 @@ video/
 │   ├── code-to-video/
 │   │   ├── src/
 │   │   │   ├── source.ts                    # Demo: code-to-video — the snippet this demo types out as its own source
-│   │   │   └── video.ts                     # Demo: code-to-video — split screen: a snippet types itself out beside the frame it renders
+│   │   │   └── video.ts                     # Demo: code-to-video — a snippet types itself out beside the frame it renders
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── hello/
