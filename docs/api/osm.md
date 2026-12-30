@@ -256,6 +256,109 @@ function createBakedBasemap(
 | `data`    | `GeoJSONFeatureCollection` | OSM FeatureCollection JSON (validated with `asGeoJSON()`).                                          |
 | `options` | `BakedBasemapOptions`      | Palette, layers, styles, sizing, fallback, missing-platform, and attribution extras. (default `{}`) |
 
+### `BasemapScaleFade`
+
+Visible-lon-span fade range for one baked basemap scale.
+
+| Field  | Type     | Description                                                                                    |
+| ------ | -------- | ---------------------------------------------------------------------------------------------- |
+| `from` | `number` | Visible longitude span (degrees) where the scale is fully opaque; smaller spans stay at 1.     |
+| `to`   | `number` | Visible longitude span (degrees) where the scale is fully transparent; larger spans stay at 0. |
+
+### `BasemapScale`
+
+One baked scale (close-up or overview) of a multi-scale basemap place.
+
+| Field         | Type                                            | Description                                                                                                                                                      |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bbox`        | `GeoBounds`                                     | Geographic bounds of the baked raster (`BBox` tuple or `{ west, south, east, north }`).                                                                          |
+| `data`        | `GeoJSONFeatureCollection`                      | OSM FeatureCollection JSON for this scale (validated when baked).                                                                                                |
+| `span`        | `number`                                        | Visible lon span (degrees) the raster is sized for (see `BakeOsmOptions.span`).                                                                                  |
+| `layers?`     | `readonly OsmLayer[]`                           | Only draw these OSM layers (default: all layers).                                                                                                                |
+| `oversample?` | `number`                                        | Raster pixel density multiplier relative to the target viewport.                                                                                                 |
+| `fade?`       | `BasemapScaleFade`                              | Fade out as the visible lon span grows past this range (default: always opaque).                                                                                 |
+| `underlay?`   | `string \| ((frame: Frame) => string) \| false` | Fill baked under transparent raster pixels: a color, a per-frame resolver, or `false` for no fill. Defaults to the shared `background`, else `frame.theme.land`. |
+
+### `BasemapPlace`
+
+One place (city, region, …) with its ordered baked scales.
+
+| Field    | Type                      | Description                                                 |
+| -------- | ------------------------- | ----------------------------------------------------------- |
+| `key`    | `K`                       | Place key returned by `select()` (unique across places).    |
+| `scales` | `readonly BasemapScale[]` | Scales drawn bottom to top, for example `[region, detail]`. |
+
+### `MultiScaleBasemapShared`
+
+Shared baked-basemap options applied to every scale of a `multiScaleBasemap()`.
+
+```ts
+type MultiScaleBasemapShared = Omit< BakedBasemapOptions, 'alpha' | 'layers' | 'oversample' | 'span' | 'viewport' >
+```
+
+### `MultiScaleBasemapOptions`
+
+Options for `multiScaleBasemap()`.
+
+| Field           | Type                         | Description                                                                                                                                                      |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `places`        | `readonly BasemapPlace<K>[]` | Places that can be active (non-empty, unique keys).                                                                                                              |
+| `select?`       | `(frame: Frame) => K`        | Active place key each frame; defaults to the place whose first scale bbox center is nearest the camera center.                                                   |
+| `viewport?`     | `Size`                       | Viewport the rasters are sized for (default 1920×1080).                                                                                                          |
+| `basemap?`      | `MultiScaleBasemapShared`    | Palette, styles, edge fade, background, fallback, missing-platform, and attribution options shared by every scale.                                               |
+| `coverageFade?` | `number \| false`            | Viewport-coverage fade threshold for every scale: a scale fades out as its bbox covers less than this fraction of the viewport (default 0.35; `false` disables). |
+
+### `MultiScaleBasemap`
+
+Callable multi-scale baked-basemap layer; draws the active place's scales in order.
+
+Extends `SourcedDraw`.
+
+| Field                                           | Type                          | Description                                                                                                                                    |
+| ----------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draw(frame: Frame)`                            | `boolean`                     | Draw the active place's scales bottom to top at their per-frame alpha, crediting the drawn data; returns `true` when any scale drew.           |
+| `(frame: Frame)`                                | `void`                        | Layer form: `render: [basemap]`.                                                                                                               |
+| `placeAt(frame: Frame)`                         | `K`                           | Active place key for `frame` (from `select()`, else nearest to the camera center).                                                             |
+| `scaleAlpha(frame: Frame, scaleIndex?: number)` | `number`                      | Effective opacity (0..1) of scale `scaleIndex` of the active place at `frame`: the visible-span fade multiplied by the viewport-coverage fade. |
+| `sources`                                       | `readonly AttributedSource[]` | Attributed data/options sources drawn by this layer.                                                                                           |
+
+### `multiScaleBasemap`
+
+Compose a place's baked basemap scales into one callable layer.
+
+Each place lists baked scales bottom to top (for example a regional overview and a city close-up), baked lazily once with `createBakedBasemap()` and drawn in order at a per-frame alpha: the visible-lon-span fade (`BasemapScale.fade`) multiplied by a viewport-coverage fade that hides a raster before its bbox edge enters the frame. The active place each frame comes from `select(frame)`, defaulting to the place whose first scale bbox center is nearest the camera center. Each scale can bake an underlay fill (`BasemapScale.underlay`, defaulting to the shared `background` or `frame.theme.land`), and attributed scale data plus `basemap.attribution` are credited on draw and exposed through `.sources`.
+
+Call the result as a layer (`render: [basemap]`) or with `basemap.draw(frame)`; `placeAt(frame)` and `scaleAlpha(frame, scaleIndex)` expose the active place and a scale's opacity for companion layers (such as terrain that fades with the overview).
+
+**Example**
+
+```ts
+const basemap = multiScaleBasemap({
+  places: [
+    {
+      key: 'seoul',
+      scales: [
+        { bbox: regionBbox, data: region, span: 0.2, fade: { from: 0.34, to: 0.95 } },
+        { bbox: cityBbox, data: city, span: 0.075, fade: { from: 0.075, to: 0.09 } },
+      ],
+    },
+  ],
+  viewport: { width: 1920, height: 1080 },
+  basemap: { ...printMapKit().basemapOptions, edgeFade: 0.035 },
+});
+// in render(frame): basemap(f);
+```
+
+```ts
+function multiScaleBasemap<K extends string = string>(
+  options: MultiScaleBasemapOptions<K>,
+): MultiScaleBasemap<K>
+```
+
+| Parameter | Type                          | Description                                                                                            |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `options` | `MultiScaleBasemapOptions<K>` | Places and scales, optional `select()`, viewport, shared basemap options, and coverage-fade threshold. |
+
 ### `PointsOptions`
 
 Options for `drawPoints()` / `f.points()`.
