@@ -1,5 +1,6 @@
 /** @layout OSM layer styles, basemap drawing, and screen-space point lists */
 
+import { clamp01 } from '../core/animation.ts';
 import type { Bounds, Camera, Size, Vec2 } from '../core/camera.ts';
 import { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
@@ -24,10 +25,12 @@ import {
 } from './geojson.ts';
 import { locationToScreen } from './overlay.ts';
 import {
+  bboxViewportCoverage,
   type GeoBounds,
   type LonLat,
   lonLatToBounds,
   lonLatToWorld,
+  visibleLonSpan,
   WORLD_SIZE,
   worldToLonLat,
 } from './projection.ts';
@@ -991,6 +994,404 @@ export function createBakedBasemap(
     enumerable: false,
   });
   return attachSources(layer, [data, options.attribution]);
+}
+
+/** Visible-lon-span fade range for one baked basemap scale. */
+export interface BasemapScaleFade {
+  /** Visible longitude span (degrees) where the scale is fully opaque; smaller spans stay at 1. */
+  from: number;
+  /** Visible longitude span (degrees) where the scale is fully transparent; larger spans stay at 0. */
+  to: number;
+}
+
+/** One baked scale (close-up or overview) of a multi-scale basemap place. */
+export interface BasemapScale {
+  /** Geographic bounds of the baked raster (`BBox` tuple or `{ west, south, east, north }`). */
+  bbox: GeoBounds;
+  /** OSM FeatureCollection JSON for this scale (validated when baked). */
+  data: GeoJSONFeatureCollection;
+  /** Visible lon span (degrees) the raster is sized for (see `BakeOsmOptions.span`). */
+  span: number;
+  /** Only draw these OSM layers (default: all layers). */
+  layers?: readonly OsmLayer[];
+  /** Raster pixel density multiplier relative to the target viewport. */
+  oversample?: number;
+  /** Fade out as the visible lon span grows past this range (default: always opaque). */
+  fade?: BasemapScaleFade;
+  /**
+   * Fill baked under transparent raster pixels: a color, a per-frame resolver, or
+   * `false` for no fill. Defaults to the shared `background`, else `frame.theme.land`.
+   */
+  underlay?: string | ((frame: Frame) => string) | false;
+}
+
+/** One place (city, region, …) with its ordered baked scales. */
+export interface BasemapPlace<K extends string = string> {
+  /** Place key returned by `select()` (unique across places). */
+  key: K;
+  /** Scales drawn bottom to top, for example `[region, detail]`. */
+  scales: readonly BasemapScale[];
+}
+
+/** Shared baked-basemap options applied to every scale of a `multiScaleBasemap()`. */
+export type MultiScaleBasemapShared = Omit<
+  BakedBasemapOptions,
+  'alpha' | 'layers' | 'oversample' | 'span' | 'viewport'
+>;
+
+/** Options for `multiScaleBasemap()`. */
+export interface MultiScaleBasemapOptions<K extends string = string> {
+  /** Places that can be active (non-empty, unique keys). */
+  places: readonly BasemapPlace<K>[];
+  /**
+   * Active place key each frame; defaults to the place whose first scale bbox center
+   * is nearest the camera center.
+   */
+  select?: (frame: Frame) => K;
+  /** Viewport the rasters are sized for (default 1920×1080). */
+  viewport?: Size;
+  /**
+   * Palette, styles, edge fade, background, fallback, missing-platform, and
+   * attribution options shared by every scale.
+   */
+  basemap?: MultiScaleBasemapShared;
+  /**
+   * Viewport-coverage fade threshold for every scale: a scale fades out as its bbox
+   * covers less than this fraction of the viewport (default 0.35; `false` disables).
+   */
+  coverageFade?: number | false;
+}
+
+/** Callable multi-scale baked-basemap layer; draws the active place's scales in order. */
+export interface MultiScaleBasemap<K extends string = string> extends SourcedDraw {
+  /**
+   * Draw the active place's scales bottom to top at their per-frame alpha, crediting
+   * the drawn data; returns `true` when any scale drew.
+   *
+   * @param frame Current frame.
+   */
+  draw(frame: Frame): boolean;
+  /** Layer form: `render: [basemap]`. */
+  (frame: Frame): void;
+  /**
+   * Active place key for `frame` (from `select()`, else nearest to the camera center).
+   *
+   * @param frame Current frame.
+   */
+  placeAt(frame: Frame): K;
+  /**
+   * Effective opacity (0..1) of scale `scaleIndex` of the active place at `frame`:
+   * the visible-span fade multiplied by the viewport-coverage fade.
+   *
+   * @param frame Current frame.
+   * @param scaleIndex Scale index within the active place (default 0, the bottom scale).
+   */
+  scaleAlpha(frame: Frame, scaleIndex?: number): number;
+  /** Attributed data/options sources drawn by this layer. */
+  readonly sources: readonly AttributedSource[];
+}
+
+const DEFAULT_COVERAGE_FADE = 0.35;
+
+interface ScaleState {
+  scale: BasemapScale;
+  basemap?: BakedBasemap;
+}
+
+interface PlaceState<K extends string> {
+  key: K;
+  scales: ScaleState[];
+  center: Vec2;
+}
+
+interface CompositorState<K extends string> {
+  places: readonly PlaceState<K>[];
+  select?: (frame: Frame) => K;
+  shared: MultiScaleBasemapShared | undefined;
+  viewport: Size | undefined;
+  coverageStart: number | false;
+}
+
+function validateFade(fade: BasemapScaleFade, label: string): void {
+  if (
+    !Number.isFinite(fade.from) ||
+    !Number.isFinite(fade.to) ||
+    fade.from < 0 ||
+    fade.to <= fade.from
+  ) {
+    throw new Error(`${label} fade must satisfy 0 <= from < to`);
+  }
+}
+
+function validateScale(scale: BasemapScale, label: string): void {
+  const bounds = lonLatToBounds(scale.bbox);
+  if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) {
+    throw new Error(`${label} bbox must be non-empty`);
+  }
+  positiveNumber(scale.span, `${label} span`);
+  if (scale.oversample !== undefined) {
+    positiveNumber(scale.oversample, `${label} oversample`);
+  }
+  if (scale.fade) {
+    validateFade(scale.fade, label);
+  }
+}
+
+function validatePlace<K extends string>(place: BasemapPlace<K>, keys: Set<string>): void {
+  if (typeof place.key !== 'string' || place.key.length === 0) {
+    throw new Error('multiScaleBasemap() place keys must be non-empty strings');
+  }
+  if (keys.has(place.key)) {
+    throw new Error(`multiScaleBasemap() duplicate place key "${place.key}"`);
+  }
+  keys.add(place.key);
+  if (place.scales.length === 0) {
+    throw new Error(`multiScaleBasemap() place "${place.key}" needs at least one scale`);
+  }
+  place.scales.forEach((scale, index) =>
+    validateScale(scale, `multiScaleBasemap() place "${place.key}" scale ${index}`),
+  );
+}
+
+function validatePlaces<K extends string>(places: readonly BasemapPlace<K>[]): void {
+  if (places.length === 0) {
+    throw new Error('multiScaleBasemap() needs at least one place');
+  }
+  const keys = new Set<string>();
+  for (const place of places) {
+    validatePlace(place, keys);
+  }
+}
+
+function resolveCoverageFade(coverageFade: number | false | undefined): number | false {
+  if (coverageFade === false) {
+    return false;
+  }
+  const start = coverageFade ?? DEFAULT_COVERAGE_FADE;
+  if (!Number.isFinite(start) || start < 0 || start >= 1) {
+    throw new Error('coverageFade must be a number from 0 (inclusive) to 1 (exclusive), or false');
+  }
+  return start;
+}
+
+function validateSharedOptions(
+  shared: MultiScaleBasemapShared | undefined,
+  viewport: Size | undefined,
+): void {
+  resolveBakeViewport(viewport);
+  if (!shared) {
+    return;
+  }
+  resolveEdgeFade(shared.edgeFade);
+  if (shared.width !== undefined) {
+    positiveNumber(shared.width, 'width');
+  }
+  if (shared.targetZoom !== undefined) {
+    positiveNumber(shared.targetZoom, 'targetZoom');
+  }
+}
+
+function spanFade(span: number, fade: BasemapScaleFade | undefined): number {
+  if (!fade) {
+    return 1;
+  }
+  return clamp01((fade.to - span) / (fade.to - fade.from));
+}
+
+function coverageFade(coverage: number, start: number | false): number {
+  if (start === false) {
+    return 1;
+  }
+  const t = clamp01((coverage - start) / (1 - start));
+  return t * t * (3 - 2 * t);
+}
+
+function scaleAlphaAt(scale: BasemapScale, frame: Frame, coverageStart: number | false): number {
+  const span = visibleLonSpan(frame.camera, frame.size);
+  const coverage = bboxViewportCoverage(scale.bbox, frame.camera, frame.size);
+  return spanFade(span, scale.fade) * coverageFade(coverage, coverageStart);
+}
+
+function placeCenter(place: BasemapPlace): Vec2 {
+  const bounds = lonLatToBounds(place.scales[0]!.bbox);
+  return [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
+}
+
+function placeStates<K extends string>(places: readonly BasemapPlace<K>[]): PlaceState<K>[] {
+  return places.map((place) => ({
+    key: place.key,
+    scales: place.scales.map((scale) => ({ scale })),
+    center: placeCenter(place),
+  }));
+}
+
+function nearestPlace<K extends string>(
+  places: readonly PlaceState<K>[],
+  camera: Camera,
+): PlaceState<K> {
+  let best = places[0]!;
+  let bestDistance = Infinity;
+  for (const place of places) {
+    const distance = Math.hypot(camera.x - place.center[0], camera.y - place.center[1]);
+    if (distance < bestDistance) {
+      best = place;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function lookupPlace<K extends string>(
+  places: readonly PlaceState<K>[],
+  key: string,
+): PlaceState<K> {
+  const place = places.find((entry) => entry.key === key);
+  if (!place) {
+    throw new Error(`multiScaleBasemap() select() returned unknown place "${key}"`);
+  }
+  return place;
+}
+
+function activePlace<K extends string>(state: CompositorState<K>, frame: Frame): PlaceState<K> {
+  if (state.select) {
+    return lookupPlace(state.places, state.select(frame));
+  }
+  return nearestPlace(state.places, frame.camera);
+}
+
+function scaleUnderlay(
+  scale: BasemapScale,
+  shared: MultiScaleBasemapShared | undefined,
+  frame: Frame,
+): string | undefined {
+  if (scale.underlay === false) {
+    return undefined;
+  }
+  if (typeof scale.underlay === 'string') {
+    return scale.underlay;
+  }
+  if (typeof scale.underlay === 'function') {
+    return scale.underlay(frame);
+  }
+  return shared?.background ?? frame.theme.land;
+}
+
+interface ScaleBuild<K extends string> {
+  scale: BasemapScale;
+  state: CompositorState<K>;
+  frame: Frame;
+}
+
+function buildScaleBasemap<K extends string>({ scale, state, frame }: ScaleBuild<K>): BakedBasemap {
+  return createBakedBasemap(scale.bbox, scale.data, {
+    ...state.shared,
+    viewport: state.viewport,
+    span: scale.span,
+    layers: scale.layers,
+    oversample: scale.oversample,
+    background: scaleUnderlay(scale, state.shared, frame),
+    alpha: (f) => scaleAlphaAt(scale, f, state.coverageStart),
+  });
+}
+
+function drawScale<K extends string>(
+  scaleState: ScaleState,
+  state: CompositorState<K>,
+  frame: Frame,
+): boolean {
+  scaleState.basemap ??= buildScaleBasemap({ scale: scaleState.scale, state, frame });
+  return scaleState.basemap.draw(frame);
+}
+
+function drawPlace<K extends string>(
+  place: PlaceState<K>,
+  state: CompositorState<K>,
+  frame: Frame,
+): boolean {
+  let drew = false;
+  for (const scaleState of place.scales) {
+    if (drawScale(scaleState, state, frame)) {
+      drew = true;
+    }
+  }
+  return drew;
+}
+
+function activeScaleAlpha<K extends string>(
+  state: CompositorState<K>,
+  frame: Frame,
+  scaleIndex: number,
+): number {
+  const place = activePlace(state, frame);
+  const scaleState = place.scales[scaleIndex];
+  if (!scaleState) {
+    throw new Error(
+      `multiScaleBasemap() scale index ${scaleIndex} is out of range for place "${place.key}"`,
+    );
+  }
+  return scaleAlphaAt(scaleState.scale, frame, state.coverageStart);
+}
+
+/**
+ * Compose a place's baked basemap scales into one callable layer.
+ *
+ * Each place lists baked scales bottom to top (for example a regional overview and a
+ * city close-up), baked lazily once with `createBakedBasemap()` and drawn in order at a
+ * per-frame alpha: the visible-lon-span fade (`BasemapScale.fade`) multiplied by a
+ * viewport-coverage fade that hides a raster before its bbox edge enters the frame.
+ * The active place each frame comes from `select(frame)`, defaulting to the place whose
+ * first scale bbox center is nearest the camera center. Each scale can bake an underlay
+ * fill (`BasemapScale.underlay`, defaulting to the shared `background` or
+ * `frame.theme.land`), and attributed scale data plus `basemap.attribution` are credited
+ * on draw and exposed through `.sources`.
+ *
+ * Call the result as a layer (`render: [basemap]`) or with `basemap.draw(frame)`;
+ * `placeAt(frame)` and `scaleAlpha(frame, scaleIndex)` expose the active place and a
+ * scale's opacity for companion layers (such as terrain that fades with the overview).
+ *
+ * @param options Places and scales, optional `select()`, viewport, shared basemap options, and coverage-fade threshold.
+ *
+ * @example
+ * ```ts
+ * const basemap = multiScaleBasemap({
+ *   places: [
+ *     {
+ *       key: 'seoul',
+ *       scales: [
+ *         { bbox: regionBbox, data: region, span: 0.2, fade: { from: 0.34, to: 0.95 } },
+ *         { bbox: cityBbox, data: city, span: 0.075, fade: { from: 0.075, to: 0.09 } },
+ *       ],
+ *     },
+ *   ],
+ *   viewport: { width: 1920, height: 1080 },
+ *   basemap: { ...printMapKit().basemapOptions, edgeFade: 0.035 },
+ * });
+ * // in render(frame): basemap(f);
+ * ```
+ */
+export function multiScaleBasemap<K extends string = string>(
+  options: MultiScaleBasemapOptions<K>,
+): MultiScaleBasemap<K> {
+  validatePlaces(options.places);
+  validateSharedOptions(options.basemap, options.viewport);
+  const state: CompositorState<K> = {
+    places: placeStates(options.places),
+    select: options.select,
+    shared: options.basemap,
+    viewport: options.viewport,
+    coverageStart: resolveCoverageFade(options.coverageFade),
+  };
+  const draw = (frame: Frame): boolean => drawPlace(activePlace(state, frame), state, frame);
+  const layer = ((frame: Frame): void => {
+    draw(frame);
+  }) as MultiScaleBasemap<K>;
+  Object.assign(layer, {
+    draw,
+    placeAt: (frame: Frame) => activePlace(state, frame).key,
+    scaleAlpha: (frame: Frame, scaleIndex = 0) => activeScaleAlpha(state, frame, scaleIndex),
+  });
+  const sources = options.places.flatMap((place) => place.scales.map((scale) => scale.data));
+  return attachSources(layer, [...sources, options.basemap?.attribution]);
 }
 
 /** Options for `drawPoints()` / `f.points()`. */

@@ -81,6 +81,7 @@ never fetches or awaits anything (see §4).
 | Multi-leg trip with via stops         | `const trip: JourneySpec = { legs, origin }`; `journeyLayer(trip)` + `journeyCamera(trip, options)`; state via `.stateAt(time, markers)` / `.state(frame)`                                                                                                                | hand-written `f.journey()` wrapper or manual `f.track`/`f.train`/`f.station`                                   |
 | Follow camera                         | `journeyCamera(trip, { span, lookAhead, markers })` with `.at(time, viewport, markers?)` / `.stateAt` / `.timing` / `.end`                                                                                                                                                | hand-written `(f) => camera` that re-derives timing                                                            |
 | Baked city basemap                    | `createBakedBasemap(bbox, data, { ...basemapOptions, span, viewport, oversample })` — callable `Draw` with built-in live fallback and credits                                                                                                                             | `bakeOsmBasemap()` + hand-computed `width`/`targetZoom` math + `f.worldImage()`                                |
+| Multi-scale baked basemap             | `multiScaleBasemap({ places: [{ key, scales: [{ bbox, data, span, fade?, underlay? }] }], select?, viewport?, basemap?, coverageFade? })` — lazy scales per place, span + coverage fades, underlay, credits; `.placeAt()`/`.scaleAlpha()` for companion layers            | hand-rolled scale fades, place switching, and alpha math around `createBakedBasemap()`                         |
 | Geology story                         | `geologyVideo(geologyStory({ ...kigamStoryData(geology), targets, labels, legend }), { name, theme })`                                                                                                                                                                    | hand-assembling `f.geology` + `camera3d` keys + `groundLabels` + `geologyLegend`                               |
 | Theme, station, and pin styles        | `printMapKit()` (theme + station + `basemapOptions`, no avatar); `loadPrintPinKit(asset, import.meta.url)` for a lazy project avatar (or `printPinKit({ avatar })` for a preloaded image); or `printTheme()` / `printStationStyle`                                        | copying palette hexes and rebuilding `StationStyle` objects                                                    |
 | Credits                               | automatic from drawn data (`frame.credit` sink, `video.attribution` extras / `f.credit()`; `attribution: false` disables)                                                                                                                                                 | hand-listing every loaded object in `video.attribution`; `f.attribution()` only for immediate custom placement |
@@ -317,11 +318,25 @@ low-level pure export behind it and returns `undefined` without an offscreen can
 style?)` draws geographic bounds; `f.worldToScreen(worldPoint, camera?)` projects
 world pixels; `f.screen(lonLat)` projects geographic coordinates.
 
+**Multi-scale basemaps.** `multiScaleBasemap({ places, select?, viewport?,
+basemap?, coverageFade? })` composes places (each an ordered list of scales with
+`bbox`, `data`, `span`, optional `layers`/`oversample`/`fade`/`underlay`) into a
+callable `Draw`. Scales bake lazily with `createBakedBasemap()` and draw bottom to
+top at a per-frame alpha: the visible-lon-span `fade` (`from` opaque, `to`
+transparent) times a viewport-coverage fade (`coverageFade` start fraction,
+default 0.35, or `false`). `select(frame)` picks the active place (default:
+nearest first-scale bbox center to the camera); `.placeAt(frame)` and
+`.scaleAlpha(frame, scaleIndex?)` expose that choice for companion layers, and
+`.sources` + automatic credits cover every scale's data and shared `attribution`.
+`underlay` (color, per-frame function, or `false`) bakes the fill under
+transparent raster pixels, defaulting to shared `background` or `frame.theme.land`.
+
 **Attribution and credits.** Public options stay named `attribution`; the drawn line
 and collected entries are **credits**.
 
 - Data drawn through auto-crediting primitives credits itself: `basemapLayer`,
-  `worldLayer`, `createBakedBasemap`, `transitLine`, `journeyLayer`, `f.osm`,
+  `worldLayer`, `createBakedBasemap`, `multiScaleBasemap`, `transitLine`,
+  `journeyLayer`, `f.osm`,
   `f.geo`, `f.geology`, `f.route`, and `f.points` call `frame.credit(...)` for
   attributed data/points. `frame.credits` is collected on every frame (even without
   `record`).
@@ -338,8 +353,8 @@ and collected entries are **credits**.
   object non-enumerably. `joinRoutes()` results, `route.path`,
   `routeSegment(...).path`, `world.countries/borders/land`, and
   `geology.lithology/faults` are tagged so drawing them credits the source.
-- `basemapLayer`, `worldLayer`, `createBakedBasemap`, `transitLine`, and
-  `journeyLayer` expose `.sources`. Verify warns `attribution-missing` only when a
+- `basemapLayer`, `worldLayer`, `createBakedBasemap`, `multiScaleBasemap`,
+  `transitLine`, and `journeyLayer` expose `.sources`. Verify warns `attribution-missing` only when a
   layer exposes `.sources` whose credit is absent from `frame.credits` + manual
   credits; custom layers without `.sources` are not flagged.
 

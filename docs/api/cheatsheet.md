@@ -1237,6 +1237,39 @@ interface BakedBasemap extends SourcedDraw {
   sources: readonly AttributedSource[];
 }
 function createBakedBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakedBasemapOptions = {}, ): BakedBasemap
+interface BasemapScaleFade {
+  from: number;
+  to: number;
+}
+interface BasemapScale {
+  bbox: GeoBounds;
+  data: GeoJSONFeatureCollection;
+  span: number;
+  layers?: readonly OsmLayer[];
+  oversample?: number;
+  fade?: BasemapScaleFade;
+  underlay?: string | ((frame: Frame) => string) | false;
+}
+interface BasemapPlace {
+  key: K;
+  scales: readonly BasemapScale[];
+}
+type MultiScaleBasemapShared = Omit< BakedBasemapOptions, 'alpha' | 'layers' | 'oversample' | 'span' | 'viewport' >;
+interface MultiScaleBasemapOptions {
+  places: readonly BasemapPlace<K>[];
+  select?: (frame: Frame) => K;
+  viewport?: Size;
+  basemap?: MultiScaleBasemapShared;
+  coverageFade?: number | false;
+}
+interface MultiScaleBasemap extends SourcedDraw {
+  draw(frame: Frame): boolean;
+  (frame: Frame): void;
+  placeAt(frame: Frame): K;
+  scaleAlpha(frame: Frame, scaleIndex?: number): number;
+  sources: readonly AttributedSource[];
+}
+function multiScaleBasemap<K extends string = string>( options: MultiScaleBasemapOptions<K>, ): MultiScaleBasemap<K>
 interface PointsOptions {
   camera?: Camera;
   radius?: number;
