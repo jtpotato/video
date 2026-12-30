@@ -4,14 +4,31 @@ import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../dra
 import type { ThemeOverrides } from '../draw/theme.ts';
 import {
   type Camera,
+  type CameraKey,
   cameraKeyframes,
   type CameraTimedKey,
   resolveCameraTimedKeys,
 } from './camera.ts';
-import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
+import {
+  type Camera3DKey,
+  camera3DKeyframes,
+  type Camera3DTimedKey,
+  resolveCamera3DTimedKeys,
+} from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
-import { type SceneLayer, sequence } from './scene.ts';
-import { type MarkerSource, resolveMarkerTime } from './timeline.ts';
+import { type SceneLayer, sequence, validateSceneTimes, walkSceneTree } from './scene.ts';
+import {
+  type DurationRef,
+  isTimeline,
+  LAYER_TIMING,
+  type LayerTiming,
+  markerEntries,
+  type MarkerName,
+  type MarkerSource,
+  resolveDuration,
+  resolveMarkerTime,
+  type TimedLayer,
+} from './timeline.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec<M extends MarkerSource = MarkerSource> {
@@ -23,7 +40,7 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   height: number;
   /** Frames per second (default 60). */
   fps: number;
-  /** Duration in seconds. */
+  /** Resolved duration in seconds. */
   duration: number;
   /** Partial theme overrides merged over `defaultTheme`. */
   theme?: ThemeOverrides;
@@ -38,13 +55,13 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
    */
   attribution?: AttributionItem | readonly AttributionItem[];
   /**
-   * Camera track interpolated at `frame.time`, or a `(frame) => Camera` function
-   * evaluated per frame for follow-cameras; exposed as `frame.camera`. Key `at`
-   * values accept seconds or timeline marker names resolved against `video.markers`.
+   * Numeric camera track interpolated at `frame.time`, or a `(frame) => Camera` function
+   * evaluated per frame for follow-cameras; exposed as `frame.camera`. Marker-name and
+   * relative keys are resolved to numeric keys by `video()`.
    */
-  camera?: CameraTimedKey[] | ((frame: Frame) => Camera);
-  /** 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
-  camera3d?: Camera3DTimedKey[];
+  camera?: CameraKey[] | ((frame: Frame) => Camera);
+  /** Numeric 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
+  camera3d?: Camera3DKey[];
   /** Draw function, or a list of layers / `scene()` windows composed in order. */
   render: SceneLayer;
 }
@@ -52,22 +69,185 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
 /** Options for `video()`; `width`, `height`, `fps` and `name` have sensible defaults. */
 export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   VideoSpec<M>,
-  'name' | 'width' | 'height' | 'fps'
+  'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d'
 > & {
+  /** Video name used for output filenames and error messages (default `'video'`). */
   name?: string;
+  /** Canvas width in pixels (default 1920). */
   width?: number;
+  /** Canvas height in pixels (default 1080). */
   height?: number;
+  /** Frames per second (default 60). */
   fps?: number;
+  /**
+   * Duration in seconds, a marker name, `[markerName, tailSeconds]`, or `timeline.end(tail)`.
+   * Default: `markers.end()` for a `timeline()` result, else the latest marker time.
+   */
+  duration?: DurationRef<MarkerName<M>>;
+  /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */
+  markers?: M;
+  /** Timed camera keys; marker names are checked against `markers` keys at compile time. */
+  camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera);
+  /** Timed 3D camera keys; marker names are checked against `markers` keys. */
+  camera3d?: Camera3DTimedKey<MarkerName<M>>[];
 };
 
 type ResolvedMarkers<M extends MarkerSource | undefined> = M extends MarkerSource
   ? M
   : MarkerSource;
 
+function assertPositiveInteger(value: number, label: string): void {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`video() ${label} must be a positive integer, got ${String(value)}`);
+  }
+}
+
+function validateDimensions(options: VideoOptions): void {
+  assertPositiveInteger(options.width ?? 1920, 'width');
+  assertPositiveInteger(options.height ?? 1080, 'height');
+  const fps = options.fps ?? 60;
+  if (!Number.isFinite(fps) || fps <= 0) {
+    throw new Error(`video() fps must be a positive finite number, got ${String(fps)}`);
+  }
+}
+
+function validateMarkers(markers: MarkerSource | undefined, videoName: string): void {
+  if (markers === undefined) {
+    return;
+  }
+  for (const [name, value] of Object.entries(markers)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error(
+        `video() marker "${name}" must be a finite number of seconds, got ${String(value)}`,
+      );
+    }
+    if (value < 0) {
+      throw new Error(`video() marker "${name}" at ${value}s is before 0s in ${videoName}`);
+    }
+  }
+}
+
+function positiveDuration(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`video() duration must be a positive number of seconds, got ${String(value)}`);
+  }
+  return value;
+}
+
+function resolveVideoDuration(
+  options: VideoOptions,
+  markers: MarkerSource | undefined,
+  videoName: string,
+): number {
+  if (options.duration !== undefined) {
+    return resolveDuration(options.duration, markers, videoName);
+  }
+  if (isTimeline(markers)) {
+    return positiveDuration(markers.end());
+  }
+  const entries = markerEntries(markers);
+  if (entries.length > 0) {
+    return positiveDuration(Math.max(...entries.map(([, at]) => at)));
+  }
+  throw new Error('video() needs a duration: pass duration or timeline() markers');
+}
+
+function formatSeconds(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)));
+}
+
+function validateMarkerRange(
+  markers: MarkerSource | undefined,
+  duration: number,
+  videoName: string,
+): void {
+  for (const [name, at] of markerEntries(markers)) {
+    if (at > duration + 1e-9) {
+      throw new Error(
+        `Marker "${name}" at ${formatSeconds(at)}s is after video duration ${formatSeconds(duration)}s in ${videoName}; extend duration (for example duration: cues.end(tail))`,
+      );
+    }
+  }
+}
+
+function layerTimingOf(value: unknown): LayerTiming | undefined {
+  if (typeof value !== 'function') {
+    return undefined;
+  }
+  return (value as TimedLayer)[LAYER_TIMING];
+}
+
+interface TimedLayerValidation {
+  render: SceneLayer;
+  camera: VideoSpec['camera'];
+  markers: MarkerSource;
+  duration: number;
+  videoName: string;
+}
+
+function validateTimedLayers(context: TimedLayerValidation): void {
+  const { render, camera, markers, duration, videoName } = context;
+  const check = (timing: LayerTiming | undefined): void => {
+    if (timing === undefined) {
+      return;
+    }
+    const end = timing.end(markers);
+    if (end > duration + 1e-9) {
+      throw new Error(
+        `${timing.name} ends at ${formatSeconds(end)}s, after video duration ${formatSeconds(duration)}s in ${videoName}`,
+      );
+    }
+  };
+  walkSceneTree(render, (entry) => check(layerTimingOf(entry.draw)));
+  if (typeof camera === 'function') {
+    check(layerTimingOf(camera));
+  }
+}
+
+function keyTime(key: CameraKey | CameraTimedKey | Camera3DKey | Camera3DTimedKey): unknown {
+  return Array.isArray(key) ? key[0] : (key as { at: unknown }).at;
+}
+
+function hasTimedKeys(
+  keys: readonly (CameraKey | CameraTimedKey | Camera3DKey | Camera3DTimedKey)[],
+): boolean {
+  return keys.some((key) => typeof keyTime(key) !== 'number');
+}
+
+function normalizeCamera(
+  camera: CameraTimedKey[] | ((frame: Frame) => Camera) | undefined,
+  markers: MarkerSource | undefined,
+  videoName: string,
+): VideoSpec['camera'] {
+  if (!Array.isArray(camera)) {
+    return camera;
+  }
+  return hasTimedKeys(camera)
+    ? resolveCameraTimedKeys(camera, markers, videoName)
+    : (camera as CameraKey[]);
+}
+
+function normalizeCamera3d(
+  camera3d: Camera3DTimedKey[] | undefined,
+  markers: MarkerSource | undefined,
+  videoName: string,
+): Camera3DKey[] | undefined {
+  if (camera3d === undefined) {
+    return undefined;
+  }
+  return hasTimedKeys(camera3d)
+    ? resolveCamera3DTimedKeys(camera3d, markers, videoName)
+    : (camera3d as Camera3DKey[]);
+}
+
 /**
  * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
  *
- * @param options Video options; `name`, `width`, `height`, and `fps` are optional.
+ * Validates markers, resolves the duration (explicit ref, `timeline.end()`, or the
+ * latest marker), normalises camera keys to numeric times, and checks scene windows
+ * and timed layers (journeys) against the video duration at construction.
+ *
+ * @param options Video options; `name`, `width`, `height`, `fps`, and `duration` are optional when markers are given.
  *
  * @example
  * ```ts
@@ -83,33 +263,95 @@ type ResolvedMarkers<M extends MarkerSource | undefined> = M extends MarkerSourc
  * });
  * ```
  */
+interface VideoResolution<M extends MarkerSource> {
+  options: VideoOptions<M>;
+  name: string;
+  duration: number;
+  camera: VideoSpec['camera'];
+  camera3d: Camera3DKey[] | undefined;
+}
+
+function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): VideoSpec<M> {
+  const { options, name, duration, camera, camera3d } = resolved;
+  const spec = {
+    ...options,
+    name,
+    width: options.width ?? 1920,
+    height: options.height ?? 1080,
+    fps: options.fps ?? 60,
+    duration,
+  } as VideoSpec<M>;
+  if (camera !== undefined) {
+    spec.camera = camera;
+  }
+  if (camera3d !== undefined) {
+    spec.camera3d = camera3d;
+  }
+  return spec;
+}
+
 export function video<const M extends MarkerSource | undefined = undefined>(
   options: VideoOptions<ResolvedMarkers<M>> & { markers?: M },
 ): VideoSpec<ResolvedMarkers<M>> {
-  if (!Number.isFinite(options.duration) || options.duration <= 0) {
-    throw new Error(
-      `video() duration must be a positive number of seconds, got ${String(options.duration)}`,
-    );
-  }
-  return { name: 'video', width: 1920, height: 1080, fps: 60, ...options } as VideoSpec<
-    ResolvedMarkers<M>
-  >;
+  validateDimensions(options);
+  const name = options.name ?? 'video';
+  const markers = options.markers as MarkerSource | undefined;
+  validateMarkers(markers, name);
+  const duration = resolveVideoDuration(options, markers, name);
+  validateMarkerRange(markers, duration, name);
+  const camera = normalizeCamera(
+    options.camera as CameraTimedKey[] | ((frame: Frame) => Camera) | undefined,
+    markers,
+    name,
+  );
+  const camera3d = normalizeCamera3d(
+    options.camera3d as Camera3DTimedKey[] | undefined,
+    markers,
+    name,
+  );
+  const markerSource = markers ?? {};
+  validateSceneTimes(options.render, markerSource, name);
+  validateTimedLayers({
+    render: options.render,
+    camera,
+    markers: markerSource,
+    duration,
+    videoName: name,
+  });
+  return buildVideoSpec({ options, name, duration, camera, camera3d });
 }
 
-function videoCamera(video: VideoSpec, time: number): Camera | undefined {
+function videoCameraKeys(video: VideoSpec): CameraKey[] | undefined {
   if (!Array.isArray(video.camera)) {
     return undefined;
   }
-  return cameraKeyframes(
-    time,
-    resolveCameraTimedKeys(video.camera, video.markers, video.name),
-    undefined,
-    { width: video.width, height: video.height },
-  );
+  const keys = video.camera as readonly CameraTimedKey[];
+  return hasTimedKeys(keys)
+    ? resolveCameraTimedKeys(keys, video.markers, video.name)
+    : (video.camera as CameraKey[]);
+}
+
+function videoCamera3dKeys(video: VideoSpec): Camera3DKey[] | undefined {
+  if (video.camera3d === undefined) {
+    return undefined;
+  }
+  const keys = video.camera3d as readonly Camera3DTimedKey[];
+  return hasTimedKeys(keys)
+    ? resolveCamera3DTimedKeys(keys, video.markers, video.name)
+    : video.camera3d;
+}
+
+function videoCamera(video: VideoSpec, time: number): Camera | undefined {
+  const keys = videoCameraKeys(video);
+  if (keys === undefined) {
+    return undefined;
+  }
+  return cameraKeyframes(time, keys, undefined, { width: video.width, height: video.height });
 }
 
 /** Render one frame of `video` at `time` into a Canvas2D context. */
 export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
+  const keys3d = videoCamera3dKeys(video);
   const frame = new Frame(ctx, {
     width: video.width,
     height: video.height,
@@ -118,14 +360,10 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     markers: video.markers,
     safe: attributionSafe(video),
     camera: videoCamera(video, time),
-    camera3d: video.camera3d
-      ? camera3DKeyframes(
-          time,
-          resolveCamera3DTimedKeys(video.camera3d, video.markers),
-          undefined,
-          { width: video.width, height: video.height },
-        )
-      : undefined,
+    camera3d:
+      keys3d === undefined
+        ? undefined
+        : camera3DKeyframes(time, keys3d, undefined, { width: video.width, height: video.height }),
   });
   if (typeof video.camera === 'function') {
     frame.camera = video.camera(frame);

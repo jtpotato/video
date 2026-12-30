@@ -35,12 +35,5 @@ export * from './map/path.ts';
 export * from './map/pathfind.ts';
 export * from './map/projection.ts';
 export * from './map/simplify.ts';
-export {
-  type StationStopOptions,
-  type StopDrawContext,
-  stationStop,
-  resolveStopSymbol,
-  drawStopSymbol,
-  drawStopLabel,
-} from './map/stop.ts';
+export * from './map/stop.ts';
 export * from './map/transit.ts';

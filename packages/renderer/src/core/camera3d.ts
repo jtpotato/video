@@ -10,7 +10,7 @@ import {
   worldToLonLat,
   worldUnitsPerMetre,
 } from '../map/projection.ts';
-import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
+import { clamp01, type Easing, type Keyframe, lerp, MOTION_EASE, tween } from './animation.ts';
 import type { Size, Vec2 } from './camera.ts';
 import { cameraBasis } from './projector3d.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
@@ -379,13 +379,13 @@ function resolveKeys(
  *
  * @param time Current time in seconds.
  * @param frames 3D camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form.
- * @param defaultEase Easing used when a key omits `ease` (default `easeInOutCubic`).
+ * @param defaultEase Easing used when a key omits `ease` (default `MOTION_EASE` = `easeInOutCubic`).
  * @param viewport Viewport used to fit geographic bounds (default 1920×1080).
  */
 export function camera3DKeyframes(
   time: number,
   frames: Camera3DKey[],
-  defaultEase: Easing = easeInOutCubic,
+  defaultEase: Easing = MOTION_EASE,
   viewport: Size = { width: 1920, height: 1080 },
 ): Camera3D {
   if (frames.length === 0) {
@@ -418,8 +418,8 @@ export type Camera3DTimedKey<K extends string = string> =
  * @param markers Marker source (`timeline()` result or plain map).
  * @param context Optional owner name shown in the error (e.g. the video name).
  */
-export function resolveCamera3DTimedKeys(
-  keys: readonly Camera3DTimedKey[],
+export function resolveCamera3DTimedKeys<K extends string = string>(
+  keys: readonly Camera3DTimedKey<K>[],
   markers: MarkerSource = {},
   context?: string,
 ): Camera3DKey[] {

@@ -1,7 +1,7 @@
 /** @layout Camera type, keyframe interpolation, and world/screen transforms */
 
 import { type BBox, type GeoBounds, lonLatToBounds } from '../map/projection.ts';
-import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
+import { clamp01, type Easing, type Keyframe, lerp, MOTION_EASE, tween } from './animation.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 /** A 2D point or vector `[x, y]` in world or screen pixels. */
@@ -131,8 +131,8 @@ export type CameraTimedKey<K extends string = string> =
  * @param markers Marker source (`timeline()` result or plain map).
  * @param context Optional owner name shown in the error (e.g. the video name).
  */
-export function resolveCameraTimedKeys(
-  keys: readonly CameraTimedKey[],
+export function resolveCameraTimedKeys<K extends string = string>(
+  keys: readonly CameraTimedKey<K>[],
   markers: MarkerSource = {},
   context?: string,
 ): CameraKey[] {
@@ -190,13 +190,13 @@ function resolveKeys(frames: CameraKey[], viewport: Size, defaultEase: Easing): 
  *
  * @param time Current time in seconds.
  * @param frames Numeric camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form.
- * @param defaultEase Easing used when a key omits `ease` (default `easeInOutCubic`).
+ * @param defaultEase Easing used when a key omits `ease` (default `MOTION_EASE` = `easeInOutCubic`).
  * @param viewport Viewport used to fit geographic bounds (default 1920×1080).
  */
 export function cameraKeyframes(
   time: number,
   frames: CameraKey[],
-  defaultEase: Easing = easeInOutCubic,
+  defaultEase: Easing = MOTION_EASE,
   viewport: Size = { width: 1920, height: 1080 },
 ): Camera {
   if (frames.length === 0) {

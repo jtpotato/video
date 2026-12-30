@@ -569,7 +569,7 @@ describe('geologyStory timing and geologyVideo inheritance', () => {
     expect(spec.width).toBe(400);
     expect(spec.height).toBe(300);
     expect(spec.fps).toBe(60);
-    expect(spec.camera3d).toBe(story.camera3d);
+    expect(spec.camera3d).toBe(story.camera3d as unknown as typeof spec.camera3d);
     expect(spec.render).toEqual([story.drawMap, story.drawLabels, story.drawLegend]);
   });
 

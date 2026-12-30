@@ -40,9 +40,12 @@ import {
 } from '../map/geology.ts';
 import {
   drawJourney,
+  type JourneyInput,
+  type JourneyLayerOptions,
   type JourneyLeg,
   type JourneyOptions,
   type JourneyResult,
+  normalizeJourneySpec,
 } from '../map/journey.ts';
 import { drawOsm, drawPoints, type OsmOptions, type PointsOptions } from '../map/osm.ts';
 import {
@@ -79,7 +82,9 @@ import {
   type Easing,
   type EnterOptions,
   type EnterState,
+  FADE_EASE,
   fadeWindow,
+  MOTION_EASE,
   stagger,
   tween,
 } from './animation.ts';
@@ -104,8 +109,7 @@ import {
   projectScale3D,
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
-import type { TimeRef } from './scene.ts';
-import { type MarkerSource, resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 /** Inset in screen pixels kept clear of map furniture (labels, graticule text, chips). */
 const DEFAULT_SAFE_INSET = 40;
@@ -234,9 +238,13 @@ export class Frame {
     });
   }
 
-  /** Look up a named timeline marker (throws a clear error listing available markers). */
-  at(name: string): number {
-    return resolveMarkerTime(name, this.markers);
+  /**
+   * Resolve a time reference: seconds, a marker name, or `[name, offset]`.
+   *
+   * @param ref Time in seconds, a timeline marker name, or a relative `[name, offset]` reference.
+   */
+  at(ref: TimeRef): number {
+    return resolveMarkerTime(ref, this.markers);
   }
 
   /**
@@ -647,26 +655,32 @@ export class Frame {
   }
 
   /**
-   * Eased 0..1 progress starting at `start` (seconds or a marker name).
+   * Eased 0..1 progress starting at `start` (seconds, marker name, or `[name, offset]`).
    *
-   * @param start Start time in seconds or a timeline marker name.
+   * @param start Start time in seconds, a marker name, or a `[name, offset]` reference.
    * @param duration Duration in seconds.
-   * @param ease Easing function (default `easeInOutCubic`).
+   * @param ease Easing function (default `MOTION_EASE` = `easeInOutCubic`).
    */
   tween(start: TimeRef, duration: number, ease?: Easing): number {
-    return tween(this.time, this.timeOf(start), duration, ease);
+    return tween(this.time, this.timeOf(start), duration, ease ?? MOTION_EASE);
   }
 
   /**
    * Eased 0..1 progress for the `index`-th item in a staggered list.
    *
    * @param index Zero-based item index.
-   * @param start Start time of the first item in seconds or a timeline marker name.
+   * @param start Start time of the first item in seconds, a marker name, or a `[name, offset]` reference.
    * @param step Delay between consecutive items in seconds.
    * @param duration Duration of each item's animation in seconds.
    */
   stagger(index: number, start: TimeRef, step: number, duration: number): number {
-    return stagger(this.time, { index, start: this.timeOf(start), step, duration });
+    return stagger(this.time, {
+      index,
+      start: this.timeOf(start),
+      step,
+      duration,
+      ease: FADE_EASE,
+    });
   }
 
   /**
@@ -680,9 +694,9 @@ export class Frame {
   }
 
   /**
-   * Fade opacity inside a window (seconds or marker names).
+   * Fade opacity inside a window (times are seconds, marker names, or `[name, offset]`).
    *
-   * @param inAt Time when the fade-in starts (seconds or marker name).
+   * @param inAt Time when the fade-in starts.
    * @param outAt Time when the fade-out starts; omit to stay visible to the end.
    * @param duration Fade-in and fade-out duration in seconds (default 0.5).
    */
@@ -692,6 +706,7 @@ export class Frame {
       inDuration: duration,
       outAt: outAt === undefined ? Infinity : this.timeOf(outAt),
       outDuration: duration,
+      ease: FADE_EASE,
     });
   }
 
@@ -699,20 +714,20 @@ export class Frame {
    * Fade-and-rise entrance: opacity that eases in (and optionally out) while the
    * element rises `rise` pixels to its resting position.
    *
-   * @param at Start time in seconds or a timeline marker name.
+   * @param at Start time in seconds, a marker name, or a `[name, offset]` reference.
    * @param options Entrance duration, fade-out timing, and rise distance.
    */
   enter(at: TimeRef, options: EnterOptions = {}): EnterState {
-    const progress = tween(this.time, this.timeOf(at), options.duration ?? 0.4);
+    const progress = tween(this.time, this.timeOf(at), options.duration ?? 0.4, MOTION_EASE);
     const out =
       options.out === undefined
         ? 0
-        : tween(this.time, this.timeOf(options.out), options.outDuration ?? 0.4);
+        : tween(this.time, this.timeOf(options.out), options.outDuration ?? 0.4, MOTION_EASE);
     return { alpha: progress * (1 - out), dy: (1 - progress) * (options.rise ?? 60) };
   }
 
   private timeOf(ref: TimeRef): number {
-    return typeof ref === 'number' ? ref : resolveMarkerTime(ref, this.markers);
+    return resolveMarkerTime(ref, this.markers);
   }
 
   /**
@@ -946,30 +961,22 @@ export class Frame {
    * @param leg The journey leg.
    * @param options Journey start, camera, progress, opacity, and origin stop.
    */
-  journey(leg: JourneyLeg, options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
-  /**
-   * Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
-   *
-   * @param options Full journey specification.
-   */
-  journey(options: JourneyOptions): JourneyResult;
+  journey(leg: JourneyLeg, options?: JourneyLayerOptions): JourneyResult;
   /**
    * Draw a multi-leg journey from a legs array and journey options.
    *
    * @param legs Ordered journey legs.
    * @param options Journey start, camera, progress, opacity, and origin stop.
    */
-  journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
-  journey(
-    legOrLegsOrOptions: JourneyLeg | JourneyLeg[] | JourneyOptions,
-    options: Omit<JourneyOptions, 'legs'> = {},
-  ): JourneyResult {
-    const spec = Array.isArray(legOrLegsOrOptions)
-      ? { ...options, legs: legOrLegsOrOptions }
-      : 'legs' in legOrLegsOrOptions
-        ? legOrLegsOrOptions
-        : { ...options, legs: [legOrLegsOrOptions] };
-    return drawJourney(this, spec);
+  journey(legs: readonly JourneyLeg[], options?: JourneyLayerOptions): JourneyResult;
+  /**
+   * Draw a multi-leg journey: progressive leg paths, a travelling marker, and stop labels.
+   *
+   * @param options Full journey specification.
+   */
+  journey(options: JourneyOptions): JourneyResult;
+  journey(legOrLegsOrOptions: JourneyInput, options: JourneyLayerOptions = {}): JourneyResult {
+    return drawJourney(this, normalizeJourneySpec(legOrLegsOrOptions, options));
   }
 
   /**

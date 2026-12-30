@@ -403,7 +403,8 @@ export default video({
   theme,
   attribution,
   camera: journeyCamera([leg], {
-    span: (progress) => CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * progress) ** 2,
+    span: ({ progress }) =>
+      CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * progress) ** 2,
   }),
   render: [backdrop, drawTerrainBackdrop, drawCityBasemaps, journey],
 });

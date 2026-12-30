@@ -59,10 +59,22 @@ describe('scene windows', () => {
     expect(order).toEqual(['base', 'second']);
   });
 
-  test('frame.at() looks up markers and throws when absent', () => {
+  test('revealAlpha resolves relative in/out refs', () => {
+    const frame = makeFrame(2, { start: 1 });
+    expect(revealAlpha(frame, { in: ['start', 0.5], fadeIn: 1, ease: linear })).toBeCloseTo(0.5);
+  });
+});
+
+describe('frame.at time refs', () => {
+  test('resolves seconds, marker names, and relative refs, and throws when absent', () => {
     const frame = makeFrame(0, { cue: 4.2 });
+    expect(frame.at(1.5)).toBe(1.5);
     expect(frame.at('cue')).toBe(4.2);
+    expect(frame.at(['cue', -0.7])).toBeCloseTo(3.5);
     expect(() => frame.at('nope')).toThrow('not defined');
+    const { ctx } = createMockCtx();
+    expect(frame.child(ctx).at(['cue', 0.5])).toBeCloseTo(4.7);
+    expect(makeFrame(4.5, { cue: 4.2 }).tween(['cue', -0.2], 1, linear)).toBeCloseTo(0.5);
   });
 });
 

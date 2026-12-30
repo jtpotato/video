@@ -397,7 +397,7 @@ describe('journeyCamera span progress', () => {
     expect(state.legs[0]!.progress).toBeCloseTo(0.25);
     const seen: number[] = [];
     const camera = journeyCameraAt(legs, 1, {
-      span: (progress) => {
+      span: ({ progress }) => {
         seen.push(progress);
         return [10, 5];
       },
@@ -445,7 +445,7 @@ describe('label offset contract', () => {
 
   test('journey stop labelOptions offsetSpace screen bypasses map scaling', () => {
     const label = { primary: 'Stop', secondary: 'Now' };
-    const stop = (offsetSpace?: 'screen'): JourneyOptions => ({
+    const stop = (labelSpace?: 'screen'): JourneyOptions => ({
       start: 0,
       legs: [
         {
@@ -457,7 +457,7 @@ describe('label offset contract', () => {
             symbol: 'none',
             label,
             labelOffset: [0, -100],
-            ...(offsetSpace ? { labelOptions: { offsetSpace } } : {}),
+            ...(labelSpace ? { labelSpace } : {}),
           },
         },
       ],
@@ -540,6 +540,12 @@ describe('JourneyStop showBeforeArrival label reveal', () => {
   });
 });
 
+type StopStation = NonNullable<NonNullable<JourneyOptions['legs'][number]['stop']>['station']>;
+
+function stationWithLabel(label: string): StopStation {
+  return { code: '408', label } as unknown as StopStation;
+}
+
 describe('JourneyStop duplicate labels', () => {
   test('ignores station.label when the stop has a place label', () => {
     const { frame, calls } = makeFrame(4);
@@ -552,7 +558,7 @@ describe('JourneyStop duplicate labels', () => {
           duration: 2,
           ease: linear,
           stop: {
-            station: { code: '408', label: 'Station String' },
+            station: stationWithLabel('Station String'),
             label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
           },
         },
@@ -572,7 +578,7 @@ describe('JourneyStop duplicate labels', () => {
           points: railPoints,
           duration: 2,
           ease: linear,
-          stop: { station: { code: '408', label: 'Station String' } },
+          stop: { station: stationWithLabel('Station String') },
         },
       ],
     });

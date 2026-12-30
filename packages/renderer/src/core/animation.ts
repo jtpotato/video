@@ -1,6 +1,7 @@
 /** @layout Easing functions, tweens, fades, staggers, pulses, and vector helpers */
 
 import type { Size, Vec2 } from './camera.ts';
+import type { TimeRef } from './timeline.ts';
 
 /** Easing functions map a linear 0..1 progress to an eased 0..1 progress. */
 export type Easing = (t: number) => number;
@@ -247,8 +248,8 @@ export function keyframesPoint(time: number, initial: Vec2, moves: readonly Posi
 export interface EnterOptions {
   /** Entrance duration in seconds (default 0.4). */
   duration?: number;
-  /** Fade-out start time in seconds or marker name; omit to stay visible. */
-  out?: number | string;
+  /** Fade-out start time: seconds, marker name, or `[name, offset]`; omit to stay visible. */
+  out?: TimeRef;
   /** Fade-out duration in seconds (default 0.4). */
   outDuration?: number;
   /** Rise distance in pixels during the entrance (default 60). */

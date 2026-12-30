@@ -125,18 +125,40 @@ describe('video camera marker keys', () => {
 });
 
 describe('video camera marker errors', () => {
-  test('throws a clear error for an unknown marker', () => {
+  test('throws a clear error for an unknown marker at construction', () => {
+    expect(() =>
+      video({
+        name: 'broken-camera',
+        duration: 2,
+        markers: { start: 0 } as Record<string, number>,
+        camera: [['missing', { x: 0 }]],
+        render: () => {},
+      }),
+    ).toThrow('Timeline marker "missing" is not defined in broken-camera (available: start)');
+  });
+
+  test('resolves relative camera keys and normalises them to numeric times', () => {
+    const cues = timeline({ start: 1, zoomed: 3 });
     const spec = video({
-      name: 'broken-camera',
-      duration: 2,
-      markers: { start: 0 },
-      camera: [['missing', { x: 0 }]],
+      name: 'relative-camera',
+      duration: 5,
+      markers: cues,
+      camera: [
+        [['start', 0.5], { x: 0, y: 0, zoom: 1 }],
+        { at: ['zoomed', -0.5], value: { zoom: 4 }, ease: linear },
+      ],
       render: () => {},
     });
-    const { ctx } = createMockCtx();
-    expect(() => renderFrame(spec, ctx, 0)).toThrow(
-      'Timeline marker "missing" is not defined in broken-camera (available: start)',
-    );
+    expect(spec.camera).toEqual([
+      [1.5, { x: 0, y: 0, zoom: 1 }, undefined],
+      [2.5, { zoom: 4 }, linear],
+    ]);
+    expect(cameraKeyframes(1.5, spec.camera as Parameters<typeof cameraKeyframes>[1])).toEqual({
+      x: 0,
+      y: 0,
+      zoom: 1,
+      rotation: 0,
+    });
   });
 });
 

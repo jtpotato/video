@@ -156,6 +156,19 @@ describe('camera3DKeyframes bounds and markers', () => {
       /Timeline marker "missing"/,
     );
   });
+
+  test('resolves relative refs and names the video context in errors', () => {
+    const keys = resolveCamera3DTimedKeys(
+      [[['start', 1], { pitch: 10 }], { at: ['tilt', -0.5], value: { pitch: 60 } }],
+      { start: 0, tilt: 3 },
+      'demo-3d',
+    );
+    expect(camera3DKeyframes(1, keys, undefined, viewport).pitch).toBeCloseTo(10, 6);
+    expect(camera3DKeyframes(2.5, keys, undefined, viewport).pitch).toBeCloseTo(60, 6);
+    expect(() =>
+      resolveCamera3DTimedKeys([['missing', { pitch: 1 }]], { start: 0 }, 'demo-3d'),
+    ).toThrow('Timeline marker "missing" is not defined in demo-3d (available: start)');
+  });
 });
 
 describe('fitCamera3DBounds oblique', () => {
