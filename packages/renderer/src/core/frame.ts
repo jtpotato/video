@@ -13,6 +13,20 @@ import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
 import { type DotCloudOptions, drawDotCloud } from '../draw/dots.ts';
 import { drawExtrude, drawPrism, type ExtrudeOptions, type PrismOptions } from '../draw/extrude.ts';
 import {
+  type BackdropOptions,
+  drawBackdrop,
+  drawGlow,
+  drawGradient,
+  drawGrain,
+  drawMasked,
+  drawVignette,
+  type GlowOptions,
+  type GradientOptions,
+  type GrainOptions,
+  type MaskOptions,
+  type VignetteOptions,
+} from '../draw/effects.ts';
+import {
   drawGroundLabels,
   type GroundLabel,
   type GroundLabelsOptions,
@@ -406,6 +420,30 @@ export class Frame {
     } finally {
       this.ctx.restore();
     }
+  }
+
+  gradient(options: GradientOptions = {}): void {
+    drawGradient(this, options);
+  }
+
+  vignette(options: VignetteOptions = {}): void {
+    drawVignette(this, options);
+  }
+
+  grain(options: GrainOptions = {}): void {
+    drawGrain(this, options);
+  }
+
+  backdrop(options: BackdropOptions = {}): void {
+    drawBackdrop(this, options);
+  }
+
+  glow(options: GlowOptions, draw: (frame: Frame) => void): void {
+    drawGlow(this, options, draw);
+  }
+
+  mask(options: MaskOptions, draw: (frame: Frame) => void): void {
+    drawMasked(this, options, draw);
   }
 
   withCamera(camera: Camera, draw: () => void): void {

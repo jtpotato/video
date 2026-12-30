@@ -7,9 +7,8 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | Example | Summary |
 | --- | --- |
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
-| [Chart layers](examples/charts.md) | Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and choroplethStyle. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
-| [Globe and solar terminator](examples/globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
+| [Effects and transitions](examples/effects.md) | Gradients, glow, vignette, grain, backdrop blur, blend modes, masks, and wipe/blur transitions. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |

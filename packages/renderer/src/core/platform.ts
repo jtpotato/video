@@ -11,13 +11,20 @@ export interface CanvasPlatform {
 }
 
 let hooks: CanvasPlatform = {};
+let epoch = 0;
+
+export function platformEpoch(): number {
+  return epoch;
+}
 
 export function registerCanvasPlatform(platform: CanvasPlatform): void {
   hooks = { ...hooks, ...platform };
+  epoch++;
 }
 
 export function resetCanvasPlatform(): void {
   hooks = {};
+  epoch++;
 }
 
 type Path2DConstructor = new () => Path2D;

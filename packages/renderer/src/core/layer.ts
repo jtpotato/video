@@ -1,11 +1,12 @@
 /** @layout Declarative layer descriptors, enter/exit transitions, and layer compiler */
 
-import type { ShapeStyle } from '../draw/shapes.ts';
+import { drawBlurred } from '../draw/effects.ts';
+import type { Rect, ShapeStyle } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { type Animatable, resolveAnimatable, VALUE_TRACK } from './animatable.ts';
 import { easeOutCubic, type Easing, FADE_EASE, tween } from './animation.ts';
 import type { Camera, Vec2 } from './camera.ts';
-import type { Frame, Transform } from './frame.ts';
+import type { ClipShape, Frame, Transform } from './frame.ts';
 import {
   type Draw,
   isWindow,
@@ -126,6 +127,8 @@ export function group<K extends string = string>(
 
 type TransitionOrigin = Vec2 | 'center' | 'left' | 'right' | 'top' | 'bottom';
 
+type WipeDirection = 'left' | 'right' | 'up' | 'down';
+
 interface TransitionPlan {
   type: TransitionType;
   duration: number;
@@ -134,6 +137,8 @@ interface TransitionPlan {
   origin: TransitionOrigin;
   from: number;
   delay: number;
+  blur: number;
+  direction: WipeDirection;
 }
 
 interface TransitionTiming {
@@ -152,17 +157,7 @@ const DEFAULT_TRANSITION_LIFETIME = 0.4;
 const DEFAULT_TRANSITION_DISTANCE = 48;
 const DEFAULT_SCALE_FROM = 0.92;
 const DEFAULT_POP_FROM = 0.6;
-
-function transitionTypeOf<K extends string>(value: Transition<K>): TransitionType {
-  return typeof value === 'string' ? value : value.type;
-}
-
-function assertTransitionImplemented<K extends string>(value: Transition<K>): void {
-  const type = transitionTypeOf(value);
-  if (type === 'wipe' || type === 'blur') {
-    throw new Error(`Transition '${type}' is not implemented yet`);
-  }
-}
+const DEFAULT_TRANSITION_BLUR = 18;
 
 function transitionEase<K extends string>(spec: TransitionSpec<K>): Easing {
   return spec.ease ?? (spec.type === 'fade' ? FADE_EASE : easeOutCubic);
@@ -188,7 +183,6 @@ function planTransition<K extends string>(
   markers: MarkerSource,
   context?: string,
 ): TransitionPlan {
-  assertTransitionImplemented(value);
   const spec: TransitionSpec<K> = typeof value === 'string' ? { type: value } : value;
   const delay = spec.delay === undefined ? 0 : resolveMarkerTime(spec.delay, markers, context);
   return {
@@ -199,6 +193,8 @@ function planTransition<K extends string>(
     origin: spec.origin ?? 'center',
     from: transitionFrom(spec),
     delay,
+    blur: spec.blur ?? DEFAULT_TRANSITION_BLUR,
+    direction: spec.direction ?? 'right',
   };
 }
 
@@ -211,6 +207,8 @@ function planToSpec<K extends string>(plan: TransitionPlan): TransitionSpec<K> {
     origin: plan.origin,
     from: plan.from,
     delay: plan.delay,
+    blur: plan.blur,
+    direction: plan.direction,
   };
 }
 
@@ -283,12 +281,19 @@ function exitProgress(plan: TransitionPlan, time: number, exitStart: number): nu
   return 1 - tween(time, exitStart + plan.delay, plan.duration, plan.ease);
 }
 
+interface WipeState {
+  direction: WipeDirection;
+  progress: number;
+}
+
 interface AppliedTransition {
   alpha: number;
   dx: number;
   dy: number;
   scale: number;
   origin: TransitionOrigin;
+  blur: number;
+  wipe?: WipeState;
 }
 
 const OFFSET_AXES: Record<string, { axis: 0 | 1; sign: number }> = {
@@ -321,12 +326,20 @@ function applyTransition(
 ): AppliedTransition {
   const away = 1 - progress;
   const offset = transitionOffset(plan, away, entering);
+  const blur = plan.type === 'blur' ? Math.max(0, away) * plan.blur : 0;
+  const wipe =
+    plan.type === 'wipe'
+      ? { direction: plan.direction, progress: Math.max(0, progress) }
+      : undefined;
+  const alpha = plan.type === 'none' || plan.type === 'wipe' ? 1 : progress;
   return {
-    alpha: plan.type === 'none' ? 1 : progress,
+    alpha,
     dx: offset[0],
     dy: offset[1],
     scale: transitionScale(plan, progress),
     origin: plan.origin,
+    blur,
+    wipe,
   };
 }
 
@@ -371,6 +384,48 @@ function combinedTransform(
 interface TransitionState {
   alpha: number;
   transform?: Transform;
+  clip?: ClipShape;
+  blur: number;
+}
+
+function wipeRect(wipe: WipeState, frame: Frame): Rect {
+  const progress = Math.max(0, Math.min(1, wipe.progress));
+  const width = frame.width * progress;
+  const height = frame.height * progress;
+  if (wipe.direction === 'right') {
+    return { x: 0, y: 0, width, height: frame.height };
+  }
+  if (wipe.direction === 'left') {
+    return { x: frame.width - width, y: 0, width, height: frame.height };
+  }
+  if (wipe.direction === 'down') {
+    return { x: 0, y: 0, width: frame.width, height };
+  }
+  return { x: 0, y: frame.height - height, width: frame.width, height };
+}
+
+function intersectRects(a: Rect, b: Rect): Rect {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.width, b.x + b.width);
+  const bottom = Math.min(a.y + a.height, b.y + b.height);
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}
+
+function combinedClip(
+  enter: AppliedTransition,
+  exit: AppliedTransition,
+  frame: Frame,
+): ClipShape | null | undefined {
+  const wipes = [enter.wipe, exit.wipe].filter((wipe): wipe is WipeState => wipe !== undefined);
+  if (wipes.length === 0) {
+    return undefined;
+  }
+  const rect = wipes.map((wipe) => wipeRect(wipe, frame)).reduce(intersectRects);
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+  return { rect };
 }
 
 interface WindowProgress {
@@ -416,7 +471,16 @@ function transitionState<K extends string>(
   if (alpha <= 0) {
     return undefined;
   }
-  return { alpha, transform: combinedTransform(enter, exit, frame) };
+  const clip = combinedClip(enter, exit, frame);
+  if (clip === null) {
+    return undefined;
+  }
+  return {
+    alpha,
+    transform: combinedTransform(enter, exit, frame),
+    clip,
+    blur: Math.max(enter.blur, exit.blur),
+  };
 }
 
 function paintWithAlpha(frame: Frame, alpha: number, draw: Draw): void {
@@ -427,27 +491,40 @@ function paintWithAlpha(frame: Frame, alpha: number, draw: Draw): void {
   }
 }
 
-export function withTransition<K extends string = string>(
-  draw: Draw,
-  timing: LayerTimingOptions<K>,
-): Draw {
-  if (timing.enter !== undefined) {
-    assertTransitionImplemented(timing.enter);
-  }
-  if (timing.exit !== undefined) {
-    assertTransitionImplemented(timing.exit);
-  }
-  return (frame) => {
-    const state = transitionState(timing, frame);
-    if (state === undefined) {
-      return;
-    }
-    const paint = (): void => paintWithAlpha(frame, state.alpha, draw);
+function paintOn(frame: Frame, state: TransitionState, draw: Draw): void {
+  const paint = (): void => paintWithAlpha(frame, state.alpha, draw);
+  const place = (): void => {
     if (state.transform === undefined) {
       paint();
     } else {
       frame.withTransform(state.transform, paint);
     }
+  };
+  if (state.clip === undefined) {
+    place();
+  } else {
+    frame.withClip(state.clip, place);
+  }
+}
+
+function renderTransition(frame: Frame, state: TransitionState, draw: Draw): void {
+  if (state.blur <= 0) {
+    paintOn(frame, state, draw);
+    return;
+  }
+  drawBlurred(frame, state.blur, (inner) => paintOn(inner, state, draw));
+}
+
+export function withTransition<K extends string = string>(
+  draw: Draw,
+  timing: LayerTimingOptions<K>,
+): Draw {
+  return (frame) => {
+    const state = transitionState(timing, frame);
+    if (state === undefined) {
+      return;
+    }
+    renderTransition(frame, state, draw);
   };
 }
 
