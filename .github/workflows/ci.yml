@@ -1,3 +1,8 @@
+# GitHub runs ONLY the cheap GitHub tier: `bun run ci:github` (renderer/data build,
+# lint, typecheck, fixture tests — no Skia video renders, no gitignored data caches,
+# no network fetches). The expensive full check is deliberately local-only for agents
+# and humans: run `bun run ci:local` before reporting; it builds and verifies every
+# active video with Skia. Do not add video rendering/verify to this workflow.
 name: CI
 
 on:
@@ -53,4 +58,4 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
-      - run: bun run ci:renderer
+      - run: bun run ci:github
