@@ -21,17 +21,25 @@ export interface ExtrudeShadowOptions {
   alpha?: number;
 }
 
+export interface ExtrudeFogOptions {
+  color: string;
+  near: number;
+  far: number;
+  strength?: number;
+}
+
 export type ExtrudeCamera = Camera3D | ((frame: Frame) => Camera3D);
 
 export interface ExtrudeOptions {
   height?: number | ((feature: GeoJSONFeature) => number);
   base?: number;
   roof?: string | ((feature: GeoJSONFeature) => string);
-  wall?: string;
+  wall?: string | ((feature: GeoJSONFeature) => string);
   wallAlpha?: number;
   stroke?: string;
   lineWidth?: number;
   shadows?: ExtrudeShadowOptions | false;
+  fog?: ExtrudeFogOptions;
   camera3d?: ExtrudeCamera;
 }
 
@@ -44,6 +52,7 @@ export interface PrismOptions {
   stroke?: string;
   lineWidth?: number;
   shadows?: ExtrudeShadowOptions | false;
+  fog?: ExtrudeFogOptions;
   camera3d?: ExtrudeCamera;
 }
 
@@ -63,6 +72,13 @@ interface SolidStyle {
   lineWidth: number;
 }
 
+interface Fog {
+  color: string;
+  near: number;
+  far: number;
+  strength: number;
+}
+
 interface ExtrudeFace {
   points: number[];
   depth: number;
@@ -70,6 +86,7 @@ interface ExtrudeFace {
   stroke?: string;
   lineWidth: number;
   alpha: number;
+  fog: number;
 }
 
 interface ExtrudeContext {
@@ -80,6 +97,7 @@ interface ExtrudeContext {
   shadows: ExtrudeFace[];
   cameraPos: Vec2;
   sun?: Sun;
+  fog?: Fog;
 }
 
 interface WorldRing {
@@ -106,6 +124,7 @@ interface SolidInput {
   style: SolidStyle;
   zBase: number;
   zTop: number;
+  toMetres: number;
 }
 
 interface WallInput {
@@ -189,18 +208,36 @@ function resolveRoof(frame: Frame, feature: GeoJSONFeature, roof: ExtrudeOptions
   return roof ?? frame.theme.accent;
 }
 
-function parseHex(color: string): [number, number, number] | null {
-  const hex = color.startsWith('#') ? color.slice(1) : color;
-  if (hex.length !== 3 && hex.length !== 6) {
-    return null;
+function resolveWall(feature: GeoJSONFeature, wall: ExtrudeOptions['wall']): string | undefined {
+  return typeof wall === 'function' ? wall(feature) : wall;
+}
+
+function parseColor(color: string): [number, number, number] | null {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
+  if (hex !== undefined) {
+    const full = hex.length === 3 ? [...hex].map((char) => char + char).join('') : hex;
+    const channels = [0, 2, 4].map((offset) => Number.parseInt(full.slice(offset, offset + 2), 16));
+    return [channels[0]!, channels[1]!, channels[2]!];
   }
-  const full = hex.length === 3 ? [...hex].map((char) => char + char).join('') : hex;
-  const channels = [0, 2, 4].map((offset) => Number.parseInt(full.slice(offset, offset + 2), 16));
-  return channels.some(Number.isNaN) ? null : [channels[0]!, channels[1]!, channels[2]!];
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(color);
+  return rgb === null ? null : [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+}
+
+function mixRgb(from: string, to: string, t: number): string {
+  if (t <= 0) {
+    return from;
+  }
+  const a = parseColor(from);
+  const b = parseColor(to);
+  if (!a || !b || t >= 1) {
+    return b && t >= 1 ? to : from;
+  }
+  const channel = (index: number) => Math.round(a[index]! + (b[index]! - a[index]!) * t);
+  return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
 }
 
 function shade(color: string, factor: number): string {
-  const rgb = parseHex(color);
+  const rgb = parseColor(color);
   if (!rgb) {
     return color;
   }
@@ -263,7 +300,34 @@ function resolveCamera(frame: Frame, camera: ExtrudeCamera | undefined): Camera3
   return camera ?? frame.camera3d;
 }
 
-function createContext(frame: Frame, camera: Camera3D, sun: Sun | undefined): ExtrudeContext {
+function createFog(options: ExtrudeFogOptions | undefined): Fog | undefined {
+  if (options === undefined || !(options.far > options.near)) {
+    return undefined;
+  }
+  return {
+    color: options.color,
+    near: options.near,
+    far: options.far,
+    strength: Math.max(0, Math.min(1, options.strength ?? 1)),
+  };
+}
+
+function fogAt(context: ExtrudeContext, at: Vec2, toMetres: number): number {
+  const { fog, cameraPos } = context;
+  if (fog === undefined) {
+    return 0;
+  }
+  const distance = Math.hypot(at[0] - cameraPos[0], at[1] - cameraPos[1]) * toMetres;
+  const t = (distance - fog.near) / (fog.far - fog.near);
+  return Math.max(0, Math.min(1, t)) * fog.strength;
+}
+
+function createContext(
+  frame: Frame,
+  camera: Camera3D,
+  sun: Sun | undefined,
+  fog: Fog | undefined,
+): ExtrudeContext {
   const viewport = frame.size;
   const basis = cameraBasis(camera, viewport);
   return {
@@ -277,6 +341,7 @@ function createContext(frame: Frame, camera: Camera3D, sun: Sun | undefined): Ex
       basis.target[1] - basis.forward[1] * basis.distance,
     ],
     sun,
+    fog,
   };
 }
 
@@ -296,10 +361,14 @@ function projectFace(
   return { points, depth: depthSum / corners.length };
 }
 
-function styleFor(options: ExtrudeOptions | PrismOptions, roof: string): SolidStyle {
+function styleFor(
+  options: ExtrudeOptions | PrismOptions,
+  roof: string,
+  wall: string | undefined,
+): SolidStyle {
   return {
     roof,
-    wall: options.wall,
+    wall,
     wallAlpha: options.wallAlpha ?? 1,
     stroke: options.stroke ?? shade(roof, 0.45),
     lineWidth: options.lineWidth ?? 1,
@@ -319,6 +388,16 @@ function wallFill(style: SolidStyle, sun: Sun | undefined, normal: Vec2): string
   return shade(base, wallFactor(sun, normal));
 }
 
+function ringCentre(points: readonly Vec2[]): Vec2 {
+  let x = 0;
+  let y = 0;
+  for (const point of points) {
+    x += point[0];
+    y += point[1];
+  }
+  return [x / points.length, y / points.length];
+}
+
 function pushRoof(solid: SolidInput, ring: WorldRing): void {
   const corners = ring.points.map((point): Point3 => ({ x: point[0], y: point[1], z: solid.zTop }));
   const projected = projectFace(corners, solid.context);
@@ -332,6 +411,7 @@ function pushRoof(solid: SolidInput, ring: WorldRing): void {
     stroke: style.stroke,
     lineWidth: style.lineWidth,
     alpha: 1,
+    fog: fogAt(solid.context, ringCentre(ring.points), solid.toMetres),
   });
 }
 
@@ -365,6 +445,7 @@ function pushWall(solid: SolidInput, wall: WallInput): void {
     stroke: solid.style.lineWidth > 0 ? fill : undefined,
     lineWidth: Math.min(solid.style.lineWidth, 1),
     alpha: solid.style.wallAlpha,
+    fog: fogAt(solid.context, mid, solid.toMetres),
   });
 }
 
@@ -429,6 +510,7 @@ function pushShadow(solid: SolidInput, ring: WorldRing, sun: Sun): void {
     fill: sun.color,
     lineWidth: 0,
     alpha: sun.alpha,
+    fog: fogAt(solid.context, ringCentre(hull), solid.toMetres),
   });
 }
 
@@ -451,6 +533,7 @@ function pushSolid(input: PushSolidInput): void {
     style: input.style,
     zBase: input.base * unit,
     zTop: (input.base + input.height) * unit,
+    toMetres: 1 / unit,
   };
   for (const ring of input.rings) {
     pushRing(solid, toWorldRing(ring));
@@ -466,13 +549,18 @@ function traceFace(canvas: CanvasRenderingContext2D, points: number[]): void {
   canvas.closePath();
 }
 
-function paintFace(canvas: CanvasRenderingContext2D, face: ExtrudeFace, baseAlpha: number): void {
+function paintFace(
+  canvas: CanvasRenderingContext2D,
+  face: ExtrudeFace,
+  baseAlpha: number,
+  fog: Fog | undefined,
+): void {
   traceFace(canvas, face.points);
   canvas.globalAlpha = baseAlpha * face.alpha;
-  canvas.fillStyle = face.fill;
+  canvas.fillStyle = fog === undefined ? face.fill : mixRgb(face.fill, fog.color, face.fog);
   canvas.fill();
   if (face.stroke !== undefined && face.lineWidth > 0) {
-    canvas.strokeStyle = face.stroke;
+    canvas.strokeStyle = fog === undefined ? face.stroke : mixRgb(face.stroke, fog.color, face.fog);
     canvas.lineWidth = face.lineWidth;
     canvas.stroke();
   }
@@ -482,13 +570,14 @@ function paintPass(
   canvas: CanvasRenderingContext2D,
   faces: ExtrudeFace[],
   baseAlpha: number,
+  fog: Fog | undefined,
 ): void {
   if (faces.length === 0) {
     return;
   }
   faces.sort((a, b) => b.depth - a.depth);
   for (const face of faces) {
-    paintFace(canvas, face, baseAlpha);
+    paintFace(canvas, face, baseAlpha, fog);
   }
 }
 
@@ -496,8 +585,8 @@ function paint(context: ExtrudeContext): void {
   const canvas = context.frame.ctx;
   const baseAlpha = canvas.globalAlpha;
   canvas.save();
-  paintPass(canvas, context.shadows, baseAlpha);
-  paintPass(canvas, context.faces, baseAlpha);
+  paintPass(canvas, context.shadows, baseAlpha, context.fog);
+  paintPass(canvas, context.faces, baseAlpha, context.fog);
   canvas.restore();
 }
 
@@ -535,11 +624,11 @@ function toFeatures(data: GeoJSON): GeoJSONFeature[] {
 
 export function drawPrism(frame: Frame, options: PrismOptions): void {
   const camera = resolveCamera(frame, options.camera3d);
-  const context = createContext(frame, camera, createSun(options.shadows));
+  const context = createContext(frame, camera, createSun(options.shadows), createFog(options.fog));
   pushSolid({
     context,
     rings: footprintRings(options.base),
-    style: styleFor(options, options.roof ?? frame.theme.accent),
+    style: styleFor(options, options.roof ?? frame.theme.accent, options.wall),
     base: 0,
     height: options.height,
   });
@@ -548,11 +637,15 @@ export function drawPrism(frame: Frame, options: PrismOptions): void {
 
 export function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void {
   const camera = resolveCamera(frame, options.camera3d);
-  const context = createContext(frame, camera, createSun(options.shadows));
+  const context = createContext(frame, camera, createSun(options.shadows), createFog(options.fog));
   const base = options.base ?? 0;
   for (const feature of toFeatures(data)) {
     const height = resolveHeight(feature, options.height);
-    const style = styleFor(options, resolveRoof(frame, feature, options.roof));
+    const style = styleFor(
+      options,
+      resolveRoof(frame, feature, options.roof),
+      resolveWall(feature, options.wall),
+    );
     for (const rings of featurePolygons(feature)) {
       pushSolid({ context, rings, style, base, height });
     }
