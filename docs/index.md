@@ -7,15 +7,10 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | Example | Summary |
 | --- | --- |
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
-| [Camera helpers](examples/camera.md) | cameraTrack, fit, and focus frame a map while follow() drives an inset. |
+| [Chart layers](examples/charts.md) | Declarative bars, bar-race, line/area charts, donut, colorScale, and choroplethStyle layers. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
-| [Extruded buildings](examples/extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows while prism() grows a landmark bar over a camera3d orbit. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
-| [Our World in Data](examples/owid.md) | adaptOwid() parses grapher CSV rows, filters them, and draws bars. |
-| [Particles and ripples](examples/particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
-| [Populated places](examples/places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
 | [Lazy scene definitions](examples/scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [Theme presets and blending](examples/theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |
-| [Typography layers](examples/typography.md) | Title card with enter/exit, ticking counter, and kinetic title presets. |
