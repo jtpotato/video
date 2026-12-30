@@ -115,6 +115,7 @@ video/
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
 │       │   │   ├── text.ts                # Text style resolution and Canvas2D text drawing
+│       │   │   ├── theme-presets.ts       # Named map style theme presets and theme interpolation
 │       │   │   └── theme.ts               # Default theme, light print preset, and partial theme overrides
 │       │   ├── host/
 │       │   │   ├── bench-cli.ts           # CLI wrapper for renderer benchmarks and baseline comparison
