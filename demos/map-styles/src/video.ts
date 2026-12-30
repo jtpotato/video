@@ -4,17 +4,22 @@ import {
   basemapLayer,
   type Camera,
   clamp01,
+  createOffscreenSurface,
   createTheme,
   defineScene,
+  drawFrostedPlate,
   easeOutBack,
   easeOutCubic,
   type Frame,
+  LABEL_GAP,
   type LonLat,
   lonLatToWorld,
   type MapStylePresetName,
   mapStylePresets,
   mixTheme,
+  type OffscreenSurface,
   type OsmLayer,
+  resolveTextStyle,
   smoothstep,
   type Theme,
   timeline,
@@ -94,6 +99,35 @@ interface Look {
   local: number;
 }
 
+const mixedThemes = new Map<string, Theme>();
+
+function lookTheme(index: number, next: number, blend: number): Theme {
+  if (blend <= 0 || index === next) {
+    return PALETTES[index]!;
+  }
+  if (blend >= 1) {
+    return PALETTES[next]!;
+  }
+  const key = `${index}|${next}|${Math.round(blend * 1024)}`;
+  const cached = mixedThemes.get(key);
+  if (cached) {
+    return cached;
+  }
+  const theme = mixTheme(
+    mapStylePresets[LOOKS[index]!.name],
+    mapStylePresets[LOOKS[next]!.name],
+    blend,
+  );
+  mixedThemes.set(key, theme);
+  if (mixedThemes.size > 64) {
+    const oldest = mixedThemes.keys().next().value;
+    if (oldest !== undefined) {
+      mixedThemes.delete(oldest);
+    }
+  }
+  return theme;
+}
+
 function lookAt(time: number): Look {
   const raw = Math.max(0, (time - cues.print) / STAGE);
   const index = Math.min(Math.floor(raw), LOOKS.length - 1);
@@ -101,59 +135,258 @@ function lookAt(time: number): Look {
   const next = Math.min(index + 1, LOOKS.length - 1);
   const blend = smoothstep(clamp01((local - (STAGE - FADE)) / FADE));
   return {
-    theme: mixTheme(mapStylePresets[LOOKS[index]!.name], mapStylePresets[LOOKS[next]!.name], blend),
+    theme: lookTheme(index, next, blend),
     index,
     local,
   };
 }
 
+function clampLabelCentre(
+  f: Frame,
+  centre: [number, number],
+  width: number,
+  height: number,
+): [number, number] {
+  const { safe } = f;
+  const clamp = (value: number, lo: number, hi: number) =>
+    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, value));
+  return [
+    clamp(centre[0], safe.left + width / 2, f.width - safe.right - width / 2),
+    clamp(centre[1], safe.top + height / 2, f.height - safe.bottom - height / 2),
+  ];
+}
+
+function pinLabelStyles(look: Look): {
+  primary: ReturnType<typeof resolveTextStyle>;
+  secondary: ReturnType<typeof resolveTextStyle>;
+} {
+  const primary = {
+    ...resolveTextStyle({
+      fontSize: 40,
+      weight: 800,
+      fontFamily: '"Noto Sans KR", sans-serif',
+      color: look.theme.foreground,
+    }),
+    ...resolveTextStyle({ fontSize: 44, weight: 700, font: SANS, color: look.theme.foreground }),
+  };
+  const secondary = {
+    ...resolveTextStyle({
+      fontSize: 22,
+      weight: 500,
+      fontFamily: look.theme.fontSans,
+      color: look.theme.muted,
+      letterSpacing: 2.6,
+    }),
+    ...resolveTextStyle({ fontSize: 28, weight: 500, font: SANS, color: look.theme.muted }),
+  };
+  return { primary, secondary };
+}
+
+function drawPinLabel(f: Frame, tip: [number, number], height: number, look: Look): void {
+  const anchor: [number, number] = [tip[0], tip[1] - height];
+  if (anchor[0] < 0 || anchor[0] > f.width || anchor[1] < 0 || anchor[1] > f.height) {
+    return;
+  }
+  const { primary, secondary } = pinLabelStyles(look);
+  const gap = 6;
+  const primarySize = 44;
+  const secondarySize = 28;
+  const width =
+    Math.max(f.measureText('Collins Street', primary), f.measureText('Melbourne CBD', secondary)) +
+    52;
+  const heightBox = primarySize + gap + secondarySize + 32;
+  const [cx, cy] = clampLabelCentre(
+    f,
+    [anchor[0], anchor[1] - LABEL_GAP - heightBox / 2],
+    width,
+    heightBox,
+  );
+  drawFrostedPlate(
+    f,
+    [cx - width / 2, cy - heightBox / 2, width, heightBox],
+    {
+      radius: 16,
+      blur: 16,
+      tint: look.theme.plate,
+      border: look.theme.plateBorder,
+      tintAlpha: 0.55,
+      shadowColor: 'rgba(28, 36, 48, 0.18)',
+      shadowBlur: 16,
+      shadowOffsetY: 5,
+      sharedBackdrop: false,
+    },
+    () => {
+      f.text('Collins Street', cx, cy - (secondarySize + gap) / 2, primary);
+      f.text('Melbourne CBD', cx, cy + (primarySize + gap) / 2, secondary);
+    },
+  );
+}
+
 function drawPin(f: Frame, look: Look): void {
   const drop = 0.86 + 0.14 * easeOutBack(clamp01(look.local / 0.65));
-  f.pin(PIN, {
+  const height = 78 * drop;
+  const tip = f.pin(PIN, {
     location: PIN,
-    size: 78 * drop,
+    size: height,
     color: look.theme.accent,
     ring: look.theme.background,
     ringWidth: 5,
     pulse: (look.local % 1.7) / 1.7,
     shadow: { color: 'rgba(0, 0, 0, 0.35)', blur: 18, offsetY: 7 },
-    label: { primary: 'Collins Street', secondary: 'Melbourne CBD' },
-    labelOptions: {
-      primaryStyle: { fontSize: 44, weight: 700, font: SANS, color: look.theme.foreground },
-      secondaryStyle: { fontSize: 28, weight: 500, font: SANS, color: look.theme.muted },
-      plate: { tint: look.theme.plate, border: look.theme.plateBorder },
-    },
   });
+  drawPinLabel(f, tip, height, look);
+}
+
+interface BasemapCache {
+  surface: OffscreenSurface;
+  key: string;
+  width: number;
+  height: number;
+}
+
+let basemapCache: BasemapCache | undefined;
+let lastBasemapKey = '';
+
+function styleKeyPart(
+  style: { fill?: unknown; stroke?: unknown; lineWidth?: number; width?: number } | undefined,
+): string {
+  if (!style) {
+    return ',,';
+  }
+  return [style.fill ?? '', style.stroke ?? '', style.lineWidth ?? style.width ?? ''].join(',');
+}
+
+function basemapKey(f: Frame, look: Look, pop: number): string {
+  const styles = look.theme.mapStyles;
+  const camera = f.camera;
+  const parts = [
+    camera.x,
+    camera.y,
+    camera.zoom,
+    camera.rotation,
+    pop,
+    look.theme.mapVariant,
+    ...BASE_LAYERS.map((layer) => styleKeyPart(styles[layer])),
+    styleKeyPart(styles.building),
+  ];
+  return parts.join('|');
+}
+
+function drawBasemapLayers(f: Frame, map: BasemapData, look: Look, pop: number): void {
+  const style = { variant: look.theme.mapVariant, styles: look.theme.mapStyles };
+  basemapLayer(map, { ...style, layers: BASE_LAYERS })(f);
+  basemapLayer(map, { ...style, layers: ['building'], alpha: pop })(f);
+}
+
+function ensureBasemapCache(f: Frame): BasemapCache | undefined {
+  if (!basemapCache || basemapCache.width !== f.width || basemapCache.height !== f.height) {
+    const surface = createOffscreenSurface(f.width, f.height);
+    basemapCache = surface ? { surface, key: '', width: f.width, height: f.height } : undefined;
+  }
+  return basemapCache;
+}
+
+function drawBasemap(f: Frame, map: BasemapData, look: Look, pop: number): void {
+  const key = basemapKey(f, look, pop);
+  if (basemapCache && basemapCache.key === key) {
+    f.ctx.drawImage(basemapCache.surface.canvas, 0, 0);
+    lastBasemapKey = key;
+    return;
+  }
+  if (key === lastBasemapKey) {
+    const cache = ensureBasemapCache(f);
+    if (cache) {
+      const surface = cache.surface;
+      surface.ctx.clearRect(0, 0, f.width, f.height);
+      drawBasemapLayers(f.child(surface.ctx, f.camera, f.size), map, look, pop);
+      cache.key = key;
+      f.ctx.drawImage(surface.canvas, 0, 0);
+      lastBasemapKey = key;
+      return;
+    }
+  }
+  drawBasemapLayers(f, map, look, pop);
+  lastBasemapKey = key;
 }
 
 function drawMap(f: Frame, map: BasemapData, look: Look): void {
-  const style = { variant: look.theme.mapVariant, styles: look.theme.mapStyles };
-  basemapLayer(map, { ...style, layers: BASE_LAYERS })(f);
   const pop = 0.55 + 0.45 * easeOutCubic(clamp01(look.local / 0.55));
-  basemapLayer(map, { ...style, layers: ['building'], alpha: pop })(f);
+  drawBasemap(f, map, look, pop);
   const progress = 0.3 + 0.7 * easeOutCubic(clamp01((look.local - 0.05) / 1.15));
   f.route(STREET, { color: look.theme.accent, width: 6, alpha: 0.95, progress, head: true });
   drawPin(f, look);
 }
 
+interface ScrimStrip {
+  surface: OffscreenSurface;
+  key: string;
+  height: number;
+}
+
+interface ScrimSpec {
+  slot: number;
+  y: number;
+  height: number;
+  color: string;
+  topAlpha: number;
+  bottomAlpha: number;
+}
+
+const scrimStrips: (ScrimStrip | undefined)[] = [];
+
+function scrimStrip(spec: ScrimSpec): OffscreenSurface | undefined {
+  const key = `${spec.height}|${spec.color}|${spec.topAlpha}|${spec.bottomAlpha}`;
+  let strip = scrimStrips[spec.slot];
+  if (!strip || strip.height !== spec.height) {
+    const surface = createOffscreenSurface(1, spec.height);
+    if (!surface) {
+      return undefined;
+    }
+    strip = { surface, key: '', height: spec.height };
+    scrimStrips[spec.slot] = strip;
+  }
+  if (strip.key === key) {
+    return strip.surface;
+  }
+  const { ctx } = strip.surface;
+  ctx.clearRect(0, 0, 1, spec.height);
+  const gradient = ctx.createLinearGradient(0, 0, 0, spec.height);
+  gradient.addColorStop(0, fade(spec.color, spec.topAlpha));
+  gradient.addColorStop(1, fade(spec.color, spec.bottomAlpha));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 1, spec.height);
+  strip.key = key;
+  return strip.surface;
+}
+
+function drawScrimStrip(f: Frame, spec: ScrimSpec): void {
+  const strip = scrimStrip(spec);
+  if (!strip) {
+    return;
+  }
+  const { ctx } = f;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(strip.canvas, 0, 0, 1, spec.height, 0, spec.y, f.width, spec.height);
+  ctx.restore();
+}
+
 function drawScrims(f: Frame, theme: Theme): void {
-  const bottom = [fade(theme.background, 0.9), fade(theme.background, 0)];
-  const top = [fade(theme.background, 0.5), fade(theme.background, 0)];
-  f.gradient({
-    from: [0, f.height],
-    to: [0, 540],
-    stops: [
-      [0, bottom[0]!],
-      [1, bottom[1]!],
-    ],
+  drawScrimStrip(f, {
+    slot: 0,
+    y: 540,
+    height: 540,
+    color: theme.background,
+    topAlpha: 0,
+    bottomAlpha: 0.9,
   });
-  f.gradient({
-    from: [0, 0],
-    to: [0, 190],
-    stops: [
-      [0, top[0]!],
-      [1, top[1]!],
-    ],
+  drawScrimStrip(f, {
+    slot: 1,
+    y: 0,
+    height: 190,
+    color: theme.background,
+    topAlpha: 0.5,
+    bottomAlpha: 0,
   });
 }
 

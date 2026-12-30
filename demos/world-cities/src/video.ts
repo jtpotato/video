@@ -9,14 +9,15 @@ import {
   type WorldMap,
 } from '@video/data';
 import {
-  type AttributionItem,
   clamp01,
   createOffscreenSurface,
   defineScene,
   demoKit,
   demoTheme,
+  drawFrostedPlate,
   type Frame,
   lonLatToWorld,
+  type OffscreenSurface,
   timeline,
   titleBlock,
   type Vec2,
@@ -70,8 +71,15 @@ const CREDIT_OPTIONS = {
   alpha: 0.85,
 } as const;
 
+interface GlowField {
+  wx: number;
+  wy: number;
+  radius: number;
+  weight: number;
+}
+
 interface CityModel {
-  glows: Place[];
+  glows: GlowField[];
   labelled: Place[];
   count: number;
   population: number;
@@ -135,17 +143,37 @@ function regionStats(places: readonly Place[]): RegionStats {
   };
 }
 
+function buildGlows(ranked: readonly Place[], maxPopulation: number): GlowField[] {
+  const fields: GlowField[] = [];
+  for (const place of ranked) {
+    if (place.population < GLOW_MIN_POP) {
+      continue;
+    }
+    const [lon, lat] = placeLocation(place);
+    const [wx, wy] = lonLatToWorld([lon, lat]);
+    const ratio = Math.sqrt(place.population / maxPopulation);
+    fields.push({
+      wx,
+      wy,
+      radius: (0.16 + 0.74 * ratio) * (WORLD_SIZE / 360),
+      weight: Math.min(1, 0.42 + 0.62 * ratio),
+    });
+  }
+  return fields;
+}
+
 function buildModel(places: readonly Place[]): CityModel {
   const ranked = places.slice().sort((a, b) => b.population - a.population);
   const region = regionStats(places);
+  const maxPopulation = ranked[0]?.population ?? 1;
   return {
-    glows: ranked.filter((place) => place.population >= GLOW_MIN_POP),
+    glows: buildGlows(ranked, maxPopulation),
     labelled: ranked.filter(
       (place) => place.population >= LABEL_MIN_POP && place.name !== region.hero?.name,
     ),
     count: places.length,
     population: places.reduce((sum, place) => sum + place.population, 0),
-    maxPopulation: ranked[0]?.population ?? 1,
+    maxPopulation,
     region,
   };
 }
@@ -165,54 +193,190 @@ function mercatorLatAt(worldY: number): number {
   return worldToLonLat([0, worldY])[1];
 }
 
-function drawBand(
-  f: Frame,
+interface LightLevel {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+interface ProjectedLights {
+  levels: LightLevel[];
+  yMin: number;
+  yMax: number;
+}
+
+const LIGHT_WIDTH = 4096;
+const LIGHT_MIN_LAT = -62;
+const LIGHT_MAX_LAT = 78;
+const MAX_LIGHT_SCALE = 1.6;
+const MIN_LEVEL_WIDTH = 512;
+const projectedLights = new WeakMap<object, ProjectedLights>();
+
+function buildLightSurface(
   light: NightLights,
-  lat: number,
-  lons: readonly [number, number],
-): void {
-  const north = Math.min(WORLD_MAX_LAT, lat);
-  const south = Math.max(-WORLD_MAX_LAT, lat - BAND_DEG);
-  const sourceTop = ((90 - north) / 180) * light.height;
-  const sourceHeight = ((north - south) / 180) * light.height;
-  const sourceX = ((lons[0] + 180) / 360) * light.width;
-  const sourceWidth = ((lons[1] - lons[0]) / 360) * light.width;
-  const destX = ((lons[0] + 180) / 360) * WORLD_SIZE;
-  const destWidth = ((lons[1] - lons[0]) / 360) * WORLD_SIZE;
-  const worldTop = lonLatToWorld([0, north])[1];
-  const worldBottom = lonLatToWorld([0, south])[1];
-  f.ctx.drawImage(
-    light.image,
-    sourceX,
-    sourceTop,
-    sourceWidth,
-    sourceHeight,
-    destX,
+  yMin: number,
+  yMax: number,
+  height: number,
+): OffscreenSurface | undefined {
+  const surface = createOffscreenSurface(LIGHT_WIDTH, height);
+  if (!surface) {
+    return undefined;
+  }
+  const { ctx } = surface;
+  ctx.imageSmoothingEnabled = true;
+  for (let lat = LIGHT_MAX_LAT; lat > LIGHT_MIN_LAT; lat -= BAND_DEG) {
+    const north = Math.min(WORLD_MAX_LAT, lat);
+    const south = Math.max(WORLD_MAX_LAT * -1, lat - BAND_DEG);
+    const sourceTop = ((90 - north) / 180) * light.height;
+    const sourceHeight = ((north - south) / 180) * light.height;
+    const worldTop = lonLatToWorld([0, north])[1];
+    const worldBottom = lonLatToWorld([0, south])[1];
+    const destTop = ((worldTop - yMin) / (yMax - yMin)) * height;
+    const destBottom = ((worldBottom - yMin) / (yMax - yMin)) * height;
+    ctx.drawImage(
+      light.image,
+      0,
+      sourceTop,
+      light.width,
+      sourceHeight,
+      0,
+      destTop,
+      LIGHT_WIDTH,
+      destBottom - destTop,
+    );
+  }
+  return surface;
+}
+
+function mipLightLevels(base: LightLevel): LightLevel[] {
+  const levels: LightLevel[] = [base];
+  let source = base;
+  while (source.width > MIN_LEVEL_WIDTH) {
+    const width = Math.round(source.width / 2);
+    const levelHeight = Math.round(source.height / 2);
+    const level = createOffscreenSurface(width, levelHeight);
+    if (!level) {
+      break;
+    }
+    level.ctx.imageSmoothingEnabled = true;
+    level.ctx.drawImage(source.image, 0, 0, source.width, source.height, 0, 0, width, levelHeight);
+    source = { image: level.canvas, width, height: levelHeight };
+    levels.push(source);
+  }
+  return levels;
+}
+
+function projectLights(light: NightLights): ProjectedLights {
+  const yMin = lonLatToWorld([0, LIGHT_MAX_LAT])[1];
+  const yMax = lonLatToWorld([0, LIGHT_MIN_LAT])[1];
+  const height = Math.round(((yMax - yMin) / WORLD_SIZE) * LIGHT_WIDTH);
+  const surface = buildLightSurface(light, yMin, yMax, height);
+  if (!surface) {
+    return {
+      levels: [{ image: light.image, width: light.width, height: light.height }],
+      yMin: 0,
+      yMax: WORLD_SIZE,
+    };
+  }
+  return {
+    levels: mipLightLevels({ image: surface.canvas, width: LIGHT_WIDTH, height }),
+    yMin,
+    yMax,
+  };
+}
+
+function lightLevels(light: NightLights): ProjectedLights {
+  const existing = projectedLights.get(light.image as unknown as object);
+  if (existing) {
+    return existing;
+  }
+  const built = projectLights(light);
+  projectedLights.set(light.image as unknown as object, built);
+  return built;
+}
+
+function selectLightLevel(projected: ProjectedLights, zoom: number): LightLevel {
+  const { levels } = projected;
+  for (let index = levels.length - 1; index >= 0; index--) {
+    const level = levels[index]!;
+    const scale = (zoom * WORLD_SIZE) / level.width;
+    if (scale <= MAX_LIGHT_SCALE) {
+      return level;
+    }
+  }
+  return levels[0]!;
+}
+
+interface LightDrawRect {
+  x0: number;
+  x1: number;
+  worldTop: number;
+  worldBottom: number;
+  sourceX: number;
+  sourceY: number;
+  sourceWidth: number;
+  sourceHeight: number;
+}
+
+function lightDrawRect(
+  f: Frame,
+  projected: ProjectedLights,
+  level: LightLevel,
+): LightDrawRect | undefined {
+  const view = viewWorldRect(f);
+  const lons: [number, number] = [
+    Math.max(-180, (view.left / WORLD_SIZE) * 360 - 180 - BAND_DEG),
+    Math.min(180, (view.right / WORLD_SIZE) * 360 - 180 + BAND_DEG),
+  ];
+  if (lons[0] >= lons[1]) {
+    return undefined;
+  }
+  const latTop = Math.min(WORLD_MAX_LAT, mercatorLatAt(view.top) + BAND_DEG);
+  const latBottom = Math.max(WORLD_MAX_LAT * -1, mercatorLatAt(view.bottom) - BAND_DEG);
+  const x0 = ((lons[0] + 180) / 360) * WORLD_SIZE;
+  const x1 = ((lons[1] + 180) / 360) * WORLD_SIZE;
+  const worldTop = Math.max(projected.yMin, lonLatToWorld([0, latTop])[1]);
+  const worldBottom = Math.min(projected.yMax, lonLatToWorld([0, latBottom])[1]);
+  if (worldBottom <= worldTop) {
+    return undefined;
+  }
+  const span = projected.yMax - projected.yMin;
+  return {
+    x0,
+    x1,
     worldTop,
-    destWidth,
-    worldBottom - worldTop,
-  );
+    worldBottom,
+    sourceX: (x0 / WORLD_SIZE) * level.width,
+    sourceY: ((worldTop - projected.yMin) / span) * level.height,
+    sourceWidth: ((x1 - x0) / WORLD_SIZE) * level.width,
+    sourceHeight: ((worldBottom - worldTop) / span) * level.height,
+  };
 }
 
 function drawNightLights(f: Frame, light: NightLights): void {
   const alpha = 0.5 + 0.5 * f.tween(cues.night, 1.6);
-  const view = viewWorldRect(f);
-  const lons: [number, number] = [
-    Math.max(-180, (view.left / WORLD_SIZE) * 360 - 182),
-    Math.min(180, (view.right / WORLD_SIZE) * 360 + 178),
-  ];
-  if (lons[0] >= lons[1]) {
+  const projected = lightLevels(light);
+  const level = selectLightLevel(projected, f.camera.zoom);
+  const rect = lightDrawRect(f, projected, level);
+  if (!rect) {
     return;
   }
-  const latTop = Math.min(WORLD_MAX_LAT, mercatorLatAt(view.top) + BAND_DEG);
-  const latBottom = Math.max(-WORLD_MAX_LAT, mercatorLatAt(view.bottom) - BAND_DEG);
   f.withCamera(f.camera, () => {
     const { ctx } = f;
     ctx.save();
     ctx.globalAlpha = alpha;
-    for (let lat = latTop; lat > latBottom; lat -= BAND_DEG) {
-      drawBand(f, light, lat, lons);
-    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      level.image,
+      rect.sourceX,
+      rect.sourceY,
+      rect.sourceWidth,
+      rect.sourceHeight,
+      rect.x0,
+      rect.worldTop,
+      rect.x1 - rect.x0,
+      rect.worldBottom - rect.worldTop,
+    );
     ctx.restore();
   });
 }
@@ -240,11 +404,6 @@ function glowSprite(): CanvasImageSource | undefined {
   return glowSpriteCache;
 }
 
-function cityGlowRadius(f: Frame, place: Place, maxPopulation: number): number {
-  const pixelsPerDegree = f.camera.zoom * (WORLD_SIZE / 360);
-  return (0.16 + 0.74 * Math.sqrt(place.population / maxPopulation)) * pixelsPerDegree;
-}
-
 function drawGlow(f: Frame, model: CityModel): void {
   const sprite = glowSprite();
   const sweep = f.tween(cues.cities, 3);
@@ -253,50 +412,85 @@ function drawGlow(f: Frame, model: CityModel): void {
   }
   const reach = sweep * (model.glows.length + 24);
   const { ctx } = f;
+  const camera = f.camera;
+  const cos = Math.cos(camera.rotation);
+  const sin = Math.sin(camera.rotation);
+  const halfWidth = WIDTH / 2;
+  const halfHeight = HEIGHT / 2;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  model.glows.forEach((place, index) => {
+  model.glows.forEach((field, index) => {
     const appear = clamp01((reach - index) / 24);
     if (appear <= 0) {
       return;
     }
-    const at = f.screen(placeLocation(place));
-    const radius = cityGlowRadius(f, place, model.maxPopulation);
-    const weight = Math.min(1, 0.42 + 0.62 * Math.sqrt(place.population / model.maxPopulation));
-    if (at[0] < -radius || at[0] > WIDTH + radius || at[1] < -radius || at[1] > HEIGHT + radius) {
+    const dx = field.wx - camera.x;
+    const dy = field.wy - camera.y;
+    const sx = halfWidth + camera.zoom * (dx * cos - dy * sin);
+    const radius = field.radius * camera.zoom;
+    if (sx < -radius || sx > WIDTH + radius) {
       return;
     }
-    ctx.globalAlpha = appear * weight;
-    ctx.drawImage(sprite, at[0] - radius, at[1] - radius, radius * 2, radius * 2);
+    const sy = halfHeight + camera.zoom * (dx * sin + dy * cos);
+    if (sy < -radius || sy > HEIGHT + radius) {
+      return;
+    }
+    ctx.globalAlpha = appear * field.weight;
+    ctx.drawImage(sprite, sx - radius, sy - radius, radius * 2, radius * 2);
   });
   ctx.restore();
 }
 
-function drawVignette(f: Frame): void {
-  const gradient = f.ctx.createRadialGradient(
+let vignetteCache: CanvasImageSource | undefined;
+
+function buildVignette(): CanvasImageSource | undefined {
+  const surface = createOffscreenSurface(WIDTH, HEIGHT);
+  if (!surface) {
+    return undefined;
+  }
+  const { ctx } = surface;
+  const gradient = ctx.createRadialGradient(
     WIDTH * 0.5,
     HEIGHT * 0.5,
     HEIGHT * 0.3,
     WIDTH * 0.5,
     HEIGHT * 0.5,
-    WIDTH * 0.72,
+    HEIGHT * 0.72,
   );
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
   gradient.addColorStop(1, 'rgba(0,0,0,0.42)');
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const scrim = f.ctx.createLinearGradient(0, 0, 0, 380);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const scrim = ctx.createLinearGradient(0, 0, 0, 380);
   scrim.addColorStop(0, 'rgba(3,5,10,0.58)');
   scrim.addColorStop(1, 'rgba(3,5,10,0)');
-  f.ctx.fillStyle = scrim;
-  f.ctx.fillRect(0, 0, WIDTH, 380);
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, 0, WIDTH, 380);
+  return surface.canvas;
 }
 
-function drawTitle(f: Frame, model: CityModel): void {
-  const grow = 0.62 + 0.38 * f.tween(0.1, 0.8);
-  const alpha = grow * (1 - f.tween(cues.outro, 0.4));
+function drawVignette(f: Frame): void {
+  if (vignetteCache === undefined) {
+    vignetteCache = buildVignette();
+  }
+  if (vignetteCache === undefined) {
+    return;
+  }
+  f.ctx.drawImage(vignetteCache, 0, 0);
+}
+
+const TITLE_REGION = { x: 80, y: 80, width: 1120, height: 230 };
+let titleSprite: CanvasImageSource | null | undefined;
+
+function buildTitleSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
+  const surface = createOffscreenSurface(TITLE_REGION.width, TITLE_REGION.height);
+  if (!surface) {
+    return undefined;
+  }
+  const child = f.child(surface.ctx, f.camera, f.size);
+  child.ctx.translate(-TITLE_REGION.x, -TITLE_REGION.y);
   titleBlock(
-    f,
+    child,
     'Where the world lives',
     `NASA Black Marble night lights · ${model.count.toLocaleString('en-US')} cities, scaled by population`,
     {
@@ -307,15 +501,34 @@ function drawTitle(f: Frame, model: CityModel): void {
       color: PAPER,
       subtitleColor: MUTED,
       ruleColor: GOLD,
-      alpha,
     },
   );
+  return surface.canvas;
+}
+
+function drawTitle(f: Frame, model: CityModel): void {
+  const grow = 0.62 + 0.38 * f.tween(0.1, 0.8);
+  const alpha = grow * (1 - f.tween(cues.outro, 0.4));
+  if (alpha <= 0.001) {
+    return;
+  }
+  if (titleSprite === undefined) {
+    titleSprite = buildTitleSprite(f, model) ?? null;
+  }
+  if (!titleSprite) {
+    return;
+  }
+  const { ctx } = f;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(titleSprite, TITLE_REGION.x, TITLE_REGION.y);
+  ctx.restore();
 }
 
 function drawStatPlate(f: Frame, plate: StatPlate): void {
   const box: PlateBox = { x: 88, y: 764, width: 640, height: 224 };
   f.withAlpha(plate.alpha, () => {
-    f.plate([box.x, box.y, box.width, box.height], {
+    drawFrostedPlate(f, [box.x, box.y, box.width, box.height], {
       radius: 18,
       tint: '#060910',
       tintAlpha: 0.82,
@@ -404,8 +617,48 @@ function coversPoint(box: PlateBox, point: Vec2, margin: number): boolean {
   );
 }
 
-function labelOrigins(at: Vec2, width: number): Vec2[] {
-  return [
+interface LabelMetrics {
+  pop: string;
+  nameWidth: number;
+  width: number;
+}
+
+const labelMetrics = new Map<string, LabelMetrics>();
+
+function metricsFor(f: Frame, place: Place): LabelMetrics {
+  const cached = labelMetrics.get(place.name);
+  if (cached) {
+    return cached;
+  }
+  const pop = `${(place.population / 1_000_000).toFixed(1)}M`;
+  const nameWidth = f.measureText(place.name, {
+    font: demoKit.fonts.display,
+    size: LABEL_NAME_SIZE,
+  });
+  const popWidth = f.measureText(pop, { font: demoKit.fonts.mono, size: LABEL_POP_SIZE });
+  const metrics = { pop, nameWidth, width: nameWidth + LABEL_GAP + popWidth + LABEL_PAD * 2 };
+  labelMetrics.set(place.name, metrics);
+  return metrics;
+}
+
+function labelBoxAllowed(box: PlateBox, slot: LabelSlot): boolean {
+  if (!onBoard(box)) {
+    return false;
+  }
+  if (LABEL_ZONES.some((zone) => intersects(box, zone))) {
+    return false;
+  }
+  if (slot.avoid !== undefined && coversPoint(box, slot.avoid, 22)) {
+    return false;
+  }
+  return !slot.placed.some((other) => intersects(box, other));
+}
+
+function placeLabel(f: Frame, place: Place, slot: LabelSlot): CityLabel | undefined {
+  const at = f.screen(placeLocation(place));
+  const metrics = metricsFor(f, place);
+  const { pop, nameWidth, width } = metrics;
+  const candidates: [number, number][] = [
     [at[0] + 26, at[1] - 50],
     [at[0] + 26, at[1] + 16],
     [at[0] - 26 - width, at[1] - 50],
@@ -413,23 +666,9 @@ function labelOrigins(at: Vec2, width: number): Vec2[] {
     [at[0] - width / 2, at[1] - 84],
     [at[0] - width / 2, at[1] + 36],
   ];
-}
-
-function placeLabel(f: Frame, place: Place, slot: LabelSlot): CityLabel | undefined {
-  const at = f.screen(placeLocation(place));
-  const pop = `${(place.population / 1_000_000).toFixed(1)}M`;
-  const nameWidth = f.measureText(place.name, {
-    font: demoKit.fonts.display,
-    size: LABEL_NAME_SIZE,
-  });
-  const popWidth = f.measureText(pop, { font: demoKit.fonts.mono, size: LABEL_POP_SIZE });
-  const width = nameWidth + LABEL_GAP + popWidth + LABEL_PAD * 2;
-  for (const origin of labelOrigins(at, width)) {
+  for (const origin of candidates) {
     const box: PlateBox = { x: origin[0], y: origin[1], width, height: LABEL_HEIGHT };
-    const blocked =
-      LABEL_ZONES.some((zone) => intersects(box, zone)) ||
-      (slot.avoid !== undefined && coversPoint(box, slot.avoid, 22));
-    if (!onBoard(box) || blocked || slot.placed.some((other) => intersects(box, other))) {
+    if (!labelBoxAllowed(box, slot)) {
       continue;
     }
     slot.placed.push(box);
@@ -450,7 +689,8 @@ function drawCityLabel(f: Frame, label: CityLabel): void {
   const midY = box.y + LABEL_HEIGHT / 2;
   f.line(at, plateEdge(box, at), { stroke: '#ffd28a', width: 1.8, alpha: 0.6 });
   f.circle(at, 5, { fill: GOLD, stroke: '#070a12', width: 2 });
-  f.plate(
+  drawFrostedPlate(
+    f,
     [box.x, box.y, box.width, box.height],
     {
       radius: 14,
@@ -506,7 +746,7 @@ function drawLabels(f: Frame, model: CityModel): void {
 }
 
 function drawHeroCard(f: Frame, hero: Place, box: PlateBox): void {
-  f.plate([box.x, box.y, box.width, box.height], {
+  drawFrostedPlate(f, [box.x, box.y, box.width, box.height], {
     radius: 16,
     tint: '#060910',
     tintAlpha: 0.84,
@@ -553,31 +793,76 @@ function drawHero(f: Frame, model: CityModel): void {
   });
 }
 
+const END_REGION = { x: 160, y: 420, width: 1600, height: 240 };
+let endSprite: CanvasImageSource | null | undefined;
+
+function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
+  const surface = createOffscreenSurface(END_REGION.width, END_REGION.height);
+  if (!surface) {
+    return undefined;
+  }
+  const child = f.child(surface.ctx, f.camera, f.size);
+  child.ctx.translate(-END_REGION.x, -END_REGION.y);
+  child.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 12, {
+    font: demoKit.fonts.display,
+    size: 140,
+    color: PAPER,
+    align: 'center',
+  });
+  child.text(
+    `in ${model.count.toLocaleString('en-US')} cities, mapped from orbit`,
+    WIDTH / 2,
+    HEIGHT / 2 + 92,
+    {
+      size: 40,
+      color: MUTED,
+      align: 'center',
+    },
+  );
+  return surface.canvas;
+}
+
+let endDim: CanvasImageSource | undefined;
+
+function endDimSprite(): CanvasImageSource | undefined {
+  if (endDim !== undefined) {
+    return endDim;
+  }
+  const surface = createOffscreenSurface(1, 1);
+  if (!surface) {
+    return undefined;
+  }
+  surface.ctx.fillStyle = 'rgba(3,5,10,0.68)';
+  surface.ctx.fillRect(0, 0, 1, 1);
+  endDim = surface.canvas;
+  return endDim;
+}
+
 function drawEndCard(f: Frame, model: CityModel): void {
   const alpha = f.tween(cues.outro, 0.6);
   if (alpha <= 0) {
     return;
   }
-  f.ctx.fillStyle = `rgba(3,5,10,${0.68 * alpha})`;
-  f.ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  f.withAlpha(alpha, () => {
-    f.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 12, {
-      font: demoKit.fonts.display,
-      size: 140,
-      color: PAPER,
-      align: 'center',
-    });
-    f.text(
-      `in ${model.count.toLocaleString('en-US')} cities, mapped from orbit`,
-      WIDTH / 2,
-      HEIGHT / 2 + 92,
-      {
-        size: 40,
-        color: MUTED,
-        align: 'center',
-      },
-    );
-  });
+  const dim = endDimSprite();
+  if (dim) {
+    const { ctx } = f;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(dim, 0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+  }
+  if (endSprite === undefined) {
+    endSprite = buildEndSprite(f, model) ?? null;
+  }
+  if (!endSprite) {
+    return;
+  }
+  const { ctx } = f;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(endSprite, END_REGION.x, END_REGION.y);
+  ctx.restore();
 }
 
 interface SceneSources {
