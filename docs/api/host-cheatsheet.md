@@ -40,6 +40,168 @@ function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D)
 function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): Camera | undefined
 function captureFrame( video: VideoSpec, time: number, options?: CaptureOptions, ): FrameCapture
 function captureScene<D extends Record<string, unknown>>( scene: SceneDefinition<D> | SceneValue | SceneModule, time: number, options?: ResolveSceneOptions<D> & CaptureOptions, ): Promise<FrameCapture>
+interface DatasetProvenance {
+  kind: string;
+  params: CacheParams;
+  version: number;
+  source: string;
+  attribution: Attribution[];
+  cache?: string;
+  fetchedAt?: string;
+  bytes?: number;
+  fromCache: boolean;
+}
+interface DatasetOptions {
+  cache?: string | URL;
+  label?: string;
+  refresh?: boolean;
+  offline?: boolean;
+  ttlMs?: number;
+  optional?: boolean;
+  fallback?: unknown;
+  staleFallback?: boolean;
+  url?: string;
+}
+interface DatasetMeta {
+  kind: string;
+  label: string;
+  params: CacheParams;
+  version: number;
+  source: string;
+  attribution: readonly Attribution[];
+  defaultFile?: string;
+  cache?: string | URL;
+  options: DatasetOptions;
+  validate: (data: unknown) => boolean;
+}
+type Dataset<T> = (() => Promise<T>) & { /** Discriminator for dataset descriptors. */ readonly kind: 'dataset'; /** Descriptor metadata (kind, params, cache, attribution, validation). */ readonly meta: DatasetMeta; };
+type DatasetErrorCode = | 'missing-cache' | 'offline-miss' | 'invalid-cache' | 'params-mismatch' | 'upstream-failed' | 'timeout';
+class DatasetError {
+  readonly code: DatasetErrorCode;
+  readonly kind: string;
+  readonly cache?: string;
+  readonly source?: string;
+}
+interface DatasetProgressEvent {
+  kind: string;
+  label: string;
+  state: 'cached' | 'fetching' | 'fetched' | 'revalidated' | 'stale' | 'failed' | 'skipped';
+  ms?: number;
+  bytes?: number;
+  cache?: string;
+}
+interface DatasetManifestEntry {
+  key: string;
+  kind: string;
+  label: string;
+  params: CacheParams;
+  version: number;
+  source: string;
+  attribution: readonly Attribution[];
+  defaultFile?: string;
+  cache?: string;
+  optional: boolean;
+  bundled: boolean;
+}
+interface DatasetKitOptions {
+  dir?: string | URL;
+  onProgress?: (event: DatasetProgressEvent) => void;
+}
+interface OsmBasemapOptions extends OverpassRequestOptions {
+  bbox: GeoBounds;
+  layers?: readonly OsmLayer[];
+  simplify?: boolean | SimplifyBasemapOptions;
+  persistSimplify?: boolean;
+  precision?: number;
+  keepTags?: readonly string[];
+  validate?: (data: unknown) => boolean;
+}
+interface OsmRouteOptions extends OverpassRequestOptions {
+  relation: number;
+  validate?: (data: unknown) => boolean;
+}
+interface TerrainOptions extends TerrainFetchOptions {
+  bbox: GeoBounds;
+  validate?: (data: unknown) => boolean;
+}
+interface GeologyOptions extends KigamFetchOptions {
+  bbox: GeoBounds;
+  validate?: (data: unknown) => boolean;
+}
+interface DeriveOptions {
+  label?: string;
+  refresh?: boolean;
+  optional?: boolean;
+  fallback?: unknown;
+}
+interface DatasetSpec {
+  kind: string;
+  label?: string;
+  slug?: string;
+  params?: CacheParams;
+  version?: number;
+  source?: string;
+  attribution?: readonly Attribution[];
+  cache?: string | URL;
+  validate?: (data: unknown) => boolean;
+  validateLegacy?: (data: unknown) => boolean;
+  fetch?: (hint: FetchHint) => Promise<T>;
+  load?: () => Promise<T> | T;
+  finalize?: (payload: T, attribution: Attribution[]) => T;
+  options?: DatasetOptions;
+}
+interface DatasetFactoryContext {
+  metaUrl?: string | URL;
+  dir?: string | URL;
+  onProgress?: (event: DatasetProgressEvent) => void;
+  owner?: string;
+  envelopeMeta?: boolean;
+}
+type DatasetResult<T, O> = O extends { optional: true } ? WithAttribution<T> | undefined : O extends { fallback: infer V } ? WithAttribution<T> | V : WithAttribution<T>;
+interface DatasetKit {
+  metaUrl: string | URL;
+  osmBasemap<const O extends OsmBasemapOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<GeoJSONFeatureCollection, O>>;
+  osmRoute<const O extends OsmRouteOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<OsmRoute, O>>;
+  terrain<const O extends TerrainOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<TerrainGrid, O>>;
+  geology<const O extends GeologyOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<GeologyData, O>>;
+  worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(
+    options?: O,
+  ): Dataset<DatasetResult<WorldMap, O>>;
+  derive<D extends Record<string, Dataset<unknown>>, T extends object>(
+    deps: D,
+    compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>,
+    options?: DeriveOptions,
+  ): Dataset<WithAttribution<T>>;
+  define<T>(spec: DatasetSpec<T>): Dataset<WithAttribution<T>>;
+  custom<T>(spec: DatasetSpec<T>): Dataset<WithAttribution<T>>;
+}
+function paramsHash(params: CacheParams): string
+function attachProvenance<T>(value: T, provenance: DatasetProvenance): T
+function provenanceOf(value: unknown): DatasetProvenance | undefined
+function describeDatasets(data: Record<string, Dataset<unknown>>): DatasetManifestEntry[]
+function osmBasemapDataset( options: OsmBasemapOptions & DatasetOptions, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<GeoJSONFeatureCollection>>
+function osmRouteDataset( options: OsmRouteOptions & DatasetOptions, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<OsmRoute>>
+function terrainDataset( options: TerrainOptions & DatasetOptions, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<TerrainGrid>>
+function geologyDataset( options: GeologyOptions & DatasetOptions, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<GeologyData>>
+function worldMapDataset( options: WorldMapOptions & DatasetOptions = {}, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<WorldMap>>
+function defineDataset<T>( spec: DatasetSpec<T>, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<T>>
+function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>( deps: D, compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>, options: DeriveOptions = {}, ): Dataset<WithAttribution<T>>
+function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit
+declare const DEFAULT_BUILDING_HEIGHT_M;
+declare const BUILDING_LEVEL_HEIGHT_M;
+interface HasCachesOptions {
+  root?: string | URL;
+}
+function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>
+function hasCaches( data: Record<string, Dataset<unknown>>, options: HasCachesOptions = {}, ): boolean
 ```
 
 ## [Host: preview](host-preview.md)

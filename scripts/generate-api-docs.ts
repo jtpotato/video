@@ -395,6 +395,16 @@ const SECTIONS: SectionSpec[] = [
     files: ['packages/data/src/cache.ts'],
   },
   {
+    title: 'Data: datasets',
+    intro:
+      'Callable lazy dataset descriptors (`datasets(import.meta.url)`), provenance and cache policy, building height helpers, and test fixtures (`@video/data/testing`).',
+    files: [
+      'packages/data/src/dataset.ts',
+      'packages/data/src/osm/buildings.ts',
+      'packages/data/src/testing.ts',
+    ],
+  },
+  {
     title: 'Data: bounds',
     intro:
       'Bounds normalization shared by the data loaders and fetch CLI (`BBox`/`GeoBounds` are canonical in `@video/renderer` and re-exported from `@video/data`). This internal helper module is not re-exported from `@video/data`.',
@@ -515,7 +525,7 @@ const PAGES: PageSpec[] = [
     title: 'Testing helpers',
     summary:
       '`@video/renderer/testing`: mock context, frame/scene captures, camera queries, and assertions.',
-    sections: ['Testing helpers'],
+    sections: ['Testing helpers', 'Data: datasets'],
   },
   {
     slug: 'animation-and-camera',
@@ -657,7 +667,13 @@ const PACKAGES: Array<{ dir: string; name: string; pages: Record<string, string>
   {
     dir: 'packages/data',
     name: '@video/data',
-    pages: { '.': 'data', './osm': 'data', './world': 'data', './cli': 'data' },
+    pages: {
+      '.': 'data',
+      './osm': 'data',
+      './world': 'data',
+      './cli': 'data',
+      './testing': 'testing',
+    },
   },
 ];
 

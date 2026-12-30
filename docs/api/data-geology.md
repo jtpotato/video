@@ -133,7 +133,7 @@ Extends `CacheOptions`, `KigamFetchOptions`.
 
 Load cached KIGAM 1:50,000 geology (lithology polygons + fault lines), fetching from the Geo Big Data Open Platform WFS and writing the cache when missing.
 
-The cache stores metadata with the bbox, simplification tolerance, endpoint, and output spec; requesting different parameters refetches (or refreshes in the browser). Legacy geology caches without metadata are accepted after structural validation with a one-time warning. Returns the geology data with an `attribution` list crediting KIGAM (CC BY-NC); `lithology` and `faults` carry the same credits non-enumerably.
+The cache stores metadata with the bbox, simplification tolerance, endpoint, and output spec; requesting different parameters refetches (or refreshes in the browser). Legacy geology caches without metadata are accepted after structural validation with a one-time warning. Returns the geology data with an `attribution` list crediting KIGAM (CC BY-NC); `lithology` and `faults` carry the same credits non-enumerably, and provenance is readable with `provenanceOf()`. Default cache filename under `dir` is `geology.json`; new code can use `datasets(import.meta.url).geology(...)` for auto cache names.
 
 ```ts
 function loadGeology(
@@ -396,7 +396,7 @@ Extends `CacheOptions`, `TerrainFetchOptions`.
 
 Load a cached terrain height grid, fetching terrarium tiles and writing the cache when missing.
 
-The cache stores metadata with the bbox, zoom, size, explicit cols/rows, and tile template; requesting different parameters refetches (or refreshes in the browser). Legacy terrain caches without metadata are accepted when their bbox and any explicit cols/rows match, with a one-time warning. Returns the grid with an `attribution` list crediting the terrain tile sources.
+The cache stores metadata with the bbox, zoom, size, explicit cols/rows, and tile template; requesting different parameters refetches (or refreshes in the browser). Legacy terrain caches without metadata are accepted when their bbox and any explicit cols/rows match, with a one-time warning. Returns the grid with an `attribution` list crediting the terrain tile sources and provenance readable with `provenanceOf()`. Default cache filename under `dir` is `terrain.json`; new code can use `datasets(import.meta.url).terrain(...)` for auto cache names.
 
 ```ts
 function loadTerrain(

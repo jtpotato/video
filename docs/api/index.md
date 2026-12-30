@@ -53,3 +53,4 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | `@video/data/osm`           | `packages/data/src/osm/index.ts`          | [Data library](data.md)                      |
 | `@video/data/world`         | `packages/data/src/world.ts`              | [Data library](data.md)                      |
 | `@video/data/cli`           | `packages/data/src/host/cli.ts`           | [Data library](data.md)                      |
+| `@video/data/testing`       | `packages/data/src/testing.ts`            | [Testing helpers](testing.md)                |

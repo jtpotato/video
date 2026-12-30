@@ -115,6 +115,18 @@ function attributionOf(value: unknown): readonly Attribution[] | undefined
 | --------- | --------- | ------------------------------------------------------ |
 | `value`   | `unknown` | Any loaded data value, array, or nested GeoJSON piece. |
 
+### `dedupeAttribution`
+
+Deduplicate attribution entries by text, URL, and licence, preserving first-seen order. Used by derived datasets to merge credits from their dependencies.
+
+```ts
+function dedupeAttribution(entries: readonly Attribution[]): Attribution[]
+```
+
+| Parameter | Type                     | Description                   |
+| --------- | ------------------------ | ----------------------------- |
+| `entries` | `readonly Attribution[]` | Attribution entries to merge. |
+
 ## Data: caching
 
 Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview. `dataFile()`/`dataDir()` resolve `src/data/` locations from `import.meta.url`; cache envelopes record request metadata.
@@ -149,21 +161,77 @@ type CacheParams = Record<string, unknown>
 
 Metadata stored in a cache file to validate it against the current request.
 
-| Field     | Type                  | Description                                         |
-| --------- | --------------------- | --------------------------------------------------- |
-| `format`  | `typeof CACHE_FORMAT` | Always `'video-data-cache'`.                        |
-| `version` | `number`              | Metadata schema version (`1`).                      |
-| `kind`    | `string`              | Human-readable data kind, e.g. `'OSM basemap'`.     |
-| `params`  | `CacheParams`         | Request parameters used to produce the cached data. |
+| Field           | Type                  | Description                                             |
+| --------------- | --------------------- | ------------------------------------------------------- |
+| `format`        | `typeof CACHE_FORMAT` | Always `'video-data-cache'`.                            |
+| `version`       | `number`              | Metadata schema version (`1`).                          |
+| `kind`          | `string`              | Human-readable data kind, e.g. `'OSM basemap'`.         |
+| `params`        | `CacheParams`         | Request parameters used to produce the cached data.     |
+| `fetchedAt?`    | `string`              | ISO-8601 fetch time (additive, optional).               |
+| `source?`       | `string`              | Upstream URL or source identifier (additive, optional). |
+| `bytes?`        | `number`              | Payload JSON size in bytes (additive, optional).        |
+| `etag?`         | `string`              | HTTP ETag of the fetched payload (optional).            |
+| `lastModified?` | `string`              | HTTP Last-Modified header (optional).                   |
+| `specVersion?`  | `number`              | Payload/spec version written by the dataset (optional). |
+
+### `CacheEnvelopeMeta`
+
+Additive metadata written into new cache envelopes.
+
+| Field           | Type     | Description                                    |
+| --------------- | -------- | ---------------------------------------------- |
+| `fetchedAt?`    | `string` | ISO-8601 fetch time.                           |
+| `source?`       | `string` | Upstream URL or source identifier.             |
+| `bytes?`        | `number` | Payload JSON size in bytes.                    |
+| `etag?`         | `string` | HTTP ETag from the upstream response.          |
+| `lastModified?` | `string` | HTTP Last-Modified from the upstream response. |
+| `specVersion?`  | `number` | Payload/spec version written by the dataset.   |
 
 ### `CacheEnvelope`
 
 JSON wrapper written for metadata-aware caches.
 
-| Field   | Type            | Description                                                          |
-| ------- | --------------- | -------------------------------------------------------------------- |
-| `cache` | `CacheMetadata` | Format, version, kind, and request parameters of the cached payload. |
-| `data`  | `T`             | Cached payload.                                                      |
+| Field   | Type            | Description                                                   |
+| ------- | --------------- | ------------------------------------------------------------- |
+| `cache` | `CacheMetadata` | Format, version, kind, request params, and additive metadata. |
+| `data`  | `T`             | Cached payload.                                               |
+
+### `CacheErrorCode`
+
+Failure codes reported by cache loads and `DatasetError`.
+
+```ts
+type CacheErrorCode =
+  | 'missing-cache'
+  | 'offline-miss'
+  | 'invalid-cache'
+  | 'params-mismatch'
+  | 'upstream-failed'
+  | 'timeout'
+```
+
+### `CacheLoadError`
+
+Cache load error carrying a machine-readable failure code.
+
+**Properties**
+
+| Property        | Type             | Description   |
+| --------------- | ---------------- | ------------- |
+| `readonly code` | `CacheErrorCode` | Failure code. |
+
+### `CacheProgressEvent`
+
+Progress event emitted during cache loads.
+
+| Field    | Type                                                                                       | Description                           |
+| -------- | ------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `kind`   | `string`                                                                                   | Data kind.                            |
+| `label`  | `string`                                                                                   | Human label (defaults to kind).       |
+| `state`  | `'cached' \| 'fetching' \| 'fetched' \| 'revalidated' \| 'stale' \| 'failed' \| 'skipped'` | Current load state.                   |
+| `ms?`    | `number`                                                                                   | Elapsed milliseconds for fetch steps. |
+| `bytes?` | `number`                                                                                   | Payload size in bytes when known.     |
+| `cache?` | `string`                                                                                   | Resolved cache path or URL.           |
 
 ### `dataDir`
 
@@ -198,16 +266,24 @@ function dataFile(name: string, metaUrl: string | URL): URL
 
 Options shared by cached JSON loaders.
 
-| Field             | Type                         | Description                                                                                                                                                                                                                  |
-| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cache?`          | `string \| URL`              | Cache file path or URL (Bun) / fallback URL (browser). Use `dataFile('name.json', import.meta.url)` so it lives under `src/data/` and is served by the browser preview and static build. Required unless `dir` is given.     |
-| `dir?`            | `string \| URL`              | Cache directory URL (e.g. `dataDir(import.meta.url)`) used with the loader's default filename when `cache` is omitted. `cache` wins when both are set.                                                                       |
-| `url?`            | `string`                     | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).                                                           |
-| `refresh?`        | `boolean`                    | Refetch from the network even when the cache exists (default false; Bun only).                                                                                                                                               |
-| `params?`         | `CacheParams`                | Request parameters stored with a new cache and compared against existing metadata. A mismatch triggers a refetch (Bun) or stale refresh (browser). Legacy cache files without metadata are accepted with a one-time warning. |
-| `validate?`       | `(data: unknown) => boolean` | Structural validation for cached data; returning false refetches (or refreshes in the browser).                                                                                                                              |
-| `validateLegacy?` | `(data: unknown) => boolean` | Structural validation for legacy cache files without metadata (default: `validate`).                                                                                                                                         |
-| `label?`          | `string`                     | Human-readable label used in errors (default derived from the cache path).                                                                                                                                                   |
+| Field             | Type                                  | Description                                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cache?`          | `string \| URL`                       | Cache file path or URL (Bun) / fallback URL (browser). Use `dataFile('name.json', import.meta.url)` so it lives under `src/data/` and is served by the browser preview and static build. Required unless `dir` is given.     |
+| `dir?`            | `string \| URL`                       | Cache directory URL (e.g. `dataDir(import.meta.url)`) used with the loader's default filename when `cache` is omitted. `cache` wins when both are set.                                                                       |
+| `url?`            | `string`                              | URL to fetch the cached JSON from in the browser (default: `cache` when it is an http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).                                                           |
+| `refresh?`        | `boolean`                             | Refetch from the network even when the cache exists (default false).                                                                                                                                                         |
+| `params?`         | `CacheParams`                         | Request parameters stored with a new cache and compared against existing metadata. A mismatch triggers a refetch (Bun) or stale refresh (browser). Legacy cache files without metadata are accepted with a one-time warning. |
+| `validate?`       | `(data: unknown) => boolean`          | Structural validation for cached data; returning false refetches (or refreshes in the browser).                                                                                                                              |
+| `validateLegacy?` | `(data: unknown) => boolean`          | Structural validation for legacy cache files without metadata (default: `validate`).                                                                                                                                         |
+| `label?`          | `string`                              | Human-readable label used in errors and progress.                                                                                                                                                                            |
+| `offline?`        | `boolean`                             | Never touch the network; use only a valid cache (`VIDEO_DATA_OFFLINE=1` also enables).                                                                                                                                       |
+| `ttlMs?`          | `number`                              | Revalidate when cached payload metadata is older than `ttlMs` ms.                                                                                                                                                            |
+| `staleFallback?`  | `boolean`                             | Return an existing stale cache when refetching fails (default true).                                                                                                                                                         |
+| `source?`         | `string`                              | Upstream URL recorded in new cache metadata.                                                                                                                                                                                 |
+| `specVersion?`    | `number`                              | Payload/spec version recorded in metadata and compared on read.                                                                                                                                                              |
+| `optional?`       | `boolean`                             | Resolve to `undefined` (warn once) instead of throwing on failure.                                                                                                                                                           |
+| `fallback?`       | `unknown`                             | Resolve to this value (warn once) instead of throwing on failure.                                                                                                                                                            |
+| `onProgress?`     | `(event: CacheProgressEvent) => void` | Progress callback for loaders and prefetch tools.                                                                                                                                                                            |
 
 ### `ResolvedCacheOptions`
 
@@ -237,11 +313,70 @@ function resolveCacheLocation(
 | `defaultName` | `string`       | Default filename under `dir` (e.g. `'geology.json'`). |
 | `owner`       | `string`       | Loader name shown in the missing-location error.      |
 
+### `FetchHint`
+
+Hint passed to a cached loader's fresh-fetch callback.
+
+| Field         | Type                                       | Description                                                                         |
+| ------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `cached`      | `boolean`                                  | True when a cached JSON file already exists on disk (possibly stale or refreshing). |
+| `revalidate?` | `{ etag?: string; lastModified?: string }` | Conditional-request hints from existing cache metadata, when present.               |
+| `metadata?`   | `CacheMetadata`                            | Existing cache metadata when a cache file was read.                                 |
+
+### `CachedFetcher`
+
+Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file.
+
+```ts
+type CachedFetcher<T> = (hint: FetchHint) => Promise<T>
+```
+
+### `CachedLoadResult`
+
+Cached load result with provenance metadata.
+
+| Field       | Type            | Description                                                            |
+| ----------- | --------------- | ---------------------------------------------------------------------- |
+| `data`      | `T`             | Loaded payload.                                                        |
+| `fromCache` | `boolean`       | True when the payload came from an existing cache (or stale fallback). |
+| `metadata?` | `CacheMetadata` | Cache metadata of the file read or written.                            |
+| `failed?`   | `boolean`       | True when `optional`/`fallback` absorbed a failure.                    |
+
+### `stableStringify`
+
+Serialize JSON with recursively sorted keys so equal params hash identically.
+
+```ts
+function stableStringify(value: unknown): string
+```
+
+| Parameter | Type      | Description         |
+| --------- | --------- | ------------------- |
+| `value`   | `unknown` | Value to serialize. |
+
+### `loadCachedJsonWithMeta`
+
+Load cached JSON with full cache policy (memo, refresh/offline env, ttlMs, stale fallback, optional/fallback) and return the payload plus cache metadata.
+
+```ts
+function loadCachedJsonWithMeta<T>(
+  kind: string,
+  options: ResolvedCacheOptions,
+  fetchFresh: CachedFetcher<T>,
+): Promise<CachedLoadResult<T>>
+```
+
+| Parameter    | Type                   | Description                                           |
+| ------------ | ---------------------- | ----------------------------------------------------- |
+| `kind`       | `string`               | Human-readable data kind (e.g. "OSM basemap").        |
+| `options`    | `ResolvedCacheOptions` | Cache location, request metadata, and policy options. |
+| `fetchFresh` | `CachedFetcher<T>`     | Fetches fresh data from the upstream source.          |
+
 ### `loadBrowserCachedJson`
 
 Load cached JSON in the browser, refreshing stale caches through the host dev server.
 
-When the cached file fails metadata or structural validation, the loader POSTs the same URL so the renderer dev server can re-run the scene loaders in Bun (which refetch stale data), then returns the regenerated JSON. Static hosts without the refresh endpoint fall back to the stale cache with a warning.
+When the cached file fails metadata or structural validation, the loader POSTs the same URL so the renderer dev server can re-run the scene loaders in Bun (which refetch stale data), then returns the regenerated JSON. Static hosts without the refresh endpoint fall back to the stale cache with a warning. `offline: true` skips the refresh request and reports `offline-miss` for missing or stale caches.
 
 ```ts
 function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
@@ -252,43 +387,31 @@ function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions
 | `kind`    | `string`       | Human-readable data kind used in error messages (e.g. "OSM basemap"). |
 | `options` | `CacheOptions` | Cache URL, request metadata, and validation options.                  |
 
-### `FetchHint`
-
-Hint passed to a cached loader's fresh-fetch callback.
-
-| Field    | Type      | Description                                                                         |
-| -------- | --------- | ----------------------------------------------------------------------------------- |
-| `cached` | `boolean` | True when a cached JSON file already exists on disk (possibly stale or refreshing). |
-
-### `CachedFetcher`
-
-Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file.
-
-```ts
-type CachedFetcher<T> = (hint: FetchHint) => Promise<T>
-```
-
 ### `createCacheEnvelope`
 
-Wrap cached data with metadata for writing to a cache file.
-
-`loadCachedJson()` writes this envelope automatically when `params` is provided; this helper is exported for tools that write cache files directly (such as the data CLI).
+Wrap cached data in a metadata envelope for tools that write caches directly.
 
 ```ts
-function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, ): CacheEnvelope<T>
+function createCacheEnvelope<T>(
+  kind: string,
+  params: CacheParams,
+  data: T,
+  extra?: CacheEnvelopeMeta,
+): CacheEnvelope<T>
 ```
 
-| Parameter | Type          | Description                                       |
-| --------- | ------------- | ------------------------------------------------- |
-| `kind`    | `string`      | Human-readable data kind (e.g. `'OSM basemap'`).  |
-| `params`  | `CacheParams` | Request parameters that identify the cached data. |
-| `data`    | `T`           | Payload to wrap.                                  |
+| Parameter | Type                | Description                                                                                         |
+| --------- | ------------------- | --------------------------------------------------------------------------------------------------- |
+| `kind`    | `string`            | Human-readable data kind (e.g. `'OSM basemap'`).                                                    |
+| `params`  | `CacheParams`       | Request parameters identifying the cached data.                                                     |
+| `data`    | `T`                 | Payload to wrap.                                                                                    |
+| `extra?`  | `CacheEnvelopeMeta` | Optional additive metadata (`fetchedAt`, `source`, `bytes`, `etag`, `lastModified`, `specVersion`). |
 
 ### `loadCachedJson`
 
 Load JSON from a cache, fetching and writing it first when missing.
 
-When `options.params` is set, new cache files store metadata and existing metadata is compared against the requested parameters; mismatches refetch. Legacy files without metadata are accepted after structural validation with a one-time warning. Resolved values are memoized per kind, cache location, URL, and parameters, so repeated loads avoid re-reading and re-parsing the cache file; `refresh: true` bypasses the memo and rewrites it.
+When `options.params` is set, new cache files store metadata and existing metadata is compared against the requested parameters; mismatches refetch. Legacy files without metadata are accepted after structural validation with a one-time warning. Resolved values are memoized per kind, cache location, URL, parameters, and spec version, so repeated loads avoid re-reading and re-parsing the cache file; `refresh: true` bypasses the memo and rewrites it.
 
 ```ts
 function loadCachedJson<T>(
@@ -304,9 +427,23 @@ function loadCachedJson<T>(
 | `options`    | `ResolvedCacheOptions` | Cache location, request metadata, and refresh options.                                                                                             |
 | `fetchFresh` | `CachedFetcher<T>`     | Fetches fresh data from the upstream source; `hint.cached` is true when a cache file already exists (loaders can shorten their retry budget then). |
 
+### `onCacheMemoClear`
+
+Register a callback run by `clearCacheMemo()`.
+
+**Returns:** Unsubscribe function.
+
+```ts
+function onCacheMemoClear(listener: () => void): () => void
+```
+
+| Parameter  | Type         | Description                            |
+| ---------- | ------------ | -------------------------------------- |
+| `listener` | `() => void` | Callback invoked when the memo clears. |
+
 ### `clearCacheMemo`
 
-Clear memoized resolved cache values and one-time legacy-cache warnings.
+Clear memoized resolved cache values, one-time warnings, and registered clear listeners.
 
 ```ts
 function clearCacheMemo(): void
@@ -370,18 +507,19 @@ Options for `loadOsmBasemap()`.
 
 Extends `OsmDataCacheOptions`.
 
-| Field              | Type                                | Description                                                                                                                                                                                                              |
-| ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `layers?`          | `readonly OsmLayer[]`               | Restrict the fetch to these layers (default all).                                                                                                                                                                        |
-| `simplify?`        | `boolean \| SimplifyBasemapOptions` | Simplify geometry for drawing (default false; keep unsimplified when solving paths). Pass `true` for default `simplifyBasemap()` settings or an options object.                                                          |
-| `persistSimplify?` | `boolean`                           | Persist simplified geometry in the cache (default false). Only applies when `simplify` is set. Cache metadata records the simplification so a later request without it refetches the unsimplified data for path solving. |
-| `precision?`       | `number`                            | Decimal places persisted for coordinates in new caches (default 5; `0` disables rounding). Legacy caches are returned as-is.                                                                                             |
+| Field              | Type                                | Description                                                                                                                                                                                                                                                                                  |
+| ------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layers?`          | `readonly OsmLayer[]`               | Restrict the fetch to these layers (default all).                                                                                                                                                                                                                                            |
+| `simplify?`        | `boolean \| SimplifyBasemapOptions` | Simplify geometry for drawing (default false; keep unsimplified when solving paths). Pass `true` for default `simplifyBasemap()` settings or an options object.                                                                                                                              |
+| `persistSimplify?` | `boolean`                           | Persist simplified geometry in the cache (default false). Only applies when `simplify` is set. Cache metadata records the simplification so a later request without it refetches the unsimplified data for path solving.                                                                     |
+| `precision?`       | `number`                            | Decimal places persisted for coordinates in new caches (default 5; `0` disables rounding). Legacy caches are returned as-is.                                                                                                                                                                 |
+| `keepTags?`        | `readonly string[]`                 | OSM tag keys to keep on each feature's `properties.tags` (e.g. `height`, `building:levels`, `levels`) in the cached and returned GeoJSON. Request metadata records the tag list so caches do not collide. Use `buildingHeight()` from `@video/data` to parse kept building tags into metres. |
 
 ### `loadOsmBasemap`
 
 Load a cached OSM basemap, fetching it from Overpass and writing the cache when missing.
 
-The cache stores metadata with the bbox, layer set, fetch spec, persisted simplification, and coordinate precision; requesting different parameters refetches (or refreshes in the browser). Legacy caches without metadata are accepted after spec validation with a one-time warning. The returned FeatureCollection includes an OSM `attribution` array for `f.attribution()`.
+The cache stores metadata with the bbox, layer set, fetch spec, persisted simplification, coordinate precision, and kept tags; requesting different parameters refetches (or refreshes in the browser). Legacy caches without metadata are accepted after spec validation with a one-time warning. The returned FeatureCollection includes an OSM `attribution` array for `f.attribution()` and provenance readable with `provenanceOf()`.
 
 ```ts
 function loadOsmBasemap(
@@ -390,10 +528,10 @@ function loadOsmBasemap(
 ): Promise<WithAttribution<GeoJSONFeatureCollection>>
 ```
 
-| Parameter | Type                    | Description                                                                                    |
-| --------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `bbox`    | `GeoBounds`             | Geographic bounds (tuple or object in degrees).                                                |
-| `options` | `LoadOsmBasemapOptions` | Cache location (`cache` or `dir`), layer filter, simplification, and Overpass request options. |
+| Parameter | Type                    | Description                                                                                               |
+| --------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `bbox`    | `GeoBounds`             | Geographic bounds (tuple or object in degrees).                                                           |
+| `options` | `LoadOsmBasemapOptions` | Cache location (`cache` or `dir`), layer filter, simplification, kept tags, and Overpass request options. |
 
 ### `loadOsmRoute`
 
@@ -417,14 +555,15 @@ function loadOsmRoute(
 
 One named basemap request in `loadOsmBasemaps()`.
 
-| Field              | Type                                | Description                                                          |
-| ------------------ | ----------------------------------- | -------------------------------------------------------------------- |
-| `bbox`             | `GeoBounds`                         | Geographic bounds (tuple or object in degrees).                      |
-| `layers?`          | `readonly OsmLayer[]`               | Restrict the fetch to these layers (default all).                    |
-| `simplify?`        | `boolean \| SimplifyBasemapOptions` | Simplify geometry for drawing (default false).                       |
-| `persistSimplify?` | `boolean`                           | Persist simplified geometry in the cache (default false).            |
-| `precision?`       | `number`                            | Decimal places persisted for coordinates in new caches (default 5).  |
-| `file?`            | `string`                            | Cache filename under the batch `dir` (default `<requestName>.json`). |
+| Field              | Type                                | Description                                                                    |
+| ------------------ | ----------------------------------- | ------------------------------------------------------------------------------ |
+| `bbox`             | `GeoBounds`                         | Geographic bounds (tuple or object in degrees).                                |
+| `layers?`          | `readonly OsmLayer[]`               | Restrict the fetch to these layers (default all).                              |
+| `simplify?`        | `boolean \| SimplifyBasemapOptions` | Simplify geometry for drawing (default false).                                 |
+| `persistSimplify?` | `boolean`                           | Persist simplified geometry in the cache (default false).                      |
+| `precision?`       | `number`                            | Decimal places persisted for coordinates in new caches (default 5).            |
+| `keepTags?`        | `readonly string[]`                 | OSM tag keys kept on `properties.tags` (see `LoadOsmBasemapOptions.keepTags`). |
+| `file?`            | `string`                            | Cache filename under the batch `dir` (default `<requestName>.json`).           |
 
 ### `LoadOsmBasemapsOptions`
 
@@ -971,7 +1110,7 @@ Countries, shared borders, and land polygons for a world basemap.
 
 Load a world basemap from the bundled `world-atlas` TopoJSON.
 
-The returned map includes a Natural Earth `attribution` array for `f.attribution()`; `countries`, `borders`, and `land` carry the same credits non-enumerably so drawn layers can auto-credit them.
+The returned map includes a Natural Earth `attribution` array for `f.attribution()`; `countries`, `borders`, and `land` carry the same credits non-enumerably so drawn layers can auto-credit them. Provenance (`source: 'bundled:world-atlas'`) is readable with `provenanceOf()`. New code can use `datasets(import.meta.url).worldMap(...)` for the same descriptor.
 
 ```ts
 function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>

@@ -56,29 +56,32 @@ video/
 │   │   │   │   ├── categories.ts          # Built-in KIGAM rock categories, palette, and feature classifier
 │   │   │   │   ├── fetch.ts               # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
 │   │   │   │   ├── index.ts               # Browser-safe public API: KIGAM geology fetch, cached loader, granite set, unit summaries
-│   │   │   │   ├── load.ts                # Cached KIGAM geology loader with attribution
+│   │   │   │   ├── load.ts                # Cached KIGAM geology loader with attribution (legacy wrapper over datasets)
 │   │   │   │   ├── story-data.ts          # Spreadable KIGAM geology story preset (data, categories, classifier, attribution)
 │   │   │   │   └── units.ts               # Granite unit set and legend aggregation for KIGAM geology data
 │   │   │   ├── host/
 │   │   │   │   ├── cli-flags.ts           # CLI flag metadata for the data fetch CLI, shared with the API reference
 │   │   │   │   └── cli.ts                 # CLI for fetching OSM basemaps and routes into cached JSON files
 │   │   │   ├── osm/
+│   │   │   │   ├── buildings.ts           # Building height helpers for OSM basemap features
 │   │   │   │   ├── coastline.ts           # OSM coastline assembly into renderable ocean polygons clipped to a bbox
 │   │   │   │   ├── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
-│   │   │   │   ├── load.ts                # Auto-fetching cached OSM basemap and route loader
+│   │   │   │   ├── load.ts                # Auto-fetching cached OSM basemap and route loaders (legacy wrappers over datasets)
 │   │   │   │   └── route.ts               # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
 │   │   │   ├── terrain/
 │   │   │   │   ├── fetch.ts               # Terrain height grid from Mapzen/AWS terrarium tiles
 │   │   │   │   ├── grid.ts                # Terrain grid sampling helper
 │   │   │   │   ├── index.ts               # Browser-safe public API: terrarium terrain fetch, cached loader, grid sampling
-│   │   │   │   ├── load.ts                # Cached terrain loader with attribution
+│   │   │   │   ├── load.ts                # Cached terrain loader with attribution (legacy wrapper over datasets)
 │   │   │   │   └── png.ts                 # Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
 │   │   │   ├── attribution.ts             # Source attribution constants attached to loaded data
 │   │   │   ├── bounds.ts                  # Geographic bounds normalization shared by data loaders and the CLI
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
+│   │   │   ├── dataset.ts                 # Callable lazy dataset descriptors with caching, provenance, and attribution
 │   │   │   ├── http.ts                    # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
-│   │   │   ├── index.ts                   # Browser-safe public API: cached OSM, geology, and terrain loaders plus world-atlas maps
+│   │   │   ├── index.ts                   # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
+│   │   │   ├── testing.ts                 # Test helpers for dataset fixtures and cache presence checks
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
 │   │   ├── README.md
 │   │   ├── package.json

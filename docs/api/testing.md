@@ -122,3 +122,482 @@ function captureScene<D extends Record<string, unknown>>(
   options?: ResolveSceneOptions<D> & CaptureOptions,
 ): Promise<FrameCapture>
 ```
+
+## Data: datasets
+
+Callable lazy dataset descriptors (`datasets(import.meta.url)`), provenance and cache policy, building height helpers, and test fixtures (`@video/data/testing`).
+
+Source: `packages/data/src/dataset.ts`, `packages/data/src/osm/buildings.ts`, `packages/data/src/testing.ts`
+
+### `DatasetProvenance`
+
+Provenance recorded on every resolved dataset value (`provenanceOf()`).
+
+| Field         | Type            | Description                                                                      |
+| ------------- | --------------- | -------------------------------------------------------------------------------- |
+| `kind`        | `string`        | Human-readable kind, e.g. `'OSM basemap'`, `'derived'`, `'fixture'`.             |
+| `params`      | `CacheParams`   | Canonical request parameters used to identify the payload.                       |
+| `version`     | `number`        | Payload/spec version; bumping invalidates caches.                                |
+| `source`      | `string`        | Upstream URL or source identifier, e.g. `'bundled:world-atlas'` or `'derived'`.  |
+| `attribution` | `Attribution[]` | Attribution entries carried by the value.                                        |
+| `cache?`      | `string`        | Resolved cache path or URL (absent for bundled/derived datasets).                |
+| `fetchedAt?`  | `string`        | ISO-8601 fetch time from cache metadata, when known.                             |
+| `bytes?`      | `number`        | Payload size in bytes from cache metadata, when known.                           |
+| `fromCache`   | `boolean`       | True when the value came from an existing cache (or bundled/derived resolution). |
+
+### `DatasetOptions`
+
+Cache and failure policy options accepted by every dataset descriptor.
+
+| Field            | Type            | Description                                                                                                        |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cache?`         | `string \| URL` | Explicit cache path; default: `dataFile('<kindSlug>-<paramsHash8>.json', metaUrl)`.                                |
+| `label?`         | `string`        | Human label for errors and progress (default: factory label or kind).                                              |
+| `refresh?`       | `boolean`       | Refetch even when a valid cache exists (`VIDEO_DATA_REFRESH=1` also enables).                                      |
+| `offline?`       | `boolean`       | Never touch the network; throw `DatasetError('offline-miss')` on miss/stale (`VIDEO_DATA_OFFLINE=1` also enables). |
+| `ttlMs?`         | `number`        | Revalidate when cached payload metadata is older than `ttlMs` milliseconds.                                        |
+| `optional?`      | `boolean`       | Resolve to `undefined` (warn once) on failure instead of throwing.                                                 |
+| `fallback?`      | `unknown`       | Resolve to this value (warn once) on failure instead of throwing.                                                  |
+| `staleFallback?` | `boolean`       | Return an existing stale cache when refetching fails (default true).                                               |
+| `url?`           | `string`        | Browser URL override for the cache file (legacy `CacheOptions.url`).                                               |
+
+### `DatasetMeta`
+
+Metadata describing a dataset descriptor (available without I/O).
+
+| Field          | Type                         | Description                                                                            |
+| -------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| `kind`         | `string`                     | Human-readable kind, e.g. `'OSM basemap'`; also the cache metadata kind.               |
+| `label`        | `string`                     | Human label used in errors and progress.                                               |
+| `params`       | `CacheParams`                | Canonical request parameters hashed into the default cache filename.                   |
+| `version`      | `number`                     | Payload/spec version; bumping invalidates caches.                                      |
+| `source`       | `string`                     | Upstream URL or source identifier.                                                     |
+| `attribution`  | `readonly Attribution[]`     | Attribution entries attached to resolved values.                                       |
+| `defaultFile?` | `string`                     | Default auto cache filename (e.g. `'osm-basemap-3f9a2c1d.json'`); absent when bundled. |
+| `cache?`       | `string \| URL`              | Resolved cache path or URL; absent for bundled datasets.                               |
+| `options`      | `DatasetOptions`             | User-supplied dataset options.                                                         |
+| `validate`     | `(data: unknown) => boolean` | Structural validation used for cached payloads.                                        |
+
+### `Dataset`
+
+Callable lazy loader; `T` is the resolved value type (usually `WithAttribution<Payload>`).
+
+```ts
+type Dataset<T> = (() => Promise<T>) & { /** Discriminator for dataset descriptors. */ readonly kind: 'dataset'; /** Descriptor metadata (kind, params, cache, attribution, validation). */ readonly meta: DatasetMeta; }
+```
+
+### `DatasetErrorCode`
+
+Machine-readable failure codes on `DatasetError`.
+
+```ts
+type DatasetErrorCode =
+  | 'missing-cache'
+  | 'offline-miss'
+  | 'invalid-cache'
+  | 'params-mismatch'
+  | 'upstream-failed'
+  | 'timeout'
+```
+
+### `DatasetError`
+
+Error thrown by dataset descriptors and cache loads, naming the cache and source.
+
+**Properties**
+
+| Property           | Type               | Description                                         |
+| ------------------ | ------------------ | --------------------------------------------------- |
+| `readonly code`    | `DatasetErrorCode` | Machine-readable failure code.                      |
+| `readonly kind`    | `string`           | Dataset kind, e.g. `'OSM basemap'`.                 |
+| `readonly cache?`  | `string`           | Resolved cache path or URL involved in the failure. |
+| `readonly source?` | `string`           | Upstream source involved in the failure.            |
+
+### `DatasetProgressEvent`
+
+Progress event emitted by dataset loads (`datasets(metaUrl, { onProgress })`).
+
+| Field    | Type                                                                                       | Description                           |
+| -------- | ------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `kind`   | `string`                                                                                   | Dataset kind.                         |
+| `label`  | `string`                                                                                   | Human label (defaults to kind).       |
+| `state`  | `'cached' \| 'fetching' \| 'fetched' \| 'revalidated' \| 'stale' \| 'failed' \| 'skipped'` | Current load state.                   |
+| `ms?`    | `number`                                                                                   | Elapsed milliseconds for fetch steps. |
+| `bytes?` | `number`                                                                                   | Payload size in bytes when known.     |
+| `cache?` | `string`                                                                                   | Resolved cache path or URL.           |
+
+### `DatasetManifestEntry`
+
+One row of the browser-safe dataset manifest returned by `describeDatasets()`.
+
+| Field          | Type                     | Description                                                               |
+| -------------- | ------------------------ | ------------------------------------------------------------------------- |
+| `key`          | `string`                 | Key in the input data map.                                                |
+| `kind`         | `string`                 | Dataset kind.                                                             |
+| `label`        | `string`                 | Human label.                                                              |
+| `params`       | `CacheParams`            | Canonical request parameters.                                             |
+| `version`      | `number`                 | Payload/spec version.                                                     |
+| `source`       | `string`                 | Upstream source identifier.                                               |
+| `attribution`  | `readonly Attribution[]` | Attribution entries.                                                      |
+| `defaultFile?` | `string`                 | Default auto cache filename, when the dataset has one.                    |
+| `cache?`       | `string`                 | Resolved cache path or URL, absent for bundled/derived datasets.          |
+| `optional`     | `boolean`                | True when `optional: true` was requested.                                 |
+| `bundled`      | `boolean`                | True when the dataset resolves without a cache file (bundled or derived). |
+
+### `DatasetKitOptions`
+
+Options for `datasets()`.
+
+| Field         | Type                                    | Description                                                              |
+| ------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `dir?`        | `string \| URL`                         | Default cache directory URL/string (overrides the module's `src/data/`). |
+| `onProgress?` | `(event: DatasetProgressEvent) => void` | Progress callback forwarded to every descriptor load.                    |
+
+### `OsmBasemapOptions`
+
+Options for `d.osmBasemap()`.
+
+Extends `OverpassRequestOptions`.
+
+| Field              | Type                                | Description                                                                            |
+| ------------------ | ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `bbox`             | `GeoBounds`                         | Geographic bounds (tuple or object in degrees).                                        |
+| `layers?`          | `readonly OsmLayer[]`               | Restrict the fetch to these layers (default all `OSM_LAYERS`).                         |
+| `simplify?`        | `boolean \| SimplifyBasemapOptions` | Simplify geometry for drawing (default false).                                         |
+| `persistSimplify?` | `boolean`                           | Persist simplified geometry in the cache (default false).                              |
+| `precision?`       | `number`                            | Decimal places persisted for coordinates in new caches (default 5; `0` disables).      |
+| `keepTags?`        | `readonly string[]`                 | OSM tag keys kept on `feature.properties.tags` (e.g. `['height', 'building:levels']`). |
+| `validate?`        | `(data: unknown) => boolean`        | Extra structural validation for cached payloads.                                       |
+
+### `OsmRouteOptions`
+
+Options for `d.osmRoute()`.
+
+Extends `OverpassRequestOptions`.
+
+| Field       | Type                         | Description                                      |
+| ----------- | ---------------------------- | ------------------------------------------------ |
+| `relation`  | `number`                     | OSM relation id of the route.                    |
+| `validate?` | `(data: unknown) => boolean` | Extra structural validation for cached payloads. |
+
+### `TerrainOptions`
+
+Options for `d.terrain()`.
+
+Extends `TerrainFetchOptions`.
+
+| Field       | Type                         | Description                                      |
+| ----------- | ---------------------------- | ------------------------------------------------ |
+| `bbox`      | `GeoBounds`                  | Geographic bounds (tuple or object in degrees).  |
+| `validate?` | `(data: unknown) => boolean` | Extra structural validation for cached payloads. |
+
+### `GeologyOptions`
+
+Options for `d.geology()`.
+
+Extends `KigamFetchOptions`.
+
+| Field       | Type                         | Description                                      |
+| ----------- | ---------------------------- | ------------------------------------------------ |
+| `bbox`      | `GeoBounds`                  | Geographic bounds (tuple or object in degrees).  |
+| `validate?` | `(data: unknown) => boolean` | Extra structural validation for cached payloads. |
+
+### `DeriveOptions`
+
+Options for `d.derive()`.
+
+| Field       | Type      | Description                                                              |
+| ----------- | --------- | ------------------------------------------------------------------------ |
+| `label?`    | `string`  | Human label for errors/progress (default `'derived'`).                   |
+| `refresh?`  | `boolean` | Recompute even when a memoized derived value exists.                     |
+| `optional?` | `boolean` | Resolve to `undefined` (warn once) when a dependency or `compute` fails. |
+| `fallback?` | `unknown` | Resolve to this value (warn once) when a dependency or `compute` fails.  |
+
+### `DatasetSpec`
+
+Spec for the generic `d.define()` / `d.custom()` dataset escape hatch.
+
+| Field             | Type                                            | Description                                                                     |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `kind`            | `string`                                        | Human-readable kind used in cache metadata, errors, and provenance.             |
+| `label?`          | `string`                                        | Human label for errors/progress (default: kind).                                |
+| `slug?`           | `string`                                        | Filename slug for auto caches (default: kebab-case of kind).                    |
+| `params?`         | `CacheParams`                                   | Canonical request params (default `{}`).                                        |
+| `version?`        | `number`                                        | Payload/spec version; bumping invalidates caches (default 1).                   |
+| `source?`         | `string`                                        | Upstream URL or source identifier (default: kind).                              |
+| `attribution?`    | `readonly Attribution[]`                        | Attribution entries attached to resolved values.                                |
+| `cache?`          | `string \| URL`                                 | Explicit cache path override.                                                   |
+| `validate?`       | `(data: unknown) => boolean`                    | Structural validation for cached payloads.                                      |
+| `validateLegacy?` | `(data: unknown) => boolean`                    | Structural validation for legacy caches without metadata (default: `validate`). |
+| `fetch?`          | `(hint: FetchHint) => Promise<T>`               | Fetch fresh payload from upstream (cached descriptors).                         |
+| `load?`           | `() => Promise<T> \| T`                         | Resolve directly without a cache file (bundled/inline descriptors).             |
+| `finalize?`       | `(payload: T, attribution: Attribution[]) => T` | Finalize payload before attribution wrapping (e.g. attach nested credits).      |
+| `options?`        | `DatasetOptions`                                | Cache and failure policy options.                                               |
+
+### `DatasetFactoryContext`
+
+Context passed to low-level dataset builders (kit binding or legacy wrapper owner).
+
+| Field           | Type                                    | Description                                                                                                                                                                                                       |
+| --------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `metaUrl?`      | `string \| URL`                         | Module URL used for default cache locations.                                                                                                                                                                      |
+| `dir?`          | `string \| URL`                         | Default cache directory (overrides `metaUrl`).                                                                                                                                                                    |
+| `onProgress?`   | `(event: DatasetProgressEvent) => void` | Progress callback forwarded to loads.                                                                                                                                                                             |
+| `owner?`        | `string`                                | Owner name used in validation error messages (legacy wrappers).                                                                                                                                                   |
+| `envelopeMeta?` | `boolean`                               | Write additive envelope metadata (`fetchedAt`, `source`, `bytes`, `specVersion`). Defaults to true; legacy wrappers disable it to keep their four-field envelopes identical to earlier releases and the data CLI. |
+
+### `DatasetResult`
+
+Result type of a dataset factory given its options (widened by `optional`/`fallback`).
+
+```ts
+type DatasetResult<T, O> =
+  | O extends { optional: true } ? WithAttribution<T>
+  | undefined : O extends { fallback: infer V } ? WithAttribution<T>
+  | V : WithAttribution<T>
+```
+
+### `DatasetKit`
+
+Factories bound to one module URL by `datasets(metaUrl)`.
+
+| Field                                                                                                                                                                                                                    | Type                                                  | Description                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `metaUrl`                                                                                                                                                                                                                | `string \| URL`                                       | Module URL the kit resolves default cache locations from.                    |
+| `osmBasemap<const O extends OsmBasemapOptions & DatasetOptions>(<br>    options: O,<br>  )`                                                                                                                              | `Dataset<DatasetResult<GeoJSONFeatureCollection, O>>` | Cached OSM basemap descriptor (auto cache `osm-basemap-<hash>.json`).        |
+| `osmRoute<const O extends OsmRouteOptions & DatasetOptions>(<br>    options: O,<br>  )`                                                                                                                                  | `Dataset<DatasetResult<OsmRoute, O>>`                 | Cached OSM route descriptor (auto cache `osm-route-<hash>.json`).            |
+| `terrain<const O extends TerrainOptions & DatasetOptions>(<br>    options: O,<br>  )`                                                                                                                                    | `Dataset<DatasetResult<TerrainGrid, O>>`              | Cached terrain height grid descriptor (auto cache `terrain-<hash>.json`).    |
+| `geology<const O extends GeologyOptions & DatasetOptions>(<br>    options: O,<br>  )`                                                                                                                                    | `Dataset<DatasetResult<GeologyData, O>>`              | Cached KIGAM geology descriptor (auto cache `geology-<hash>.json`).          |
+| `worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(<br>    options?: O,<br>  )`                                                                                              | `Dataset<DatasetResult<WorldMap, O>>`                 | Bundled world-atlas basemap descriptor (no cache file).                      |
+| `derive<D extends Record<string, Dataset<unknown>>, T extends object>(<br>    deps: D,<br>    compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T \| Promise<T>,<br>    options?: DeriveOptions,<br>  )` | `Dataset<WithAttribution<T>>`                         | Derived descriptor whose value merges its dependencies' deduped attribution. |
+| `define<T>(spec: DatasetSpec<T>)`                                                                                                                                                                                        | `Dataset<WithAttribution<T>>`                         | Generic cached descriptor escape hatch for new data sources.                 |
+| `custom<T>(spec: DatasetSpec<T>)`                                                                                                                                                                                        | `Dataset<WithAttribution<T>>`                         | Alias of `define()` for custom source descriptors.                           |
+
+### `paramsHash`
+
+Hash canonical request parameters to 8 lowercase hex characters (FNV-1a over `stableStringify(params)`); browser-safe and used for auto cache filenames.
+
+```ts
+function paramsHash(params: CacheParams): string
+```
+
+| Parameter | Type          | Description                   |
+| --------- | ------------- | ----------------------------- |
+| `params`  | `CacheParams` | Canonical request parameters. |
+
+### `attachProvenance`
+
+Attach a provenance record non-enumerably to a resolved value (object or array).
+
+```ts
+function attachProvenance<T>(value: T, provenance: DatasetProvenance): T
+```
+
+| Parameter    | Type                | Description             |
+| ------------ | ------------------- | ----------------------- |
+| `value`      | `T`                 | Resolved dataset value. |
+| `provenance` | `DatasetProvenance` | Provenance to record.   |
+
+### `provenanceOf`
+
+Read provenance attached to a resolved value (enumerable or non-enumerable).
+
+```ts
+function provenanceOf(value: unknown): DatasetProvenance | undefined
+```
+
+| Parameter | Type      | Description            |
+| --------- | --------- | ---------------------- |
+| `value`   | `unknown` | Any loaded data value. |
+
+### `describeDatasets`
+
+Browser-safe dataset manifest (no I/O): one row per dataset for prefetch/status/docs/tests.
+
+```ts
+function describeDatasets(data: Record<string, Dataset<unknown>>): DatasetManifestEntry[]
+```
+
+| Parameter | Type                               | Description                                            |
+| --------- | ---------------------------------- | ------------------------------------------------------ |
+| `data`    | `Record<string, Dataset<unknown>>` | Record of dataset descriptors keyed by scene data key. |
+
+### `osmBasemapDataset`
+
+Build an OSM basemap descriptor bound to explicit options (kit and legacy wrapper).
+
+```ts
+function osmBasemapDataset(
+  options: OsmBasemapOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<GeoJSONFeatureCollection>>
+```
+
+| Parameter | Type                                 | Description                                         |
+| --------- | ------------------------------------ | --------------------------------------------------- |
+| `options` | `OsmBasemapOptions & DatasetOptions` | Basemap options plus dataset cache policy.          |
+| `context` | `DatasetFactoryContext`              | Cache location and progress context. (default `{}`) |
+
+### `osmRouteDataset`
+
+Build an OSM route descriptor bound to explicit options (kit and legacy wrapper).
+
+```ts
+function osmRouteDataset(
+  options: OsmRouteOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<OsmRoute>>
+```
+
+| Parameter | Type                               | Description                                         |
+| --------- | ---------------------------------- | --------------------------------------------------- |
+| `options` | `OsmRouteOptions & DatasetOptions` | Route options plus dataset cache policy.            |
+| `context` | `DatasetFactoryContext`            | Cache location and progress context. (default `{}`) |
+
+### `terrainDataset`
+
+Build a terrain grid descriptor bound to explicit options (kit and legacy wrapper).
+
+```ts
+function terrainDataset(
+  options: TerrainOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<TerrainGrid>>
+```
+
+| Parameter | Type                              | Description                                         |
+| --------- | --------------------------------- | --------------------------------------------------- |
+| `options` | `TerrainOptions & DatasetOptions` | Terrain options plus dataset cache policy.          |
+| `context` | `DatasetFactoryContext`           | Cache location and progress context. (default `{}`) |
+
+### `geologyDataset`
+
+Build a KIGAM geology descriptor bound to explicit options (kit and legacy wrapper).
+
+```ts
+function geologyDataset(
+  options: GeologyOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<GeologyData>>
+```
+
+| Parameter | Type                              | Description                                         |
+| --------- | --------------------------------- | --------------------------------------------------- |
+| `options` | `GeologyOptions & DatasetOptions` | Geology options plus dataset cache policy.          |
+| `context` | `DatasetFactoryContext`           | Cache location and progress context. (default `{}`) |
+
+### `worldMapDataset`
+
+Build a bundled world-atlas map descriptor (no cache file, no network).
+
+```ts
+function worldMapDataset(
+  options: WorldMapOptions & DatasetOptions = {},
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<WorldMap>>
+```
+
+| Parameter | Type                               | Description                                           |
+| --------- | ---------------------------------- | ----------------------------------------------------- |
+| `options` | `WorldMapOptions & DatasetOptions` | Resolution and dataset policy options. (default `{}`) |
+| `context` | `DatasetFactoryContext`            | Progress context. (default `{}`)                      |
+
+### `defineDataset`
+
+Build a generic dataset descriptor from a spec (cached via `fetch` or bundled via `load`); used by `d.define()` / `d.custom()` for new data sources.
+
+```ts
+function defineDataset<T>(
+  spec: DatasetSpec<T>,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<T>>
+```
+
+| Parameter | Type                    | Description                                         |
+| --------- | ----------------------- | --------------------------------------------------- |
+| `spec`    | `DatasetSpec<T>`        | Dataset specification.                              |
+| `context` | `DatasetFactoryContext` | Cache location and progress context. (default `{}`) |
+
+### `deriveDataset`
+
+Build a derived dataset descriptor: awaits dependency descriptors, runs `compute`, merges their deduped attribution, and records `'derived'` provenance.
+
+```ts
+function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>(
+  deps: D,
+  compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>,
+  options: DeriveOptions = {},
+): Dataset<WithAttribution<T>>
+```
+
+| Parameter | Type                                                                       | Description                                         |
+| --------- | -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `deps`    | `D`                                                                        | Dependency descriptors keyed by argument name.      |
+| `compute` | `(deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T \| Promise<T>` | Pure function receiving resolved dependency values. |
+| `options` | `DeriveOptions`                                                            | Label and failure policy options. (default `{}`)    |
+
+### `datasets`
+
+Bind dataset factories to a module URL; default caches resolve under its `src/data/` directory (or `options.dir`).
+
+```ts
+function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit
+```
+
+| Parameter | Type                | Description                                                   |
+| --------- | ------------------- | ------------------------------------------------------------- |
+| `metaUrl` | `string \| URL`     | Usually `import.meta.url` of the module defining datasets.    |
+| `options` | `DatasetKitOptions` | Default cache directory and progress callback. (default `{}`) |
+
+### `DEFAULT_BUILDING_HEIGHT_M`
+
+Default height in metres when a building has no usable height or level tags.
+
+```ts
+const DEFAULT_BUILDING_HEIGHT_M = 10
+```
+
+### `BUILDING_LEVEL_HEIGHT_M`
+
+Approximate storey height in metres used for `building:levels` / `levels`.
+
+```ts
+const BUILDING_LEVEL_HEIGHT_M = 3.2
+```
+
+### `HasCachesOptions`
+
+Options for `hasCaches()`.
+
+| Field   | Type            | Description                                                                              |
+| ------- | --------------- | ---------------------------------------------------------------------------------------- |
+| `root?` | `string \| URL` | Directory containing cache files; defaults to each descriptor's resolved cache location. |
+
+### `fixture`
+
+Tag synthetic test data with attribution and fixture provenance, matching the shape of a resolved dataset value so `resolveScene({ data })` overrides type-check and renderer auto-credit keeps working.
+
+```ts
+function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>
+```
+
+| Parameter     | Type                     | Description                                                 |
+| ------------- | ------------------------ | ----------------------------------------------------------- |
+| `value`       | `T`                      | Synthetic payload (object or array).                        |
+| `attribution` | `readonly Attribution[]` | Attribution entries credited to the fixture. (default `[]`) |
+
+### `hasCaches`
+
+True when every file-backed dataset descriptor's cache file exists (bundled and derived descriptors are skipped). Test-only: requires a Node/Bun runtime.
+
+```ts
+function hasCaches(
+  data: Record<string, Dataset<unknown>>,
+  options: HasCachesOptions = {},
+): boolean
+```
+
+| Parameter | Type                               | Description                                            |
+| --------- | ---------------------------------- | ------------------------------------------------------ |
+| `data`    | `Record<string, Dataset<unknown>>` | Record of dataset descriptors keyed like scene data.   |
+| `options` | `HasCachesOptions`                 | Optional cache directory root override. (default `{}`) |

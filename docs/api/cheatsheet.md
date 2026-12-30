@@ -1443,6 +1443,7 @@ type WithAttribution<T> = T & { attribution: Attribution[] };
 function attachAttribution<T extends object>( data: T, attribution: readonly Attribution[], ): WithAttribution<T>
 function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
 function attributionOf(value: unknown): readonly Attribution[] | undefined
+function dedupeAttribution(entries: readonly Attribution[]): Attribution[]
 declare const CACHE_FORMAT;
 declare const CACHE_VERSION;
 type CacheParams = Record<string, unknown>;
@@ -1451,10 +1452,36 @@ interface CacheMetadata {
   version: number;
   kind: string;
   params: CacheParams;
+  fetchedAt?: string;
+  source?: string;
+  bytes?: number;
+  etag?: string;
+  lastModified?: string;
+  specVersion?: number;
+}
+interface CacheEnvelopeMeta {
+  fetchedAt?: string;
+  source?: string;
+  bytes?: number;
+  etag?: string;
+  lastModified?: string;
+  specVersion?: number;
 }
 interface CacheEnvelope {
   cache: CacheMetadata;
   data: T;
+}
+type CacheErrorCode = | 'missing-cache' | 'offline-miss' | 'invalid-cache' | 'params-mismatch' | 'upstream-failed' | 'timeout';
+class CacheLoadError {
+  readonly code: CacheErrorCode;
+}
+interface CacheProgressEvent {
+  kind: string;
+  label: string;
+  state: 'cached' | 'fetching' | 'fetched' | 'revalidated' | 'stale' | 'failed' | 'skipped';
+  ms?: number;
+  bytes?: number;
+  cache?: string;
 }
 function dataDir(metaUrl: string | URL): URL
 function dataFile(name: string, metaUrl: string | URL): URL
@@ -1467,18 +1494,37 @@ interface CacheOptions {
   validate?: (data: unknown) => boolean;
   validateLegacy?: (data: unknown) => boolean;
   label?: string;
+  offline?: boolean;
+  ttlMs?: number;
+  staleFallback?: boolean;
+  source?: string;
+  specVersion?: number;
+  optional?: boolean;
+  fallback?: unknown;
+  onProgress?: (event: CacheProgressEvent) => void;
 }
 interface ResolvedCacheOptions extends CacheOptions {
   cache: string | URL;
 }
 function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string, ): ResolvedCacheOptions
-function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
 interface FetchHint {
   cached: boolean;
+  revalidate?: { etag?: string; lastModified?: string };
+  metadata?: CacheMetadata;
 }
 type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
-function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, ): CacheEnvelope<T>
+interface CachedLoadResult {
+  data: T;
+  fromCache: boolean;
+  metadata?: CacheMetadata;
+  failed?: boolean;
+}
+function stableStringify(value: unknown): string
+function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>, ): Promise<CachedLoadResult<T>>
+function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
+function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta, ): CacheEnvelope<T>
 function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>, ): Promise<T>
+function onCacheMemoClear(listener: () => void): () => void
 function clearCacheMemo(): void
 type BBoxTuple = readonly [west: number, south: number, east: number, north: number];
 function validatedBBox(bounds: GeoBounds, owner?: string): BBoxTuple
@@ -1490,6 +1536,7 @@ interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   simplify?: boolean | SimplifyBasemapOptions;
   persistSimplify?: boolean;
   precision?: number;
+  keepTags?: readonly string[];
 }
 function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
 function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<WithAttribution<OsmRoute>>
@@ -1499,6 +1546,7 @@ interface OsmBasemapRequest {
   simplify?: boolean | SimplifyBasemapOptions;
   persistSimplify?: boolean;
   precision?: number;
+  keepTags?: readonly string[];
   file?: string;
 }
 interface LoadOsmBasemapsOptions extends OverpassRequestOptions {
