@@ -161,8 +161,155 @@ function projectRing(ring: Position[]): Vec2[] {
   return ring.map(project);
 }
 
+function crossesSeam(ring: Position[]): boolean {
+  for (let i = 1; i < ring.length; i++) {
+    if (Math.abs((ring[i]![0] as number) - (ring[i - 1]![0] as number)) > 180) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function unwrapLon(ring: Position[]): [number, number][] {
+  const out: [number, number][] = [];
+  let prev = 0;
+  ring.forEach((point, index) => {
+    const lon = point[0] as number;
+    const unwrapped = index === 0 ? lon : lon + 360 * Math.round((prev - lon) / 360);
+    out.push([unwrapped, point[1] as number]);
+    prev = unwrapped;
+  });
+  return out;
+}
+
+function stripClosing(points: [number, number][]): [number, number][] {
+  const last = points[points.length - 1];
+  const first = points[0];
+  if (points.length > 1 && first && last && first[0] === last[0] && first[1] === last[1]) {
+    return points.slice(0, -1);
+  }
+  return points;
+}
+
+function clipHalfPlane(
+  points: [number, number][],
+  axis: 0 | 1,
+  bound: number,
+  keepGreater: boolean,
+): [number, number][] {
+  const out: [number, number][] = [];
+  const inside = (point: [number, number]): boolean =>
+    keepGreater ? point[axis] >= bound : point[axis] <= bound;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    const aIn = inside(a);
+    const bIn = inside(b);
+    if (aIn) {
+      out.push(a);
+    }
+    if (aIn !== bIn) {
+      const t = (bound - a[axis]) / (b[axis] - a[axis]);
+      out.push(axis === 0 ? [bound, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, bound]);
+    }
+  }
+  return out;
+}
+
+function clipToWorldRect(points: [number, number][]): [number, number][] {
+  const clipped = clipHalfPlane(
+    clipHalfPlane(clipHalfPlane(clipHalfPlane(points, 0, -180, true), 0, 180, false), 1, -90, true),
+    1,
+    90,
+    false,
+  );
+  return clipped;
+}
+
+function ringArea2d(points: [number, number][]): number {
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area;
+}
+
+function splitRingPieces(ring: Position[]): Position[][] {
+  if (!crossesSeam(ring)) {
+    return [ring];
+  }
+  const unwrapped = unwrapLon(ring);
+  const lons = unwrapped.map((point) => point[0]);
+  const minLon = Math.min(...lons);
+  const maxLon = Math.max(...lons);
+  const kMin = Math.ceil((-180 - maxLon) / 360);
+  const kMax = Math.floor((180 - minLon) / 360);
+  const pieces: Position[][] = [];
+  for (let k = kMin; k <= kMax; k++) {
+    const shifted = unwrapped.map(([lon, lat]) => [lon + k * 360, lat] as [number, number]);
+    const clipped = clipToWorldRect(stripClosing(shifted));
+    if (clipped.length >= 3 && Math.abs(ringArea2d(clipped)) > 1e-9) {
+      pieces.push(clipped);
+    }
+  }
+  return pieces;
+}
+
+function seamLayer(lon: number): number {
+  if (lon > 180) {
+    return Math.ceil((lon - 180) / 360);
+  }
+  if (lon < -180) {
+    return Math.floor((lon + 180) / 360);
+  }
+  return 0;
+}
+
+function seamCrossing(prev: [number, number], next: [number, number]): [number, number] | null {
+  const layerPrev = seamLayer(prev[0]);
+  const layerNext = seamLayer(next[0]);
+  if (layerPrev === layerNext) {
+    return null;
+  }
+  const goingUp = next[0] > prev[0];
+  const boundary = goingUp ? (layerPrev + 1) * 360 - 180 : layerPrev * 360 - 180;
+  const t = (boundary - prev[0]) / (next[0] - prev[0]);
+  return [boundary, prev[1] + (next[1] - prev[1]) * t];
+}
+
+function splitLine(line: Position[]): Position[][] {
+  if (!crossesSeam(line)) {
+    return [line];
+  }
+  const points = unwrapLon(line);
+  const pieces: Position[][] = [];
+  let offset = 0;
+  let current: [number, number][] = [points[0]!];
+  for (let i = 1; i < points.length; i++) {
+    const next = points[i]!;
+    let candidate: [number, number] = [next[0] + offset, next[1]];
+    let crossing = seamCrossing(current[current.length - 1]!, candidate);
+    while (crossing) {
+      current.push(crossing);
+      pieces.push(current);
+      offset += crossing[0] > 0 ? -360 : 360;
+      const seam = crossing[0] > 0 ? -180 : 180;
+      current = [[seam, crossing[1]]];
+      candidate = [next[0] + offset, next[1]];
+      crossing = seamCrossing(current[current.length - 1]!, candidate);
+    }
+    current.push(candidate);
+  }
+  if (current.length >= 2) {
+    pieces.push(current);
+  }
+  return pieces;
+}
+
 function projectLines(lines: Position[][]): Vec2[][] {
-  return lines.map(projectRing);
+  return lines.flatMap(splitLine).map(projectRing);
 }
 
 function pointInRing(point: Vec2, ring: Vec2[]): boolean {
@@ -218,8 +365,29 @@ function projectPolygon(rings: Position[][]): Vec2[][] {
   return [outer, ...projected.slice(1).filter((hole) => holeInsideOuter(outer, hole))];
 }
 
+function projectPolygonPieces(rings: Position[][]): Vec2[][][] {
+  if (!rings.some(crossesSeam)) {
+    return [projectPolygon(rings)];
+  }
+  const outerPieces = splitRingPieces(rings[0] ?? []).map(projectRing);
+  if (outerPieces.length === 0) {
+    return [];
+  }
+  const holes: Vec2[][][] = outerPieces.map(() => []);
+  for (const hole of rings.slice(1)) {
+    for (const piece of splitRingPieces(hole)) {
+      const projected = projectRing(piece);
+      const owner = outerPieces.findIndex((outer) => holeInsideOuter(outer, projected));
+      if (owner >= 0) {
+        holes[owner]!.push(projected);
+      }
+    }
+  }
+  return outerPieces.map((outer, index) => [outer, ...holes[index]!]);
+}
+
 function projectPolygons(polygons: Position[][][]): Vec2[][][] {
-  return polygons.map(projectPolygon);
+  return polygons.flatMap(projectPolygonPieces);
 }
 
 function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): void {
@@ -232,7 +400,11 @@ function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): voi
     return;
   }
   if (geometry.type === 'Polygon') {
-    units.push({ kind: 'path', lines: [], polygons: [projectPolygon(geometry.coordinates)] });
+    units.push({
+      kind: 'path',
+      lines: [],
+      polygons: projectPolygonPieces(geometry.coordinates),
+    });
     return;
   }
   if (geometry.type === 'MultiPolygon') {
