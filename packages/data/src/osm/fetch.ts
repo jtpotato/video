@@ -28,6 +28,7 @@ import {
 
 import { type BBoxTuple, osmBBox } from '../bounds.ts';
 import { type CacheParams } from '../cache.ts';
+import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 import { assembleOceanGeometry } from './coastline.ts';
 
 /**
@@ -125,11 +126,9 @@ export interface OsmRouteSegment {
 
 /** Default Overpass API interpreter endpoint. */
 export const DEFAULT_OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
-const USER_AGENT = 'video-renderer-osm/0.1 (https://github.com/jtpotato/video)';
 const DEFAULT_TIMEOUT_MS = 90_000;
 const DEFAULT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 1_000;
-const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const COASTLINE_MARGIN = 0.25;
 const OSM_SPEC_VERSION = 3;
 /** Version of the route parser output; bump to invalidate metadata-aware route caches. */
@@ -926,10 +925,11 @@ function overpassHttpError(status: number, body: string): string {
 }
 
 function describeError(error: unknown, timeoutMs: number): string {
+  const named = error as { name?: unknown } | null | undefined;
+  if (named?.name === 'TimeoutError' || named?.name === 'AbortError') {
+    return `request timed out after ${timeoutMs}ms`;
+  }
   if (error instanceof Error) {
-    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-      return `request timed out after ${timeoutMs}ms`;
-    }
     return error.message;
   }
   return String(error);
@@ -948,80 +948,6 @@ function parseOverpassJson(text: string, endpoint: string): unknown {
   return parsed;
 }
 
-class TransientOverpassError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = 'TransientOverpassError';
-  }
-}
-
-function isTransientStatus(status: number): boolean {
-  return TRANSIENT_STATUSES.has(status);
-}
-
-const UNREACHABLE_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
-
-function isUnreachable(error: unknown): boolean {
-  const direct = (error as { code?: unknown } | null | undefined)?.code;
-  const cause = (error as { cause?: { code?: unknown } } | null | undefined)?.cause?.code;
-  return [direct, cause].some((code) => typeof code === 'string' && UNREACHABLE_CODES.has(code));
-}
-
-async function postOverpass(
-  endpoint: string,
-  query: string,
-  timeoutMs: number,
-  fetchImpl: typeof fetch,
-): Promise<Response> {
-  try {
-    return await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': USER_AGENT,
-      },
-      body: new URLSearchParams({ data: query }).toString(),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    const message = `Overpass request to ${endpoint} failed: ${describeError(error, timeoutMs)}`;
-    if (isUnreachable(error)) {
-      throw new Error(message, { cause: error });
-    }
-    throw new TransientOverpassError(message, { cause: error });
-  }
-}
-
-async function readOverpassBody(
-  response: Response,
-  endpoint: string,
-  timeoutMs: number,
-): Promise<string> {
-  try {
-    return await response.text();
-  } catch (error) {
-    throw new TransientOverpassError(
-      `Overpass response from ${endpoint} failed: ${describeError(error, timeoutMs)}`,
-      { cause: error },
-    );
-  }
-}
-
-async function overpassAttempt(query: string, options: OverpassRequestOptions): Promise<unknown> {
-  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const response = await postOverpass(endpoint, query, timeoutMs, options.fetchImpl ?? fetch);
-  const text = await readOverpassBody(response, endpoint, timeoutMs);
-  if (!response.ok) {
-    const message = overpassHttpError(response.status, text);
-    if (isTransientStatus(response.status)) {
-      throw new TransientOverpassError(message);
-    }
-    throw new Error(message);
-  }
-  return parseOverpassJson(text, endpoint);
-}
-
 function retryCount(options: OverpassRequestOptions): number {
   const retries = options.retries ?? DEFAULT_RETRIES;
   if (!Number.isInteger(retries) || retries < 0) {
@@ -1038,35 +964,69 @@ function retryDelay(options: OverpassRequestOptions): number {
   return delay;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+function attemptSuffix(message: string, attempts: number): string {
+  if (attempts <= 1) {
+    return message;
+  }
+  return `${message.replace(/\.$/, '')} (after ${attempts} attempts).`;
 }
 
-function exhaustedError(error: TransientOverpassError, attempts: number): Error {
-  const suffix = attempts > 1 ? ` (after ${attempts} attempts)` : '';
-  const message = `${error.message.replace(/\.$/, '')}${suffix}.`;
-  return new Error(message, { cause: error.cause ?? error });
+function overpassFailure(error: HttpError, endpoint: string, timeoutMs: number): Error {
+  if (error.kind === 'status' && error.status !== undefined) {
+    const message = overpassHttpError(error.status, error.body ?? '');
+    return new Error(attemptSuffix(message, error.attempts), { cause: error });
+  }
+  const detail = describeError(error.cause ?? error, timeoutMs);
+  const message = `Overpass request to ${endpoint} failed: ${detail}`;
+  const cause = error.cause ?? error;
+  return new Error(error.transient ? attemptSuffix(message, error.attempts) : message, { cause });
+}
+
+async function readOverpassBody(
+  response: Response,
+  endpoint: string,
+  timeoutMs: number,
+): Promise<string> {
+  try {
+    return await response.text();
+  } catch (error) {
+    throw new Error(
+      `Overpass response from ${endpoint} failed: ${describeError(error, timeoutMs)}`,
+      {
+        cause: error,
+      },
+    );
+  }
 }
 
 async function overpassRequest(query: string, options: OverpassRequestOptions): Promise<unknown> {
+  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const retries = retryCount(options);
-  const baseDelay = retryDelay(options);
-  const sleep = options.sleepImpl ?? defaultSleep;
-  let lastError: TransientOverpassError | undefined;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      return await overpassAttempt(query, options);
-    } catch (error) {
-      if (!(error instanceof TransientOverpassError)) {
-        throw error;
-      }
-      lastError = error;
-      if (attempt < retries) {
-        await sleep(baseDelay * 2 ** attempt);
-      }
+  const retryDelayMs = retryDelay(options);
+  let response: Response;
+  try {
+    response = await withHostLimit(endpoint, () =>
+      fetchWithRetry(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ data: query }).toString(),
+        timeoutMs,
+        retries,
+        retryDelayMs,
+        jitterMs: 0,
+        fetchImpl: options.fetchImpl,
+        sleepImpl: options.sleepImpl,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof HttpError) {
+      throw overpassFailure(error, endpoint, timeoutMs);
     }
+    throw error;
   }
-  throw exhaustedError(lastError!, retries + 1);
+  const text = await readOverpassBody(response, endpoint, timeoutMs);
+  return parseOverpassJson(text, endpoint);
 }
 
 /**

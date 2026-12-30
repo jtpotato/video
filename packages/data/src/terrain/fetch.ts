@@ -8,6 +8,7 @@
 import type { BBox, GeoBounds, TerrainGrid } from '@video/renderer';
 
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
+import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 import { type DecodedPng, decodePng } from './png.ts';
 
 export type { TerrainGrid } from '@video/renderer';
@@ -44,6 +45,9 @@ const DEFAULT_SIZE = 256;
 const TERRARIUM_OFFSET = 32_768;
 const METRES_PER_DEGREE_LAT = 110.574;
 const KM_PER_DEGREE_LON = 111.32;
+const TILE_TIMEOUT_MS = 15_000;
+const TILE_RETRIES = 2;
+const TILE_CONCURRENCY = 6;
 
 interface TileRange {
   minX: number;
@@ -86,18 +90,51 @@ function tileUrlFor(template: string, zoom: number, x: number, y: number): strin
   return template.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y));
 }
 
-async function fetchTile(url: string, fetchImpl: typeof fetch): Promise<DecodedPng> {
-  const response = await fetchImpl(url);
-  if (!response.ok) {
-    throw new Error(`Terrain tile ${url} failed with HTTP ${response.status}`);
-  }
-  return decodePng(new Uint8Array(await response.arrayBuffer()));
-}
-
 interface TileResult {
   x: number;
   y: number;
   png: DecodedPng;
+}
+
+interface TileJob {
+  x: number;
+  y: number;
+  url: string;
+}
+
+async function fetchTile(url: string, fetchImpl: typeof fetch): Promise<DecodedPng> {
+  let response: Response;
+  try {
+    response = await withHostLimit(url, () =>
+      fetchWithRetry(url, {
+        timeoutMs: TILE_TIMEOUT_MS,
+        retries: TILE_RETRIES,
+        fetchImpl,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof HttpError && error.kind === 'status') {
+      throw new Error(`Terrain tile ${url} failed with HTTP ${error.status}`, { cause: error });
+    }
+    throw error;
+  }
+  return decodePng(new Uint8Array(await response.arrayBuffer()));
+}
+
+async function runTileJobs(jobs: TileJob[], fetchImpl: typeof fetch): Promise<TileResult[]> {
+  const results: TileResult[] = new Array(jobs.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < jobs.length) {
+      const index = next++;
+      const job = jobs[index]!;
+      const png = await fetchTile(job.url, fetchImpl);
+      results[index] = { x: job.x, y: job.y, png };
+    }
+  };
+  const count = Math.min(TILE_CONCURRENCY, jobs.length);
+  await Promise.all(Array.from({ length: count }, () => worker()));
+  return results;
 }
 
 async function fetchTiles(
@@ -106,14 +143,13 @@ async function fetchTiles(
   template: string,
   fetchImpl: typeof fetch,
 ): Promise<TileResult[]> {
-  const jobs: Promise<TileResult>[] = [];
+  const jobs: TileJob[] = [];
   for (let y = range.minY; y <= range.maxY; y++) {
     for (let x = range.minX; x <= range.maxX; x++) {
-      const url = tileUrlFor(template, zoom, x, y);
-      jobs.push(fetchTile(url, fetchImpl).then((png) => ({ x, y, png })));
+      jobs.push({ x, y, url: tileUrlFor(template, zoom, x, y) });
     }
   }
-  return Promise.all(jobs);
+  return runTileJobs(jobs, fetchImpl);
 }
 
 function terrariumMetres(r: number, g: number, b: number): number {

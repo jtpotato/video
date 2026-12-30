@@ -15,6 +15,7 @@ import type {
 } from '@video/renderer';
 
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
+import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 
 /**
  * Alias of `BBox` kept for existing imports.
@@ -84,6 +85,8 @@ export const KIGAM_LITHO_LAYER = 'geoOpen:l_50k_geology_litho_latest';
 export const KIGAM_FAULT_LAYER = 'geoOpen:l_50k_geology_fault_latest';
 
 const METRES_PER_DEGREE = 111_320;
+const WFS_TIMEOUT_MS = 30_000;
+const WFS_RETRIES = 2;
 const KIGAM_HEADERS: Record<string, string> = {
   'User-Agent':
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
@@ -104,11 +107,22 @@ async function fetchLayer(
   bbox: BBoxTuple,
   fetchImpl: typeof fetch,
 ): Promise<GeoJSONFeatureCollection> {
-  const response = await fetchImpl(buildWfsUrl(endpoint, layer, bbox), {
-    headers: KIGAM_HEADERS,
-  });
-  if (!response.ok) {
-    throw new Error(`KIGAM WFS "${layer}" failed with HTTP ${response.status}`);
+  const url = buildWfsUrl(endpoint, layer, bbox);
+  let response: Response;
+  try {
+    response = await withHostLimit(url, () =>
+      fetchWithRetry(url, {
+        headers: KIGAM_HEADERS,
+        timeoutMs: WFS_TIMEOUT_MS,
+        retries: WFS_RETRIES,
+        fetchImpl,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof HttpError && error.kind === 'status') {
+      throw new Error(`KIGAM WFS "${layer}" failed with HTTP ${error.status}`, { cause: error });
+    }
+    throw error;
   }
   const collection = (await response.json()) as GeoJSONFeatureCollection;
   if (collection?.type !== 'FeatureCollection' || !Array.isArray(collection.features)) {
