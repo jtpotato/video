@@ -52,8 +52,12 @@ video/
 │   │   ├── package.json
 │   │   └── scenes.json
 │   └── world-cities/
+│       ├── scripts/
+│       │   └── fetch-night-lights.ts        # Fetches the NASA Black Marble VIIRS night-lights mosaic into the demo data cache
 │       ├── src/
-│       │   └── video.ts                     # Demo: world-cities — Natural Earth populated places glowing over a world map
+│       │   ├── data/
+│       │   │   └── night-lights.ts          # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
+│       │   └── video.ts                     # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
 │       └── package.json
 ├── docs/
 │   ├── examples/                            # Generated example pages from examples/ (do not edit by hand)

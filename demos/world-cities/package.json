@@ -8,6 +8,7 @@
     "build": "bun ../../packages/renderer/src/host/build.ts",
     "render": "bun ../../packages/renderer/src/host/cli.ts",
     "still": "bun ../../packages/renderer/src/host/cli.ts --still 3",
+    "data:fetch": "bun scripts/fetch-night-lights.ts",
     "verify": "bun ../../packages/renderer/src/host/cli.ts --check --sheet"
   },
   "dependencies": {
