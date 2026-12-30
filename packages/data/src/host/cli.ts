@@ -14,7 +14,8 @@ import {
   routeCacheParams,
   validateLayers,
 } from '../osm/fetch.ts';
-import { DATA_CLI_USAGE, runDataCli } from './fetch-cli.ts';
+import { DATA_CLI_USAGE, OSM_CLI_USAGE } from './cli-flags.ts';
+import { runDataCli } from './fetch-cli.ts';
 
 export * from '../osm/index.ts';
 
@@ -27,11 +28,7 @@ interface OsmCliArgs {
   retries?: string;
 }
 
-const OSM_USAGE =
-  'Usage: bun packages/data/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]\n' +
-  '       bun packages/data/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]';
-
-const CLI_USAGE = `${DATA_CLI_USAGE}\n\n${OSM_USAGE}`;
+const CLI_USAGE = `${DATA_CLI_USAGE}\n\n${OSM_CLI_USAGE}`;
 
 const OSM_FLAGS: Record<string, keyof OsmCliArgs> = {
   '--bbox': 'bbox',
@@ -48,11 +45,11 @@ function parseOsmArgs(argv: string[]): OsmCliArgs {
     const flag = argv[i]!;
     const value = argv[++i];
     if (value === undefined) {
-      throw new Error(`Missing value for ${flag}\n${OSM_USAGE}`);
+      throw new Error(`Missing value for ${flag}\n${OSM_CLI_USAGE}`);
     }
     const key = OSM_FLAGS[flag];
     if (!key) {
-      throw new Error(`Unknown osm flag: ${flag}\n${OSM_USAGE}`);
+      throw new Error(`Unknown osm flag: ${flag}\n${OSM_CLI_USAGE}`);
     }
     args[key] = value;
   }
@@ -99,7 +96,7 @@ function formatCounts(data: GeoJSONFeatureCollection): string {
 
 function requireOut(args: OsmCliArgs): string {
   if (!args.out) {
-    throw new Error(`Missing --out path\n${OSM_USAGE}`);
+    throw new Error(`Missing --out path\n${OSM_CLI_USAGE}`);
   }
   return args.out;
 }
@@ -135,7 +132,7 @@ export async function runOsmCli(argv: string[]): Promise<void> {
       return;
     }
     if (args.bbox === undefined) {
-      throw new Error(`Provide --bbox w,s,e,n or --route <relationId>\n${OSM_USAGE}`);
+      throw new Error(`Provide --bbox w,s,e,n or --route <relationId>\n${OSM_CLI_USAGE}`);
     }
     await runBasemapFetch(args.bbox, args, out);
   } catch (error) {

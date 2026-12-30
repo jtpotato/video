@@ -3,6 +3,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import { INIT_CLI_USAGE } from './cli-flags.ts';
+
 export interface InitProjectOptions {
   name: string;
   root?: string;
@@ -155,10 +157,6 @@ export function initVideoProject(options: InitProjectOptions): InitProjectResult
   };
 }
 
-const INIT_USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts init <name> [--port n]\n' +
-  '       Creates videos/<name>/ with a package, scene registry, and starter scene, and adds it to videos.json.';
-
 interface InitArgs {
   name?: string;
   port?: number;
@@ -174,7 +172,7 @@ function parseInitArgs(argv: string[]): InitArgs {
     } else if (arg === '--port') {
       result.port = Number(argv[++i]);
     } else if (arg.startsWith('--')) {
-      throw new Error(`Unknown init flag: ${arg}\n${INIT_USAGE}`);
+      throw new Error(`Unknown init flag: ${arg}\n${INIT_CLI_USAGE}`);
     } else {
       result.name = arg;
     }
@@ -185,7 +183,7 @@ function parseInitArgs(argv: string[]): InitArgs {
 export function runInitCommand(argv: string[]): void {
   const args = parseInitArgs(argv);
   if (args.help || !args.name) {
-    console.log(INIT_USAGE);
+    console.log(INIT_CLI_USAGE);
     if (!args.help) {
       process.exitCode = 1;
     }

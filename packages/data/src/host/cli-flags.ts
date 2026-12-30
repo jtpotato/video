@@ -1,10 +1,44 @@
-/** @layout CLI flag metadata for the data fetch CLI, shared with the API reference */
+/** @layout CLI command and flag metadata for the data fetch CLI, shared with --help and generated docs */
 
 export interface CliFlag {
   flag: string;
   value?: string;
   description: string;
 }
+
+export interface CliCommand {
+  command: string;
+  args?: string;
+  description: string;
+}
+
+export const DATA_CLI_COMMANDS: readonly CliCommand[] = [
+  {
+    command: 'fetch',
+    args: '<project> [scene]',
+    description: 'Download and adapt declared datasets into src/data/',
+  },
+  {
+    command: 'adapt',
+    args: '<project> [scene]',
+    description: 'Re-run adapters for every dataset and rewrite caches',
+  },
+  {
+    command: 'status',
+    args: '<project> [scene]',
+    description: 'Show cache state, size, source, and attribution',
+  },
+  {
+    command: 'clean',
+    args: '<project>',
+    description: 'Remove gitignored cache files under src/data/',
+  },
+  {
+    command: 'osm',
+    args: '--bbox ... --out ...',
+    description: 'Fetch a raw OSM basemap or route',
+  },
+];
 
 export const OSM_CLI_FLAGS: readonly CliFlag[] = [
   {
@@ -79,3 +113,34 @@ export const DATA_CLI_FLAGS: readonly CliFlag[] = [
     description: 'Emit one machine-readable JSON event per line.',
   },
 ];
+
+function pad(text: string, width: number): string {
+  return text.length < width ? `${text}${' '.repeat(width - text.length)}` : text;
+}
+
+function commandLines(commands: readonly CliCommand[]): string[] {
+  const rows = commands.map((entry) => `${entry.command} ${entry.args ?? ''}`.trim());
+  const width = Math.max(...rows.map((row) => row.length)) + 3;
+  return commands.map((entry, index) => `  ${pad(rows[index]!, width)}${entry.description}`);
+}
+
+function flagLines(flags: readonly CliFlag[]): string[] {
+  const rows = flags.map((flag) => `${flag.flag}${flag.value ? ` <${flag.value}>` : ''}`);
+  const width = Math.max(...rows.map((row) => row.length)) + 3;
+  return flags.map((flag, index) => `  ${pad(rows[index]!, width)}${flag.description}`);
+}
+
+export const OSM_CLI_USAGE = [
+  'Usage: bun packages/data/src/host/cli.ts osm --bbox w,s,e,n --out src/data/basemap.json [--layers green,water,...] [--endpoint url] [--retries n]',
+  '       bun packages/data/src/host/cli.ts osm --route <relationId> --out src/data/line4.json [--endpoint url] [--retries n]',
+].join('\n');
+
+export const DATA_CLI_USAGE = [
+  'Usage: video-data <command> [project] [scene] [options]',
+  '',
+  'Commands:',
+  ...commandLines(DATA_CLI_COMMANDS),
+  '',
+  'Options for fetch/adapt:',
+  ...flagLines(DATA_CLI_FLAGS),
+].join('\n');

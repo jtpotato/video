@@ -1,0 +1,48 @@
+/** @layout Descriptions for root package.json scripts, checked against package.json */
+
+export interface ScriptDoc {
+  name: string;
+  description: string;
+}
+
+export const SCRIPT_DOCS: readonly ScriptDoc[] = [
+  { name: 'postinstall', description: 'Build workspace package dist bundles after install' },
+  { name: 'lint', description: 'Lint code, AGENTS budgets, and generated docs in parallel' },
+  { name: 'lint:code', description: 'Run the Bun linter and formatter check' },
+  { name: 'lint:agents', description: 'Check AGENTS.md line and token budgets' },
+  { name: 'lint:docs', description: 'Fail when any generated docs/ file is stale' },
+  { name: 'docs', description: 'Regenerate everything under docs/ from code and examples' },
+  { name: 'lint:fix', description: 'Auto-fix lint, format, and regenerate docs/' },
+  { name: 'typecheck', description: 'Typecheck the whole workspace with TypeScript' },
+  { name: 'test', description: 'Run the full Bun test suite' },
+  { name: 'test:changed', description: 'Run tests affected by uncommitted changes' },
+  { name: 'active', description: 'List active video projects from videos.json' },
+  { name: 'build', description: 'Build package dist bundles and active video previews' },
+  { name: 'build:renderer', description: 'Build only the renderer and data packages' },
+  { name: 'lint:renderer', description: 'GitHub-tier lint: code, agents, and docs' },
+  { name: 'lint:code:renderer', description: 'Code lint and format check for renderer-tier paths' },
+  { name: 'typecheck:renderer', description: 'Typecheck renderer and data without videos' },
+  { name: 'test:renderer', description: 'Run fixture tests (no Skia or video caches)' },
+  { name: 'check', description: 'Parallel lint, typecheck, and tests' },
+  { name: 'check:changed', description: 'Fast check limited to changed files' },
+  { name: 'ci:github', description: 'GitHub CI: build packages, lint, typecheck, fixture tests' },
+  { name: 'ci:local', description: 'Full local CI: build, lint, typecheck, tests' },
+  { name: 'new', description: 'Scaffold videos/<name> with package, scenes.json, starter scene' },
+  {
+    name: 'data:fetch',
+    description: 'Download and adapt declared project datasets via the data CLI',
+  },
+  { name: 'data:adapt', description: 'Re-run dataset adapters over existing caches' },
+  { name: 'data:status', description: 'Show dataset cache state, size, source, and attribution' },
+  { name: 'data:clean', description: 'Remove gitignored dataset caches under src/data/' },
+  { name: 'dev', description: 'Serve a live browser preview for a project' },
+  { name: 'still', description: 'Render one PNG frame per scene' },
+  { name: 'verify', description: 'Check sampled frames and write a contact sheet' },
+  { name: 'render', description: 'Export every scene to MP4' },
+  { name: 'demo:list', description: 'List demo projects from demos.json' },
+  { name: 'demo:dev', description: 'Serve a live preview for a demo project' },
+  { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
+  { name: 'demo:verify', description: 'Check demo frames and write contact sheets' },
+  { name: 'demo:render', description: 'Export every demo scene to MP4' },
+  { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },
+];

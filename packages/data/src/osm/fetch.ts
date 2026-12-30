@@ -150,7 +150,7 @@ const STATION_NAME_KEYS = [
 ] as const;
 const STATION_NAME_KEY_PATTERN = /^(name|official_name|local_name|short_name|alt_name)(:|$)/;
 
-const LAYER_QUERIES: Record<OsmLayer, string[]> = {
+export const OSM_LAYER_QUERIES: Record<OsmLayer, string[]> = {
   ocean: ['way["natural"="coastline"]'],
   green: [
     'way["leisure"~"^(park|garden|nature_reserve)$"]',
@@ -293,7 +293,7 @@ export function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM
   const coastBox = overpassBox(expandBbox(box, COASTLINE_MARGIN));
   const filters = layers.flatMap((layer) => {
     const layerBox = layer === 'ocean' ? coastBox : queryBox;
-    return LAYER_QUERIES[layer].map((filter) => `${filter}${layerBox};`);
+    return OSM_LAYER_QUERIES[layer].map((filter) => `${filter}${layerBox};`);
   });
   return `[out:json][timeout:60];\n(\n  ${filters.join('\n  ')}\n);\nout body geom;`;
 }
@@ -659,7 +659,7 @@ export function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string
   const source = JSON.stringify({
     version: OSM_SPEC_VERSION,
     layers,
-    queries: layers.map((layer) => LAYER_QUERIES[layer]),
+    queries: layers.map((layer) => OSM_LAYER_QUERIES[layer]),
   });
   let hash = 0x811c9dc5;
   for (let index = 0; index < source.length; index++) {

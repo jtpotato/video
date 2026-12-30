@@ -17,6 +17,7 @@ import {
   inspectCache,
   writeCache,
 } from './cache-state.ts';
+import { DATA_CLI_USAGE } from './cli-flags.ts';
 import { type DeclaredDataset, loadProjectDatasets, resolveProjectTarget } from './project.ts';
 
 export interface DataCliFlags {
@@ -127,25 +128,6 @@ const BOOLEAN_FLAGS: Record<string, keyof DataCliFlags> = {
 const VALUE_FLAGS = new Set(['--concurrency', '--timeout']);
 
 const DEFAULT_CONCURRENCY = 4;
-
-export const DATA_CLI_USAGE = [
-  'Usage: video-data <command> [project] [scene] [options]',
-  '',
-  'Commands:',
-  '  fetch <project> [scene]   Download and adapt declared datasets into src/data/',
-  '  adapt <project> [scene]   Re-run adapters for every dataset and rewrite caches',
-  '  status <project> [scene]  Show cache state, size, source, and attribution',
-  '  clean <project>           Remove gitignored cache files under src/data/',
-  '  osm --bbox ... --out ...  Fetch a raw OSM basemap or route',
-  '',
-  'Options for fetch/adapt:',
-  '  --refresh            Refetch even when a valid cache exists',
-  '  --offline            Use existing caches only; fail on missing or stale',
-  '  --wait / --no-wait   Wait through rate limits (default) or fail fast',
-  '  --concurrency <n>    Parallel dataset fetches (default 4)',
-  '  --timeout <ms>       Per-request timeout in milliseconds',
-  '  --json               Emit one JSON event per line',
-].join('\n');
 
 function defaultFlags(): DataCliFlags {
   return {

@@ -6,6 +6,19 @@ export interface CliFlag {
   description: string;
 }
 
+export const VIDEO_CLI_USAGE = [
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--end s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--poster [path]] [--gif path --gif-fps n] [--markers path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]',
+  '       With no entry, runs every scene in the project scenes.json (or src/video.ts).',
+  '       bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project',
+].join('\n');
+
+export const INIT_CLI_USAGE =
+  'Usage: bun packages/renderer/src/host/cli.ts init <name> [--port n]\n' +
+  '       Creates videos/<name>/ with a package, scene registry, and starter scene, and adds it to videos.json.';
+
+export const BENCH_CLI_USAGE =
+  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--json]';
+
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--help',

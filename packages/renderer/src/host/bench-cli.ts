@@ -16,6 +16,7 @@ import {
   formatReport,
   runBenchmarks,
 } from './benchmark.ts';
+import { BENCH_CLI_USAGE } from './cli-flags.ts';
 
 interface BenchArgs {
   options: BenchmarkOptions;
@@ -26,9 +27,6 @@ interface BenchArgs {
   video?: string;
   json: boolean;
 }
-
-const USAGE =
-  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--json]';
 
 function numberArg(value: string, flag: string): number {
   const parsed = Number(value);
@@ -88,7 +86,7 @@ function parseArgs(argv: string[]): BenchArgs {
     }
     const handler = FLAG_HANDLERS[flag];
     if (!handler) {
-      throw new Error(`Unknown flag: ${flag}\n${USAGE}`);
+      throw new Error(`Unknown flag: ${flag}\n${BENCH_CLI_USAGE}`);
     }
     const value = argv[++i];
     if (value === undefined) {

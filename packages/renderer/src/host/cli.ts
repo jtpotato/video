@@ -10,6 +10,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { formatDiagnostic } from '../core/diagnostics.ts';
 import { markerEntries } from '../core/timeline.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { VIDEO_CLI_USAGE } from './cli-flags.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
 import { registerHostPlatform } from './platform.ts';
@@ -61,11 +62,6 @@ function numberArg(value: string, flag: string): number {
   }
   return parsed;
 }
-
-const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--end s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--poster [path]] [--gif path --gif-fps n] [--markers path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
-  '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
-  '       bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project';
 
 type FlagHandler = (args: Args, value: string) => void;
 
@@ -548,7 +544,7 @@ async function main(): Promise<void> {
 if (process.argv[2] === 'init') {
   runInitCommand(process.argv.slice(3));
 } else if (process.argv[2] === '--help' || process.argv[2] === '-h') {
-  console.log(USAGE);
+  console.log(VIDEO_CLI_USAGE);
 } else {
   await main();
 }
