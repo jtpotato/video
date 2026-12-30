@@ -14,6 +14,14 @@
         "typescript": "7.1.2",
       },
     },
+    "demos/hello": {
+      "name": "@video/demo-hello",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
     "packages/data": {
       "name": "@video/data",
       "version": "0.1.0",
@@ -150,6 +158,8 @@
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
     "@video/data": ["@video/data@workspace:packages/data"],
+
+    "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
 
     "@video/genshin-visions-port": ["@video/genshin-visions-port@workspace:videos/genshin-visions-port"],
 

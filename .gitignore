@@ -6,3 +6,8 @@ subtitles/
 assets/
 *.local
 videos/*/src/data/*.json
+demos/*/src/data/*.json
+demos/*/src/data/*.png
+demos/*/src/data/*.jpg
+demos/*/src/data/*.jpeg
+demos/*/src/data/*.webp

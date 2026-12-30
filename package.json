@@ -9,7 +9,8 @@
   "workspaces": [
     "packages/*",
     "videos/*",
-    "!videos/genshin-visions"
+    "!videos/genshin-visions",
+    "demos/*"
   ],
   "scripts": {
     "postinstall": "bun --filter @video/renderer build && bun --filter @video/data build",
@@ -28,7 +29,7 @@
     "build": "bun --filter @video/renderer build && bun scripts/run-videos.ts build",
     "build:renderer": "bun --filter @video/renderer build && bun --filter @video/data build",
     "lint:renderer": "bun run --parallel lint:code:renderer lint:agents lint:layout lint:api",
-    "lint:code:renderer": "bun lint --no-script packages/renderer packages/data scripts tests && bun fmt --check packages/renderer packages/data scripts tests docs README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml",
+    "lint:code:renderer": "bun lint --no-script packages/renderer packages/data scripts tests demos && bun fmt --check packages/renderer packages/data scripts tests demos docs README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json demos.json .github/workflows/ci.yml",
     "typecheck:renderer": "tsc --noEmit -p tsconfig.renderer.json",
     "test:renderer": "bun test --parallel tests",
     "check": "bun run --parallel lint typecheck test",
@@ -40,6 +41,11 @@
     "still": "bun scripts/run-videos.ts still",
     "verify": "bun scripts/run-videos.ts verify",
     "render": "bun scripts/run-videos.ts render",
+    "demo:list": "bun scripts/run-videos.ts --list --demos",
+    "demo:dev": "bun scripts/run-videos.ts dev --demos",
+    "demo:still": "bun scripts/run-videos.ts still --demos",
+    "demo:verify": "bun scripts/run-videos.ts verify --demos",
+    "demo:render": "bun scripts/run-videos.ts render --demos",
     "bench": "bun packages/renderer/src/host/bench-cli.ts"
   },
   "devDependencies": {
