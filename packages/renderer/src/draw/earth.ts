@@ -1,4 +1,4 @@
-/** @layout Textured perspective Earth: day/night rasters on the real terminator with limb glow */
+/** @layout Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb */
 
 import type { Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
@@ -6,17 +6,27 @@ import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.
 import type { RasterPixels } from '../core/raster.ts';
 import type { LonLat } from '../map/projection.ts';
 import { type GlobeViewOptions, viewVector } from './globe.ts';
+import { parseRgb, type Rgb } from './raster.ts';
 import { subsolarPoint, terminatorDate } from './terminator.ts';
 
 const DEG = Math.PI / 180;
 const BLOOM_STEP = 4;
+const DEFAULT_SOFTNESS = 2.4;
+
+const SUN: Rgb = [1.3, 1.27, 1.22];
+const AIR: Rgb = [0.36, 0.56, 0.95];
+const EMBER: Rgb = [1, 0.46, 0.18];
+const DEFAULT_TINT: Rgb = [255, 220, 172];
+const DEFAULT_SUN: EarthSunClock = { at: '2026-06-21T12:00:00Z' };
 
 export interface EarthSunClock {
   at: string;
   speed?: number;
+  softness?: number;
 }
 
 export type EarthSun = EarthSunClock | LonLat;
+export type EarthSunSource = EarthSun | ((frame: Frame) => EarthSun);
 
 export interface EarthViewOptions extends GlobeViewOptions {
   distance?: number;
@@ -37,13 +47,16 @@ export interface EarthView {
 export interface EarthDrawOptions extends EarthViewOptions {
   day?: RasterPixels;
   night?: RasterPixels;
-  sun?: EarthSun;
+  sun?: EarthSunSource;
   dayGain?: number;
   nightGain?: number;
-  atmosphere?: number;
-  bloom?: number;
+  nightTint?: string;
   exposure?: number;
+  ambient?: number;
+  atmosphere?: number;
+  limb?: number;
   halo?: number;
+  bloom?: number;
 }
 
 export interface EarthProjection {
@@ -55,13 +68,17 @@ export interface EarthProjection {
 interface EarthScene {
   view: EarthView;
   sun: Vec3;
+  soft: number;
   day?: RasterPixels;
   night?: RasterPixels;
   dayGain: number;
   nightGain: number;
-  atmosphere: number;
-  bloom: number;
+  tint: Rgb;
   exposure: number;
+  ambient: number;
+  atmosphere: number;
+  limb: number;
+  bloom: number;
   halo: number;
   box: Box;
   out: Uint8ClampedArray;
@@ -156,6 +173,11 @@ function sunVector(sun: EarthSun, frame: Frame, view: EarthView): Vec3 {
   return [x / length, y / length, z / length];
 }
 
+function sunSoftness(sun: EarthSun): number {
+  const degrees = Array.isArray(sun) ? DEFAULT_SOFTNESS : (sun.softness ?? DEFAULT_SOFTNESS);
+  return Math.max(0.0005, Math.sin(degrees * DEG));
+}
+
 function smooth(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -196,66 +218,78 @@ function geoPoint(scene: EarthScene, out: Float64Array): void {
   out[1] = Math.asin(Math.max(-1, Math.min(1, sinPhi)));
 }
 
+function dayLight(scene: EarthScene, cosSun: number, dayMix: number): number {
+  const direct = Math.pow(Math.max(0, cosSun), 0.78);
+  const dark = 1 - scene.limb * (1 - scene.normal[2]!) ** 2;
+  const light = scene.ambient + dayMix * (1 - scene.ambient) * direct;
+  return light * dark * scene.dayGain * scene.exposure;
+}
+
 function addDay(scene: EarthScene, cosSun: number, dayMix: number): void {
   if (!scene.day) {
     return;
   }
   geoPoint(scene, scene.geodetic);
   sampleRaster(scene.day, scene.geodetic[0]!, scene.geodetic[1]!, scene.sample);
-  const shade = 0.04 + 0.96 * Math.pow(Math.max(0, cosSun), 0.62);
-  const warm = 1 - smooth(0, 0.3, cosSun);
-  const gain = shade * dayMix * scene.dayGain * scene.exposure;
-  scene.color[0]! += scene.sample[0]! * gain * (1 + 0.1 * warm);
-  scene.color[1]! += scene.sample[1]! * gain * (1 - 0.2 * warm);
-  scene.color[2]! += scene.sample[2]! * gain * (1 - 0.46 * warm);
+  const light = dayLight(scene, cosSun, dayMix);
+  for (let channel = 0; channel < 3; channel++) {
+    scene.color[channel]! += scene.sample[channel]! * SUN[channel]! * light;
+  }
 }
 
 function addNight(scene: EarthScene, px: number, py: number, nightMix: number): void {
-  if (!scene.night) {
+  if (!scene.night || nightMix <= 0.002) {
     return;
   }
   geoPoint(scene, scene.geodetic);
   sampleRaster(scene.night, scene.geodetic[0]!, scene.geodetic[1]!, scene.sample);
-  const gain = nightMix * scene.nightGain * scene.exposure;
-  scene.color[0]! += scene.sample[0]! * gain;
-  scene.color[1]! += scene.sample[1]! * gain;
-  scene.color[2]! += scene.sample[2]! * gain;
+  const lum = Math.max(scene.sample[0]!, scene.sample[1]!, scene.sample[2]!) / 255;
+  const lift = Math.max(0, lum - 0.2) / 0.8;
+  const glow = Math.pow(lift, 1.4) * nightMix * scene.nightGain * scene.exposure;
+  if (glow <= 0.002) {
+    return;
+  }
+  for (let channel = 0; channel < 3; channel++) {
+    scene.color[channel]! += scene.tint[channel]! * glow;
+  }
   if (scene.emitter) {
-    const lum = (scene.sample[0]! + scene.sample[1]! + scene.sample[2]!) / 765;
-    const glow = Math.max(0, lum - 0.16) * nightMix * scene.nightGain;
-    if (glow > 0) {
-      registerBloom(scene.emitter, px, py, glow);
-    }
+    registerBloom(scene.emitter, px, py, glow);
   }
 }
 
-function addLimb(scene: EarthScene, cosSun: number): void {
-  const { normal, view } = scene;
-  const vX = -normal[0]!;
-  const vY = -normal[1]!;
-  const vZ = view.distance - normal[2]!;
-  const viewLength = Math.sqrt(vX * vX + vY * vY + vZ * vZ) || 1;
-  const cosView = (normal[0]! * vX + normal[1]! * vY + normal[2]! * vZ) / viewLength;
-  const air = Math.pow(Math.max(0, 1 - cosView), 3.1) * scene.atmosphere;
-  const lit = smooth(-0.3, 0.3, cosSun);
-  const dusk = Math.max(0, 1 - Math.abs(cosSun) / 0.24);
-  const duskGlow = dusk * dusk * Math.pow(Math.max(0, 1 - cosView), 2.2) * scene.atmosphere;
-  scene.color[0]! += 255 * (air * (0.2 * lit + 0.03) + duskGlow * 0.25);
-  scene.color[1]! += 255 * (air * (0.38 * lit + 0.05) + duskGlow * 0.115);
-  scene.color[2]! += 255 * (air * (0.72 * lit + 0.1) + duskGlow * 0.05);
+function addTwilight(scene: EarthScene, cosSun: number): void {
+  const width = scene.soft * 1.2;
+  const ember = Math.exp(-(((cosSun - 0.01) / width) ** 2)) * 0.07;
+  if (ember <= 0.001) {
+    return;
+  }
+  for (let channel = 0; channel < 3; channel++) {
+    scene.color[channel]! += EMBER[channel]! * ember * 255;
+  }
+}
+
+function addAir(scene: EarthScene, cosSun: number): void {
+  const lit = smooth(-0.06, 0.3, cosSun);
+  if (lit <= 0 || scene.atmosphere <= 0) {
+    return;
+  }
+  const rim = Math.pow(1 - scene.normal[2]!, 4) * scene.atmosphere * 0.5 * lit;
+  for (let channel = 0; channel < 3; channel++) {
+    scene.color[channel]! += AIR[channel]! * rim * 255;
+  }
 }
 
 function writePixel(scene: EarthScene, px: number, py: number, rho: number): void {
   const { normal, sun, view } = scene;
   const cosSun = normal[0]! * sun[0]! + normal[1]! * sun[1]! + normal[2]! * sun[2]!;
-  const dayMix = smooth(-0.1, 0.12, cosSun);
-  const nightMix = 1 - smooth(-0.2, 0.06, cosSun);
+  const dayMix = smooth(-scene.soft, scene.soft * 1.8, cosSun);
   scene.color[0] = 0;
   scene.color[1] = 0;
   scene.color[2] = 0;
   addDay(scene, cosSun, dayMix);
-  addNight(scene, px, py, nightMix);
-  addLimb(scene, cosSun);
+  addNight(scene, px, py, 1 - dayMix);
+  addTwilight(scene, cosSun);
+  addAir(scene, cosSun);
   const offset = (py * scene.box.width + px) * 4;
   const coverage = Math.min(1, Math.max(0, (view.silhouette - rho) * view.radius + 0.5));
   scene.out[offset] = Math.min(255, scene.color[0]!);
@@ -290,21 +324,30 @@ function hitSphere(scene: EarthScene, sx: number, sy: number): boolean {
   return true;
 }
 
-function writeHalo(scene: EarthScene, px: number, py: number, rho: number): void {
-  const { view } = scene;
+function writeHalo(scene: EarthScene, px: number, py: number): void {
+  const { view, sun } = scene;
+  if (scene.atmosphere <= 0) {
+    return;
+  }
+  const [sx, sy] = screenDelta(scene, px, py);
+  const rho = Math.hypot(sx, sy) || 1;
   const silhouette = view.silhouette * view.radius;
   const span = silhouette * scene.halo;
   const distance = rho * view.radius - silhouette;
-
   if (distance <= 0 || distance >= span) {
     return;
   }
+  const facing = (sx * sun[0]! + sy * sun[1]!) / rho;
+  const gate = smooth(-0.2, 0.35, facing);
   const falloff = 1 - distance / span;
-  const alpha = Math.min(1, falloff * falloff * 0.42 * scene.atmosphere);
+  const alpha = falloff * falloff * 0.1 * gate * scene.atmosphere;
+  if (alpha <= 0.002) {
+    return;
+  }
   const offset = (py * scene.box.width + px) * 4;
-  scene.out[offset] = 32;
-  scene.out[offset + 1] = 54;
-  scene.out[offset + 2] = 96;
+  scene.out[offset] = 110;
+  scene.out[offset + 1] = 165;
+  scene.out[offset + 2] = 235;
   scene.out[offset + 3] = alpha * 255;
 }
 
@@ -316,7 +359,7 @@ function renderRow(scene: EarthScene, py: number): void {
     if (hitSphere(scene, sx, sy)) {
       writePixel(scene, px, py, rho);
     } else {
-      writeHalo(scene, px, py, rho);
+      writeHalo(scene, px, py);
     }
   }
 }
@@ -403,8 +446,8 @@ function addGlow(out: Uint8ClampedArray, offset: number, glow: number): void {
     return;
   }
   out[offset] = Math.min(255, out[offset]! + glow * 255);
-  out[offset + 1] = Math.min(255, out[offset + 1]! + glow * 158);
-  out[offset + 2] = Math.min(255, out[offset + 2]! + glow * 76);
+  out[offset + 1] = Math.min(255, out[offset + 1]! + glow * 200);
+  out[offset + 2] = Math.min(255, out[offset + 2]! + glow * 140);
 }
 
 function addBloom(scene: EarthScene, blurred: Float32Array): void {
@@ -434,7 +477,27 @@ function sceneBox(view: EarthView, frame: Frame, halo: number): Box | undefined 
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-const DEFAULT_SUN: EarthSunClock = { at: '2026-06-21T12:00:00Z' };
+function resolveSun(source: EarthSunSource, frame: Frame): EarthSun {
+  return typeof source === 'function' ? source(frame) : source;
+}
+
+function shadeStyle(
+  options: EarthDrawOptions,
+): Pick<
+  EarthScene,
+  'dayGain' | 'nightGain' | 'tint' | 'exposure' | 'ambient' | 'atmosphere' | 'limb' | 'bloom'
+> {
+  return {
+    dayGain: fallback(options.dayGain, 1),
+    nightGain: fallback(options.nightGain, 1.2),
+    tint: parseRgb(options.nightTint ?? '') ?? DEFAULT_TINT,
+    exposure: fallback(options.exposure, 1),
+    ambient: fallback(options.ambient, 0.022),
+    atmosphere: fallback(options.atmosphere, 1),
+    limb: fallback(options.limb, 0.3),
+    bloom: fallback(options.bloom, 0),
+  };
+}
 
 function createScene(
   frame: Frame,
@@ -442,16 +505,14 @@ function createScene(
   view: EarthView,
   target: EarthTarget,
 ): EarthScene {
+  const sun = resolveSun(options.sun ?? DEFAULT_SUN, frame);
   return {
+    ...shadeStyle(options),
     view,
-    sun: sunVector(options.sun ?? DEFAULT_SUN, frame, view),
+    sun: sunVector(sun, frame, view),
+    soft: sunSoftness(sun),
     day: options.day,
     night: options.night,
-    dayGain: fallback(options.dayGain, 1),
-    nightGain: fallback(options.nightGain, 1),
-    atmosphere: fallback(options.atmosphere, 1),
-    bloom: fallback(options.bloom, 0),
-    exposure: fallback(options.exposure, 1),
     halo: target.halo,
     box: target.box,
     out: target.image.data,
@@ -474,7 +535,7 @@ interface EarthTarget {
 
 function prepareEarth(frame: Frame, options: EarthDrawOptions): EarthTarget | undefined {
   const view = resolveEarthView(frame, options);
-  const halo = Math.max(0.001, fallback(options.halo, 0.045));
+  const halo = Math.max(0.001, fallback(options.halo, 0.04));
   const box = sceneBox(view, frame, halo);
   const surface = box ? surfaceFor(box.width, box.height) : undefined;
   if (!box || !surface) {

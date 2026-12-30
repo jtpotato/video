@@ -1,10 +1,10 @@
-/** @layout Declarative textured Earth layer driven by day and night equirectangular rasters */
+/** @layout Declarative photoreal Earth layer driven by day and night equirectangular rasters */
 
 import { type Animatable, resolveAnimatable } from '../core/animatable.ts';
 import type { Frame } from '../core/frame.ts';
 import { type ElementLayer, LAYER_ELEMENT, type LayerTimingOptions } from '../core/layer.ts';
 import type { RasterPixels } from '../core/raster.ts';
-import { drawEarth, type EarthDrawOptions, type EarthSun } from '../draw/earth.ts';
+import { drawEarth, type EarthDrawOptions, type EarthSunSource } from '../draw/earth.ts';
 import type { LonLat } from '../map/projection.ts';
 
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
@@ -19,13 +19,16 @@ export interface EarthLayerOptions<K extends string = string> extends LayerTimin
   distance?: Animatable<number, K>;
   x?: Animatable<number, K>;
   y?: Animatable<number, K>;
-  sun?: EarthSun;
+  sun?: EarthSunSource;
   dayGain?: number;
   nightGain?: number;
-  atmosphere?: number;
-  bloom?: number;
+  nightTint?: string;
   exposure?: number;
+  ambient?: number;
+  atmosphere?: number;
+  limb?: number;
   halo?: number;
+  bloom?: number;
 }
 
 function splitTiming<K extends string>(

@@ -23,7 +23,7 @@ example, then run `bun run docs`.
 | [Our World in Data](owid.md) | adaptOwid() parses grapher CSV rows, filters them, and draws bars. |
 | [Particles and ripples](particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Populated places](places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
-| [Satellite imagery](raster.md) | datasets().raster() caches NASA GIBS tiles; globeRaster() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors. |
+| [Satellite imagery](raster.md) | datasets().raster() caches NASA GIBS tiles; earth() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors. |
 | [Lazy scene definitions](scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [House style kit](style.md) | demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, accent rule, label plate. |
 | [Theme presets and blending](theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |

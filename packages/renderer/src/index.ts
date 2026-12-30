@@ -25,7 +25,6 @@ export * from './draw/earth.ts';
 export * from './draw/effects.ts';
 export * from './draw/extrude.ts';
 export * from './draw/globe.ts';
-export * from './draw/globe-raster.ts';
 export * from './draw/ground-labels.ts';
 export * from './draw/label.ts';
 export * from './draw/layer-cache.ts';

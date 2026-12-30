@@ -431,15 +431,16 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L489)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L37)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L49)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L19)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L14)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L25)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L21)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L134)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L114)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L550)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L47)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L62)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L28)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L22)
+- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L29)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L35)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L31)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L151)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L131)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -472,12 +473,6 @@ Entry: `packages/renderer/src/index.ts`
 - `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L15)
 - `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L258)
 - `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L78)
-
-### `packages/renderer/src/draw/globe-raster.ts`
-
-- `function drawGlobeRaster( frame: Frame, day: LoadedRaster, options: GlobeRasterDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/globe-raster.ts#L523)
-- `interface GlobeRasterDrawOptions` — [src](../../packages/renderer/src/draw/globe-raster.ts#L22)
-- `interface GlobeSun` — [src](../../packages/renderer/src/draw/globe-raster.ts#L14)
 
 ### `packages/renderer/src/draw/globe.ts`
 
@@ -660,7 +655,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/layers/earth.ts`
 
-- `function earth<K extends string = string>(options: EarthLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/earth.ts#L56)
+- `function earth<K extends string = string>(options: EarthLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/earth.ts#L59)
 - `interface EarthLayerOptions` — [src](../../packages/renderer/src/layers/earth.ts#L12)
 
 ### `packages/renderer/src/layers/effects.ts`
@@ -744,10 +739,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/layers/raster.ts`
 
-- `function globeRaster<K extends string = string>( image: LoadedRaster, options: GlobeRasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L88)
-- `interface GlobeRasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L23)
-- `function raster<K extends string = string>( image: LoadedRaster, options: RasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L72)
-- `interface RasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L18)
+- `function raster<K extends string = string>( image: LoadedRaster, options: RasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L48)
+- `interface RasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L12)
 
 ### `packages/renderer/src/layers/terminator.ts`
 
