@@ -4,6 +4,7 @@ import { geologyAdapter } from './geology.ts';
 import { osmBasemapAdapter } from './osm-basemap.ts';
 import { osmRouteAdapter } from './osm-route.ts';
 import { owidAdapter } from './owid.ts';
+import { placesAdapter } from './places.ts';
 import { terrainAdapter } from './terrain.ts';
 import type { Adapter } from './types.ts';
 
@@ -25,6 +26,7 @@ export const ADAPTERS: Record<string, Adapter> = {
   [terrainAdapter.kind]: terrainAdapter,
   [geologyAdapter.kind]: geologyAdapter,
   [owidAdapter.kind]: owidAdapter,
+  [placesAdapter.kind]: placesAdapter,
 };
 
 export function adapterFor(kind: string): Adapter | undefined {

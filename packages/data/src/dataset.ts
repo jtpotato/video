@@ -70,6 +70,16 @@ import {
 import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
 import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
+import {
+  DEFAULT_PLACES_RESOLUTION,
+  filterPlaces,
+  NATURAL_EARTH_PLACES_ENDPOINT,
+  PLACES_RESOLUTIONS,
+  PLACES_SPEC_VERSION,
+  type PlacesData,
+  type PlacesResolution,
+  placesSourceUrl,
+} from './places/fetch.ts';
 
 export interface DatasetProvenance {
   kind: string;
@@ -169,6 +179,19 @@ export interface DatasetManifestEntry {
   bundled: boolean;
 }
 
+export interface PlacesOptions {
+  resolution?: PlacesResolution;
+  minPopulation?: number;
+  maxPlaces?: number;
+  endpoint?: string;
+  timeoutMs?: number;
+  retries?: number;
+  fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
+  validate?: (data: unknown) => boolean;
+}
+
+
 export interface DatasetKitOptions {
   dir?: string | URL;
   onProgress?: (event: DatasetProgressEvent) => void;
@@ -259,6 +282,9 @@ export interface DatasetKit {
   owid<const O extends OwidOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<OwidData, O>>;
+  places<const O extends PlacesOptions & DatasetOptions = PlacesOptions & DatasetOptions>(
+    options?: O,
+  ): Dataset<DatasetResult<PlacesData, O>>;
   worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(
     options?: O,
   ): Dataset<DatasetResult<WorldMap, O>>;
@@ -1034,6 +1060,50 @@ export function worldMapDataset(
   return createDescriptor(spec);
 }
 
+function placesParams(resolution: PlacesResolution, endpoint: string): CacheParams {
+  return { resolution, endpoint };
+}
+
+export function placesDataset(
+  options: PlacesOptions & DatasetOptions = {},
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<PlacesData>> {
+  const resolution = options.resolution ?? DEFAULT_PLACES_RESOLUTION;
+  if (!PLACES_RESOLUTIONS.includes(resolution)) {
+    throw new Error(
+      `places() resolution must be one of ${PLACES_RESOLUTIONS.join(', ')}, got "${String(resolution)}"`,
+    );
+  }
+  const endpoint = options.endpoint ?? NATURAL_EARTH_PLACES_ENDPOINT;
+  const params = placesParams(resolution, endpoint);
+  const defaultFile = `places-${paramsHash(params)}.json`;
+  const cache = resolveDatasetCache(options.cache, defaultFile, context);
+  const adapter = adapterForKind('Populated places');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const spec: InternalDatasetSpec<PlacesData> = {
+    kind: 'Populated places',
+    label: options.label,
+    params,
+    version: PLACES_SPEC_VERSION,
+    source: placesSourceUrl(resolution, endpoint),
+    attribution: [NATURAL_EARTH_ATTRIBUTION],
+    defaultFile,
+    cache,
+    validate,
+    validateLegacy: validate,
+    options: pickDatasetOptions(options),
+    onProgress: context.onProgress,
+    envelopeMeta: context.envelopeMeta !== false,
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<PlacesData>,
+    finalize: (data) =>
+      filterPlaces(data, {
+        minPopulation: options.minPopulation,
+        maxPlaces: options.maxPlaces,
+      }),
+  };
+  return createDescriptor(spec);
+}
+
 function validateDefineSpec<T>(spec: DatasetSpec<T>): void {
   if (typeof spec.kind !== 'string' || spec.kind.length === 0) {
     throw new Error('define() requires a non-empty kind');
@@ -1182,6 +1252,8 @@ export function datasets(metaUrl: string | URL, options: DatasetKitOptions = {})
       geologyDataset(factoryOptions, context)) as unknown as DatasetKit['geology'],
     owid: ((factoryOptions: OwidOptions & DatasetOptions) =>
       owidDataset(factoryOptions, context)) as unknown as DatasetKit['owid'],
+    places: ((factoryOptions: PlacesOptions & DatasetOptions = {}) =>
+      placesDataset(factoryOptions, context)) as unknown as DatasetKit['places'],
     worldMap: ((factoryOptions: WorldMapOptions & DatasetOptions = {}) =>
       worldMapDataset(factoryOptions, context)) as unknown as DatasetKit['worldMap'],
     derive: ((
