@@ -461,8 +461,9 @@ export default defineScene({
 
 `worldLayer(world)` **never clears**; add `(f) => f.clear(color)` as an earlier layer
 for a background. It draws the graticule (default `{ step: 10, alpha: 0.55, labels:
-true }`; pass `grid: false` to skip), fills `world.land` when present (skipping the
-default country fill so coastlines come from one source; otherwise fills
+true }`; pass `grid: { labels: false }` to hide the coordinate labels while keeping
+the grid lines, or `grid: false` to skip the grid), fills `world.land` when present
+(skipping the default country fill so coastlines come from one source; otherwise fills
 `countries`), and strokes shared `borders` once, so borders never double-stroke.
 Override `land`, `countries`, or `borders` with a style object, a per-frame style
 function, or `false` to skip; `alpha` is also configurable. Tagged `world` data

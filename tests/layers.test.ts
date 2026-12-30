@@ -15,8 +15,10 @@ import {
   lonLatToWorld,
   sequence,
   toLonLatBounds,
+  video,
   worldLayer,
 } from '@video/renderer';
+import { captureFrame, drawnTexts } from '@video/renderer/testing';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
@@ -79,7 +81,43 @@ describe('worldLayer defaults', () => {
   });
 });
 
+describe('worldLayer coordinate labels', () => {
+  const world = { countries, borders };
+  const camera = () => ({ x: 2048, y: 2048, zoom: 0.5, rotation: 0 });
+
+  function gridVideo(grid?: GraticuleOptions) {
+    return video({
+      duration: 1,
+      width: 800,
+      height: 400,
+      camera,
+      render: [(f) => f.clear(), worldLayer(world, grid ? { grid } : {})],
+    });
+  }
+
+  test('draws coordinate labels by default', () => {
+    const labels = drawnTexts(captureFrame(gridVideo(), 0).calls);
+    expect(labels).toContain('10°E');
+    expect(labels).toContain('15°S');
+  });
+
+  test('hides coordinate labels with grid.labels false while keeping grid lines', () => {
+    const capture = captureFrame(gridVideo({ labels: false }), 0);
+    expect(drawnTexts(capture.calls).filter((text) => text.includes('°'))).toEqual([]);
+    expect(capture.calls.some((call) => call.name === 'stroke')).toBe(true);
+  });
+});
+
 describe('worldLayer overrides', () => {
+  test('merges partial grid options over the world defaults', () => {
+    const { frame, events } = layerRecorder();
+    worldLayer({ countries, borders }, { grid: { labels: false } })(frame);
+    expect(events[0]).toEqual({
+      type: 'grid',
+      options: { step: 10, alpha: 0.55, labels: false },
+    });
+  });
+
   test('keeps style overrides and skip flags working', () => {
     const { frame, events } = layerRecorder();
     worldLayer(

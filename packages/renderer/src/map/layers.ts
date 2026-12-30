@@ -95,7 +95,11 @@ export type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | 
 
 /** Options for `worldLayer()`. */
 export interface WorldLayerOptions {
-  /** Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`). */
+  /**
+   * Graticule options merged over the world defaults `{ step: 10, alpha: 0.55, labels: true }`,
+   * or `false` to skip the grid entirely. Pass `{ labels: false }` to hide the coordinate
+   * labels while keeping the grid lines.
+   */
   grid?: GraticuleOptions | false;
   /**
    * Land fill style for `world.land`, or `false` to skip it (default `{ fill: theme.land }`
@@ -162,6 +166,8 @@ function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
   return alpha ?? 1;
 }
 
+const WORLD_GRID_DEFAULTS: GraticuleOptions = { step: 10, alpha: 0.55, labels: true };
+
 /**
  * Render layer: draw the graticule, land/country fill, and shared borders for a
  * whole-world backdrop. Never clears the canvas — add `(f) => f.clear(color)` as an
@@ -182,7 +188,7 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
         frame.credit(world);
       }
       if (options.grid !== false) {
-        frame.grid(options.grid ?? { step: 10, alpha: 0.55, labels: true });
+        frame.grid({ ...WORLD_GRID_DEFAULTS, ...options.grid });
       }
       drawWorldData(world, frame, options);
     };

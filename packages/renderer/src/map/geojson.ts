@@ -1006,7 +1006,7 @@ export interface GraticuleOptions {
   width?: number;
   /** Line opacity (default 0.7). */
   alpha?: number;
-  /** Draw degree labels along the edges (default false). */
+  /** Draw degree labels along the edges (default false; `worldLayer()` defaults to true). */
   labels?: boolean;
 }
 

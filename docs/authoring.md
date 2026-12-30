@@ -265,10 +265,12 @@ render: [(f) => f.clear(f.theme.water), basemapLayer(basemap), worldLayer(world)
   number or a per-frame function; `attribution` adds extra credits; `.sources`
   exposes attributed data for diagnostics.
 - `worldLayer(world, options?)` draws the graticule (default `{ step: 10,
-alpha: 0.55, labels: true }`; `false` skips), fills `world.land` when present
-  (otherwise fills `countries`), strokes shared `borders` once, and accepts
-  `land`/`countries`/`borders` as style objects, per-frame style functions, or
-  `false` to skip.
+alpha: 0.55, labels: true }`; `grid: { labels: false }` hides the coordinate labels
+  while keeping the grid lines, and `grid: false` skips the grid), fills
+  `world.land` when present (otherwise fills `countries`), strokes shared
+  `borders` once, and accepts `land`/`countries`/`borders` as style objects,
+  per-frame style functions, or `false` to skip. Partial `grid` options merge over
+  the world defaults.
 - Both use theme-driven basemap styling: when `options.variant` is omitted,
   `f.osm()`/`basemapLayer()` use `frame.theme.mapVariant` and merge
   `frame.theme.mapStyles` under `options.styles`. Passing an explicit `variant` opts

@@ -384,15 +384,15 @@ function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): voi
 
 Options for `drawGraticule()` / `f.grid()`.
 
-| Field        | Type      | Description                                         |
-| ------------ | --------- | --------------------------------------------------- |
-| `camera?`    | `Camera`  | Camera to draw with (default `frame.camera`).       |
-| `step?`      | `number`  | Degrees between meridians/parallels (default 15).   |
-| `stroke?`    | `string`  | Line color (default `theme.grid`).                  |
-| `lineWidth?` | `number`  | Line width in screen pixels (default 1).            |
-| `width?`     | `number`  | Shorter alias for `lineWidth`.                      |
-| `alpha?`     | `number`  | Line opacity (default 0.7).                         |
-| `labels?`    | `boolean` | Draw degree labels along the edges (default false). |
+| Field        | Type      | Description                                                                          |
+| ------------ | --------- | ------------------------------------------------------------------------------------ |
+| `camera?`    | `Camera`  | Camera to draw with (default `frame.camera`).                                        |
+| `step?`      | `number`  | Degrees between meridians/parallels (default 15).                                    |
+| `stroke?`    | `string`  | Line color (default `theme.grid`).                                                   |
+| `lineWidth?` | `number`  | Line width in screen pixels (default 1).                                             |
+| `width?`     | `number`  | Shorter alias for `lineWidth`.                                                       |
+| `alpha?`     | `number`  | Line opacity (default 0.7).                                                          |
+| `labels?`    | `boolean` | Draw degree labels along the edges (default false; `worldLayer()` defaults to true). |
 
 ### `drawGraticule`
 
@@ -493,13 +493,13 @@ type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | false
 
 Options for `worldLayer()`.
 
-| Field        | Type                                   | Description                                                                                                                                                                                                       |
-| ------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `grid?`      | `GraticuleOptions \| false`            | Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`).                                                                                                                     |
-| `land?`      | `WorldStyleValue`                      | Land fill style for `world.land`, or `false` to skip it (default `{ fill: theme.land }` when `world.land` is present).                                                                                            |
-| `countries?` | `WorldStyleValue`                      | Country style, or `false` to skip it. Defaults to a fill-only `{ fill: theme.land }` when `world.land` is absent, and to skipped when `world.land` provides the land fill. Borders are stroked once by `borders`. |
-| `borders?`   | `WorldStyleValue`                      | Shared-border style, or `false` to skip it (default 1.4px `theme.border` at 0.85 alpha).                                                                                                                          |
-| `alpha?`     | `number \| ((frame: Frame) => number)` | Opacity multiplier 0..1, or a per-frame function (default 1).                                                                                                                                                     |
+| Field        | Type                                   | Description                                                                                                                                                                                                            |
+| ------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `grid?`      | `GraticuleOptions \| false`            | Graticule options merged over the world defaults `{ step: 10, alpha: 0.55, labels: true }`, or `false` to skip the grid entirely. Pass `{ labels: false }` to hide the coordinate labels while keeping the grid lines. |
+| `land?`      | `WorldStyleValue`                      | Land fill style for `world.land`, or `false` to skip it (default `{ fill: theme.land }` when `world.land` is present).                                                                                                 |
+| `countries?` | `WorldStyleValue`                      | Country style, or `false` to skip it. Defaults to a fill-only `{ fill: theme.land }` when `world.land` is absent, and to skipped when `world.land` provides the land fill. Borders are stroked once by `borders`.      |
+| `borders?`   | `WorldStyleValue`                      | Shared-border style, or `false` to skip it (default 1.4px `theme.border` at 0.85 alpha).                                                                                                                               |
+| `alpha?`     | `number \| ((frame: Frame) => number)` | Opacity multiplier 0..1, or a per-frame function (default 1).                                                                                                                                                          |
 
 ### `worldLayer`
 
