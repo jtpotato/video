@@ -328,6 +328,44 @@ test('ocean keeps land dry when an island is clipped by the bbox edge', () => {
   expect(inOcean([2, 5], geometry)).toBe(false);
 });
 
+function evenOddInGeometry(point: [number, number], geometry: unknown): boolean {
+  const shape = geometry as
+    { type?: string; coordinates?: number[][][] | number[][][][] } | null | undefined;
+  if (!shape?.coordinates) {
+    return false;
+  }
+  const polygons =
+    shape.type === 'MultiPolygon'
+      ? (shape.coordinates as number[][][][])
+      : [shape.coordinates as number[][][]];
+  let inside = false;
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      if (pointInRing(point, ring)) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+test('splits coastline ways that dip outside the bbox without adding a boundary chord', () => {
+  const response = coastlineResponse([
+    [
+      [0, 1],
+      [3, 1],
+      [3.5, -1],
+      [4, 1],
+      [7, 1],
+      [10, 1],
+    ],
+  ]);
+  const geometry = overpassToGeoJSON(response, { bbox: coastBbox }).features[0]!.geometry;
+  expect(evenOddInGeometry([5, 0.5], geometry)).toBe(true);
+  expect(evenOddInGeometry([5, 5], geometry)).toBe(false);
+  expect(evenOddInGeometry([1, 5], geometry)).toBe(false);
+});
+
 describe('parseOsmRoute', () => {
   test('chains ways in order and sorts stations along the path', () => {
     const route = parseOsmRoute(routeFixture, 100);
