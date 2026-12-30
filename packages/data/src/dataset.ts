@@ -24,6 +24,7 @@ import {
   KIGAM_ATTRIBUTION,
   NATURAL_EARTH_ATTRIBUTION,
   OSM_ATTRIBUTION,
+  OWID_ATTRIBUTION,
   TERRAIN_ATTRIBUTION,
   type WithAttribution,
   withAttribution,
@@ -57,6 +58,15 @@ import {
   type OverpassRequestOptions,
   routeCacheParams,
 } from './osm/fetch.ts';
+import {
+  OWID_GRAPHER_ENDPOINT,
+  OWID_KIND,
+  owidChart,
+  type OwidData,
+  owidEntities,
+  type OwidFetchOptions,
+  type OwidFilters,
+} from './owid.ts';
 import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
 import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
@@ -189,6 +199,11 @@ export interface GeologyOptions extends KigamFetchOptions {
   validate?: (data: unknown) => boolean;
 }
 
+export interface OwidOptions extends OwidFetchOptions, OwidFilters {
+  chart: string;
+  validate?: (data: unknown) => boolean;
+}
+
 export interface DeriveOptions {
   label?: string;
   refresh?: boolean;
@@ -241,6 +256,9 @@ export interface DatasetKit {
   geology<const O extends GeologyOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<GeologyData, O>>;
+  owid<const O extends OwidOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<OwidData, O>>;
   worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(
     options?: O,
   ): Dataset<DatasetResult<WorldMap, O>>;
@@ -920,6 +938,50 @@ export function geologyDataset(
   return createDescriptor(spec);
 }
 
+function owidParams(options: OwidOptions): CacheParams {
+  const params: CacheParams = { chart: owidChart(options.chart) };
+  const entities = owidEntities(options.entities);
+  if (entities) {
+    params.entities = entities;
+  }
+  if (options.since !== undefined) {
+    params.since = options.since;
+  }
+  if (options.until !== undefined) {
+    params.until = options.until;
+  }
+  return params;
+}
+
+export function owidDataset(
+  options: OwidOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<OwidData>> {
+  const chart = owidChart(options.chart);
+  const params = owidParams(options);
+  const defaultFile = `owid-${chart}-${paramsHash(params)}.json`;
+  const cache = resolveDatasetCache(options.cache, defaultFile, context);
+  const adapter = adapterForKind(OWID_KIND);
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const spec: InternalDatasetSpec<OwidData> = {
+    kind: OWID_KIND,
+    label: options.label ?? chart,
+    params,
+    version: 1,
+    source: options.endpoint ?? OWID_GRAPHER_ENDPOINT,
+    attribution: [OWID_ATTRIBUTION],
+    defaultFile,
+    cache,
+    validate,
+    validateLegacy: validate,
+    options: pickDatasetOptions(options),
+    onProgress: context.onProgress,
+    envelopeMeta: context.envelopeMeta !== false,
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<OwidData>,
+  };
+  return createDescriptor(spec);
+}
+
 type WorldTopology = Topology<{
   countries: GeometryCollection<{ name: string }>;
   land: GeometryCollection;
@@ -1118,6 +1180,8 @@ export function datasets(metaUrl: string | URL, options: DatasetKitOptions = {})
       terrainDataset(factoryOptions, context)) as unknown as DatasetKit['terrain'],
     geology: ((factoryOptions: GeologyOptions & DatasetOptions) =>
       geologyDataset(factoryOptions, context)) as unknown as DatasetKit['geology'],
+    owid: ((factoryOptions: OwidOptions & DatasetOptions) =>
+      owidDataset(factoryOptions, context)) as unknown as DatasetKit['owid'],
     worldMap: ((factoryOptions: WorldMapOptions & DatasetOptions = {}) =>
       worldMapDataset(factoryOptions, context)) as unknown as DatasetKit['worldMap'],
     derive: ((

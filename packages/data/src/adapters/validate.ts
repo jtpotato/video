@@ -5,6 +5,7 @@ import type { GeoJSONFeatureCollection } from '@video/renderer';
 import type { BBoxTuple } from '../bounds.ts';
 import type { GeologyData } from '../geology/fetch.ts';
 import type { OsmRoute } from '../osm/fetch.ts';
+import type { OwidData } from '../owid.ts';
 import type { TerrainGrid } from '../terrain/fetch.ts';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,6 +83,17 @@ export function isTerrainGridData(data: unknown): data is TerrainGrid {
     return false;
   }
   return typeof data.min === 'number' && typeof data.max === 'number';
+}
+
+export function isOwidData(data: unknown): data is OwidData {
+  if (!isRecord(data) || typeof data.chart !== 'string') {
+    return false;
+  }
+  const checks = [
+    Array.isArray(data.columns) && data.columns.length > 0,
+    Array.isArray(data.rows) && data.rows.length > 0,
+  ];
+  return checks.every(Boolean) && isRecord((data.rows as unknown[])[0]);
 }
 
 export function isGeologyData(data: unknown): data is GeologyData {

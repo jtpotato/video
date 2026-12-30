@@ -46,6 +46,11 @@ hardcode a credits list.
 - **World map** — `loadWorldMap()` decodes the bundled `world-atlas` TopoJSON into
   `{ countries, borders, land }` ready for `worldLayer()` or `f.geo()`. Credited to
   Natural Earth (public domain).
+- **Our World in Data** — `datasets(import.meta.url).owid({ chart, entities?, since?,
+until? })` fetches a grapher CSV (e.g. `population`, `life-expectancy`) and caches
+  `{ chart, columns, rows, citation? }` where rows are objects keyed by CSV column and
+  numeric columns are parsed. `adaptOwid()`/`parseOwidCsv()` run the same parsing and
+  filtering offline. Credited to Our World in Data (CC BY 4.0).
 - **Cache** — all loaders share `src/cache.ts` (`loadCachedJson`, `createCacheEnvelope`,
   `clearCacheMemo`) with a metadata envelope recording request parameters: a mismatch
   refetches (or refreshes in the browser), legacy files load with a one-time warning, and

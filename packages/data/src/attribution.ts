@@ -30,6 +30,13 @@ export const TERRAIN_ATTRIBUTION: Attribution = {
   licence: 'Public domain',
 };
 
+/** Attribution for Our World in Data grapher charts (chart data and metadata). */
+export const OWID_ATTRIBUTION: Attribution = {
+  text: 'Our World in Data',
+  url: 'https://ourworldindata.org',
+  licence: 'CC BY 4.0',
+};
+
 /** Any loaded data object with its source attributions attached. */
 export type WithAttribution<T> = T & { attribution: Attribution[] };
 
