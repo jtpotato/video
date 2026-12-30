@@ -16,6 +16,8 @@ video/
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
+│   │   ├── camera-follow.md
+│   │   ├── camera-track.md
 │   │   ├── datasets.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
@@ -26,6 +28,8 @@ video/
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
+│   ├── camera-follow.ts                   # Example: follow camera tracking a moving marker along a route
+│   ├── camera-track.ts                    # Example: cameraTrack, fit, and focus framing a scene
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
@@ -153,7 +157,7 @@ video/
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── layers/
 │       │   │   ├── audio.ts               # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
-│       │   │   ├── camera.ts              # Camera track and framing helpers (stubs for the Wave 2 motion thread)
+│       │   │   ├── camera.ts              # Camera track and framing helpers: cameraTrack, fit, focus, follow
 │       │   │   ├── chart.ts               # Declarative chart layers (stubs for the Wave 2 charts thread)
 │       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
 │       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
