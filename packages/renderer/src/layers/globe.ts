@@ -6,8 +6,11 @@ import { type ElementLayer, LAYER_ELEMENT, type LayerTimingOptions } from '../co
 import { isAttributed } from '../draw/attribution.ts';
 import {
   drawGlobe,
+  drawGlobeLights,
   type GlobeArc,
+  type GlobeDayNight,
   type GlobeDrawOptions,
+  type GlobeLightsOptions,
   type GlobePoint,
   type GlobeWorld,
   isFeatureCollection,
@@ -41,10 +44,18 @@ export interface GlobeLayerOptions<K extends string = string>
   arcs?: readonly GlobeArcOptions<K>[];
   points?: readonly GlobePoint[];
   labels?: boolean;
+  dayNight?: GlobeDayNight;
+}
+
+export interface GlobeLightsLayerOptions<K extends string = string>
+  extends GlobeViewLayerOptions<K>, LayerTimingOptions<K> {
+  points: readonly GlobePoint[];
+  dayNight?: GlobeDayNight;
+  labels?: boolean;
 }
 
 function splitTiming<K extends string>(
-  options: GlobeLayerOptions<K>,
+  options: Record<string, unknown>,
 ): { timing: LayerTimingOptions<K>; rest: Record<string, unknown> } {
   const timing: Record<string, unknown> = {};
   const rest: Record<string, unknown> = {};
@@ -83,7 +94,7 @@ function worldCreditSource(world: GlobeWorld): unknown {
 }
 
 export function globe<K extends string = string>(options: GlobeLayerOptions<K>): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options);
+  const { timing, rest } = splitTiming<K>(options as unknown as Record<string, unknown>);
   const { world, arcs, ...fields } = rest;
   const source = world as GlobeWorld;
   return {
@@ -98,6 +109,23 @@ export function globe<K extends string = string>(options: GlobeLayerOptions<K>):
       const resolved = resolveFields(fields, frame);
       resolved.arcs = resolveArcs(arcs as readonly GlobeArcOptions<K>[] | undefined, frame);
       drawGlobe(frame, source, resolved as GlobeDrawOptions);
+    },
+  };
+}
+
+export function lights<K extends string = string>(
+  options: GlobeLightsLayerOptions<K>,
+): ElementLayer<K> {
+  const { timing, rest } = splitTiming<K>(options as unknown as Record<string, unknown>);
+  const { points, ...fields } = rest;
+  return {
+    ...timing,
+    [LAYER_ELEMENT]: true,
+    kind: 'lights',
+    draw: (frame) => {
+      const resolved = resolveFields(fields, frame);
+      resolved.points = points;
+      drawGlobeLights(frame, resolved as unknown as GlobeLightsOptions);
     },
   };
 }

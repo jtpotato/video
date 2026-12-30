@@ -17,6 +17,7 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
+| [Earth at night](examples/night-lights.md) | Dark orthographic globe with additive city-light sprites that glow on the night side and dim in daylight, under the live solar terminator. |
 | [Our World in Data](examples/owid.md) | adaptOwid() parses grapher CSV rows, filters them, and draws bars. |
 | [Particles and ripples](examples/particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Populated places](examples/places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |

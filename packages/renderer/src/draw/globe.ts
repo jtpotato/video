@@ -1,5 +1,6 @@
 /** @layout Orthographic globe projection, great-circle arcs, and sphere rendering */
 
+import { clamp01 } from '../core/animation.ts';
 import type { Vec2 } from '../core/camera.ts';
 import type { Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
@@ -9,6 +10,7 @@ import type { LonLat } from '../map/projection.ts';
 
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
+const MS_PER_DAY = 86400000;
 
 export type GlobeWorld = WorldMapData | GeoJSONFeatureCollection;
 
@@ -24,12 +26,28 @@ export interface GlobeArc {
   progress?: number;
 }
 
+export interface GlobePointGlow {
+  radius?: number;
+  intensity?: number;
+  color?: string;
+  additive?: boolean;
+}
+
 export interface GlobePoint {
   at: LonLat;
   label?: string;
   color?: string;
   radius?: number;
   weight?: number;
+  glow?: boolean | GlobePointGlow;
+}
+
+export interface GlobeDayNight {
+  at: string;
+  speed?: number;
+  dayAlpha?: number;
+  nightAlpha?: number;
+  softness?: number;
 }
 
 export interface GlobeViewOptions {
@@ -100,16 +118,36 @@ function discPath(ctx: CanvasRenderingContext2D, view: GlobeView): void {
   ctx.arc(view.position[0], view.position[1], view.radius, 0, TAU);
 }
 
+function fadeColor(color: string, alpha: number): string {
+  const text = color.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
+  if (hex) {
+    const raw = hex[1]!;
+    const full = raw.length === 3 ? [...raw].map((char) => char + char).join('') : raw;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(text);
+  if (rgb) {
+    const [r, g, b] = rgb[1]!.split(',').map((part) => part.trim());
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return alpha <= 0 ? 'transparent' : color;
+}
+
 function drawGlow(frame: Frame, view: GlobeView, color: string): void {
   const { ctx } = frame;
   const [cx, cy] = view.position;
-  const outer = view.radius * 1.24;
+  const outer = view.radius * 1.42;
+  const gradient = ctx.createRadialGradient(cx, cy, view.radius * 0.86, cx, cy, outer);
+  gradient.addColorStop(0, fadeColor(color, 0));
+  gradient.addColorStop(0.16, fadeColor(color, 0.55));
+  gradient.addColorStop(0.42, fadeColor(color, 0.18));
+  gradient.addColorStop(1, fadeColor(color, 0));
   ctx.save();
-  ctx.globalAlpha = 0.16;
-  const gradient = ctx.createRadialGradient(cx, cy, view.radius * 0.9, cx, cy, outer);
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  gradient.addColorStop(0.45, color);
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(cx, cy, outer, 0, TAU);
@@ -462,50 +500,215 @@ function pointRadius(point: GlobePoint): number {
   return base * weight;
 }
 
-function drawPoint(frame: Frame, view: GlobeView, point: GlobePoint, labels: boolean): void {
+interface SunState {
+  direction: Vec3;
+  soft: number;
+  dayAlpha: number;
+  nightAlpha: number;
+}
+
+function wrapLon(lon: number): number {
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
+function sunVector(date: Date, center: LonLat): Vec3 {
+  const day = 1 + (date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / MS_PER_DAY;
+  const declination = -23.44 * Math.cos(DEG * (360 / 365) * (day + 10));
+  const hours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  const b = DEG * (360 / 365) * (day - 81);
+  const eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  return viewVector(wrapLon(15 * (12 - hours - eot / 60)), declination, center);
+}
+
+function resolveSun(
+  dayNight: GlobeDayNight | undefined,
+  view: GlobeView,
+  time: number,
+): SunState | undefined {
+  if (dayNight === undefined) {
+    return undefined;
+  }
+  const date = new Date(Date.parse(dayNight.at) + time * 1000 * (dayNight.speed ?? 3600));
+  return {
+    direction: sunVector(date, view.center),
+    soft: Math.max(0.001, Math.sin((dayNight.softness ?? 8) * DEG)),
+    dayAlpha: clamp01(dayNight.dayAlpha ?? 0.06),
+    nightAlpha: clamp01(dayNight.nightAlpha ?? 1),
+  };
+}
+
+function pointAlpha(lonLat: LonLat, view: GlobeView, sun: SunState | undefined): number {
+  if (sun === undefined) {
+    return 1;
+  }
+  const normal = viewVector(lonLat[0], lonLat[1], view.center);
+  const dot =
+    normal[0] * sun.direction[0] + normal[1] * sun.direction[1] + normal[2] * sun.direction[2];
+  const daylight = clamp01((dot + sun.soft) / (2 * sun.soft));
+  return sun.nightAlpha + (sun.dayAlpha - sun.nightAlpha) * daylight;
+}
+
+interface Sprite {
+  radius: number;
+  intensity: number;
+  color: string;
+  additive: boolean;
+}
+
+function spriteFor(point: GlobePoint, size: number, fallback: string): Sprite | undefined {
+  if (!point.glow) {
+    return undefined;
+  }
+  const options: GlobePointGlow = point.glow === true ? {} : point.glow;
+  const radius = options.radius ?? size * 6;
+  const intensity = clamp01(options.intensity ?? 0.85);
+  const color = options.color ?? point.color ?? fallback;
+  const additive = options.additive ?? true;
+  return { radius, intensity, color, additive };
+}
+
+function drawSprite(ctx: CanvasRenderingContext2D, at: Vec2, sprite: Sprite, alpha: number): void {
+  const [x, y] = at;
+  ctx.save();
+  if (sprite.additive) {
+    ctx.globalCompositeOperation = 'lighter';
+  }
+  ctx.globalAlpha = alpha * sprite.intensity;
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, sprite.radius);
+  gradient.addColorStop(0, fadeColor(sprite.color, 1));
+  gradient.addColorStop(0.26, fadeColor(sprite.color, 0.5));
+  gradient.addColorStop(1, fadeColor(sprite.color, 0));
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(x, y, sprite.radius, 0, TAU);
+  ctx.fill();
+  if (sprite.additive) {
+    const core = ctx.createRadialGradient(x, y, 0, x, y, sprite.radius * 0.2);
+    core.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    core.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(x, y, sprite.radius * 0.2, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+interface PointContext {
+  labels: boolean;
+  sun?: SunState;
+  alpha?: number;
+}
+
+interface DotPaint {
+  at: Vec2;
+  size: number;
+  color: string;
+  visibility: number;
+  sprite?: Sprite;
+}
+
+function paintDot(frame: Frame, paint: DotPaint): void {
   const { ctx } = frame;
+  const { at, size, color, visibility, sprite } = paint;
+  if (sprite !== undefined) {
+    drawSprite(ctx, at, sprite, visibility);
+  }
+  ctx.globalAlpha = 0.22 * visibility;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(at[0], at[1], size * 2.2, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = visibility;
+  ctx.beginPath();
+  ctx.arc(at[0], at[1], size, 0, TAU);
+  ctx.fill();
+}
+
+interface LabelPaint {
+  point: GlobePoint;
+  at: Vec2;
+  size: number;
+  visibility: number;
+}
+
+function drawPointLabel(frame: Frame, paint: LabelPaint): void {
+  const { point, at, size, visibility } = paint;
+  frame.text(point.label ?? '', at[0] + size + 8, at[1], {
+    size: Math.round(frame.theme.fontSize.label * 0.72),
+    color: frame.theme.foreground,
+    baseline: 'middle',
+    alpha: visibility,
+  });
+}
+
+function showsLabel(
+  point: GlobePoint,
+  context: PointContext,
+  z: number,
+  visibility: number,
+): boolean {
+  return context.labels && point.label !== undefined && z > 0.3 && visibility > 0.05;
+}
+
+function drawPoint(frame: Frame, view: GlobeView, point: GlobePoint, context: PointContext): void {
   const vector = viewVector(point.at[0], point.at[1], view.center);
   const z = vector[2];
   if (z <= 0.02) {
     return;
   }
-  const [x, y] = viewToScreen(vector, view);
+  const alpha = pointAlpha(point.at, view, context.sun);
+  if (alpha <= 0.01) {
+    return;
+  }
+  const at = viewToScreen(vector, view);
   const color = point.color ?? frame.theme.accent;
   const size = pointRadius(point) * (0.55 + 0.45 * z);
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, size * 2.2, 0, TAU);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.beginPath();
-  ctx.arc(x, y, size, 0, TAU);
-  ctx.fill();
-  if (labels && point.label !== undefined && z > 0.3) {
-    frame.text(point.label, x + size + 8, y, {
-      size: Math.round(frame.theme.fontSize.label * 0.72),
-      color: frame.theme.foreground,
-      baseline: 'middle',
-      alpha: Math.min(1, z * 1.4),
-    });
+  const inherited = context.alpha ?? 1;
+  const visibility = inherited * alpha * Math.min(1, z * 1.6);
+  paintDot(frame, { at, size, color, visibility, sprite: spriteFor(point, size, color) });
+  frame.ctx.globalAlpha = inherited;
+  if (showsLabel(point, context, z, visibility)) {
+    drawPointLabel(frame, { point, at, size, visibility });
   }
+}
+
+interface PointDrawOptions {
+  labels: boolean;
+  dayNight?: GlobeDayNight;
 }
 
 function drawPoints(
   frame: Frame,
   view: GlobeView,
   points: readonly GlobePoint[],
-  labels: boolean,
+  options: PointDrawOptions,
 ): void {
   const { ctx } = frame;
-  ctx.save();
+  const sun = resolveSun(options.dayNight, view, frame.time);
   const ordered = points
     .map((point) => ({ point, z: viewVector(point.at[0], point.at[1], view.center)[2] }))
     .sort((a, b) => a.z - b.z);
+  ctx.save();
+  const inherited = ctx.globalAlpha;
   for (const { point } of ordered) {
-    drawPoint(frame, view, point, labels);
+    drawPoint(frame, view, point, { labels: options.labels, sun, alpha: inherited });
   }
   ctx.restore();
+}
+
+export interface GlobeLightsOptions extends GlobeViewOptions {
+  points: readonly GlobePoint[];
+  dayNight?: GlobeDayNight;
+  labels?: boolean;
+}
+
+export function drawGlobeLights(frame: Frame, options: GlobeLightsOptions): void {
+  const view = resolveGlobeView(frame, options);
+  drawPoints(frame, view, options.points, {
+    labels: options.labels === true,
+    dayNight: options.dayNight,
+  });
 }
 
 function worldParts(world: GlobeWorld): { land: GeoJSON; borders: GeoJSON } {
@@ -529,6 +732,7 @@ export interface GlobeDrawOptions extends GlobeViewOptions {
   arcs?: readonly GlobeArc[];
   points?: readonly GlobePoint[];
   labels?: boolean;
+  dayNight?: GlobeDayNight;
 }
 
 function drawBackdrop(frame: Frame, view: GlobeView, options: GlobeDrawOptions): void {
@@ -560,6 +764,9 @@ export function drawGlobe(frame: Frame, world: GlobeWorld, options: GlobeDrawOpt
     drawArcs(frame, view, options.arcs);
   }
   if (options.points !== undefined) {
-    drawPoints(frame, view, options.points, options.labels === true);
+    drawPoints(frame, view, options.points, {
+      labels: options.labels === true,
+      dayNight: options.dayNight,
+    });
   }
 }

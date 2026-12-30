@@ -62,6 +62,7 @@ export interface GlowOptions {
   blur?: number;
   strength?: number;
   tint?: string;
+  threshold?: number;
 }
 
 export interface MaskOptions {
@@ -410,10 +411,17 @@ function copyOuterTransform(from: CanvasRenderingContext2D, into: CanvasRenderin
   into.setTransform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
 }
 
-function blitSurface(frame: Frame, surface: OffscreenSurface): void {
+function blitSurface(
+  frame: Frame,
+  surface: OffscreenSurface,
+  blend: GlobalCompositeOperation,
+  alpha: number,
+): void {
   const { ctx } = frame;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = blend;
+  ctx.globalAlpha = alpha;
   ctx.drawImage(surface.canvas, 0, 0);
   ctx.restore();
 }
@@ -434,14 +442,67 @@ function tintHalo(surface: OffscreenSurface, size: Size, tint: string): void {
   ctx.restore();
 }
 
+const BLOOM_GAIN = 3.6;
+
+function bloomPixel(data: Uint8ClampedArray, index: number, threshold: number): void {
+  const alpha = data[index + 3]! / 255;
+  const peak = Math.max(data[index]!, data[index + 1]!, data[index + 2]!) / 255;
+  const luma = peak * alpha;
+  if (threshold > 0 && luma < threshold) {
+    data[index + 3] = 0;
+    return;
+  }
+  const gate = threshold > 0 ? clamp01((luma - threshold) / (1 - threshold)) : 1;
+  const gain = BLOOM_GAIN * gate;
+  data[index] = data[index]! * gain;
+  data[index + 1] = data[index + 1]! * gain;
+  data[index + 2] = data[index + 2]! * gain;
+  data[index + 3] = data[index + 3]! * gain;
+}
+
+function boostBloom(surface: OffscreenSurface, size: Size, threshold: number): void {
+  const { ctx } = surface;
+  if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    return;
+  }
+  const image = ctx.getImageData(0, 0, size.width, size.height);
+  const data = image.data;
+  for (let index = 0; index < data.length; index += 4) {
+    if (data[index + 3]! > 0) {
+      bloomPixel(data, index, threshold);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
 function directGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void {
   const { ctx } = frame;
   ctx.save();
   ctx.shadowColor = options.tint ?? frame.theme.accent;
   ctx.shadowBlur = options.blur ?? 24;
   ctx.globalAlpha *= clamp01(options.strength ?? 0.85);
+  ctx.globalCompositeOperation = 'lighter';
   draw(frame);
   ctx.restore();
+}
+
+function bloomHalo(
+  crisp: OffscreenSurface,
+  frame: Frame,
+  options: GlowOptions,
+): OffscreenSurface | undefined {
+  const halo = renderToSurface(frame, (inner) => {
+    inner.ctx.drawImage(crisp.canvas, 0, 0);
+  });
+  if (!halo) {
+    return undefined;
+  }
+  boostBloom(halo, frame.size, clamp01(options.threshold ?? 0));
+  blurCanvasRegion(halo.ctx, fullRegion(frame.size), options.blur ?? 24);
+  if (options.tint !== undefined) {
+    tintHalo(halo, frame.size, options.tint);
+  }
+  return halo;
 }
 
 export function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void {
@@ -450,30 +511,13 @@ export function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame
     directGlow(frame, options, draw);
     return;
   }
-  const halo = renderToSurface(frame, (inner) => {
-    inner.ctx.drawImage(crisp.canvas, 0, 0);
-  });
-  if (!halo) {
-    blitSurface(frame, crisp);
-    releaseSurface(frame.width, frame.height, crisp);
-    return;
+  const baseAlpha = frame.ctx.globalAlpha;
+  const halo = bloomHalo(crisp, frame, options);
+  blitSurface(frame, crisp, 'source-over', baseAlpha);
+  if (halo) {
+    blitSurface(frame, halo, 'lighter', baseAlpha * clamp01(options.strength ?? 0.85));
+    releaseSurface(frame.width, frame.height, halo);
   }
-  blurCanvasRegion(halo.ctx, fullRegion(frame.size), options.blur ?? 24);
-  tintHalo(halo, frame.size, options.tint ?? frame.theme.accent);
-  const { ctx } = frame;
-  const baseAlpha = ctx.globalAlpha;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = baseAlpha * clamp01(options.strength ?? 0.85);
-  ctx.drawImage(halo.canvas, 0, 0);
-  ctx.restore();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = baseAlpha;
-  ctx.drawImage(crisp.canvas, 0, 0);
-  ctx.restore();
-  releaseSurface(frame.width, frame.height, halo);
   releaseSurface(frame.width, frame.height, crisp);
 }
 
@@ -568,7 +612,7 @@ function featheredMask(frame: Frame, options: MaskOptions, draw: (frame: Frame) 
   sctx.globalCompositeOperation = options.invert ? 'destination-out' : 'destination-in';
   sctx.drawImage(mask.canvas, 0, 0);
   sctx.restore();
-  blitSurface(frame, surface);
+  blitSurface(frame, surface, 'source-over', frame.ctx.globalAlpha);
   releaseSurface(frame.width, frame.height, mask);
   releaseSurface(frame.width, frame.height, surface);
 }
@@ -588,6 +632,6 @@ export function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => 
     return;
   }
   blurCanvasRegion(surface.ctx, fullRegion(frame.size), blur);
-  blitSurface(frame, surface);
+  blitSurface(frame, surface, 'source-over', frame.ctx.globalAlpha);
   releaseSurface(frame.width, frame.height, surface);
 }
