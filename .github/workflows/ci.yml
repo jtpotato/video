@@ -6,6 +6,9 @@ on:
     paths:
       - 'packages/renderer/**'
       - 'packages/data/**'
+      - 'videos/south-korea/**'
+      - 'videos/singapore/**'
+      - 'videos/map-starter/**'
       - 'scripts/**'
       - 'tests/**'
       - 'docs/**'
@@ -19,6 +22,9 @@ on:
     paths:
       - 'packages/renderer/**'
       - 'packages/data/**'
+      - 'videos/south-korea/**'
+      - 'videos/singapore/**'
+      - 'videos/map-starter/**'
       - 'scripts/**'
       - 'tests/**'
       - 'docs/**'

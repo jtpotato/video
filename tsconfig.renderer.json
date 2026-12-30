@@ -4,14 +4,5 @@
     "types": ["node", "bun"]
   },
   "include": ["packages/renderer/src", "packages/data/src", "tests", "scripts"],
-  "exclude": [
-    "tests/active-videos.test.ts",
-    "tests/south-korea.test.ts",
-    "tests/pathfind.test.ts",
-    "tests/verify.test.ts",
-    "**/node_modules",
-    "**/.bun-cache",
-    "**/dist",
-    "**/output"
-  ]
+  "exclude": ["**/node_modules", "**/.bun-cache", "**/dist", "**/output"]
 }

@@ -10,6 +10,7 @@ import {
 } from '@video/renderer';
 
 import { loadBasemap } from '../videos/south-korea/src/data/basemap.ts';
+import { hasVideoCaches } from './helpers/scene-data.ts';
 
 const A: [number, number] = [127.0, 37.66];
 const B: [number, number] = [127.001, 37.66];
@@ -39,7 +40,6 @@ const network: GeoJSONFeatureCollection = {
 };
 
 const walkLayers = ['road_path', 'road_minor'];
-const basemap = await loadBasemap();
 
 describe('buildPathGraph', () => {
   test('merges shared vertices and filters features by layer', () => {
@@ -279,26 +279,31 @@ describe('routeStops bent path', () => {
   });
 });
 
-describe('south-korea basemap route', () => {
-  const station: [number, number] = [127.11695, 37.66809];
-  const aegibong: [number, number] = [127.100058, 37.661156];
+describe.skipIf(!hasVideoCaches('south-korea', ['basemap.json']))(
+  'south-korea basemap route',
+  () => {
+    const station: [number, number] = [127.11695, 37.66809];
+    const aegibong: [number, number] = [127.100058, 37.661156];
 
-  test('solves the station to Aegibong walk on paths plus minor roads', () => {
-    const route = walkPath(basemap, station, aegibong, { layers: walkLayers });
-    expect(route.connected).toBe(true);
-    expect(route.points[0]).toEqual(station);
-    expect(route.points.at(-1)).toEqual(aegibong);
-    expect(route.points.length).toBeGreaterThan(50);
-    expect(route.distanceMetres).toBeGreaterThan(1900);
-    expect(route.distanceMetres).toBeLessThan(2500);
-  });
-
-  test('footpaths alone do not connect the station to the peak', () => {
-    const route = walkPath(basemap, station, aegibong, {
-      layers: ['road_path'],
-      require: false,
+    test('solves the station to Aegibong walk on paths plus minor roads', async () => {
+      const basemap = await loadBasemap();
+      const route = walkPath(basemap, station, aegibong, { layers: walkLayers });
+      expect(route.connected).toBe(true);
+      expect(route.points[0]).toEqual(station);
+      expect(route.points.at(-1)).toEqual(aegibong);
+      expect(route.points.length).toBeGreaterThan(50);
+      expect(route.distanceMetres).toBeGreaterThan(1900);
+      expect(route.distanceMetres).toBeLessThan(2500);
     });
-    expect(route.connected).toBe(false);
-    expect(route.reason).toBe('disconnected');
-  });
-});
+
+    test('footpaths alone do not connect the station to the peak', async () => {
+      const basemap = await loadBasemap();
+      const route = walkPath(basemap, station, aegibong, {
+        layers: ['road_path'],
+        require: false,
+      });
+      expect(route.connected).toBe(false);
+      expect(route.reason).toBe('disconnected');
+    });
+  },
+);

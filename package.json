@@ -30,7 +30,7 @@
     "lint:renderer": "bun run --parallel lint:code:renderer lint:agents lint:layout lint:api",
     "lint:code:renderer": "bun lint --no-script packages/renderer packages/data scripts tests && bun fmt --check packages/renderer packages/data scripts tests docs README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml",
     "typecheck:renderer": "tsc --noEmit -p tsconfig.renderer.json",
-    "test:renderer": "bun test --parallel tests --path-ignore-patterns tests/south-korea.test.ts --path-ignore-patterns tests/singapore.test.ts --path-ignore-patterns tests/pathfind.test.ts --path-ignore-patterns tests/verify.test.ts --path-ignore-patterns tests/active-videos.test.ts",
+    "test:renderer": "bun test --parallel tests",
     "check": "bun run --parallel lint typecheck test",
     "check:changed": "bun run --parallel lint typecheck test:changed",
     "ci:renderer": "bun run build:renderer && bun run --parallel lint:renderer typecheck:renderer test:renderer",
