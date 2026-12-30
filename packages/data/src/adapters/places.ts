@@ -7,7 +7,7 @@ import {
   fetchPlaces,
   isPlacesResolution,
   NATURAL_EARTH_PLACES_ENDPOINT,
-} from '../places/fetch.ts';
+} from '../places.ts';
 import type { Adapter, AdapterContext } from './types.ts';
 import { isPlacesData } from './validate.ts';
 

@@ -1,27 +1,21 @@
-/** @layout Natural Earth populated places fetch: GeoJSON to normalized city records */
+/** @layout Natural Earth populated places: normalized city records, fetch, filter, and helpers */
 
 import type { GeoJSONFeature, LonLat } from '@video/renderer';
 
-import { fetchWithRetry, withHostLimit } from '../http.ts';
+import { fetchWithRetry, withHostLimit } from './http.ts';
 
 export type PlacesResolution = '110m' | '50m' | '10m';
 
 export interface Place {
   name: string;
+  country: string | null;
   lon: number;
   lat: number;
   population: number;
-  rank: number;
   capital: boolean;
-  worldCity: boolean;
-  megacity: boolean;
-  country: string;
-  iso: string | null;
-  region: string | null;
-  scalerank: number;
-  minZoom: number;
-  id: number;
 }
+
+export type PlaceColumn = keyof Place;
 
 export interface PlacesData {
   resolution: PlacesResolution;
@@ -38,11 +32,12 @@ export interface PlacesFetchOptions {
 
 export interface PlacesFilter {
   minPopulation?: number;
-  maxPlaces?: number;
+  max?: number;
+  columns?: readonly PlaceColumn[];
 }
 
 export const PLACES_RESOLUTIONS: readonly PlacesResolution[] = ['110m', '50m', '10m'];
-export const DEFAULT_PLACES_RESOLUTION: PlacesResolution = '110m';
+export const DEFAULT_PLACES_RESOLUTION: PlacesResolution = '50m';
 export const PLACES_SPEC_VERSION = 1;
 export const NATURAL_EARTH_PLACES_ENDPOINT =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson';
@@ -74,10 +69,6 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function flag(value: unknown): boolean {
-  return value === 1 || value === true;
-}
-
 function pointOf(feature: GeoJSONFeature): LonLat | null {
   const geometry = feature.geometry;
   if (!geometry || geometry.type !== 'Point') {
@@ -99,24 +90,6 @@ function placePoint(feature: GeoJSONFeature, props: Record<string, unknown>): Lo
   return lon === null || lat === null ? null : [lon, lat];
 }
 
-interface PlaceStats {
-  population: number;
-  rank: number;
-  scalerank: number;
-  minZoom: number;
-  id: number;
-}
-
-function placeStats(props: Record<string, unknown>): PlaceStats {
-  return {
-    population: finiteNumber(props.pop_max) ?? 0,
-    rank: finiteNumber(props.rank_max) ?? 0,
-    scalerank: finiteNumber(props.scalerank) ?? 0,
-    minZoom: finiteNumber(props.min_zoom) ?? 0,
-    id: finiteNumber(props.ne_id) ?? 0,
-  };
-}
-
 function placeFromFeature(feature: GeoJSONFeature): Place | null {
   const props = feature.properties;
   if (!props) {
@@ -129,15 +102,11 @@ function placeFromFeature(feature: GeoJSONFeature): Place | null {
   }
   return {
     name,
+    country: cleanText(props.adm0name),
     lon: point[0],
     lat: point[1],
-    ...placeStats(props),
-    capital: flag(props.adm0cap),
-    worldCity: flag(props.worldcity),
-    megacity: flag(props.megacity),
-    country: cleanText(props.adm0name) ?? '',
-    iso: cleanText(props.iso_a2),
-    region: cleanText(props.adm1name),
+    population: finiteNumber(props.pop_max) ?? 0,
+    capital: props.adm0cap === 1 || props.adm0cap === true,
   };
 }
 
@@ -177,11 +146,26 @@ export async function fetchPlaces(
   return normalizePlaces(await response.json(), resolution);
 }
 
+function pickColumns(place: Place, columns: readonly PlaceColumn[]): Place {
+  const picked: Record<string, unknown> = {};
+  for (const column of columns) {
+    picked[column] = place[column];
+  }
+  return picked as unknown as Place;
+}
+
 export function filterPlaces(data: PlacesData, filter: PlacesFilter = {}): PlacesData {
   const minPopulation = filter.minPopulation ?? 0;
-  const places = data.places.filter((place) => place.population >= minPopulation);
-  const trimmed = filter.maxPlaces === undefined ? places : places.slice(0, filter.maxPlaces);
-  return { resolution: data.resolution, places: trimmed };
+  const filtered = data.places.filter((place) => place.population >= minPopulation);
+  const limited = filter.max === undefined ? filtered : filtered.slice(0, Math.max(0, filter.max));
+  const places = filter.columns
+    ? limited.map((place) => pickColumns(place, filter.columns ?? []))
+    : limited;
+  return { resolution: data.resolution, places };
+}
+
+export function topPlaces(places: readonly Place[], limit = 10): Place[] {
+  return [...places].sort((a, b) => b.population - a.population).slice(0, Math.max(0, limit));
 }
 
 export function placeLocation(place: Place): LonLat {

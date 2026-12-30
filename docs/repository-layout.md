@@ -24,6 +24,7 @@ video/
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
+│   │   ├── places.md
 │   │   ├── scene-definition.md
 │   │   └── theme-presets.md
 │   ├── index.md                           # Generated example index from examples/ (do not edit by hand)
@@ -34,6 +35,7 @@ video/
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
+│   ├── places.ts                          # Example: populated places fixture rendered as population-scaled points over the world map
 │   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
 │   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
 ├── guides/
@@ -78,10 +80,6 @@ video/
 │   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
 │   │   │   │   ├── load.ts                # Auto-fetching cached OSM basemap and route loaders (legacy wrappers over datasets)
 │   │   │   │   └── route.ts               # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
-│   │   │   ├── places/
-│   │   │   │   ├── fetch.ts               # Natural Earth populated places fetch: GeoJSON to normalized city records
-│   │   │   │   ├── index.ts               # Browser-safe public API: Natural Earth populated places types, fetch, filter, and loader
-│   │   │   │   └── load.ts                # Cached Natural Earth populated places loader with attribution (legacy wrapper over datasets)
 │   │   │   ├── terrain/
 │   │   │   │   ├── fetch.ts               # Terrain height grid from Mapzen/AWS terrarium tiles
 │   │   │   │   ├── grid.ts                # Terrain grid sampling helper
@@ -94,6 +92,7 @@ video/
 │   │   │   ├── dataset.ts                 # Callable lazy dataset descriptors with caching, provenance, and attribution
 │   │   │   ├── http.ts                    # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
 │   │   │   ├── index.ts                   # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
+│   │   │   ├── places.ts                  # Natural Earth populated places: normalized city records, fetch, filter, and helpers
 │   │   │   ├── testing.ts                 # Test helpers for dataset fixtures and cache presence checks
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
 │   │   ├── README.md

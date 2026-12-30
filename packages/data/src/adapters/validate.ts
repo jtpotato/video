@@ -6,7 +6,7 @@ import type { BBoxTuple } from '../bounds.ts';
 import type { GeologyData } from '../geology/fetch.ts';
 import type { OsmRoute } from '../osm/fetch.ts';
 import type { OwidData } from '../owid.ts';
-import type { PlacesData } from '../places/fetch.ts';
+import type { PlacesData } from '../places.ts';
 import type { TerrainGrid } from '../terrain/fetch.ts';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,17 +86,6 @@ export function isTerrainGridData(data: unknown): data is TerrainGrid {
   return typeof data.min === 'number' && typeof data.max === 'number';
 }
 
-export function isOwidData(data: unknown): data is OwidData {
-  if (!isRecord(data) || typeof data.chart !== 'string') {
-    return false;
-  }
-  const checks = [
-    Array.isArray(data.columns) && data.columns.length > 0,
-    Array.isArray(data.rows) && data.rows.length > 0,
-  ];
-  return checks.every(Boolean) && isRecord((data.rows as unknown[])[0]);
-}
-
 function isPlaceData(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
@@ -107,7 +96,7 @@ function isPlaceData(value: unknown): boolean {
   if (!isFiniteNumber(value.lon) || !isFiniteNumber(value.lat)) {
     return false;
   }
-  return isFiniteNumber(value.population) && isFiniteNumber(value.rank);
+  return isFiniteNumber(value.population);
 }
 
 export function isPlacesData(data: unknown): data is PlacesData {
@@ -117,6 +106,17 @@ export function isPlacesData(data: unknown): data is PlacesData {
     Array.isArray(data.places) &&
     data.places.every(isPlaceData)
   );
+}
+
+export function isOwidData(data: unknown): data is OwidData {
+  if (!isRecord(data) || typeof data.chart !== 'string') {
+    return false;
+  }
+  const checks = [
+    Array.isArray(data.columns) && data.columns.length > 0,
+    Array.isArray(data.rows) && data.rows.length > 0,
+  ];
+  return checks.every(Boolean) && isRecord((data.rows as unknown[])[0]);
 }
 
 export function isGeologyData(data: unknown): data is GeologyData {

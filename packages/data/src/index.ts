@@ -20,7 +20,7 @@ export * from './http.ts';
 export * from './osm/buildings.ts';
 export * from './osm/index.ts';
 export * from './owid.ts';
-export * from './places/index.ts';
+export * from './places.ts';
 export * from './terrain/index.ts';
 export * from './testing.ts';
 export * from './world.ts';

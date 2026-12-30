@@ -23,8 +23,8 @@ import {
   dedupeAttribution,
   KIGAM_ATTRIBUTION,
   NATURAL_EARTH_ATTRIBUTION,
-  OSM_ATTRIBUTION,
   OWID_ATTRIBUTION,
+  OSM_ATTRIBUTION,
   TERRAIN_ATTRIBUTION,
   type WithAttribution,
   withAttribution,
@@ -59,6 +59,17 @@ import {
   routeCacheParams,
 } from './osm/fetch.ts';
 import {
+  DEFAULT_PLACES_RESOLUTION,
+  filterPlaces,
+  NATURAL_EARTH_PLACES_ENDPOINT,
+  type PlaceColumn,
+  PLACES_RESOLUTIONS,
+  PLACES_SPEC_VERSION,
+  type PlacesData,
+  type PlacesResolution,
+  placesSourceUrl,
+} from './places.ts';
+import {
   OWID_GRAPHER_ENDPOINT,
   OWID_KIND,
   owidChart,
@@ -70,16 +81,6 @@ import {
 import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
 import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
-import {
-  DEFAULT_PLACES_RESOLUTION,
-  filterPlaces,
-  NATURAL_EARTH_PLACES_ENDPOINT,
-  PLACES_RESOLUTIONS,
-  PLACES_SPEC_VERSION,
-  type PlacesData,
-  type PlacesResolution,
-  placesSourceUrl,
-} from './places/fetch.ts';
 
 export interface DatasetProvenance {
   kind: string;
@@ -179,19 +180,6 @@ export interface DatasetManifestEntry {
   bundled: boolean;
 }
 
-export interface PlacesOptions {
-  resolution?: PlacesResolution;
-  minPopulation?: number;
-  maxPlaces?: number;
-  endpoint?: string;
-  timeoutMs?: number;
-  retries?: number;
-  fetchImpl?: typeof fetch;
-  sleepImpl?: (ms: number) => Promise<void>;
-  validate?: (data: unknown) => boolean;
-}
-
-
 export interface DatasetKitOptions {
   dir?: string | URL;
   onProgress?: (event: DatasetProgressEvent) => void;
@@ -224,6 +212,19 @@ export interface GeologyOptions extends KigamFetchOptions {
 
 export interface OwidOptions extends OwidFetchOptions, OwidFilters {
   chart: string;
+  validate?: (data: unknown) => boolean;
+}
+
+export interface PlacesOptions {
+  resolution?: PlacesResolution;
+  minPopulation?: number;
+  max?: number;
+  columns?: readonly PlaceColumn[];
+  endpoint?: string;
+  timeoutMs?: number;
+  retries?: number;
+  fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
   validate?: (data: unknown) => boolean;
 }
 
@@ -964,6 +965,35 @@ export function geologyDataset(
   return createDescriptor(spec);
 }
 
+function placesParams(resolution: PlacesResolution, endpoint: string): CacheParams {
+  return { resolution, endpoint };
+}
+
+interface PlacesRequest {
+  resolution: PlacesResolution;
+  endpoint: string;
+  params: CacheParams;
+  defaultFile: string;
+  cache: string | URL;
+}
+
+function resolvePlacesRequest(
+  options: PlacesOptions & DatasetOptions,
+  context: DatasetFactoryContext,
+): PlacesRequest {
+  const resolution = options.resolution ?? DEFAULT_PLACES_RESOLUTION;
+  if (!PLACES_RESOLUTIONS.includes(resolution)) {
+    throw new Error(
+      `places() resolution must be one of ${PLACES_RESOLUTIONS.join(', ')}, got "${String(resolution)}"`,
+    );
+  }
+  const endpoint = options.endpoint ?? NATURAL_EARTH_PLACES_ENDPOINT;
+  const params = placesParams(resolution, endpoint);
+  const defaultFile = `places-${paramsHash(params)}.json`;
+  const cache = resolveDatasetCache(options.cache, defaultFile, context);
+  return { resolution, endpoint, params, defaultFile, cache };
+}
+
 function owidParams(options: OwidOptions): CacheParams {
   const params: CacheParams = { chart: owidChart(options.chart) };
   const entities = owidEntities(options.entities);
@@ -1004,6 +1034,41 @@ export function owidDataset(
     onProgress: context.onProgress,
     envelopeMeta: context.envelopeMeta !== false,
     fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<OwidData>,
+  };
+  return createDescriptor(spec);
+}
+
+export function placesDataset(
+  options: PlacesOptions & DatasetOptions = {},
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<PlacesData>> {
+  const { resolution, endpoint, params, defaultFile, cache } = resolvePlacesRequest(
+    options,
+    context,
+  );
+  const adapter = adapterForKind('Populated places');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const spec: InternalDatasetSpec<PlacesData> = {
+    kind: 'Populated places',
+    label: options.label,
+    params,
+    version: PLACES_SPEC_VERSION,
+    source: placesSourceUrl(resolution, endpoint),
+    attribution: [NATURAL_EARTH_ATTRIBUTION],
+    defaultFile,
+    cache,
+    validate,
+    validateLegacy: validate,
+    options: pickDatasetOptions(options),
+    onProgress: context.onProgress,
+    envelopeMeta: context.envelopeMeta !== false,
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<PlacesData>,
+    finalize: (data) =>
+      filterPlaces(data, {
+        minPopulation: options.minPopulation,
+        max: options.max,
+        columns: options.columns,
+      }),
   };
   return createDescriptor(spec);
 }
@@ -1056,50 +1121,6 @@ export function worldMapDataset(
       attachAttribution(map.land, credits);
       return map;
     },
-  };
-  return createDescriptor(spec);
-}
-
-function placesParams(resolution: PlacesResolution, endpoint: string): CacheParams {
-  return { resolution, endpoint };
-}
-
-export function placesDataset(
-  options: PlacesOptions & DatasetOptions = {},
-  context: DatasetFactoryContext = {},
-): Dataset<WithAttribution<PlacesData>> {
-  const resolution = options.resolution ?? DEFAULT_PLACES_RESOLUTION;
-  if (!PLACES_RESOLUTIONS.includes(resolution)) {
-    throw new Error(
-      `places() resolution must be one of ${PLACES_RESOLUTIONS.join(', ')}, got "${String(resolution)}"`,
-    );
-  }
-  const endpoint = options.endpoint ?? NATURAL_EARTH_PLACES_ENDPOINT;
-  const params = placesParams(resolution, endpoint);
-  const defaultFile = `places-${paramsHash(params)}.json`;
-  const cache = resolveDatasetCache(options.cache, defaultFile, context);
-  const adapter = adapterForKind('Populated places');
-  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
-  const spec: InternalDatasetSpec<PlacesData> = {
-    kind: 'Populated places',
-    label: options.label,
-    params,
-    version: PLACES_SPEC_VERSION,
-    source: placesSourceUrl(resolution, endpoint),
-    attribution: [NATURAL_EARTH_ATTRIBUTION],
-    defaultFile,
-    cache,
-    validate,
-    validateLegacy: validate,
-    options: pickDatasetOptions(options),
-    onProgress: context.onProgress,
-    envelopeMeta: context.envelopeMeta !== false,
-    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<PlacesData>,
-    finalize: (data) =>
-      filterPlaces(data, {
-        minPopulation: options.minPopulation,
-        maxPlaces: options.maxPlaces,
-      }),
   };
   return createDescriptor(spec);
 }
