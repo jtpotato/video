@@ -90,24 +90,28 @@ function clipSegment(a: LonLat, b: LonLat, bbox: BBoxTuple): [LonLat, LonLat] | 
 function clipPolyline(points: LonLat[], bbox: BBoxTuple): LonLat[][] {
   const parts: LonLat[][] = [];
   let current: LonLat[] = [];
+  const flush = (): void => {
+    if (current.length >= 2) {
+      parts.push(current);
+    }
+    current = [];
+  };
   for (let index = 1; index < points.length; index++) {
     const clipped = clipSegment(points[index - 1]!, points[index]!, bbox);
     if (!clipped) {
-      if (current.length >= 2) {
-        parts.push(current);
-      }
-      current = [];
+      flush();
       continue;
     }
     const last = current[current.length - 1];
-    if (!last || !samePoint(last, clipped[0])) {
+    if (last && !samePoint(last, clipped[0])) {
+      flush();
+    }
+    if (current.length === 0) {
       current.push(clipped[0]);
     }
     current.push(clipped[1]);
   }
-  if (current.length >= 2) {
-    parts.push(current);
-  }
+  flush();
   return parts;
 }
 
@@ -136,7 +140,9 @@ function addEdge(graph: OceanGraph, a: number, b: number, coast: boolean): void 
     return;
   }
   const key = edgeKey(a, b);
-  if (graph.edges.has(key)) {
+  const existing = graph.edges.get(key);
+  if (existing) {
+    existing.coast = existing.coast && coast;
     return;
   }
   graph.edges.set(key, { a, b, coast });
@@ -292,12 +298,40 @@ function pointInRing(point: LonLat, ring: Ring): boolean {
   return inside;
 }
 
+function ringInteriorPoint(ring: Ring): LonLat | null {
+  const sign = ringArea(ring) >= 0 ? 1 : -1;
+  for (let index = 0; index < ring.length; index++) {
+    const a = ring[index]!;
+    const b = ring[(index + 1) % ring.length]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = Math.hypot(dx, dy);
+    if (length === 0) {
+      continue;
+    }
+    const scale = length * 1e-3 * sign;
+    const candidate: LonLat = [
+      (a[0] + b[0]) / 2 - (dy / length) * scale,
+      (a[1] + b[1]) / 2 + (dx / length) * scale,
+    ];
+    if (pointInRing(candidate, ring)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function enclosingRingIndex(outerRings: readonly Ring[], hole: Ring): number {
+  const point = ringInteriorPoint(hole);
+  if (!point) {
+    return -1;
+  }
+  const holeArea = Math.abs(ringArea(hole));
   let target = -1;
   let smallest = Infinity;
   outerRings.forEach((polygon, index) => {
     const area = Math.abs(ringArea(polygon));
-    if (area < smallest && pointInRing(hole[0]!, polygon)) {
+    if (area > holeArea && area < smallest && pointInRing(point, polygon)) {
       target = index;
       smallest = area;
     }

@@ -155,6 +155,8 @@ Extends `OsmOptions`.
 | `viewport?`   | `Size`                                | Viewport the raster is sized for (default 1920×1080).                                                                                                                                                                                                                                                                                     |
 | `span?`       | `number \| readonly [number, number]` | Visible geographic span the raster is sized for, in degrees: a longitude span (like `visibleLonSpan()`/`cameraForSpan()`), or `[lonSpan, latSpan]` fitted inside `viewport`. Derives `targetZoom` and, when `width` is omitted, the raster width. When both `span` and `width` are omitted, the bbox is fitted across the viewport width. |
 | `oversample?` | `number`                              | Raster pixel density multiplier relative to the target viewport (default 2).                                                                                                                                                                                                                                                              |
+| `edgeFade?`   | `number`                              | Feather the baked raster's edges to transparent over this fraction of its width and height (0..0.5, default 0 = hard edge). Softens the raster's rectangular boundary so a basemap whose extent is visible on screen blends into the layers underneath.                                                                                   |
+| `background?` | `string`                              | Fill the baked raster with this color before drawing OSM layers (e.g. the theme's land color). The fill fades with `edgeFade`; the live fallback fills the bbox too.                                                                                                                                                                      |
 | `width?`      | `number`                              | Explicit raster width in pixels; overrides the span-derived width.                                                                                                                                                                                                                                                                        |
 | `targetZoom?` | `number`                              | Explicit display zoom for stroke and LOD scaling (default: derived from `span`, or the bake zoom when only `width` is given).                                                                                                                                                                                                             |
 
@@ -162,7 +164,7 @@ Extends `OsmOptions`.
 
 Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
 
-Size the raster from the visible map view with `span` and `viewport` (or pass an explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for crisp downscaling without changing world-space placement.
+Size the raster from the visible map view with `span` and `viewport` (or pass an explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for crisp downscaling without changing world-space placement. Optional `background` fills the raster before drawing layers and `edgeFade` feathers the raster edges to transparent.
 
 Draw the result in world space with `f.worldImage(baked.image, baked.at, baked.size)`. For lazy, memoized baking with missing-platform reporting use `createBakedBasemap()`.
 
@@ -189,11 +191,11 @@ function bakeOsmBasemap(
 ): BakedOsmBasemap | undefined
 ```
 
-| Parameter | Type                       | Description                                                                                      |
-| --------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| `bbox`    | `GeoBounds`                | Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.             |
-| `data`    | `GeoJSONFeatureCollection` | OSM FeatureCollection JSON (validated with `asGeoJSON()`).                                       |
-| `options` | `BakeOsmOptions`           | Palette, layers, styles, viewport/span/oversample, and explicit width/targetZoom. (default `{}`) |
+| Parameter | Type                       | Description                                                                                                |
+| --------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `bbox`    | `GeoBounds`                | Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.                       |
+| `data`    | `GeoJSONFeatureCollection` | OSM FeatureCollection JSON (validated with `asGeoJSON()`).                                                 |
+| `options` | `BakeOsmOptions`           | Palette, layers, styles, sizing, background fill, edge fade, and explicit width/targetZoom. (default `{}`) |
 
 ### `BakedBasemapOptions`
 

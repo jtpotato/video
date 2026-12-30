@@ -1,6 +1,13 @@
 /** @layout Web Mercator projection, bounds, and camera fitting */
 
-import { type Bounds, type Camera, fitBounds, type Vec2 } from '../core/camera.ts';
+import {
+  type Bounds,
+  type Camera,
+  fitBounds,
+  type Size,
+  type Vec2,
+  worldToScreen,
+} from '../core/camera.ts';
 import type { GeoJSONGeometry } from './geojson.ts';
 
 /** `[longitude, latitude]` in degrees. */
@@ -232,6 +239,43 @@ export function visibleLonSpan(
   viewport: { width: number; height: number },
 ): number {
   return viewport.width / camera.zoom / (WORLD_SIZE / 360);
+}
+
+/**
+ * Fraction of the viewport area covered by a geographic bbox (0..1).
+ *
+ * Projects the bbox corners to screen space and intersects their axis-aligned bounds
+ * with the viewport, so it stays exact for axis-aligned cameras and conservative under
+ * rotation. Use it to fade a basemap baked to `bounds` out before its rectangular edge
+ * enters the frame instead of showing a hard seam.
+ *
+ * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or `[west, south, east, north]`.
+ * @param camera Camera zoom, position, and rotation.
+ * @param viewport Viewport size in pixels.
+ */
+export function bboxViewportCoverage(bounds: GeoBounds, camera: Camera, viewport: Size): number {
+  const box = toLonLatBounds(bounds);
+  const corners: LonLat[] = [
+    [box.west, box.north],
+    [box.east, box.north],
+    [box.east, box.south],
+    [box.west, box.south],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const corner of corners) {
+    const [x, y] = worldToScreen(lonLatToWorld(corner), camera, viewport);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  const width = Math.max(0, Math.min(maxX, viewport.width) - Math.max(minX, 0));
+  const height = Math.max(0, Math.min(maxY, viewport.height) - Math.max(minY, 0));
+  const area = viewport.width * viewport.height;
+  return area > 0 ? Math.min(1, (width * height) / area) : 0;
 }
 
 /**

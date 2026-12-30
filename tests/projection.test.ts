@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   type BBox,
+  bboxViewportCoverage,
   cameraForBounds,
+  cameraForSpan,
   type GeoBounds,
   type GeoJSONGeometry,
   geometryBounds,
@@ -78,6 +80,28 @@ describe('bounds helpers', () => {
     expect(bounds).not.toBeNull();
     expect(bounds!.minX).toBeCloseTo(lonLatToWorld([-10, 10])[0], 8);
     expect(bounds!.maxX).toBeCloseTo(lonLatToWorld([20, -20])[0], 8);
+  });
+});
+
+describe('bboxViewportCoverage', () => {
+  const viewport = { width: 100, height: 100 };
+  const bbox: BBox = [4, 4, 6, 6];
+
+  test('reports full coverage while the bbox contains the viewport', () => {
+    const camera = cameraForSpan([5, 5], 2, viewport);
+    expect(bboxViewportCoverage(bbox, camera, viewport)).toBeCloseTo(1, 8);
+    const inside = cameraForSpan([5, 5], 1, viewport);
+    expect(bboxViewportCoverage(bbox, inside, viewport)).toBe(1);
+  });
+
+  test('reports partial and zero coverage as the camera pans away', () => {
+    const half = cameraForSpan([6, 5], 2, viewport);
+    const partial = bboxViewportCoverage(bbox, half, viewport);
+    expect(partial).toBeCloseTo(0.5, 2);
+    const gone = cameraForSpan([8, 5], 2, viewport);
+    expect(bboxViewportCoverage(bbox, gone, viewport)).toBe(0);
+    const far = cameraForSpan([50, 50], 2, viewport);
+    expect(bboxViewportCoverage(bbox, far, viewport)).toBe(0);
   });
 });
 

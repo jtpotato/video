@@ -190,8 +190,61 @@ function projectLines(lines: Position[][]): Vec2[][] {
   return lines.map(projectRing);
 }
 
+function pointInRing(point: Vec2, ring: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    const crosses = a[1] > point[1] !== b[1] > point[1];
+    if (crosses && point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0]) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function ringInteriorPoint(ring: Vec2[]): Vec2 | null {
+  const sign = ringArea(ring) >= 0 ? 1 : -1;
+  for (let index = 0; index < ring.length; index++) {
+    const a = ring[index]!;
+    const b = ring[(index + 1) % ring.length]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = Math.hypot(dx, dy);
+    if (length === 0) {
+      continue;
+    }
+    const scale = length * 1e-3 * sign;
+    const candidate: Vec2 = [
+      (a[0] + b[0]) / 2 - (dy / length) * scale,
+      (a[1] + b[1]) / 2 + (dx / length) * scale,
+    ];
+    if (pointInRing(candidate, ring)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function holeInsideOuter(outer: Vec2[], hole: Vec2[]): boolean {
+  if (Math.abs(ringArea(hole)) >= Math.abs(ringArea(outer))) {
+    return false;
+  }
+  const point = ringInteriorPoint(hole);
+  return point !== null && pointInRing(point, outer);
+}
+
+function projectPolygon(rings: Position[][]): Vec2[][] {
+  const projected = rings.map(projectRing);
+  const outer = projected[0];
+  if (!outer || projected.length <= 1) {
+    return projected;
+  }
+  return [outer, ...projected.slice(1).filter((hole) => holeInsideOuter(outer, hole))];
+}
+
 function projectPolygons(polygons: Position[][][]): Vec2[][][] {
-  return polygons.map((polygon) => polygon.map(projectRing));
+  return polygons.map(projectPolygon);
 }
 
 function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): void {
@@ -204,7 +257,7 @@ function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): voi
     return;
   }
   if (geometry.type === 'Polygon') {
-    units.push({ kind: 'path', lines: [], polygons: [geometry.coordinates.map(projectRing)] });
+    units.push({ kind: 'path', lines: [], polygons: [projectPolygon(geometry.coordinates)] });
     return;
   }
   if (geometry.type === 'MultiPolygon') {
