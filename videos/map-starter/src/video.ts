@@ -1,7 +1,7 @@
-/** @layout Reference VideoSpec: world map, camera track, route, markers */
+/** @layout Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: docs/walkthrough-map-scene.md) */
 
 import { loadWorldMap } from '@video/data';
-import { timeline, video } from '@video/renderer';
+import { defineScene, type Frame, scene, timeline, video } from '@video/renderer';
 
 const cues = timeline({
   intro: 0,
@@ -10,8 +10,6 @@ const cues = timeline({
   showCities: 7.4,
   outro: 10.2,
 });
-
-const { borders, countries } = await loadWorldMap();
 
 const route: [number, number][] = [
   [-0.1276, 51.5072], // London
@@ -25,82 +23,88 @@ const cities: [string, [number, number], string][] = [
 ];
 const highlighted = new Set(['826', '250', '380']); // UK, France, Italy
 
-export default video({
-  markers: cues,
-  duration: 12,
-  camera: [
-    [0, [-170, -60, 170, 75, 0.04]],
-    [cues.zoomEurope, [-15, 35, 25, 60, 0.12]],
-    [cues.drawRoute + 0.8, [-6, 38, 18, 55, 0.15]],
-  ],
-  theme: {
-    background: '#081122',
-    water: '#0b1a33',
-    land: '#1e3154',
-    border: '#43618f',
-    accent: '#58d5ff',
-  },
-  render: [
-    (f) => {
-      const { theme } = f;
-      f.clear(theme.water);
-      f.grid({ step: 15, alpha: 0.45, labels: true });
-      f.geo(countries, {
-        fill: theme.land,
-        stroke: theme.border,
-        width: 1.2,
-        featureStyle: (feat) =>
-          highlighted.has(String(feat.id))
-            ? { fill: '#2c4d7a', alpha: 0.7 + 0.3 * f.tween('zoomEurope', 1) }
-            : undefined,
-      });
-      f.geo(borders, { stroke: theme.border, width: 1.4, alpha: 0.8 });
-    },
-    [
-      0.2,
-      cues.zoomEurope + 0.6,
-      (f) => {
-        f.text('Maps that move with your story', 90, 110, {
-          size: 68,
-          align: 'left',
-          weight: 700,
-          outline: 8,
-        });
-        f.text('A custom @video/renderer demo', 94, 180, {
-          size: 32,
-          align: 'left',
-          color: f.theme.muted,
-        });
+type World = Awaited<ReturnType<typeof loadWorldMap>>;
+
+function drawWorld(f: Frame, countries: World['countries'], borders: World['borders']): void {
+  const { theme } = f;
+  f.clear(theme.water);
+  f.grid({ step: 15, alpha: 0.45, labels: true });
+  f.geo(countries, {
+    fill: theme.land,
+    stroke: theme.border,
+    width: 1.2,
+    featureStyle: (feat) =>
+      highlighted.has(String(feat.id))
+        ? { fill: '#2c4d7a', alpha: 0.7 + 0.3 * f.tween('zoomEurope', 1) }
+        : undefined,
+  });
+  f.geo(borders, { stroke: theme.border, width: 1.4, alpha: 0.8 });
+}
+
+function drawTitle(f: Frame): void {
+  f.text('Maps that move with your story', 90, 110, {
+    size: 68,
+    align: 'left',
+    weight: 700,
+    outline: 8,
+  });
+  f.text('A custom @video/renderer demo', 94, 180, {
+    size: 32,
+    align: 'left',
+    color: f.theme.muted,
+  });
+}
+
+function drawRoute(f: Frame): void {
+  f.route(route, { progress: f.tween('drawRoute', 2.6), width: 7, head: true });
+}
+
+function drawCities(f: Frame): void {
+  cities.forEach(([name, loc, color], i) => {
+    f.marker(loc, name, {
+      color,
+      alpha: f.stagger(i, 'showCities', 0.5, 0.6),
+      pulse: f.pulse(2, i / 3),
+    });
+  });
+}
+
+function drawCallout(f: Frame): void {
+  f.callout(f.screen(route[1]!), 'Animated route + screen-space labels', {
+    offset: [260, -180],
+  });
+}
+
+export default defineScene({
+  name: 'map-starter',
+  data: { world: () => loadWorldMap() },
+  build: ({ world }) => {
+    const { borders, countries } = world;
+    return video({
+      markers: cues,
+      duration: cues.end(1.8), // 10.2 + 1.8 = 12s, same visual duration
+      camera: [
+        [0, [-170, -60, 170, 75, 0.04]],
+        ['zoomEurope', [-15, 35, 25, 60, 0.12]],
+        [
+          ['drawRoute', 0.8],
+          [-6, 38, 18, 55, 0.15],
+        ],
+      ],
+      theme: {
+        background: '#081122',
+        water: '#0b1a33',
+        land: '#1e3154',
+        border: '#43618f',
+        accent: '#58d5ff',
       },
-      [0.8, 0.7],
-    ],
-    [
-      'drawRoute',
-      'outro',
-      (f) => f.route(route, { progress: f.tween('drawRoute', 2.6), width: 7, head: true }),
-      [0.4, 0.8],
-    ],
-    [
-      cues.showCities - 0.1,
-      'outro',
-      (f) =>
-        cities.forEach(([name, loc, color], i) =>
-          f.marker(loc, name, {
-            color,
-            alpha: f.stagger(i, 'showCities', 0.5, 0.6),
-            pulse: f.pulse(2, i / 3),
-          }),
-        ),
-      [0.3, 0.8],
-    ],
-    [
-      cues.drawRoute + 2.4,
-      'outro',
-      (f) =>
-        f.callout(f.screen(route[1]!), 'Animated route + screen-space labels', {
-          offset: [260, -180],
-        }),
-      [0.6, 0.8],
-    ],
-  ],
+      render: [
+        (f) => drawWorld(f, countries, borders),
+        scene({ in: 0.2, out: 'zoomEurope', fadeIn: 0.8, fadeOut: 0.7 }, drawTitle),
+        scene({ in: 'drawRoute', out: 'outro', fadeIn: 0.4, fadeOut: 0.8 }, drawRoute),
+        scene({ in: cues.showCities - 0.1, out: 'outro', fadeIn: 0.3, fadeOut: 0.8 }, drawCities),
+        scene({ in: cues.drawRoute + 2.4, out: 'outro', fadeIn: 0.6, fadeOut: 0.8 }, drawCallout),
+      ],
+    });
+  },
 });

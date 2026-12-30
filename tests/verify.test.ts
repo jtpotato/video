@@ -16,10 +16,11 @@ import {
   Frame,
   type LabelRecord,
   renderFrame,
+  validateVideo,
   video,
   type VideoSpec,
 } from '@video/renderer';
-import { createMockContext } from '@video/renderer/testing';
+import { createMockContext, resolveScene } from '@video/renderer/testing';
 import { sampleTimes, verifyVideo, verifyWithSheet } from '@video/renderer/verify';
 
 import mapStarter from '../videos/map-starter/src/video.ts';
@@ -237,8 +238,11 @@ describe('verifyWithSheet', () => {
 });
 
 describe('map-starter verification', () => {
-  test('renders deterministically across sampled frames', () => {
-    const report = verifyVideo(mapStarter, { times: [0, 5.5, 8.2], scale: 0.25 });
+  test('resolves without errors and renders deterministically across sampled frames', async () => {
+    const mapStarterVideo = await resolveScene(mapStarter);
+    const diagnostics = validateVideo(mapStarterVideo);
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+    const report = verifyVideo(mapStarterVideo, { times: [0, 5.5, 8.2], scale: 0.25 });
     expect(report.issues).toEqual([]);
     expect(report.ok).toBe(true);
     expect(report.frames).toBe(3);
