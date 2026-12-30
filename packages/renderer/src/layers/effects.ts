@@ -17,11 +17,11 @@ import type {
   MaskOptions,
   VignetteOptions,
 } from '../draw/effects.ts';
+import { createLinearPaint, createRadialPaint } from '../draw/paint.ts';
 
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
 
-export type GlowLayerOptions<K extends string = string> = Omit<GlowOptions, 'alpha'> &
-  LayerTimingOptions<K>;
+export type GlowLayerOptions<K extends string = string> = GlowOptions & LayerTimingOptions<K>;
 
 export type BackdropLayerOptions<K extends string = string> = Omit<BackdropOptions, 'alpha'> &
   LayerTimingOptions<K>;
@@ -64,12 +64,20 @@ function drawChild(frame: Frame, layer: Layer): void {
   sequence(compiled)(frame);
 }
 
+function effectLayer<K extends string>(
+  kind: string,
+  options: Record<string, unknown>,
+  draw: (frame: Frame, rest: Record<string, unknown>) => void,
+): ElementLayer<K> {
+  const { timing, rest } = splitTiming<K>(options);
+  return makeElement(kind, timing, (frame) => draw(frame, rest));
+}
+
 export function glow<K extends string = string>(
   layer: Layer<K>,
   options: GlowLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('glow', timing, (frame) => {
+  return effectLayer('glow', options as Record<string, unknown>, (frame, rest) => {
     frame.glow(rest as GlowOptions, (inner) => drawChild(inner, layer));
   });
 }
@@ -88,8 +96,7 @@ export function mask<K extends string = string>(
   layer: Layer<K>,
   options: MaskLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('mask', timing, (frame) => {
+  return effectLayer('mask', options as Record<string, unknown>, (frame, rest) => {
     frame.mask(rest as MaskOptions, (inner) => drawChild(inner, layer));
   });
 }
@@ -97,27 +104,36 @@ export function mask<K extends string = string>(
 export function vignette<K extends string = string>(
   options: VignetteLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('vignette', timing, (frame) => frame.vignette(rest as VignetteOptions));
+  return effectLayer('vignette', options as Record<string, unknown>, (frame, rest) => {
+    frame.vignette(rest as VignetteOptions);
+  });
 }
 
 export function grain<K extends string = string>(
   options: GrainLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('grain', timing, (frame) => frame.grain(rest as GrainOptions));
+  return effectLayer('grain', options as Record<string, unknown>, (frame, rest) => {
+    frame.grain(rest as GrainOptions);
+  });
 }
 
 export function backdrop<K extends string = string>(
   options: BackdropLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('backdrop', timing, (frame) => frame.backdrop(rest as BackdropOptions));
+  return effectLayer('backdrop', options as Record<string, unknown>, (frame, rest) => {
+    frame.backdrop(rest as BackdropOptions);
+  });
 }
 
-export function gradient<K extends string = string>(
+function gradientLayer<K extends string = string>(
   options: GradientLayerOptions<K> = {},
 ): ElementLayer<K> {
-  const { timing, rest } = splitTiming<K>(options as Record<string, unknown>);
-  return makeElement('gradient', timing, (frame) => frame.gradient(rest as GradientOptions));
+  return effectLayer('gradient', options as Record<string, unknown>, (frame, rest) => {
+    frame.gradient(rest as GradientOptions);
+  });
 }
+
+export const gradient = Object.assign(gradientLayer, {
+  linear: createLinearPaint,
+  radial: createRadialPaint,
+});

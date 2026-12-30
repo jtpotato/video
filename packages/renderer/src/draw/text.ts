@@ -1,6 +1,7 @@
 /** @layout Text style resolution and Canvas2D text drawing */
 
 import type { Vec2 } from '../core/camera.ts';
+import { type Paint, resolvePaint } from './paint.ts';
 
 export interface TextStyle {
   size?: number;
@@ -11,7 +12,7 @@ export interface TextStyle {
   fontFamily?: string;
   fontWeight?: number | string;
   fontStyle?: 'normal' | 'italic' | 'oblique';
-  color?: string;
+  color?: Paint;
   align?: CanvasTextAlign;
   baseline?: CanvasTextBaseline;
   maxWidth?: number;
@@ -22,7 +23,7 @@ export interface TextStyle {
   wordSpacing?: number | string;
   textRendering?: string;
   lang?: string;
-  strokeColor?: string;
+  strokeColor?: Paint;
   strokeWidth?: number;
   alpha?: number;
   reveal?: number;
@@ -258,7 +259,7 @@ function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): boolea
   applyTextState(ctx, style);
   ctx.textAlign = style.align ?? 'center';
   ctx.textBaseline = style.baseline ?? 'middle';
-  ctx.fillStyle = style.color ?? '#ffffff';
+  ctx.fillStyle = resolvePaint(ctx, style.color ?? '#ffffff');
   if (style.alpha !== undefined) {
     ctx.globalAlpha *= style.alpha;
   }
@@ -272,7 +273,7 @@ function drawLine(
   style: TextStyle,
 ): void {
   if (style.strokeColor && style.strokeWidth) {
-    ctx.strokeStyle = style.strokeColor;
+    ctx.strokeStyle = resolvePaint(ctx, style.strokeColor);
     ctx.lineWidth = style.strokeWidth;
     ctx.lineJoin = 'round';
     ctx.strokeText(line, x, y);

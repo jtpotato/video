@@ -6,6 +6,7 @@ import type { Frame } from '../core/frame.ts';
 import { createPath2D } from '../core/platform.ts';
 import { isAttributed } from '../draw/attribution.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
+import { type Paint, resolvePaint } from '../draw/paint.ts';
 import { applyShapeStyle, type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 import {
@@ -136,8 +137,8 @@ interface GroupDraw {
 interface StyleState {
   ctx: CanvasRenderingContext2D;
   baseAlpha: number;
-  fill?: string;
-  stroke?: string;
+  fill?: Paint;
+  stroke?: Paint;
   lineWidth?: number;
   lineCap?: string;
   lineJoin?: string;
@@ -266,7 +267,7 @@ function or<T>(value: T | undefined, fallback: T): T {
   return value ?? fallback;
 }
 
-function paintColor(value: string | undefined): string | null {
+function paintColor(value: Paint | undefined): Paint | null {
   return value && value !== 'transparent' ? value : null;
 }
 
@@ -862,14 +863,14 @@ function applyFillStyle(state: StyleState, style: ShapeStyle): void {
   if (state.fill === fill) {
     return;
   }
-  state.ctx.fillStyle = fill;
+  state.ctx.fillStyle = resolvePaint(state.ctx, fill);
   state.fill = fill;
 }
 
 function applyStrokeStyle(state: StyleState, style: ShapeStyle, zoom: number): void {
   const stroke = style.stroke ?? 'transparent';
   if (state.stroke !== stroke) {
-    state.ctx.strokeStyle = stroke;
+    state.ctx.strokeStyle = resolvePaint(state.ctx, stroke);
     state.stroke = stroke;
   }
   const lineWidth = (style.lineWidth ?? style.width ?? 1) / zoom;

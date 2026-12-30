@@ -27,6 +27,7 @@ export * from './draw/ground-labels.ts';
 export * from './draw/label.ts';
 export * from './draw/layer-cache.ts';
 export * from './draw/place-label.ts';
+export * from './draw/paint.ts';
 export * from './draw/plate.ts';
 export * from './draw/shapes.ts';
 export * from './draw/terminator.ts';

@@ -1,7 +1,7 @@
-/** @layout Frame effects: gradients, glow, vignette, grain, backdrop blur, masks */
+/** @layout Frame effects: gradients, glow, vignette, grain, backdrop, masks */
 
 import { clamp01 } from '../core/animation.ts';
-import type { Size, Vec2 } from '../core/camera.ts';
+import type { Size } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface, platformEpoch } from '../core/platform.ts';
 import { blurCanvasRegion, type CanvasRegion } from './blur.ts';
@@ -11,35 +11,37 @@ import {
   cachedRadialGradient,
   type GradientStop,
 } from './cache.ts';
+import { type Paint, type PaintStop, resolvePaint } from './paint.ts';
 import { type Rect, type RectLike, roundedRectPath, toRect } from './shapes.ts';
 
-export type GradientStopInput = GradientStop | readonly [offset: number, color: string];
+export type GradientStopInput = GradientStop | PaintStop;
 
 export interface GradientOptions {
   type?: 'linear' | 'radial';
   stops?: readonly GradientStopInput[];
-  from?: Vec2;
-  to?: Vec2;
+  from?: [number, number];
+  to?: [number, number];
   angle?: number;
-  center?: Vec2;
+  center?: [number, number];
   radius?: number;
   innerRadius?: number;
   rect?: RectLike;
   alpha?: number;
   blend?: GlobalCompositeOperation;
+  paint?: Paint;
 }
 
 export interface VignetteOptions {
   color?: string;
-  alpha?: number;
+  strength?: number;
   inner?: number;
   outer?: number;
-  center?: Vec2;
+  center?: [number, number];
   blend?: GlobalCompositeOperation;
 }
 
 export interface GrainOptions {
-  intensity?: number;
+  amount?: number;
   size?: number;
   fps?: number;
   seed?: number;
@@ -49,33 +51,26 @@ export interface GrainOptions {
 }
 
 export interface BackdropOptions {
-  blur?: number;
-  tint?: string;
-  tintAlpha?: number;
-  blend?: GlobalCompositeOperation;
-  alpha?: number;
+  paint?: Paint;
+  grain?: boolean | GrainOptions;
+  vignette?: boolean | VignetteOptions;
   rect?: RectLike;
-  radius?: number;
+  alpha?: number;
 }
 
 export interface GlowOptions {
-  color?: string;
   blur?: number;
   strength?: number;
-  alpha?: number;
+  tint?: string;
 }
 
-export type MaskShape = 'radial' | 'circle' | 'ellipse' | 'rect' | 'linear';
-
 export interface MaskOptions {
-  shape?: MaskShape;
-  center?: Vec2;
+  shape?: 'circle' | 'rect';
+  center?: [number, number];
   radius?: number;
-  inner?: number;
-  angle?: number;
-  feather?: number;
   rect?: RectLike;
   cornerRadius?: number;
+  feather?: number;
   invert?: boolean;
 }
 
@@ -83,7 +78,7 @@ const DEFAULT_STOPS: readonly GradientStop[] = [
   { offset: 0, color: '#58d5ff' },
   { offset: 1, color: 'rgba(88, 213, 255, 0)' },
 ];
-const GRAN_TILE = 128;
+const GRAIN_TILE = 128;
 const MAX_GRAIN_TILES = 4;
 const MAX_POOLED = 4;
 
@@ -143,35 +138,34 @@ function withAlpha(color: string, alpha: number): string {
 }
 
 interface LinearAxis {
-  from: Vec2;
-  to: Vec2;
+  from: [number, number];
+  to: [number, number];
 }
 
-function linearAxis(rect: RectLike, options: GradientOptions): LinearAxis {
-  const { x, y, width, height } = toRect(rect);
+function linearAxis(rect: Rect, options: GradientOptions): LinearAxis {
   if (options.from !== undefined && options.to !== undefined) {
     return { from: options.from, to: options.to };
   }
   const angle = ((options.angle ?? 90) * Math.PI) / 180;
-  const dir: Vec2 = [Math.cos(angle), Math.sin(angle)];
-  const cx = x + width / 2;
-  const cy = y + height / 2;
-  const half = (Math.abs(width * dir[0]) + Math.abs(height * dir[1])) / 2;
-  const from = options.from ?? [cx - dir[0] * half, cy - dir[1] * half];
-  const to = options.to ?? [cx + dir[0] * half, cy + dir[1] * half];
-  return { from, to };
+  const dir: [number, number] = [Math.cos(angle), Math.sin(angle)];
+  const cx = rect.x + rect.width / 2;
+  const cy = rect.y + rect.height / 2;
+  const half = (Math.abs(rect.width * dir[0]) + Math.abs(rect.height * dir[1])) / 2;
+  return {
+    from: options.from ?? [cx - dir[0] * half, cy - dir[1] * half],
+    to: options.to ?? [cx + dir[0] * half, cy + dir[1] * half],
+  };
 }
 
 function gradientFill(
   ctx: CanvasRenderingContext2D,
-  rect: RectLike,
+  rect: Rect,
   options: GradientOptions,
   stops: GradientStop[],
 ): CanvasGradient {
   if (options.type === 'radial') {
-    const box = toRect(rect);
-    const center = options.center ?? [box.x + box.width / 2, box.y + box.height / 2];
-    const radius = options.radius ?? Math.hypot(box.width, box.height) / 2;
+    const center = options.center ?? [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    const radius = options.radius ?? Math.hypot(rect.width, rect.height) / 2;
     return cachedRadialGradient(ctx, {
       from: center,
       innerRadius: options.innerRadius ?? 0,
@@ -184,12 +178,23 @@ function gradientFill(
   return cachedLinearGradient(ctx, { from: axis.from, to: axis.to, stops });
 }
 
+function gradientStyle(
+  frame: Frame,
+  rect: Rect,
+  options: GradientOptions,
+): string | CanvasGradient {
+  if (options.paint !== undefined) {
+    return resolvePaint(frame.ctx, options.paint);
+  }
+  const stops = normalizeStops(options.stops ?? DEFAULT_STOPS);
+  return gradientFill(frame.ctx, rect, options, stops);
+}
+
 export function drawGradient(frame: Frame, options: GradientOptions = {}): void {
   const rect = toRect(options.rect ?? [0, 0, frame.width, frame.height]);
   if (rect.width <= 0 || rect.height <= 0) {
     return;
   }
-  const stops = normalizeStops(options.stops ?? DEFAULT_STOPS);
   const { ctx } = frame;
   ctx.save();
   if (options.alpha !== undefined) {
@@ -198,13 +203,13 @@ export function drawGradient(frame: Frame, options: GradientOptions = {}): void 
   if (options.blend !== undefined) {
     ctx.globalCompositeOperation = options.blend;
   }
-  ctx.fillStyle = gradientFill(ctx, rect, options, stops);
+  ctx.fillStyle = gradientStyle(frame, rect, options);
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   ctx.restore();
 }
 
 interface EllipticalRadial {
-  center: Vec2;
+  center: [number, number];
   inner: number;
   outer: number;
   stops: readonly GradientStop[];
@@ -238,7 +243,7 @@ function drawEllipticalRadial(
 export function drawVignette(frame: Frame, options: VignetteOptions = {}): void {
   const { ctx } = frame;
   const color = options.color ?? '#000000';
-  const alpha = clamp01(options.alpha ?? 0.55);
+  const strength = clamp01(options.strength ?? 0.55);
   const inner = Math.max(0, options.inner ?? 0.45);
   const outer = Math.max(inner + 0.05, options.outer ?? 1.35);
   const start = Math.min(0.999, inner / outer);
@@ -254,32 +259,32 @@ export function drawVignette(frame: Frame, options: VignetteOptions = {}): void 
     stops: [
       { offset: 0, color: withAlpha(color, 0) },
       { offset: start, color: withAlpha(color, 0) },
-      { offset: 1, color: withAlpha(color, alpha) },
+      { offset: 1, color: withAlpha(color, strength) },
     ],
   });
   ctx.restore();
 }
 
-function hashNoise(x: number, y: number, seed: number): number {
+function noiseHash(x: number, y: number, seed: number): number {
   let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
 function buildGrainTile(seed: number, colored: boolean): OffscreenSurface | undefined {
-  const surface = createOffscreenSurface(GRAN_TILE, GRAN_TILE);
+  const surface = createOffscreenSurface(GRAIN_TILE, GRAIN_TILE);
   if (!surface || typeof surface.ctx.createImageData !== 'function') {
     return undefined;
   }
-  const image = surface.ctx.createImageData(GRAN_TILE, GRAN_TILE);
+  const image = surface.ctx.createImageData(GRAIN_TILE, GRAIN_TILE);
   const data = image.data;
-  for (let y = 0; y < GRAN_TILE; y++) {
-    for (let x = 0; x < GRAN_TILE; x++) {
-      const index = (y * GRAN_TILE + x) * 4;
-      const base = hashNoise(x, y, seed);
+  for (let y = 0; y < GRAIN_TILE; y++) {
+    for (let x = 0; x < GRAIN_TILE; x++) {
+      const index = (y * GRAIN_TILE + x) * 4;
+      const base = noiseHash(x, y, seed);
       if (colored) {
-        data[index] = Math.round(hashNoise(x + 17, y, seed) * 255);
-        data[index + 1] = Math.round(hashNoise(x, y + 31, seed + 1) * 255);
+        data[index] = Math.round(noiseHash(x + 17, y, seed) * 255);
+        data[index + 1] = Math.round(noiseHash(x, y + 31, seed + 1) * 255);
         data[index + 2] = Math.round(base * 255);
       } else {
         const value = Math.round(base * 255);
@@ -318,7 +323,7 @@ interface GrainParams {
   fps: number;
   colored: boolean;
   cell: number;
-  intensity: number;
+  amount: number;
   blend: GlobalCompositeOperation;
   rect: Rect;
 }
@@ -326,10 +331,10 @@ interface GrainParams {
 function grainParams(frame: Frame, options: GrainOptions): GrainParams {
   return {
     seed: Math.floor(options.seed ?? 7),
-    fps: options.fps ?? 12,
+    fps: options.fps ?? 24,
     colored: options.colored ?? false,
     cell: Math.max(0.5, options.size ?? 1.5),
-    intensity: clamp01(options.intensity ?? 0.14),
+    amount: clamp01(options.amount ?? 0.14),
     blend: options.blend ?? 'overlay',
     rect: toRect(options.rect ?? [0, 0, frame.width, frame.height]),
   };
@@ -353,13 +358,33 @@ export function drawGrain(frame: Frame, options: GrainOptions = {}): void {
   const { rect, cell } = params;
   const { ctx } = frame;
   ctx.save();
-  ctx.globalAlpha *= params.intensity;
+  ctx.globalAlpha *= params.amount;
   ctx.globalCompositeOperation = params.blend;
   ctx.translate(rect.x, rect.y);
   ctx.scale(cell, cell);
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, rect.width / cell, rect.height / cell);
   ctx.restore();
+}
+
+function backdropDetails(frame: Frame, options: BackdropOptions): void {
+  if (options.grain) {
+    drawGrain(frame, options.grain === true ? {} : options.grain);
+  }
+  if (options.vignette) {
+    drawVignette(frame, options.vignette === true ? {} : options.vignette);
+  }
+}
+
+export function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void {
+  const { ctx } = frame;
+  const rect = toRect(options.rect ?? [0, 0, frame.width, frame.height]);
+  ctx.save();
+  ctx.globalAlpha *= clamp01(options.alpha ?? 1);
+  ctx.fillStyle = resolvePaint(ctx, options.paint ?? frame.theme.background);
+  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  ctx.restore();
+  backdropDetails(frame, options);
 }
 
 function renderToSurface(frame: Frame, draw: (frame: Frame) => void): OffscreenSurface | undefined {
@@ -393,120 +418,111 @@ function blitSurface(frame: Frame, surface: OffscreenSurface): void {
   ctx.restore();
 }
 
-export function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void {
-  const surface = renderToSurface(frame, draw);
-  if (!surface) {
-    draw(frame);
-    return;
-  }
-  const { ctx } = frame;
-  const baseAlpha = ctx.globalAlpha * clamp01(options.alpha ?? 1);
-  const strength = clamp01(options.strength ?? 0.9);
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.shadowColor = options.color ?? frame.theme.accent;
-  ctx.shadowBlur = options.blur ?? 24;
-  ctx.globalAlpha = baseAlpha * strength;
-  ctx.drawImage(surface.canvas, 0, 0);
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.globalAlpha = baseAlpha;
-  ctx.drawImage(surface.canvas, 0, 0);
-  ctx.restore();
-  releaseSurface(frame.width, frame.height, surface);
-}
-
 function fullRegion(size: Size): CanvasRegion {
   return { sx: 0, sy: 0, sw: size.width, sh: size.height };
 }
 
-function paddedRegion(rect: RectLike, size: Size, pad: number): CanvasRegion {
-  const box = toRect(rect);
-  const sx = Math.max(0, Math.floor(box.x - pad));
-  const sy = Math.max(0, Math.floor(box.y - pad));
-  const ex = Math.min(size.width, Math.ceil(box.x + box.width + pad));
-  const ey = Math.min(size.height, Math.ceil(box.y + box.height + pad));
-  return { sx, sy, sw: ex - sx, sh: ey - sy };
-}
-
-interface BackdropParams {
-  blur: number;
-  tint: string;
-  tintAlpha: number;
-  blend?: GlobalCompositeOperation;
-  alpha: number;
-  rect: Rect;
-  radius: number;
-}
-
-function backdropParams(frame: Frame, options: BackdropOptions): BackdropParams {
-  return {
-    blur: options.blur ?? 18,
-    tint: options.tint ?? frame.theme.background,
-    tintAlpha: clamp01(options.tintAlpha ?? (options.tint === undefined ? 0.25 : 0.4)),
-    blend: options.blend,
-    alpha: clamp01(options.alpha ?? 1),
-    rect: toRect(options.rect ?? [0, 0, frame.width, frame.height]),
-    radius: options.radius ?? 0,
-  };
-}
-
-function blurredBackdrop(frame: Frame, params: BackdropParams): boolean {
-  if (params.blur <= 0) {
-    return false;
+function tintHalo(surface: OffscreenSurface, size: Size, tint: string): void {
+  if (tint === 'transparent') {
+    return;
   }
-  const region = paddedRegion(params.rect, frame.size, params.blur * 2);
-  return blurCanvasRegion(frame.ctx, region, params.blur);
-}
-
-export function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void {
-  const params = backdropParams(frame, options);
-  const { ctx } = frame;
+  const { ctx } = surface;
   ctx.save();
-  ctx.globalAlpha *= params.alpha;
-  roundedRectPath(ctx, params.rect, params.radius);
-  ctx.clip();
-  const blurred = blurredBackdrop(frame, params);
-  ctx.globalAlpha *= blurred ? params.tintAlpha : Math.min(1, params.tintAlpha + 0.2);
-  if (params.blend !== undefined) {
-    ctx.globalCompositeOperation = params.blend;
-  }
-  ctx.fillStyle = params.tint;
-  const { rect } = params;
-  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, size.width, size.height);
   ctx.restore();
 }
 
-function linearMask(ctx: CanvasRenderingContext2D, frame: Frame, options: MaskOptions): void {
-  const angle = ((options.angle ?? 0) * Math.PI) / 180;
-  const dir: Vec2 = [Math.cos(angle), Math.sin(angle)];
-  const halfExtent = (Math.abs(frame.width * dir[0]) + Math.abs(frame.height * dir[1])) / 2;
-  const center: Vec2 = [frame.width / 2, frame.height / 2];
-  const from: Vec2 = [center[0] - dir[0] * halfExtent, center[1] - dir[1] * halfExtent];
-  const to: Vec2 = [center[0] + dir[0] * halfExtent, center[1] + dir[1] * halfExtent];
-  const feather = clamp01(options.feather ?? 0.3);
-  const gradient = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(Math.max(0, 1 - feather), 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, frame.width, frame.height);
+function directGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void {
+  const { ctx } = frame;
+  ctx.save();
+  ctx.shadowColor = options.tint ?? frame.theme.accent;
+  ctx.shadowBlur = options.blur ?? 24;
+  ctx.globalAlpha *= clamp01(options.strength ?? 0.85);
+  draw(frame);
+  ctx.restore();
 }
 
-function radialMask(ctx: CanvasRenderingContext2D, frame: Frame, options: MaskOptions): void {
+export function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void {
+  const crisp = renderToSurface(frame, draw);
+  if (!crisp) {
+    directGlow(frame, options, draw);
+    return;
+  }
+  const halo = renderToSurface(frame, (inner) => {
+    inner.ctx.drawImage(crisp.canvas, 0, 0);
+  });
+  if (!halo) {
+    blitSurface(frame, crisp);
+    releaseSurface(frame.width, frame.height, crisp);
+    return;
+  }
+  blurCanvasRegion(halo.ctx, fullRegion(frame.size), options.blur ?? 24);
+  tintHalo(halo, frame.size, options.tint ?? frame.theme.accent);
+  const { ctx } = frame;
+  const baseAlpha = ctx.globalAlpha;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = baseAlpha * clamp01(options.strength ?? 0.85);
+  ctx.drawImage(halo.canvas, 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = baseAlpha;
+  ctx.drawImage(crisp.canvas, 0, 0);
+  ctx.restore();
+  releaseSurface(frame.width, frame.height, halo);
+  releaseSurface(frame.width, frame.height, crisp);
+}
+
+function maskRect(frame: Frame, options: MaskOptions): Rect {
+  return toRect(options.rect ?? [0, 0, frame.width, frame.height]);
+}
+
+function hardMask(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): boolean {
+  const shape = options.shape ?? 'circle';
+  if (options.invert) {
+    return false;
+  }
+  if (shape === 'rect') {
+    frame.withClip({ rect: maskRect(frame, options), radius: options.cornerRadius }, () =>
+      draw(frame),
+    );
+    return true;
+  }
   const center = options.center ?? [frame.width / 2, frame.height / 2];
-  const outer = (options.radius ?? 0.75) * (Math.max(frame.width, frame.height) / 2);
-  const inner = Math.max(0, Math.min(0.999, options.inner ?? 0.55));
-  if (outer <= 0) {
+  const radius = options.radius ?? Math.min(frame.width, frame.height) * 0.35;
+  frame.withClip({ circle: { center, radius } }, () => draw(frame));
+  return true;
+}
+
+function paintMaskShape(ctx: CanvasRenderingContext2D, frame: Frame, options: MaskOptions): void {
+  ctx.clearRect(0, 0, frame.width, frame.height);
+  ctx.fillStyle = 'rgba(255, 255, 255, 1)';
+  const shape = options.shape ?? 'circle';
+  if (shape === 'rect') {
+    roundedRectPath(ctx, maskRect(frame, options), options.cornerRadius ?? 0);
+    ctx.fill();
+    return;
+  }
+  const center = options.center ?? [frame.width / 2, frame.height / 2];
+  const radius = options.radius ?? Math.min(frame.width, frame.height) * 0.35;
+  const feather = Math.max(0, options.feather ?? 0);
+  if (feather <= 0) {
+    ctx.beginPath();
+    ctx.arc(center[0], center[1], radius, 0, Math.PI * 2);
+    ctx.fill();
     return;
   }
   const gradient = ctx.createRadialGradient(
     center[0],
     center[1],
-    outer * inner,
+    Math.max(0, radius - feather),
     center[0],
     center[1],
-    outer,
+    radius,
   );
   gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
   gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -514,32 +530,55 @@ function radialMask(ctx: CanvasRenderingContext2D, frame: Frame, options: MaskOp
   ctx.fillRect(0, 0, frame.width, frame.height);
 }
 
-function paintMask(frame: Frame, ctx: CanvasRenderingContext2D, options: MaskOptions): void {
-  const shape = options.shape ?? 'radial';
-  ctx.save();
-  ctx.globalCompositeOperation = options.invert ? 'destination-out' : 'destination-in';
-  if (shape === 'rect') {
-    const rect = toRect(options.rect ?? [0, 0, frame.width, frame.height]);
-    roundedRectPath(ctx, rect, options.cornerRadius ?? 0);
-    ctx.fillStyle = 'rgba(255, 255, 255, 1)';
-    ctx.fill();
-  } else if (shape === 'linear') {
-    linearMask(ctx, frame, options);
-  } else {
-    radialMask(ctx, frame, options);
+function maskFallback(
+  frame: Frame,
+  options: MaskOptions,
+  draw: (frame: Frame) => void,
+  created: (OffscreenSurface | undefined)[],
+): void {
+  for (const surface of created) {
+    if (surface) {
+      releaseSurface(frame.width, frame.height, surface);
+    }
   }
-  ctx.restore();
+  if (!hardMask(frame, options, draw)) {
+    draw(frame);
+  }
+}
+
+function featherRectMask(mask: OffscreenSurface, frame: Frame, options: MaskOptions): void {
+  const feather = options.feather ?? 0;
+  const shape = options.shape ?? 'circle';
+  if (feather > 0 && shape === 'rect') {
+    blurCanvasRegion(mask.ctx, fullRegion(frame.size), feather);
+  }
+}
+
+function featheredMask(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void {
+  const surface = renderToSurface(frame, draw);
+  const mask = acquireSurface(frame.width, frame.height);
+  if (!surface || !mask) {
+    maskFallback(frame, options, draw, [surface, mask]);
+    return;
+  }
+  paintMaskShape(mask.ctx, frame, options);
+  featherRectMask(mask, frame, options);
+  const sctx = surface.ctx;
+  sctx.save();
+  sctx.globalCompositeOperation = options.invert ? 'destination-out' : 'destination-in';
+  sctx.drawImage(mask.canvas, 0, 0);
+  sctx.restore();
+  blitSurface(frame, surface);
+  releaseSurface(frame.width, frame.height, mask);
+  releaseSurface(frame.width, frame.height, surface);
 }
 
 export function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void {
-  const surface = renderToSurface(frame, draw);
-  if (!surface) {
-    draw(frame);
+  const feathered = (options.feather ?? 0) > 0;
+  if (!feathered && hardMask(frame, options, draw)) {
     return;
   }
-  paintMask(frame, surface.ctx, options);
-  blitSurface(frame, surface);
-  releaseSurface(frame.width, frame.height, surface);
+  featheredMask(frame, options, draw);
 }
 
 export function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void {

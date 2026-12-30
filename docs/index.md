@@ -8,7 +8,7 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | --- | --- |
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
-| [Effects and transitions](examples/effects.md) | Gradients, glow, vignette, grain, backdrop blur, blend modes, masks, and wipe/blur transitions. |
+| [Effects and transitions](examples/effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |

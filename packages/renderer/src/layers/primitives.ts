@@ -4,6 +4,7 @@ import { type Animatable, resolveAnimatable } from '../core/animatable.ts';
 import type { Size, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { type ElementLayer, group, LAYER_ELEMENT, type LayerTimingOptions } from '../core/layer.ts';
+import type { Paint } from '../draw/paint.ts';
 import type { PlateOptions } from '../draw/plate.ts';
 import type { RectLike, Shape, ShapeStyle } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
@@ -18,8 +19,8 @@ export type ShapeLayerOptions<K extends string = string> = Omit<
   ShapeStyle,
   'fill' | 'stroke' | 'alpha'
 > & {
-  fill?: Animatable<string, K>;
-  stroke?: Animatable<string, K>;
+  fill?: Animatable<Paint, K>;
+  stroke?: Animatable<Paint, K>;
 } & LayerTimingOptions<K>;
 
 export type ShapeLayerStyle<K extends string = string> = Shape | ShapeLayerOptions<K>;
@@ -32,9 +33,9 @@ export type TextLayerOptions<K extends string = string> = Omit<
   y: Animatable<number, K>;
   size?: Animatable<number, K>;
   fontSize?: Animatable<number, K>;
-  color?: Animatable<string, K>;
+  color?: Animatable<Paint, K>;
   outline?: Animatable<number, K>;
-  strokeColor?: Animatable<string, K>;
+  strokeColor?: Animatable<Paint, K>;
   strokeWidth?: Animatable<number, K>;
 } & LayerTimingOptions<K>;
 

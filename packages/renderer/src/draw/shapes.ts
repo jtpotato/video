@@ -1,10 +1,11 @@
 /** @layout Canvas2D shape styles and path helpers */
 
 import type { Vec2 } from '../core/camera.ts';
+import { type Paint, resolvePaint } from './paint.ts';
 
 export interface ShapeStyle {
-  fill?: string;
-  stroke?: string;
+  fill?: Paint;
+  stroke?: Paint;
   width?: number;
   lineWidth?: number;
   alpha?: number;
@@ -29,8 +30,8 @@ export function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'
 }
 
 function applyStrokeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
-  ctx.fillStyle = style.fill ?? 'transparent';
-  ctx.strokeStyle = style.stroke ?? 'transparent';
+  ctx.fillStyle = resolvePaint(ctx, style.fill);
+  ctx.strokeStyle = resolvePaint(ctx, style.stroke);
   ctx.lineWidth = style.lineWidth ?? style.width ?? 1;
   ctx.lineCap = style.lineCap ?? 'round';
   ctx.lineJoin = style.lineJoin ?? 'round';
@@ -163,7 +164,7 @@ export function drawArrow(
     headBase[1] + Math.cos(angle) * headSize * 0.45,
   );
   ctx.closePath();
-  ctx.fillStyle = style.stroke ?? style.fill ?? '#ffffff';
+  ctx.fillStyle = resolvePaint(ctx, style.stroke ?? style.fill ?? '#ffffff');
   ctx.fill();
 }
 

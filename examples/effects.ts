@@ -1,4 +1,4 @@
-/** @layout Example: gradients, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions */
+/** @layout Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions */
 
 import {
   backdrop,
@@ -6,22 +6,21 @@ import {
   circle,
   glow,
   gradient,
-  grain,
   group,
+  line,
   mask,
   rect,
   text,
   timeline,
   transitionPresets,
   video,
-  vignette,
 } from '@video/renderer';
 
 export const title = 'Effects and transitions';
 export const summary =
-  'Gradients, glow, vignette, grain, backdrop blur, blend modes, masks, and wipe/blur transitions.';
+  'Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions.';
 
-const cues = timeline({ intro: 0, cards: 0.4, wipe: 1.4, blur: 2.2, dim: 3.0, outro: 3.9 });
+const cues = timeline({ intro: 0, route: 0.3, cards: 0.8, wipe: 1.5, blur: 2.2, outro: 3.4 });
 
 export default video({
   name: 'effects',
@@ -31,42 +30,68 @@ export default video({
   duration: cues.end(0.7),
   render: [
     (f) => f.clear(),
-    gradient({
-      type: 'linear',
-      angle: 120,
-      stops: [
-        [0, '#0b1020'],
-        [0.55, '#132a4a'],
-        [1, '#2a1745'],
-      ],
-    }),
-    circle([210, 300], 130, { fill: '#1c3d63' }),
-    circle([760, 250], 150, { fill: '#3a1e52' }),
-    rect([420, 190, 220, 220], { fill: '#1a2b47', stroke: '#3c527c', width: 2 }),
-    glow(
-      text('Glow', {
-        x: 480,
-        y: 160,
-        size: 76,
-        align: 'center',
-        weight: 700,
-        color: '#f4f7ff',
-      }),
-      { color: '#58d5ff', blur: 28, strength: 0.95, at: 'intro', enter: 'fade' },
-    ),
-    group(
-      { at: 'cards', until: 'outro', stagger: 0.12, exit: 'fade' },
-      [0, 1, 2].map((index) =>
-        rect([130 + index * 240, 395, 200, 70], {
-          fill: ['#58d5ff', '#ffcf5c', '#ff6b8b'][index]!,
-          enter: transitionPresets.wipeRight,
-        }),
+    backdrop({
+      paint: gradient.linear(
+        [0, 0],
+        [960, 540],
+        [
+          [0, '#0b1020'],
+          [0.55, '#132a4a'],
+          [1, '#2a1745'],
+        ],
       ),
+      grain: { amount: 0.16, seed: 11 },
+      vignette: { strength: 0.5 },
+    }),
+    gradient({
+      type: 'radial',
+      center: [480, 300],
+      radius: 340,
+      stops: [
+        [0, 'rgba(88, 213, 255, 0.22)'],
+        [1, 'rgba(88, 213, 255, 0)'],
+      ],
+      at: 'intro',
+      enter: 'fade',
+    }),
+    circle([210, 320], 120, { fill: '#1c3d63' }),
+    circle([760, 250], 140, { fill: '#3a1e52' }),
+    glow(
+      line([240, 360], [720, 280], {
+        stroke: gradient.linear(
+          [240, 0],
+          [720, 0],
+          [
+            [0, '#58d5ff'],
+            [1, '#ff6b8b'],
+          ],
+        ),
+        width: 18,
+      }),
+      { tint: '#58d5ff', blur: 26, strength: 0.9, at: 'route', enter: 'fade' },
     ),
-    mask(circle([480, 300], 110, { fill: '#ffcf5c' }), {
-      shape: 'radial',
-      radius: 0.42,
-      inner: 0.45,
+    mask(circle([480, 300], 96, { fill: '#ffcf5c' }), {
+      shape: 'circle',
+      center: [480, 300],
+      radius: 104,
+      feather: 26,
+      at: 'route',
+      enter: transitionPresets.blur,
+    }),
+    mask(
+      rect([620, 350, 220, 110], {
+        fill: gradient.radial([730, 405], 110, [
+          [0, '#58d5ff'],
+          [1, '#3a1e52'],
+        ]),
+      }),
+      { shape: 'rect', rect: [630, 360, 200, 90], cornerRadius: 12, at: 'cards', enter: 'fade' },
+    ),
+    mask(rect([620, 200, 180, 140], { fill: '#1a2b47', stroke: '#3c527c', width: 2 }), {
+      shape: 'rect',
+      rect: [620, 200, 180, 140],
+      cornerRadius: 18,
+      feather: 10,
       at: 'cards',
       enter: 'fade',
     }),
@@ -81,35 +106,43 @@ export default video({
       }),
       'screen',
     ),
+    group(
+      { at: 'cards', until: 'outro', stagger: 0.12, exit: 'fade' },
+      [0, 1, 2].map((index) =>
+        rect([130 + index * 240, 410, 200, 64], {
+          fill: ['#58d5ff', '#ffcf5c', '#ff6b8b'][index]!,
+          enter: transitionPresets.wipeRight,
+        }),
+      ),
+    ),
     text('wipe · mask · blend', {
       x: 480,
-      y: 90,
+      y: 96,
       size: 34,
       align: 'center',
-      color: '#cfe6ff',
+      color: gradient.linear(
+        [360, 0],
+        [600, 0],
+        [
+          [0, '#cfe6ff'],
+          [1, '#ffcf5c'],
+        ],
+      ),
       at: 'blur',
       enter: { type: 'blur', duration: 0.7, blur: 16 },
       exit: 'fade',
     }),
-    backdrop({
-      blur: 16,
-      tintAlpha: 0.35,
-      at: 'dim',
-      enter: 'fade',
-      exit: 'fade',
-    }),
-    text('Backdrop blur', {
+    text('Effects', {
       x: 480,
-      y: 280,
-      size: 64,
+      y: 140,
+      size: 78,
       align: 'center',
       weight: 700,
-      at: ['dim', 0.25],
+      color: '#f4f7ff',
+      at: 'intro',
       enter: 'rise',
-      until: 'outro',
+      until: 'blur',
       exit: 'fade',
     }),
-    vignette({ at: 'intro', enter: 'fade', alpha: 0.55 }),
-    grain({ intensity: 0.16, size: 1.5, fps: 12 }),
   ],
 });

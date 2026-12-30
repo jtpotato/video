@@ -28,7 +28,7 @@ video/
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
-│   ├── effects.ts                         # Example: gradients, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
+│   ├── effects.ts                         # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
@@ -123,10 +123,11 @@ video/
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
-│       │   │   ├── effects.ts             # Frame effects: gradients, glow, vignette, grain, backdrop blur, masks
+│       │   │   ├── effects.ts             # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
+│       │   │   ├── paint.ts               # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
