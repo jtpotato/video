@@ -290,5 +290,5 @@ docs, bug fix) — not one giant final commit.
 - Use clear conventional-style messages (`feat(renderer): ...`, `fix(map): ...`,
   `docs: ...`, `chore: ...`), imperative mood, and explain non-obvious choices in the body
   when helpful.
-- **Always include the commit trailer** `Co-authored-by: OpenCode <opencode-agent[bot]@https://github.com>`.
+- **Keep commit attribution accurate:** only add co-author trailers for tools/agents that actually contributed to the commit (never add unrelated tool trailers).
 - The repository on GitHub is `jtpotato/video` (renamed from `videos-2024`).
