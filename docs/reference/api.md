@@ -423,6 +423,18 @@ Entry: `packages/renderer/src/index.ts`
 - `type RevealInput` — [src](../../packages/renderer/src/draw/chart.ts#L27)
 - `type ValueFormatter` — [src](../../packages/renderer/src/draw/chart.ts#L52)
 
+### `packages/renderer/src/draw/contrast.ts`
+
+- `function contrastRatio(a: string, b: string): number` — [src](../../packages/renderer/src/draw/contrast.ts#L56)
+- `const DARK_COAST_CONTRAST` — [src](../../packages/renderer/src/draw/contrast.ts#L65)
+- `const DARK_LAND_CONTRAST` — [src](../../packages/renderer/src/draw/contrast.ts#L64)
+- `const DARK_MAP` — [src](../../packages/renderer/src/draw/contrast.ts#L3)
+- `interface DarkMapOptions` — [src](../../packages/renderer/src/draw/contrast.ts#L96)
+- `function darkMapPalette(options: DarkMapOptions = {}): DarkMapPalette` — [src](../../packages/renderer/src/draw/contrast.ts#L109)
+- `interface DarkMapPalette` — [src](../../packages/renderer/src/draw/contrast.ts#L103)
+- `function ensureContrast(color: string, background: string, minRatio: number): string` — [src](../../packages/renderer/src/draw/contrast.ts#L71)
+- `function relativeLuminance(color: string): number` — [src](../../packages/renderer/src/draw/contrast.ts#L46)
+
 ### `packages/renderer/src/draw/dots.ts`
 
 - `interface DotCloudOptions` — [src](../../packages/renderer/src/draw/dots.ts#L5)
@@ -508,6 +520,20 @@ Entry: `packages/renderer/src/index.ts`
 - `function drawGroundLabels( frame: Frame, labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void` — [src](../../packages/renderer/src/draw/ground-labels.ts#L392)
 - `interface GroundLabel` — [src](../../packages/renderer/src/draw/ground-labels.ts#L9)
 - `interface GroundLabelsOptions` — [src](../../packages/renderer/src/draw/ground-labels.ts#L20)
+
+### `packages/renderer/src/draw/label-layout.ts`
+
+- `interface LabelInset` — [src](../../packages/renderer/src/draw/label-layout.ts#L20)
+- `interface LabelLayoutOptions` — [src](../../packages/renderer/src/draw/label-layout.ts#L51)
+- `interface LabelRect` — [src](../../packages/renderer/src/draw/label-layout.ts#L13)
+- `function layoutPlaceLabels<T = unknown>( frame: Frame, candidates: readonly PlaceLabelCandidate<T>[], options: LabelLayoutOptions = {}): PlaceLabelPlacement<T>[]` — [src](../../packages/renderer/src/draw/label-layout.ts#L224)
+- `const MIN_LABEL_PX` — [src](../../packages/renderer/src/draw/label-layout.ts#L7)
+- `function minLabelSize(height: number): number` — [src](../../packages/renderer/src/draw/label-layout.ts#L9)
+- `const PLACE_LABEL_SLOTS` — [src](../../packages/renderer/src/draw/label-layout.ts#L35)
+- `interface PlaceLabelCandidate` — [src](../../packages/renderer/src/draw/label-layout.ts#L42)
+- `interface PlaceLabelPlacement` — [src](../../packages/renderer/src/draw/label-layout.ts#L63)
+- `type PlaceLabelSide` — [src](../../packages/renderer/src/draw/label-layout.ts#L27)
+- `interface PlaceLabelSlot` — [src](../../packages/renderer/src/draw/label-layout.ts#L29)
 
 ### `packages/renderer/src/draw/label.ts`
 
@@ -596,6 +622,14 @@ Entry: `packages/renderer/src/index.ts`
 - `function terminatorDate(at: string, time: number, speed: number): Date` — [src](../../packages/renderer/src/draw/terminator.ts#L48)
 - `interface TerminatorDrawOptions` — [src](../../packages/renderer/src/draw/terminator.ts#L112)
 
+### `packages/renderer/src/draw/text-fit.ts`
+
+- `interface FittedText` — [src](../../packages/renderer/src/draw/text-fit.ts#L19)
+- `function fitText(frame: Frame, text: string, options: FitTextOptions): FittedText` — [src](../../packages/renderer/src/draw/text-fit.ts#L62)
+- `interface FitTextOptions` — [src](../../packages/renderer/src/draw/text-fit.ts#L12)
+- `const MIN_CAPTION_PX` — [src](../../packages/renderer/src/draw/text-fit.ts#L6)
+- `function minCaptionSize(height: number): number` — [src](../../packages/renderer/src/draw/text-fit.ts#L8)
+
 ### `packages/renderer/src/draw/text.ts`
 
 - `function clearMeasureCache(): void` — [src](../../packages/renderer/src/draw/text.ts#L56)
@@ -615,25 +649,25 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/theme.ts`
 
-- `function createTheme(overrides: ThemeOverrides = {}): Theme` — [src](../../packages/renderer/src/draw/theme.ts#L59)
-- `const defaultTheme` — [src](../../packages/renderer/src/draw/theme.ts#L32)
-- `const lightPrintPalette` — [src](../../packages/renderer/src/draw/theme.ts#L67)
-- `const lightPrintTheme` — [src](../../packages/renderer/src/draw/theme.ts#L83)
-- `async function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}): Promise<PrintPinStyles>` — [src](../../packages/renderer/src/draw/theme.ts#L181)
-- `interface LoadPrintPinKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L176)
-- `interface PrintBasemapOptions` — [src](../../packages/renderer/src/draw/theme.ts#L123)
-- `const printBasemapStyles` — [src](../../packages/renderer/src/draw/theme.ts#L78)
-- `const printCodeStyle` — [src](../../packages/renderer/src/draw/theme.ts#L98)
-- `function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L191)
-- `interface PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L136)
-- `interface PrintMapKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L128)
-- `function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}): PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L170)
-- `const printPinStyle` — [src](../../packages/renderer/src/draw/theme.ts#L115)
-- `type PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L144)
-- `const printStationStyle` — [src](../../packages/renderer/src/draw/theme.ts#L106)
-- `function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L146)
-- `interface Theme` — [src](../../packages/renderer/src/draw/theme.ts#L9)
-- `type ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L55)
+- `function createTheme(overrides: ThemeOverrides = {}): Theme` — [src](../../packages/renderer/src/draw/theme.ts#L71)
+- `const defaultTheme` — [src](../../packages/renderer/src/draw/theme.ts#L33)
+- `const lightPrintPalette` — [src](../../packages/renderer/src/draw/theme.ts#L79)
+- `const lightPrintTheme` — [src](../../packages/renderer/src/draw/theme.ts#L95)
+- `async function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}): Promise<PrintPinStyles>` — [src](../../packages/renderer/src/draw/theme.ts#L193)
+- `interface LoadPrintPinKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L188)
+- `interface PrintBasemapOptions` — [src](../../packages/renderer/src/draw/theme.ts#L135)
+- `const printBasemapStyles` — [src](../../packages/renderer/src/draw/theme.ts#L90)
+- `const printCodeStyle` — [src](../../packages/renderer/src/draw/theme.ts#L110)
+- `function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L203)
+- `interface PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L148)
+- `interface PrintMapKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L140)
+- `function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}): PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L182)
+- `const printPinStyle` — [src](../../packages/renderer/src/draw/theme.ts#L127)
+- `type PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L156)
+- `const printStationStyle` — [src](../../packages/renderer/src/draw/theme.ts#L118)
+- `function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L158)
+- `interface Theme` — [src](../../packages/renderer/src/draw/theme.ts#L10)
+- `type ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L56)
 
 ### `packages/renderer/src/layers/audio.ts`
 
