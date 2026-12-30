@@ -200,16 +200,15 @@ tint, border, shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPale
 
 Data lives in `@video/data`. Declare lazy `datasets(import.meta.url)` descriptors in
 `defineScene({ data })`; run `bun run data:fetch <project>` to download and adapt them
-into gitignored `src/data/` caches (`--refresh`, `--offline`, `--wait`/`--no-wait`,
+into gitignored caches (`--refresh`, `--offline`, `--wait`/`--no-wait`,
 `--concurrency`, `--timeout`, `--json`; `data:status`, `data:clean`, `data:adapt`).
-Renders read cache only; missing-data errors name the command and another worktree to
-copy from. Legacy loaders (`loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain`,
-`loadWorldMap`, route helpers `routeStation`, `routeSegment`, `joinRoutes`, `routeStops`)
-still auto-fetch and cache with `attribution`; `dataFile`/`dataDir` resolve `src/data/`
-paths. Attributed data drawn through `basemapLayer`, `worldLayer`, `transitLine`,
+Renders read cache only; missing-data errors name the command and worktree to copy from. Legacy loaders (`loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain`,
+`loadWorldMap`, route helpers) still auto-fetch and cache with `attribution`;
+`dataFile`/`dataDir` resolve `src/data/` paths.
+Attributed data drawn through `basemapLayer`, `worldLayer`, `transitLine`,
 `journeyLayer`, `geologyVideo`, `createBakedBasemap`, `f.osm`, `f.geo`, `f.points` is
-credited automatically; `f.credit()`/`f.drawCredits()` and `credit` cover manual credits. See
-[guides/osm.md](guides/osm.md) and [guides/geology-terrain.md](guides/geology-terrain.md).
+credited automatically; `f.credit()`/`f.drawCredits()` and `credit` cover manual credits.
+See [guides/osm.md](guides/osm.md), [guides/geology-terrain.md](guides/geology-terrain.md).
 
 Geology: `kigamStoryData(geology)` spreads `data`, `categories`, `classify`, `attribution`
 into `geologyStory()`; declare `targets` (`select`, `around`, `radiusKm`, `pitch`,

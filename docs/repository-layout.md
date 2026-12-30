@@ -201,7 +201,8 @@ video/
 │   ├── check-agents-tokens.ts
 │   ├── examples-docs.ts                   # Generates docs/ from runnable examples/ integration checks
 │   ├── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
-│   └── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
+│   ├── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
+│   └── time.ts                            # Timed command runner: prints wall time for a script command.
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
