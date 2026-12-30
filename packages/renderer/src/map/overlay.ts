@@ -2,6 +2,8 @@
 
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { drawLabel, type PlateLabelOptions } from '../draw/label.ts';
+import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
 import { strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import {
@@ -33,10 +35,12 @@ export interface MarkerOptions {
   location: LonLat;
   /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Optional label text. */
-  label?: string;
-  /** Marker color (default `theme.accent`). */
+  /** Optional label: string draws inline stroked text; `PlaceLabel` draws a frosted plate. */
+  label?: StopLabel;
+  /** Marker color (canonical; wins over `fill`). */
   color?: string;
+  /** Alias for `color`; canonical `color` wins. */
+  fill?: string;
   /** Marker radius in screen pixels (default 10). */
   radius?: number;
   /** Shorter alias for `radius`. */
@@ -47,31 +51,33 @@ export interface MarkerOptions {
   pulse?: number;
   /** Soft shadow glow around the marker (default true). */
   glow?: boolean;
-  /** Map-scaled label offset in pixels (multiplied by `mapScale(camera)`; default `[0, -34]`). */
+  /** Explicit label offset from the marker center, screen pixels by default (auto above the marker when omitted). */
   labelOffset?: Vec2;
-  /** Text style overrides for the label. */
+  /** Coordinate space of `labelOffset` (default `'screen'`; `'map'` multiplies by map scale). */
+  labelSpace?: LabelSpace;
+  /** Inline text style overrides for string labels. */
   labelStyle?: TextStyle;
+  /** Plate options for `PlaceLabel` labels. */
+  labelOptions?: PlateLabelOptions;
 }
 
 function drawMarkerLabel(frame: Frame, at: Vec2, options: MarkerOptions, scale: number): void {
-  if (!options.label) {
-    return;
-  }
-  const [x, y] = at;
-  const [ox, oy] = options.labelOffset ?? [0, -34];
-  const style = options.labelStyle ?? {};
-  frame.text(options.label, x + ox * scale, y + oy * scale, {
-    ...style,
-    fontSize: (style.fontSize ?? frame.theme.fontSize.label) * scale,
-    color: style.color ?? frame.theme.foreground,
-    strokeColor: style.strokeColor ?? frame.theme.background,
-    strokeWidth: (style.strokeWidth ?? 6) * scale,
+  const radius = (options.radius ?? options.size ?? 10) * scale;
+  drawLabel(frame, { at, top: radius }, options.label, {
+    labelOffset: options.labelOffset,
+    labelSpace: options.labelSpace,
+    labelStyle: options.labelStyle,
+    labelOptions: options.labelOptions,
+    scale,
+    labelKind: 'marker',
   });
 }
 
 /**
  * Draw a crisp marker (with optional pulse ring and label); radius, label, and
- * offsets scale with the camera zoom.
+ * offsets scale with the camera zoom. The label uses the unified `drawLabel()`
+ * placement: omitted `labelOffset` places it above the marker, and explicit
+ * offsets are screen pixels by default.
  *
  * @param frame Current frame.
  * @param options Marker location, style, pulse, and label options.
@@ -79,8 +85,7 @@ function drawMarkerLabel(frame: Frame, at: Vec2, options: MarkerOptions, scale: 
 export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
-  const [x, y] = at;
-  const color = options.color ?? frame.theme.accent;
+  const color = options.color ?? options.fill ?? frame.theme.accent;
   const scale = mapScale(camera);
   const radius = (options.radius ?? options.size ?? 10) * scale;
   const alpha = options.alpha ?? 1;
@@ -101,7 +106,7 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
       lineWidth: 3 * scale,
       ...(options.glow !== false ? { shadowColor: color, shadowBlur: 18 * scale } : {}),
     });
-    drawMarkerLabel(frame, [x, y], options, scale);
+    drawMarkerLabel(frame, at, options, scale);
   });
   return at;
 }
@@ -179,14 +184,18 @@ export interface PinOptions {
   shadow?: boolean | PinShadow;
   /** Avatar image center-cropped into the pin head; replaces the hole when it loads. */
   image?: CanvasImageSource;
-  /** Optional label text. */
-  label?: string;
-  /** Screen-pixel offset for the label (default above the pin). */
+  /** Optional label: string draws inline stroked text; `PlaceLabel` draws a frosted plate. */
+  label?: StopLabel;
+  /** Explicit label offset from the pin tip, screen pixels by default (auto above the pin head when omitted). */
   labelOffset?: Vec2;
+  /** Coordinate space of `labelOffset` (default `'screen'`; `'map'` multiplies by map scale). */
+  labelSpace?: LabelSpace;
   /** Screen-pixel offset applied to the pin anchor (used to stand a pin beside a stop symbol). */
   screenOffset?: Vec2;
-  /** Text style overrides for the label. */
+  /** Inline text style overrides for string labels. */
   labelStyle?: TextStyle;
+  /** Plate options for `PlaceLabel` labels. */
+  labelOptions?: PlateLabelOptions;
 }
 
 /** Reusable pin style without the per-call location, label, camera, and pulse. */
@@ -333,16 +342,13 @@ function drawPinPulse(frame: Frame, at: Vec2, height: number, options: PinOption
 }
 
 function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
-  if (!options.label) {
-    return;
-  }
-  const [ox, oy] = options.labelOffset ?? [0, -height - 16];
-  frame.text(options.label, at[0] + ox, at[1] + oy, {
-    fontSize: frame.theme.fontSize.label,
-    color: frame.theme.foreground,
-    strokeColor: frame.theme.background,
-    strokeWidth: 6,
-    ...options.labelStyle,
+  drawLabel(frame, { at, top: height }, options.label, {
+    labelOffset: options.labelOffset,
+    labelSpace: options.labelSpace,
+    labelStyle: options.labelStyle,
+    labelOptions: options.labelOptions,
+    scale: 1,
+    labelKind: 'marker',
   });
 }
 

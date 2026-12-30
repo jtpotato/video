@@ -103,7 +103,7 @@ describe('transitLine layer', () => {
     transitLine({
       points: ROUTE,
       color: '#dc241f',
-      stations: [{ at: [1, 0], name: 'City Hall', code: 'NS25' }],
+      stations: [{ at: [1, 0], label: 'City Hall', code: 'NS25' }],
     })(frame);
     expect(callNames(calls)).toContain('stroke');
     const texts = fillTexts(calls);

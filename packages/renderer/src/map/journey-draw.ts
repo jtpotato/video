@@ -1,16 +1,9 @@
 /** @layout Journey drawing: leg paths, travellers, stops, vias, and arrival legs */
 
 import { clamp01, type Easing, FADE_EASE, fadeWindow, MOTION_EASE } from '../core/animation.ts';
-import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
+import { type Camera, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { TimeRef } from '../core/timeline.ts';
-import { drawLabel } from '../draw/label.ts';
-import {
-  drawPlaceLabel,
-  type PlaceLabel,
-  type PlaceLabelOptions,
-  type StopLabel,
-} from '../draw/place-label.ts';
 import {
   type JourneyLeg,
   type JourneyMarkerStyle,
@@ -21,122 +14,60 @@ import {
   type ResolvedJourneyLeg,
   resolveJourney,
 } from './journey-spec.ts';
+import { drawPin, type PinOptions, pointAlongRoute } from './overlay.ts';
+import type { LonLat } from './projection.ts';
 import {
-  drawPeakMarker,
-  drawPin,
-  type PinOptions,
-  type PinStyle,
-  pointAlongRoute,
-} from './overlay.ts';
-import { type LonLat, lonLatToWorld } from './projection.ts';
-import type { JourneyStop, JourneyStopSymbol, JourneyVia } from './stop.ts';
-import {
-  type BusOptions,
-  drawBus,
-  drawBusStop,
-  drawStation,
-  drawTrack,
-  drawTrain,
-  type StationOptions,
-  type TrainOptions,
-} from './transit.ts';
+  drawStopLabel,
+  drawStopSymbol,
+  type JourneyStop,
+  type JourneyVia,
+  type StopDrawContext,
+} from './stop.ts';
+import { type BusOptions, drawBus, drawTrack, drawTrain, type TrainOptions } from './transit.ts';
 
 const DEFAULT_LABEL_REVEAL = -0.35;
 const DEFAULT_LABEL_FADE = 0.6;
-const DEFAULT_PULSE = 1.8;
 
 /**
- * Options for `arrivalLeg()`.
- *
- * Stop decoration can be passed either as top-level `JourneyStop` fields (`label`,
- * `labelOffset`, `labelOptions`, `labelReveal`, `labelFade`, `pulse`,
- * `showBeforeArrival`, `peak`, `bus`, `alpha`) or through `stop`, which is merged last
- * and wins on conflicts. `station` styles the station badge (including its `label`
- * string); when the stop also sets `label`, the station label is ignored so only one
- * label draws.
+ * Options for `arrivalLeg()`: a thin `JourneyLeg` wrapper with arrival defaults
+ * (`mode: 'rail'`, `ease: MOTION_EASE`, `path: false`, `marker: 'pin'`, and
+ * `stop: { station: {} }`). Stop decoration lives entirely on `stop`.
  */
-export interface ArrivalLegOptions extends Partial<
-  Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset' | 'labelOptions'>
+export interface ArrivalLegOptions extends Omit<
+  JourneyLeg,
+  'mode' | 'ease' | 'path' | 'marker' | 'stop'
 > {
-  /** Ordered lon/lat waypoints ending at the arrival point. */
-  points: LonLat[];
   /** Start time in seconds, a marker name, or a `[name, offset]` reference. */
   start: TimeRef;
-  /** Travel duration in seconds. */
-  duration?: number;
-  /** End time, marker name, or `[name, offset]` reference as an alternative to `duration`. */
-  end?: TimeRef;
-  /** Intermediate stops faded in and out as the traveller passes them. */
-  via?: readonly JourneyVia[];
-  /** Fraction of the path (0..1) where travel begins (default 0). */
-  from?: number;
-  /** Station badge style for the arrival stop (location, camera, and pulse are managed by the stop). */
-  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
-  /** Arrival stop place label. */
-  label?: PlaceLabel;
-  /** Offset for the label in map-scaled pixels (default `[0, -150]`; see `PlaceLabelOptions.offset`). */
-  labelOffset?: Vec2;
-  /** Plate options for the arrival label. */
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
-  /** Pin style for the travelling marker. */
-  pin?: PinStyle;
   /** Travel mode (default `'rail'`). */
   mode?: JourneyMode;
-  /** Easing for travel progress (default `MOTION_EASE` = `easeInOutCubic`). */
+  /** Easing for travel progress (default `MOTION_EASE` = `easeInOutCubic`; matches `JourneyLeg`). */
   ease?: Easing;
   /** Leg path style, or `false` to hide the path (default `false`). */
   path?: JourneyPathStyle | false;
-  /** Stop symbol drawn at the arrival point (default `'station'`). */
-  symbol?: JourneyStopSymbol;
-  /** Extra stop decoration options merged over the top-level fields and defaults. */
-  stop?: Partial<JourneyStop>;
-}
-
-type ArrivalStopOptions = Pick<
-  ArrivalLegOptions,
-  'station' | 'label' | 'labelOffset' | 'labelOptions' | 'symbol' | 'stop'
-> &
-  Partial<Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset' | 'labelOptions'>>;
-
-function arrivalStop(options: ArrivalStopOptions): JourneyStop {
-  const { station, label, labelOffset, labelOptions, symbol, stop, ...rest } = options;
-  return {
-    symbol: symbol ?? 'station',
-    ...rest,
-    ...(labelOptions === undefined
-      ? {}
-      : { labelOptions: labelOptions as JourneyStop['labelOptions'] }),
-    ...(station === undefined ? {} : { station }),
-    ...(label === undefined ? {} : { label }),
-    labelOffset: labelOffset ?? [0, -150],
-    ...stop,
-  } as JourneyStop;
+  /** Travelling marker (default `'pin'`). */
+  marker?: JourneyMarkerStyle;
+  /** Arrival stop (default `{ station: {} }`: a default station badge). */
+  stop?: JourneyStop;
 }
 
 /**
  * Build a single-leg arrival: a pinned traveller moves along `points` and arrives at
- * a station badge and place label, with the approach path hidden.
+ * a station badge and place label, with the approach path hidden. Equivalent to a
+ * `JourneyLeg` with arrival defaults; pass the stop through `stop` (for example
+ * `stop: stationStop({ ...stationStyle, code, label })`).
  *
- * Top-level stop fields (`label`, `labelOffset`, `labelOptions`, `pulse`,
- * `showBeforeArrival`, …) configure the arrival stop; `stop` overrides them.
- *
- * @param options Arrival path, timing, and stop styling.
+ * @param options Arrival path, timing, marker, path, and stop options.
  */
 export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
-  const { points, start, duration, end, from, pin, mode, ease, path, via, ...stopOptions } =
-    options;
+  const { mode, ease, path, marker, stop, ...rest } = options;
   return {
+    ...rest,
     mode: mode ?? 'rail',
-    points,
-    start,
-    duration,
-    end,
-    from,
-    ...(via === undefined ? {} : { via }),
     ease: ease ?? MOTION_EASE,
     path: path ?? false,
-    marker: pin ? { pin } : 'pin',
-    stop: arrivalStop(stopOptions),
+    marker: marker ?? 'pin',
+    stop: stop ?? { station: {} },
   };
 }
 
@@ -287,16 +218,8 @@ function drawTraveller(draw: JourneyDraw, state: ResolvedJourney): Vec2 | undefi
   return drawTravellerPin(draw, config, state.location);
 }
 
-interface StopDraw {
-  frame: Frame;
-  camera: Camera;
-  location: LonLat;
-  stop: JourneyStop;
-  mode: JourneyMode;
-  alpha: number;
-  arrived: boolean;
-  labelAlpha: number;
-  marker: MarkerConfig['kind'];
+interface StopEntry {
+  ctx: StopDrawContext;
   showBeforeArrival: boolean;
 }
 
@@ -318,227 +241,89 @@ function stopLabelAlpha(
   });
 }
 
-function stopPulse(
-  frame: Frame,
-  stop: JourneyStop,
-  symbol: JourneyStopSymbol,
-  arrived: boolean,
-): number | undefined {
-  if (!arrived || stop.pulse === false) {
-    return undefined;
-  }
-  const period = stop.pulse ?? (symbol === 'station' || symbol === 'bus' ? DEFAULT_PULSE : 0);
-  return period > 0 ? frame.pulse(period) : undefined;
-}
-
-function defaultStopSymbol(mode: JourneyMode): JourneyStopSymbol {
-  if (mode === 'rail') {
-    return 'station';
-  }
-  if (mode === 'bus') {
-    return 'bus';
-  }
-  return 'none';
-}
-
-function stopSymbol(stop: JourneyStop, mode: JourneyMode): JourneyStopSymbol {
-  return stop.symbol ?? defaultStopSymbol(mode);
-}
-
-function drawPeakStop(draw: StopDraw, stopAlpha: number, anchor: Vec2): void {
-  const scale = mapScale(draw.camera);
-  const peak = draw.stop.peak;
-  drawPeakMarker(draw.frame, anchor, {
-    ...peak,
-    radius: (peak?.radius ?? 12) * scale,
-    lineWidth: (peak?.lineWidth ?? 3.5) * scale,
-    alpha: (peak?.alpha ?? 1) * stopAlpha,
-  });
-}
-
-function drawBusStopSymbol(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): void {
-  const { frame, stop } = draw;
-  drawBusStop(frame, {
-    ...stop.bus,
-    location: draw.location,
-    camera: draw.camera,
-    pulse: stopPulse(frame, stop, symbol, draw.arrived),
-    alpha: (stop.bus?.alpha ?? 1) * stopAlpha,
-  });
-}
-
-function drawPointStopSymbol(
-  draw: StopDraw,
-  symbol: JourneyStopSymbol,
-  stopAlpha: number,
-  anchor: Vec2,
-): void {
-  if (symbol === 'peak') {
-    drawPeakStop(draw, stopAlpha, anchor);
-    return;
-  }
-  if (symbol === 'bus') {
-    drawBusStopSymbol(draw, symbol, stopAlpha);
-  }
-}
-
-function stopAnchor(draw: StopDraw): Vec2 {
-  return draw.frame.toScreen(lonLatToWorld(draw.location), draw.camera);
-}
-
-function stopSymbolAlpha(draw: StopDraw, symbol: JourneyStopSymbol): number {
-  const base = (draw.stop.alpha ?? 1) * draw.alpha;
-  return symbol === 'peak' ? base * draw.labelAlpha : base;
-}
-
-type LegacyStationBadge = NonNullable<JourneyStop['station']> & { label?: StopLabel };
-
-function drawStationStop(draw: StopDraw, symbol: JourneyStopSymbol, stopAlpha: number): void {
-  const { frame, stop } = draw;
-  const { label: stationLabel, ...station } = (stop.station ?? {}) as LegacyStationBadge;
-  const label =
-    stop.label === undefined && stationLabel !== undefined ? { label: stationLabel } : {};
-  drawStation(frame, {
-    ...station,
-    ...label,
-    location: draw.location,
-    camera: draw.camera,
-    pulse: stopPulse(frame, stop, symbol, draw.arrived),
-    alpha: (stop.station?.alpha ?? 1) * stopAlpha,
-  });
-}
-
-function drawStopSymbolAt(
-  draw: StopDraw,
-  symbol: JourneyStopSymbol,
-  anchor: Vec2,
-  stopAlpha: number,
-): void {
-  if (symbol === 'station') {
-    drawStationStop(draw, symbol, stopAlpha);
-    return;
-  }
-  drawPointStopSymbol(draw, symbol, stopAlpha, anchor);
-}
-
-function defaultLabelOffset(marker: MarkerConfig['kind']): Vec2 {
-  if (marker === 'pin') {
-    return [0, -150];
-  }
-  return marker === 'train' ? [0, -170] : [0, -92];
-}
-
-type LabelOffsetSpace = NonNullable<PlaceLabelOptions['offsetSpace']>;
-
-function stopLabelSpace(
-  stop: JourneyStop,
-  legacy: PlaceLabelOptions | undefined,
-): LabelOffsetSpace {
-  return stop.labelSpace ?? legacy?.offsetSpace ?? 'map';
-}
-
-function drawTextStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
-  const { stop } = draw;
-  const offset = stop.labelOffset ?? defaultLabelOffset(draw.marker);
-  const legacy = stop.labelOptions as PlaceLabelOptions | undefined;
-  drawLabel(draw.frame, { at: anchor, top: 0 }, stop.label as StopLabel, {
-    ...stop.labelOptions,
-    labelOffset: offset,
-    labelSpace: stopLabelSpace(stop, legacy),
-    alpha: stopAlpha * draw.labelAlpha,
-    scale: mapScale(draw.camera),
-  });
-}
-
-function drawStopLabel(draw: StopDraw, anchor: Vec2, stopAlpha: number): void {
-  const { stop } = draw;
-  if (stop.label === undefined) {
-    return;
-  }
-  if (typeof stop.label === 'string') {
-    drawTextStopLabel(draw, anchor, stopAlpha);
-    return;
-  }
-  const legacy = stop.labelOptions as PlaceLabelOptions | undefined;
-  const offset = stop.labelOffset ?? defaultLabelOffset(draw.marker);
-  drawPlaceLabel(draw.frame, anchor, stop.label, {
-    ...legacy,
-    offset,
-    offsetSpace: stopLabelSpace(stop, legacy),
-    alpha: stopAlpha * draw.labelAlpha,
-    scale: legacy?.scale ?? mapScale(draw.camera),
-  });
-}
-
-function originStopDraw(
+function originEntry(
   draw: JourneyDraw,
   spec: JourneyOptions,
   state: ResolvedJourney,
-): StopDraw | undefined {
+): StopEntry | undefined {
   const first = spec.legs[0];
   const origin = spec.origin;
   if (!first || !origin) {
     return undefined;
   }
   return {
-    frame: draw.frame,
-    camera: draw.camera,
-    location: first.points[0] ?? state.location ?? [0, 0],
-    stop: origin,
-    mode: first.mode,
-    alpha: draw.alpha,
-    arrived: true,
-    labelAlpha: 1,
-    marker: markerConfig(first).kind,
+    ctx: {
+      frame: draw.frame,
+      camera: draw.camera,
+      location: first.points[0] ?? state.location ?? [0, 0],
+      stop: origin,
+      alpha: draw.alpha,
+      arrived: true,
+      labelAlpha: 1,
+      role: 'origin',
+    },
     showBeforeArrival: origin.showBeforeArrival !== false,
   };
 }
 
-function collectStopDraws(
+function legStopEntry(
   draw: JourneyDraw,
-  spec: JourneyOptions,
-  state: ResolvedJourney,
-): StopDraw[] {
-  const list: StopDraw[] = [];
-  const origin = originStopDraw(draw, spec, state);
-  if (origin) {
-    list.push(origin);
+  entry: ResolvedJourneyLeg,
+  explicit: boolean,
+): StopEntry | undefined {
+  const stop = entry.leg.stop;
+  const last = entry.leg.points[entry.leg.points.length - 1];
+  if (!stop || !last) {
+    return undefined;
   }
-  const explicit = spec.progress !== undefined;
-  for (const entry of state.legs) {
-    const stop = entry.leg.stop;
-    const last = entry.leg.points[entry.leg.points.length - 1];
-    if (!stop || !last) {
-      continue;
-    }
-    list.push({
+  return {
+    ctx: {
       frame: draw.frame,
       camera: draw.camera,
       location: last,
       stop,
-      mode: entry.leg.mode,
       alpha: draw.alpha,
       arrived: entry.arrived,
       labelAlpha: stopLabelAlpha(entry, stop, draw.frame.time, explicit),
-      marker: markerConfig(entry.leg).kind,
-      showBeforeArrival: stop.showBeforeArrival !== false,
-    });
-  }
-  return list;
+      role: 'stop',
+    },
+    showBeforeArrival: stop.showBeforeArrival !== false,
+  };
 }
 
-function stopVisible(entry: StopDraw): boolean {
-  return entry.arrived || entry.showBeforeArrival;
+function collectStopEntries(
+  draw: JourneyDraw,
+  spec: JourneyOptions,
+  state: ResolvedJourney,
+): StopEntry[] {
+  const entries: StopEntry[] = [];
+  const origin = originEntry(draw, spec, state);
+  if (origin) {
+    entries.push(origin);
+  }
+  const explicit = spec.progress !== undefined;
+  for (const entry of state.legs) {
+    const stop = legStopEntry(draw, entry, explicit);
+    if (stop) {
+      entries.push(stop);
+    }
+  }
+  return entries;
+}
+
+function stopVisible(entry: StopEntry): boolean {
+  return entry.ctx.arrived || entry.showBeforeArrival;
 }
 
 /**
  * Draw a multi-leg journey: each leg's path reveals as travel progresses, a pin (or train)
  * hands over at stops, and stops draw their symbol, arrival pulse, and place label.
  *
- * Pauses are just a leg's `pause`; stops default to `station` on rail legs and none elsewhere.
- * Stop symbols draw before arrival by default; set `showBeforeArrival: false` on a stop to
- * reveal it only on arrival. The returned result exposes the marker's screen position and
- * stop anchors for derived overlays.
+ * Pauses are just a leg's `pause`; stop symbols are inferred from stop fields
+ * (`station`/`peak`/`bus`), not the travel mode. Stop symbols draw before arrival by
+ * default; set `showBeforeArrival: false` on a stop to reveal it only on arrival. The
+ * returned result exposes the marker's screen position and stop anchors for derived
+ * overlays.
  *
  * @param frame Current frame.
  * @param spec Journey legs and options.
@@ -553,26 +338,23 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   for (const entry of state.legs) {
     drawLegPath(draw, entry);
   }
-  const draws = collectStopDraws(draw, spec, state);
-  const symbols = draws.map((entry) => stopSymbol(entry.stop, entry.mode));
-  const anchors = draws.map((entry) => stopAnchor(entry));
+  const entries = collectStopEntries(draw, spec, state);
+  const anchors = entries.map(({ ctx }) => frame.screen(ctx.location, ctx.camera));
   const at = drawTraveller(draw, state);
-  const stops = draws.map((entry, index) => {
+  entries.forEach((entry) => {
     if (stopVisible(entry)) {
-      const symbolAlpha = stopSymbolAlpha(entry, symbols[index]!);
-      drawStopSymbolAt(entry, symbols[index]!, anchors[index]!, symbolAlpha);
+      drawStopSymbol(entry.ctx);
     }
-    return anchors[index]!;
   });
-  draws.forEach((entry, index) => {
+  entries.forEach((entry, index) => {
     if (stopVisible(entry)) {
-      drawStopLabel(entry, stops[index]!, (entry.stop.alpha ?? 1) * entry.alpha);
+      drawStopLabel(entry.ctx, anchors[index]!);
     }
   });
   for (const entry of state.legs) {
     drawLegVia(draw, entry);
   }
-  return { state, at, stops };
+  return { state, at, stops: anchors };
 }
 
 function viaTarget(from: number, fraction: number): number {
@@ -622,34 +404,26 @@ function viaAlpha(frame: Frame, via: JourneyVia, pass: number): number {
 }
 
 function drawOneVia(draw: JourneyDraw, entry: ResolvedJourneyLeg, via: JourneyVia): void {
-  const { frame } = draw;
   const pass = viaPassTime(entry, via.fraction);
-  const alpha = viaAlpha(frame, via, pass);
-  const location = pointAlongRoute(entry.leg.points, via.fraction);
-  if (alpha <= 0.02 || !location) {
+  const alpha = viaAlpha(draw.frame, via, pass);
+  if (alpha <= 0.02) {
     return;
   }
-  const stop: JourneyStop = { labelOffset: [0, -92], ...via };
-  const stopDraw: StopDraw = {
-    frame,
+  const ctx: StopDrawContext = {
+    frame: draw.frame,
     camera: draw.camera,
-    location,
-    stop,
-    mode: entry.leg.mode,
+    location: pointAlongRoute(entry.leg.points, via.fraction),
+    stop: via,
     alpha: draw.alpha * alpha,
-    arrived: frame.time >= pass,
+    arrived: draw.frame.time >= pass,
     labelAlpha: 1,
-    marker: markerConfig(entry.leg).kind,
-    showBeforeArrival: stop.showBeforeArrival !== false,
+    role: 'via',
   };
-  if (!stopVisible(stopDraw)) {
+  if (!ctx.arrived && via.showBeforeArrival === false) {
     return;
   }
-  const symbol = stopSymbol(stop, entry.leg.mode);
-  const anchor = stopAnchor(stopDraw);
-  const stopAlpha = (stop.alpha ?? 1) * stopDraw.alpha;
-  drawStopSymbolAt(stopDraw, symbol, anchor, stopAlpha);
-  drawStopLabel(stopDraw, anchor, stopAlpha);
+  const anchor = drawStopSymbol(ctx);
+  drawStopLabel(ctx, anchor);
 }
 
 function drawLegVia(draw: JourneyDraw, entry: ResolvedJourneyLeg): void {

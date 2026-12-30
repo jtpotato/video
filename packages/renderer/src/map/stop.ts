@@ -2,15 +2,22 @@
 
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import { drawLabel, type LabelConfig, type StopLabelTiming } from '../draw/label.ts';
+import {
+  drawLabel,
+  type LabelAnchor,
+  type LabelConfig,
+  type StopLabelTiming,
+} from '../draw/label.ts';
 import type { PeakMarkerOptions } from './overlay.ts';
 import { drawPeakMarker } from './overlay.ts';
 import type { LonLat } from './projection.ts';
 import {
   type BusOptions,
+  busStopLabelAnchor,
   drawBusStop,
   drawStation,
   type StationBadge,
+  stationLabelAnchor,
   type StationSpec,
 } from './transit.ts';
 
@@ -71,6 +78,12 @@ export interface StationStopOptions extends StationSpec, StopLabelTiming {
   showBeforeArrival?: boolean;
 }
 
+function definedStopFields(fields: [keyof JourneyStop, unknown][]): Partial<JourneyStop> {
+  return Object.fromEntries(
+    fields.filter(([, value]) => value !== undefined),
+  ) as Partial<JourneyStop>;
+}
+
 /**
  * Build a `JourneyStop` from a station spec: station badge style (minus `alpha`) and
  * `code` go to `stop.station`, while `alpha`, `label`, placement/style options, and
@@ -93,7 +106,7 @@ export function stationStop(options: StationStopOptions): JourneyStop {
     showBeforeArrival,
     ...style
   } = options;
-  const fields: [keyof JourneyStop, unknown][] = [
+  const fields = definedStopFields([
     ['symbol', symbol],
     ['alpha', alpha],
     ['label', label],
@@ -105,12 +118,11 @@ export function stationStop(options: StationStopOptions): JourneyStop {
     ['labelFade', labelFade],
     ['pulse', pulse],
     ['showBeforeArrival', showBeforeArrival],
-  ];
-  const defined = Object.fromEntries(fields.filter(([, value]) => value !== undefined));
+  ]);
   return {
-    ...defined,
+    ...fields,
     station: { ...style, ...(code === undefined ? {} : { code }) },
-  } as JourneyStop;
+  };
 }
 
 /** Infer the stop symbol from an explicit `symbol` or the provided symbol field. */
@@ -140,7 +152,7 @@ export interface StopDrawContext {
   location: LonLat;
   /** Stop decoration and label. */
   stop: JourneyStop;
-  /** Overall stop opacity. */
+  /** Overall journey opacity multiplier for this stop (before stop and symbol alpha). */
   alpha: number;
   /** True once the leg has arrived (gates the arrival pulse). */
   arrived: boolean;
@@ -150,84 +162,103 @@ export interface StopDrawContext {
   role: 'origin' | 'stop' | 'via';
 }
 
-function pulsePeriod(
-  stop: JourneyStop,
-  symbol: JourneyStopSymbol,
+function stopAlpha(stop: JourneyStop, symbol: JourneyStopSymbol): number {
+  const badge =
+    symbol === 'station'
+      ? stop.station
+      : symbol === 'peak'
+        ? stop.peak
+        : symbol === 'bus'
+          ? stop.bus
+          : undefined;
+  return (stop.alpha ?? 1) * (badge?.alpha ?? 1);
+}
+
+function defaultPulse(
   role: StopDrawContext['role'],
+  symbol: JourneyStopSymbol,
 ): number | undefined {
-  if (stop.pulse === false) {
+  if (role !== 'stop' || (symbol !== 'station' && symbol !== 'bus')) {
     return undefined;
   }
-  if (stop.pulse !== undefined) {
-    return stop.pulse;
-  }
-  const isArrivalSymbol = role === 'stop' && (symbol === 'station' || symbol === 'bus');
-  return isArrivalSymbol ? 1.8 : undefined;
+  return 1.8;
 }
 
 function stopPulse(ctx: StopDrawContext, symbol: JourneyStopSymbol): number | undefined {
-  if (!ctx.arrived) {
+  if (!ctx.arrived || ctx.stop.pulse === false) {
     return undefined;
   }
-  const period = pulsePeriod(ctx.stop, symbol, ctx.role);
-  return period !== undefined && Number.isFinite(period) && period > 0
-    ? ctx.frame.pulse(period)
-    : undefined;
+  const period = ctx.stop.pulse ?? defaultPulse(ctx.role, symbol);
+  if (period === undefined || !Number.isFinite(period) || period <= 0) {
+    return undefined;
+  }
+  return ctx.frame.pulse(period);
+}
+
+function drawStationSymbol(ctx: StopDrawContext, alpha: number, pulse: number | undefined): Vec2 {
+  return drawStation(ctx.frame, {
+    ...ctx.stop.station,
+    location: ctx.location,
+    camera: ctx.camera,
+    alpha,
+    ...(pulse === undefined ? {} : { pulse }),
+  });
+}
+
+function drawPeakSymbol(ctx: StopDrawContext, anchor: Vec2, alpha: number): void {
+  const scale = mapScale(ctx.camera);
+  const peak = ctx.stop.peak;
+  drawPeakMarker(ctx.frame, anchor, {
+    ...peak,
+    radius: (peak?.radius ?? 12) * scale,
+    lineWidth: (peak?.lineWidth ?? 3.5) * scale,
+    alpha,
+  });
+}
+
+function drawBusSymbol(ctx: StopDrawContext, alpha: number, pulse: number | undefined): Vec2 {
+  return drawBusStop(ctx.frame, {
+    ...ctx.stop.bus,
+    location: ctx.location,
+    camera: ctx.camera,
+    alpha,
+    ...(pulse === undefined ? {} : { pulse }),
+  });
 }
 
 /** Draw the stop symbol (station badge, peak marker, bus-stop badge, or nothing). */
 export function drawStopSymbol(ctx: StopDrawContext): Vec2 {
-  const { frame, camera, location, stop, alpha } = ctx;
-  const symbol = resolveStopSymbol(stop);
+  const symbol = resolveStopSymbol(ctx.stop);
+  const alpha = ctx.alpha * stopAlpha(ctx.stop, symbol);
   const pulse = stopPulse(ctx, symbol);
-  const pulseOption = pulse === undefined ? {} : { pulse };
   if (symbol === 'station') {
-    return drawStation(frame, {
-      ...stop.station,
-      location,
-      camera,
-      alpha,
-      ...pulseOption,
-    });
+    return drawStationSymbol(ctx, alpha, pulse);
   }
-  const at = frame.screen(location, camera);
+  const at = ctx.frame.screen(ctx.location, ctx.camera);
   if (symbol === 'peak') {
-    drawPeakMarker(frame, at, { ...stop.peak, alpha });
-    return at;
-  }
-  if (symbol === 'bus') {
-    return drawBusStop(frame, {
-      ...stop.bus,
-      location,
-      camera,
-      alpha,
-      ...pulseOption,
-    });
+    drawPeakSymbol(ctx, at, alpha);
+  } else if (symbol === 'bus') {
+    return drawBusSymbol(ctx, alpha, pulse);
   }
   return at;
 }
 
-function stationTop(stop: JourneyStop, scale: number): number {
-  const radius = (stop.station?.radius ?? 13) * scale;
-  if (!stop.station?.code) {
-    return radius;
-  }
-  const codeHeight = Math.round((stop.station.codeStyle?.fontSize ?? 20) * scale * 1.7);
-  return Math.max(radius, radius * 0.7 + codeHeight);
-}
-
-function labelTop(stop: JourneyStop, symbol: JourneyStopSymbol, camera: Camera): number {
-  const scale = mapScale(camera);
+function stopLabelAnchor(
+  ctx: StopDrawContext,
+  anchor: Vec2,
+  symbol: JourneyStopSymbol,
+): LabelAnchor {
+  const scale = mapScale(ctx.camera);
   if (symbol === 'station') {
-    return stationTop(stop, scale);
+    return stationLabelAnchor(ctx.frame, anchor, { ...ctx.stop.station, camera: ctx.camera });
   }
   if (symbol === 'peak') {
-    return (stop.peak?.radius ?? 12) * scale;
+    return { at: anchor, top: (ctx.stop.peak?.radius ?? 12) * scale };
   }
   if (symbol === 'bus') {
-    return ((stop.bus?.size ?? 28) / 2 + 3) * scale;
+    return busStopLabelAnchor(anchor, ctx.stop.bus ?? {}, scale);
   }
-  return 0;
+  return { at: anchor, top: 0 };
 }
 
 /** Draw the stop label with unified auto placement / offset contract. */
@@ -237,13 +268,13 @@ export function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void {
     return;
   }
   const symbol = resolveStopSymbol(stop);
-  const top = labelTop(stop, symbol, camera);
-  drawLabel(frame, { at: anchor, top }, stop.label, {
+  const labelAnchor = stopLabelAnchor(ctx, anchor, symbol);
+  drawLabel(frame, labelAnchor, stop.label, {
     labelOffset: stop.labelOffset,
     labelSpace: stop.labelSpace,
     labelStyle: stop.labelStyle,
     labelOptions: stop.labelOptions,
-    alpha: alpha * labelAlpha,
+    alpha: alpha * stopAlpha(stop, symbol) * labelAlpha,
     scale: mapScale(camera),
     labelKind: 'station',
   });

@@ -101,6 +101,98 @@ describe('screen-space overlays', () => {
   });
 });
 
+describe('marker and pin labels', () => {
+  test('marker string label is placed automatically above the marker', () => {
+    const { frame, calls } = makeFrame();
+    const at = drawMarker(frame, { location: [0, 0], label: 'Origin' });
+    const scale = frame.mapScale;
+    const call = calls.find((c) => c.name === 'fillText' && c.args[0] === 'Origin')!;
+    expect(call.args[1]).toBeCloseTo(at[0], 6);
+    expect(call.args[2]).toBeCloseTo(at[1] - 10 * scale - 12 - (26 * scale) / 2, 6);
+  });
+});
+
+describe('marker label offsets', () => {
+  test('marker labelOffset is screen pixels by default and labelSpace map scales', () => {
+    const { frame, calls } = makeFrame();
+    const at = drawMarker(frame, {
+      location: [0, 0],
+      label: 'Origin',
+      labelOffset: [15, -40],
+    });
+    const call = calls.find((c) => c.name === 'fillText' && c.args[0] === 'Origin')!;
+    expect(call.args[1]).toBeCloseTo(at[0] + 15, 6);
+    expect(call.args[2]).toBeCloseTo(at[1] - 40, 6);
+
+    const map = makeFrame();
+    const mapAt = drawMarker(map.frame, {
+      location: [0, 0],
+      label: 'Origin',
+      labelOffset: [15, -40],
+      labelSpace: 'map',
+    });
+    const mapCall = map.calls.find((c) => c.name === 'fillText' && c.args[0] === 'Origin')!;
+    const scale = map.frame.mapScale;
+    expect(mapCall.args[1]).toBeCloseTo(mapAt[0] + 15 * scale, 6);
+    expect(mapCall.args[2]).toBeCloseTo(mapAt[1] - 40 * scale, 6);
+  });
+});
+
+describe('marker fill alias', () => {
+  test('marker fill alias loses to canonical color', () => {
+    const fillOnly = makeFrame();
+    drawMarker(fillOnly.frame, { location: [0, 0], fill: '#00ff00' });
+    expect(fillOnly.writes).toContainEqual({ name: 'fillStyle', value: '#00ff00' });
+    const both = makeFrame();
+    drawMarker(both.frame, { location: [0, 0], color: '#ff0000', fill: '#00ff00' });
+    expect(both.writes).toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+    expect(both.writes).not.toContainEqual({ name: 'fillStyle', value: '#00ff00' });
+  });
+});
+
+describe('marker and pin plates', () => {
+  test('accept PlaceLabel plates auto-placed above the symbol', () => {
+    const centered = { x: 2048, y: 2048, zoom: 480, rotation: 0 };
+    const marker = makeFrame(0, centered);
+    const markerAt = drawMarker(marker.frame, {
+      location: [0, 0],
+      label: { primary: 'Seoul' },
+    });
+    const markerScale = marker.frame.mapScale;
+    const markerArgs = marker.calls.find((c) => c.name === 'fillRect')!.args as number[];
+    expect(markerArgs[1]! + markerArgs[3]!).toBeCloseTo(markerAt[1] - 10 * markerScale - 12, 5);
+    expect(markerArgs[3]!).toBeCloseTo(72 * markerScale, 5);
+
+    const pin = makeFrame(0, centered);
+    const pinAt = drawPin(pin.frame, {
+      location: [0, 0],
+      size: 80,
+      label: { primary: 'Seoul' },
+    });
+    const pinArgs = pin.calls.find((c) => c.name === 'fillRect')!.args as number[];
+    expect(pinArgs[1]! + pinArgs[3]!).toBeCloseTo(pinAt[1] - 80 - 12, 5);
+    expect(pinArgs[3]!).toBeCloseTo(72, 5);
+  });
+});
+
+describe('pin label placement', () => {
+  test('pin label is constant screen size and auto-placed above the pin head', () => {
+    const { frame, calls } = makeFrame();
+    const at = drawPin(frame, { location: [0, 0], label: 'Pin', size: 80 });
+    const call = calls.find((c) => c.name === 'fillText' && c.args[0] === 'Pin')!;
+    expect(call.args[1]).toBeCloseTo(at[0], 6);
+    expect(call.args[2]).toBeCloseTo(at[1] - 80 - 12 - 13, 6);
+
+    const zoomed = makeFrame(0, { ...camera, zoom: 4000 });
+    drawPin(zoomed.frame, { location: [0, 0], label: 'Pin', size: 80 });
+    expect(zoomed.writes).toContainEqual({
+      name: 'font',
+      value: '500 26px "Noto Sans", "Noto Sans KR", sans-serif',
+    });
+    expect(zoomed.writes).toContainEqual({ name: 'lineWidth', value: 6 });
+  });
+});
+
 describe('peakMarker', () => {
   test('draws a white circle with an ink triangle at a screen point', () => {
     const { ctx, calls, writes } = createMockCtx();

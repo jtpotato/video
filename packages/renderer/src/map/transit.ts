@@ -4,8 +4,13 @@ import type { Easing } from '../core/animation.ts';
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { Draw, TimeRef } from '../core/scene.ts';
-import type { LabelConfig } from '../draw/label.ts';
-import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
+import {
+  drawLabel,
+  type LabelAnchor,
+  type LabelConfig,
+  type PlateLabelOptions,
+} from '../draw/label.ts';
+import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
@@ -261,71 +266,13 @@ function drawCodeBadge(frame: Frame, draw: StationDraw): void {
   });
 }
 
-/** Label drawn beside a station badge: plain text or a `PlaceLabel` frosted plate. */
-export type StationLabel = string | PlaceLabel;
+/** Label drawn beside a station badge. @deprecated Use `StopLabel`. */
+export type StationLabel = StopLabel;
 
-const DEFAULT_TEXT_LABEL_OFFSET: Vec2 = [0, -46];
-const DEFAULT_PLATE_LABEL_OFFSET: Vec2 = [0, -120];
-
-function isPlaceLabel(label: StationLabel | undefined): label is PlaceLabel {
-  return typeof label === 'object' && label !== null;
-}
-
-interface StationLabelDraw {
-  frame: Frame;
-  at: Vec2;
-  options: StationOptions;
-  scale: number;
-}
-
-function drawPlaceLabelAt(draw: StationLabelDraw, label: PlaceLabel): void {
-  const { frame, at, options, scale } = draw;
-  drawPlaceLabel(frame, at, label, {
-    ...options.labelOptions,
-    offset: options.labelOffset ?? DEFAULT_PLATE_LABEL_OFFSET,
-    scale: options.labelOptions?.scale ?? scale,
-  });
-}
-
-function drawStationText(draw: StationLabelDraw, label: string): void {
-  const { frame, at, options, scale } = draw;
-  const [x, y] = at;
-  const [ox, oy] = options.labelOffset ?? DEFAULT_TEXT_LABEL_OFFSET;
-  const style = options.labelStyle ?? {};
-  frame.text(label, x + ox * scale, y + oy * scale, {
-    ...style,
-    fontSize: (style.fontSize ?? frame.theme.fontSize.label) * scale,
-    color: style.color ?? frame.theme.foreground,
-    strokeColor: style.strokeColor ?? frame.theme.background,
-    strokeWidth: (style.strokeWidth ?? 6) * scale,
-  });
-}
-
-function drawStationLabel(draw: StationLabelDraw): void {
-  const label = draw.options.label;
-  if (!label) {
-    return;
-  }
-  if (isPlaceLabel(label)) {
-    drawPlaceLabelAt(draw, label);
-    return;
-  }
-  drawStationText(draw, label);
-}
-
-/** Options for `drawStation()` / `f.station()`. */
-export interface StationOptions {
-  /** Station location in lon/lat degrees. */
-  location: LonLat;
-  /** Camera to draw with (default `frame.camera`). */
-  camera?: Camera;
-  /**
-   * Optional station label: plain text, or a `PlaceLabel` two-line frosted plate.
-   * String labels are styled with `labelStyle`; plate labels use `labelOptions`.
-   */
-  label?: StationLabel;
-  /** Small line/station code badge, e.g. "408". */
-  code?: string;
+/** Reusable station badge visuals only (no location, code, pulse, or label). */
+export interface StationStyle {
+  /** Core radius in screen pixels (default 13). */
+  radius?: number;
   /** Ring and accent color (default `theme.accent`). */
   color?: string;
   /** Core fill (default `theme.background`). */
@@ -334,45 +281,64 @@ export interface StationOptions {
   dotColor?: string;
   /** Ring stroke width in screen pixels (default 4). */
   ringWidth?: number;
-  /** Core radius in screen pixels (default 13). */
-  radius?: number;
-  /** Shorter alias for `radius`. */
-  size?: number;
   /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** 0..1 expanding ring progress, e.g. `f.pulse(1.8)`. */
-  pulse?: number;
   /** Soft shadow glow around the core (default false). */
   glow?: boolean;
   /** Translucent halo behind the core (default false). */
   halo?: boolean;
   /** Code pill styling overrides. */
   codeStyle?: StationCodeStyle;
-  /**
-   * Map-scaled label offset in pixels (multiplied by `mapScale(camera)`).
-   * Defaults to `[0, -46]` for text labels and `[0, -120]` for `PlaceLabel` plates.
-   */
-  labelOffset?: Vec2;
-  /** Text style overrides for a string label. */
-  labelStyle?: TextStyle;
-  /**
-   * Plate, padding, and text options for a `PlaceLabel` label. The offset comes from
-   * `labelOffset` and opacity from the station's `alpha`.
-   */
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
 }
 
-/** Reusable station style without the per-call location, label, code, camera, and pulse. */
-export type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+/** Station badge style plus its code pill text (a stop's label lives on the stop). */
+export type StationBadge = StationStyle & { code?: string };
 
-/** Reusable station badge visuals only (no location, code, pulse, or label). */
-export type StationBadge = Pick<
-  StationStyle,
-  'radius' | 'color' | 'fill' | 'dotColor' | 'ringWidth' | 'alpha' | 'glow' | 'halo' | 'codeStyle'
-> & { code?: string };
-
-/** Complete station specification: badge style + code + label config. */
+/** Complete station specification: badge style + code + label config. Spreadable into `f.station` and `transitLine` stations. */
 export interface StationSpec extends StationBadge, LabelConfig {}
+
+/** Options for `drawStation()` / `f.station()`. */
+export interface StationOptions extends StationSpec {
+  /** Station location in lon/lat degrees. */
+  location: LonLat;
+  /** Camera to draw with (default `frame.camera`). */
+  camera?: Camera;
+  /** 0..1 expanding ring progress, e.g. `f.pulse(1.8)` (draw-primitive progress, not a period). */
+  pulse?: number;
+}
+
+/** Options for `stationLabelAnchor()`. */
+export interface StationLabelAnchorOptions extends StationBadge {
+  /** Camera used for map scale (default `frame.camera`). */
+  camera?: Camera;
+}
+
+/**
+ * Screen anchor for a station label: the badge center plus the symbol's top
+ * clearance (badge radius, or above the code pill when `code` is set).
+ */
+export function stationLabelAnchor(
+  frame: Frame,
+  at: Vec2,
+  options: StationLabelAnchorOptions = {},
+): LabelAnchor {
+  const scale = mapScale(options.camera ?? frame.camera);
+  const radius = (options.radius ?? 13) * scale;
+  const codeHeight = options.code
+    ? Math.round((options.codeStyle?.fontSize ?? 20) * scale * 1.7)
+    : 0;
+  const top = options.code ? Math.max(radius, radius * 0.7 + codeHeight) : radius;
+  return { at, top };
+}
+
+/** Screen anchor for a bus-stop label: the badge center plus its top clearance. */
+export function busStopLabelAnchor(
+  at: Vec2,
+  options: Pick<BusOptions, 'size'> = {},
+  scale = 1,
+): LabelAnchor {
+  return { at, top: ((options.size ?? 28) / 2 + 3) * scale };
+}
 
 interface StationDraw {
   at: Vec2;
@@ -406,11 +372,27 @@ function drawStationCore(frame: Frame, draw: StationDraw): void {
   frame.circle(at, radius * 0.34, { fill: options.dotColor ?? frame.theme.foreground });
 }
 
+function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale: number): void {
+  if (options.label === undefined) {
+    return;
+  }
+  const anchor = stationLabelAnchor(frame, at, options);
+  drawLabel(frame, anchor, options.label, {
+    labelOffset: options.labelOffset,
+    labelSpace: options.labelSpace,
+    labelStyle: options.labelStyle,
+    labelOptions: options.labelOptions,
+    scale,
+    labelKind: 'station',
+  });
+}
+
 /**
  * Draw a transit station badge with optional pulse ring, code badge, and label.
- * `label` may be plain text (stroked text scaled with the camera) or a `PlaceLabel`
- * frosted plate (drawn via `drawPlaceLabel`). Badge size, code pill, label, and offsets
- * scale with the camera zoom.
+ * `label` may be a string (inline stroked text) or a `PlaceLabel` frosted plate,
+ * drawn through the unified `drawLabel()` path; omitted `labelOffset` places the
+ * label above the badge (clearing the code pill when `code` is set). Badge size,
+ * code pill, label, and offsets scale with the camera zoom.
  *
  * @param frame Current frame.
  * @param options Station location, badge, pulse, code, and label options.
@@ -420,7 +402,7 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const at = locationToScreen(options.location, frame, camera);
   const color = options.color ?? frame.theme.accent;
   const scale = mapScale(camera);
-  const radius = (options.radius ?? options.size ?? 13) * scale;
+  const radius = (options.radius ?? 13) * scale;
   const draw: StationDraw = { at, radius, color, options, scale };
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
@@ -430,9 +412,7 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
     if (options.code) {
       drawCodeBadge(frame, draw);
     }
-    if (options.label) {
-      drawStationLabel({ frame, at, options, scale });
-    }
+    drawStationLabel(frame, options, at, scale);
   });
   return at;
 }
@@ -680,8 +660,8 @@ export interface ArrivalOptions {
   ease?: Easing;
   /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Station label: plain text or a `PlaceLabel` frosted plate. */
-  label?: StationLabel;
+  /** Station label: a string draws inline stroked text; a `PlaceLabel` draws a frosted plate. */
+  label?: StopLabel;
   /** Station code badge text. */
   code?: string;
   /** Pulse period in seconds after arrival; 0 disables (default 1.8). */
@@ -698,8 +678,8 @@ export interface ArrivalOptions {
   pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse'>;
   /** Train style overrides. */
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
-  /** Station style overrides. */
-  station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+  /** Station badge visuals (label lives on the arrival options). */
+  station?: StationStyle;
 }
 
 function alphaScale(base: number | undefined, parent = 1): number {
@@ -816,38 +796,24 @@ export function drawArrival(frame: Frame, options: ArrivalOptions): Vec2 {
 }
 
 /** One station badge declared on a `transitLine()`. */
-export interface TransitLineStation {
+export interface TransitLineStation extends StationSpec {
   /** Station location `[lon, lat]` in degrees. */
   at: LonLat;
-  /**
-   * Station name used as the label: plain text or a `PlaceLabel` frosted plate.
-   * Omit for a badge with no label.
-   */
-  name?: StationLabel;
-  /** Label when it differs from `name`: plain text or a `PlaceLabel` frosted plate (default `name`). */
-  label?: StationLabel;
-  /** Code pill text, e.g. `'NS25'` or `'409'`. */
-  code?: string;
-  /** Badge accent color (default `style.color`, then the line color). */
-  color?: string;
-  /**
-   * Map-scaled label offset in pixels (multiplied by `mapScale(camera)`). Defaults to
-   * `[0, 40]` for text labels and `[0, 110]` for `PlaceLabel` plates.
-   */
-  labelOffset?: Vec2;
-  /** Opacity multiplier for the badge and label (default 0.95). */
-  alpha?: number;
-  /** Arrival pulse period in seconds, or `false` to disable (default false). */
+  /** Arrival pulse period in seconds, or `false` to disable (default `false`). */
   pulse?: number | false;
-  /** Station style overrides merged over the line station style. */
-  style?: Partial<StationStyle>;
-  /** Text style overrides for a string label, merged over the line label style. */
-  labelStyle?: TextStyle;
-  /** Plate options for a `PlaceLabel` label, merged over the line label options. */
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
 }
 
-/** Declaration for `transitLine()`: a styled line with optional station badges. */
+/**
+ * Declaration for `transitLine()`: a styled line with optional station badges.
+ *
+ * Station precedence (single-sourced): badge style `printStationStyle` <
+ * `stationStyle` < station fields (nested `codeStyle` merged key-by-key); color
+ * `station.color ?? stationStyle.color ?? line.color ?? theme.accent`; alpha
+ * `(station.alpha ?? stationStyle.alpha ?? 0.95) * (line.alpha ?? 1)`; label
+ * config `line.*` < station fields. Omitted label offsets place the label above
+ * the badge (clearing the code pill); `pulse` is a period in seconds via
+ * `frame.pulse(period)` (`false`/`0`/non-finite/negative disables; default off).
+ */
 export interface TransitLineOptions {
   /** Ordered lon/lat waypoints along the line. */
   points: LonLat[];
@@ -865,15 +831,18 @@ export interface TransitLineOptions {
   stations?: readonly TransitLineStation[];
   /**
    * Base station style merged under each station. Defaults to `printStationStyle`
-   * (white fill, ink dot, print code pill) at a compact line-map size: radius 9 and
-   * ringWidth 3.5. Pass `{ radius: 14, ringWidth: 4 }` or `printStationStyle` to match
-   * arrival station badges.
+   * (white fill, ink dot, radius 14, ring 4, print code pill), matching `f.station`
+   * and `printMapKit().stationStyle`.
    */
-  stationStyle?: Partial<StationStyle>;
-  /** Base text style merged under each string station label (default 20px muted with a 4px background stroke). */
+  stationStyle?: StationStyle;
+  /** Base label offset for line stations, screen pixels by default (station overrides). */
+  labelOffset?: Vec2;
+  /** Base label space for line stations (default `'screen'`; station overrides). */
+  labelSpace?: LabelSpace;
+  /** Base inline text style for string station labels (station overrides). */
   labelStyle?: TextStyle;
-  /** Base plate options merged under each `PlaceLabel` station label. */
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
+  /** Base plate options for `PlaceLabel` station labels (station overrides, shallow merge). */
+  labelOptions?: PlateLabelOptions;
 }
 
 function lineCasing(casing: TransitLineOptions['casing'], width: number): TrackCasing | undefined {
@@ -892,31 +861,6 @@ interface LineStationContext {
   color: string;
 }
 
-function lineStationLabelStyle(
-  frame: Frame,
-  line: TransitLineOptions,
-  station: TransitLineStation,
-): TextStyle {
-  return {
-    fontSize: 20,
-    color: frame.theme.muted,
-    strokeColor: frame.theme.background,
-    strokeWidth: 4,
-    ...line.labelStyle,
-    ...station.style?.labelStyle,
-    ...station.labelStyle,
-  };
-}
-
-const LINE_STATION_STYLE: StationStyle = {
-  ...printStationStyle,
-  radius: 9,
-  ringWidth: 3.5,
-};
-
-const LINE_TEXT_LABEL_OFFSET: Vec2 = [0, 40];
-const LINE_PLATE_LABEL_OFFSET: Vec2 = [0, 110];
-
 function mergeCodeStyle(
   base: StationCodeStyle | undefined,
   line: StationCodeStyle | undefined,
@@ -928,70 +872,101 @@ function mergeCodeStyle(
   return { ...base, ...line, ...station };
 }
 
-function lineStationBaseStyle(line: TransitLineOptions, station: TransitLineStation): StationStyle {
+const STATION_BADGE_KEYS = [
+  'radius',
+  'color',
+  'fill',
+  'dotColor',
+  'ringWidth',
+  'alpha',
+  'glow',
+  'halo',
+  'codeStyle',
+  'code',
+] as const;
+
+function stationBadgeFields(station: TransitLineStation): StationBadge {
+  const badge: Record<string, unknown> = {};
+  for (const key of STATION_BADGE_KEYS) {
+    if (station[key] !== undefined) {
+      badge[key] = station[key];
+    }
+  }
+  return badge as StationBadge;
+}
+
+function resolveLineStationBadge(
+  line: TransitLineOptions,
+  station: TransitLineStation,
+): StationBadge {
+  const base = line.stationStyle ?? {};
+  const stationBadge = stationBadgeFields(station);
   return {
-    ...LINE_STATION_STYLE,
-    ...line.stationStyle,
-    ...station.style,
-    codeStyle: mergeCodeStyle(
-      LINE_STATION_STYLE.codeStyle,
-      line.stationStyle?.codeStyle,
-      station.style?.codeStyle,
-    ),
+    ...printStationStyle,
+    ...base,
+    ...stationBadge,
+    codeStyle: mergeCodeStyle(printStationStyle.codeStyle, base.codeStyle, stationBadge.codeStyle),
   };
 }
 
-function lineStationColor(
-  line: TransitLineOptions,
-  station: TransitLineStation,
-  fallback: string,
-): string {
-  return station.color ?? station.style?.color ?? line.stationStyle?.color ?? fallback;
+function mergeLabelStyle(
+  line: TextStyle | undefined,
+  station: TextStyle | undefined,
+): TextStyle | undefined {
+  if (line === undefined && station === undefined) {
+    return undefined;
+  }
+  return { ...line, ...station };
 }
 
-function lineStationAlpha(line: TransitLineOptions, station: TransitLineStation): number {
-  const base = station.alpha ?? station.style?.alpha ?? line.stationStyle?.alpha ?? 0.95;
-  return base * (line.alpha ?? 1);
+function mergeLabelOptions(
+  line: PlateLabelOptions | undefined,
+  station: PlateLabelOptions | undefined,
+): PlateLabelOptions | undefined {
+  if (line === undefined && station === undefined) {
+    return undefined;
+  }
+  return { ...line, ...station };
 }
 
-function lineStationOffset(
-  line: TransitLineOptions,
-  station: TransitLineStation,
-  label: StationLabel | undefined,
-): Vec2 {
-  return (
-    station.labelOffset ??
-    station.style?.labelOffset ??
-    line.stationStyle?.labelOffset ??
-    (isPlaceLabel(label) ? LINE_PLATE_LABEL_OFFSET : LINE_TEXT_LABEL_OFFSET)
-  );
+function compactLabelConfig(fields: LabelConfig): LabelConfig {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as LabelConfig;
 }
 
-function lineStationLabelOptions(
+function resolveLineStationLabel(
   line: TransitLineOptions,
   station: TransitLineStation,
-): Omit<PlaceLabelOptions, 'offset' | 'alpha'> {
-  return {
-    ...line.labelOptions,
-    ...station.style?.labelOptions,
-    ...station.labelOptions,
-  };
+): LabelConfig {
+  return compactLabelConfig({
+    label: station.label,
+    labelOffset: station.labelOffset ?? line.labelOffset,
+    labelSpace: station.labelSpace ?? line.labelSpace,
+    labelStyle: mergeLabelStyle(line.labelStyle, station.labelStyle),
+    labelOptions: mergeLabelOptions(line.labelOptions, station.labelOptions),
+  });
+}
+
+function lineStationPulse(frame: Frame, pulse: TransitLineStation['pulse']): number | undefined {
+  if (typeof pulse !== 'number' || !Number.isFinite(pulse) || pulse <= 0) {
+    return undefined;
+  }
+  return frame.pulse(pulse);
 }
 
 function drawLineStation(ctx: LineStationContext, station: TransitLineStation): void {
-  const { frame, line, color } = ctx;
-  const label = station.label ?? station.name;
-  drawStation(frame, {
-    ...lineStationBaseStyle(line, station),
+  const badge = resolveLineStationBadge(ctx.line, station);
+  const label = resolveLineStationLabel(ctx.line, station);
+  const color = station.color ?? ctx.line.stationStyle?.color ?? ctx.color;
+  const alpha = (station.alpha ?? ctx.line.stationStyle?.alpha ?? 0.95) * (ctx.line.alpha ?? 1);
+  drawStation(ctx.frame, {
+    ...badge,
+    ...label,
     location: station.at,
-    label,
-    code: station.code,
-    color: lineStationColor(line, station, color),
-    alpha: lineStationAlpha(line, station),
-    pulse: station.pulse === false ? undefined : station.pulse,
-    labelOffset: lineStationOffset(line, station, label),
-    labelStyle: lineStationLabelStyle(frame, line, station),
-    labelOptions: lineStationLabelOptions(line, station),
+    color,
+    alpha,
+    pulse: lineStationPulse(ctx.frame, station.pulse),
   });
 }
 
@@ -1000,10 +975,12 @@ function drawLineStation(ctx: LineStationContext, station: TransitLineStation): 
  * progress) and its station badges/labels in one call, using the print transit look
  * by default.
  *
- * Station labels may be plain strings (drawn below each badge by default) or
- * `PlaceLabel` plates (`{ primary, secondary }`, drawn with `drawPlaceLabel`). Badges
- * default to `printStationStyle` at a compact line-map size (radius 9, ring 3.5);
- * override them with `stationStyle` and each station's `style`.
+ * Stations are flattened `StationSpec & { at, pulse? }` entries: `label` accepts a
+ * string (inline stroked text) or a `PlaceLabel` frosted plate, both drawn through
+ * `drawStation()`/`drawLabel()`; omitted `labelOffset` places the label above the
+ * badge (clearing the code pill). Badges default to `printStationStyle` (radius 14,
+ * ring 4); override the base with `stationStyle` and individual stations with
+ * flattened fields.
  *
  * @param options Line geometry, color, track style, and stations.
  *
@@ -1013,13 +990,12 @@ function drawLineStation(ctx: LineStationContext, station: TransitLineStation): 
  *   points: telPath,
  *   color: '#734538',
  *   stations: [
- *     { at: shentonWay, name: 'Shenton Way', code: 'TE19' },
- *     { at: marinaBay, name: 'Marina Bay', code: 'TE20', labelOffset: [-115, 44] },
+ *     { at: shentonWay, label: 'Shenton Way', code: 'TE19' },
+ *     { at: marinaBay, label: 'Marina Bay', code: 'TE20' },
  *     {
  *       at: cityHall,
  *       label: { primary: 'City Hall', secondary: 'NS25 · EW13' },
  *       code: 'NS25',
- *       labelOffset: [0, 110],
  *     },
  *   ],
  * });

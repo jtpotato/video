@@ -122,12 +122,14 @@ function drawPlateLabel(
       ...base,
       offset: options.labelOffset,
       offsetSpace: options.labelSpace ?? 'screen',
+      recordLabel: false,
     });
     return;
   }
   drawPlaceLabel(frame, [anchor.at[0], anchor.at[1] - anchor.top], label, {
     ...base,
     offsetGap: LABEL_GAP,
+    recordLabel: false,
   });
 }
 

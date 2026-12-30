@@ -28,12 +28,13 @@ export type StopLabel = string | PlaceLabel;
 /** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
   /**
-   * Explicit offset from the anchor, clamped to the frame safe area. `'map'` space
-   * multiplies the offset by `scale` so the label keeps its spacing relative to its
-   * scaled text and plate; `'screen'` space uses raw screen pixels.
+   * Explicit offset from the anchor, clamped to the frame safe area. Screen pixels
+   * by default; `'map'` space multiplies the offset by `scale` so the label keeps
+   * its spacing relative to its scaled text and plate. Omit to place the plate
+   * above the anchor with its bottom edge `offsetGap` screen pixels above it.
    */
   offset?: Vec2;
-  /** Coordinate space of `offset`: `'screen'` uses raw screen pixels; `'map'` multiplies by `scale`. */
+  /** Coordinate space of `offset` (default `'screen'`; `'map'` multiplies by `scale`). */
   offsetSpace?: LabelSpace;
   /** Screen-pixel gap above the anchor when `offset` is omitted (default 12). */
   offsetGap?: number;
@@ -145,7 +146,15 @@ function isOnScreen(frame: Frame, at: Vec2): boolean {
 }
 
 function offsetFactor(options: PlaceLabelOptions, scale: number): number {
-  return (options.offsetSpace ?? 'map') === 'screen' ? 1 : scale;
+  return options.offsetSpace === 'map' ? scale : 1;
+}
+
+function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height: number): Vec2 {
+  if (options.offset !== undefined) {
+    const factor = offsetFactor(options, scale);
+    return [at[0] + options.offset[0] * factor, at[1] + options.offset[1] * factor];
+  }
+  return [at[0], at[1] - (options.offsetGap ?? 12) - height / 2];
 }
 
 /**
@@ -190,6 +199,9 @@ function drawPlateContent(draw: PlateDraw): void {
  * Draw a frosted-plate place label centered at `at` plus the configured offset,
  * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
  * (`scale`, default `frame.mapScale`); a string label draws a single primary line.
+ * Omit `offset` to place the plate above `at` with its bottom edge `offsetGap`
+ * screen pixels above it; explicit offsets are screen pixels unless `offsetSpace`
+ * is `'map'`.
  */
 export function drawPlaceLabel(
   frame: Frame,
@@ -204,9 +216,7 @@ export function drawPlaceLabel(
   const scale = options.scale ?? frame.mapScale;
   const styles = labelStyles(frame, options, scale);
   const { width, height, gap } = labelSize(frame, resolved, { styles, options, scale });
-  const [ox, oy] = options.offset ?? [0, -120];
-  const factor = offsetFactor(options, scale);
-  const [cx, cy] = clampToSafe(frame, [at[0] + ox * factor, at[1] + oy * factor], width, height);
+  const [cx, cy] = clampToSafe(frame, labelCenter(at, options, scale, height), width, height);
   const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };
   frame.withAlpha(options.alpha ?? 1, () => {
     frame.plate(

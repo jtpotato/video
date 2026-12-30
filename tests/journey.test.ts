@@ -12,10 +12,13 @@ import {
   journeyLayer,
   type JourneyLeg,
   type JourneyOptions,
+  type LabelSpace,
   linear,
+  MOTION_EASE,
   type PlaceLabelOptions,
   pointAlongRoute,
   resolveJourney,
+  stationStop,
 } from '@video/renderer';
 
 import { createMockCtx } from './helpers/mock-ctx.ts';
@@ -50,10 +53,6 @@ function twoLegs(): JourneyLeg[] {
     { mode: 'rail', points: railPoints, duration: 2, ease: linear },
     { mode: 'walk', points: walkPoints, duration: 2, pause: 1, ease: linear, from: 0.5 },
   ];
-}
-
-function hasZeroAlpha(writes: { name: string; value: unknown }[]): boolean {
-  return writes.some((write) => write.name === 'globalAlpha' && write.value === 0);
 }
 
 function labelText(calls: { name: string; args: unknown[] }[]): string {
@@ -162,7 +161,7 @@ describe('drawJourney paths and labels', () => {
     const early = makeFrame(2);
     const result = drawJourney(early.frame, labelSpec());
     expect(early.writes).toContainEqual({ name: 'strokeStyle', value: '#2f6fb0' });
-    expect(hasZeroAlpha(early.writes)).toBe(true);
+    expect(labelText(early.calls)).not.toContain('별내별가람');
     expect(result.at).toBeDefined();
     expect(result.stops).toHaveLength(1);
   });
@@ -170,7 +169,6 @@ describe('drawJourney paths and labels', () => {
   test('shows the stop label after arrival completes', () => {
     const late = makeFrame(6);
     const result = drawJourney(late.frame, labelSpec());
-    expect(hasZeroAlpha(late.writes)).toBe(false);
     expect(labelText(late.calls)).toContain('별내별가람');
     expect(labelText(late.calls)).toContain('ByeollaeByeolgaram');
     expect(result.state.index).toBe(1);
@@ -190,7 +188,11 @@ describe('drawJourney markers and stops', () => {
           pause: 1,
           ease: linear,
           marker: false,
-          stop: { symbol: 'peak', label: { primary: '애기봉', secondary: 'Aegibong · 204 m' } },
+          stop: {
+            symbol: 'peak',
+            label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+            labelReveal: -3,
+          },
         },
       ],
       {
@@ -222,7 +224,7 @@ describe('drawJourney marker visibility', () => {
 });
 
 describe('drawJourney bus mode', () => {
-  test('draws a dashed road path, bus marker, and bus stop symbol by default', () => {
+  test('draws a dashed road path, bus marker, and bus stop symbol inferred from bus field', () => {
     const { frame, calls } = makeFrame(3);
     const result = frame.journey([
       {
@@ -230,7 +232,7 @@ describe('drawJourney bus mode', () => {
         points: walkPoints,
         duration: 2,
         ease: linear,
-        stop: { label: { primary: 'NTU', secondary: 'Nanyang' } },
+        stop: { bus: {}, label: { primary: 'NTU', secondary: 'Nanyang' } },
       },
     ]);
     const scale = frame.mapScale;
@@ -256,79 +258,79 @@ describe('drawJourney bus mode', () => {
 });
 
 describe('arrivalLeg defaults', () => {
-  test('fills arrival defaults and keeps explicit overrides', () => {
+  test('fills arrival defaults and preserves inherited via', () => {
+    const via = [{ fraction: 0.5, label: 'Via' }];
     const leg = arrivalLeg({
       points: railPoints,
       start: 'go',
       duration: 2,
       from: 0.2,
-      pin: { color: '#fff' },
-      station: { code: 'A1' },
-      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
-      stop: { pulse: false },
+      via,
     });
     expect(leg.mode).toBe('rail');
+    expect(leg.ease).toBe(MOTION_EASE);
     expect(leg.path).toBe(false);
+    expect(leg.marker).toBe('pin');
+    expect(leg.stop).toEqual({ station: {} });
     expect(leg.from).toBe(0.2);
-    expect(leg.marker).toEqual({ pin: { color: '#fff' } });
-    expect(leg.stop).toEqual({
-      symbol: 'station',
+    expect(leg.via).toEqual(via);
+    expect(leg.points).toBe(railPoints);
+    expect(leg.start).toBe('go');
+    expect(leg.duration).toBe(2);
+  });
+});
+
+describe('arrivalLeg pass-through', () => {
+  test('passes marker, path, mode, timing, and stop through unchanged', () => {
+    const stop = stationStop({
+      code: '408',
+      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
+      pulse: false,
+      labelReveal: -0.5,
+      labelFade: 0.4,
+      showBeforeArrival: false,
+    });
+    const marker = { pin: { color: '#fff' } };
+    const path = { color: '#2f6fb0', width: 8 };
+    const leg = arrivalLeg({
+      points: railPoints,
+      start: 0,
+      end: 3,
+      pause: 1,
+      from: 0.2,
+      mode: 'walk',
+      ease: linear,
+      path,
+      marker,
+      stop,
+    });
+    expect(leg.mode).toBe('walk');
+    expect(leg.ease).toBe(linear);
+    expect(leg.path).toBe(path);
+    expect(leg.marker).toBe(marker);
+    expect(leg.stop).toBe(stop);
+    expect(leg.end).toBe(3);
+    expect(leg.pause).toBe(1);
+  });
+});
+
+describe('arrivalLeg legacy fields', () => {
+  test('does not merge removed top-level stop fields or pin shorthand', () => {
+    const legacy = {
+      points: railPoints,
+      start: 0,
+      duration: 2,
+      pin: { color: '#fff' },
       station: { code: 'A1' },
       label: { primary: 'Alpha', secondary: 'Alpha Stn' },
       labelOffset: [0, -150],
       pulse: false,
-    });
-  });
-});
-
-describe('arrivalLeg JourneyStop fields', () => {
-  test('accepts top-level stop fields and full station styling', () => {
-    const leg = arrivalLeg({
-      points: railPoints,
-      start: 'go',
-      duration: 2,
-      station: {
-        code: 'A1',
-        label: 'Station Text',
-        labelOffset: [0, -40],
-        labelStyle: { fontSize: 20 },
-      },
-      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
-      labelOffset: [0, -180],
-      labelReveal: -0.5,
-      labelFade: 0.4,
-      labelOptions: { paddingX: 12, offsetSpace: 'screen' },
-      pulse: false,
-      showBeforeArrival: false,
-      peak: { radius: 10 },
-    });
-    expect(leg.stop).toMatchObject({
-      symbol: 'station',
-      station: { code: 'A1', label: 'Station Text', labelOffset: [0, -40] },
-      label: { primary: 'Alpha', secondary: 'Alpha Stn' },
-      labelOffset: [0, -180],
-      labelReveal: -0.5,
-      labelFade: 0.4,
-      labelOptions: { paddingX: 12, offsetSpace: 'screen' },
-      pulse: false,
-      showBeforeArrival: false,
-      peak: { radius: 10 },
-    });
-  });
-});
-
-describe('arrivalLeg stop overrides', () => {
-  test('merges stop over top-level stop fields', () => {
-    const leg = arrivalLeg({
-      points: railPoints,
-      start: 0,
-      label: { primary: 'A', secondary: 'A' },
-      labelOffset: [0, -120],
-      pulse: 2,
-      stop: { labelOffset: [0, -200], pulse: false },
-    });
-    expect(leg.stop?.labelOffset).toEqual([0, -200]);
-    expect(leg.stop?.pulse).toBe(false);
+    } as unknown as Parameters<typeof arrivalLeg>[0];
+    const leg = arrivalLeg(legacy);
+    expect(leg.marker).toBe('pin');
+    expect(leg.stop).toEqual({ station: {} });
+    expect(leg.stop).not.toHaveProperty('label');
+    expect(leg.stop).not.toHaveProperty('labelOffset');
   });
 });
 
@@ -436,16 +438,25 @@ function plateCenterY(zoom: number, options: PlaceLabelOptions): number {
 }
 
 describe('label offset contract', () => {
-  test('placeLabel offset scales with map scale by default and stays unscaled in screen space', () => {
-    expect(plateCenterY(64, { offset: [0, -100] })).toBeCloseTo(400 - 100 * 0.62, 5);
+  test('placeLabel offset is screen pixels by default and map-scaled with offsetSpace map', () => {
+    expect(plateCenterY(64, { offset: [0, -100] })).toBeCloseTo(300, 5);
     expect(plateCenterY(480, { offset: [0, -100] })).toBeCloseTo(300, 5);
-    expect(plateCenterY(64, { offset: [0, -100], offsetSpace: 'screen' })).toBeCloseTo(300, 5);
-    expect(plateCenterY(4000, { offset: [0, -100], offsetSpace: 'screen' })).toBeCloseTo(300, 5);
+    expect(plateCenterY(4000, { offset: [0, -100] })).toBeCloseTo(300, 5);
+    expect(plateCenterY(64, { offset: [0, -100], offsetSpace: 'map' })).toBeCloseTo(
+      400 - 100 * 0.62,
+      5,
+    );
+    expect(plateCenterY(4000, { offset: [0, -100], offsetSpace: 'map' })).toBeCloseTo(
+      400 - 100 * 1.1,
+      5,
+    );
   });
+});
 
-  test('journey stop labelOptions offsetSpace screen bypasses map scaling', () => {
+describe('journey stop label offset contract', () => {
+  test('labelOffset is screen pixels by default and map-scaled with labelSpace map', () => {
     const label = { primary: 'Stop', secondary: 'Now' };
-    const stop = (labelSpace?: 'screen'): JourneyOptions => ({
+    const stop = (labelSpace?: LabelSpace): JourneyOptions => ({
       start: 0,
       legs: [
         {
@@ -463,12 +474,12 @@ describe('label offset contract', () => {
       ],
     });
     const screen = makeFrame(4);
-    const screenResult = drawJourney(screen.frame, stop('screen'));
+    const screenResult = drawJourney(screen.frame, stop());
     const screenPlate = screen.calls.find((call) => call.name === 'fillRect')!;
     const screenY = (screenPlate.args[1] as number) + (screenPlate.args[3] as number) / 2;
     expect(screenY).toBeCloseTo(screenResult.stops[0]![1] - 100, 3);
     const map = makeFrame(4);
-    const mapResult = drawJourney(map.frame, stop());
+    const mapResult = drawJourney(map.frame, stop('map'));
     const mapPlate = map.calls.find((call) => call.name === 'fillRect')!;
     const mapY = (mapPlate.args[1] as number) + (mapPlate.args[3] as number) / 2;
     expect(mapY).toBeCloseTo(mapResult.stops[0]![1] - 100 * map.frame.mapScale, 3);
@@ -540,14 +551,8 @@ describe('JourneyStop showBeforeArrival label reveal', () => {
   });
 });
 
-type StopStation = NonNullable<NonNullable<JourneyOptions['legs'][number]['stop']>['station']>;
-
-function stationWithLabel(label: string): StopStation {
-  return { code: '408', label } as unknown as StopStation;
-}
-
-describe('JourneyStop duplicate labels', () => {
-  test('ignores station.label when the stop has a place label', () => {
+describe('JourneyStop single label', () => {
+  test('stationStop draws exactly one place label and one code pill', () => {
     const { frame, calls } = makeFrame(4);
     frame.journey({
       start: 0,
@@ -557,18 +562,24 @@ describe('JourneyStop duplicate labels', () => {
           points: railPoints,
           duration: 2,
           ease: linear,
-          stop: {
-            station: stationWithLabel('Station String'),
+          stop: stationStop({
+            code: '408',
             label: { primary: '별내별가람', secondary: 'ByeollaeByeolgaram' },
-          },
+          }),
         },
       ],
     });
-    expect(labelText(calls)).toContain('별내별가람');
-    expect(labelText(calls)).not.toContain('Station String');
+    const texts = calls
+      .filter((call) => call.name === 'fillText')
+      .map((call) => String(call.args[0]));
+    expect(texts.filter((text) => text === '별내별가람')).toHaveLength(1);
+    expect(labelText(calls)).toContain('ByeollaeByeolgaram');
+    expect(texts.filter((text) => text === '408')).toHaveLength(1);
   });
+});
 
-  test('uses station.label when the stop has no place label', () => {
+describe('JourneyStop string label', () => {
+  test('stationStop with a string label draws one inline stroked label', () => {
     const { frame, calls } = makeFrame(4);
     frame.journey({
       start: 0,
@@ -578,10 +589,33 @@ describe('JourneyStop duplicate labels', () => {
           points: railPoints,
           duration: 2,
           ease: linear,
-          stop: { station: stationWithLabel('Station String') },
+          stop: stationStop({ label: 'Station Text' }),
         },
       ],
     });
-    expect(labelText(calls)).toContain('Station String');
+    expect(labelText(calls)).toContain('Station Text');
+    expect(
+      calls.filter((call) => call.name === 'strokeText' && call.args[0] === 'Station Text'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('JourneyStop unlabeled station', () => {
+  test('station badge without a stop label draws no label', () => {
+    const { frame, calls } = makeFrame(4);
+    frame.journey({
+      start: 0,
+      legs: [
+        {
+          mode: 'rail',
+          points: railPoints,
+          duration: 2,
+          ease: linear,
+          stop: { station: { code: '408' } },
+        },
+      ],
+    });
+    expect(labelText(calls)).toContain('408');
+    expect(calls.filter((call) => call.name === 'strokeText')).toHaveLength(0);
   });
 });
