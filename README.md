@@ -228,9 +228,9 @@ The root checks are split into two deliberate tiers:
   data or needs gitignored caches, so it stays cheap and offline-safe on GitHub. Keep
   video checks out of this tier.
 - **Local/agent tier — `bun run ci:local`**: the full check agents and humans run
-  locally before reporting. Builds previews, then lints, typechecks, runs all tests,
-  and runs `bun run verify` (Skia frame checks + contact sheets) for every active
-  video. This is fine to run locally and deliberately too expensive for GitHub;
+  locally before reporting. Builds previews, then lints, typechecks, and runs all
+  tests. Run `bun run verify` (Skia frame checks + contact sheets) per scene while
+  developing. This is fine to run locally and deliberately too expensive for GitHub;
   video projects can keep local data caches (`videos/*/src/data/*.json`, gitignored)
   and assets that CI never fetches.
 
@@ -249,7 +249,7 @@ inactive reference projects like `map-starter`.
 | `bun run still [project]`   | Render a single PNG frame for every scene of active projects (or one project)          |
 | `bun run build [project]`   | Build package `dist` bundles and static previews for active projects (or one project)  |
 | `bun run active`            | List active video projects from `videos.json`                                          |
-| `bun run ci:local`          | Full local/agent check: build, lint, typecheck, test, and verify active videos         |
+| `bun run ci:local`          | Full local/agent check: build, lint, typecheck, and test                               |
 | `bun run ci:github`         | GitHub-tier check: renderer/data build, lint, typecheck, and fixture tests (no videos) |
 | `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and example-doc checks in parallel     |
 | `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel (no build or video verify)       |

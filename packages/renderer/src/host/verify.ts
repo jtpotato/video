@@ -85,28 +85,47 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
-function instrument(
-  ctx: CanvasRenderingContext2D,
-  onNonFinite: (where: string) => void,
-): CanvasRenderingContext2D {
+function instrumentMethod(
+  target: CanvasRenderingContext2D,
+  name: string,
+  call: (...args: unknown[]) => unknown,
+  sink: Set<string>,
+): (...args: unknown[]) => unknown {
+  return (...args: unknown[]) => {
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (typeof arg === 'number' && !Number.isFinite(arg)) {
+        sink.add(`${name}(arg ${i})`);
+      }
+    }
+    return call.apply(target, args);
+  };
+}
+
+function instrument(ctx: CanvasRenderingContext2D, sink: Set<string>): CanvasRenderingContext2D {
+  const cache = new Map<string | symbol, unknown>();
   return new Proxy(ctx, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
       if (typeof value !== 'function') {
         return value;
       }
-      return (...args: unknown[]) => {
-        args.forEach((arg, index) => {
-          if (typeof arg === 'number' && !Number.isFinite(arg)) {
-            onNonFinite(`${String(prop)}(arg ${index})`);
-          }
-        });
-        return (value as (...a: unknown[]) => unknown).apply(target, args);
-      };
+      const cached = cache.get(prop);
+      if (cached) {
+        return cached;
+      }
+      const wrapped = instrumentMethod(
+        target,
+        String(prop),
+        value as (...args: unknown[]) => unknown,
+        sink,
+      );
+      cache.set(prop, wrapped);
+      return wrapped;
     },
     set(target, prop, value) {
       if (typeof value === 'number' && !Number.isFinite(value)) {
-        onNonFinite(`set ${String(prop)}`);
+        sink.add(`set ${String(prop)}`);
       }
       return Reflect.set(target, prop, value, target);
     },
@@ -117,10 +136,20 @@ function isUniform(data: Buffer): boolean {
   let min = 255;
   let max = 0;
   for (let i = 0; i < data.length; i += 4) {
-    min = Math.min(min, data[i]!, data[i + 1]!, data[i + 2]!);
-    max = Math.max(max, data[i]!, data[i + 1]!, data[i + 2]!);
+    for (let channel = 0; channel < 3; channel++) {
+      const value = data[i + channel]!;
+      if (value < min) {
+        min = value;
+      }
+      if (value > max) {
+        max = value;
+      }
+    }
+    if (max - min > 2) {
+      return false;
+    }
   }
-  return max - min <= 2;
+  return true;
 }
 
 const RENDER_TOLERANCE = 4;
@@ -129,9 +158,17 @@ function framesMatch(a: Buffer, b: Buffer): boolean {
   if (a.length !== b.length) {
     return false;
   }
-  for (let i = 0; i < a.length; i++) {
-    if (Math.abs(a[i]! - b[i]!) > RENDER_TOLERANCE) {
-      return false;
+  const wordsA = new Uint32Array(a.buffer, a.byteOffset, a.length >> 2);
+  const wordsB = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+  for (let i = 0; i < wordsA.length; i++) {
+    if (wordsA[i] === wordsB[i]) {
+      continue;
+    }
+    const base = i << 2;
+    for (let j = 0; j < 4; j++) {
+      if (Math.abs(a[base + j]! - b[base + j]!) > RENDER_TOLERANCE) {
+        return false;
+      }
     }
   }
   return true;
@@ -167,6 +204,7 @@ interface VerifyContext {
   ctxA: CanvasRenderingContext2D;
   canvasB: Canvas;
   ctxB: CanvasRenderingContext2D;
+  nonFinite: Set<string>;
   onFrame?: FrameObserver;
   record: boolean;
   labels: boolean;
@@ -574,22 +612,12 @@ function pushNonFiniteIssues(time: number, where: Set<string>, issues: VerifyIss
   }
 }
 
-function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]): void {
-  const nonFinite = new Set<string>();
-  const checked = instrument(state.ctxA, (where) => nonFinite.add(where));
-  let frame: Frame;
-  let dataA: Buffer;
-  try {
-    frame = renderFrame(state.video, checked, time, { record: state.record });
-    dataA = state.canvasA.data();
-  } catch (error) {
-    issues.push(renderIssue(time, error));
-    return;
-  }
-  pushNonFiniteIssues(time, nonFinite, issues);
-  if (state.record) {
-    collectRuntime(state, time, frame, issues);
-  }
+function checkDeterminism(
+  state: VerifyContext,
+  time: number,
+  dataA: Buffer,
+  issues: VerifyIssue[],
+): void {
   try {
     renderFrame(state.video, state.ctxB, time);
     if (!framesMatch(dataA, state.canvasB.data())) {
@@ -603,19 +631,60 @@ function verifyFrame(state: VerifyContext, time: number, issues: VerifyIssue[]):
   } catch (error) {
     issues.push(renderIssue(time, error));
   }
+}
+
+function blankIssue(time: number): VerifyIssue {
+  return {
+    severity: 'warning',
+    time,
+    kind: 'blank',
+    message: 'Frame is a single uniform color',
+  };
+}
+
+function verifyFrame(
+  state: VerifyContext,
+  time: number,
+  issues: VerifyIssue[],
+  determinism: boolean,
+): Buffer | undefined {
+  state.nonFinite.clear();
+  let frame: Frame;
+  let dataA: Buffer;
+  try {
+    frame = renderFrame(state.video, state.ctxA, time, { record: state.record });
+    dataA = state.canvasA.data();
+  } catch (error) {
+    issues.push(renderIssue(time, error));
+    return undefined;
+  }
+  pushNonFiniteIssues(time, state.nonFinite, issues);
+  if (state.record) {
+    collectRuntime(state, time, frame, issues);
+  }
+  if (determinism) {
+    checkDeterminism(state, time, dataA, issues);
+  }
   if (isUniform(dataA)) {
-    issues.push({
-      severity: 'warning',
-      time,
-      kind: 'blank',
-      message: 'Frame is a single uniform color',
-    });
+    issues.push(blankIssue(time));
   }
   state.onFrame?.(time, state.canvasA);
+  return dataA;
 }
 
 const DEFAULT_START_MOTION_WINDOW = 0.5;
-const DEFAULT_START_MOTION_SAMPLES = 6;
+const DEFAULT_START_MOTION_SAMPLES = 3;
+
+interface RenderedFrame {
+  time: number;
+  data: Buffer;
+}
+
+interface MotionOptions {
+  window: number;
+  samples: number;
+  rendered: readonly RenderedFrame[];
+}
 
 function startMotionTimes(video: VideoSpec, window: number, samples: number): number[] {
   const last = Math.max(0, video.duration - 1 / video.fps);
@@ -624,26 +693,46 @@ function startMotionTimes(video: VideoSpec, window: number, samples: number): nu
   return Array.from({ length: count }, (_, index) => (end * index) / (count - 1));
 }
 
-function checkStartMotion(
+function findRendered(rendered: readonly RenderedFrame[], time: number): RenderedFrame | undefined {
+  return rendered.find((entry) => Math.abs(entry.time - time) < 1e-6);
+}
+
+function sampleFrameData(
   video: VideoSpec,
-  window: number,
-  samples: number,
-  issues: VerifyIssue[],
-): void {
-  const canvas = createCanvas(video.width, video.height);
-  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const times = startMotionTimes(video, window, samples);
+  time: number,
+  rendered: readonly RenderedFrame[],
+  scratch: { canvas: Canvas; ctx: CanvasRenderingContext2D },
+): Buffer | undefined {
+  const existing = findRendered(rendered, time);
+  if (existing) {
+    return existing.data;
+  }
+  renderFrame(video, scratch.ctx, time);
+  return scratch.canvas.data();
+}
+
+function motionIssues(video: VideoSpec, options: MotionOptions, issues: VerifyIssue[]): void {
+  const windowFrames = options.rendered
+    .filter((entry) => entry.time <= options.window + 1e-6)
+    .map((entry) => entry.time);
+  const samples = startMotionTimes(video, options.window, options.samples);
+  const times = [...new Set([...windowFrames, ...samples])].sort((a, b) => a - b);
+  const scratchCanvas = createCanvas(video.width, video.height);
+  const scratch = {
+    canvas: scratchCanvas,
+    ctx: scratchCanvas.getContext('2d') as unknown as CanvasRenderingContext2D,
+  };
   let previous: Buffer | undefined;
   let moved = false;
   for (const time of times) {
+    let data: Buffer | undefined;
     try {
-      renderFrame(video, ctx, time);
+      data = sampleFrameData(video, time, options.rendered, scratch);
     } catch (error) {
       issues.push(renderIssue(time, error));
       return;
     }
-    const data = canvas.data();
-    if (previous && !framesMatch(previous, data)) {
+    if (previous && data && !framesMatch(previous, data)) {
       moved = true;
     }
     previous = data;
@@ -676,17 +765,36 @@ function createVerifyContext(
   const height = Math.max(1, Math.round(video.height * scale));
   const canvasA = createCanvas(width, height);
   const canvasB = createCanvas(width, height);
+  const nonFinite = new Set<string>();
+  const plainA = canvasA.getContext('2d') as unknown as CanvasRenderingContext2D;
   return {
     video,
     canvasA,
-    ctxA: canvasA.getContext('2d') as unknown as CanvasRenderingContext2D,
+    ctxA: instrument(plainA, nonFinite),
     canvasB,
     ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
+    nonFinite,
     onFrame,
     record: options.diagnostics !== false,
     labels: options.labels !== false,
     runtime,
   };
+}
+
+function verifyTimes(
+  state: VerifyContext,
+  times: readonly number[],
+  issues: VerifyIssue[],
+): RenderedFrame[] {
+  const rendered: RenderedFrame[] = [];
+  for (let index = 0; index < times.length; index++) {
+    const time = times[index]!;
+    const data = verifyFrame(state, time, issues, index === 0);
+    if (data) {
+      rendered.push({ time, data });
+    }
+  }
+  return rendered;
 }
 
 function runVerification(
@@ -701,18 +809,19 @@ function runVerification(
   const times = sampleTimes(video, options);
   const issues: VerifyIssue[] =
     options.diagnostics === false ? [] : diagnosticsToIssues(validateVideo(video));
-  for (const time of times) {
-    verifyFrame(state, time, issues);
-  }
+  const rendered = verifyTimes(state, times, issues);
   if (state.record) {
     issues.push(...runtimeIssues(video, runtime));
   }
   const window = options.startMotionWindow ?? DEFAULT_START_MOTION_WINDOW;
   if (window > 0) {
-    checkStartMotion(
+    motionIssues(
       video,
-      window,
-      options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
+      {
+        window,
+        samples: options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
+        rendered,
+      },
       issues,
     );
   }

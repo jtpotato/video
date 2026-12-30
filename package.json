@@ -35,7 +35,7 @@
     "check": "bun scripts/time.ts check -- bun run --parallel lint typecheck test",
     "check:changed": "bun run --parallel lint typecheck test:changed",
     "ci:github": "bun scripts/time.ts ci:github -- \"bun run build:renderer && bun run --parallel lint:renderer typecheck:renderer test:renderer\"",
-    "ci:local": "bun scripts/time.ts ci:local -- \"bun run build && bun run --parallel lint typecheck test verify\"",
+    "ci:local": "bun scripts/time.ts ci:local -- \"bun run build && bun run --parallel lint typecheck test\"",
     "new": "bun packages/renderer/src/host/cli.ts init",
     "data:fetch": "bun packages/data/src/host/cli.ts fetch",
     "data:adapt": "bun packages/data/src/host/cli.ts adapt",

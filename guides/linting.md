@@ -70,7 +70,7 @@ and prefer refactoring over `eslint-disable` comments.
 
 ```bash
 bun run ci:github       # GitHub tier: renderer/data build, lint, typecheck, fixture tests
-bun run ci:local        # local/agent tier: build, lint, typecheck, tests, verify active videos
+bun run ci:local        # local/agent tier: build, lint, typecheck, tests
 bun run lint            # lint:code + lint:agents + lint:layout + lint:docs in parallel
 bun run lint:code       # bun lint + bun fmt --check (source formatting and rules)
 bun run lint:agents     # AGENTS.md line + token budget checks

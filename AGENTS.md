@@ -44,7 +44,7 @@ From the repository root:
 ```bash
 bun install                 # install workspaces + build package dist bundles
 bun run new <name>          # scaffold videos/<name> (package.json, scenes.json, src/video.ts)
-bun run ci:local            # full local/agent check: build, lint, typecheck, test, verify videos
+bun run ci:local            # full local/agent check: build, lint, typecheck, test
 bun run ci:github           # GitHub tier: renderer/data build, lint, typecheck, fixture tests
 bun run lint                # lint:code + lint:agents + lint:layout + lint:docs
 bun run docs:layout / docs:examples  # regenerate layout doc / example docs
