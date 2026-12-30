@@ -1,5 +1,6 @@
 /** @layout Adapter registry: one entry per dataset kind (add a kind here plus one file) */
 
+import { gibsRasterAdapter } from '../raster/adapter.ts';
 import { earthquakesAdapter } from './earthquakes.ts';
 import { geologyAdapter } from './geology.ts';
 import { osmBasemapAdapter } from './osm-basemap.ts';
@@ -29,6 +30,7 @@ export const ADAPTERS: Record<string, Adapter> = {
   [owidAdapter.kind]: owidAdapter,
   [placesAdapter.kind]: placesAdapter,
   [earthquakesAdapter.kind]: earthquakesAdapter,
+  [gibsRasterAdapter.kind]: gibsRasterAdapter,
 };
 
 export function adapterFor(kind: string): Adapter | undefined {

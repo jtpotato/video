@@ -89,6 +89,14 @@ import {
   type PlacesResolution,
   placesSourceUrl,
 } from './places.ts';
+import type { RasterData } from './raster/adapter.ts';
+import {
+  autoGibsZoom,
+  GIBS_ENDPOINT,
+  gibsAttribution,
+  type GibsLayer,
+  gibsLayer,
+} from './raster/gibs.ts';
 import type { TerrainFetchOptions, TerrainGrid } from './terrain/fetch.ts';
 import { TERRARIUM_TILE_URL } from './terrain/fetch.ts';
 import type { WorldMap, WorldMapOptions, WorldResolution } from './world.ts';
@@ -221,6 +229,16 @@ export interface GeologyOptions extends KigamFetchOptions {
   validate?: (data: unknown) => boolean;
 }
 
+export interface RasterOptions {
+  source?: 'gibs';
+  layer: string;
+  date?: string;
+  bbox?: GeoBounds;
+  zoom?: number;
+  endpoint?: string;
+  validate?: (data: unknown) => boolean;
+}
+
 export interface EarthquakesOptions extends EarthquakeQueryOptions {
   minMagnitude?: number;
   window?: EarthquakeQueryOptions['window'];
@@ -311,6 +329,9 @@ export interface DatasetKit {
   worldMap<const O extends WorldMapOptions & DatasetOptions = WorldMapOptions & DatasetOptions>(
     options?: O,
   ): Dataset<DatasetResult<WorldMap, O>>;
+  raster<const O extends RasterOptions & DatasetOptions>(
+    options: O,
+  ): Dataset<DatasetResult<RasterData, O>>;
   derive<D extends Record<string, Dataset<unknown>>, T extends object>(
     deps: D,
     compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>,
@@ -1167,6 +1188,72 @@ async function decodeWorldMap(resolution: WorldResolution): Promise<WorldMap> {
   };
 }
 
+function rasterSource(options: RasterOptions): GibsLayer {
+  if (options.source !== undefined && options.source !== 'gibs') {
+    throw new Error(`raster() source must be "gibs", got "${String(options.source)}"`);
+  }
+  return gibsLayer(options.layer);
+}
+
+function rasterZoom(layer: GibsLayer, box: BBoxTuple, requested: number | undefined): number {
+  const zoom = requested ?? autoGibsZoom(box, layer.maxZoom);
+  if (!Number.isInteger(zoom) || zoom < 0 || zoom > layer.maxZoom) {
+    throw new Error(
+      `raster() zoom must be an integer between 0 and ${layer.maxZoom} for ${layer.id}, got "${zoom}"`,
+    );
+  }
+  return zoom;
+}
+
+function rasterParams(options: RasterOptions, owner: string): CacheParams {
+  const layer = rasterSource(options);
+  const box = osmBBox(options.bbox ?? [-180, -90, 180, 90], owner);
+  const zoom = rasterZoom(layer, box, options.zoom);
+  const date = options.date ?? layer.date;
+  const params: CacheParams = {
+    source: 'gibs',
+    layer: layer.id,
+    bbox: [box[0], box[1], box[2], box[3]],
+    zoom,
+    matrixSet: layer.matrixSet,
+    format: layer.output,
+  };
+  return {
+    ...params,
+    ...(date === undefined ? {} : { date }),
+    ...(options.endpoint === undefined ? {} : { endpoint: options.endpoint }),
+  };
+}
+
+export function rasterDataset(
+  options: RasterOptions & DatasetOptions,
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<RasterData>> {
+  const params = rasterParams(options, context.owner ?? 'raster()');
+  const layer = gibsLayer(options.layer);
+  const defaultFile = `raster-${layer.id.toLowerCase()}-${paramsHash(params)}.json`;
+  const cache = resolveDatasetCache(options.cache, defaultFile, context);
+  const adapter = adapterForKind('NASA GIBS raster');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const spec: InternalDatasetSpec<RasterData> = {
+    kind: 'NASA GIBS raster',
+    label: options.label ?? layer.title,
+    params,
+    version: 1,
+    source: options.endpoint ?? GIBS_ENDPOINT,
+    attribution: [gibsAttribution(layer)],
+    defaultFile,
+    cache,
+    validate,
+    validateLegacy: validate,
+    options: pickDatasetOptions(options),
+    onProgress: context.onProgress,
+    envelopeMeta: context.envelopeMeta !== false,
+    fetch: (hint) => adapter.adapt(params, adapterContext(options, hint)) as Promise<RasterData>,
+  };
+  return createDescriptor(spec);
+}
+
 export function worldMapDataset(
   options: WorldMapOptions & DatasetOptions = {},
   context: DatasetFactoryContext = {},
@@ -1350,6 +1437,8 @@ export function datasets(metaUrl: string | URL, options: DatasetKitOptions = {})
       placesDataset(factoryOptions, context)) as unknown as DatasetKit['places'],
     worldMap: ((factoryOptions: WorldMapOptions & DatasetOptions = {}) =>
       worldMapDataset(factoryOptions, context)) as unknown as DatasetKit['worldMap'],
+    raster: ((factoryOptions: RasterOptions & DatasetOptions) =>
+      rasterDataset(factoryOptions, context)) as unknown as DatasetKit['raster'],
     derive: ((
       deps: Record<string, Dataset<unknown>>,
       compute: (deps: Record<string, unknown>) => object | Promise<object>,
