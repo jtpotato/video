@@ -179,6 +179,87 @@ function streamFrames(
 ): Promise<void>
 ```
 
+### `GifOptions`
+
+Options for `renderGif()`.
+
+| Field         | Type                                 | Description                                                                                 |
+| ------------- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `out?`        | `string`                             | Output .gif path (default `<projectDir>/output/<video.name>.gif`).                          |
+| `start?`      | `number`                             | Start time in seconds (default 0).                                                          |
+| `end?`        | `number`                             | End time in seconds (alternative to `duration`; default end of video).                      |
+| `duration?`   | `number`                             | Clip length in seconds (default: end of video minus `start`).                               |
+| `fps?`        | `number`                             | Frames per second (default 24).                                                             |
+| `scale?`      | `number`                             | Resolution multiplier, e.g. 0.5 for a quick draft (default 1).                              |
+| `ffmpeg?`     | `string`                             | ffmpeg executable (default `ffmpeg`).                                                       |
+| `onProgress?` | `(progress: RenderProgress) => void` | Called several times per second as frames finish; suppresses default stdout progress lines. |
+
+### `GifTiming`
+
+Resolved GIF timing and scale.
+
+| Field        | Type     | Description                 |
+| ------------ | -------- | --------------------------- |
+| `fps`        | `number` | Frames per second.          |
+| `start`      | `number` | Start time in seconds.      |
+| `frameCount` | `number` | Number of frames to render. |
+| `scale`      | `number` | Resolution multiplier.      |
+
+### `GifPlan`
+
+ffmpeg encoding parameters for a GIF export.
+
+| Field    | Type     | Description              |
+| -------- | -------- | ------------------------ |
+| `width`  | `number` | Output width in pixels.  |
+| `height` | `number` | Output height in pixels. |
+| `fps`    | `number` | Frames per second.       |
+| `ffmpeg` | `string` | ffmpeg executable.       |
+| `out`    | `string` | Output .gif path.        |
+
+### `resolveGifTiming`
+
+Resolve GIF frame rate, start time, frame count, and scale from options.
+
+```ts
+function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming
+```
+
+| Parameter | Type         | Description                                       |
+| --------- | ------------ | ------------------------------------------------- |
+| `video`   | `VideoSpec`  | Video being exported.                             |
+| `options` | `GifOptions` | GIF range, fps, and scale options. (default `{}`) |
+
+### `buildGifArgs`
+
+Build ffmpeg arguments for a looping GIF encoded from raw RGBA frames.
+
+```ts
+function buildGifArgs(plan: GifPlan): string[]
+```
+
+| Parameter | Type      | Description                                               |
+| --------- | --------- | --------------------------------------------------------- |
+| `plan`    | `GifPlan` | GIF size, frame rate, ffmpeg executable, and output path. |
+
+### `renderGif`
+
+Render a time range and encode it as a looping GIF with ffmpeg palettegen/paletteuse. Frames are rendered sequentially through `renderFrame`, so the GIF matches the video. Fails with a clear error when ffmpeg is missing. Returns the absolute output path.
+
+```ts
+function renderGif(
+  video: VideoSpec,
+  projectDir: string,
+  options: GifOptions = {},
+): Promise<string>
+```
+
+| Parameter    | Type         | Description                                                                           |
+| ------------ | ------------ | ------------------------------------------------------------------------------------- |
+| `video`      | `VideoSpec`  | Video to render.                                                                      |
+| `projectDir` | `string`     | Video project directory used to resolve relative paths.                               |
+| `options`    | `GifOptions` | Output path, start/end/duration range, fps, scale, and ffmpeg options. (default `{}`) |
+
 ### `renderVideo`
 
 Render a video deterministically with Skia and encode it with ffmpeg.
@@ -359,7 +440,8 @@ Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx v
 | `--help`         | —         | Print usage and exit (also `-h`).                                                                                                                                                                             |
 | `--out`          | `path`    | Output .mp4 path (single-scene only; default `output/<video.name>.mp4`). Multi-scene projects write `output/<scene>.mp4` per scene.                                                                           |
 | `--start`        | `seconds` | Start time in seconds (default 0).                                                                                                                                                                            |
-| `--duration`     | `seconds` | Override video duration in seconds.                                                                                                                                                                           |
+| `--duration`     | `seconds` | Override video duration in seconds (for `--gif`, the clip length from `--start`).                                                                                                                             |
+| `--end`          | `seconds` | End time in seconds for `--gif` (alternative to `--duration`; default end of video).                                                                                                                          |
 | `--fps`          | `n`       | Override frames per second.                                                                                                                                                                                   |
 | `--scale`        | `n`       | Resolution multiplier, e.g. `0.5` for a quick draft (default 1).                                                                                                                                              |
 | `--crf`          | `n`       | H.264 CRF quality, lower is better (default 18).                                                                                                                                                              |
@@ -369,6 +451,10 @@ Usage: `bun packages/renderer/src/host/cli.ts [video.ts ...] [flags]` or `bunx v
 | `--progress`     | —         | Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines.                                                          |
 | `--still`        | `seconds` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).                                                |
 | `--png`          | `path`    | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).                                                                                                                          |
+| `--poster`       | `path`    | Write a single poster PNG frame at the `--still` time (default 0) to `path` (default `poster.png`, single-scene only); replaces the `--still` output.                                                         |
+| `--gif`          | `path`    | Render a looping GIF to `path` (single-scene only) with ffmpeg palettegen/paletteuse; pick the range with `--start`, `--end`/`--duration`, `--gif-fps`, and `--scale`.                                        |
+| `--gif-fps`      | `n`       | Frames per second for `--gif` (default 24).                                                                                                                                                                   |
+| `--markers`      | `path`    | Write the scene timeline markers as JSON ({ video, duration, markers: [{ name, time }] } sorted by time) to `path` without rendering video (single-scene only).                                               |
 | `--sheet`        | —         | Write a labeled contact sheet PNG for each scene (default `output/contact-sheet.png`, or `output/contact-sheet-<scene>.png` for multi-scene projects).                                                        |
 | `--sheet-out`    | `path`    | Output path for `--sheet` (single-scene only; default `output/contact-sheet.png`).                                                                                                                            |
 | `--check`        | —         | Verify sampled frames for each scene: errors, non-finite numbers, non-determinism, blank frames, frozen openings, and markers outside the video duration.                                                     |

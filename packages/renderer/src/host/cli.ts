@@ -19,11 +19,18 @@ import { dirname, resolve } from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
 
 import { formatDiagnostic } from '../core/diagnostics.ts';
+import { markerEntries } from '../core/timeline.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
 import { registerHostPlatform } from './platform.ts';
-import { type RenderOptions, type RenderProgress, renderVideo } from './render.ts';
+import {
+  type GifOptions,
+  renderGif,
+  type RenderOptions,
+  type RenderProgress,
+  renderVideo,
+} from './render.ts';
 import {
   importSceneEntry,
   resolveCliScenes,
@@ -45,6 +52,11 @@ interface Args {
   options: RenderOptions;
   still?: number;
   png?: string;
+  poster?: string;
+  gif?: string;
+  gifFps?: number;
+  end?: number;
+  markers?: string;
   sheet: boolean;
   check: boolean;
   json: boolean;
@@ -62,7 +74,7 @@ function numberArg(value: string, flag: string): number {
 }
 
 const USAGE =
-  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
+  'Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--end s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--poster [path]] [--gif path --gif-fps n] [--markers path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]\n' +
   '       With no entry, runs every scene in the project scenes.json (or src/video.ts).\n' +
   '       bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project';
 
@@ -106,6 +118,18 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--png': (args, value) => {
     args.png = value;
   },
+  '--gif': (args, value) => {
+    args.gif = value;
+  },
+  '--gif-fps': numFlag('--gif-fps', (args, value) => {
+    args.gifFps = value;
+  }),
+  '--end': numFlag('--end', (args, value) => {
+    args.end = value;
+  }),
+  '--markers': (args, value) => {
+    args.markers = value;
+  },
   '--sheet-out': (args, value) => {
     args.sheetOptions.out = value;
   },
@@ -126,21 +150,34 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   }),
 };
 
-function applyFlag(args: Args, flag: string, value?: string): void {
+const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json', '--progress']);
+
+function applyBooleanFlag(args: Args, flag: string): boolean {
   if (flag === '--sheet') {
     args.sheet = true;
-    return;
+    return true;
   }
   if (flag === '--check') {
     args.check = true;
-    return;
+    return true;
   }
   if (flag === '--json') {
     args.json = true;
-    return;
+    return true;
   }
   if (flag === '--progress') {
     args.progress = true;
+    return true;
+  }
+  return false;
+}
+
+function applyFlag(args: Args, flag: string, value?: string): void {
+  if (applyBooleanFlag(args, flag)) {
+    return;
+  }
+  if (flag === '--poster') {
+    args.poster = value ?? 'poster.png';
     return;
   }
   if (value === undefined) {
@@ -151,6 +188,16 @@ function applyFlag(args: Args, flag: string, value?: string): void {
     throw new Error(`Unknown flag: ${flag}`);
   }
   handler(args, value);
+}
+
+function parsePosterArg(args: Args, argv: string[], index: number): number {
+  const next = argv[index + 1];
+  if (next !== undefined && !next.startsWith('--')) {
+    applyFlag(args, '--poster', next);
+    return index + 1;
+  }
+  applyFlag(args, '--poster');
+  return index;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -165,8 +212,10 @@ function parseArgs(argv: string[]): Args {
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === '--sheet' || arg === '--check' || arg === '--json' || arg === '--progress') {
+    if (BOOLEAN_FLAGS.has(arg)) {
       applyFlag(args, arg);
+    } else if (arg === '--poster') {
+      i = parsePosterArg(args, argv, i);
     } else if (arg.startsWith('--')) {
       applyFlag(args, arg, argv[++i]);
     } else {
@@ -196,6 +245,15 @@ function assertSingleScenePaths(args: Args, multi: boolean): void {
   }
   if (args.png) {
     throw new Error('--png cannot be used with multiple scenes');
+  }
+  if (args.poster) {
+    throw new Error('--poster cannot be used with multiple scenes');
+  }
+  if (args.gif) {
+    throw new Error('--gif cannot be used with multiple scenes');
+  }
+  if (args.markers) {
+    throw new Error('--markers cannot be used with multiple scenes');
   }
   if (args.sheetOptions.out) {
     throw new Error('--sheet-out cannot be used with multiple scenes');
@@ -255,7 +313,36 @@ function runStill(context: SceneContext): void {
   if (args.still === undefined) {
     return;
   }
+  if (args.poster !== undefined && args.png === undefined) {
+    return;
+  }
   writeStill(video, projectDir, args.png ?? paths.still, args.still);
+}
+
+function runPoster(context: SceneContext): void {
+  const { video, projectDir, args } = context;
+  if (args.poster === undefined) {
+    return;
+  }
+  writeStill(video, projectDir, args.poster, args.still ?? 0);
+}
+
+function markerJson(video: VideoSpec): string {
+  const markers = markerEntries(video.markers)
+    .map(([name, time]) => ({ name, time }))
+    .sort((a, b) => a.time - b.time || a.name.localeCompare(b.name));
+  return `${JSON.stringify({ video: video.name, duration: video.duration, markers }, null, 2)}\n`;
+}
+
+function runMarkers(context: SceneContext): void {
+  const { video, projectDir, args } = context;
+  if (args.markers === undefined) {
+    return;
+  }
+  const outPath = resolve(projectDir, args.markers);
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, markerJson(video));
+  console.log(`Wrote ${outPath}`);
 }
 
 function recordReport(context: SceneContext, report: VerifyReport, sheet?: string): void {
@@ -314,9 +401,30 @@ function progressPrinter(progress: RenderProgress): void {
   console.log(JSON.stringify({ type: 'progress', ...progress }));
 }
 
+function hasExtraOutput(args: Args): boolean {
+  return args.poster !== undefined || args.gif !== undefined || args.markers !== undefined;
+}
+
+async function runGif(context: SceneContext): Promise<void> {
+  const { video, projectDir, args } = context;
+  if (args.gif === undefined) {
+    return;
+  }
+  const options: GifOptions = {
+    out: args.gif,
+    start: args.options.start,
+    end: args.end,
+    duration: args.options.duration,
+    fps: args.gifFps,
+    scale: args.options.scale,
+    ...(args.progress ? { onProgress: progressPrinter } : {}),
+  };
+  await renderGif(video, projectDir, options);
+}
+
 async function runRender(context: SceneContext): Promise<void> {
   const { video, projectDir, args, paths, entry } = context;
-  if (args.still !== undefined || args.check || args.sheet) {
+  if (args.still !== undefined || args.check || args.sheet || hasExtraOutput(args)) {
     return;
   }
   const options = {
@@ -349,12 +457,13 @@ async function runScene(
     results,
   };
   runStill(context);
+  runPoster(context);
+  runMarkers(context);
   runVerify(context);
   runSheet(context);
+  await runGif(context);
   await runRender(context);
 }
-
-const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json', '--progress']);
 
 function flagTokens(argv: string[]): string[] {
   const tokens: string[] = [];
@@ -406,6 +515,9 @@ function parseAndValidate(argv: string[]): Args {
   const args = parseArgs(argv);
   if (args.json && !args.check) {
     throw new Error('--json requires --check');
+  }
+  if (args.end !== undefined && args.options.duration !== undefined) {
+    throw new Error('Use --duration or --end, not both');
   }
   return args;
 }

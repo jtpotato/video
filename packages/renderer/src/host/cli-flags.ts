@@ -30,7 +30,14 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--duration',
     value: 'seconds',
-    description: 'Override video duration in seconds.',
+    description:
+      'Override video duration in seconds (for `--gif`, the clip length from `--start`).',
+  },
+  {
+    flag: '--end',
+    value: 'seconds',
+    description:
+      'End time in seconds for `--gif` (alternative to `--duration`; default end of video).',
   },
   {
     flag: '--fps',
@@ -80,6 +87,29 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     value: 'path',
     description:
       'Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).',
+  },
+  {
+    flag: '--poster',
+    value: 'path',
+    description:
+      'Write a single poster PNG frame at the `--still` time (default 0) to `path` (default `poster.png`, single-scene only); replaces the `--still` output.',
+  },
+  {
+    flag: '--gif',
+    value: 'path',
+    description:
+      'Render a looping GIF to `path` (single-scene only) with ffmpeg palettegen/paletteuse; pick the range with `--start`, `--end`/`--duration`, `--gif-fps`, and `--scale`.',
+  },
+  {
+    flag: '--gif-fps',
+    value: 'n',
+    description: 'Frames per second for `--gif` (default 24).',
+  },
+  {
+    flag: '--markers',
+    value: 'path',
+    description:
+      'Write the scene timeline markers as JSON ({ video, duration, markers: [{ name, time }] } sorted by time) to `path` without rendering video (single-scene only).',
   },
   {
     flag: '--sheet',

@@ -189,6 +189,32 @@ function buildSegmentArgs(plan: EncodePlan, out: string): string[]
 function buildConcatArgs(plan: OutputPlan, listPath: string): string[]
 function spawnFFmpeg(ffmpeg: string, args: string[])
 function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; /** Emit progress every N frames (default: about four times per render, capped at 2s of frames). */ progressEvery?: number; }): Promise<void>
+interface GifOptions {
+  out?: string;
+  start?: number;
+  end?: number;
+  duration?: number;
+  fps?: number;
+  scale?: number;
+  ffmpeg?: string;
+  onProgress?: (progress: RenderProgress) => void;
+}
+interface GifTiming {
+  fps: number;
+  start: number;
+  frameCount: number;
+  scale: number;
+}
+interface GifPlan {
+  width: number;
+  height: number;
+  fps: number;
+  ffmpeg: string;
+  out: string;
+}
+function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming
+function buildGifArgs(plan: GifPlan): string[]
+function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}, ): Promise<string>
 function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}, ): Promise<string>
 interface SampleOptions {
   times?: number[];

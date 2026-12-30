@@ -576,6 +576,204 @@ async function renderSingle(plan: RenderPlan): Promise<void> {
   await finished;
 }
 
+/** Options for `renderGif()`. */
+export interface GifOptions {
+  /** Output .gif path (default `<projectDir>/output/<video.name>.gif`). */
+  out?: string;
+  /** Start time in seconds (default 0). */
+  start?: number;
+  /** End time in seconds (alternative to `duration`; default end of video). */
+  end?: number;
+  /** Clip length in seconds (default: end of video minus `start`). */
+  duration?: number;
+  /** Frames per second (default 24). */
+  fps?: number;
+  /** Resolution multiplier, e.g. 0.5 for a quick draft (default 1). */
+  scale?: number;
+  /** ffmpeg executable (default `ffmpeg`). */
+  ffmpeg?: string;
+  /** Called several times per second as frames finish; suppresses default stdout progress lines. */
+  onProgress?: (progress: RenderProgress) => void;
+}
+
+/** Resolved GIF timing and scale. */
+export interface GifTiming {
+  /** Frames per second. */
+  fps: number;
+  /** Start time in seconds. */
+  start: number;
+  /** Number of frames to render. */
+  frameCount: number;
+  /** Resolution multiplier. */
+  scale: number;
+}
+
+/** ffmpeg encoding parameters for a GIF export. */
+export interface GifPlan {
+  /** Output width in pixels. */
+  width: number;
+  /** Output height in pixels. */
+  height: number;
+  /** Frames per second. */
+  fps: number;
+  /** ffmpeg executable. */
+  ffmpeg: string;
+  /** Output .gif path. */
+  out: string;
+}
+
+const DEFAULT_GIF_FPS = 24;
+const GIF_FILTER =
+  'split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5';
+
+function gifDuration(video: VideoSpec, options: GifOptions, start: number): number {
+  if (options.duration !== undefined && options.end !== undefined) {
+    throw new Error('Use duration or end, not both');
+  }
+  if (options.duration !== undefined) {
+    return options.duration;
+  }
+  if (options.end !== undefined) {
+    return options.end - start;
+  }
+  return video.duration - start;
+}
+
+function positiveNumber(value: number, label: string): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${label} must be a positive number, got ${value}`);
+  }
+  return value;
+}
+
+/**
+ * Resolve GIF frame rate, start time, frame count, and scale from options.
+ *
+ * @param video Video being exported.
+ * @param options GIF range, fps, and scale options.
+ */
+export function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming {
+  const fps = positiveNumber(options.fps ?? DEFAULT_GIF_FPS, 'GIF fps');
+  const start = options.start ?? 0;
+  const duration = positiveNumber(gifDuration(video, options, start), 'GIF duration');
+  return {
+    fps,
+    start,
+    frameCount: Math.max(1, Math.round(duration * fps)),
+    scale: options.scale ?? 1,
+  };
+}
+
+/**
+ * Build ffmpeg arguments for a looping GIF encoded from raw RGBA frames.
+ *
+ * @param plan GIF size, frame rate, ffmpeg executable, and output path.
+ */
+export function buildGifArgs(plan: GifPlan): string[] {
+  return [
+    '-y',
+    '-loglevel',
+    'error',
+    '-f',
+    'rawvideo',
+    '-pixel_format',
+    'rgba',
+    '-video_size',
+    `${plan.width}x${plan.height}`,
+    '-framerate',
+    String(plan.fps),
+    '-i',
+    'pipe:0',
+    '-vf',
+    GIF_FILTER,
+    '-loop',
+    '0',
+    '-f',
+    'gif',
+    plan.out,
+  ];
+}
+
+function ensureFfmpeg(ffmpeg: string): void {
+  const available = ffmpeg.includes('/') ? existsSync(ffmpeg) : Bun.which(ffmpeg) !== null;
+  if (!available) {
+    throw new Error(`ffmpeg not found: "${ffmpeg}". Install ffmpeg and ensure it is on PATH.`);
+  }
+}
+
+function reportGifProgress(
+  onProgress: ((progress: RenderProgress) => void) | undefined,
+  rendered: number,
+  total: number,
+): void {
+  if (onProgress) {
+    onProgress({ rendered, total });
+    return;
+  }
+  console.log(`Rendered ${rendered}/${total} frames`);
+}
+
+async function encodeGif(params: {
+  plan: GifPlan;
+  video: VideoSpec;
+  timing: GifTiming;
+  onProgress?: (progress: RenderProgress) => void;
+}): Promise<void> {
+  const { plan, video, timing, onProgress } = params;
+  const { child, finished } = spawnFFmpeg(plan.ffmpeg, buildGifArgs(plan));
+  const canvas = createCanvas(plan.width, plan.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  try {
+    await streamFrames({
+      range: { video, fps: timing.fps, start: timing.start, frameCount: timing.frameCount },
+      canvas,
+      ctx,
+      stdin: child.stdin,
+      progressEvery: onProgress ? Math.max(1, Math.round(timing.fps / 4)) : undefined,
+      onProgress: (rendered, total) => reportGifProgress(onProgress, rendered, total),
+    });
+    await finished;
+  } catch (error) {
+    child.kill();
+    await Promise.allSettled([finished]);
+    throw error;
+  }
+}
+
+/**
+ * Render a time range and encode it as a looping GIF with ffmpeg palettegen/paletteuse.
+ * Frames are rendered sequentially through `renderFrame`, so the GIF matches the video.
+ * Fails with a clear error when ffmpeg is missing. Returns the absolute output path.
+ *
+ * @param video Video to render.
+ * @param projectDir Video project directory used to resolve relative paths.
+ * @param options Output path, start/end/duration range, fps, scale, and ffmpeg options.
+ */
+export async function renderGif(
+  video: VideoSpec,
+  projectDir: string,
+  options: GifOptions = {},
+): Promise<string> {
+  registerBundledFonts();
+  registerHostPlatform();
+  const timing = resolveGifTiming(video, options);
+  const ffmpeg = options.ffmpeg ?? 'ffmpeg';
+  ensureFfmpeg(ffmpeg);
+  const out = resolve(projectDir, options.out ?? `output/${video.name}.gif`);
+  mkdirSync(dirname(out), { recursive: true });
+  const plan: GifPlan = {
+    width: Math.round(video.width * timing.scale),
+    height: Math.round(video.height * timing.scale),
+    fps: timing.fps,
+    ffmpeg,
+    out,
+  };
+  options.onProgress?.({ rendered: 0, total: timing.frameCount });
+  await encodeGif({ plan, video, timing, onProgress: options.onProgress });
+  console.log(`Wrote ${out} (${timing.frameCount} frames @ ${timing.fps}fps)`);
+  return out;
+}
+
 /**
  * Render a video deterministically with Skia and encode it with ffmpeg.
  *
