@@ -226,6 +226,10 @@ function settledLayer(f: Frame, layout: QuakeLayout): OffscreenSurface | undefin
   if (!settledReady || !cameraMatches(f)) {
     return undefined;
   }
+  const last = layout.pulses[layout.pulses.length - 1];
+  if (last && f.time < last.born + 0.2) {
+    return undefined;
+  }
   return settledSurface;
 }
 
