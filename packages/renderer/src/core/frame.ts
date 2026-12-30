@@ -33,6 +33,7 @@ import {
 } from '../draw/ground-labels.ts';
 import { drawPlaceLabel, type PlaceLabelOptions, type StopLabel } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
+import { drawRaster, type RasterDrawOptions } from '../draw/raster.ts';
 import {
   applyShapeStyle,
   drawArrow,
@@ -135,6 +136,7 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { LabelRecord, TimeRefUse } from './diagnostics.ts';
+import type { LoadedRaster } from './raster.ts';
 import { revealAlpha, type RevealOptions } from './scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
@@ -682,6 +684,10 @@ export class Frame {
 
   worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void {
     this.withCamera(camera, () => this.image(image, at, size));
+  }
+
+  raster(image: LoadedRaster, options: RasterDrawOptions = {}): void {
+    drawRaster(this, image, options);
   }
 
   tween(start: TimeRef, duration: number, ease?: Easing): number {

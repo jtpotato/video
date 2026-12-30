@@ -9,6 +9,7 @@ export * from './globe.ts';
 export * from './map.ts';
 export * from './particles.ts';
 export * from './primitives.ts';
+export * from './raster.ts';
 export * from './terminator.ts';
 export * from './transition.ts';
 export * from './typography.ts';
