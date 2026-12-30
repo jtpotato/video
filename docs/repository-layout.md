@@ -121,6 +121,7 @@ video/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
+│       │   │   ├── chart.ts               # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)

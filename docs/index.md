@@ -7,7 +7,7 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | Example | Summary |
 | --- | --- |
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
-| [Chart layers](examples/charts.md) | Declarative bars, bar-race, line/area charts, donut, colorScale, and choroplethStyle layers. |
+| [Chart layers](examples/charts.md) | Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and choroplethStyle. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |

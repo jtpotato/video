@@ -16,16 +16,15 @@ import {
 
 export const title = 'Chart layers';
 export const summary =
-  'Declarative bars, bar-race, line/area charts, donut, colorScale, and choroplethStyle layers.';
+  'Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and choroplethStyle.';
 
 const cues = timeline({
   bars: 0.3,
   race: 3.5,
-  raceEnd: ['race', 2.8],
-  lines: 6.8,
-  donut: 10,
-  map: 13,
-  outro: 16,
+  lines: 6.6,
+  donut: 9.8,
+  map: 12.8,
+  outro: 15.8,
 });
 
 const BARS = [
@@ -35,28 +34,72 @@ const BARS = [
   { label: 'India', value: 390 },
   { label: 'Japan', value: 250 },
 ];
-const BAR_FORMAT = (value: number): string => `${value}k`;
 
-const RACE_STEPS = ['2019', '2020', '2021', '2022', '2023'];
-const RACE = [
-  { label: 'Solar', values: [100, 140, 190, 250, 330] },
-  { label: 'Wind', values: [80, 105, 135, 170, 210] },
-  { label: 'Hydro', values: [150, 155, 162, 168, 175] },
-  { label: 'Nuclear', values: [120, 122, 124, 126, 128] },
-  { label: 'Coal', values: [260, 240, 210, 175, 140] },
-  { label: 'Gas', values: [200, 195, 185, 170, 150] },
-  { label: 'Bio', values: [60, 68, 75, 84, 92] },
+const RACE_YEARS = [2019, 2020, 2021, 2022, 2023];
+const RACE_ROWS = [
+  {
+    key: 'solar',
+    label: 'Solar',
+    values: { 2019: 100, 2020: 140, 2021: 190, 2022: 250, 2023: 330 },
+  },
+  { key: 'wind', label: 'Wind', values: { 2019: 80, 2020: 105, 2021: 135, 2022: 170, 2023: 210 } },
+  {
+    key: 'hydro',
+    label: 'Hydro',
+    values: { 2019: 150, 2020: 155, 2021: 162, 2022: 168, 2023: 175 },
+  },
+  {
+    key: 'nuclear',
+    label: 'Nuclear',
+    values: { 2019: 120, 2020: 122, 2021: 124, 2022: 126, 2023: 128 },
+  },
+  { key: 'coal', label: 'Coal', values: { 2019: 260, 2020: 240, 2021: 210, 2022: 175, 2023: 140 } },
+  { key: 'gas', label: 'Gas', values: { 2019: 200, 2020: 195, 2021: 185, 2022: 170, 2023: 150 } },
+  { key: 'bio', label: 'Bio', values: { 2019: 60, 2020: 68, 2021: 75, 2022: 84, 2023: 92 } },
 ];
 
-const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8'];
 const LINE_SERIES = [
-  { label: 'Active users', values: [4.2, 4.8, 5.1, 5.9, 6.4, 7.1, 7.8, 8.6] },
-  { label: 'Paying users', values: [1.4, 1.7, 1.9, 2.4, 2.7, 3.2, 3.6, 4.2] },
+  {
+    name: 'Active users',
+    points: [
+      [2018, 4.2],
+      [2019, 4.8],
+      [2020, 5.1],
+      [2021, 5.9],
+      [2022, 6.4],
+      [2023, 7.1],
+      [2024, 7.8],
+      [2025, 8.6],
+    ] as [number, number][],
+  },
+  {
+    name: 'Paying users',
+    points: [
+      [2018, 1.4],
+      [2019, 1.7],
+      [2020, 1.9],
+      [2021, 2.4],
+      [2022, 2.7],
+      [2023, 3.2],
+      [2024, 3.6],
+      [2025, 4.2],
+    ] as [number, number][],
+  },
 ];
 const AREA_SERIES = [
-  { label: 'Wind', values: [120, 135, 150, 168, 180, 200, 220, 240] },
-  { label: 'Solar', values: [70, 82, 96, 110, 130, 150, 172, 195] },
-  { label: 'Hydro', values: [150, 152, 155, 158, 160, 163, 166, 168] },
+  {
+    name: 'Wind',
+    points: [
+      [2018, 120],
+      [2019, 135],
+      [2020, 150],
+      [2021, 168],
+      [2022, 180],
+      [2023, 200],
+      [2024, 220],
+      [2025, 240],
+    ] as [number, number][],
+  },
 ];
 
 const DONUT = [
@@ -65,7 +108,6 @@ const DONUT = [
   { label: 'Hydro', value: 19 },
   { label: 'Other', value: 16 },
 ];
-const PERCENT_FORMAT = (value: number): string => `${value}%`;
 
 const STOPS: [number, string][] = [
   [0, '#16305c'],
@@ -94,12 +136,6 @@ const REGIONS: GeoJSONFeatureCollection = {
   }),
 };
 const REGION_VALUES = { R1: 12, R2: 28, R3: 45, R4: 63, R5: 51, R6: 77, R7: 86, R8: 100 };
-const REGION_STYLE = choroplethStyle(REGION_VALUES, {
-  stops: STOPS,
-  domain: [0, 100],
-  property: 'name',
-  base: { stroke: '#081122', lineWidth: 3 },
-});
 const GRADIENT = colorScale(STOPS, [0, 100]);
 
 export default video({
@@ -115,19 +151,23 @@ export default video({
     [
       'bars',
       'race',
-      (f) => f.text('Bars', 44, 40, { size: 34, weight: 700, align: 'left', baseline: 'top' }),
+      (f) => f.text('Bars', 36, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     [
       'bars',
       'race',
       (f) =>
-        f.text('Horizontal', 500, 40, { size: 34, weight: 700, align: 'left', baseline: 'top' }),
+        f.text('Horizontal', 518, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     bars({
-      rect: [40, 100, 420, 396],
       data: BARS,
-      fontSize: 18,
-      valueFormat: BAR_FORMAT,
+      unit: 'k',
+      orientation: 'vertical',
+      fontSize: 17,
+      corner: 'bottom-left',
+      inset: 24,
+      width: 424,
+      height: 426,
       reveal: { at: 'bars', duration: 0.9, stagger: 0.12 },
       at: 'bars',
       until: 'race',
@@ -135,11 +175,14 @@ export default video({
       exit: 'fade',
     }),
     bars({
-      rect: [500, 100, 420, 396],
       data: BARS,
-      orientation: 'horizontal',
-      valueFormat: BAR_FORMAT,
-      progress: progress('bars', 1.1),
+      unit: 'k',
+      corner: 'bottom-right',
+      inset: 24,
+      width: 424,
+      height: 426,
+      reveal: progress('bars', 1.1),
+      stagger: 0.25,
       at: 'bars',
       until: 'race',
       enter: { type: 'fade', duration: 0.25 },
@@ -148,16 +191,15 @@ export default video({
     [
       'race',
       'lines',
-      (f) => f.text('Bar race', 64, 40, { size: 38, weight: 700, align: 'left', baseline: 'top' }),
+      (f) => f.text('Bar race', 36, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     barRace({
-      rect: [64, 100, 832, 396],
-      data: RACE,
-      steps: RACE_STEPS,
-      start: 'race',
-      end: 'raceEnd',
-      top: 6,
+      rows: RACE_ROWS,
+      years: RACE_YEARS,
+      rect: [36, 68, 888, 444],
       at: 'race',
+      duration: 2.7,
+      top: 6,
       until: 'lines',
       enter: { type: 'fade', duration: 0.25 },
       exit: 'fade',
@@ -166,21 +208,20 @@ export default video({
       'lines',
       'donut',
       (f) =>
-        f.text('Line chart', 44, 40, { size: 34, weight: 700, align: 'left', baseline: 'top' }),
+        f.text('Line chart', 36, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     [
       'lines',
       'donut',
       (f) =>
-        f.text('Stacked area', 500, 40, { size: 34, weight: 700, align: 'left', baseline: 'top' }),
+        f.text('Area chart', 500, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     lineChart({
-      rect: [40, 100, 420, 390],
       series: LINE_SERIES,
-      labels: QUARTERS,
+      axes: { x: 'Year', y: 'Users (M)' },
+      rect: [28, 66, 436, 446],
       smooth: true,
       points: true,
-      valueFormat: (value) => `${value}M`,
       reveal: { at: 'lines', duration: 1.1, stagger: 0.25 },
       at: 'lines',
       until: 'donut',
@@ -188,12 +229,10 @@ export default video({
       exit: 'fade',
     }),
     areaChart({
-      rect: [500, 100, 420, 390],
       series: AREA_SERIES,
-      labels: QUARTERS,
-      stacked: true,
+      axes: { x: 'Year', y: 'GWh' },
+      rect: [496, 66, 436, 446],
       smooth: true,
-      valueFormat: (value) => `${value}GWh`,
       reveal: { at: 'lines', duration: 1.1, stagger: 0.25 },
       at: 'lines',
       until: 'donut',
@@ -203,18 +242,18 @@ export default video({
     [
       'donut',
       'map',
-      (f) => f.text('Donut', 64, 40, { size: 38, weight: 700, align: 'left', baseline: 'top' }),
+      (f) => f.text('Donut', 36, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     donut({
-      center: [310, 292],
-      radius: 128,
-      thickness: 0.38,
       data: DONUT,
+      center: [292, 306],
+      radius: 118,
+      thickness: 0.38,
       centerLabel: 'Renewables',
       centerValue: '73%',
-      legendAt: [520, 292],
-      valueFormat: PERCENT_FORMAT,
-      progress: progress('donut', 1.2),
+      unit: '%',
+      legendAt: [500, 306],
+      reveal: progress('donut', 1.2),
       at: 'donut',
       until: 'map',
       enter: { type: 'fade', duration: 0.25 },
@@ -224,30 +263,30 @@ export default video({
       'map',
       'outro',
       (f) =>
-        f.text('Choropleth', 44, 40, { size: 34, weight: 700, align: 'left', baseline: 'top' }),
+        f.text('Choropleth', 36, 22, { size: 30, weight: 700, align: 'left', baseline: 'top' }),
     ],
     [
       'map',
       'outro',
       (f) => {
-        f.geo(REGIONS, { featureStyle: REGION_STYLE });
-        f.text('choroplethStyle + colorScale', 896, 46, {
-          size: 22,
+        f.geo(REGIONS, choroplethStyle(REGION_VALUES, { key: 'name', scale: GRADIENT }));
+        f.text('choroplethStyle + colorScale', 896, 28, {
+          size: 20,
           align: 'right',
           baseline: 'top',
           color: f.theme.muted,
         });
         for (let index = 0; index < 24; index++) {
-          f.rect([44 + index * 14, 476, 14, 22], { fill: GRADIENT((index / 23) * 100) });
+          f.rect([44 + index * 14, 474, 14, 22], { fill: GRADIENT((index / 23) * 100) });
         }
-        f.text('0', 44, 506, {
-          size: 20,
+        f.text('0', 44, 504, {
+          size: 18,
           color: f.theme.muted,
           align: 'left',
           baseline: 'top',
         });
-        f.text('100', 44 + 24 * 14, 506, {
-          size: 20,
+        f.text('100', 44 + 24 * 14, 504, {
+          size: 18,
           color: f.theme.muted,
           align: 'right',
           baseline: 'top',
