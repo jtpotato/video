@@ -11,8 +11,10 @@ video/
 ├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
 │   ├── code-to-video/
 │   │   ├── src/
-│   │   │   └── video.ts                   # Demo: code-to-video — a video that types out its own source and counts its lines
-│   │   └── package.json
+│   │   │   ├── source.ts                  # Demo: code-to-video — the snippet this demo types out as its own source
+│   │   │   └── video.ts                   # Demo: code-to-video — split screen: a snippet types itself out beside the frame it renders
+│   │   ├── package.json
+│   │   └── scenes.json
 │   └── hello/
 │       ├── src/
 │       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle

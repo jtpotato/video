@@ -1,43 +1,87 @@
-/** @layout Demo: code-to-video — a video that types out its own source and counts its lines */
+/** @layout Demo: code-to-video — split screen: a snippet types itself out beside the frame it renders */
 
-import { type Frame, timeline, video } from '@video/renderer';
+import { loadWorldMap, type WorldMap } from '@video/data';
+import {
+  type Camera,
+  cameraForBounds,
+  defineScene,
+  type Frame,
+  marker,
+  plate,
+  pointAlongRoute,
+  progress,
+  route,
+  type SceneLayer,
+  timeline,
+  video,
+  worldLayer,
+} from '@video/renderer';
 
-import SOURCE from './video.ts' with { type: 'text' };
+import { SNIPPET } from './source.ts';
 
 const W = 1920;
+const H = 1080;
 const FPS = 60;
 const FONT_MONO = '"Noto Sans Mono", monospace';
 
-const LINES = SOURCE.replace(/\n$/, '').split('\n');
+const LINES = SNIPPET.replace(/\n$/, '').split('\n');
 const LINE_COUNT = LINES.length;
 const MAX_LEN = Math.max(1, ...LINES.map((line) => line.length));
 
-const TYPING_AT = 3.45;
-const LINE_STEP = 0.028;
-const LINE_TAIL = 0.16;
-const RENDER_AT = TYPING_AT + LINE_COUNT * LINE_STEP + 0.55;
+const TYPE_AT = 0.9;
+const LINE_STEP = 0.4;
+const LINE_TAIL = 0.28;
+const TYPE_END = TYPE_AT + LINE_COUNT * LINE_STEP + LINE_TAIL;
+const END_AT = TYPE_END + 0.9;
+const DURATION = END_AT + 6.8;
 
 const cues = timeline({
   intro: 0,
-  count: 0.9,
-  editor: 3.1,
-  render: RENDER_AT,
-  outro: ['render', 3.6],
+  map: 1.0,
+  push: 4.2,
+  route: 8.8,
+  plate: 12.0,
+  outro: END_AT,
 });
-const DURATION = cues.end(1.6);
-const FRAMES = Math.round(DURATION * FPS);
 
-const PANEL = { x: 92, y: 88, w: 1736, h: 904 };
-const HEADER_H = 66;
-const STATUS_H = 46;
-const CODE_X = PANEL.x + 166;
-const CODE_W = PANEL.x + PANEL.w - 44 - CODE_X;
-const CODE_TOP = PANEL.y + 112;
-const LINE_H = 38;
-const VISIBLE = 18;
-const CODE_SIZE = Math.min(27, Math.floor(CODE_W / MAX_LEN / 0.61));
-const GUTTER_X = PANEL.x + 128;
-const STATUS_Y = PANEL.y + PANEL.h - STATUS_H;
+const LEFT = { x: 52, y: 136, w: 860, h: 808 };
+const RIGHT = { x: 942, y: 136, w: 926, h: 808 };
+const MAP = { x: RIGHT.x + 8, y: RIGHT.y + 50, w: RIGHT.w - 16, h: RIGHT.h - 58 };
+const HEADER_H = 50;
+const STATUS_H = 38;
+const STATUS_Y = LEFT.y + LEFT.h - STATUS_H;
+const CODE_TOP = LEFT.y + HEADER_H + 38;
+const LINE_H = 34;
+const VISIBLE = 19;
+const GUTTER_X = LEFT.x + 64;
+const CODE_X = LEFT.x + 86;
+const CODE_W = LEFT.x + LEFT.w - 22 - CODE_X;
+const CODE_SIZE = Math.min(21, Math.floor(CODE_W / MAX_LEN / 0.61));
+
+const ROUTE: [number, number][] = [
+  [-0.1276, 51.5072],
+  [2.3522, 48.8566],
+  [8.5417, 47.3769],
+  [12.4964, 41.9028],
+];
+
+const STOPS: [string, [number, number], number][] = [
+  ['London', ROUTE[0]!, 0],
+  ['Paris', ROUTE[1]!, 1.1],
+  ['Zurich', ROUTE[2]!, 2.3],
+  ['Rome', ROUTE[3]!, 3.8],
+];
+
+function panelCamera(bounds: [number, number, number, number, number]): Camera {
+  const base = cameraForBounds(bounds, { width: MAP.w, height: MAP.h });
+  const shiftX = MAP.x + MAP.w / 2 - W / 2;
+  const shiftY = MAP.y + MAP.h / 2 - H / 2;
+  return { ...base, x: base.x - shiftX / base.zoom, y: base.y - shiftY / base.zoom };
+}
+
+const CAM_WORLD = panelCamera([-30, 15, 55, 70, 0.04]);
+const CAM_EUROPE = panelCamera([-12, 36, 24, 58, 0.14]);
+const CAM_CLOSE = panelCamera([-6, 40, 18, 54, 0.18]);
 
 const INK = {
   keyword: '#c792ea',
@@ -46,12 +90,11 @@ const INK = {
   type: '#ffcb6b',
   call: '#58d5ff',
   comment: '#5c7291',
-  punctuation: '#8aa0c0',
   plain: '#dbe6f7',
   panel: '#0b1322',
   chrome: '#0a1120',
   gutter: '#485c7c',
-  green: '#7ee787',
+  bg: '#060a14',
 };
 
 const KEYWORDS = new Set([
@@ -96,8 +139,6 @@ interface Token {
 }
 
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
-const easeOut = (value: number): number => 1 - (1 - clamp01(value)) ** 3;
-
 const QUOTES = new Set(["'", '"', '`']);
 const isDigit = (ch: string): boolean => ch >= '0' && ch <= '9';
 const isUpper = (ch: string): boolean => ch >= 'A' && ch <= 'Z';
@@ -137,16 +178,16 @@ function tokenize(line: string): Token[] {
 const TOKENIZED = LINES.map(tokenize);
 
 function revealAt(time: number, index: number): number {
-  return clamp01((time - TYPING_AT - index * LINE_STEP) / LINE_TAIL);
+  return clamp01((time - TYPE_AT - index * LINE_STEP) / LINE_TAIL);
 }
 
 function activeIndex(time: number): number {
-  const index = Math.floor((time - TYPING_AT) / LINE_STEP);
+  const index = Math.floor((time - TYPE_AT) / LINE_STEP);
   return Math.max(0, Math.min(LINE_COUNT - 1, index));
 }
 
 function editorScroll(time: number): number {
-  const typed = (time - TYPING_AT) / LINE_STEP;
+  const typed = (time - TYPE_AT) / LINE_STEP;
   return Math.max(0, Math.min(Math.max(0, LINE_COUNT - VISIBLE), typed - VISIBLE * 0.62));
 }
 
@@ -158,85 +199,104 @@ function drawGlow(f: Frame, center: [number, number], radius: number, color: str
 }
 
 function drawBackdrop(f: Frame): void {
-  drawGlow(f, [260, 60], 760, '#2f6fe0');
-  drawGlow(f, [1780, 1060], 840, '#6a45c8');
+  drawGlow(f, [240, 40], 760, '#2f6fe0');
+  drawGlow(f, [1820, 1060], 840, '#6a45c8');
 }
 
-function drawIntro(f: Frame): void {
-  const count = Math.round(f.tween('count', 1.8) * LINE_COUNT);
-  const hint = easeOut(f.tween('count', 1.4));
-  f.text('CODE-TO-VIDEO', 164, 300, {
+function drawScrim(f: Frame): void {
+  f.rect([0, 0, W, MAP.y], INK.bg);
+  f.rect([0, MAP.y + MAP.h, W, H - MAP.y - MAP.h], INK.bg);
+  f.rect([0, MAP.y, MAP.x, MAP.h], INK.bg);
+  f.rect([MAP.x + MAP.w, MAP.y, W - MAP.x - MAP.w, MAP.h], INK.bg);
+}
+
+function drawPreviewChrome(f: Frame): void {
+  f.rect([RIGHT.x, RIGHT.y, RIGHT.w, HEADER_H], { fill: INK.chrome });
+  const midY = RIGHT.y + HEADER_H / 2;
+  f.circle([RIGHT.x + 28, midY], 6, { fill: '#ff5f57' });
+  f.text('preview', RIGHT.x + 48, midY, {
     align: 'left',
     font: FONT_MONO,
-    size: 26,
-    color: f.theme.accent,
-    letterSpacing: 6,
+    size: 19,
+    color: f.theme.muted,
     baseline: 'middle',
   });
-  f.text(String(count), 440, 470, {
-    size: 112,
-    weight: 800,
-    color: f.theme.accent,
+  f.text('1920 x 1080 - 60 fps', RIGHT.x + RIGHT.w - 22, midY, {
     align: 'right',
+    font: FONT_MONO,
+    size: 19,
+    color: f.theme.muted,
     baseline: 'middle',
   });
-  f.text(' lines of TypeScript.', 460, 470, {
-    align: 'left',
-    size: 112,
-    weight: 800,
-    color: f.theme.foreground,
-    baseline: 'middle',
-  });
-  drawIntroFooter(f, hint);
+  f.rect([RIGHT.x, RIGHT.y, RIGHT.w, RIGHT.h], { stroke: f.theme.border, lineWidth: 2 });
 }
 
-function drawIntroFooter(f: Frame, hint: number): void {
-  f.text('demos/code-to-video/src/video.ts', 164, 560, {
+function drawScreenChrome(f: Frame): void {
+  const midY = 68;
+  f.text('@video/renderer', 52, midY, {
+    align: 'left',
+    size: 30,
+    weight: 700,
+    baseline: 'middle',
+  });
+  f.text('code-to-video', W - 52, midY, {
+    align: 'right',
+    font: FONT_MONO,
+    size: 22,
+    color: f.theme.accent,
+    baseline: 'middle',
+  });
+  const footY = 1002;
+  f.text('deterministic - one function of time', 52, footY, {
     align: 'left',
     font: FONT_MONO,
-    size: 30,
+    size: 19,
     color: f.theme.muted,
     baseline: 'middle',
   });
-  f.rect([164, 604, 1592 * f.tween('count', 1.2), 3], { fill: f.theme.accent, alpha: 0.7 });
-  f.text('No images. No data files. One TypeScript file.', 164, 662, {
-    align: 'left',
-    size: 36,
+  f.text(LINE_COUNT + ' lines - no image assets', W - 52, footY, {
+    align: 'right',
+    font: FONT_MONO,
+    size: 19,
     color: f.theme.muted,
     baseline: 'middle',
-    alpha: hint,
   });
+  const bar = clamp01(f.time / DURATION);
+  f.rect([52, 1032, W - 104, 3], { fill: '#1b2a42' });
+  if (bar > 0) {
+    f.rect([52, 1032, Math.max(3, (W - 104) * bar), 3], { fill: f.theme.accent });
+  }
 }
 
-function drawChrome(f: Frame): void {
-  f.roundedRect([PANEL.x, PANEL.y, PANEL.w, PANEL.h], 22, {
+function drawEditorChrome(f: Frame): void {
+  f.roundedRect([LEFT.x, LEFT.y, LEFT.w, LEFT.h], 18, {
     fill: INK.panel,
     stroke: f.theme.border,
     lineWidth: 2,
     shadowColor: '#000000',
-    shadowBlur: 48,
-    shadowOffsetY: 18,
+    shadowBlur: 40,
+    shadowOffsetY: 14,
   });
   const dots = ['#ff5f57', '#febc2e', '#28c840'];
   dots.forEach((color, index) => {
-    f.circle([PANEL.x + 40 + index * 26, PANEL.y + 33], 7, { fill: color, alpha: 0.85 });
+    f.circle([LEFT.x + 30 + index * 24, LEFT.y + 25], 6, { fill: color, alpha: 0.85 });
   });
-  f.text('demos/code-to-video/src/video.ts', PANEL.x + 122, PANEL.y + 33, {
+  f.text('src/source.ts', LEFT.x + 108, LEFT.y + 25, {
     align: 'left',
     font: FONT_MONO,
-    size: 23,
+    size: 20,
     color: f.theme.muted,
     baseline: 'middle',
   });
-  f.text('TypeScript', PANEL.x + PANEL.w - 36, PANEL.y + 33, {
-    font: FONT_MONO,
-    size: 23,
-    color: f.theme.accent,
+  f.text('TypeScript', LEFT.x + LEFT.w - 24, LEFT.y + 25, {
     align: 'right',
+    font: FONT_MONO,
+    size: 20,
+    color: f.theme.accent,
     baseline: 'middle',
   });
-  const y = PANEL.y + HEADER_H;
-  f.line([PANEL.x, y], [PANEL.x + PANEL.w, y], { stroke: f.theme.border, width: 1.5 });
+  const y = LEFT.y + HEADER_H;
+  f.line([LEFT.x, y], [LEFT.x + LEFT.w, y], { stroke: f.theme.border, width: 1.5 });
 }
 
 interface RowSpec {
@@ -279,17 +339,17 @@ function drawRow(f: Frame, spec: RowSpec): void {
   const active = spec.index === activeIndex(f.time) && reveal < 1;
   const midY = spec.row + LINE_H * 0.55;
   if (active) {
-    f.rect([PANEL.x + 14, spec.row - 2, PANEL.w - 28, LINE_H], {
+    f.rect([LEFT.x + 12, spec.row - 2, LEFT.w - 24, LINE_H], {
       fill: f.theme.accent,
-      alpha: 0.08,
+      alpha: 0.09,
     });
-    f.rect([PANEL.x + 14, spec.row - 2, 3, LINE_H], f.theme.accent);
+    f.rect([LEFT.x + 12, spec.row - 2, 3, LINE_H], f.theme.accent);
   }
   f.text(String(spec.index + 1).padStart(3, ' '), GUTTER_X, midY, {
+    align: 'right',
     font: FONT_MONO,
     size: spec.size - 3,
     color: active ? f.theme.accent : INK.gutter,
-    align: 'right',
     baseline: 'middle',
   });
   const chars = Math.ceil((LINES[spec.index] ?? '').length * reveal);
@@ -316,206 +376,247 @@ function drawCode(f: Frame): void {
   }
 }
 
-function drawStatus(f: Frame): void {
-  f.rect([PANEL.x, STATUS_Y, PANEL.w, STATUS_H], { fill: INK.chrome });
-  f.line([PANEL.x, STATUS_Y], [PANEL.x + PANEL.w, STATUS_Y], {
+function drawEditorStatus(f: Frame): void {
+  f.rect([LEFT.x + 1, STATUS_Y, LEFT.w - 2, STATUS_H], { fill: INK.chrome });
+  f.line([LEFT.x, STATUS_Y], [LEFT.x + LEFT.w, STATUS_Y], {
     stroke: f.theme.border,
     width: 1.5,
   });
   const midY = STATUS_Y + STATUS_H / 2;
-  f.text('main  TypeScript', PANEL.x + 32, midY, {
+  f.text('main  TypeScript', LEFT.x + 24, midY, {
     align: 'left',
     font: FONT_MONO,
-    size: 21,
+    size: 18,
     color: f.theme.muted,
     baseline: 'middle',
   });
   const line = Math.min(activeIndex(f.time) + 1, LINE_COUNT);
   const label = 'ln ' + String(line).padStart(3, ' ') + ' / ' + LINE_COUNT + '   UTF-8';
-  f.text(label, PANEL.x + PANEL.w - 32, midY, {
-    font: FONT_MONO,
-    size: 21,
-    color: f.theme.muted,
+  f.text(label, LEFT.x + LEFT.w - 24, midY, {
     align: 'right',
-    baseline: 'middle',
-  });
-  const progress = clamp01((f.time - TYPING_AT) / (LINE_COUNT * LINE_STEP));
-  const barX = W / 2 - 180;
-  f.roundedRect([barX, midY - 4, 360, 8], 4, { fill: '#1b2a42' });
-  if (progress > 0) {
-    f.roundedRect([barX, midY - 4, Math.max(8, 360 * progress), 8], 4, {
-      fill: f.theme.accent,
-    });
-  }
-}
-
-function drawEditor(f: Frame): void {
-  drawChrome(f);
-  drawCode(f);
-  drawStatus(f);
-}
-
-interface StatSpec {
-  at: number;
-  x: number;
-  value: string;
-  label: string;
-}
-
-function drawStat(f: Frame, spec: StatSpec): void {
-  const p = easeOut((f.time - spec.at) / 0.5);
-  if (p <= 0) {
-    return;
-  }
-  f.text(spec.value, spec.x, 285 + (1 - p) * 18, {
-    size: 104,
-    weight: 800,
-    color: f.theme.accent,
-    align: 'center',
-    baseline: 'middle',
-    alpha: p,
-  });
-  f.text(spec.label, spec.x, 372, {
-    size: 29,
-    color: f.theme.muted,
-    align: 'center',
-    baseline: 'middle',
-    alpha: p,
-  });
-}
-
-function drawReceipt(f: Frame): void {
-  const t = cues.render;
-  const lead = easeOut((f.time - t - 0.1) / 0.5);
-  f.text('One file in. Every frame out.', W / 2, 150, {
-    size: 46,
-    weight: 700,
-    align: 'center',
-    baseline: 'middle',
-    alpha: lead,
-  });
-  const stats: StatSpec[] = [
-    { at: t + 0.25, x: 390, value: String(LINE_COUNT), label: 'lines of TypeScript' },
-    { at: t + 0.5, x: 960, value: FRAMES.toLocaleString('en-US'), label: 'frames rendered' },
-    { at: t + 0.75, x: 1530, value: DURATION.toFixed(1) + ' s', label: 'one function of time' },
-  ];
-  for (const stat of stats) {
-    drawStat(f, stat);
-  }
-  const arrows = easeOut((f.time - t - 0.6) / 0.4);
-  f.arrow([600, 285], [700, 285], { stroke: f.theme.muted, width: 3, alpha: arrows }, 12);
-  f.arrow([1170, 285], [1270, 285], { stroke: f.theme.muted, width: 3, alpha: arrows }, 12);
-  drawTerminal(f);
-}
-
-const RECEIPT: [string, string, string][] = [
-  ['demo', 'code-to-video', INK.plain],
-  ['source', LINE_COUNT + ' lines of TypeScript', INK.plain],
-  ['frames', FRAMES.toLocaleString('en-US') + ' frames @ ' + FPS + ' fps', INK.plain],
-  ['duration', DURATION.toFixed(1) + ' s', INK.plain],
-  ['output', 'output/code-to-video.mp4', INK.plain],
-  ['status', 'done', INK.green],
-];
-
-function drawTerminal(f: Frame): void {
-  const t0 = cues.render + 0.45;
-  f.roundedRect([340, 500, 1240, 392], 20, {
-    fill: INK.chrome,
-    stroke: f.theme.border,
-    lineWidth: 2,
-    shadowColor: '#000000',
-    shadowBlur: 40,
-    shadowOffsetY: 14,
-  });
-  f.text('$ bun run demo:render code-to-video', 386, 552, {
-    align: 'left',
     font: FONT_MONO,
-    size: 28,
-    color: f.theme.accent,
+    size: 18,
+    color: f.theme.muted,
     baseline: 'middle',
   });
-  f.line([340, 588], [1580, 588], { stroke: f.theme.border, width: 1.5 });
-  RECEIPT.forEach((row, index) => drawReceiptRow(f, row, { index, t0 }));
+  const bar = clamp01((f.time - TYPE_AT) / (LINE_COUNT * LINE_STEP));
+  const barX = LEFT.x + LEFT.w / 2 - 150;
+  f.roundedRect([barX, midY - 4, 300, 8], 4, { fill: '#1b2a42' });
+  if (bar > 0) {
+    f.roundedRect([barX, midY - 4, Math.max(8, 300 * bar), 8], 4, { fill: f.theme.accent });
+  }
 }
 
-function drawReceiptRow(
-  f: Frame,
-  [key, value, color]: [string, string, string],
-  { index, t0 }: { index: number; t0: number },
-): void {
-  const alpha = easeOut((f.time - t0 - index * 0.22) / 0.3);
+function drawStage(f: Frame): void {
+  drawScrim(f);
+  drawPreviewChrome(f);
+  drawScreenChrome(f);
+  drawEditorChrome(f);
+  drawCode(f);
+  drawEditorStatus(f);
+}
+
+interface FadeSpec {
+  inAt: number;
+  outAt: number;
+  fade: number;
+  draw: (f: Frame) => void;
+}
+
+function drawFaded(f: Frame, spec: FadeSpec): void {
+  const alpha =
+    clamp01((f.time - spec.inAt) / spec.fade) * clamp01((spec.outAt - f.time) / spec.fade);
   if (alpha <= 0) {
     return;
   }
-  const y = 632 + index * 40;
-  f.text(key.padEnd(9, ' '), 386, y, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 25,
-    color: f.theme.muted,
-    baseline: 'middle',
-    alpha,
-  });
-  f.text(value, 596, y, {
-    align: 'left',
-    font: FONT_MONO,
-    size: 25,
-    color,
-    baseline: 'middle',
-    alpha,
+  f.withAlpha(alpha, () => spec.draw(f));
+}
+
+function drawPulse(f: Frame): void {
+  const p = f.tween('route', 3.8);
+  if (p <= 0 || p >= 1) {
+    return;
+  }
+  const [x, y] = f.screen(pointAlongRoute(ROUTE, p));
+  const phase = (f.time * 1.6) % 1;
+  f.circle([x, y], 14 + phase * 28, {
+    stroke: f.theme.accent,
+    width: 3,
+    alpha: (1 - phase) * 0.8,
   });
 }
 
-function drawOutro(f: Frame): void {
-  f.text('@video/renderer', W / 2, 410, {
-    size: 104,
+function drawTitlePlate(f: Frame): void {
+  const x = MAP.x + 26;
+  const baseY = MAP.y + MAP.h - 144;
+  f.text('London → Rome', x, baseY + 40, {
+    align: 'left',
+    size: 44,
     weight: 800,
-    align: 'center',
     baseline: 'middle',
   });
-  f.text('video = f(time)', W / 2, 520, {
-    font: FONT_MONO,
-    size: 46,
-    color: f.theme.accent,
-    align: 'center',
-    baseline: 'middle',
-  });
-  f.rect([W / 2 - 120, 586, 240, 3], { fill: f.theme.accent, alpha: 0.7 });
-  f.text('This entire video is ' + LINE_COUNT + ' lines of TypeScript.', W / 2, 662, {
-    size: 40,
+  f.text('four coordinates, one map', x, baseY + 86, {
+    align: 'left',
+    size: 24,
     color: f.theme.muted,
-    align: 'center',
     baseline: 'middle',
   });
-  f.text('github.com/jtpotato/video', W / 2, 738, {
+}
+
+function drawDim(f: Frame): void {
+  f.rect([0, 0, W, H], { fill: '#04070e', alpha: 0.78 });
+}
+
+function drawEndReceipt(f: Frame): void {
+  const head = LINE_COUNT + ' lines';
+  const tail = ' → 1080p60 MP4';
+  const size = 92;
+  const headW = f.measureText(head, { size, weight: 800 });
+  const tailW = f.measureText(tail, { size, weight: 800 });
+  const startX = W / 2 - (headW + tailW) / 2;
+  f.text(head, startX, 478, {
+    align: 'left',
+    size,
+    weight: 800,
+    color: f.theme.accent,
+    baseline: 'middle',
+  });
+  f.text(tail, startX + headW, 478, {
+    align: 'left',
+    size,
+    weight: 800,
+    color: f.theme.foreground,
+    baseline: 'middle',
+  });
+}
+
+function drawCommandChip(f: Frame): void {
+  f.roundedRect([W / 2 - 420, 552, 840, 84], 16, {
+    fill: INK.chrome,
+    stroke: f.theme.border,
+    lineWidth: 2,
+  });
+  f.text('$ bun run demo:render code-to-video', W / 2, 594, {
+    align: 'center',
     font: FONT_MONO,
+    size: 32,
+    color: f.theme.accent,
+    baseline: 'middle',
+  });
+}
+
+function drawEndPlate(f: Frame): void {
+  f.text('CODE-TO-VIDEO', W / 2, 380, {
+    align: 'center',
+    font: FONT_MONO,
+    size: 24,
+    color: f.theme.accent,
+    letterSpacing: 6,
+    baseline: 'middle',
+  });
+  drawEndReceipt(f);
+  drawCommandChip(f);
+  f.text('one file of TypeScript · every frame a function of time', W / 2, 700, {
+    align: 'center',
     size: 27,
     color: f.theme.muted,
-    align: 'center',
     baseline: 'middle',
-    alpha: 0.8,
   });
 }
 
-export default video({
-  name: 'code-to-video',
-  width: W,
-  height: 1080,
-  fps: FPS,
-  duration: DURATION,
-  markers: cues,
-  theme: {
-    background: '#060a14',
-    foreground: '#e9f0ff',
-    muted: '#8094b4',
-    accent: '#58d5ff',
-    border: '#21314c',
-  },
-  render: [
+const THEME = {
+  background: '#060a14',
+  foreground: '#eef4ff',
+  muted: '#8fa7c7',
+  accent: '#58d5ff',
+  border: '#27406a',
+  water: '#0a1c34',
+  land: '#1b3559',
+};
+
+const PLATE_SKIN = {
+  tint: '#0b1322',
+  border: '#2a4166',
+  borderWidth: 1.5,
+};
+
+function mapLayers(world: WorldMap): SceneLayer[] {
+  return [
     (f) => drawBackdrop(f),
-    ['intro', 'editor', drawIntro, [0.5, 0.4]],
-    ['editor', 'render', drawEditor, [0.5, 0.45]],
-    ['render', 'outro', drawReceipt, [0.5, 0.4]],
-    ['outro', drawOutro],
-  ],
+    worldLayer(world, { grid: { labels: false }, alpha: (f) => f.tween('map', 1.6) }),
+    route(ROUTE, {
+      progress: progress('route', 3.8),
+      width: 6,
+      color: '#58d5ff',
+      head: true,
+      until: 'outro',
+      exit: 'fade',
+    }),
+    ...STOPS.map(([name, at, offset]) =>
+      marker(at, name, {
+        at: ['route', offset],
+        until: 'outro',
+        exit: 'fade',
+        enter: 'pop',
+        color: '#58d5ff',
+        labelStyle: { size: 22, weight: 600 },
+      }),
+    ),
+    (f) => drawFaded(f, { inAt: cues.route, outAt: cues.outro, fade: 0.4, draw: drawPulse }),
+  ];
+}
+
+function overlayLayers(): SceneLayer[] {
+  return [
+    (f) => drawFaded(f, { inAt: cues.intro, outAt: cues.outro, fade: 0.4, draw: drawStage }),
+    plate(
+      [MAP.x + 24, MAP.y + MAP.h - 152, 500, 128],
+      {
+        ...PLATE_SKIN,
+        at: 'plate',
+        until: 'outro',
+        enter: 'rise',
+        exit: 'fade',
+        radius: 18,
+        tintAlpha: 0.75,
+      },
+      drawTitlePlate,
+    ),
+    (f) =>
+      drawFaded(f, { inAt: cues.outro, outAt: Number.POSITIVE_INFINITY, fade: 0.4, draw: drawDim }),
+    plate(
+      [300, 322, 1320, 440],
+      { ...PLATE_SKIN, at: 'outro', enter: 'rise', radius: 26, tintAlpha: 0.82 },
+      drawEndPlate,
+    ),
+  ];
+}
+
+export default defineScene({
+  name: 'code-to-video',
+  data: { world: () => loadWorldMap({ resolution: '50m' }) },
+  build: ({ world }) =>
+    video({
+      name: 'code-to-video',
+      width: W,
+      height: H,
+      fps: FPS,
+      duration: DURATION,
+      markers: cues,
+      theme: THEME,
+      attribution: [
+        {
+          text: 'Natural Earth',
+          url: 'https://www.naturalearthdata.com',
+          licence: 'Public domain',
+        },
+      ],
+      camera: [
+        ['intro', CAM_WORLD],
+        ['push', CAM_WORLD],
+        ['route', CAM_EUROPE],
+        ['plate', CAM_CLOSE],
+      ],
+      render: [...mapLayers(world), ...overlayLayers()],
+    }),
 });
