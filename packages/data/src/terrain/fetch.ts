@@ -5,10 +5,12 @@
  * resamples them into a row-major elevation grid in metres (north row first).
  */
 
-import type { BBox, GeoBounds } from '@video/renderer';
+import type { BBox, GeoBounds, TerrainGrid } from '@video/renderer';
 
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
 import { type DecodedPng, decodePng } from './png.ts';
+
+export type { TerrainGrid } from '@video/renderer';
 
 /**
  * Alias of `BBox` kept for existing imports.
@@ -16,22 +18,6 @@ import { type DecodedPng, decodePng } from './png.ts';
  * @deprecated Use `BBox`.
  */
 export type TerrainBBox = BBox;
-
-/** Geographic elevation grid in metres, row-major with the north edge first. */
-export interface TerrainGrid {
-  /** Geographic bounds `[west, south, east, north]` in degrees. */
-  bbox: BBox;
-  /** Number of columns (west to east samples). */
-  cols: number;
-  /** Number of rows (north to south samples). */
-  rows: number;
-  /** Row-major elevations in metres (length `cols * rows`, first row is the north edge). */
-  heights: number[];
-  /** Lowest elevation in `heights` (metres). */
-  min: number;
-  /** Highest elevation in `heights` (metres). */
-  max: number;
-}
 
 /** Options for `fetchTerrainGrid()`. */
 export interface TerrainFetchOptions {
