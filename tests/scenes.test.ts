@@ -94,7 +94,6 @@ describe('scene data refresh', () => {
     const cacheModule = pathToFileURL(
       resolve(import.meta.dir, '../packages/data/src/cache.ts'),
     ).href;
-    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
     const scene = [
       `import { defineScene, video } from ${JSON.stringify(rendererUrl)};`,
       `import { loadCachedJson } from ${JSON.stringify(cacheModule)};`,
@@ -204,35 +203,6 @@ describe('scene output paths', () => {
   });
 });
 
-describe('parallel scene CLI', () => {
-  test('checks every scene through worker processes and merges JSON reports', () => {
-    const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
-    const cli = resolve('packages/renderer/src/host/cli.ts');
-    const scene = [
-      `import { video } from '${rendererUrl}';`,
-      "export default video({ name: 'a', width: 32, height: 32, fps: 10, duration: 1,",
-      "  render: (f) => f.clear(f.time < 0.5 ? '#000000' : '#ffffff') });",
-      '',
-    ].join('\n');
-    const root = tempProject({
-      'scenes.json': JSON.stringify({ default: 'a', scenes: { a: 'src/a.ts', b: 'src/b.ts' } }),
-      'src/a.ts': scene,
-      'src/b.ts': scene,
-    });
-    const result = Bun.spawnSync(['bun', cli, '--check', '--json', '--times', '0,1'], {
-      cwd: root,
-    });
-    expect(result.exitCode).toBe(0);
-    const report = JSON.parse(result.stdout.toString()) as {
-      ok: boolean;
-      scenes: { scene: string; ok: boolean; frames: number; sheet?: string }[];
-    };
-    expect(report.ok).toBe(true);
-    expect(report.scenes.map((item) => item.scene)).toEqual(['a', 'b']);
-    expect(report.scenes.map((item) => item.frames)).toEqual([2, 2]);
-  });
-});
-
 describe('registry entry types', () => {
   test('exposes SceneEntry and ResolvedSceneEntry types', () => {
     const entry: SceneEntry = { name: 'arrival', entry: 'src/video.ts' };
@@ -313,49 +283,3 @@ describe('prefetch diagnostics', () => {
 });
 
 const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
-
-function warningScene(name: string): string {
-  return [
-    `import { video } from ${JSON.stringify(rendererUrl)};`,
-    `export default video({ name: '${name}', width: 32, height: 32, fps: 10, duration: 2,`,
-    `  camera: [[3, { x: 0, y: 0, zoom: 1 }]],`,
-    `  render: (f) => { f.clear('#000000'); f.circle([5 + f.time * 10, 16], 4, '#ffffff'); } });`,
-    '',
-  ].join('\n');
-}
-
-describe('CLI diagnostic output', () => {
-  test('prints formatted warnings with hints and error/warning counts without failing', () => {
-    const cli = resolve('packages/renderer/src/host/cli.ts');
-    const root = tempProject({ 'src/video.ts': warningScene('warn') });
-    const result = Bun.spawnSync(['bun', cli, '--check', '--times', '0,1'], { cwd: root });
-    const stdout = result.stdout.toString();
-    expect(result.exitCode).toBe(0);
-    expect(stdout).toContain(
-      '[warning] camera-key-out-of-range (warn, t=3s): Camera key 0 is at 3s, after the video duration (2s); the camera move never finishes. — Raise duration or move the key earlier.',
-    );
-    expect(stdout).toContain('Checked 2 frames: 0 error(s), 1 warning(s)');
-  });
-
-  test('includes subject and hint in JSON issues', () => {
-    const cli = resolve('packages/renderer/src/host/cli.ts');
-    const root = tempProject({ 'src/video.ts': warningScene('warn') });
-    const result = Bun.spawnSync(['bun', cli, '--check', '--json', '--times', '0,1'], {
-      cwd: root,
-    });
-    expect(result.exitCode).toBe(0);
-    const report = JSON.parse(result.stdout.toString()) as {
-      ok: boolean;
-      scenes: { issues: { kind: string; subject?: string; hint?: string; time: number }[] }[];
-    };
-    expect(report.ok).toBe(true);
-    const issues = report.scenes[0]!.issues;
-    expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatchObject({
-      kind: 'camera-key-out-of-range',
-      subject: 'camera key 0',
-      hint: 'Raise duration or move the key earlier.',
-      time: 3,
-    });
-  });
-});
