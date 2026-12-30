@@ -127,7 +127,7 @@ function captureScene<D extends Record<string, unknown>>(
 
 Callable lazy dataset descriptors (`datasets(import.meta.url)`), provenance and cache policy, building height helpers, and test fixtures (`@video/data/testing`).
 
-Source: `packages/data/src/dataset.ts`, `packages/data/src/osm/buildings.ts`, `packages/data/src/testing.ts`
+Source: `packages/data/src/dataset.ts`, `packages/data/src/http.ts`, `packages/data/src/osm/buildings.ts`, `packages/data/src/testing.ts`
 
 ### `DatasetProvenance`
 
@@ -548,6 +548,155 @@ function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): Datas
 | --------- | ------------------- | ------------------------------------------------------------- |
 | `metaUrl` | `string \| URL`     | Usually `import.meta.url` of the module defining datasets.    |
 | `options` | `DatasetKitOptions` | Default cache directory and progress callback. (default `{}`) |
+
+### `DEFAULT_USER_AGENT`
+
+Default User-Agent sent with requests unless the caller overrides it.
+
+```ts
+const DEFAULT_USER_AGENT = 'video-renderer-data/0.1 (+https://github.com/jtpotato/video)'
+```
+
+### `TRANSIENT_HTTP_STATUSES`
+
+HTTP statuses treated as transient and retried for idempotent requests.
+
+```ts
+const TRANSIENT_HTTP_STATUSES: readonly number[] = [408, 425, 429, 500, 502, 503, 504]
+```
+
+### `RevalidateOptions`
+
+Conditional request headers for cache revalidation.
+
+| Field           | Type     | Description                                                                |
+| --------------- | -------- | -------------------------------------------------------------------------- |
+| `etag?`         | `string` | ETag from a previous response, sent as `If-None-Match`.                    |
+| `lastModified?` | `string` | Last-Modified value from a previous response, sent as `If-Modified-Since`. |
+
+### `FetchWithRetryOptions`
+
+Options for `fetchWithRetry()`.
+
+| Field              | Type                            | Description                                                                          |
+| ------------------ | ------------------------------- | ------------------------------------------------------------------------------------ |
+| `timeoutMs?`       | `number`                        | Per-attempt timeout in milliseconds before aborting (default 30000).                 |
+| `retries?`         | `number`                        | Retries after the first attempt for transient failures (default 2).                  |
+| `retryDelayMs?`    | `number`                        | Base backoff delay in milliseconds, doubled per retry (default 1000).                |
+| `maxRetryDelayMs?` | `number`                        | Upper bound for backoff and `Retry-After` delays in milliseconds (default 30000).    |
+| `jitterMs?`        | `number`                        | Maximum random jitter added to each backoff delay in milliseconds (default 250).     |
+| `method?`          | `string`                        | Request method (default `GET`; `GET`, `HEAD`, and read `POST`s are retried).         |
+| `headers?`         | `Record<string, string>`        | Request headers; `User-Agent` defaults to `DEFAULT_USER_AGENT`.                      |
+| `body?`            | `BodyInit \| null`              | Request body (for idempotent read `POST`s).                                          |
+| `revalidate?`      | `RevalidateOptions`             | Conditional headers for revalidation; a `304` response is returned without retrying. |
+| `fetchImpl?`       | `typeof fetch`                  | Override fetch implementation (useful for tests).                                    |
+| `sleepImpl?`       | `(ms: number) => Promise<void>` | Override sleep between retries (useful for tests).                                   |
+
+### `HttpErrorKind`
+
+Kind of failure reported by `HttpError`.
+
+```ts
+type HttpErrorKind = 'status' | 'network' | 'timeout'
+```
+
+### `HttpErrorInit`
+
+Construction options for `HttpError`.
+
+| Field           | Type            | Description                                                        |
+| --------------- | --------------- | ------------------------------------------------------------------ |
+| `kind`          | `HttpErrorKind` | Failure category.                                                  |
+| `url`           | `string`        | Requested URL.                                                     |
+| `attempts`      | `number`        | Number of attempts made before giving up.                          |
+| `transient`     | `boolean`       | Whether retrying the request could succeed.                        |
+| `status?`       | `number`        | HTTP status for `status` errors.                                   |
+| `statusText?`   | `string`        | HTTP status text for `status` errors.                              |
+| `body?`         | `string`        | Response body text for `status` errors.                            |
+| `timeoutMs?`    | `number`        | Per-attempt timeout in milliseconds for `timeout` errors.          |
+| `retryAfterMs?` | `number`        | Server-requested delay parsed from `Retry-After`, in milliseconds. |
+| `cause?`        | `unknown`       | Underlying network or abort error.                                 |
+
+### `HttpError`
+
+Error thrown by `fetchWithRetry()` for HTTP status, network, and timeout failures.
+
+**Properties**
+
+| Property                 | Type            | Description                                                        |
+| ------------------------ | --------------- | ------------------------------------------------------------------ |
+| `readonly kind`          | `HttpErrorKind` | Failure category.                                                  |
+| `readonly url`           | `string`        | Requested URL.                                                     |
+| `readonly attempts`      | `number`        | Number of attempts made before giving up.                          |
+| `readonly transient`     | `boolean`       | Whether retrying the request could succeed.                        |
+| `readonly status?`       | `number`        | HTTP status for `status` errors.                                   |
+| `readonly statusText?`   | `string`        | HTTP status text for `status` errors.                              |
+| `readonly body?`         | `string`        | Response body text for `status` errors.                            |
+| `readonly timeoutMs?`    | `number`        | Per-attempt timeout in milliseconds for `timeout` errors.          |
+| `readonly retryAfterMs?` | `number`        | Server-requested delay parsed from `Retry-After`, in milliseconds. |
+
+### `HostLimit`
+
+Per-host concurrency limiter: runs `task` when a slot for the URL's host is free.
+
+```ts
+type HostLimit = <T>(url: string | URL, task: () => Promise<T>) => Promise<T>
+```
+
+### `HostLimiterOptions`
+
+Options for `createHostLimiter()`.
+
+| Field           | Type                                        | Description                                                                        |
+| --------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `defaultLimit?` | `number`                                    | Concurrency for hosts without a specific rule (default 4).                         |
+| `limits?`       | `Record<string, number>`                    | Exact hostname concurrency overrides.                                              |
+| `classify?`     | `(hostname: string) => number \| undefined` | Custom hostname classifier; return `undefined` to fall back to the built-in rules. |
+
+### `fetchWithRetry`
+
+Fetch a URL with a per-attempt timeout, retries for transient failures, and optional conditional revalidation headers.
+
+`GET`, `HEAD`, and read `POST` requests are retried on HTTP 408/425/429/500/502/503/504, network errors, and timeouts with exponential backoff plus jitter, honouring `Retry-After` (seconds or HTTP-date, capped by `maxRetryDelayMs`). Other methods, 4xx responses such as 400/401/403/404, and unreachable-host errors fail immediately. A `304 Not Modified` response is returned as-is.
+
+```ts
+function fetchWithRetry(
+  url: string | URL,
+  options: FetchWithRetryOptions = {},
+): Promise<Response>
+```
+
+| Parameter | Type                    | Description                                                         |
+| --------- | ----------------------- | ------------------------------------------------------------------- |
+| `url`     | `string \| URL`         | Request URL.                                                        |
+| `options` | `FetchWithRetryOptions` | Timeout, retry, request, and test-injection options. (default `{}`) |
+
+### `createHostLimiter`
+
+Create a per-host FIFO concurrency limiter.
+
+Built-in limits are 2 for Overpass hosts, 6 for tile/S3 hosts, and 4 for other hosts.
+
+```ts
+function createHostLimiter(options: HostLimiterOptions = {}): HostLimit
+```
+
+| Parameter | Type                 | Description                                                                        |
+| --------- | -------------------- | ---------------------------------------------------------------------------------- |
+| `options` | `HostLimiterOptions` | Default limit, exact hostname overrides, and custom classification. (default `{}`) |
+
+### `withHostLimit`
+
+Run `task` under the shared per-host concurrency limiter used by built-in fetchers.
+
+```ts
+function withHostLimit<T>(url: string | URL, task: () => Promise<T>): Promise<T>
+```
+
+| Parameter | Type               | Description                                            |
+| --------- | ------------------ | ------------------------------------------------------ |
+| `url`     | `string \| URL`    | Request URL whose host selects the concurrency bucket. |
+| `task`    | `() => Promise<T>` | Work to run once a slot for the host is free.          |
 
 ### `DEFAULT_BUILDING_HEIGHT_M`
 

@@ -9,7 +9,7 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 
 Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, `loadPrintPinKit(asset, import.meta.url)` (lazy project avatar to pin styles), and `printMapKit()` (theme, station style, pins, and `basemapOptions`).
 
-Source: `packages/renderer/src/draw/theme.ts`
+Source: `packages/renderer/src/draw/theme.ts`, `packages/renderer/src/draw/theme-presets.ts`
 
 ### `Theme`
 
@@ -283,3 +283,39 @@ function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
 | Parameter | Type                 | Description                                                                   |
 | --------- | -------------------- | ----------------------------------------------------------------------------- |
 | `options` | `PrintMapKitOptions` | Avatar image, pin size, and extra theme/pin/basemap overrides. (default `{}`) |
+
+### `MapStylePresetName`
+
+Names of the bundled map style presets.
+
+```ts
+type MapStylePresetName = 'print' | 'midnight' | 'blueprint' | 'terracotta' | 'neon'
+```
+
+### `mapStylePresets`
+
+Complete map-look theme overrides for five named styles: light paper `print`, deep navy `midnight` with cyan accent, blue `blueprint` with white linework, warm clay `terracotta` with cream roads, and dark `neon` with magenta/cyan roads. Each preset styles every OSM basemap layer and works directly as `video({ theme })`.
+
+**Example**
+
+```ts
+video({ theme: mapStylePresets.midnight, duration: 4, render: [...] });
+```
+
+```ts
+const mapStylePresets: Record<MapStylePresetName, ThemeOverrides>
+```
+
+### `mixTheme`
+
+Interpolate two themes into a full `Theme`, resolving partial overrides with `createTheme()` first. Colour fields (including rgba alpha) and numeric font sizes and map-style widths/alphas lerp; OSM map-style colours lerp per layer; non-colour fields (`fontSans`, `fontMono`, `mapVariant`, and OSM layers present on only one side) switch at `t >= 0.5`. Clamped to 0..1; equal inputs return equal output.
+
+```ts
+function mixTheme(a: ThemeOverrides, b: ThemeOverrides, t: number): Theme
+```
+
+| Parameter | Type             | Description                              |
+| --------- | ---------------- | ---------------------------------------- |
+| `a`       | `ThemeOverrides` | Start theme or partial overrides.        |
+| `b`       | `ThemeOverrides` | End theme or partial overrides.          |
+| `t`       | `number`         | Interpolation factor (0 = `a`, 1 = `b`). |

@@ -195,6 +195,58 @@ function worldMapDataset( options: WorldMapOptions & DatasetOptions = {}, contex
 function defineDataset<T>( spec: DatasetSpec<T>, context: DatasetFactoryContext = {}, ): Dataset<WithAttribution<T>>
 function deriveDataset<D extends Record<string, Dataset<unknown>>, T extends object>( deps: D, compute: (deps: { [K in keyof D]: Awaited<ReturnType<D[K]>> }) => T | Promise<T>, options: DeriveOptions = {}, ): Dataset<WithAttribution<T>>
 function datasets(metaUrl: string | URL, options: DatasetKitOptions = {}): DatasetKit
+declare const DEFAULT_USER_AGENT;
+declare const TRANSIENT_HTTP_STATUSES: readonly number[];
+interface RevalidateOptions {
+  etag?: string;
+  lastModified?: string;
+}
+interface FetchWithRetryOptions {
+  timeoutMs?: number;
+  retries?: number;
+  retryDelayMs?: number;
+  maxRetryDelayMs?: number;
+  jitterMs?: number;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: BodyInit | null;
+  revalidate?: RevalidateOptions;
+  fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
+}
+type HttpErrorKind = 'status' | 'network' | 'timeout';
+interface HttpErrorInit {
+  kind: HttpErrorKind;
+  url: string;
+  attempts: number;
+  transient: boolean;
+  status?: number;
+  statusText?: string;
+  body?: string;
+  timeoutMs?: number;
+  retryAfterMs?: number;
+  cause?: unknown;
+}
+class HttpError {
+  readonly kind: HttpErrorKind;
+  readonly url: string;
+  readonly attempts: number;
+  readonly transient: boolean;
+  readonly status?: number;
+  readonly statusText?: string;
+  readonly body?: string;
+  readonly timeoutMs?: number;
+  readonly retryAfterMs?: number;
+}
+type HostLimit = <T>(url: string | URL, task: () => Promise<T>) => Promise<T>;
+interface HostLimiterOptions {
+  defaultLimit?: number;
+  limits?: Record<string, number>;
+  classify?: (hostname: string) => number | undefined;
+}
+function fetchWithRetry( url: string | URL, options: FetchWithRetryOptions = {}, ): Promise<Response>
+function createHostLimiter(options: HostLimiterOptions = {}): HostLimit
+function withHostLimit<T>(url: string | URL, task: () => Promise<T>): Promise<T>
 declare const DEFAULT_BUILDING_HEIGHT_M;
 declare const BUILDING_LEVEL_HEIGHT_M;
 interface HasCachesOptions {

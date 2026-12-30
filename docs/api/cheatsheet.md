@@ -863,6 +863,9 @@ interface LoadPrintPinKitOptions extends Pick<PrintMapKitOptions, 'pinMetres' | 
 }
 function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}, ): Promise<PrintPinStyles>
 function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
+type MapStylePresetName = 'print' | 'midnight' | 'blueprint' | 'terracotta' | 'neon';
+declare const mapStylePresets: Record<MapStylePresetName, ThemeOverrides>;
+function mixTheme(a: ThemeOverrides, b: ThemeOverrides, t: number): Theme
 ```
 
 ## [Shapes and plates](shapes-and-plates.md)

@@ -232,7 +232,7 @@ const SECTIONS: SectionSpec[] = [
     title: 'Theme',
     intro:
       'Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, `loadPrintPinKit(asset, import.meta.url)` (lazy project avatar to pin styles), and `printMapKit()` (theme, station style, pins, and `basemapOptions`).',
-    files: ['packages/renderer/src/draw/theme.ts'],
+    files: ['packages/renderer/src/draw/theme.ts', 'packages/renderer/src/draw/theme-presets.ts'],
   },
   {
     title: 'Shapes',
@@ -400,6 +400,7 @@ const SECTIONS: SectionSpec[] = [
       'Callable lazy dataset descriptors (`datasets(import.meta.url)`), provenance and cache policy, building height helpers, and test fixtures (`@video/data/testing`).',
     files: [
       'packages/data/src/dataset.ts',
+      'packages/data/src/http.ts',
       'packages/data/src/osm/buildings.ts',
       'packages/data/src/testing.ts',
     ],
