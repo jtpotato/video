@@ -445,15 +445,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/extrude.ts`
 
-- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L638)
-- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L625)
-- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L31)
-- `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L24)
-- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L33)
+- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1225)
+- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1204)
+- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L60)
+- `interface ExtrudeFacadeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L44)
+- `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L25)
+- `interface ExtrudeLightingOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L32)
+- `interface ExtrudeOcclusion` — [src](../../packages/renderer/src/draw/extrude.ts#L56)
+- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L62)
 - `interface ExtrudeShadowOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L17)
 - `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L15)
-- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L155)
-- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L46)
+- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L258)
+- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L78)
 
 ### `packages/renderer/src/draw/globe-raster.ts`
 
@@ -557,6 +560,15 @@ Entry: `packages/renderer/src/index.ts`
 - `function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'): ShapeStyle` — [src](../../packages/renderer/src/draw/shapes.ts#L23)
 - `function tracePolygon( ctx: CanvasRenderingContext2D, rings: readonly (readonly Vec2[])[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L119)
 - `function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L87)
+
+### `packages/renderer/src/draw/sunfield.ts`
+
+- `function buildHeightField( buildings: HeightFieldBuilding[], options: HeightFieldOptions = {}): HeightField` — [src](../../packages/renderer/src/draw/sunfield.ts#L192)
+- `interface HeightField` — [src](../../packages/renderer/src/draw/sunfield.ts#L24)
+- `interface HeightFieldBuilding` — [src](../../packages/renderer/src/draw/sunfield.ts#L6)
+- `interface HeightFieldOptions` — [src](../../packages/renderer/src/draw/sunfield.ts#L11)
+- `interface ShadowField` — [src](../../packages/renderer/src/draw/sunfield.ts#L20)
+- `interface SunShadowOptions` — [src](../../packages/renderer/src/draw/sunfield.ts#L15)
 
 ### `packages/renderer/src/draw/terminator.ts`
 

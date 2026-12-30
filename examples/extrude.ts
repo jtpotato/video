@@ -14,7 +14,7 @@ import {
 
 export const title = 'Extruded buildings';
 export const summary =
-  'extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit.';
+  'extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit.';
 
 const CENTER: [number, number] = [144.9631, -37.8136];
 const METRES_LAT = 110574;
@@ -92,8 +92,10 @@ export default video({
     extrude(CITY, {
       roof: (feature) => PALETTE[Number(feature.properties?.tone ?? 0) % PALETTE.length]!,
       wall: (feature) => PALETTE[(Number(feature.properties?.tone ?? 0) + 2) % PALETTE.length]!,
-      shadows: { azimuth: 315, elevation: 38, alpha: 0.32 },
+      shadows: { azimuth: 315, elevation: 38, alpha: 0.32, blur: 2 },
       fog: { color: '#0d1830', near: 600, far: 1700, strength: 0.85 },
+      lighting: { sunHeading: 315, sunElevation: 30, sun: '#ffcf96', sky: '#7fa2d8' },
+      facade: { floorHeight: 3.5, bayWidth: 3.5, glass: '#16243a', litAmount: 0.12 },
       lineWidth: 1.1,
     }),
     prism({

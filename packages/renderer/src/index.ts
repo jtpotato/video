@@ -34,6 +34,7 @@ export * from './draw/raster.ts';
 export * from './draw/paint.ts';
 export * from './draw/plate.ts';
 export * from './draw/shapes.ts';
+export * from './draw/sunfield.ts';
 export * from './draw/terminator.ts';
 export * from './draw/text.ts';
 export * from './draw/theme.ts';

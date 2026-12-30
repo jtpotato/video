@@ -1,320 +1,104 @@
-/** @layout Demo: city-sun — Midtown Manhattan footprints under a sweeping low sun, shadows, and haze */
+/** @layout Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film */
 
-import { buildingHeight } from '@video/data';
 import {
-  type Camera3D,
   clamp01,
   defineScene,
+  demoKit,
   drawExtrude,
+  easeInOutCubic,
   type Frame,
   type GeoJSONFeature,
   type LonLat,
   timeline,
   video,
+  worldUnitsPerMetre,
 } from '@video/renderer';
 
+import { mixHex, rgba } from './color.ts';
 import { city } from './data/city.ts';
+import { type CityModel, type Landmark, prepare, type Road } from './model.ts';
+import {
+  drawBloom,
+  drawGround,
+  drawHaze,
+  drawHorizonBand,
+  drawSky,
+  drawSkyline,
+  horizonAt,
+  type Look,
+  lookAt,
+} from './sky.ts';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
-const STOREY_M = 3.2;
+const FOV = 50;
+const FOCAL = HEIGHT / 2 / Math.tan((FOV * Math.PI) / 360);
+const METRES_LAT = 110574;
+const CENTRE: LonLat = [-73.9855, 40.74825];
 
-interface Building {
-  feature: GeoJSONFeature;
-  height: number;
-  floors: number;
-  at: LonLat;
+const cues = timeline({ intro: 0, plate: 5.6, card: 12.6, outro: 16.4 });
+
+const GOLD = demoKit.palette.accent;
+const CREAM = demoKit.palette.paper;
+const MUTED = '#cdbbae';
+
+function moveMetres(from: LonLat, heading: number, metres: number): LonLat {
+  const rad = (heading * Math.PI) / 180;
+  const dx = Math.sin(rad) * metres;
+  const dy = -Math.cos(rad) * metres;
+  const mLon = 111320 * Math.cos((from[1] * Math.PI) / 180);
+  return [from[0] + dx / mLon, from[1] - dy / METRES_LAT];
 }
 
-interface Road {
-  points: LonLat[];
-  major: boolean;
+function zoomForAltitude(altitude: number, pitch: number): number {
+  const upm = worldUnitsPerMetre(CENTRE[1]);
+  return (Math.cos((pitch * Math.PI) / 180) * FOCAL) / (upm * altitude);
 }
 
-interface Landmark {
-  at: LonLat;
-  height: number;
-  floors: number;
+interface ShotKey {
+  distance: number;
+  heading: number;
+  pitch: number;
+  altitude: number;
 }
 
-interface CityModel {
-  features: GeoJSONFeature[];
-  heights: Map<GeoJSONFeature, number>;
-  bands: Map<GeoJSONFeature, number>;
-  tones: Map<GeoJSONFeature, number>;
-  roads: Road[];
-  count: number;
-  landmark: Landmark;
-}
-
-interface Palette {
-  top: string;
-  horizon: string;
-  fog: string;
-  wall: string;
-  roofLow: string;
-  roofMid: string;
-  roofHigh: string;
-  glow: string;
-  ground: string;
-}
-
-interface Look {
-  palette: Palette;
-  sunAzimuth: number;
-  sunElevation: number;
-}
-
-const cues = timeline({
-  intro: 0,
-  plate: 5.6,
-  card: 12.6,
-  outro: 16.4,
-});
-
-const SPAN = cues.outro;
-const INK = '#06080f';
-const CREAM = '#f6ead7';
-const GOLD = '#ffb057';
-const MUTED = '#c9b8a8';
-
-const DAWN_PALETTE: Palette = {
-  top: '#0a1426',
-  horizon: '#cf6f4d',
-  fog: '#8c6b78',
-  wall: '#878090',
-  roofLow: '#262c3a',
-  roofMid: '#2c3444',
-  roofHigh: '#364052',
-  glow: '#ffb27a',
-  ground: '#2e3442',
-};
-
-const NOON_PALETTE: Palette = {
-  top: '#12203a',
-  horizon: '#e6ac74',
-  fog: '#cf986c',
-  wall: '#c7a17c',
-  roofLow: '#2c3342',
-  roofMid: '#333b4c',
-  roofHigh: '#3f495c',
-  glow: '#ffd7a0',
-  ground: '#3d4552',
-};
-
-const GOLD_PALETTE: Palette = {
-  top: '#0b1224',
-  horizon: '#f08a3c',
-  fog: '#dd8448',
-  wall: '#f3b678',
-  roofLow: '#2f313d',
-  roofMid: '#383945',
-  roofHigh: '#48454c',
-  glow: '#ffd08a',
-  ground: '#454044',
-};
-
-function channel(hex: string): [number, number, number] {
-  const raw = hex.startsWith('#') ? hex.slice(1) : hex;
-  const full = raw.length === 3 ? [...raw].map((c) => c + c).join('') : raw;
-  return [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16)) as [
-    number,
-    number,
-    number,
-  ];
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const from = channel(a);
-  const to = channel(b);
-  const k = clamp01(t);
-  const out = from.map((value, index) => Math.round(value + (to[index]! - value) * k));
-  return `#${out.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function mixPalette(a: Palette, b: Palette, t: number): Palette {
-  const keys = Object.keys(a) as (keyof Palette)[];
-  const out = {} as Palette;
-  for (const key of keys) {
-    out[key] = mixHex(a[key], b[key], t);
-  }
-  return out;
-}
-
-function paletteAt(u: number): Palette {
-  if (u < 0.5) {
-    return mixPalette(DAWN_PALETTE, NOON_PALETTE, u * 2);
-  }
-  return mixPalette(NOON_PALETTE, GOLD_PALETTE, (u - 0.5) * 2);
-}
-
-function lookAt(time: number): Look {
-  const u = clamp01(time / SPAN);
+function cameraKey(shot: ShotKey) {
+  const [lon, lat] = moveMetres(CENTRE, -60, shot.distance);
   return {
-    palette: paletteAt(u),
-    sunAzimuth: 108 + 182 * u,
-    sunElevation: 7 + 19 * Math.sin(Math.PI * u),
+    lon,
+    lat,
+    zoom: zoomForAltitude(shot.altitude, shot.pitch),
+    pitch: shot.pitch,
+    heading: shot.heading,
+    fov: FOV,
   };
 }
 
-function ringOf(feature: GeoJSONFeature): LonLat[] {
-  const geometry = feature.geometry;
-  if (geometry === null || geometry.type !== 'Polygon') {
-    return [];
-  }
-  return geometry.coordinates[0] as LonLat[];
+const CAMERA_KEYS: [number, ReturnType<typeof cameraKey>, typeof easeInOutCubic][] = [
+  [0, cameraKey({ distance: 130, heading: -58, pitch: 82.6, altitude: 122 }), easeInOutCubic],
+  [
+    cues.plate,
+    cameraKey({ distance: 155, heading: -56.5, pitch: 82, altitude: 116 }),
+    easeInOutCubic,
+  ],
+  [
+    cues.card,
+    cameraKey({ distance: 185, heading: -55, pitch: 81.6, altitude: 110 }),
+    easeInOutCubic,
+  ],
+  [
+    cues.outro,
+    cameraKey({ distance: 210, heading: -54, pitch: 81.4, altitude: 106 }),
+    easeInOutCubic,
+  ],
+];
+
+function rollAt(time: number): number {
+  return 0.75 * Math.sin(time * 0.52 + 0.35) + 0.35 * Math.sin(time * 0.21 + 1.1);
 }
 
-function centroid(ring: LonLat[]): LonLat {
-  let x = 0;
-  let y = 0;
-  for (const point of ring) {
-    x += point[0];
-    y += point[1];
-  }
-  return [x / ring.length, y / ring.length];
-}
-
-function tagValue(feature: GeoJSONFeature, key: string): number | undefined {
-  const tags = feature.properties?.tags as Record<string, string> | undefined;
-  const parsed = Number.parseFloat(tags?.[key] ?? '');
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-function toBuilding(feature: GeoJSONFeature): Building {
-  const ring = ringOf(feature);
-  const height = buildingHeight(feature);
-  return {
-    feature,
-    height,
-    floors: tagValue(feature, 'building:levels') ?? Math.round(height / STOREY_M),
-    at: centroid(ring),
-  };
-}
-
-function toRoad(feature: GeoJSONFeature): Road | undefined {
-  const geometry = feature.geometry;
-  if (geometry === null || geometry.type !== 'LineString') {
-    return undefined;
-  }
-  return {
-    points: geometry.coordinates as LonLat[],
-    major: feature.properties?.layer === 'road_major',
-  };
-}
-
-function bandOf(height: number): number {
-  if (height < 24) {
-    return 0;
-  }
-  return height < 90 ? 1 : 2;
-}
-
-function prepare(collection: { features: GeoJSONFeature[] }): CityModel {
-  const buildings: Building[] = [];
-  const roads: Road[] = [];
-  for (const feature of collection.features) {
-    const layer = feature.properties?.layer;
-    if (layer === 'building') {
-      buildings.push(toBuilding(feature));
-    } else if (layer === 'road_major' || layer === 'road_minor') {
-      const road = toRoad(feature);
-      if (road) {
-        roads.push(road);
-      }
-    }
-  }
-  const tallest = buildings.reduce((best, item) => (item.height > best.height ? item : best));
-  return {
-    features: buildings.map((item) => item.feature),
-    heights: new Map(buildings.map((item) => [item.feature, item.height])),
-    bands: new Map(buildings.map((item) => [item.feature, bandOf(item.height)])),
-    tones: new Map(buildings.map((item, index) => [item.feature, ((index * 37) % 11) / 10])),
-    roads,
-    count: buildings.length,
-    landmark: { at: tallest.at, height: tallest.height, floors: tallest.floors },
-  };
-}
-
-function focalOf(f: Frame): number {
-  return f.height / 2 / Math.tan((f.camera3d.fov * Math.PI) / 360);
-}
-
-function horizonAt(f: Frame): number {
-  const depression = ((90 - f.camera3d.pitch) * Math.PI) / 180;
-  return f.height / 2 - focalOf(f) * Math.tan(depression);
-}
-
-function sunPoint(f: Frame, look: Look): [number, number] | undefined {
-  const camera = f.camera3d as Camera3D;
-  const relative = ((look.sunAzimuth - camera.heading) * Math.PI) / 180;
-  if (Math.cos(relative) < 0.12) {
-    return undefined;
-  }
-  const focal = focalOf(f);
-  const x = f.width / 2 + focal * Math.tan(relative);
-  const y = horizonAt(f) - focal * Math.tan((look.sunElevation * Math.PI) / 180);
-  return [x, y];
-}
-
-function drawSky(f: Frame, look: Look, horizon: number): void {
-  if (horizon <= 0) {
-    return;
-  }
-  const gradient = f.ctx.createLinearGradient(0, 0, 0, horizon);
-  gradient.addColorStop(0, look.palette.top);
-  gradient.addColorStop(0.6, mixHex(look.palette.top, look.palette.horizon, 0.45));
-  gradient.addColorStop(1, look.palette.horizon);
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, 0, f.width, Math.ceil(horizon) + 1);
-}
-
-function drawSun(f: Frame, look: Look, horizon: number): void {
-  const point = sunPoint(f, look);
-  if (point === undefined) {
-    return;
-  }
-  const [x, y] = point;
-  if (x < -700 || x > f.width + 700 || y > horizon + 40) {
-    return;
-  }
-  const glow = look.palette.glow;
-  const radius = 680;
-  const gradient = f.ctx.createRadialGradient(x, y, 0, x, y, radius);
-  gradient.addColorStop(0, glow);
-  gradient.addColorStop(0.08, glow);
-  gradient.addColorStop(0.28, `${glow}55`);
-  gradient.addColorStop(1, `${glow}00`);
-  f.ctx.save();
-  f.ctx.globalAlpha = 0.85;
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  f.ctx.globalAlpha = 0.95;
-  f.ctx.fillStyle = '#fff1d6';
-  f.ctx.beginPath();
-  f.ctx.arc(x, y, 30, 0, Math.PI * 2);
-  f.ctx.fill();
-  f.ctx.restore();
-}
-
-function drawGround(f: Frame, look: Look, horizon: number): void {
-  const top = Math.max(0, horizon);
-  if (top >= f.height) {
-    return;
-  }
-  const ground = look.palette.ground;
-  const gradient = f.ctx.createLinearGradient(0, horizon, 0, f.height);
-  gradient.addColorStop(0, mixHex(ground, look.palette.fog, 0.8));
-  gradient.addColorStop(0.14, mixHex(ground, look.palette.fog, 0.3));
-  gradient.addColorStop(0.45, ground);
-  gradient.addColorStop(1, mixHex(ground, '#04060b', 0.28));
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, top, f.width, f.height - top);
-}
-
-function strokeRoad(f: Frame, road: Road, palette: Palette): void {
+function traceRoad(f: Frame, road: Road): void {
   const { ctx } = f;
-  const base = palette.ground;
   ctx.beginPath();
   let open = false;
   for (const point of road.points) {
@@ -330,99 +114,148 @@ function strokeRoad(f: Frame, road: Road, palette: Palette): void {
       open = true;
     }
   }
-  ctx.strokeStyle = mixHex(base, palette.fog, road.major ? 0.72 : 0.46);
-  ctx.globalAlpha = road.major ? 0.85 : 0.65;
-  ctx.lineWidth = road.major ? 4 : 2.2;
+}
+
+function roadWidth(f: Frame, road: Road): number {
+  const mid = road.points[Math.floor(road.points.length / 2)]!;
+  const a = f.screen3d(mid);
+  const b = f.screen3d(moveMetres(mid, 90, 20));
+  if (!a.visible || !b.visible) {
+    return 0;
+  }
+  const pxPerMetre = Math.hypot(b.x - a.x, b.y - a.y) / 20;
+  return Math.min(80, (road.major ? 21 : 11) * pxPerMetre);
+}
+
+function drawRoad(f: Frame, road: Road, look: Look, width: number): void {
+  const { ctx } = f;
+  const pal = look.palette;
+  const asphalt = mixHex(pal.ground, '#141a26', 0.32);
+  traceRoad(f, road);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.strokeStyle = mixHex(asphalt, pal.haze, 0.28);
+  ctx.globalAlpha = road.major ? 0.94 : 0.86;
   ctx.stroke();
+  if (road.major && width > 7) {
+    ctx.setLineDash([width * 1.3, width * 2.6]);
+    ctx.lineWidth = Math.max(1, width * 0.06);
+    ctx.strokeStyle = rgba(mixHex(pal.haze, '#fff1c8', 0.55), 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.globalAlpha = 1;
 }
 
 function drawRoads(f: Frame, roads: Road[], look: Look): void {
   for (const road of roads) {
-    strokeRoad(f, road, look.palette);
+    const width = roadWidth(f, road);
+    if (width >= 1.2) {
+      drawRoad(f, road, look, width);
+    }
   }
 }
 
-function wallFor(feature: GeoJSONFeature, model: CityModel, palette: Palette): string {
-  const tone = model.tones.get(feature) ?? 0.5;
-  const dark = mixHex(palette.wall, '#1c2030', 0.34);
-  const light = mixHex(palette.wall, '#fff3e0', 0.18);
-  return mixHex(dark, light, tone);
+function cityStyle(look: Look) {
+  const pal = look.palette;
+  return {
+    shadows: {
+      azimuth: look.sunHeading,
+      elevation: look.sunElevation,
+      color: pal.shadow,
+      alpha: 0.56,
+      blur: 3,
+    },
+    fog: { color: pal.haze, near: 140, far: 1400, strength: 0.95 },
+    lighting: {
+      sunHeading: look.sunHeading,
+      sunElevation: look.sunElevation,
+      sun: pal.lightSun,
+      sky: pal.lightSky,
+      bounce: pal.haze,
+      ambient: 0.68,
+      bounceAmount: 0.24,
+      sunGain: 1.55,
+      ao: 0.3,
+    },
+    facade: {
+      floorHeight: 3.3,
+      bayWidth: 3.0,
+      glass: '#0f1b2e',
+      lit: '#ffc777',
+      litAlt: '#ff9f52',
+      litAmount: look.lit,
+      seed: 11,
+      pane: [0.12, 0.88, 0.28, 0.82] as const,
+    },
+  };
 }
 
 function drawCity(f: Frame, model: CityModel, look: Look): void {
-  const palette = look.palette;
-  const roofs = [palette.roofLow, palette.roofMid, palette.roofHigh];
+  const shadow = model.field.shadow({ heading: look.sunHeading, elevation: look.sunElevation });
   drawExtrude(
     f,
-    { type: 'FeatureCollection', features: model.features },
+    { type: 'FeatureCollection', features: model.features as GeoJSONFeature[] },
     {
+      ...cityStyle(look),
       height: (feature) => model.heights.get(feature) ?? 12,
-      roof: (feature) => roofs[model.bands.get(feature) ?? 0]!,
-      wall: (feature) => wallFor(feature, model, palette),
-      lineWidth: 1,
-      shadows: {
-        azimuth: look.sunAzimuth,
-        elevation: look.sunElevation,
-        color: '#05070e',
-        alpha: 0.68,
-      },
-      fog: { color: palette.fog, near: 160, far: 950, strength: 0.92 },
+      base: (feature) => model.bases.get(feature) ?? 0,
+      roof: (feature) => model.roofs.get(feature) ?? '#4a4e56',
+      wall: (feature) => model.walls.get(feature) ?? '#b5aa98',
+      lineWidth: 0.8,
+      occlusion: shadow,
     },
   );
 }
 
-function drawHaze(f: Frame, look: Look, horizon: number): void {
-  const fog = look.palette.fog;
-  const top = horizon - 220;
-  const bottom = horizon + 90;
-  const gradient = f.ctx.createLinearGradient(0, top, 0, bottom);
-  gradient.addColorStop(0, `${fog}00`);
-  gradient.addColorStop(0.72, `${fog}30`);
-  gradient.addColorStop(1, `${fog}66`);
-  f.ctx.save();
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, Math.max(0, top), f.width, bottom - Math.max(0, top));
-  f.ctx.restore();
-}
-
-function drawVignette(f: Frame): void {
-  const gradient = f.ctx.createRadialGradient(
-    f.width * 0.52,
-    f.height * 0.5,
-    f.height * 0.35,
-    f.width * 0.52,
-    f.height * 0.5,
-    f.width * 0.72,
-  );
-  gradient.addColorStop(0, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0.55)');
-  f.ctx.fillStyle = gradient;
-  f.ctx.fillRect(0, 0, f.width, f.height);
+function drawScene(f: Frame, model: CityModel, look: Look): void {
+  const horizon = horizonAt(f);
+  const { ctx } = f;
+  const roll = (rollAt(f.time) * Math.PI) / 180;
+  ctx.save();
+  ctx.translate(f.width / 2, f.height / 2);
+  ctx.rotate(roll);
+  ctx.translate(-f.width / 2, -f.height / 2);
+  drawSky(f, look, horizon);
+  drawGround(f, look, horizon);
+  drawHorizonBand(f, look, horizon);
+  drawSkyline(f, model.far, look);
+  drawRoads(f, model.roads, look);
+  drawCity(f, model, look);
+  drawHaze(f, look, horizon);
+  drawBloom(f, look, horizon);
+  ctx.restore();
+  f.vignette({ strength: 0.42 });
+  f.grain({ amount: 0.05 });
 }
 
 function drawTitle(f: Frame, alpha: number): void {
   if (alpha <= 0) {
     return;
   }
+  const haze = f.ctx.createLinearGradient(0, 0, 980, 520);
+  haze.addColorStop(0, rgba('#060a14', 0.55 * alpha));
+  haze.addColorStop(1, rgba('#060a14', 0));
+  f.ctx.fillStyle = haze;
+  f.ctx.fillRect(0, 0, 1100, 560);
   f.withAlpha(alpha, () => {
-    f.text('MIDTOWN MANHATTAN', 94, 112, {
+    f.text('MIDTOWN MANHATTAN', 96, 132, {
+      font: demoKit.fonts.mono,
       size: 30,
       weight: 700,
-      letterSpacing: 8,
+      letterSpacing: 7,
       color: GOLD,
       align: 'left',
     });
-    f.text('CITY SUN', 88, 252, {
-      size: 132,
-      weight: 800,
-      letterSpacing: 2,
+    f.text('CITY SUN', 92, 268, {
+      font: demoKit.fonts.display,
+      size: 140,
       color: CREAM,
       align: 'left',
     });
-    f.text('One square kilometre, one sweeping sun', 94, 314, {
+    f.text('One square kilometre, one setting sun', 96, 328, {
+      font: demoKit.fonts.sans,
       size: 32,
       color: MUTED,
       align: 'left',
@@ -438,6 +271,29 @@ function platePoint(f: Frame, landmark: Landmark): [number, number] | undefined 
   return [top.x, Math.max(150, top.y)];
 }
 
+function drawLandmarkText(f: Frame, landmark: Landmark, [bx, by]: [number, number]): void {
+  f.text('LANDMARK', bx + 36, by + 58, {
+    font: demoKit.fonts.mono,
+    size: 28,
+    weight: 700,
+    letterSpacing: 6,
+    color: GOLD,
+    align: 'left',
+  });
+  f.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
+    font: demoKit.fonts.display,
+    size: 92,
+    color: CREAM,
+    align: 'left',
+  });
+  f.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
+    font: demoKit.fonts.sans,
+    size: 30,
+    color: MUTED,
+    align: 'left',
+  });
+}
+
 function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
   const appear = clamp01((time - (cues.plate - 0.4)) / 0.6);
   const leave = clamp01((cues.card - time) / 0.35);
@@ -449,10 +305,14 @@ function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
   if (anchor === undefined) {
     return;
   }
-  const box: [number, number, number, number] = [1328, 250, 480, 214];
-  const [bx, by, bw, bh] = box;
-  const edgeX = anchor[0] < bx ? bx : bx + bw;
-  const edgeY = Math.max(by + 36, Math.min(by + bh - 36, anchor[1]));
+  const boxW = 480;
+  const boxH = 214;
+  const onLeft = anchor[0] > f.width * 0.52;
+  const bx = onLeft ? 96 : f.width - boxW - 96;
+  const by = onLeft ? 430 : 250;
+  const box: [number, number, number, number] = [bx, by, boxW, boxH];
+  const edgeX = anchor[0] < bx ? bx : bx + boxW;
+  const edgeY = Math.max(by + 36, Math.min(by + boxH - 36, anchor[1]));
   f.withAlpha(alpha, () => {
     f.withAlpha(0.85, () => {
       f.line(anchor, [edgeX, edgeY], { stroke: GOLD, width: 2.5 });
@@ -470,34 +330,13 @@ function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
   });
 }
 
-function drawLandmarkText(f: Frame, landmark: Landmark, [bx, by]: [number, number]): void {
-  f.text('LANDMARK', bx + 36, by + 58, {
-    size: 28,
-    weight: 700,
-    letterSpacing: 6,
-    color: GOLD,
-    align: 'left',
-  });
-  f.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
-    size: 92,
-    weight: 800,
-    color: CREAM,
-    align: 'left',
-  });
-  f.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
-    size: 30,
-    color: MUTED,
-    align: 'left',
-  });
-}
-
 function drawScrim(f: Frame, alpha: number): void {
-  const scrim = f.ctx.createLinearGradient(0, 0, 1180, 0);
-  scrim.addColorStop(0, `rgba(5,7,13,${0.94 * alpha})`);
-  scrim.addColorStop(0.55, `rgba(5,7,13,${0.72 * alpha})`);
-  scrim.addColorStop(1, 'rgba(5,7,13,0)');
+  const scrim = f.ctx.createLinearGradient(0, 0, 1220, 0);
+  scrim.addColorStop(0, rgba('#05070d', 0.94 * alpha));
+  scrim.addColorStop(0.55, rgba('#05070d', 0.72 * alpha));
+  scrim.addColorStop(1, rgba('#05070d', 0));
   f.ctx.fillStyle = scrim;
-  f.ctx.fillRect(0, 0, 1180, f.height);
+  f.ctx.fillRect(0, 0, 1220, f.height);
 }
 
 function drawEndCard(f: Frame, model: CityModel, time: number): void {
@@ -507,36 +346,41 @@ function drawEndCard(f: Frame, model: CityModel, time: number): void {
   }
   drawScrim(f, alpha);
   const x = 90 - 42 * (1 - alpha);
-  const sub = `${Math.round(model.landmark.height)} m · ${model.landmark.floors} floors at the top`;
+  const { height, floors } = model.landmark;
+  const sub = `${Math.round(height)} m · ${floors} floors at the top`;
   f.withAlpha(alpha, () => {
     f.text('ONE SQUARE KILOMETRE', x + 6, 388, {
-      size: 32,
+      font: demoKit.fonts.mono,
+      size: 30,
       weight: 700,
       letterSpacing: 7,
       color: GOLD,
       align: 'left',
     });
     f.text(`${model.count} buildings`, x, 534, {
+      font: demoKit.fonts.display,
       size: 120,
-      weight: 800,
       color: CREAM,
       align: 'left',
     });
-    f.text('one sun', x, 664, { size: 120, weight: 800, color: GOLD, align: 'left' });
-    f.text(sub, x + 6, 748, { size: 34, color: MUTED, align: 'left' });
+    f.text('one sun', x, 664, {
+      font: demoKit.fonts.display,
+      size: 120,
+      color: GOLD,
+      align: 'left',
+    });
+    f.text(sub, x + 6, 748, {
+      font: demoKit.fonts.sans,
+      size: 34,
+      color: MUTED,
+      align: 'left',
+    });
   });
 }
 
 function renderFrame(f: Frame, model: CityModel): void {
   const look = lookAt(f.time);
-  const horizon = horizonAt(f);
-  drawSky(f, look, horizon);
-  drawSun(f, look, horizon);
-  drawGround(f, look, horizon);
-  drawRoads(f, model.roads, look);
-  drawCity(f, model, look);
-  drawHaze(f, look, horizon);
-  drawVignette(f);
+  drawScene(f, model, look);
   const end = clamp01((f.time - cues.card) / 0.3);
   drawTitle(f, 1 - end);
   drawLandmark(f, model.landmark, f.time);
@@ -552,7 +396,7 @@ export default defineScene({
   name: 'city-sun',
   data: { city },
   build: ({ city: collection }) => {
-    const model = prepare(collection);
+    const model = prepare({ collection, centre: CENTRE });
     return video({
       name: 'city-sun',
       width: WIDTH,
@@ -561,18 +405,13 @@ export default defineScene({
       markers: cues,
       duration: cues.end(0.6),
       theme: {
-        background: INK,
+        background: '#070a12',
         foreground: CREAM,
         muted: MUTED,
         accent: GOLD,
         grid: '#1a2030',
       },
-      camera3d: [
-        [0, { lon: -73.9855, lat: 40.7482, zoom: 12800, pitch: 76, heading: 12, fov: 42 }],
-        ['plate', { lon: -73.9855, lat: 40.7484, zoom: 12200, pitch: 72, heading: 0 }],
-        ['card', { lon: -73.9855, lat: 40.7483, zoom: 12800, pitch: 74, heading: -14 }],
-        ['outro', { lon: -73.9855, lat: 40.7481, zoom: 13200, pitch: 76, heading: -28 }],
-      ],
+      camera3d: CAMERA_KEYS,
       render: [(f) => renderFrame(f, model)],
     });
   },

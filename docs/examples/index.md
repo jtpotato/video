@@ -14,7 +14,7 @@ example, then run `bun run docs`.
 | [Textured Earth from rasters](earth-textures.md) | Perspective globe shaded from synthetic day and night equirectangular rasters on the real solar terminator, with an atmosphere limb and a projected label. |
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
-| [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
+| [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
