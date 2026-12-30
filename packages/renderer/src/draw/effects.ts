@@ -83,8 +83,14 @@ const GRAIN_TILE = 128;
 const MAX_GRAIN_TILES = 4;
 const MAX_POOLED = 4;
 
+const MAX_CACHED_SURFACES = 2;
+
 const surfacePools = new Map<string, OffscreenSurface[]>();
 const grainTiles = new Map<string, OffscreenSurface>();
+const gradientSurfaces = new Map<string, OffscreenSurface>();
+const vignetteSurfaces = new Map<string, OffscreenSurface>();
+const grainSurfaces = new Map<string, OffscreenSurface>();
+const scaledGrainTiles = new Map<string, OffscreenSurface>();
 
 function poolKey(width: number, height: number): string {
   return `${platformEpoch()}:${width}x${height}`;
@@ -191,11 +197,151 @@ function gradientStyle(
   return gradientFill(frame.ctx, rect, options, stops);
 }
 
-export function drawGradient(frame: Frame, options: GradientOptions = {}): void {
-  const rect = toRect(options.rect ?? [0, 0, frame.width, frame.height]);
-  if (rect.width <= 0 || rect.height <= 0) {
-    return;
+function cachedSurface(
+  cache: Map<string, OffscreenSurface>,
+  key: string,
+  build: () => OffscreenSurface | undefined,
+): OffscreenSurface | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    return hit;
   }
+  const surface = build();
+  if (!surface) {
+    return undefined;
+  }
+  cache.set(key, surface);
+  if (cache.size > MAX_CACHED_SURFACES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) {
+      cache.delete(oldest);
+    }
+  }
+  return surface;
+}
+
+function isIdentityTransform(ctx: CanvasRenderingContext2D): boolean {
+  if (typeof ctx.getTransform !== 'function') {
+    return false;
+  }
+  const matrix = ctx.getTransform();
+  return matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1;
+}
+
+function stopSignature(stop: GradientStopInput): string {
+  if (Array.isArray(stop)) {
+    const tuple = stop as readonly [number, string];
+    return `${tuple[0]}:${tuple[1]}`;
+  }
+  const entry = stop as GradientStop;
+  return `${entry.offset}:${entry.color}`;
+}
+
+function stopsSignature(stops: readonly GradientStopInput[]): string {
+  let out = '';
+  for (let i = 0; i < stops.length; i++) {
+    out += `${stopSignature(stops[i]!)};`;
+  }
+  return out;
+}
+
+function pointText(point: readonly number[] | undefined): string {
+  return point ? point.join(',') : '';
+}
+
+function gradientKey(
+  rect: Rect,
+  options: GradientOptions,
+  stops: readonly GradientStopInput[],
+): string {
+  return [
+    rect.x,
+    rect.y,
+    rect.width,
+    rect.height,
+    options.type ?? 'linear',
+    options.angle ?? 90,
+    pointText(options.from),
+    pointText(options.to),
+    pointText(options.center),
+    options.radius ?? '',
+    options.innerRadius ?? '',
+    stopsSignature(stops),
+  ].join('|');
+}
+
+function localGradientOptions(rect: Rect, options: GradientOptions): GradientOptions {
+  const local: GradientOptions = { ...options };
+  if (options.from !== undefined) {
+    local.from = [options.from[0] - rect.x, options.from[1] - rect.y];
+  }
+  if (options.to !== undefined) {
+    local.to = [options.to[0] - rect.x, options.to[1] - rect.y];
+  }
+  if (options.center !== undefined) {
+    local.center = [options.center[0] - rect.x, options.center[1] - rect.y];
+  }
+  return local;
+}
+
+function integerRect(rect: Rect): boolean {
+  return (
+    Number.isInteger(rect.x) &&
+    Number.isInteger(rect.y) &&
+    Number.isInteger(rect.width) &&
+    Number.isInteger(rect.height)
+  );
+}
+
+function buildGradientSurface(
+  ctx: CanvasRenderingContext2D,
+  rect: Rect,
+  options: GradientOptions,
+  stops: readonly GradientStopInput[],
+): OffscreenSurface | undefined {
+  const surface = createOffscreenSurface(rect.width, rect.height);
+  if (!surface) {
+    return undefined;
+  }
+  const sctx = surface.ctx;
+  const localRect: Rect = { x: 0, y: 0, width: rect.width, height: rect.height };
+  const localOptions = localGradientOptions(rect, options);
+  const normalized = normalizeStops(stops);
+  sctx.fillStyle = gradientFill(sctx, localRect, localOptions, normalized);
+  sctx.fillRect(0, 0, rect.width, rect.height);
+  return surface;
+}
+
+function drawCachedGradient(
+  frame: Frame,
+  rect: Rect,
+  options: GradientOptions,
+  stops: readonly GradientStopInput[],
+): boolean {
+  if (options.paint !== undefined || !integerRect(rect) || !isIdentityTransform(frame.ctx)) {
+    return false;
+  }
+  const key = gradientKey(rect, options, stops);
+  const surface = cachedSurface(gradientSurfaces, key, () =>
+    buildGradientSurface(frame.ctx, rect, options, stops),
+  );
+  if (!surface) {
+    return false;
+  }
+  const { ctx } = frame;
+  ctx.save();
+  if (options.alpha !== undefined) {
+    ctx.globalAlpha *= clamp01(options.alpha);
+  }
+  if (options.blend !== undefined) {
+    ctx.globalCompositeOperation = options.blend;
+  }
+  ctx.drawImage(surface.canvas, rect.x, rect.y);
+  ctx.restore();
+  return true;
+}
+
+function fillGradientDirect(frame: Frame, rect: Rect, options: GradientOptions): void {
   const { ctx } = frame;
   ctx.save();
   if (options.alpha !== undefined) {
@@ -207,6 +353,18 @@ export function drawGradient(frame: Frame, options: GradientOptions = {}): void 
   ctx.fillStyle = gradientStyle(frame, rect, options);
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   ctx.restore();
+}
+
+export function drawGradient(frame: Frame, options: GradientOptions = {}): void {
+  const rect = toRect(options.rect ?? [0, 0, frame.width, frame.height]);
+  if (rect.width <= 0 || rect.height <= 0) {
+    return;
+  }
+  const stops = options.stops ?? DEFAULT_STOPS;
+  if (options.paint === undefined && drawCachedGradient(frame, rect, options, stops)) {
+    return;
+  }
+  fillGradientDirect(frame, rect, options);
 }
 
 interface EllipticalRadial {
@@ -241,28 +399,45 @@ function drawEllipticalRadial(
   ctx.restore();
 }
 
-export function drawVignette(frame: Frame, options: VignetteOptions = {}): void {
-  const { ctx } = frame;
+function vignetteSurface(frame: Frame, options: VignetteOptions): OffscreenSurface | undefined {
   const color = options.color ?? '#000000';
   const strength = clamp01(options.strength ?? 0.55);
   const inner = Math.max(0, options.inner ?? 0.45);
   const outer = Math.max(inner + 0.05, options.outer ?? 1.35);
   const start = Math.min(0.999, inner / outer);
   const center = options.center ?? [frame.width / 2, frame.height / 2];
+  const key = [frame.width, frame.height, color, strength, inner, outer, center[0], center[1]].join(
+    '|',
+  );
+  return cachedSurface(vignetteSurfaces, key, () => {
+    const surface = createOffscreenSurface(frame.width, frame.height);
+    if (!surface) {
+      return undefined;
+    }
+    drawEllipticalRadial(surface.ctx, frame.size, {
+      center,
+      inner,
+      outer,
+      stops: [
+        { offset: 0, color: withAlpha(color, 0) },
+        { offset: start, color: withAlpha(color, 0) },
+        { offset: 1, color: withAlpha(color, strength) },
+      ],
+    });
+    return surface;
+  });
+}
+
+export function drawVignette(frame: Frame, options: VignetteOptions = {}): void {
+  const { ctx } = frame;
+  const surface = vignetteSurface(frame, options);
   ctx.save();
   if (options.blend !== undefined) {
     ctx.globalCompositeOperation = options.blend;
   }
-  drawEllipticalRadial(ctx, frame.size, {
-    center,
-    inner,
-    outer,
-    stops: [
-      { offset: 0, color: withAlpha(color, 0) },
-      { offset: start, color: withAlpha(color, 0) },
-      { offset: 1, color: withAlpha(color, strength) },
-    ],
-  });
+  if (surface) {
+    ctx.drawImage(surface.canvas, 0, 0);
+  }
   ctx.restore();
 }
 
@@ -341,9 +516,70 @@ function grainParams(frame: Frame, options: GrainOptions): GrainParams {
   };
 }
 
-export function drawGrain(frame: Frame, options: GrainOptions = {}): void {
-  const params = grainParams(frame, options);
-  const frameIndex = params.fps > 0 ? Math.floor(frame.time * params.fps + 1e-6) : 0;
+function scaledGrainTile(
+  seed: number,
+  frameIndex: number,
+  colored: boolean,
+  cell: number,
+): OffscreenSurface | undefined {
+  const key = `${seed}|${frameIndex}|${colored}|${cell}`;
+  return cachedSurface(scaledGrainTiles, key, () => {
+    const raw = grainTile(`${seed}|${frameIndex}|${colored}`, seed + frameIndex * 7919, colored);
+    if (!raw) {
+      return undefined;
+    }
+    const period = Math.round(GRAIN_TILE * cell);
+    const surface = createOffscreenSurface(period, period);
+    if (!surface) {
+      return undefined;
+    }
+    const sctx = surface.ctx;
+    const pattern = cachedPattern(sctx, raw.canvas, 'repeat');
+    if (!pattern) {
+      return undefined;
+    }
+    sctx.save();
+    sctx.scale(cell, cell);
+    sctx.fillStyle = pattern;
+    sctx.fillRect(0, 0, GRAIN_TILE, GRAIN_TILE);
+    sctx.restore();
+    return surface;
+  });
+}
+
+function buildGrainSurface(params: GrainParams, frameIndex: number): OffscreenSurface | undefined {
+  const period = params.cell * GRAIN_TILE;
+  if (!Number.isInteger(period) || !integerRect(params.rect)) {
+    return undefined;
+  }
+  const tile = scaledGrainTile(params.seed, frameIndex, params.colored, params.cell);
+  if (!tile) {
+    return undefined;
+  }
+  const surface = createOffscreenSurface(params.rect.width, params.rect.height);
+  if (!surface) {
+    return undefined;
+  }
+  const sctx = surface.ctx;
+  const pattern = cachedPattern(sctx, tile.canvas, 'repeat');
+  if (!pattern) {
+    return undefined;
+  }
+  sctx.fillStyle = pattern;
+  sctx.fillRect(0, 0, params.rect.width, params.rect.height);
+  return surface;
+}
+
+function blitGrain(frame: Frame, surface: OffscreenSurface, params: GrainParams): void {
+  const { ctx } = frame;
+  ctx.save();
+  ctx.globalAlpha *= params.amount;
+  ctx.globalCompositeOperation = params.blend;
+  ctx.drawImage(surface.canvas, params.rect.x, params.rect.y);
+  ctx.restore();
+}
+
+function drawGrainDirect(frame: Frame, params: GrainParams, frameIndex: number): void {
   const tile = grainTile(
     `${params.seed}|${frameIndex}|${params.colored}`,
     params.seed + frameIndex * 7919,
@@ -366,6 +602,27 @@ export function drawGrain(frame: Frame, options: GrainOptions = {}): void {
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, rect.width / cell, rect.height / cell);
   ctx.restore();
+}
+
+export function drawGrain(frame: Frame, options: GrainOptions = {}): void {
+  const params = grainParams(frame, options);
+  const frameIndex = params.fps > 0 ? Math.floor(frame.time * params.fps + 1e-6) : 0;
+  const key = [
+    params.seed,
+    frameIndex,
+    params.colored,
+    params.cell,
+    params.rect.x,
+    params.rect.y,
+    params.rect.width,
+    params.rect.height,
+  ].join('|');
+  const surface = cachedSurface(grainSurfaces, key, () => buildGrainSurface(params, frameIndex));
+  if (surface) {
+    blitGrain(frame, surface, params);
+    return;
+  }
+  drawGrainDirect(frame, params, frameIndex);
 }
 
 function backdropDetails(frame: Frame, options: BackdropOptions): void {

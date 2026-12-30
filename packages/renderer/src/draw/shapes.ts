@@ -29,16 +29,42 @@ export function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'
   return { ...base, lineWidth: base.width };
 }
 
-function applyStrokeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
-  ctx.fillStyle = resolvePaint(ctx, style.fill);
-  ctx.strokeStyle = resolvePaint(ctx, style.stroke);
+function resetDash(ctx: CanvasRenderingContext2D): void {
+  const dash = typeof ctx.getLineDash === 'function' ? ctx.getLineDash() : undefined;
+  if (dash && dash.length > 0) {
+    ctx.setLineDash([]);
+  }
+}
+
+function applyLineStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
   ctx.lineWidth = style.lineWidth ?? style.width ?? 1;
   ctx.lineCap = style.lineCap ?? 'round';
   ctx.lineJoin = style.lineJoin ?? 'round';
-  ctx.setLineDash(style.lineDash ?? []);
+  if (style.lineDash !== undefined) {
+    ctx.setLineDash(style.lineDash);
+    return;
+  }
+  resetDash(ctx);
+}
+
+function applyStrokeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
+  if (style.fill !== undefined) {
+    ctx.fillStyle = resolvePaint(ctx, style.fill);
+  }
+  if (style.stroke === undefined) {
+    return;
+  }
+  ctx.strokeStyle = resolvePaint(ctx, style.stroke);
+  applyLineStyle(ctx, style);
 }
 
 function applyShadowStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
+  if (style.shadowBlur === undefined && style.shadowColor === undefined) {
+    if (ctx.shadowBlur !== 0) {
+      ctx.shadowBlur = 0;
+    }
+    return;
+  }
   ctx.shadowColor = style.shadowColor ?? 'transparent';
   ctx.shadowBlur = style.shadowBlur ?? 0;
   ctx.shadowOffsetX = style.shadowOffsetX ?? 0;

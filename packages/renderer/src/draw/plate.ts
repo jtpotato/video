@@ -93,10 +93,14 @@ function drawPlateBorder(frame: Frame, geometry: PlateGeometry, options: PlateOp
 interface ShadowSprite {
   surface: OffscreenSurface;
   margin: number;
+  width: number;
+  height: number;
 }
 
 const shadowSprites = new Map<string, ShadowSprite>();
 const MAX_SHADOW_SPRITES = 16;
+
+const SHADOW_SCALE = 0.5;
 
 function buildShadowSprite(
   geometry: PlateGeometry,
@@ -107,17 +111,15 @@ function buildShadowSprite(
   const margin = Math.ceil(blur * 2 + Math.abs(offsetY)) + 2;
   const width = Math.ceil(geometry.width) + margin * 2;
   const height = Math.ceil(geometry.height) + margin * 2;
-  const surface = createOffscreenSurface(width, height);
+  const spriteWidth = Math.max(1, Math.ceil(width * SHADOW_SCALE));
+  const spriteHeight = Math.max(1, Math.ceil(height * SHADOW_SCALE));
+  const surface = createOffscreenSurface(spriteWidth, spriteHeight);
   if (!surface) {
     return undefined;
   }
-  const rect = {
-    x: margin,
-    y: margin,
-    width: geometry.width,
-    height: geometry.height,
-  };
   const sctx = surface.ctx;
+  sctx.scale(spriteWidth / width, spriteHeight / height);
+  const rect = { x: margin, y: margin, width: geometry.width, height: geometry.height };
   sctx.shadowColor = color;
   sctx.shadowBlur = blur;
   sctx.shadowOffsetY = offsetY;
@@ -130,7 +132,7 @@ function buildShadowSprite(
   sctx.globalCompositeOperation = 'destination-out';
   roundedRectPath(sctx, rect, geometry.radius);
   sctx.fill();
-  return { surface, margin };
+  return { surface, margin, width, height };
 }
 
 function cachedShadowSprite(
@@ -205,7 +207,13 @@ function drawPlateShadow(frame: Frame, geometry: PlateGeometry, options: PlateOp
   const { ctx } = frame;
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(sprite.surface.canvas, geometry.x - sprite.margin, geometry.y - sprite.margin);
+  ctx.drawImage(
+    sprite.surface.canvas,
+    geometry.x - sprite.margin,
+    geometry.y - sprite.margin,
+    sprite.width,
+    sprite.height,
+  );
   ctx.restore();
 }
 

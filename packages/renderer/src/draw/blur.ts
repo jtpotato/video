@@ -12,20 +12,18 @@ export interface CanvasRegion {
 interface BlurScratch {
   surface: OffscreenSurface;
   image: ImageData | undefined;
+  data: Float32Array | undefined;
+  temp: Float32Array | undefined;
 }
 
-interface SmallImage {
-  width: number;
-  height: number;
-  data: Float32Array;
-}
-
-const BLUR_DOWNSCALE = 4;
+const BLUR_DOWNSCALE = 8;
+const MEDIUM_BLUR_DOWNSCALE = 4;
 const SMALL_BLUR_DOWNSCALE = 2;
 const MAX_BLUR_SCRATCHES = 16;
+const KERNEL_CACHE_LIMIT = 64;
 
 const blurScratches = new Map<string, BlurScratch>();
-let blurTemp: Float32Array | undefined;
+const kernels = new Map<number, Float32Array>();
 
 function scratchFor(width: number, height: number): BlurScratch | undefined {
   const key = `${width}x${height}`;
@@ -37,7 +35,12 @@ function scratchFor(width: number, height: number): BlurScratch | undefined {
   if (!surface) {
     return undefined;
   }
-  const scratch: BlurScratch = { surface, image: undefined };
+  const scratch: BlurScratch = {
+    surface,
+    image: undefined,
+    data: undefined,
+    temp: undefined,
+  };
   blurScratches.set(key, scratch);
   if (blurScratches.size > MAX_BLUR_SCRATCHES) {
     const oldest = blurScratches.keys().next().value;
@@ -48,14 +51,18 @@ function scratchFor(width: number, height: number): BlurScratch | undefined {
   return scratch;
 }
 
-function tempFor(size: number): Float32Array {
-  if (!blurTemp || blurTemp.length < size) {
-    blurTemp = new Float32Array(size);
+function buffersFor(scratch: BlurScratch, size: number): void {
+  if (!scratch.data || scratch.data.length < size) {
+    scratch.data = new Float32Array(size);
+    scratch.temp = new Float32Array(size);
   }
-  return blurTemp;
 }
 
 function gaussianKernel(sigma: number): Float32Array {
+  const hit = kernels.get(sigma);
+  if (hit) {
+    return hit;
+  }
   const radius = Math.max(1, Math.ceil(sigma * 2.5));
   const size = radius * 2 + 1;
   const kernel = new Float32Array(size);
@@ -69,16 +76,28 @@ function gaussianKernel(sigma: number): Float32Array {
   for (let i = 0; i < size; i++) {
     kernel[i]! /= sum;
   }
+  if (kernels.size >= KERNEL_CACHE_LIMIT) {
+    const oldest = kernels.keys().next().value;
+    if (oldest !== undefined) {
+      kernels.delete(oldest);
+    }
+  }
+  kernels.set(sigma, kernel);
   return kernel;
+}
+
+interface SmallSize {
+  width: number;
+  height: number;
 }
 
 function blurHorizontal(
   src: Float32Array,
   dst: Float32Array,
-  image: SmallImage,
+  size: SmallSize,
   kernel: Float32Array,
 ): void {
-  const { width, height } = image;
+  const { width, height } = size;
   const radius = (kernel.length - 1) / 2;
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -88,7 +107,12 @@ function blurHorizontal(
       let b = 0;
       let a = 0;
       for (let k = -radius; k <= radius; k++) {
-        const j = Math.max(0, Math.min(width - 1, x + k));
+        let j = x + k;
+        if (j < 0) {
+          j = 0;
+        } else if (j >= width) {
+          j = width - 1;
+        }
         const idx = (row + j) * 4;
         const w = kernel[k + radius]!;
         r += src[idx]! * w;
@@ -108,27 +132,34 @@ function blurHorizontal(
 function blurVertical(
   src: Float32Array,
   dst: Float32Array,
-  image: SmallImage,
+  size: SmallSize,
   kernel: Float32Array,
 ): void {
-  const { width, height } = image;
+  const { width, height } = size;
   const radius = (kernel.length - 1) / 2;
+  const stride = width * 4;
   for (let x = 0; x < width; x++) {
+    const column = x * 4;
     for (let y = 0; y < height; y++) {
       let r = 0;
       let g = 0;
       let b = 0;
       let a = 0;
       for (let k = -radius; k <= radius; k++) {
-        const j = Math.max(0, Math.min(height - 1, y + k));
-        const idx = (j * width + x) * 4;
+        let j = y + k;
+        if (j < 0) {
+          j = 0;
+        } else if (j >= height) {
+          j = height - 1;
+        }
+        const idx = j * stride + column;
         const w = kernel[k + radius]!;
         r += src[idx]! * w;
         g += src[idx + 1]! * w;
         b += src[idx + 2]! * w;
         a += src[idx + 3]! * w;
       }
-      const out = (y * width + x) * 4;
+      const out = y * stride + column;
       dst[out] = r;
       dst[out + 1] = g;
       dst[out + 2] = b;
@@ -137,52 +168,51 @@ function blurVertical(
   }
 }
 
-function blurSmall(image: SmallImage, sigma: number): void {
-  const kernel = gaussianKernel(sigma);
-  const temp = tempFor(image.data.length);
-  blurHorizontal(image.data, temp, image, kernel);
-  blurVertical(temp, image.data, image, kernel);
-}
-
-function downscaledSource(
+function downscaleSource(
+  scratch: BlurScratch,
   ctx: CanvasRenderingContext2D,
   region: CanvasRegion,
+  size: SmallSize,
+): ImageData | undefined {
+  const sctx = scratch.surface.ctx;
+  sctx.clearRect(0, 0, size.width, size.height);
+  sctx.drawImage(
+    ctx.canvas,
+    region.sx,
+    region.sy,
+    region.sw,
+    region.sh,
+    0,
+    0,
+    size.width,
+    size.height,
+  );
+  return sctx.getImageData(0, 0, size.width, size.height);
+}
+
+function toFloat(source: ImageData, data: Float32Array): void {
+  const pixels = source.data;
+  for (let i = 0; i < pixels.length; i++) {
+    data[i] = pixels[i]!;
+  }
+}
+
+function putSmall(
+  scratch: BlurScratch,
   width: number,
   height: number,
-): ImageData | undefined {
-  const scratch = scratchFor(width, height);
-  if (!scratch) {
-    return undefined;
-  }
-  const sctx = scratch.surface.ctx;
-  sctx.clearRect(0, 0, width, height);
-  sctx.drawImage(ctx.canvas, region.sx, region.sy, region.sw, region.sh, 0, 0, width, height);
-  return sctx.getImageData(0, 0, width, height);
-}
-
-function toFloatImage(source: ImageData): SmallImage {
-  const data = new Float32Array(source.data.length);
-  for (let i = 0; i < data.length; i++) {
-    data[i] = source.data[i]!;
-  }
-  return { width: source.width, height: source.height, data };
-}
-
-function putSmall(scratch: BlurScratch, small: SmallImage): boolean {
+  small: Float32Array,
+): boolean {
   const { ctx } = scratch.surface;
   if (typeof ctx.createImageData !== 'function') {
     return false;
   }
-  if (
-    !scratch.image ||
-    scratch.image.width !== small.width ||
-    scratch.image.height !== small.height
-  ) {
-    scratch.image = ctx.createImageData(small.width, small.height);
+  if (!scratch.image || scratch.image.width !== width || scratch.image.height !== height) {
+    scratch.image = ctx.createImageData(width, height);
   }
   const data = scratch.image.data;
   for (let i = 0; i < data.length; i++) {
-    data[i] = small.data[i]!;
+    data[i] = small[i]!;
   }
   ctx.putImageData(scratch.image, 0, 0);
   return true;
@@ -191,15 +221,15 @@ function putSmall(scratch: BlurScratch, small: SmallImage): boolean {
 function blitSmall(
   ctx: CanvasRenderingContext2D,
   scratch: BlurScratch,
-  small: SmallImage,
+  size: SmallSize,
   region: CanvasRegion,
 ): void {
   ctx.drawImage(
     scratch.surface.canvas,
     0,
     0,
-    small.width,
-    small.height,
+    size.width,
+    size.height,
     region.sx,
     region.sy,
     region.sw,
@@ -217,7 +247,10 @@ export function canBlurCanvas(ctx: CanvasRenderingContext2D, blur: number): bool
 }
 
 function blurScale(blur: number): number {
-  return blur >= 8 ? BLUR_DOWNSCALE : SMALL_BLUR_DOWNSCALE;
+  if (blur >= 12) {
+    return BLUR_DOWNSCALE;
+  }
+  return blur >= 8 ? MEDIUM_BLUR_DOWNSCALE : SMALL_BLUR_DOWNSCALE;
 }
 
 function validRegion(region: CanvasRegion): boolean {
@@ -233,21 +266,28 @@ export function blurCanvasRegion(
     return false;
   }
   const factor = blurScale(blur);
-  const width = Math.max(1, Math.ceil(region.sw / factor));
-  const height = Math.max(1, Math.ceil(region.sh / factor));
-  const source = downscaledSource(ctx, region, width, height);
-  if (!source?.data) {
-    return false;
-  }
-  const small = toFloatImage(source);
-  blurSmall(small, blur / factor);
-  const scratch = scratchFor(width, height);
+  const size = {
+    width: Math.max(1, Math.ceil(region.sw / factor)),
+    height: Math.max(1, Math.ceil(region.sh / factor)),
+  };
+  const scratch = scratchFor(size.width, size.height);
   if (!scratch) {
     return false;
   }
-  if (!putSmall(scratch, small)) {
+  const source = downscaleSource(scratch, ctx, region, size);
+  if (!source?.data) {
     return false;
   }
-  blitSmall(ctx, scratch, small, region);
+  buffersFor(scratch, size.width * size.height * 4);
+  const data = scratch.data!;
+  const temp = scratch.temp!;
+  toFloat(source, data);
+  const kernel = gaussianKernel(blur / factor);
+  blurHorizontal(data, temp, size, kernel);
+  blurVertical(temp, data, size, kernel);
+  if (!putSmall(scratch, size.width, size.height, data)) {
+    return false;
+  }
+  blitSmall(ctx, scratch, size, region);
   return true;
 }

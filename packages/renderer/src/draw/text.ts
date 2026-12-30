@@ -31,8 +31,6 @@ export interface TextStyle {
 
 export type Text = number | string | TextStyle;
 
-type SpacingContext = CanvasRenderingContext2D & { letterSpacing?: string };
-
 const GENERIC_FAMILIES = new Set([
   'serif',
   'sans-serif',
@@ -51,10 +49,13 @@ const GENERIC_FAMILIES = new Set([
 
 const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
 const MEASURE_CACHE_LIMIT = 8192;
+const FONT_CACHE_LIMIT = 4096;
 let measureCaches = new WeakMap<CanvasRenderingContext2D, Map<string, number>>();
+const fontStrings = new Map<string, string>();
 
 export function clearMeasureCache(): void {
   measureCaches = new WeakMap();
+  fontStrings.clear();
 }
 
 function cacheFor(ctx: CanvasRenderingContext2D): Map<string, number> {
@@ -110,7 +111,19 @@ function setIfDefined<K extends keyof TextStyle>(
   }
 }
 
+function needsResolve(style: TextStyle): boolean {
+  return (
+    style.size !== undefined ||
+    style.font !== undefined ||
+    style.weight !== undefined ||
+    style.outline !== undefined
+  );
+}
+
 function resolveObjectStyle(style: TextStyle, background: string): TextStyle {
+  if (!needsResolve(style)) {
+    return style;
+  }
   const { size, font, weight, outline, fontSize, fontFamily, fontWeight, ...rest } = style;
   const resolved: TextStyle = { ...rest };
   setIfDefined(resolved, 'fontSize', fontSize ?? size);
@@ -155,10 +168,44 @@ function fontStack(fontFamily: string): string {
     .join(', ');
 }
 
+function stylePrefix(fontStyle: string | undefined): string {
+  return fontStyle && fontStyle !== 'normal' ? `${fontStyle} ` : '';
+}
+
+function fontStringFor(
+  fontStyle: string | undefined,
+  fontWeight: number | string | undefined,
+  fontSize: number | undefined,
+  fontFamily: string | undefined,
+): string {
+  const prefix = stylePrefix(fontStyle);
+  const weight = fontWeight ?? 500;
+  const size = fontSize ?? 48;
+  const family = fontFamily ?? 'sans-serif';
+  const key = `${prefix}${weight} ${size}px ${family}`;
+  const hit = fontStrings.get(key);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const value = `${prefix}${weight} ${size}px ${fontStack(family)}`;
+  if (fontStrings.size >= FONT_CACHE_LIMIT) {
+    const oldest = fontStrings.keys().next().value;
+    if (oldest !== undefined) {
+      fontStrings.delete(oldest);
+    }
+  }
+  fontStrings.set(key, value);
+  return value;
+}
+
 export function fontString(style: Text = {}): string {
-  const { fontStyle, fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
-  const stylePrefix = fontStyle && fontStyle !== 'normal' ? `${fontStyle} ` : '';
-  return `${stylePrefix}${fontWeight ?? 500} ${fontSize ?? 48}px ${fontStack(fontFamily ?? 'sans-serif')}`;
+  const resolved = resolveTextStyle(style);
+  return fontStringFor(
+    resolved.fontStyle,
+    resolved.fontWeight,
+    resolved.fontSize,
+    resolved.fontFamily,
+  );
 }
 
 function readCtxString(ctx: CanvasRenderingContext2D, prop: string): string {
@@ -184,7 +231,7 @@ function cssLength(value: number | string): string {
 
 function textStateKey(style: TextStyle): string {
   return [
-    fontString(style),
+    fontStringFor(style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily),
     style.letterSpacing ?? 0,
     style.wordSpacing !== undefined ? cssLength(style.wordSpacing) : '0px',
     style.fontVariationSettings ?? 'normal',
@@ -220,62 +267,115 @@ export function wrapText(
   return lines;
 }
 
-function hasNativeLetterSpacing(ctx: CanvasRenderingContext2D): boolean {
-  return 'letterSpacing' in ctx;
+interface FlatText {
+  font: string;
+  letterSpacing: number;
+  fontVariationSettings: string | undefined;
+  fontFeatureSettings: string | undefined;
+  wordSpacing: number | string | undefined;
+  textRendering: string | undefined;
+  lang: string | undefined;
+  color: Paint;
+  align: CanvasTextAlign;
+  baseline: CanvasTextBaseline;
+  maxWidth: number | undefined;
+  lineHeight: number;
+  fontSize: number;
+  strokeColor: Paint | undefined;
+  strokeWidth: number | undefined;
+  alpha: number | undefined;
+  reveal: number | undefined;
 }
 
-function setNativeLetterSpacing(ctx: CanvasRenderingContext2D, spacing: number): void {
-  (ctx as SpacingContext).letterSpacing = `${spacing}px`;
+function flattenText(style: Text): FlatText {
+  const resolved = resolveTextStyle(style);
+  return {
+    font: fontStringFor(
+      resolved.fontStyle,
+      resolved.fontWeight,
+      resolved.fontSize,
+      resolved.fontFamily,
+    ),
+    letterSpacing: resolved.letterSpacing ?? 0,
+    fontVariationSettings: resolved.fontVariationSettings,
+    fontFeatureSettings: resolved.fontFeatureSettings,
+    wordSpacing: resolved.wordSpacing,
+    textRendering: resolved.textRendering,
+    lang: resolved.lang,
+    color: resolved.color ?? '#ffffff',
+    align: resolved.align ?? 'center',
+    baseline: resolved.baseline ?? 'middle',
+    maxWidth: resolved.maxWidth,
+    lineHeight: resolved.lineHeight ?? 1.25,
+    fontSize: resolved.fontSize ?? 48,
+    strokeColor: resolved.strokeColor,
+    strokeWidth: resolved.strokeWidth,
+    alpha: resolved.alpha,
+    reveal: resolved.reveal,
+  };
 }
 
-function setTextProperty(
-  ctx: CanvasRenderingContext2D,
-  prop: string,
-  value: string | undefined,
-): void {
-  if (value === undefined || !(prop in ctx)) {
+function setCtxString(ctx: CanvasRenderingContext2D, prop: string, value: string): void {
+  if (!(prop in ctx)) {
     return;
   }
-  (ctx as unknown as Record<string, unknown>)[prop] = value;
+  const current = (ctx as unknown as Record<string, unknown>)[prop];
+  if (current !== value) {
+    (ctx as unknown as Record<string, unknown>)[prop] = value;
+  }
 }
 
-function applyTextState(ctx: CanvasRenderingContext2D, style: TextStyle): void {
-  ctx.font = fontString(style);
-  setTextProperty(ctx, 'fontVariationSettings', style.fontVariationSettings ?? 'normal');
-  setTextProperty(ctx, 'fontFeatureSettings', style.fontFeatureSettings ?? 'normal');
-  setTextProperty(
+function syncTextProps(ctx: CanvasRenderingContext2D, flat: FlatText): boolean {
+  if (ctx.font !== flat.font) {
+    ctx.font = flat.font;
+  }
+  setCtxString(ctx, 'fontVariationSettings', flat.fontVariationSettings ?? 'normal');
+  setCtxString(ctx, 'fontFeatureSettings', flat.fontFeatureSettings ?? 'normal');
+  setCtxString(
     ctx,
     'wordSpacing',
-    style.wordSpacing !== undefined ? cssLength(style.wordSpacing) : '0px',
+    flat.wordSpacing !== undefined ? cssLength(flat.wordSpacing) : '0px',
   );
-  setTextProperty(ctx, 'textRendering', style.textRendering ?? 'auto');
-  setTextProperty(ctx, 'lang', style.lang ?? 'inherit');
-  if (hasNativeLetterSpacing(ctx)) {
-    setNativeLetterSpacing(ctx, style.letterSpacing ?? 0);
+  setCtxString(ctx, 'textRendering', flat.textRendering ?? 'auto');
+  setCtxString(ctx, 'lang', flat.lang ?? 'inherit');
+  if (!('letterSpacing' in ctx)) {
+    return false;
   }
+  setCtxString(ctx, 'letterSpacing', `${flat.letterSpacing}px`);
+  return true;
 }
 
-function applyTextStyle(ctx: CanvasRenderingContext2D, style: TextStyle): boolean {
-  applyTextState(ctx, style);
-  ctx.textAlign = style.align ?? 'center';
-  ctx.textBaseline = style.baseline ?? 'middle';
-  ctx.fillStyle = resolvePaint(ctx, style.color ?? '#ffffff');
-  if (style.alpha !== undefined) {
-    ctx.globalAlpha *= style.alpha;
+function applyFlatStyle(ctx: CanvasRenderingContext2D, flat: FlatText): boolean {
+  const nativeSpacing = syncTextProps(ctx, flat);
+  if (ctx.textAlign !== flat.align) {
+    ctx.textAlign = flat.align;
   }
-  return hasNativeLetterSpacing(ctx);
+  if (ctx.textBaseline !== flat.baseline) {
+    ctx.textBaseline = flat.baseline;
+  }
+  const fill = resolvePaint(ctx, flat.color);
+  if (ctx.fillStyle !== fill) {
+    ctx.fillStyle = fill;
+  }
+  return nativeSpacing;
 }
 
-function drawLine(
-  ctx: CanvasRenderingContext2D,
-  line: string,
-  [x, y]: Vec2,
-  style: TextStyle,
-): void {
-  if (style.strokeColor && style.strokeWidth) {
-    ctx.strokeStyle = resolvePaint(ctx, style.strokeColor);
-    ctx.lineWidth = style.strokeWidth;
-    ctx.lineJoin = 'round';
+function applyTextState(ctx: CanvasRenderingContext2D, style: TextStyle): boolean {
+  return syncTextProps(ctx, flattenText(style));
+}
+
+function drawLine(ctx: CanvasRenderingContext2D, line: string, [x, y]: Vec2, flat: FlatText): void {
+  if (flat.strokeColor && flat.strokeWidth) {
+    const stroke = resolvePaint(ctx, flat.strokeColor);
+    if (ctx.strokeStyle !== stroke) {
+      ctx.strokeStyle = stroke;
+    }
+    if (ctx.lineWidth !== flat.strokeWidth) {
+      ctx.lineWidth = flat.strokeWidth;
+    }
+    if (ctx.lineJoin !== 'round') {
+      ctx.lineJoin = 'round';
+    }
     ctx.strokeText(line, x, y);
   }
   ctx.fillText(line, x, y);
@@ -285,28 +385,29 @@ function drawSpacedLine(
   ctx: CanvasRenderingContext2D,
   line: string,
   [x, y]: Vec2,
-  style: TextStyle,
+  flat: FlatText,
 ): void {
   const chars = Array.from(line);
   if (chars.length === 0) {
     return;
   }
-  const spacing = style.letterSpacing ?? 0;
+  const spacing = flat.letterSpacing;
   const key = ctxTextKey(ctx);
   const widths = chars.map((char) => cachedMeasure(ctx, char, key));
   const total = widths.reduce((sum, width) => sum + width, 0) + spacing * chars.length;
-  const align = style.align ?? 'center';
   let cursor = x;
-  if (align === 'center') {
+  if (flat.align === 'center') {
     cursor = x - total / 2;
-  } else if (align === 'right' || align === 'end') {
+  } else if (flat.align === 'right' || flat.align === 'end') {
     cursor = x - total;
   }
-  ctx.textAlign = 'left';
-  chars.forEach((char, index) => {
-    drawLine(ctx, char, [cursor, y], style);
+  if (ctx.textAlign !== 'left') {
+    ctx.textAlign = 'left';
+  }
+  for (let index = 0; index < chars.length; index++) {
+    drawLine(ctx, chars[index]!, [cursor, y], flat);
     cursor += widths[index]! + spacing;
-  });
+  }
 }
 
 function revealedText(text: string, reveal: number | undefined): string {
@@ -318,34 +419,58 @@ function revealedText(text: string, reveal: number | undefined): string {
   return chars.slice(0, Math.ceil(chars.length * clamped)).join('');
 }
 
+function layoutLines(
+  ctx: CanvasRenderingContext2D,
+  visible: string,
+  flat: FlatText,
+  spacing: number,
+): string[] {
+  if (flat.maxWidth) {
+    return wrapText(ctx, visible, flat.maxWidth, spacing);
+  }
+  return visible.indexOf('\n') === -1 ? [visible] : visible.split('\n');
+}
+
+function drawTextLines(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly string[],
+  at: Vec2,
+  flat: FlatText,
+): void {
+  const manualSpacing = 'letterSpacing' in ctx ? 0 : flat.letterSpacing;
+  const step = flat.fontSize * flat.lineHeight;
+  const startY = at[1] - ((lines.length - 1) * step) / 2;
+  for (let index = 0; index < lines.length; index++) {
+    const point: Vec2 = [at[0], startY + index * step];
+    if (manualSpacing !== 0) {
+      drawSpacedLine(ctx, lines[index]!, point, flat);
+    } else {
+      drawLine(ctx, lines[index]!, point, flat);
+    }
+  }
+}
+
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  [x, y]: Vec2,
+  at: Vec2,
   style: Text = {},
 ): void {
-  const resolved = resolveTextStyle(style);
-  const visible = revealedText(text, resolved.reveal);
+  const flat = flattenText(style);
+  const visible = revealedText(text, flat.reveal);
   if (visible === '') {
     return;
   }
-  ctx.save();
-  const nativeSpacing = applyTextStyle(ctx, resolved);
-  const manualSpacing = nativeSpacing ? 0 : (resolved.letterSpacing ?? 0);
-  const lines = resolved.maxWidth
-    ? wrapText(ctx, visible, resolved.maxWidth, manualSpacing)
-    : visible.split('\n');
-  const step = (resolved.fontSize ?? 48) * (resolved.lineHeight ?? 1.25);
-  const startY = y - ((lines.length - 1) * step) / 2;
-  lines.forEach((line, index) => {
-    const at: Vec2 = [x, startY + index * step];
-    if (manualSpacing !== 0) {
-      drawSpacedLine(ctx, line, at, resolved);
-    } else {
-      drawLine(ctx, line, at, resolved);
-    }
-  });
-  ctx.restore();
+  const previousAlpha = ctx.globalAlpha;
+  if (flat.alpha !== undefined) {
+    ctx.globalAlpha = previousAlpha * flat.alpha;
+  }
+  const nativeSpacing = applyFlatStyle(ctx, flat);
+  const lines = layoutLines(ctx, visible, flat, nativeSpacing ? 0 : flat.letterSpacing);
+  drawTextLines(ctx, lines, at, flat);
+  if (flat.alpha !== undefined) {
+    ctx.globalAlpha = previousAlpha;
+  }
 }
 
 export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
@@ -355,12 +480,10 @@ export function measureText(ctx: CanvasRenderingContext2D, text: string, style: 
   if (cached !== undefined) {
     return cached;
   }
-  ctx.save();
-  applyTextState(ctx, resolved);
+  const native = applyTextState(ctx, resolved);
   const spacing = resolved.letterSpacing ?? 0;
   const base = ctx.measureText(text).width;
-  const width = hasNativeLetterSpacing(ctx) ? base : base + spacing * Array.from(text).length;
-  ctx.restore();
+  const width = native ? base : base + spacing * Array.from(text).length;
   storeMeasure(ctx, key, text, width);
   return width;
 }
