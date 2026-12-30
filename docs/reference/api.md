@@ -358,8 +358,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/blur.ts`
 
-- `function blurCanvasRegion( ctx: CanvasRenderingContext2D, region: CanvasRegion, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L227)
-- `function canBlurCanvas(ctx: CanvasRenderingContext2D, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L215)
+- `function blurCanvasRegion( ctx: CanvasRenderingContext2D, region: CanvasRegion, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L260)
+- `function canBlurCanvas(ctx: CanvasRenderingContext2D, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L245)
 - `interface CanvasRegion` — [src](../../packages/renderer/src/draw/blur.ts#L5)
 
 ### `packages/renderer/src/draw/bokeh.ts`
@@ -444,13 +444,13 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/draw/effects.ts`
 
 - `interface BackdropOptions` — [src](../../packages/renderer/src/draw/effects.ts#L53)
-- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L380)
-- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L628)
-- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L508)
-- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L194)
-- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L344)
-- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L620)
-- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L244)
+- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L637)
+- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L885)
+- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L765)
+- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L358)
+- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L607)
+- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L877)
+- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L431)
 - `interface GlowOptions` — [src](../../packages/renderer/src/draw/effects.ts#L61)
 - `interface GradientOptions` — [src](../../packages/renderer/src/draw/effects.ts#L19)
 - `type GradientStopInput` — [src](../../packages/renderer/src/draw/effects.ts#L17)
@@ -547,7 +547,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/plate.ts`
 
-- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L212)
+- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L220)
 - `interface PlateOptions` — [src](../../packages/renderer/src/draw/plate.ts#L8)
 
 ### `packages/renderer/src/draw/raster.ts`
@@ -560,21 +560,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/shapes.ts`
 
-- `function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void` — [src](../../packages/renderer/src/draw/shapes.ts#L48)
-- `interface ArrowOptions` — [src](../../packages/renderer/src/draw/shapes.ts#L136)
-- `function drawArrow( ctx: CanvasRenderingContext2D, from: Vec2, to: Vec2, options: ArrowOptions = {}): void` — [src](../../packages/renderer/src/draw/shapes.ts#L141)
-- `function polylineLength(points: readonly Vec2[]): number` — [src](../../packages/renderer/src/draw/shapes.ts#L171)
-- `interface Rect` — [src](../../packages/renderer/src/draw/shapes.ts#L56)
-- `type RectLike` — [src](../../packages/renderer/src/draw/shapes.ts#L63)
-- `function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radius: number): void` — [src](../../packages/renderer/src/draw/shapes.ts#L71)
+- `function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void` — [src](../../packages/renderer/src/draw/shapes.ts#L74)
+- `interface ArrowOptions` — [src](../../packages/renderer/src/draw/shapes.ts#L162)
+- `function drawArrow( ctx: CanvasRenderingContext2D, from: Vec2, to: Vec2, options: ArrowOptions = {}): void` — [src](../../packages/renderer/src/draw/shapes.ts#L167)
+- `function polylineLength(points: readonly Vec2[]): number` — [src](../../packages/renderer/src/draw/shapes.ts#L197)
+- `interface Rect` — [src](../../packages/renderer/src/draw/shapes.ts#L82)
+- `type RectLike` — [src](../../packages/renderer/src/draw/shapes.ts#L89)
+- `function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radius: number): void` — [src](../../packages/renderer/src/draw/shapes.ts#L97)
 - `type Shape` — [src](../../packages/renderer/src/draw/shapes.ts#L21)
 - `interface ShapeStyle` — [src](../../packages/renderer/src/draw/shapes.ts#L6)
-- `function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[]` — [src](../../packages/renderer/src/draw/shapes.ts#L218)
-- `function strokePolyline( ctx: CanvasRenderingContext2D, points: readonly Vec2[], style: Shape = {}, path?: Path2D): void` — [src](../../packages/renderer/src/draw/shapes.ts#L98)
-- `function toRect(rect: RectLike): Rect` — [src](../../packages/renderer/src/draw/shapes.ts#L65)
+- `function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[]` — [src](../../packages/renderer/src/draw/shapes.ts#L244)
+- `function strokePolyline( ctx: CanvasRenderingContext2D, points: readonly Vec2[], style: Shape = {}, path?: Path2D): void` — [src](../../packages/renderer/src/draw/shapes.ts#L124)
+- `function toRect(rect: RectLike): Rect` — [src](../../packages/renderer/src/draw/shapes.ts#L91)
 - `function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'): ShapeStyle` — [src](../../packages/renderer/src/draw/shapes.ts#L23)
-- `function tracePolygon( ctx: CanvasRenderingContext2D, rings: readonly (readonly Vec2[])[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L119)
-- `function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L87)
+- `function tracePolygon( ctx: CanvasRenderingContext2D, rings: readonly (readonly Vec2[])[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L145)
+- `function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void` — [src](../../packages/renderer/src/draw/shapes.ts#L113)
 
 ### `packages/renderer/src/draw/sunfield.ts`
 
@@ -597,13 +597,13 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/draw/text.ts`
 
 - `function clearMeasureCache(): void` — [src](../../packages/renderer/src/draw/text.ts#L56)
-- `function drawText( ctx: CanvasRenderingContext2D, text: string, [x, y]: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L321)
-- `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L158)
-- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L351)
-- `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L126)
+- `function drawText( ctx: CanvasRenderingContext2D, text: string, at: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L453)
+- `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L201)
+- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L476)
+- `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L139)
 - `type Text` — [src](../../packages/renderer/src/draw/text.ts#L32)
 - `interface TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L6)
-- `function wrapText( ctx: CanvasRenderingContext2D, text: string, maxWidth: number, letterSpacing = 0): string[]` — [src](../../packages/renderer/src/draw/text.ts#L197)
+- `function wrapText( ctx: CanvasRenderingContext2D, text: string, maxWidth: number, letterSpacing = 0): string[]` — [src](../../packages/renderer/src/draw/text.ts#L244)
 
 ### `packages/renderer/src/draw/theme-presets.ts`
 
