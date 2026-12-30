@@ -51,7 +51,7 @@ interface PageSpec {
 const FRAME_GROUPS: FrameGroup[] = [
   {
     title: 'Frame state and transforms',
-    methods: ['clear', 'withAlpha', 'withCamera', 'toScreen', 'child'],
+    methods: ['clear', 'withAlpha', 'withCamera', 'worldToScreen', 'worldRect', 'child'],
   },
   {
     title: 'Frame shapes and plates',
@@ -70,8 +70,8 @@ const FRAME_GROUPS: FrameGroup[] = [
     ],
   },
   {
-    title: 'Frame text and images',
-    methods: ['text', 'measureText', 'image', 'worldImage', 'attribution'],
+    title: 'Frame text, images, and credits',
+    methods: ['text', 'measureText', 'image', 'worldImage', 'attribution', 'credit', 'drawCredits'],
   },
   {
     title: 'Frame time and animation',
@@ -82,7 +82,6 @@ const FRAME_GROUPS: FrameGroup[] = [
     methods: [
       'geo',
       'osm',
-      'walkPath',
       'points',
       'grid',
       'screen',
@@ -116,38 +115,60 @@ const FRAME_GROUPS: FrameGroup[] = [
       'bokeh',
     ],
   },
+  {
+    title: 'Frame diagnostics and recording',
+    methods: ['recordTimeUse', 'noteLabel'],
+  },
 ];
 
 const SECTIONS: SectionSpec[] = [
   {
     title: 'video() and VideoSpec',
     intro:
-      'The compact entry point: `video()` fills 1920×1080 @ 60fps defaults and returns a `VideoSpec`; `renderFrame()` draws one frame as a pure function of time.',
+      'The compact entry point: `video()` fills 1920×1080 @ 60fps defaults, validates markers/camera/windows at construction, and returns a `VideoSpec`; `renderFrame()` draws one frame as a pure function of time; `cameraAt()`/`camera3dAt()` query the resolved camera at any time without rendering.',
     files: ['packages/renderer/src/core/video.ts'],
   },
   {
     title: 'Frame',
     intro:
-      'The drawing surface passed to every layer. Methods are grouped by area below; properties are listed first. All methods delegate to Canvas2D, so the same video code runs in the browser preview and in headless Skia rendering.',
+      'The drawing surface passed to every layer. Properties are listed first, then methods grouped by area. All methods delegate to Canvas2D, so the same video code runs in the browser preview and in headless Skia rendering. Credits are collected on every frame and drawn after render layers unless `video.attribution` is `false`.',
     files: ['packages/renderer/src/core/frame.ts'],
     frameGroups: FRAME_GROUPS,
   },
   {
     title: 'Timeline markers',
     intro:
-      'Declare named narration cues in code with `timeline()`: absolute seconds or offsets relative to another marker, referenced by name from timing helpers, scene windows, camera keys, and journeys.',
+      'Declare named narration cues in code with `timeline()`: absolute seconds or offsets relative to another marker, referenced by name from timing helpers, scene windows, camera keys, and journeys. `TimeRef`/`DurationRef`/`MarkerSource` type those references everywhere.',
     files: ['packages/renderer/src/core/timeline.ts'],
   },
   {
     title: 'Scenes and composition',
     intro:
-      'Scene windows, `sequence()`, and `reveal()` fade layers in and out on narration cues. Times accept seconds or timeline marker names.',
+      'Scene windows, `sequence()`, `reveal()`, and the render-tree walkers used by validation fade layers in and out on narration cues. Times accept seconds, marker names, or `[name, offset]` references. For lazy scene modules (`defineScene`) see the [Scene definitions](scene-definitions.md) page.',
     files: ['packages/renderer/src/core/scene.ts'],
+  },
+  {
+    title: 'Scene definitions',
+    intro:
+      'Lazy scene definitions: `defineScene({ name?, data, build })` declares named data loaders plus a synchronous `build(data) => VideoSpec`; `resolveScene()` runs loaders in parallel, applies fixture overrides, and validates the built spec. Importing a scene module never fetches or awaits data.',
+    files: ['packages/renderer/src/core/scene-definition.ts'],
+  },
+  {
+    title: 'Diagnostics',
+    intro:
+      'One authoring diagnostic vocabulary shared by `validateVideo()`, verify, dev/preview, and tests: `Diagnostic` kinds, `validateVideo()` static checks (markers, camera keys, scene windows, timed layers, layer/video audits), build-time diagnostic capture, and `formatDiagnostic()`.',
+    files: ['packages/renderer/src/core/diagnostics.ts'],
+  },
+  {
+    title: 'Testing helpers',
+    intro:
+      'Browser-safe scene testing entry `@video/renderer/testing`: a recording mock Canvas2D context, `captureFrame()`/`captureScene()` frame captures, `frameAt()`/`sceneCameraAt()` camera queries, and text/pin assertions — no native canvas or test framework required.',
+    files: ['packages/renderer/src/testing/index.ts'],
   },
   {
     title: 'Animation and easing',
     intro:
-      'Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods.',
+      'Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods. `MOTION_EASE` and `FADE_EASE` are the shared defaults for motion and fades.',
     files: ['packages/renderer/src/core/animation.ts'],
   },
   {
@@ -171,7 +192,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Theme',
     intro:
-      'Theme colors, font stacks, and type scale. Pass partial overrides via `video({ theme })` or `createTheme()`.',
+      'Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, and `printMapKit()` (theme, station style, pins, and `basemapOptions`).',
     files: ['packages/renderer/src/draw/theme.ts'],
   },
   {
@@ -195,17 +216,18 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Plates and place labels',
     intro:
-      'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, plus stacked frosted-plate place labels.',
+      'Frosted-glass plate backdrop for labels and callouts, with a translucent fill fallback when backdrop blur is unavailable, stacked frosted-plate place labels, 3D ground labels, and the unified `drawLabel()` placement helper used by stations, stops, markers, and pins (screen-pixel offsets by default; auto placement above the symbol).',
     files: [
       'packages/renderer/src/draw/plate.ts',
       'packages/renderer/src/draw/place-label.ts',
+      'packages/renderer/src/draw/label.ts',
       'packages/renderer/src/draw/ground-labels.ts',
     ],
   },
   {
     title: 'Attributions',
     intro:
-      'Source credit metadata (`Attribution`) and a corner credit line for the data sources a scene renders. `@video/data` loaders attach `attribution` arrays and `Frame.attribution()` draws them.',
+      'Source credit metadata (`Attribution`), automatic credits collected through `Frame.credit()`/`frame.credits` whenever attributed data is drawn, `.sources` on layer factories for diagnostics, and the corner credit line drawn once after render layers. `video.attribution` adds manual extras or disables credits with `false`.',
     files: ['packages/renderer/src/draw/attribution.ts'],
   },
   {
@@ -226,7 +248,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Map projection and GeoJSON',
     intro:
-      'Web Mercator projection (`WORLD_SIZE = 4096`), geographic bounds, camera fitting, GeoJSON drawing and basemap simplification, graticules, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.',
+      'Web Mercator projection (`WORLD_SIZE = 4096`), `BBox`/`GeoBounds` geographic bounds, camera fitting, GeoJSON drawing and basemap simplification, graticules, `basemapLayer()`/`worldLayer()` scene layers, and great-circle arc sampling. GeoJSON stroke widths are screen pixels.',
     files: [
       'packages/renderer/src/map/projection.ts',
       'packages/renderer/src/map/geodesic.ts',
@@ -244,13 +266,13 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Geology stories',
     intro:
-      'Declarative geology scenes: declare categories, highlighted targets, labels, and legend options; `geologyStory()` derives bounds, camera keys, highlight fades, automatic bokeh focus, and the emphasized legend entry.',
+      'Declarative geology scenes: declare categories, highlighted targets, labels, and legend options; `geologyStory()` derives bounds, camera keys, highlight fades, automatic bokeh focus, and the emphasized legend entry. `geologyVideo()` wraps a story in a `VideoSpec` with underlays/overlays, and `@video/data` `kigamStoryData()` supplies the KIGAM data/categories/classifier/attribution preset.',
     files: ['packages/renderer/src/map/geology-story.ts'],
   },
   {
     title: 'OSM basemaps and points',
     intro:
-      'Fixed OSM layer taxonomy, built-in dark/light palettes, basemap drawing, and screen-constant point lists. See [docs/osm.md](../osm.md) for the fetch workflow and layer table.',
+      'Fixed OSM layer taxonomy, built-in dark/light palettes, theme-driven basemap drawing, callable baked basemaps with live fallback, and screen-constant point lists. `basemapLayer()` never clears; `renderFrame()` clears to `theme.background`. See [docs/osm.md](../osm.md) for the fetch workflow and layer table.',
     files: ['packages/renderer/src/map/osm.ts'],
   },
   {
@@ -262,31 +284,37 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Path sampling and pathfinding',
     intro:
-      'Arc-length sampling and trimming for projected polylines, plus a walkable graph and shortest-path solver over GeoJSON line features.',
+      'Arc-length sampling and trimming for projected polylines, plus a walkable graph and shortest-path solver over GeoJSON line features. `walkPath()` throws a descriptive error when disconnected by default; pass `require: false` for intentionally optional routes.',
     files: ['packages/renderer/src/map/path.ts', 'packages/renderer/src/map/pathfind.ts'],
   },
   {
     title: 'Transit: tracks, stations, trains, buses, and arrivals',
     intro:
-      'Rail tracks, station badges, top-down trains, bus markers and stops, and one-call arrivals along lon/lat paths.',
+      'Rail tracks, station badges, top-down trains, bus markers and stops, and one-call arrivals along lon/lat paths. `transitLine()` stations are `StationSpec & { at, label }`; the unified `drawLabel()` places labels above badges by default. The legacy draw helpers remain exported for custom drawing.',
     files: ['packages/renderer/src/map/transit.ts'],
   },
   {
     title: 'Journeys: multi-leg travel',
     intro:
-      'Ordered travel legs across rail, walk, flight, and bus modes: progressive path reveal, a travelling pin, train, or bus that hands over at stops, pauses, arrival pulses, and place-label stops.',
-    files: ['packages/renderer/src/map/journey.ts'],
+      'Ordered travel legs across rail, walk, flight, and bus modes: progressive path reveal, a travelling pin, train, or bus that hands over at stops, pauses, arrival pulses, and stop labels. `arrivalLeg()` is a thin `JourneyLeg` wrapper (`marker`/`stop`, default `MOTION_EASE`); `stationStop()` builds station stops; `journeyLayer()` and `journeyCamera()` share a `JourneySpec` and expose state/timing queries.',
+    files: [
+      'packages/renderer/src/map/stop.ts',
+      'packages/renderer/src/map/journey-spec.ts',
+      'packages/renderer/src/map/journey-camera.ts',
+      'packages/renderer/src/map/journey-draw.ts',
+      'packages/renderer/src/map/journey.ts',
+    ],
   },
   {
     title: 'Host: preview',
     intro:
-      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, Render/Still buttons, keyboard shortcuts, audio sync, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects.',
+      'Browser preview host: `mountPreview()` adds playback controls, marker buttons, Render/Still buttons, keyboard shortcuts, audio sync, a static authoring diagnostics panel, and a live browser-measured fps/frame-time readout to a canvas; `mountPreviewScenes()` adds a scene switcher and URL `?scene=` sync for multi-scene projects. Lazy `defineScene()` definitions resolve through the host before mounting.',
     files: ['packages/renderer/src/host/preview.ts'],
   },
   {
     title: 'Host: scenes',
     intro:
-      'Project scene registry (`scenes.json`), CLI scene resolution, and per-scene output paths used by the preview and CLI hosts.',
+      'Project scene registry (`scenes.json`) with `SceneEntry`/`ResolvedSceneEntry`, lazy scene resolution (`importSceneEntry()`, `prefetchScenes()` with static diagnostics), CLI scene resolution, per-scene output paths, and the new-project scaffolder. The root `SceneDefinition` type is the lazy `defineScene()` wrapper; `SceneEntry` is a registry row.',
     files: ['packages/renderer/src/host/scenes.ts', 'packages/renderer/src/host/init.ts'],
   },
   {
@@ -296,7 +324,8 @@ const SECTIONS: SectionSpec[] = [
   },
   {
     title: 'Host: verify',
-    intro: 'Frame verification and labeled contact-sheet generation.',
+    intro:
+      'Frame verification and labeled contact-sheet generation: static `validateVideo()` diagnostics plus one recorded render pass (time-ref bounds, camera finiteness, label placement/overlap, attribution) and determinism/blank-frame/start-motion checks. Warnings are advisory; errors fail verification.',
     files: ['packages/renderer/src/host/verify.ts'],
   },
   {
@@ -311,20 +340,26 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Data: attribution',
     intro:
-      'Source attribution constants and the `WithAttribution` helper attached to data returned by loaders.',
+      'Source attribution constants and `WithAttribution`/`attachAttribution` helpers attached non-enumerably to data returned by loaders (arrays included, so route paths and world/geology collections carry credits).',
     files: ['packages/data/src/attribution.ts'],
   },
   {
     title: 'Data: caching',
     intro:
-      'Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview.',
+      'Shared JSON cache used by every data loader: reads a local file in Bun, writes missing caches, and fetches the cached JSON URL in the browser preview. `dataFile()`/`dataDir()` resolve `src/data/` locations from `import.meta.url`; cache envelopes record request metadata.',
     files: ['packages/data/src/cache.ts'],
+  },
+  {
+    title: 'Data: bounds',
+    intro:
+      'Bounds normalization shared by the data loaders and fetch CLI (`BBox`/`GeoBounds` are canonical in `@video/renderer` and re-exported from `@video/data`). This internal helper module is not re-exported from `@video/data`.',
+    files: ['packages/data/src/bounds.ts'],
   },
   {
     title: 'Data: OSM loading',
     intro:
-      'Auto-fetching cached OSM basemap and route loaders. Reads a local JSON cache when present, otherwise fetches from Overpass, writes the cache, and continues; in the browser it fetches the cached JSON URL served by the preview host.',
-    files: ['packages/data/src/osm/load.ts'],
+      'Auto-fetching cached OSM basemap and route loaders plus route helpers. `loadOsmBasemap()`/`loadOsmRoute()` read a local JSON cache when present, otherwise fetch from Overpass, write the cache, and continue; batch variants `loadOsmBasemaps()`/`loadOsmRoutes()` share a `dataDir()`. `routeStation()`/`routeSegment()`/`joinRoutes()`/`routeStops()` derive geometry and tagged paths from parsed routes.',
+    files: ['packages/data/src/osm/load.ts', 'packages/data/src/osm/route.ts'],
   },
   {
     title: 'Data: Overpass fetch',
@@ -335,12 +370,13 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Data: geology',
     intro:
-      'KIGAM 1:50,000 digital geologic map via the Geo Big Data Open Platform WFS: compact lithology polygons and faults, simplification, granite unit set, unit summarisation, and cached loading with attribution. See [docs/geology-terrain.md](../geology-terrain.md).',
+      'KIGAM 1:50,000 digital geologic map via the Geo Big Data Open Platform WFS: compact lithology polygons and faults, simplification, granite unit set, unit summarisation, the spreadable `kigamStoryData()` preset, and cached loading with attribution. See [docs/geology-terrain.md](../geology-terrain.md).',
     files: [
       'packages/data/src/geology/fetch.ts',
       'packages/data/src/geology/load.ts',
       'packages/data/src/geology/units.ts',
       'packages/data/src/geology/categories.ts',
+      'packages/data/src/geology/story-data.ts',
     ],
   },
   {
@@ -389,8 +425,7 @@ const PAGES: PageSpec[] = [
   {
     slug: 'video-and-spec',
     title: 'video() and VideoSpec',
-    summary:
-      'The compact entry point: quick-start example, conventions, `video()`, and the `VideoSpec` they return.',
+    summary: 'Quick-start example, conventions, `video()`, `renderFrame()`, and camera queries.',
     sections: ['video() and VideoSpec'],
     quickStart: true,
   },
@@ -398,15 +433,37 @@ const PAGES: PageSpec[] = [
     slug: 'frame',
     title: 'Frame',
     summary:
-      'The drawing surface passed to every layer: state and transforms, shapes, text, images, time helpers, and map overlays.',
+      'The drawing surface: transforms, shapes, text, credits, time helpers, overlays, and recording.',
     sections: ['Frame'],
   },
   {
     slug: 'scenes',
     title: 'Timeline, scenes and composition',
     summary:
-      'Code-declared timeline markers with `timeline()`, plus scene windows, `scene()`, `sequence()`, and `reveal()` for fading layers on narration cues.',
+      '`timeline()` markers, scene windows, `scene()`, `sequence()`, `reveal()`, and tree walkers.',
     sections: ['Timeline markers', 'Scenes and composition'],
+  },
+  {
+    slug: 'scene-definitions',
+    title: 'Scene definitions',
+    summary:
+      'Lazy `defineScene()` modules: data loaders, synchronous `build`, `resolveScene()`, and `describeScene()`.',
+    sections: ['Scene definitions'],
+  },
+  {
+    slug: 'diagnostics',
+    title: 'Diagnostics',
+    summary:
+      '`Diagnostic` kinds, `validateVideo()` static checks, audits, and `formatDiagnostic()`.',
+    sections: ['Diagnostics'],
+  },
+  {
+    slug: 'testing',
+    host: true,
+    title: 'Testing helpers',
+    summary:
+      '`@video/renderer/testing`: mock context, frame/scene captures, camera queries, and assertions.',
+    sections: ['Testing helpers'],
   },
   {
     slug: 'animation-and-camera',
@@ -418,28 +475,25 @@ const PAGES: PageSpec[] = [
   {
     slug: 'camera-3d-and-geology',
     title: '3D camera and geology',
-    summary:
-      'Perspective 3D camera with pitch, heading, zoom keyframes, plus categorized geology polygons, highlights, extrusion, bounds helpers, and the legend.',
+    summary: '3D camera keyframes, categorized geology, highlights, extrusion, and legend.',
     sections: ['Camera 3D', 'Geology layer', 'Bokeh and depth of field'],
   },
   {
     slug: 'geology-stories',
     title: 'Geology stories',
-    summary:
-      'Declarative geology scenes: targets, labels, legend, derived bounds and camera keys, scheduled highlights, and automatic bokeh focus.',
+    summary: 'Declarative geology stories: targets, labels, legend, bokeh, and `geologyVideo()`.',
     sections: ['Geology stories'],
   },
   {
     slug: 'theme',
     title: 'Theme',
-    summary: 'Theme colors, font stacks, and the type scale, with presets and partial overrides.',
+    summary: 'Theme colors, fonts, type scale, basemap palette, print presets, and the map kit.',
     sections: ['Theme'],
   },
   {
     slug: 'shapes-and-plates',
     title: 'Shapes and plates',
-    summary:
-      'Shape styles, path tracing, frosted plates, place labels, data attributions, and host-agnostic image loading.',
+    summary: 'Shape styles, plates, place labels, `drawLabel()`, attributions, and image loading.',
     sections: ['Shapes', 'Dot clouds', 'Plates and place labels', 'Attributions', 'Images'],
   },
   {
@@ -451,44 +505,49 @@ const PAGES: PageSpec[] = [
   {
     slug: 'caching-and-platform',
     title: 'Caching and platform',
-    summary:
-      'Path2D, gradient, and static-layer caches, plus host registration of Path2D and offscreen canvas factories.',
+    summary: 'Path2D, gradient, and layer caches, plus host canvas platform registration.',
     sections: ['Caching and platform', 'Host: platform'],
   },
   {
     slug: 'map-and-geo',
     title: 'Map and GeoJSON',
     summary:
-      'Web Mercator projection, great-circle sampling, GeoJSON drawing, graticules, and arc-length path sampling and pathfinding.',
+      'Projection, `BBox`/`GeoBounds`, GeoJSON, basemap/world layers, paths, and pathfinding.',
     sections: ['Map projection and GeoJSON', 'Path sampling and pathfinding'],
   },
   {
     slug: 'osm',
     title: 'OSM basemaps and points',
-    summary: 'OSM layer taxonomy, dark/light palettes, basemap drawing, and points.',
+    summary: 'OSM layers, palettes, theme-driven basemaps, baked basemaps, and points.',
     sections: ['OSM basemaps and points'],
   },
   {
     slug: 'data',
     title: 'Data library',
     summary:
-      '`@video/data`: cached OSM, geology, terrain, and world-atlas loaders with attribution, Overpass fetch, and the data fetch CLI.',
+      '`@video/data`: cached OSM/world loaders, attribution, route helpers, bounds, and CLI.',
     sections: [
       'Data: attribution',
       'Data: caching',
+      'Data: bounds',
       'Data: OSM loading',
       'Data: Overpass fetch',
-      'Data: geology',
-      'Data: terrain',
       'Data: world map',
     ],
     cli: ['OSM fetch CLI'],
   },
   {
+    slug: 'data-geology',
+    title: 'Geology and terrain data',
+    summary:
+      '`@video/data`: KIGAM geology and terrain loaders, granite helpers, and `kigamStoryData()`.',
+    sections: ['Data: geology', 'Data: terrain'],
+  },
+  {
     slug: 'transit-and-pins',
     title: 'Transit, pins, and overlays',
     summary:
-      'Routes, markers, pins, callouts, rail tracks, station badges, trains, buses, and arrivals.',
+      'Routes, markers, pins, callouts, tracks, station badges, trains, buses, and arrivals.',
     sections: [
       'Overlays: routes, markers, pins, and callouts',
       'Transit: tracks, stations, trains, buses, and arrivals',
@@ -498,23 +557,21 @@ const PAGES: PageSpec[] = [
     slug: 'journeys',
     title: 'Journeys',
     summary:
-      'Multi-leg rail, walk, and flight journeys with path reveal, marker hand-over, and stops.',
+      'Multi-leg journeys: `arrivalLeg()`, `stationStop()`, `journeyLayer()`, and `journeyCamera()`.',
     sections: ['Journeys: multi-leg travel'],
   },
   {
     slug: 'host-preview',
     host: true,
     title: 'Host: preview',
-    summary:
-      'Browser preview controls, the scene switcher, the scene registry, the generated preview page, and bundled fonts.',
+    summary: 'Preview controls, diagnostics panel, scene switcher, lazy registry, page, and fonts.',
     sections: ['Host: preview', 'Host: scenes', 'Host: preview page', 'Host: fonts'],
   },
   {
     slug: 'host-cli',
     host: true,
     title: 'Host: render, verify, and CLI',
-    summary:
-      'Headless MP4 export, frame verification and contact sheets, and the video renderer, dev server, and build CLIs.',
+    summary: 'MP4 export, verification with diagnostics and contact sheets, and renderer CLIs.',
     sections: ['Host: render', 'Host: verify'],
     cli: ['Video renderer CLI', 'Project scaffolder', 'Dev server', 'Static preview build'],
   },
@@ -522,8 +579,7 @@ const PAGES: PageSpec[] = [
     slug: 'benchmark',
     host: true,
     title: 'Host: benchmark',
-    summary:
-      'Renderer performance benchmarks, statistics, baseline comparison, and the benchmark CLI.',
+    summary: 'Renderer benchmarks, statistics, baseline comparison, and the benchmark CLI.',
     sections: ['Host: benchmark'],
     cli: ['Benchmark CLI'],
   },
@@ -543,6 +599,7 @@ const PACKAGES: Array<{ dir: string; name: string; pages: Record<string, string>
       './build': 'host-cli',
       './init': 'host-cli',
       './benchmark': 'benchmark',
+      './testing': 'testing',
     },
   },
   {
@@ -553,10 +610,10 @@ const PACKAGES: Array<{ dir: string; name: string; pages: Record<string, string>
 ];
 
 const QUICK_START = `
-A video is a default-exported \`VideoSpec\` in \`videos/<name>/src/video.ts\`. The compact API uses one import and a single \`f\` frame argument:
+A video is a default-exported \`VideoSpec\` or \`defineScene()\` definition in \`videos/<name>/src/video.ts\`. The compact API uses one import and a single \`f\` frame argument:
 
 \`\`\`ts
-import { timeline, video } from '@video/renderer';
+import { scene, timeline, video } from '@video/renderer';
 
 const cues = timeline({
   intro: 0,
@@ -566,7 +623,7 @@ const cues = timeline({
 });
 
 export default video({
-  duration: 12, // defaults: name 'video', width 1920, height 1080, fps 60
+  duration: cues.end(0.8), // defaults: name 'video', width 1920, height 1080, fps 60
   markers: cues,
   theme: { accent: '#58d5ff' }, // partial Theme override
   audio: 'assets/audio.m4a', // optional; relative to the video project directory
@@ -577,19 +634,42 @@ export default video({
   ],
   render: [
     (f) => f.clear(), // always-on layer
-    [0.2, 'outro', (f) => f.text('Title', 90, 110, 68)], // [in, out, draw, fade?]
+    scene({ in: 0.2, out: 'outro', fadeIn: 0.8 }, (f) => f.text('Title', 90, 110, 68)),
     ['drawRoute', (f) => f.route(route, { progress: f.tween('drawRoute', 2.6) })],
   ],
+});
+\`\`\`
+
+When a scene loads data (OSM, routes, geology, images), export \`defineScene({ name, data, build })\` instead so importing the module never fetches or awaits data. \`build(data)\` is synchronous; every loader is a lazy thunk:
+
+\`\`\`ts
+import { basemapLayer, defineScene, timeline, video } from '@video/renderer';
+import { dataFile, loadOsmBasemap } from '@video/data';
+
+const cues = timeline({ arrive: 6.4 });
+const bbox = [127.05, 37.64, 127.14, 37.71] as const;
+
+export default defineScene({
+  name: 'arrival',
+  data: {
+    basemap: () => loadOsmBasemap(bbox, { cache: dataFile('basemap.json', import.meta.url) }),
+  },
+  build: ({ basemap }) =>
+    video({ name: 'arrival', duration: cues.end(0.8), markers: cues, render: [basemapLayer(basemap)] }),
 });
 \`\`\`
 `;
 
 const CONVENTIONS = `
 - **Pure function of time**: \`render(frame)\` draws everything from \`frame.time\`; never accumulate state or call \`Math.random()\` at render time.
-- **Times**: \`camera\`, scene windows, \`f.at\`, \`f.tween\`, \`f.stagger\`, and \`f.fade\` accept seconds or timeline marker names. Declare markers in code with \`timeline({ name: seconds })\` and pass the result as \`video({ markers })\`; use \`[name, offset]\` to place a marker relative to another.
+- **Times**: \`camera\`, scene windows, \`f.at\`, \`f.tween\`, \`f.stagger\`, \`f.fade\`, \`f.enter\`, and journeys accept seconds, timeline marker names, or \`[name, offset]\` references. Declare markers in code with \`timeline({ name: seconds })\` and pass the result as \`video({ markers })\`; derive \`duration\` with \`cues.end(tail)\`. Unknown names throw at construction for \`video()\` and are diagnostics for raw specs.
 - **Scene windows**: \`(f) => ...\` is always on; \`[in, draw]\` fades in at \`in\`; \`[in, out, draw]\` fades out starting at \`out\`; \`[in, out, draw, [fadeIn, fadeOut]]\` sets explicit fades. \`scene()\`, \`sequence()\`, and \`reveal()\` are also exported.
+- **Scene definitions and data**: use \`defineScene({ name?, data, build })\` whenever a scene loads data; all I/O lives in the \`data\` loaders, \`build\` is synchronous and pure, and \`resolveScene()\` runs loaders in parallel (accepting fixture overrides). \`@video/data\` loaders auto-fetch/cache under \`src/data/\` via \`dataFile()\`/\`dataDir()\`.
+- **Credits**: drawn data credits itself (\`basemapLayer\`, \`worldLayer\`, \`transitLine\`, \`journeyLayer\`, \`createBakedBasemap\`, \`f.osm\`/\`f.geo\`/\`f.geology\`); add non-data extras with \`video.attribution\` or \`f.credit()\`. \`attribution: false\` disables credits and keeps the 40px safe bottom; otherwise the attribution strip reserves 60px.
+- **Labels**: \`labelOffset\` and \`PlaceLabelOptions.offset\` are screen pixels by default (\`labelSpace: 'map'\`/\`offsetSpace: 'map'\` opt into map-scaled offsets); omit the offset to auto-place above the symbol (\`LABEL_GAP = 12\`).
 - **Style shorthands**: a bare color string is a fill for closed shapes and a stroke for paths; \`rect\`/\`roundedRect\` accept \`[x, y, width, height]\`; \`f.text(str, x, y, 68)\` sets font size and \`f.text(str, x, y, '#fff')\` sets color.
 - **Screen-pixel widths**: GeoJSON, OSM, route, track, and marker stroke widths are screen pixels, independent of camera zoom.
+- **Diagnostics and testing**: \`validateVideo(video)\` runs static authoring checks; \`bun run verify <project>\` adds one recorded pass (time refs, camera, labels, credits) plus determinism/blank checks; \`@video/renderer/testing\` provides \`resolveScene\`, \`captureScene\`, \`captureFrame\`, \`createMockContext\`, \`frameAt\`, and \`sceneCameraAt\`.
 - **Two hosts, one draw path**: \`@video/renderer\` core is browser-safe; Node and Skia imports live only in \`src/host/\`.
 `;
 

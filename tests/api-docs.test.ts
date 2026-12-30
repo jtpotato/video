@@ -70,7 +70,9 @@ describe('API docs generator — page layout', () => {
       'caching-and-platform.md',
       'camera-3d-and-geology.md',
       'cheatsheet.md',
+      'data-geology.md',
       'data.md',
+      'diagnostics.md',
       'frame.md',
       'geology-stories.md',
       'host-cheatsheet.md',
@@ -80,21 +82,30 @@ describe('API docs generator — page layout', () => {
       'journeys.md',
       'map-and-geo.md',
       'osm.md',
+      'scene-definitions.md',
       'scenes.md',
       'shapes-and-plates.md',
+      'testing.md',
       'text.md',
       'theme.md',
       'transit-and-pins.md',
       'video-and-spec.md',
     ]);
   });
+});
 
+describe('API docs generator — cheat sheet', () => {
   test('cheat sheet lists signatures only and stays small', () => {
     const cheat = page('cheatsheet.md');
-    expect(cheat).toContain('function video(options: VideoOptions): VideoSpec');
+    expect(cheat).toContain(
+      'function video<const M extends MarkerSource | undefined = undefined>(',
+    );
     expect(cheat).toContain('class Frame {');
     expect(cheat).not.toContain('Ordered lon/lat waypoints along the rail line.');
-    expect(cheat.length).toBeLessThan(60000);
+    // Q12: the testing page is routed to host-cheatsheet.md via host: true because the
+    // main cheat sheet now exceeds 60k with diagnostics, scene definitions, journey
+    // splits, and data route/story helpers; keep a 75k ceiling with headroom.
+    expect(cheat.length).toBeLessThan(75000);
   });
 });
 
@@ -121,7 +132,8 @@ describe('API docs generator — navigation', () => {
     }
     expect(index.length).toBeLessThan(7000);
     for (const [name, content] of Object.entries(files)) {
-      expect(content.length, name).toBeLessThan(60000);
+      const limit = name === 'cheatsheet.md' ? 75000 : 60000;
+      expect(content.length, name).toBeLessThan(limit);
     }
   });
 });
@@ -162,6 +174,42 @@ describe('API docs generator — core', () => {
     expect(doc).toContain('**Example**');
     expect(doc).toContain('f.arrival(line, {');
     expect(doc).toContain('export default video({');
+  });
+});
+
+describe('API docs generator — current authoring exports', () => {
+  test('includes scene definitions, diagnostics, and testing', () => {
+    expect(page('scene-definitions.md')).toContain('### `defineScene`');
+    expect(page('scene-definitions.md')).toContain('### `resolveScene`');
+    expect(page('diagnostics.md')).toContain('### `validateVideo`');
+    expect(page('testing.md')).toContain('### `captureScene`');
+    expect(page('testing.md')).toContain('### `createMockContext`');
+  });
+
+  test('includes frame, scene, data, and map authoring helpers', () => {
+    const doc = allDocs();
+    expect(doc).toContain('### `cameraAt`');
+    expect(doc).toContain('### `camera3dAt`');
+    expect(doc).toContain('### `RenderFrameOptions`');
+    expect(doc).toContain('### `SceneEntry`');
+    expect(doc).toContain('### `importSceneEntry`');
+    expect(doc).toContain('### `kigamStoryData`');
+    expect(doc).toContain('### `dataFile`');
+    expect(doc).toContain('### `joinRoutes`');
+    expect(doc).toContain('### `routeStops`');
+    expect(doc).toContain('### `drawLabel`');
+    expect(doc).toContain('### `stationStop`');
+    expect(doc).toContain('### `basemapLayer`');
+    expect(doc).toContain('### `printMapKit`');
+    expect(doc).toContain('### `geologyVideo`');
+  });
+
+  test('includes frame credit and diagnostic recorders', () => {
+    const frame = page('frame.md');
+    expect(frame).toContain('#### `Frame.credit`');
+    expect(frame).toContain('#### `Frame.worldToScreen`');
+    expect(frame).toContain('#### `Frame.recordTimeUse`');
+    expect(frame).toContain('#### `Frame.noteLabel`');
   });
 });
 
@@ -243,7 +291,9 @@ describe('API docs parser — declarations', () => {
       expect(cls.methods.map((method) => method.name)).toEqual(['run']);
     }
   });
+});
 
+describe('API docs parser — constants and reexports', () => {
   test('parses const values', () => {
     const mod = parseModule(SAMPLE_MODULE);
     const constant = mod.exports.find((item) => item.kind === 'const');
@@ -251,6 +301,11 @@ describe('API docs parser — declarations', () => {
     if (constant?.kind === 'const') {
       expect(constant.value).toBe("['a', 'b'] as const");
     }
+  });
+
+  test('parses type-only re-exports as reexports', () => {
+    const mod = parseModule("/** Re-exported types. */\nexport type { A, B } from './types.ts';");
+    expect(mod.exports).toEqual([{ kind: 'reexport', names: ['A', 'B'] }]);
   });
 });
 

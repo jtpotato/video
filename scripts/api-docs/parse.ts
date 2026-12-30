@@ -906,6 +906,9 @@ function parseExportAt(source: string, start: number, doc: DocBlock): ExportResu
   if (matchesKeyword(source, i, 'function')) {
     return parseFunctionAt(source, i, doc, isAsync);
   }
+  if (matchesKeyword(source, i, 'type') && source[skipTrivia(source, i + 4)] === '{') {
+    return parseReexportAt(source, i);
+  }
   const parser = EXPORT_PARSERS[readKeyword(source, i)];
   if (parser) {
     return parser(source, i, doc);
