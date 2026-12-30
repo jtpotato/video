@@ -1,87 +1,67 @@
-/** @layout Declarative typography layers: title cards, animated counters, and kinetic titles */
+/** @layout Declarative typography layers: title cards, counters, and kinetic titles */
 
-import { easeOutCubic, type Easing, lerp, tween } from '../core/animation.ts';
+import { keys, resolveAnimatable } from '../core/animatable.ts';
+import { easeOutBack, easeOutCubic, type Easing, linear, tween } from '../core/animation.ts';
 import type { Frame } from '../core/frame.ts';
 import { type ElementLayer, LAYER_ELEMENT, type LayerTimingOptions } from '../core/layer.ts';
+import type { TimeRef } from '../core/timeline.ts';
 import type { TextStyle } from '../draw/text.ts';
 
 export type TextAlign = 'left' | 'center' | 'right';
 
 const LAYER_OPTIONS = Symbol.for('video.layer.options');
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
+const WORD_DURATION = 0.45;
+const RISE_DURATION = 0.5;
+const MASK_DURATION = 0.5;
 
 export interface TitleCardOptions<K extends string = string> extends LayerTimingOptions<K> {
   title: string;
   subtitle?: string;
-  kicker?: string;
   x?: number;
   y?: number;
   align?: TextAlign;
   size?: number;
-  subtitleSize?: number;
-  kickerSize?: number;
-  color?: string;
-  subtitleColor?: string;
-  accent?: string;
   weight?: number | string;
+  color?: string;
+  subtitleSize?: number;
+  subtitleColor?: string;
   subtitleWeight?: number | string;
+  gap?: number;
   font?: string;
-  rule?: boolean;
-  ruleWidth?: number;
-  ruleThickness?: number;
-  duration?: number;
-  stagger?: number;
-  rise?: number;
-  ease?: Easing;
 }
 
 export interface CounterOptions<K extends string = string> extends LayerTimingOptions<K> {
+  from: number;
   to: number;
-  from?: number;
-  x?: number;
-  y?: number;
-  size?: number;
-  color?: string;
-  align?: TextAlign;
-  weight?: number | string;
-  font?: string;
   decimals?: number;
   prefix?: string;
   suffix?: string;
-  separator?: string;
-  decimalMark?: string;
-  tabular?: boolean;
-  countDuration?: number;
+  thousands?: boolean;
   ease?: Easing;
-  label?: string;
-  labelPosition?: 'above' | 'below';
-  labelSize?: number;
-  labelColor?: string;
-  labelGap?: number;
-}
-
-export type HighlightTarget = string | number | ReadonlyArray<string | number>;
-
-export interface KineticTitleOptions<K extends string = string> extends LayerTimingOptions<K> {
-  text: string;
   x?: number;
   y?: number;
   size?: number;
-  color?: string;
-  accent?: string;
-  highlight?: HighlightTarget;
   align?: TextAlign;
+  color?: string;
   weight?: number | string;
   font?: string;
-  mode?: 'words' | 'letters';
-  uppercase?: boolean;
-  letterSpacing?: number;
-  lineHeight?: number;
-  maxWidth?: number;
+}
+
+export type KineticPreset =
+  'word-pop' | 'letter-stagger' | 'typewriter' | 'mask-reveal' | 'rise-words';
+
+export interface KineticTitleOptions<K extends string = string> extends LayerTimingOptions<K> {
+  text: string;
+  preset: KineticPreset;
   stagger?: number;
-  duration?: number;
-  rise?: number;
-  ease?: Easing;
+  x?: number;
+  y?: number;
+  size?: number;
+  weight?: number | string;
+  align?: TextAlign;
+  color?: string;
+  font?: string;
 }
 
 function makeElement<K extends string>(
@@ -105,201 +85,77 @@ function makeElement<K extends string>(
   return element;
 }
 
-function startOf(frame: Frame, at: TitleCardOptions['at']): number {
+function startOf(frame: Frame, at: TimeRef | undefined): number {
   return at === undefined ? 0 : frame.at(at);
 }
 
-interface CardRow {
-  role: 'kicker' | 'title' | 'subtitle' | 'rule';
-  height: number;
-  text?: string;
-  style?: TextStyle;
-  accent?: string;
-  align?: TextAlign;
-  width?: number;
-}
-
-interface CardBase {
-  align: TextAlign;
-  font: string;
-}
-
-function cardTextRow(role: CardRow['role'], text: string, style: TextStyle): CardRow {
-  return { role, height: style.fontSize ?? 48, text, style };
-}
-
-function kickerRow(frame: Frame, options: TitleCardOptions, base: CardBase): CardRow | undefined {
-  if (options.kicker === undefined) {
-    return undefined;
-  }
-  const size = options.kickerSize ?? frame.theme.fontSize.label;
-  return cardTextRow('kicker', options.kicker.toUpperCase(), {
-    font: base.font,
-    size,
-    weight: 600,
-    letterSpacing: size * 0.14,
-    color: options.accent ?? frame.theme.accent,
-    align: base.align,
-  });
-}
-
-function titleRow(frame: Frame, options: TitleCardOptions, base: CardBase): CardRow {
-  return cardTextRow('title', options.title, {
-    font: base.font,
+function titleStyle(frame: Frame, options: TitleCardOptions): TextStyle {
+  return {
+    font: options.font ?? frame.theme.fontSans,
     size: options.size ?? frame.theme.fontSize.title,
     weight: options.weight ?? 700,
     color: options.color ?? frame.theme.foreground,
-    align: base.align,
-  });
-}
-
-function ruleRow(frame: Frame, options: TitleCardOptions, base: CardBase): CardRow {
-  return {
-    role: 'rule',
-    height: options.ruleThickness ?? 4,
-    accent: options.accent ?? frame.theme.accent,
-    align: base.align,
-    width: options.ruleWidth ?? 88,
+    align: options.align ?? 'center',
   };
 }
 
-function subtitleRow(frame: Frame, options: TitleCardOptions, base: CardBase): CardRow | undefined {
-  if (options.subtitle === undefined) {
-    return undefined;
-  }
-  return cardTextRow('subtitle', options.subtitle, {
-    font: base.font,
+function subtitleStyle(frame: Frame, options: TitleCardOptions): TextStyle {
+  return {
+    font: options.font ?? frame.theme.fontSans,
     size: options.subtitleSize ?? frame.theme.fontSize.body,
     weight: options.subtitleWeight ?? 400,
     color: options.subtitleColor ?? frame.theme.muted,
-    align: base.align,
-  });
-}
-
-function cardRows(frame: Frame, options: TitleCardOptions): CardRow[] {
-  const base: CardBase = {
     align: options.align ?? 'center',
-    font: options.font ?? frame.theme.fontSans,
   };
-  const rows: CardRow[] = [];
-  const kicker = kickerRow(frame, options, base);
-  if (kicker !== undefined) {
-    rows.push(kicker);
-  }
-  rows.push(titleRow(frame, options, base));
-  if (options.rule !== false) {
-    rows.push(ruleRow(frame, options, base));
-  }
-  const subtitle = subtitleRow(frame, options, base);
-  if (subtitle !== undefined) {
-    rows.push(subtitle);
-  }
-  return rows;
-}
-
-const ROW_GAP = 0.34;
-
-function rowGap(previous: CardRow, current: CardRow): number {
-  return Math.max(previous.height, current.height) * ROW_GAP;
-}
-
-function layoutCardRows(rows: readonly CardRow[], centerY: number): number[] {
-  const gaps = rows.map((row, index) => (index === 0 ? 0 : rowGap(rows[index - 1]!, row)));
-  const total = rows.reduce((sum, row, index) => sum + row.height + gaps[index]!, 0);
-  let cursor = centerY - total / 2;
-  return rows.map((row, index) => {
-    cursor += gaps[index]!;
-    const center = cursor + row.height / 2;
-    cursor += row.height;
-    return center;
-  });
-}
-
-interface CardPoint {
-  x: number;
-  centerY: number;
-  progress: number;
-}
-
-function ruleLeft(row: CardRow, point: CardPoint, width: number): number {
-  if (row.align === 'left') {
-    return point.x;
-  }
-  if (row.align === 'right') {
-    return point.x - width;
-  }
-  return point.x - width / 2;
-}
-
-function drawCardRule(frame: Frame, row: CardRow, point: CardPoint): void {
-  const width = (row.width ?? 88) * point.progress;
-  if (width <= 0) {
-    return;
-  }
-  const left = ruleLeft(row, point, width);
-  frame.roundedRect([left, point.centerY - row.height / 2, width, row.height], row.height / 2, {
-    fill: row.accent ?? frame.theme.accent,
-  });
-}
-
-function drawCardRow(frame: Frame, row: CardRow, point: CardPoint & { rise: number }): void {
-  if (point.progress <= 0) {
-    return;
-  }
-  if (row.role === 'rule') {
-    drawCardRule(frame, row, point);
-    return;
-  }
-  frame.text(row.text ?? '', point.x, point.centerY + (1 - point.progress) * point.rise, {
-    ...row.style,
-    alpha: point.progress,
-  });
 }
 
 function drawTitleCard(frame: Frame, options: TitleCardOptions): void {
-  const rows = cardRows(frame, options);
+  const title = titleStyle(frame, options);
+  const subtitle = subtitleStyle(frame, options);
+  const size = title.fontSize ?? 48;
+  const subtitleSize = subtitle.fontSize ?? 36;
+  const gap = options.gap ?? size * 0.35;
+  const block = size + (options.subtitle === undefined ? 0 : gap + subtitleSize);
   const x = options.x ?? frame.width / 2;
-  const centers = layoutCardRows(rows, options.y ?? frame.height / 2);
-  const start = startOf(frame, options.at);
-  const duration = options.duration ?? 0.5;
-  const stagger = options.stagger ?? 0.08;
-  const rise = options.rise ?? 24;
-  const ease = options.ease ?? easeOutCubic;
-  rows.forEach((row, index) => {
-    const progress = tween(frame.time, start + index * stagger, duration, ease);
-    drawCardRow(frame, row, { x, centerY: centers[index]!, progress, rise });
-  });
+  const y = options.y ?? frame.height / 2;
+  frame.text(options.title, x, y - block / 2 + size / 2, title);
+  if (options.subtitle === undefined) {
+    return;
+  }
+  frame.text(options.subtitle, x, y + block / 2 - subtitleSize / 2, subtitle);
 }
 
-function groupDigits(digits: string, separator: string): string {
-  if (separator === '') {
-    return digits;
+function offsetRef<K extends string>(ref: TimeRef<K>, offset: number): TimeRef<K> {
+  if (typeof ref === 'number') {
+    return ref + offset;
   }
-  const parts: string[] = [];
-  for (let index = 0; index < digits.length; index++) {
-    if (index > 0 && (digits.length - index) % 3 === 0) {
-      parts.push(separator);
-    }
-    parts.push(digits[index]!);
+  if (typeof ref === 'string') {
+    return [ref, offset];
   }
-  return parts.join('');
-}
-
-function formatCounterBody(
-  whole: string,
-  fraction: string | undefined,
-  options: CounterOptions,
-): string {
-  const grouped = groupDigits(whole, options.separator ?? ',');
-  return fraction === undefined ? grouped : `${grouped}${options.decimalMark ?? '.'}${fraction}`;
+  return [ref[0], ref[1] + offset];
 }
 
 function formatCounter(value: number, options: CounterOptions): string {
-  const fixed = Math.abs(value).toFixed(Math.max(0, options.decimals ?? 0));
-  const [whole = '0', fraction] = fixed.split('.');
-  const body = formatCounterBody(whole, fraction, options);
-  const sign = value < 0 && Number(fixed) !== 0 ? '-' : '';
-  return `${sign}${options.prefix ?? ''}${body}${options.suffix ?? ''}`;
+  const decimals = Math.max(0, options.decimals ?? 0);
+  const formatter = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    useGrouping: options.thousands !== false,
+  });
+  const safe = Object.is(value, -0) ? 0 : value;
+  return `${options.prefix ?? ''}${formatter.format(safe)}${options.suffix ?? ''}`;
+}
+
+function counterTrack(options: CounterOptions) {
+  const start = options.at ?? 0;
+  const duration = options.dur ?? 1.5;
+  return keys<number>(
+    [
+      [start, options.from],
+      [offsetRef(start, duration), options.to],
+    ],
+    { ease: options.ease ?? easeOutCubic },
+  );
 }
 
 function counterStyle(frame: Frame, options: CounterOptions): TextStyle {
@@ -309,180 +165,89 @@ function counterStyle(frame: Frame, options: CounterOptions): TextStyle {
     weight: options.weight ?? 700,
     color: options.color ?? frame.theme.foreground,
     align: options.align ?? 'center',
-    fontFeatureSettings: options.tabular === false ? undefined : '"tnum"',
+    fontFeatureSettings: '"tnum"',
   };
-}
-
-function drawCounterLabel(
-  frame: Frame,
-  options: CounterOptions,
-  anchor: { x: number; y: number; size: number },
-): void {
-  if (options.label === undefined) {
-    return;
-  }
-  const labelSize = options.labelSize ?? frame.theme.fontSize.label;
-  const gap = options.labelGap ?? anchor.size * 0.34;
-  const offset = anchor.size / 2 + gap + labelSize / 2;
-  const y = options.labelPosition === 'above' ? anchor.y - offset : anchor.y + offset;
-  frame.text(options.label, anchor.x, y, {
-    font: options.font ?? frame.theme.fontSans,
-    size: labelSize,
-    weight: 500,
-    color: options.labelColor ?? frame.theme.muted,
-    align: options.align ?? 'center',
-  });
 }
 
 function drawCounter(frame: Frame, options: CounterOptions): void {
+  const value = resolveAnimatable(counterTrack(options), frame);
   const x = options.x ?? frame.width / 2;
   const y = options.y ?? frame.height / 2;
-  const style = counterStyle(frame, options);
-  const start = startOf(frame, options.at);
-  const progress = tween(
-    frame.time,
-    start,
-    options.countDuration ?? 1.2,
-    options.ease ?? easeOutCubic,
-  );
-  const value = lerp(options.from ?? 0, options.to, progress);
-  frame.text(formatCounter(value, options), x, y, style);
-  drawCounterLabel(frame, options, { x, y, size: style.fontSize ?? 48 });
+  frame.text(formatCounter(value, options), x, y, counterStyle(frame, options));
 }
+
+const DEFAULT_STAGGER: Record<KineticPreset, number> = {
+  'word-pop': 0.09,
+  'letter-stagger': 0.03,
+  typewriter: 0.05,
+  'mask-reveal': 0.12,
+  'rise-words': 0.08,
+};
+
+const TOKEN_MODE: Partial<Record<KineticPreset, 'words' | 'letters'>> = {
+  'word-pop': 'words',
+  'letter-stagger': 'letters',
+  'rise-words': 'words',
+};
 
 interface KineticToken {
   text: string;
-  accent: boolean;
   width: number;
   gap: number;
-  drawable: boolean;
 }
 
-interface KineticRun {
+interface KineticLine {
   tokens: KineticToken[];
-  y: number;
+  text: string;
+  width: number;
   left: number;
+  y: number;
 }
 
-interface TokenLine {
-  tokens: KineticToken[];
-  words: number;
-}
-
-interface KineticContext {
-  frame: Frame;
+interface KineticLayout {
+  lines: KineticLine[];
   style: TextStyle;
-  options: KineticTitleOptions;
-  space: number;
+  align: TextAlign;
+  x: number;
+  y: number;
 }
 
-interface KineticTiming {
-  start: number;
-  duration: number;
-  stagger: number;
-  rise: number;
-  ease: Easing;
-  accent: string;
-  style: TextStyle;
+interface LineOptions {
+  x: number;
+  y: number;
+  align: TextAlign;
+  index: number;
+  count: number;
+  step: number;
+  mode?: 'words' | 'letters';
 }
 
-function kineticStyle(frame: Frame, options: KineticTitleOptions): TextStyle {
-  return {
-    font: options.font ?? frame.theme.fontSans,
-    size: options.size ?? frame.theme.fontSize.title,
-    weight: options.weight ?? 700,
-    color: options.color ?? frame.theme.foreground,
-    letterSpacing: options.letterSpacing ?? 0,
-  };
-}
-
-function wrapKineticLines(
+function tokenize(
   frame: Frame,
   text: string,
+  mode: 'words' | 'letters',
   style: TextStyle,
-  maxWidth: number | undefined,
-): string[] {
-  const paragraphs = text.split('\n');
-  if (maxWidth === undefined) {
-    return paragraphs;
-  }
+): KineticToken[] {
   const space = frame.measureText(' ', style);
-  const lines: string[] = [];
-  for (const paragraph of paragraphs) {
-    let current = '';
-    let width = 0;
-    for (const word of paragraph.split(/\s+/).filter((item) => item !== '')) {
-      const wordWidth = frame.measureText(word, style);
-      const addition = current === '' ? wordWidth : space + wordWidth;
-      if (current !== '' && width + addition > maxWidth) {
-        lines.push(current);
-        current = word;
-        width = wordWidth;
-      } else {
-        current = current === '' ? word : `${current} ${word}`;
-        width += addition;
-      }
-    }
-    lines.push(current);
-  }
-  return lines;
-}
-
-function normalizeWord(word: string): string {
-  return word.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
-}
-
-function wordAccented(
-  word: string,
-  index: number,
-  highlight: HighlightTarget | undefined,
-): boolean {
-  if (highlight === undefined) {
-    return false;
-  }
-  const items = Array.isArray(highlight) ? highlight : [highlight];
-  const normalized = normalizeWord(word);
-  return items.some((item) =>
-    typeof item === 'number' ? item === index : normalizeWord(item) === normalized,
-  );
-}
-
-function makeToken(
-  ctx: KineticContext,
-  parts: { text: string; gap: number; accent: boolean },
-): KineticToken {
-  return {
-    text: parts.text,
-    accent: parts.accent,
-    width: ctx.frame.measureText(parts.text, ctx.style),
-    gap: parts.gap,
-    drawable: parts.text.trim() !== '',
-  };
-}
-
-function wordTokens(ctx: KineticContext, line: string, wordOffset: number): TokenLine {
-  const words = line.split(/\s+/).filter((word) => word !== '');
-  const tokens = words.map((word, index) =>
-    makeToken(ctx, {
+  const words = text.split(/\s+/).filter((word) => word !== '');
+  if (mode === 'words') {
+    return words.map((word, index) => ({
       text: word,
-      gap: index === 0 ? 0 : ctx.space,
-      accent: wordAccented(word, wordOffset + index, ctx.options.highlight),
-    }),
-  );
-  return { tokens, words: words.length };
-}
-
-function letterTokens(ctx: KineticContext, line: string, wordOffset: number): TokenLine {
-  const words = line.split(/\s+/).filter((word) => word !== '');
+      width: frame.measureText(word, style),
+      gap: index === 0 ? 0 : space,
+    }));
+  }
   const tokens: KineticToken[] = [];
   words.forEach((word, wordIndex) => {
-    const accent = wordAccented(word, wordOffset + wordIndex, ctx.options.highlight);
     Array.from(word).forEach((char, charIndex) => {
-      const gap = charIndex === 0 && wordIndex > 0 ? ctx.space : 0;
-      tokens.push(makeToken(ctx, { text: char, gap, accent }));
+      tokens.push({
+        text: char,
+        width: frame.measureText(char, style),
+        gap: charIndex === 0 && wordIndex > 0 ? space : 0,
+      });
     });
   });
-  return { tokens, words: words.length };
+  return tokens;
 }
 
 function alignedLeft(x: number, align: TextAlign, width: number): number {
@@ -495,85 +260,189 @@ function alignedLeft(x: number, align: TextAlign, width: number): number {
   return x - width / 2;
 }
 
-function buildKineticRuns(
-  frame: Frame,
-  options: KineticTitleOptions,
-  style: TextStyle,
-): KineticRun[] {
-  const text = options.uppercase === true ? options.text.toUpperCase() : options.text;
-  const lines = wrapKineticLines(frame, text, style, options.maxWidth);
-  const ctx: KineticContext = {
-    frame,
-    style,
-    options,
-    space: frame.measureText(' ', style),
-  };
-  const tokenize = options.mode === 'letters' ? letterTokens : wordTokens;
-  let wordOffset = 0;
-  const tokenLines = lines.map((line) => {
-    const built = tokenize(ctx, line, wordOffset);
-    wordOffset += built.words;
-    return built.tokens;
-  });
-  const step = (style.fontSize ?? 48) * (options.lineHeight ?? 1.15);
-  const centerX = options.x ?? frame.width / 2;
-  const centerY = options.y ?? frame.height / 2;
-  return tokenLines.map((tokens, index) => {
-    const width = tokens.reduce((sum, token) => sum + token.gap + token.width, 0);
-    const y = centerY + (index - (tokenLines.length - 1) / 2) * step;
-    return { tokens, y, left: alignedLeft(centerX, options.align ?? 'center', width) };
-  });
+function lineWidth(frame: Frame, text: string, style: TextStyle, tokens: KineticToken[]): number {
+  if (tokens.length === 0) {
+    return frame.measureText(text, style);
+  }
+  return tokens.reduce((sum, token) => sum + token.gap + token.width, 0);
 }
 
-function kineticTiming(
+function kineticLine(
   frame: Frame,
-  options: KineticTitleOptions,
+  text: string,
   style: TextStyle,
-): KineticTiming {
-  const mode = options.mode ?? 'words';
+  options: LineOptions,
+): KineticLine {
+  const tokens = options.mode === undefined ? [] : tokenize(frame, text, options.mode, style);
+  const width = lineWidth(frame, text, style, tokens);
+  const y = options.y + (options.index - (options.count - 1) / 2) * options.step;
+  return { tokens, text, width, left: alignedLeft(options.x, options.align, width), y };
+}
+
+function kineticStyle(frame: Frame, options: KineticTitleOptions): TextStyle {
   return {
-    start: startOf(frame, options.at),
-    duration: options.duration ?? 0.5,
-    stagger: options.stagger ?? (mode === 'letters' ? 0.035 : 0.08),
-    rise: options.rise ?? 36,
-    ease: options.ease ?? easeOutCubic,
-    accent: options.accent ?? frame.theme.accent,
-    style,
+    font: options.font ?? frame.theme.fontSans,
+    size: options.size ?? frame.theme.fontSize.title,
+    weight: options.weight ?? 700,
+    color: options.color ?? frame.theme.foreground,
   };
 }
 
-function drawKineticRun(
+function buildKineticLayout(frame: Frame, options: KineticTitleOptions): KineticLayout {
+  const style = kineticStyle(frame, options);
+  const align = options.align ?? 'center';
+  const x = options.x ?? frame.width / 2;
+  const y = options.y ?? frame.height / 2;
+  const paragraphs = options.text.split('\n');
+  const step = (style.fontSize ?? 48) * 1.15;
+  const mode = TOKEN_MODE[options.preset];
+  const lines = paragraphs.map((text, index) =>
+    kineticLine(frame, text, style, {
+      x,
+      y,
+      align,
+      index,
+      count: paragraphs.length,
+      step,
+      mode,
+    }),
+  );
+  return { lines, style, align, x, y };
+}
+
+interface TokenPoint {
+  x: number;
+  y: number;
+  progress: number;
+}
+
+function drawRiseToken(
   frame: Frame,
-  run: KineticRun,
-  baseIndex: number,
-  timing: KineticTiming,
+  style: TextStyle,
+  token: KineticToken,
+  point: TokenPoint,
 ): void {
-  let cursor = run.left;
-  run.tokens.forEach((token, index) => {
+  if (point.progress <= 0) {
+    return;
+  }
+  const rise = (style.fontSize ?? 48) * 0.45;
+  frame.text(token.text, point.x, point.y + (1 - point.progress) * rise, {
+    ...style,
+    align: 'left',
+    alpha: point.progress,
+  });
+}
+
+function drawPopToken(
+  frame: Frame,
+  style: TextStyle,
+  token: KineticToken,
+  point: TokenPoint,
+): void {
+  if (point.progress <= 0) {
+    return;
+  }
+  const origin: [number, number] = [point.x + token.width / 2, point.y];
+  frame.withTransform({ scale: 0.55 + 0.45 * point.progress, origin }, () => {
+    frame.text(token.text, point.x, point.y, {
+      ...style,
+      align: 'left',
+      alpha: Math.min(1, point.progress),
+    });
+  });
+}
+
+interface TokenRun {
+  frame: Frame;
+  layout: KineticLayout;
+  preset: KineticPreset;
+  timing: { start: number; stagger: number };
+  baseIndex: number;
+}
+
+function drawTokenLine(run: TokenRun, line: KineticLine): number {
+  let cursor = line.left;
+  line.tokens.forEach((token, index) => {
     cursor += token.gap;
-    const at = timing.start + (baseIndex + index) * timing.stagger;
-    const progress = tween(frame.time, at, timing.duration, timing.ease);
-    if (progress > 0 && token.drawable) {
-      const color = token.accent ? timing.accent : timing.style.color;
-      frame.text(token.text, cursor, run.y + (1 - progress) * timing.rise, {
-        ...timing.style,
-        color,
-        alpha: progress,
-      });
+    const delay = run.timing.start + (run.baseIndex + index) * run.timing.stagger;
+    const point: TokenPoint = {
+      x: cursor,
+      y: line.y,
+      progress: tween(
+        run.frame.time,
+        delay,
+        run.preset === 'word-pop' ? WORD_DURATION : RISE_DURATION,
+        run.preset === 'word-pop' ? easeOutBack : easeOutCubic,
+      ),
+    };
+    if (run.preset === 'word-pop') {
+      drawPopToken(run.frame, run.layout.style, token, point);
+    } else {
+      drawRiseToken(run.frame, run.layout.style, token, point);
     }
     cursor += token.width;
+  });
+  return run.baseIndex + line.tokens.length;
+}
+
+function drawTokens(
+  frame: Frame,
+  layout: KineticLayout,
+  preset: KineticPreset,
+  timing: { start: number; stagger: number },
+): void {
+  let baseIndex = 0;
+  for (const line of layout.lines) {
+    baseIndex = drawTokenLine({ frame, layout, preset, timing, baseIndex }, line);
+  }
+}
+
+function drawTypewriter(frame: Frame, layout: KineticLayout, start: number, stagger: number): void {
+  const text = layout.lines.map((line) => line.text).join('\n');
+  const chars = Array.from(text).length;
+  const progress = tween(frame.time, start, chars * stagger, linear);
+  if (progress <= 0) {
+    return;
+  }
+  frame.text(text, layout.x, layout.y, {
+    ...layout.style,
+    align: layout.align,
+    reveal: progress,
+  });
+}
+
+function drawMaskReveal(frame: Frame, layout: KineticLayout, start: number, stagger: number): void {
+  const size = layout.style.fontSize ?? 48;
+  layout.lines.forEach((line, index) => {
+    const progress = tween(frame.time, start + index * stagger, MASK_DURATION, easeOutCubic);
+    if (progress <= 0) {
+      return;
+    }
+    const rect: [number, number, number, number] = [
+      line.left - 4,
+      line.y - size * 0.75,
+      line.width * progress + 8,
+      size * 1.5,
+    ];
+    frame.withClip({ rect }, () => {
+      frame.text(line.text, layout.x, line.y, { ...layout.style, align: layout.align });
+    });
   });
 }
 
 function drawKineticTitle(frame: Frame, options: KineticTitleOptions): void {
-  const style = kineticStyle(frame, options);
-  const runs = buildKineticRuns(frame, options, style);
-  const timing = kineticTiming(frame, options, style);
-  let baseIndex = 0;
-  for (const run of runs) {
-    drawKineticRun(frame, run, baseIndex, timing);
-    baseIndex += run.tokens.length;
+  const layout = buildKineticLayout(frame, options);
+  const start = startOf(frame, options.at);
+  const stagger = options.stagger ?? DEFAULT_STAGGER[options.preset];
+  if (options.preset === 'typewriter') {
+    drawTypewriter(frame, layout, start, stagger);
+    return;
   }
+  if (options.preset === 'mask-reveal') {
+    drawMaskReveal(frame, layout, start, stagger);
+    return;
+  }
+  drawTokens(frame, layout, options.preset, { start, stagger });
 }
 
 export function titleCard<K extends string = string>(

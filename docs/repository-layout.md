@@ -178,7 +178,7 @@ video/
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
-│       │   │   └── typography.ts          # Declarative typography layers: title cards, animated counters, and kinetic titles
+│       │   │   └── typography.ts          # Declarative typography layers: title cards, counters, and kinetic titles
 │       │   ├── map/
 │       │   │   ├── extrude.ts
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
