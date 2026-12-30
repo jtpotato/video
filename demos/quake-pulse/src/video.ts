@@ -165,11 +165,10 @@ function dotSprite(radius: number, blur: number, color: string): DotSprite | und
 }
 
 function drawDot(f: Frame, at: Vec2, pulse: QuakePulse, appear: number): void {
-  const radius = pulse.dot * (0.6 + 0.4 * appear);
   const blur = 4 + pulse.heat * 12;
-  const sprite = dotSprite(radius, blur, pulse.color);
+  const sprite = appear >= 1 ? dotSprite(pulse.dot, blur, pulse.color) : undefined;
   if (!sprite) {
-    f.circle(at, radius, {
+    f.circle(at, pulse.dot * (0.6 + 0.4 * appear), {
       fill: pulse.color,
       alpha: 0.95 * appear,
       shadowColor: pulse.color,
@@ -179,7 +178,7 @@ function drawDot(f: Frame, at: Vec2, pulse: QuakePulse, appear: number): void {
   }
   const { ctx } = f;
   ctx.save();
-  ctx.globalAlpha *= 0.95 * appear;
+  ctx.globalAlpha *= 0.95;
   ctx.drawImage(sprite.surface.canvas, at[0] - sprite.size / 2, at[1] - sprite.size / 2);
   ctx.restore();
 }
@@ -192,6 +191,19 @@ const WORLD_CAMERA = cameraForBounds(
 
 let settledSurface: OffscreenSurface | undefined;
 let settledReady = false;
+let counterReady = false;
+let endCardReady = false;
+let cacheLayout: QuakeLayout | undefined;
+
+function syncLayout(layout: QuakeLayout): void {
+  if (cacheLayout === layout) {
+    return;
+  }
+  cacheLayout = layout;
+  settledReady = false;
+  counterReady = false;
+  endCardReady = false;
+}
 
 function cameraMatches(f: Frame): boolean {
   const { x, y, zoom, rotation } = f.camera;
@@ -204,6 +216,7 @@ function cameraMatches(f: Frame): boolean {
 }
 
 function ensureSettledLayer(f: Frame, layout: QuakeLayout): void {
+  syncLayout(layout);
   if (settledReady) {
     return;
   }
@@ -213,6 +226,7 @@ function ensureSettledLayer(f: Frame, layout: QuakeLayout): void {
   if (!settledSurface) {
     return;
   }
+  settledSurface.ctx.clearRect(0, 0, WIDTH, HEIGHT);
   const layer = f.child(settledSurface.ctx, WORLD_CAMERA, f.size);
   for (const pulse of layout.pulses) {
     drawDot(layer, layer.screen([pulse.row.lon, pulse.row.lat]), pulse, 1);
@@ -368,17 +382,21 @@ function drawCachedCounter(f: Frame, layout: QuakeLayout, seen: number): boolean
   if (!counterSurface) {
     return false;
   }
-  const sctx = counterSurface.ctx;
-  sctx.setTransform(1, 0, 0, 1, 0, 0);
-  sctx.clearRect(0, 0, COUNTER_REGION.width, COUNTER_REGION.height);
-  sctx.setTransform(1, 0, 0, 1, -COUNTER_REGION.x, -COUNTER_REGION.y);
-  drawCounterContent(f.child(sctx, f.camera, f.size), layout, seen, 0);
-  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!counterReady) {
+    const sctx = counterSurface.ctx;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, COUNTER_REGION.width, COUNTER_REGION.height);
+    sctx.setTransform(1, 0, 0, 1, -COUNTER_REGION.x, -COUNTER_REGION.y);
+    drawCounterContent(f.child(sctx, f.camera, f.size), layout, seen, 0);
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    counterReady = true;
+  }
   f.ctx.drawImage(counterSurface.canvas, COUNTER_REGION.x, COUNTER_REGION.y);
   return true;
 }
 
 function drawCounter(f: Frame, layout: QuakeLayout): void {
+  syncLayout(layout);
   const seen = layout.pulses.filter((pulse) => pulse.born <= f.time).length;
   const punch = recentPunch(f, layout.pulses);
   if (f.time >= cues.sweep && punch === 0 && drawCachedCounter(f, layout, seen)) {
@@ -546,7 +564,6 @@ function drawVignette(f: Frame): void {
 
 const END_REGION = { x: WIDTH / 2 - 620, y: 360, width: 1240, height: 420 };
 let endCardSurface: OffscreenSurface | undefined;
-let endCardReady = false;
 
 function drawEndCardContent(f: Frame, layout: QuakeLayout): void {
   const cx = WIDTH / 2;
@@ -578,6 +595,7 @@ function drawEndCardContent(f: Frame, layout: QuakeLayout): void {
 }
 
 function drawEndCard(f: Frame, layout: QuakeLayout): void {
+  syncLayout(layout);
   const t = f.tween(cues.outro, 0.9);
   if (t <= 0) {
     return;
@@ -592,6 +610,8 @@ function drawEndCard(f: Frame, layout: QuakeLayout): void {
   }
   if (!endCardReady) {
     const sctx = endCardSurface.ctx;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, END_REGION.width, END_REGION.height);
     sctx.setTransform(1, 0, 0, 1, -END_REGION.x, -END_REGION.y);
     drawEndCardContent(f.child(sctx, f.camera, f.size), layout);
     sctx.setTransform(1, 0, 0, 1, 0, 0);

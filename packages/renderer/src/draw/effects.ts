@@ -89,7 +89,12 @@ const surfacePools = new Map<string, OffscreenSurface[]>();
 const grainTiles = new Map<string, OffscreenSurface>();
 const gradientSurfaces = new Map<string, OffscreenSurface>();
 const vignetteSurfaces = new Map<string, OffscreenSurface>();
-const grainSurfaces = new Map<string, OffscreenSurface>();
+interface GrainSurface {
+  surface: OffscreenSurface;
+  frameIndex: number;
+}
+
+const grainSurfaces = new Map<string, GrainSurface>();
 const scaledGrainTiles = new Map<string, OffscreenSurface>();
 
 function poolKey(width: number, height: number): string {
@@ -399,31 +404,42 @@ function drawEllipticalRadial(
   ctx.restore();
 }
 
-function vignetteSurface(frame: Frame, options: VignetteOptions): OffscreenSurface | undefined {
+function vignetteFill(frame: Frame, options: VignetteOptions): EllipticalRadial {
   const color = options.color ?? '#000000';
   const strength = clamp01(options.strength ?? 0.55);
   const inner = Math.max(0, options.inner ?? 0.45);
   const outer = Math.max(inner + 0.05, options.outer ?? 1.35);
   const start = Math.min(0.999, inner / outer);
   const center = options.center ?? [frame.width / 2, frame.height / 2];
-  const key = [frame.width, frame.height, color, strength, inner, outer, center[0], center[1]].join(
-    '|',
-  );
+  return {
+    center,
+    inner,
+    outer,
+    stops: [
+      { offset: 0, color: withAlpha(color, 0) },
+      { offset: start, color: withAlpha(color, 0) },
+      { offset: 1, color: withAlpha(color, strength) },
+    ],
+  };
+}
+
+function vignetteSurface(frame: Frame, options: VignetteOptions): OffscreenSurface | undefined {
+  const fill = vignetteFill(frame, options);
+  const key = [
+    frame.width,
+    frame.height,
+    fill.center[0],
+    fill.center[1],
+    fill.inner,
+    fill.outer,
+    fill.stops.map((stop) => stop.color).join(';'),
+  ].join('|');
   return cachedSurface(vignetteSurfaces, key, () => {
     const surface = createOffscreenSurface(frame.width, frame.height);
     if (!surface) {
       return undefined;
     }
-    drawEllipticalRadial(surface.ctx, frame.size, {
-      center,
-      inner,
-      outer,
-      stops: [
-        { offset: 0, color: withAlpha(color, 0) },
-        { offset: start, color: withAlpha(color, 0) },
-        { offset: 1, color: withAlpha(color, strength) },
-      ],
-    });
+    drawEllipticalRadial(surface.ctx, frame.size, fill);
     return surface;
   });
 }
@@ -437,6 +453,8 @@ export function drawVignette(frame: Frame, options: VignetteOptions = {}): void 
   }
   if (surface) {
     ctx.drawImage(surface.canvas, 0, 0);
+  } else {
+    drawEllipticalRadial(ctx, frame.size, vignetteFill(frame, options));
   }
   ctx.restore();
 }
@@ -547,27 +565,68 @@ function scaledGrainTile(
   });
 }
 
-function buildGrainSurface(params: GrainParams, frameIndex: number): OffscreenSurface | undefined {
-  const period = params.cell * GRAIN_TILE;
-  if (!Number.isInteger(period) || !integerRect(params.rect)) {
-    return undefined;
-  }
+function grainKey(params: GrainParams): string {
+  return [
+    params.seed,
+    params.colored,
+    params.cell,
+    params.rect.x,
+    params.rect.y,
+    params.rect.width,
+    params.rect.height,
+  ].join('|');
+}
+
+function fillGrainSurface(
+  surface: OffscreenSurface,
+  params: GrainParams,
+  frameIndex: number,
+): boolean {
   const tile = scaledGrainTile(params.seed, frameIndex, params.colored, params.cell);
   if (!tile) {
-    return undefined;
-  }
-  const surface = createOffscreenSurface(params.rect.width, params.rect.height);
-  if (!surface) {
-    return undefined;
+    return false;
   }
   const sctx = surface.ctx;
   const pattern = cachedPattern(sctx, tile.canvas, 'repeat');
   if (!pattern) {
-    return undefined;
+    return false;
   }
   sctx.fillStyle = pattern;
   sctx.fillRect(0, 0, params.rect.width, params.rect.height);
-  return surface;
+  return true;
+}
+
+function createGrainEntry(params: GrainParams, key: string): GrainSurface | undefined {
+  const surface = createOffscreenSurface(params.rect.width, params.rect.height);
+  if (!surface) {
+    return undefined;
+  }
+  const entry: GrainSurface = { surface, frameIndex: -1 };
+  grainSurfaces.set(key, entry);
+  if (grainSurfaces.size > MAX_CACHED_SURFACES) {
+    const oldest = grainSurfaces.keys().next().value;
+    if (oldest !== undefined) {
+      grainSurfaces.delete(oldest);
+    }
+  }
+  return entry;
+}
+
+function ensureGrainSurface(params: GrainParams, frameIndex: number): OffscreenSurface | undefined {
+  if (!Number.isInteger(params.cell * GRAIN_TILE) || !integerRect(params.rect)) {
+    return undefined;
+  }
+  const key = grainKey(params);
+  const existing = grainSurfaces.get(key);
+  if (existing?.frameIndex === frameIndex) {
+    return existing.surface;
+  }
+  const entry = existing ?? createGrainEntry(params, key);
+  if (!entry || !fillGrainSurface(entry.surface, params, frameIndex)) {
+    return undefined;
+  }
+  entry.frameIndex = frameIndex;
+  return entry.surface;
 }
 
 function blitGrain(frame: Frame, surface: OffscreenSurface, params: GrainParams): void {
@@ -607,17 +666,7 @@ function drawGrainDirect(frame: Frame, params: GrainParams, frameIndex: number):
 export function drawGrain(frame: Frame, options: GrainOptions = {}): void {
   const params = grainParams(frame, options);
   const frameIndex = params.fps > 0 ? Math.floor(frame.time * params.fps + 1e-6) : 0;
-  const key = [
-    params.seed,
-    frameIndex,
-    params.colored,
-    params.cell,
-    params.rect.x,
-    params.rect.y,
-    params.rect.width,
-    params.rect.height,
-  ].join('|');
-  const surface = cachedSurface(grainSurfaces, key, () => buildGrainSurface(params, frameIndex));
+  const surface = ensureGrainSurface(params, frameIndex);
   if (surface) {
     blitGrain(frame, surface, params);
     return;

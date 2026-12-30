@@ -444,13 +444,13 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/draw/effects.ts`
 
 - `interface BackdropOptions` — [src](../../packages/renderer/src/draw/effects.ts#L53)
-- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L637)
-- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L885)
-- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L765)
-- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L358)
-- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L607)
-- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L877)
-- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L431)
+- `function drawBackdrop(frame: Frame, options: BackdropOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L686)
+- `function drawBlurred(frame: Frame, blur: number, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L934)
+- `function drawGlow(frame: Frame, options: GlowOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L814)
+- `function drawGradient(frame: Frame, options: GradientOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L363)
+- `function drawGrain(frame: Frame, options: GrainOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L666)
+- `function drawMasked(frame: Frame, options: MaskOptions, draw: (frame: Frame) => void): void` — [src](../../packages/renderer/src/draw/effects.ts#L926)
+- `function drawVignette(frame: Frame, options: VignetteOptions = {}): void` — [src](../../packages/renderer/src/draw/effects.ts#L447)
 - `interface GlowOptions` — [src](../../packages/renderer/src/draw/effects.ts#L61)
 - `interface GradientOptions` — [src](../../packages/renderer/src/draw/effects.ts#L19)
 - `type GradientStopInput` — [src](../../packages/renderer/src/draw/effects.ts#L17)
@@ -547,7 +547,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/plate.ts`
 
-- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L220)
+- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L222)
 - `interface PlateOptions` — [src](../../packages/renderer/src/draw/plate.ts#L8)
 
 ### `packages/renderer/src/draw/raster.ts`
@@ -599,7 +599,7 @@ Entry: `packages/renderer/src/index.ts`
 - `function clearMeasureCache(): void` — [src](../../packages/renderer/src/draw/text.ts#L56)
 - `function drawText( ctx: CanvasRenderingContext2D, text: string, at: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L453)
 - `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L201)
-- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L476)
+- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L474)
 - `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L139)
 - `type Text` — [src](../../packages/renderer/src/draw/text.ts#L32)
 - `interface TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L6)

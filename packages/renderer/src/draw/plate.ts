@@ -118,11 +118,13 @@ function buildShadowSprite(
     return undefined;
   }
   const sctx = surface.ctx;
-  sctx.scale(spriteWidth / width, spriteHeight / height);
+  const scaleX = spriteWidth / width;
+  const scaleY = spriteHeight / height;
+  sctx.scale(scaleX, scaleY);
   const rect = { x: margin, y: margin, width: geometry.width, height: geometry.height };
   sctx.shadowColor = color;
-  sctx.shadowBlur = blur;
-  sctx.shadowOffsetY = offsetY;
+  sctx.shadowBlur = blur * scaleX;
+  sctx.shadowOffsetY = offsetY * scaleY;
   sctx.fillStyle = '#000000';
   roundedRectPath(sctx, rect, geometry.radius);
   sctx.fill();

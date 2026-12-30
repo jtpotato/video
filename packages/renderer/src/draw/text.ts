@@ -461,16 +461,14 @@ export function drawText(
   if (visible === '') {
     return;
   }
-  const previousAlpha = ctx.globalAlpha;
+  ctx.save();
   if (flat.alpha !== undefined) {
-    ctx.globalAlpha = previousAlpha * flat.alpha;
+    ctx.globalAlpha *= flat.alpha;
   }
   const nativeSpacing = applyFlatStyle(ctx, flat);
   const lines = layoutLines(ctx, visible, flat, nativeSpacing ? 0 : flat.letterSpacing);
   drawTextLines(ctx, lines, at, flat);
-  if (flat.alpha !== undefined) {
-    ctx.globalAlpha = previousAlpha;
-  }
+  ctx.restore();
 }
 
 export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
@@ -480,10 +478,12 @@ export function measureText(ctx: CanvasRenderingContext2D, text: string, style: 
   if (cached !== undefined) {
     return cached;
   }
+  ctx.save();
   const native = applyTextState(ctx, resolved);
   const spacing = resolved.letterSpacing ?? 0;
   const base = ctx.measureText(text).width;
   const width = native ? base : base + spacing * Array.from(text).length;
+  ctx.restore();
   storeMeasure(ctx, key, text, width);
   return width;
 }
