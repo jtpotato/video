@@ -85,25 +85,60 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
+type TextObserver = (text: string, size: number) => void;
+
+const TEXT_DRAW_CALLS = new Set(['fillText', 'strokeText']);
+
+function parseFontSize(font: string): number | undefined {
+  const match = /(\d+(?:\.\d+)?)px/.exec(font);
+  return match ? Number(match[1]) : undefined;
+}
+
+function observeText(
+  target: CanvasRenderingContext2D,
+  name: string,
+  text: unknown,
+  onText: TextObserver | undefined,
+): void {
+  if (!onText || !TEXT_DRAW_CALLS.has(name) || typeof text !== 'string') {
+    return;
+  }
+  const size = parseFontSize(target.font);
+  if (size !== undefined) {
+    onText(text, size);
+  }
+}
+
+interface InstrumentHooks {
+  sink: Set<string>;
+  onText?: TextObserver;
+}
+
 function instrumentMethod(
   target: CanvasRenderingContext2D,
   name: string,
   call: (...args: unknown[]) => unknown,
-  sink: Set<string>,
+  hooks: InstrumentHooks,
 ): (...args: unknown[]) => unknown {
   return (...args: unknown[]) => {
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
       if (typeof arg === 'number' && !Number.isFinite(arg)) {
-        sink.add(`${name}(arg ${i})`);
+        hooks.sink.add(`${name}(arg ${i})`);
       }
     }
+    observeText(target, name, args[0], hooks.onText);
     return call.apply(target, args);
   };
 }
 
-function instrument(ctx: CanvasRenderingContext2D, sink: Set<string>): CanvasRenderingContext2D {
+function instrument(
+  ctx: CanvasRenderingContext2D,
+  sink: Set<string>,
+  onText?: TextObserver,
+): CanvasRenderingContext2D {
   const cache = new Map<string | symbol, unknown>();
+  const hooks: InstrumentHooks = { sink, onText };
   return new Proxy(ctx, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
@@ -118,7 +153,7 @@ function instrument(ctx: CanvasRenderingContext2D, sink: Set<string>): CanvasRen
         target,
         String(prop),
         value as (...args: unknown[]) => unknown,
-        sink,
+        hooks,
       );
       cache.set(prop, wrapped);
       return wrapped;
@@ -190,11 +225,18 @@ interface VerifyRun {
   times: number[];
 }
 
+interface SmallTextRecord {
+  text: string;
+  size: number;
+  time: number;
+}
+
 interface RuntimeState {
   timeUses: Map<string, TimeRefUse>;
   credits: Set<string>;
   sources: AttributedSource[];
   labelIssues: Map<string, VerifyIssue>;
+  smallText: Map<string, SmallTextRecord>;
   cameraReported: boolean;
 }
 
@@ -208,7 +250,24 @@ interface VerifyContext {
   onFrame?: FrameObserver;
   record: boolean;
   labels: boolean;
+  currentTime: number;
   runtime: RuntimeState;
+}
+
+export const MIN_TYPE_PX = 24;
+
+export function minTextSize(height: number): number {
+  return (MIN_TYPE_PX * height) / 1080;
+}
+
+function recordSmallText(state: VerifyContext, text: string, size: number): void {
+  if (size >= minTextSize(state.video.height) - 1e-6 || state.runtime.smallText.size >= 64) {
+    return;
+  }
+  const key = `${size.toFixed(1)}\u0000${text}`;
+  if (!state.runtime.smallText.has(key)) {
+    state.runtime.smallText.set(key, { text, size, time: state.currentTime });
+  }
 }
 
 function formatSeconds(value: number): string {
@@ -240,6 +299,7 @@ function createRuntimeState(video: VideoSpec): RuntimeState {
     credits: new Set(),
     sources: collectLayerSources(video),
     labelIssues: new Map(),
+    smallText: new Map(),
     cameraReported: false,
   };
 }
@@ -593,11 +653,30 @@ function attributionIssues(video: VideoSpec, runtime: RuntimeState): VerifyIssue
   return issues;
 }
 
+function textSample(text: string): string {
+  const single = text.replace(/\s+/g, ' ').trim();
+  return single.length > 42 ? `${single.slice(0, 41)}…` : single;
+}
+
+function minTypeIssues(video: VideoSpec, runtime: RuntimeState): VerifyIssue[] {
+  const min = minTextSize(video.height);
+  return [...runtime.smallText.values()].map((entry) => ({
+    severity: 'warning',
+    kind: 'type-too-small',
+    video: video.name,
+    subject: textSample(entry.text),
+    time: entry.time,
+    message: `Text "${textSample(entry.text)}" is ${formatSeconds(entry.size)}px at ${video.height}p; the minimum is ${formatSeconds(min)}px (24px at 1080p).`,
+    hint: 'Raise the size to demoKit.type.label (28px at 1080p) or back the label with demoKit labelPlate().',
+  }));
+}
+
 function runtimeIssues(video: VideoSpec, runtime: RuntimeState): VerifyIssue[] {
   return [
     ...timeUseIssues(video, runtime),
     ...attributionIssues(video, runtime),
     ...runtime.labelIssues.values(),
+    ...minTypeIssues(video, runtime),
   ];
 }
 
@@ -649,6 +728,7 @@ function verifyFrame(
   determinism: boolean,
 ): Buffer | undefined {
   state.nonFinite.clear();
+  state.currentTime = time;
   let frame: Frame;
   let dataA: Buffer;
   try {
@@ -767,18 +847,21 @@ function createVerifyContext(
   const canvasB = createCanvas(width, height);
   const nonFinite = new Set<string>();
   const plainA = canvasA.getContext('2d') as unknown as CanvasRenderingContext2D;
-  return {
+  const state: VerifyContext = {
     video,
     canvasA,
-    ctxA: instrument(plainA, nonFinite),
+    ctxA: plainA,
     canvasB,
     ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
     nonFinite,
     onFrame,
     record: options.diagnostics !== false,
     labels: options.labels !== false,
+    currentTime: 0,
     runtime,
   };
+  state.ctxA = instrument(plainA, nonFinite, (text, size) => recordSmallText(state, text, size));
+  return state;
 }
 
 function verifyTimes(

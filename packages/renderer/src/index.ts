@@ -49,3 +49,4 @@ export * from './map/simplify.ts';
 export * from './map/stop.ts';
 export * from './map/terrain.ts';
 export * from './map/transit.ts';
+export * from './presets/demoKit.ts';

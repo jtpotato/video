@@ -86,9 +86,10 @@ export function formatFpsReadout(sample: FpsSample | undefined): string {
 }
 
 const FONT_FACES = [
-  { family: 'Noto Sans', file: 'NotoSans-Variable.ttf' },
-  { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf' },
-  { family: 'Noto Sans Mono', file: 'NotoSansMono-Variable.ttf' },
+  { family: 'Instrument Serif', file: 'InstrumentSerif-Regular.ttf', weight: '400' },
+  { family: 'Noto Sans', file: 'NotoSans-Variable.ttf', weight: '100 900' },
+  { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf', weight: '100 900' },
+  { family: 'Noto Sans Mono', file: 'NotoSansMono-Variable.ttf', weight: '100 900' },
 ];
 
 const SCENE_PARAM = 'scene';
@@ -111,8 +112,8 @@ function injectFontFaces(): void {
   const style = document.createElement('style');
   style.id = 'video-renderer-fonts';
   style.textContent = FONT_FACES.map(
-    ({ family, file }) =>
-      `@font-face{font-family:"${family}";src:url("/fonts/${file}") format("truetype");font-weight:100 900;font-style:normal;font-display:swap;}`,
+    ({ family, file, weight }) =>
+      `@font-face{font-family:"${family}";src:url("/fonts/${file}") format("truetype");font-weight:${weight};font-style:normal;font-display:swap;}`,
   ).join('\n');
   document.head.append(style);
 }
@@ -122,7 +123,7 @@ function whenFontsReady(draw: () => void): () => void {
     return () => {};
   }
   let cancelled = false;
-  const loads = FONT_FACES.map(({ family }) => document.fonts.load(`500 16px "${family}"`));
+  const loads = FONT_FACES.map(({ family }) => document.fonts.load(`400 16px "${family}"`));
   void Promise.all(loads)
     .then(() => {
       if (!cancelled) {

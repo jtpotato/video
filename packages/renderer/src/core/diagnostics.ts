@@ -44,6 +44,7 @@ export type DiagnosticKind =
   | 'label-clipped'
   | 'label-overlap'
   | 'label-safe-area'
+  | 'type-too-small'
   | 'attribution-missing'
   | 'audit-error';
 

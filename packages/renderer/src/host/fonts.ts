@@ -1,4 +1,4 @@
-/** @layout Bundled Noto font registration for the headless Skia host */
+/** @layout Bundled display and text font registration for the headless Skia host */
 
 import './font-env.ts';
 
@@ -17,6 +17,7 @@ export interface BundledFont {
 }
 
 export const bundledFonts: readonly BundledFont[] = [
+  { family: 'Instrument Serif', file: 'InstrumentSerif-Regular.ttf', weight: '400' },
   { family: 'Noto Sans', file: 'NotoSans-Variable.ttf', weight: '100 900' },
   { family: 'Noto Sans KR', file: 'NotoSansKR-Variable.ttf', weight: '100 900' },
   { family: 'Noto Sans Mono', file: 'NotoSansMono-Variable.ttf', weight: '100 900' },

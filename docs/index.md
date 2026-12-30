@@ -21,5 +21,6 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | [Particles and ripples](examples/particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Populated places](examples/places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
 | [Lazy scene definitions](examples/scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
+| [House style kit](examples/style.md) | demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, accent rule, label plate. |
 | [Theme presets and blending](examples/theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |
 | [Typography layers](examples/typography.md) | Title card with enter/exit, ticking counter, and kinetic title presets. |
