@@ -30,6 +30,14 @@
         "@video/renderer": "workspace:*",
       },
     },
+    "demos/earth-at-night": {
+      "name": "@video/demo-earth-at-night",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
     "demos/hello": {
       "name": "@video/demo-hello",
       "version": "0.1.0",
@@ -210,6 +218,8 @@
     "@video/demo-city-sun": ["@video/demo-city-sun@workspace:demos/city-sun"],
 
     "@video/demo-code-to-video": ["@video/demo-code-to-video@workspace:demos/code-to-video"],
+
+    "@video/demo-earth-at-night": ["@video/demo-earth-at-night@workspace:demos/earth-at-night"],
 
     "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
 

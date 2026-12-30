@@ -1,0 +1,4 @@
+{
+  "default": "earth-at-night",
+  "scenes": { "earth-at-night": "src/video.ts" }
+}
