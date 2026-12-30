@@ -17,6 +17,7 @@ import '../packages/renderer/src/host/font-env.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
+import { resolveScene } from '@video/renderer';
 import {
   type BenchmarkCase,
   type BenchmarkOptions,
@@ -27,7 +28,7 @@ import {
   runBenchmarks,
 } from '@video/renderer/benchmark';
 
-import ktxVideo from '../videos/south-korea/src/ktx.ts';
+import ktxScene from '../videos/south-korea/src/ktx.ts';
 
 interface ZoomArgs {
   options: BenchmarkOptions;
@@ -41,6 +42,7 @@ const USAGE =
   'Usage: bun scripts/bench-ktx-zoom.ts [--save path] [--baseline path] [--max-regression pct] [--iterations n] [--warmup n] [--scale n] [--json]';
 
 const INNER = { width: 1920, height: 1080 };
+const ktxVideo = await resolveScene(ktxScene);
 
 function playbackTimes(start: number, end: number, fps = 60): number[] {
   const count = Math.round((end - start) * fps) + 1;

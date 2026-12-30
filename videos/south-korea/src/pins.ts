@@ -1,7 +1,14 @@
-/** @layout Avatar pin styles for south-korea scenes that show a travelling pin */
+/** @layout Lazy avatar pin styles for south-korea scenes that show a travelling pin */
 
-import { printMapKit } from '@video/renderer';
+import { loadProjectImage, type PrintMapKit, printPinKit } from '@video/renderer';
 
-import { avatar } from './avatar.ts';
+/** Pin styles returned by `loadPinStyles()` for fixtures and scene builders. */
+export type PinStyles = Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>;
 
-export const { pinStyle, flightPinStyle } = printMapKit({ avatar });
+/** Load the avatar image and build the ground and flight pin styles. */
+export async function loadPinStyles(): Promise<PinStyles> {
+  const avatar = await loadProjectImage('joels-notes.jpg', import.meta.url, {
+    label: 'Avatar image',
+  });
+  return printPinKit({ avatar });
+}

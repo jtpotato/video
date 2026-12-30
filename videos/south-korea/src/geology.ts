@@ -1,118 +1,141 @@
 /** @layout Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted */
 
-import { isGraniteFeature, kigamCategories, kigamCategory, loadGeology } from '@video/data';
-import { geologyStory, geologyVideo, peakLabels, placeLabels, timeline } from '@video/renderer';
+import {
+  type BBox,
+  dataFile,
+  type GeologyData,
+  isGraniteFeature,
+  type KigamCategory,
+  kigamStoryData,
+  loadGeology,
+} from '@video/data';
+import {
+  defineScene,
+  geologyStory,
+  type GeologyTarget,
+  geologyVideo,
+  type GroundPlaceSpec,
+  type PeakLabelSpec,
+  timeline,
+} from '@video/renderer';
 
 import { theme } from './theme.ts';
 
-const SEOUL_BBOX: [number, number, number, number] = [126.6, 37.35, 127.35, 37.85];
-export const SCENE_EXTENT = { west: 126.8, south: 37.35, east: 127.22, north: 37.8 };
-const DURATION = 18.6;
+const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
+export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
+const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
-const geology = await loadGeology(SEOUL_BBOX, {
-  cache: new URL('./data/geology.json', import.meta.url),
-});
+type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
 
-const cues = timeline({
-  bukhansan: 1.8,
-  seoulgranite: 6.4,
-  gwanaksan: 11.0,
-  granites: 15.4,
-});
-
-const towns = placeLabels([
-  [126.978, 37.566, '서울', 'Seoul'],
-  [127.047, 37.738, '의정부', 'Uijeongbu', { major: false }],
-  [127.216, 37.636, '남양주', 'Namyangju'],
-  [127.13, 37.594, '구리', 'Guri', { major: false }],
-  [127.214, 37.539, '하남', 'Hanam', { major: false }],
-  [127.137, 37.42, '성남', 'Seongnam'],
-  [126.988, 37.429, '과천', 'Gwacheon', { major: false }],
-  [126.866, 37.479, '광명', 'Gwangmyeong', { major: false }],
-  [126.783, 37.504, '부천', 'Bucheon'],
-  [126.833, 37.658, '고양', 'Goyang'],
-]);
-
-const peaks = peakLabels([
-  [126.988, 37.658, '북한산', 'Bukhansan', 836, { group: 'bukhansan', primary: true }],
-  [126.958, 37.579, '인왕산', 'Inwangsan', 338, { group: 'bukhansan' }],
-  [127.111, 37.698, '불암산', 'Bulamsan', 508, { group: 'seoulgranite', primary: true }],
-  [127.015, 37.7, '도봉산', 'Dobongsan', 740, { group: 'seoulgranite' }],
-  [127.085, 37.698, '수락산', 'Suraksan', 638, { group: 'seoulgranite' }],
-  [127.055, 37.573, '용마산', 'Yongmasan', 348, { group: 'seoulgranite' }],
-  [126.965, 37.445, '관악산', 'Gwanaksan', 629, { group: 'gwanaksan', primary: true }],
-  [126.945, 37.435, '삼성산', 'Samseongsan', 480, { group: 'gwanaksan' }],
-  [126.988, 37.551, '남산', 'Namsan', 262],
-  [127.055, 37.408, '청계산', 'Cheonggyesan', 618],
-  [127.181, 37.479, '남한산성', 'Namhansanseong', 480],
-]);
-
-export const story = geologyStory({
-  data: geology.lithology,
-  categories: kigamCategories,
-  classify: kigamCategory,
-  extent: SCENE_EXTENT,
-  markers: cues,
-  duration: DURATION,
-  camera: { pitch: 55, orbit: 22 },
-  overview: { pitch: 32, heading: -56, padding: 0.1 },
-  style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
-  bokeh: { maxBlur: 8 },
-  targets: [
-    {
-      key: 'bukhansan',
-      at: 'bukhansan',
-      select: 'Jbgr',
-      around: '북한산',
-      radiusKm: 11,
-      padding: 0.3,
-      heading: -44,
-    },
-    {
-      key: 'seoulgranite',
-      at: 'seoulgranite',
-      select: 'Jsgr',
-      around: '불암산',
-      radiusKm: 14,
-      padding: 0.26,
-      heading: 4,
-    },
-    {
-      key: 'gwanaksan',
-      at: 'gwanaksan',
-      select: 'Jdgr',
-      around: '관악산',
-      radiusKm: 8,
-      padding: 0.32,
-      pitch: 54,
-      heading: 8,
-      orbit: -22,
-    },
-    {
-      key: 'granites',
-      at: 'granites',
-      select: isGraniteFeature,
-      legend: 'granite',
-      padding: 0.02,
-      pitch: 48,
-      heading: 10,
-      orbit: 24,
-      endPitch: 42,
-    },
-  ],
-  labels: [...towns, ...peaks],
-  attribution: [geology],
-  legend: {
-    title: 'Bedrock geology',
-    position: 'bottom-left',
-    margin: 36,
-    swatchSize: 18,
-    fontSize: 24,
-    fade: { at: 0.2, duration: 0.6 },
+const TARGETS: readonly GeologyTarget<KigamCategory, GeologyTargetKey, GeologyTargetKey>[] = [
+  { key: 'bukhansan', select: 'Jbgr', around: '북한산', radiusKm: 11, padding: 0.3, heading: -44 },
+  {
+    key: 'seoulgranite',
+    select: 'Jsgr',
+    around: '불암산',
+    radiusKm: 14,
+    padding: 0.26,
+    heading: 4,
   },
-});
+  {
+    key: 'gwanaksan',
+    select: 'Jdgr',
+    around: '관악산',
+    radiusKm: 8,
+    padding: 0.32,
+    pitch: 54,
+    heading: 8,
+    orbit: -22,
+  },
+  {
+    key: 'granites',
+    select: isGraniteFeature,
+    legend: 'granite',
+    padding: 0.02,
+    pitch: 48,
+    heading: 10,
+    orbit: 24,
+    endPitch: 42,
+  },
+];
 
-export default geologyVideo(story, {
+const PLACES: readonly GroundPlaceSpec[] = [
+  { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
+  { at: [127.047, 37.738], name: '의정부', detail: 'Uijeongbu', major: false },
+  { at: [127.216, 37.636], name: '남양주', detail: 'Namyangju' },
+  { at: [127.13, 37.594], name: '구리', detail: 'Guri', major: false },
+  { at: [127.214, 37.539], name: '하남', detail: 'Hanam', major: false },
+  { at: [127.137, 37.42], name: '성남', detail: 'Seongnam' },
+  { at: [126.988, 37.429], name: '과천', detail: 'Gwacheon', major: false },
+  { at: [126.866, 37.479], name: '광명', detail: 'Gwangmyeong', major: false },
+  { at: [126.783, 37.504], name: '부천', detail: 'Bucheon' },
+  { at: [126.833, 37.658], name: '고양', detail: 'Goyang' },
+];
+
+const PEAKS: readonly PeakLabelSpec<GeologyTargetKey>[] = [
+  {
+    at: [126.988, 37.658],
+    name: '북한산',
+    latin: 'Bukhansan',
+    metres: 836,
+    group: 'bukhansan',
+    primary: true,
+  },
+  { at: [126.958, 37.579], name: '인왕산', latin: 'Inwangsan', metres: 338, group: 'bukhansan' },
+  {
+    at: [127.111, 37.698],
+    name: '불암산',
+    latin: 'Bulamsan',
+    metres: 508,
+    group: 'seoulgranite',
+    primary: true,
+  },
+  { at: [127.015, 37.7], name: '도봉산', latin: 'Dobongsan', metres: 740, group: 'seoulgranite' },
+  { at: [127.085, 37.698], name: '수락산', latin: 'Suraksan', metres: 638, group: 'seoulgranite' },
+  { at: [127.055, 37.573], name: '용마산', latin: 'Yongmasan', metres: 348, group: 'seoulgranite' },
+  {
+    at: [126.965, 37.445],
+    name: '관악산',
+    latin: 'Gwanaksan',
+    metres: 629,
+    group: 'gwanaksan',
+    primary: true,
+  },
+  { at: [126.945, 37.435], name: '삼성산', latin: 'Samseongsan', metres: 480, group: 'gwanaksan' },
+  { at: [126.988, 37.551], name: '남산', latin: 'Namsan', metres: 262 },
+  { at: [127.055, 37.408], name: '청계산', latin: 'Cheonggyesan', metres: 618 },
+  { at: [127.181, 37.479], name: '남한산성', latin: 'Namhansanseong', metres: 480 },
+];
+
+/** Pure story builder: data-gated tests can call this with loaded or fixture geology data. */
+export function createGeologyStory(geology: GeologyData) {
+  return geologyStory({
+    ...kigamStoryData(geology),
+    extent: SCENE_EXTENT,
+    markers: cues,
+    duration: cues.end(3.2),
+    camera: { pitch: 55, orbit: 22 },
+    overview: { pitch: 32, heading: -56, padding: 0.1 },
+    style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
+    bokeh: { maxBlur: 8 },
+    targets: TARGETS,
+    labels: { places: PLACES, peaks: PEAKS },
+    legend: {
+      title: 'Bedrock geology',
+      position: 'bottom-left',
+      margin: 36,
+      swatchSize: 18,
+      fontSize: 24,
+      fade: { at: 0.2, duration: 0.6 },
+    },
+  });
+}
+
+export default defineScene({
   name: 'south-korea-geology',
-  theme,
+  data: {
+    geology: () => loadGeology(SEOUL_BBOX, { cache: dataFile('geology.json', import.meta.url) }),
+  },
+  build: ({ geology }) =>
+    geologyVideo(createGeologyStory(geology), { name: 'south-korea-geology', theme }),
 });

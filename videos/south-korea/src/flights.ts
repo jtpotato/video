@@ -2,28 +2,26 @@
 
 import { loadWorldMap } from '@video/data';
 import {
+  defineScene,
   journeyCamera,
-  type JourneyCameraOptions,
   journeyLayer,
-  type JourneyLeg,
-  type JourneyStop,
+  type JourneySpec,
+  stationStop,
   timeline,
   video,
   worldLayer,
 } from '@video/renderer';
 
 import { flightTracks } from './data/flight-tracks.ts';
-import { flightPinStyle } from './pins.ts';
+import { loadPinStyles, type PinStyles } from './pins.ts';
 import { stationStyle, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departMel: 0.15,
-  arriveTpe: 5.55,
-  departTpe: 6.35,
-  arriveIcn: 10.55,
+  arriveTpe: ['departMel', 5.4],
+  departTpe: ['arriveTpe', 0.8],
+  arriveIcn: ['departTpe', 4.2],
 });
-
-const world = await loadWorldMap();
 
 const legStyle = {
   color: walkAmber,
@@ -32,65 +30,75 @@ const legStyle = {
   glow: false,
 };
 
-const cityStop = (primary: string, secondary: string, labelReveal: number): JourneyLeg['stop'] => ({
-  symbol: 'station',
-  station: stationStyle,
-  label: { primary, secondary },
-  labelOffset: [0, -172],
-  labelReveal,
-  labelFade: 0.7,
-});
-
-const legs: JourneyLeg[] = [
-  {
-    mode: 'flight',
-    points: flightTracks.melTpe.route,
-    start: 'departMel',
-    end: 'arriveTpe',
-    path: legStyle,
-    marker: { pin: flightPinStyle },
-    stop: cityStop('Taipei', 'RCTP', -1.4),
-  },
-  {
-    mode: 'flight',
-    points: flightTracks.tpeIcn.route,
-    start: 'departTpe',
-    end: 'arriveIcn',
-    path: legStyle,
-    marker: { pin: flightPinStyle },
-    stop: cityStop('Incheon', 'RKSI', -1.2),
-  },
-];
-
-const origin: JourneyStop = {
-  symbol: 'station',
-  pulse: false,
-  station: stationStyle,
-  label: { primary: 'Melbourne', secondary: 'YMML' },
-  labelOffset: [0, 88],
+const stops = {
+  taipei: stationStop({
+    ...stationStyle,
+    label: { primary: 'Taipei', secondary: 'RCTP' },
+    labelReveal: -1.4,
+    labelFade: 0.7,
+  }),
+  incheon: stationStop({
+    ...stationStyle,
+    label: { primary: 'Incheon', secondary: 'RKSI' },
+    labelReveal: -1.2,
+    labelFade: 0.7,
+  }),
+  melbourne: stationStop({
+    ...stationStyle,
+    label: { primary: 'Melbourne', secondary: 'YMML' },
+    labelOffset: [0, 88],
+  }),
 };
 
-const cameraOptions: JourneyCameraOptions = {
-  span: [
-    [36, 28],
-    [22, 17],
-  ],
-  lookAhead: 0.08,
-  markers: cues,
-};
+function createTrip(pins: PinStyles): JourneySpec {
+  return {
+    legs: [
+      {
+        mode: 'flight',
+        points: flightTracks.melTpe.route,
+        start: 'departMel',
+        end: 'arriveTpe',
+        path: legStyle,
+        marker: { pin: pins.flightPinStyle },
+        stop: stops.taipei,
+      },
+      {
+        mode: 'flight',
+        points: flightTracks.tpeIcn.route,
+        start: 'departTpe',
+        end: 'arriveIcn',
+        path: legStyle,
+        marker: { pin: pins.flightPinStyle },
+        stop: stops.incheon,
+      },
+    ],
+    origin: stops.melbourne,
+  };
+}
 
-export default video({
+export default defineScene({
   name: 'south-korea-flights',
-  duration: 11.35,
-  markers: cues,
-  theme,
-  attribution: [
-    world,
-    {
-      text: 'Flight tracks: FlightAware ADS-B',
-      url: 'https://www.flightaware.com',
-    },
-  ],
-  camera: journeyCamera(legs, cameraOptions),
-  render: [worldLayer(world), journeyLayer(legs, { origin })],
+  data: { world: () => loadWorldMap(), pins: loadPinStyles },
+  build: ({ world, pins }) => {
+    const trip = createTrip(pins);
+    const camera = journeyCamera(trip, {
+      span: [
+        [36, 28],
+        [22, 17],
+      ],
+      lookAhead: 0.08,
+      markers: cues,
+    });
+    return video({
+      name: 'south-korea-flights',
+      duration: cues.end(0.8),
+      markers: cues,
+      theme,
+      attribution: [
+        { text: 'Flight tracks: FlightAware ADS-B', url: 'https://www.flightaware.com' },
+      ],
+      camera,
+      render: [(f) => f.clear(f.theme.water), worldLayer(world), journeyLayer(trip)],
+    });
+  },
 });

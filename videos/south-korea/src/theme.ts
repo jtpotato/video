@@ -5,4 +5,4 @@ import { lightPrintPalette, printMapKit } from '@video/renderer';
 export const line4Blue = lightPrintPalette.accent;
 export const walkAmber = lightPrintPalette.amber;
 
-export const { theme, stationStyle } = printMapKit();
+export const { theme, stationStyle, basemapOptions } = printMapKit();

@@ -1,50 +1,48 @@
 /** @layout KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment */
 
-import {
-  loadOsmBasemap,
-  loadTerrain,
-  loadWorldMap,
-  type OsmLayer,
-  type TerrainGrid,
-} from '@video/data';
+import type { OsmLayer, TerrainGrid, WithAttribution } from '@video/data';
 import {
   type BakedBasemap,
+  type BBox,
+  clamp01,
   createBakedBasemap,
   createOffscreenSurface,
-  easeInOutQuad,
+  defineScene,
   type Frame,
   type GeoJSONFeatureCollection,
   journeyCamera,
+  type JourneyLayer,
   journeyLayer,
-  type JourneyLeg,
-  type LonLatBBox,
+  type JourneySpec,
   lonLatToWorld,
   type Size,
+  stationStop,
   timeline,
   video,
+  type VideoSpec,
   visibleLonSpan,
   worldLayer,
 } from '@video/renderer';
 
-import { ktxPath, ktxRoute, ktxStops } from './data/ktx.ts';
-import { stationStyle, theme, walkAmber } from './theme.ts';
+import {
+  KTX_BBOX,
+  KTX_DETAIL_LAYERS,
+  KTX_REGION_LAYERS,
+  type KtxSceneData,
+  loadKtxSceneData,
+} from './data/ktx-scene.ts';
+import type { KtxData } from './data/ktx.ts';
+import { basemapOptions, stationStyle, theme, walkAmber } from './theme.ts';
 
-const cues = timeline({ departSeoul: 0.15, arriveBusan: 10.75 });
+const cues = timeline({
+  departSeoul: 0.15,
+  arriveBusan: ['departSeoul', 10.6],
+});
 
-const DETAIL_LAYERS: readonly OsmLayer[] = [
-  'ocean',
-  'green',
-  'water',
-  'building',
-  'road_major',
-  'road_minor',
-  'road_path',
-];
-
-const REGION_LAYERS: readonly OsmLayer[] = ['ocean', 'green', 'water', 'road_major'];
+const DETAIL_LAYERS: readonly OsmLayer[] = KTX_DETAIL_LAYERS;
+const REGION_LAYERS: readonly OsmLayer[] = KTX_REGION_LAYERS;
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
-const DURATION = 11.55;
 const CLOSE_SPAN = 0.085;
 const WIDE_SPAN = 2.6;
 const REGION_SPAN_MIN = 0.34;
@@ -53,65 +51,25 @@ const REGION_BAKE_SPAN = 0.2;
 const DETAIL_OVERSAMPLE = 1;
 const REGION_OVERSAMPLE = 0.3;
 
-const world = await loadWorldMap({ resolution: '50m' });
-const SEOUL_BBOX = [126.93, 37.52, 127.02, 37.58] as [number, number, number, number];
-const BUSAN_BBOX = [129.0, 35.08, 129.1, 35.15] as [number, number, number, number];
-const SEOUL_REGION_BBOX = [126.25, 36.96, 127.55, 37.69] as [number, number, number, number];
-const BUSAN_REGION_BBOX = [128.48, 34.99, 129.78, 35.75] as [number, number, number, number];
-const TERRAIN_BBOX = [126.2, 34.85, 129.8, 37.85] as [number, number, number, number];
-
-const seoulBasemap = await loadOsmBasemap(SEOUL_BBOX, {
-  cache: new URL('./data/ktx-seoul-basemap.json', import.meta.url),
-  layers: DETAIL_LAYERS,
-  simplify: true,
-});
-const busanBasemap = await loadOsmBasemap(BUSAN_BBOX, {
-  cache: new URL('./data/ktx-busan-basemap.json', import.meta.url),
-  layers: DETAIL_LAYERS,
-  simplify: true,
-});
-const seoulRegion = await loadOsmBasemap(SEOUL_REGION_BBOX, {
-  cache: new URL('./data/ktx-seoul-region.json', import.meta.url),
-  layers: REGION_LAYERS,
-  simplify: true,
-});
-const busanRegion = await loadOsmBasemap(BUSAN_REGION_BBOX, {
-  cache: new URL('./data/ktx-busan-region.json', import.meta.url),
-  layers: REGION_LAYERS,
-  simplify: true,
-});
-
-const terrain = await loadTerrain(TERRAIN_BBOX, {
-  cache: new URL('./data/ktx-terrain.json', import.meta.url),
-  zoom: 9,
-  size: 512,
-}).catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.warn(`KTX terrain backdrop unavailable, continuing without it: ${message}`);
-  return undefined;
-});
-
 interface KtxCity {
-  detailBbox: LonLatBBox;
-  regionBbox: LonLatBBox;
-  detailData: GeoJSONFeatureCollection;
-  regionData: GeoJSONFeatureCollection;
+  detailBbox: BBox;
+  regionBbox: BBox;
   detail: BakedBasemap;
   region: BakedBasemap;
 }
 
-function makeCity(
-  detailBbox: LonLatBBox,
-  regionBbox: LonLatBBox,
-  detailData: GeoJSONFeatureCollection,
-  regionData: GeoJSONFeatureCollection,
-): KtxCity {
-  const common = { variant: 'light' as const, viewport: VIEWPORT };
+interface CityInput {
+  detailBbox: BBox;
+  regionBbox: BBox;
+  detailData: GeoJSONFeatureCollection;
+  regionData: GeoJSONFeatureCollection;
+}
+
+function createCity({ detailBbox, regionBbox, detailData, regionData }: CityInput): KtxCity {
+  const common = { ...basemapOptions, viewport: VIEWPORT };
   return {
     detailBbox,
     regionBbox,
-    detailData,
-    regionData,
     detail: createBakedBasemap(detailBbox, detailData, {
       ...common,
       layers: DETAIL_LAYERS,
@@ -127,71 +85,70 @@ function makeCity(
   };
 }
 
-const seoulCity = makeCity(SEOUL_BBOX, SEOUL_REGION_BBOX, seoulBasemap, seoulRegion);
-const busanCity = makeCity(BUSAN_BBOX, BUSAN_REGION_BBOX, busanBasemap, busanRegion);
+function createCities(ktx: KtxSceneData): { seoul: KtxCity; busan: KtxCity } {
+  return {
+    seoul: createCity({
+      detailBbox: KTX_BBOX.seoul,
+      regionBbox: KTX_BBOX.seoulRegion,
+      detailData: ktx.seoulBasemap,
+      regionData: ktx.seoulRegion,
+    }),
+    busan: createCity({
+      detailBbox: KTX_BBOX.busan,
+      regionBbox: KTX_BBOX.busanRegion,
+      detailData: ktx.busanBasemap,
+      regionData: ktx.busanRegion,
+    }),
+  };
+}
 
-const routeStyle = {
-  color: walkAmber,
-  width: 8,
-  casing: { color: '#ffffff', width: 14 },
-  glow: false,
-};
+function createTrip(ktx: KtxData): JourneySpec {
+  const stops = {
+    seoul: stationStop({ ...stationStyle, label: ktx.stops.seoul.label }),
+    daejeon: stationStop({ ...stationStyle, label: ktx.stops.daejeon.label }),
+    dongdaegu: stationStop({ ...stationStyle, label: ktx.stops.dongdaegu.label }),
+    busan: stationStop({ ...stationStyle, label: ktx.stops.busan.label }),
+  };
+  const routeStyle = {
+    color: walkAmber,
+    width: 8,
+    casing: { color: '#ffffff', width: 14 },
+    glow: false,
+  };
+  return {
+    legs: [
+      {
+        mode: 'rail',
+        points: ktx.path,
+        start: 'departSeoul',
+        end: 'arriveBusan',
+        path: routeStyle,
+        marker: { kind: 'train', train: { color: walkAmber, length: 74, width: 24, cars: 4 } },
+        stop: stops.busan,
+        via: [
+          { fraction: ktx.stops.daejeon.fraction, ...stops.daejeon },
+          { fraction: ktx.stops.dongdaegu.fraction, ...stops.dongdaegu },
+        ],
+      },
+    ],
+    origin: stops.seoul,
+  };
+}
 
-const stationLabel = (stop: { korean: string; latin: string }) => ({
-  primary: stop.korean,
-  secondary: stop.latin,
-});
-
-const leg: JourneyLeg = {
-  mode: 'rail',
-  points: ktxPath,
-  start: 'departSeoul',
-  end: 'arriveBusan',
-  ease: easeInOutQuad,
-  path: routeStyle,
-  marker: { kind: 'train', train: { color: walkAmber, length: 74, width: 24, cars: 4 } },
-  stop: { station: stationStyle, label: stationLabel(ktxStops.busan) },
-  via: [
-    {
-      fraction: ktxStops.daejeon.fraction,
-      station: stationStyle,
-      label: stationLabel(ktxStops.daejeon),
-    },
-    {
-      fraction: ktxStops.dongdaegu.fraction,
-      station: stationStyle,
-      label: stationLabel(ktxStops.dongdaegu),
-    },
-  ],
-};
-
-const journey = journeyLayer(leg, {
-  origin: {
-    symbol: 'station',
-    pulse: false,
-    station: stationStyle,
-    label: stationLabel(ktxStops.seoul),
-  },
-});
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
+function createCamera(trip: JourneySpec) {
+  return journeyCamera(trip, {
+    span: ({ progress }) =>
+      CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * progress) ** 2,
+  });
 }
 
 function regionAlpha(span: number): number {
   return clamp01((REGION_SPAN_MAX - span) / (REGION_SPAN_MAX - REGION_SPAN_MIN));
 }
 
-function detailAlpha(span: number, bbox: LonLatBBox): number {
+function detailAlpha(span: number, bbox: BBox): number {
   const coverage = bbox[2] - bbox[0];
   return clamp01((coverage - span) / (coverage - CLOSE_SPAN));
-}
-
-function drawRegionLand(f: Frame, bbox: LonLatBBox): void {
-  const [west, south, east, north] = bbox;
-  const [left, top] = f.screen([west, north]);
-  const [right, bottom] = f.screen([east, south]);
-  f.rect([left, top, right - left, bottom - top], f.theme.land);
 }
 
 function drawCity(f: Frame, city: KtxCity, span: number): void {
@@ -199,28 +156,28 @@ function drawCity(f: Frame, city: KtxCity, span: number): void {
   const detail = detailAlpha(span, city.detailBbox);
   if (region > 0) {
     f.withAlpha(region, () => {
-      drawRegionLand(f, city.regionBbox);
-      if (!city.region.draw(f)) {
-        f.osm(city.regionData, { variant: 'light', layers: REGION_LAYERS });
-      }
+      f.worldRect(city.regionBbox, f.theme.land);
+      city.region(f);
     });
   }
   if (detail > 0) {
-    f.withAlpha(detail, () => {
-      if (!city.detail.draw(f)) {
-        f.osm(city.detailData, { variant: 'light', layers: DETAIL_LAYERS });
-      }
-    });
+    f.withAlpha(detail, () => city.detail(f));
   }
 }
 
-function drawCityBasemaps(f: Frame): void {
-  const span = visibleLonSpan(f.camera, f.size);
-  if (regionAlpha(span) <= 0) {
-    return;
-  }
-  const fraction = journey.state(f).legs[0]?.fraction ?? 0;
-  drawCity(f, fraction > ktxStops.daejeon.fraction ? busanCity : seoulCity, span);
+function createDrawCityBasemaps(
+  journey: JourneyLayer,
+  cities: { seoul: KtxCity; busan: KtxCity },
+  switchAfter: number,
+): (f: Frame) => void {
+  return (f) => {
+    const span = visibleLonSpan(f.camera, f.size);
+    if (regionAlpha(span) <= 0) {
+      return;
+    }
+    const fraction = journey.stateAt(f.time, f.markers).legs[0]?.fraction ?? 0;
+    drawCity(f, fraction > switchAfter ? cities.busan : cities.seoul, span);
+  };
 }
 
 const HILLSHADE_LIGHT = { x: -0.55, y: -0.55, z: 0.63 };
@@ -359,52 +316,64 @@ function buildHillshade(grid: TerrainGrid): HillshadeRaster | undefined {
   };
 }
 
-let hillshade: HillshadeRaster | null | undefined;
-
-function terrainRaster(): HillshadeRaster | undefined {
-  if (hillshade === undefined) {
-    hillshade = terrain ? (buildHillshade(terrain) ?? null) : null;
-  }
-  return hillshade ?? undefined;
+function createTerrainBackdrop(
+  terrain: WithAttribution<TerrainGrid> | undefined,
+): (f: Frame) => void {
+  let hillshade: HillshadeRaster | null | undefined;
+  const terrainRaster = (): HillshadeRaster | undefined => {
+    if (hillshade === undefined) {
+      hillshade = terrain ? (buildHillshade(terrain) ?? null) : null;
+    }
+    return hillshade ?? undefined;
+  };
+  return (f) => {
+    const alpha = (1 - regionAlpha(visibleLonSpan(f.camera, f.size))) * TERRAIN_OPACITY;
+    if (alpha <= 0) {
+      return;
+    }
+    const raster = terrainRaster();
+    if (!raster) {
+      return;
+    }
+    if (terrain) {
+      f.credit(terrain);
+    }
+    f.withAlpha(alpha, () => f.worldImage(raster.image, raster.at, raster.size));
+  };
 }
 
-function drawTerrainBackdrop(f: Frame): void {
-  const alpha = (1 - regionAlpha(visibleLonSpan(f.camera, f.size))) * TERRAIN_OPACITY;
-  if (alpha <= 0) {
-    return;
-  }
-  const raster = terrainRaster();
-  if (!raster) {
-    return;
-  }
-  f.withAlpha(alpha, () => f.worldImage(raster.image, raster.at, raster.size));
+function createBackdrop(world: KtxSceneData['world']) {
+  return worldLayer(world, {
+    grid: { step: 1, alpha: 0.45, labels: true },
+    countries: (f) => ({ fill: f.theme.land }),
+    borders: (f) => ({ stroke: f.theme.border, width: 1.3, alpha: 0.85 }),
+  });
 }
 
-const backdrop = worldLayer(world, {
-  grid: { step: 1, alpha: 0.45, labels: true },
-  countries: (f) => ({ fill: f.theme.land }),
-  borders: (f) => ({ stroke: f.theme.border, width: 1.3, alpha: 0.85 }),
-});
+function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
+  const trip = createTrip(ktx.ktx);
+  const journey = journeyLayer(trip);
+  const camera = createCamera(trip);
+  const cities = createCities(ktx);
+  const drawCityBasemaps = createDrawCityBasemaps(journey, cities, ktx.ktx.stops.daejeon.fraction);
+  return video({
+    name: 'south-korea-ktx',
+    duration: cues.end(0.8),
+    markers: cues,
+    theme,
+    camera,
+    render: [
+      (f) => f.clear(f.theme.water),
+      createBackdrop(ktx.world),
+      createTerrainBackdrop(ktx.terrain),
+      drawCityBasemaps,
+      journey,
+    ],
+  });
+}
 
-const attribution = [
-  world,
-  ktxRoute,
-  seoulRegion,
-  busanRegion,
-  seoulBasemap,
-  busanBasemap,
-  ...(terrain ? [terrain] : []),
-];
-
-export default video({
+export default defineScene({
   name: 'south-korea-ktx',
-  duration: DURATION,
-  markers: cues,
-  theme,
-  attribution,
-  camera: journeyCamera([leg], {
-    span: ({ progress }) =>
-      CLOSE_SPAN + (WIDE_SPAN - CLOSE_SPAN) * Math.sin(Math.PI * progress) ** 2,
-  }),
-  render: [backdrop, drawTerrainBackdrop, drawCityBasemaps, journey],
+  data: { ktx: loadKtxSceneData },
+  build: ({ ktx }) => buildKtxVideo(ktx),
 });

@@ -1,54 +1,91 @@
 import { describe, expect, test } from 'bun:test';
 
-import { isGraniteFeature, kigamCategory } from '@video/data';
+import { type BBox, isGraniteFeature, kigamCategory, loadGeology, loadWorldMap } from '@video/data';
 import {
-  camera3DKeyframes,
+  camera3dAt,
   cameraForBounds,
-  type CameraKey,
-  cameraKeyframes,
   clipGeology,
   drawArrival,
   Frame,
   type GeoJSONFeature,
-  type JourneyCamera,
   type LonLat,
+  markerEntries,
   pointAlongRoute,
   registerCanvasPlatform,
-  renderFrame,
   resetCanvasPlatform,
-  resolveCamera3DTimedKeys,
+  validateVideo,
   type Vec2,
+  type VideoSpec,
   walkPath,
 } from '@video/renderer';
-
-import { basemap } from '../videos/south-korea/src/data/basemap.ts';
-import { flightAirports, flightTracks } from '../videos/south-korea/src/data/flight-tracks.ts';
-import { ktxPath, ktxRoute, ktxStops } from '../videos/south-korea/src/data/ktx.ts';
 import {
-  buramsanStation,
-  byeollaeByeolgaram,
-  line4,
-  line4Full,
-} from '../videos/south-korea/src/data/line4.ts';
-import flightsVideo from '../videos/south-korea/src/flights.ts';
-import geologyVideo, { SCENE_EXTENT, story } from '../videos/south-korea/src/geology.ts';
-import ktxVideo from '../videos/south-korea/src/ktx.ts';
-import arrivalVideo from '../videos/south-korea/src/video.ts';
-import walkVideo from '../videos/south-korea/src/walk.ts';
-import { createMockCtx } from './helpers/mock-ctx.ts';
+  captureFrame,
+  createMockContext,
+  frameAt,
+  type FrameCapture,
+  pinTip,
+  resolveScene,
+  sceneCameraAt,
+} from '@video/renderer/testing';
+
+import { loadBasemap } from '../videos/south-korea/src/data/basemap.ts';
+import { flightAirports, flightTracks } from '../videos/south-korea/src/data/flight-tracks.ts';
+import { loadKtxSceneData } from '../videos/south-korea/src/data/ktx-scene.ts';
+import { loadLine4 } from '../videos/south-korea/src/data/line4.ts';
+import flightsScene from '../videos/south-korea/src/flights.ts';
+import geologyScene, {
+  createGeologyStory,
+  SCENE_EXTENT,
+} from '../videos/south-korea/src/geology.ts';
+import ktxScene from '../videos/south-korea/src/ktx.ts';
+import { loadPinStyles } from '../videos/south-korea/src/pins.ts';
+import arrivalScene from '../videos/south-korea/src/video.ts';
+import walkScene from '../videos/south-korea/src/walk.ts';
 
 const viewport = { width: 1920, height: 1080 };
+const GEOLOGY_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
+
+const basemap = await loadBasemap();
+const line4Data = await loadLine4();
+const pins = await loadPinStyles();
+const world = await loadWorldMap();
+const geologyData = await loadGeology(GEOLOGY_BBOX, {
+  cache: new URL('../videos/south-korea/src/data/geology.json', import.meta.url),
+});
+const ktxData = await loadKtxSceneData();
+
+const mapData = { basemap, line4: line4Data };
+const [arrivalVideo, walkVideo, flightsVideo, geologyVideo, ktxVideo] = await Promise.all([
+  resolveScene(arrivalScene, { data: { map: mapData, pins } }),
+  resolveScene(walkScene, { data: { map: mapData, pins } }),
+  resolveScene(flightsScene, { data: { world, pins } }),
+  resolveScene(geologyScene, { data: { geology: geologyData } }),
+  resolveScene(ktxScene, { data: { ktx: ktxData } }),
+]);
+
+const { buramsanStation, byeollaeByeolgaram, line4, line4Full } = line4Data;
+const { path: ktxPath, route: ktxRoute, stops: ktxStops } = ktxData.ktx;
+const story = createGeologyStory(geologyData);
+
 const camera = cameraForBounds(
   { west: 127.07, south: 37.66, east: 127.125, north: 37.677 },
   viewport,
   0.08,
 );
 
+function markerMap(video: VideoSpec): Record<string, number> {
+  return Object.fromEntries(markerEntries(video.markers));
+}
+
+function joinedText(capture: FrameCapture): string {
+  return capture.texts.join('');
+}
+
 function makeFrame(time: number): {
   frame: Frame;
   calls: { name: string; args: unknown[] }[];
 } {
-  const { ctx, calls } = createMockCtx();
+  const { ctx, calls } = createMockContext();
   return { frame: new Frame(ctx, { ...viewport, time, camera }), calls };
 }
 
@@ -70,6 +107,16 @@ function distanceToPolyline(point: Vec2, polyline: Vec2[]): number {
   }
   return best;
 }
+
+describe('south-korea scene definitions', () => {
+  test('all five scenes resolve with no error diagnostics', () => {
+    for (const video of [arrivalVideo, walkVideo, flightsVideo, geologyVideo, ktxVideo]) {
+      expect(validateVideo(video).filter((diagnostic) => diagnostic.severity === 'error')).toEqual(
+        [],
+      );
+    }
+  });
+});
 
 describe('south-korea arrival path', () => {
   test('arrival path is the drawn track segment from Buramsan to ByeollaeByeolgaram', () => {
@@ -98,7 +145,7 @@ describe('south-korea arrival path', () => {
         track: false,
         pin: { size: 80 },
       });
-      const tip = calls.find((c) => c.name === 'moveTo')!.args as Vec2;
+      const tip = calls.find((call) => call.name === 'moveTo')!.args as Vec2;
       expect(distanceToPolyline(tip, drawn)).toBeLessThan(1e-3);
     }
   });
@@ -113,19 +160,7 @@ describe('south-korea arrival path', () => {
   });
 });
 
-const arrivalMarkers = arrivalVideo.markers!;
-
-function renderArrival(time: number): { name: string; args: unknown[] }[] {
-  const { ctx, calls } = createMockCtx();
-  renderFrame(arrivalVideo, ctx, time);
-  return calls;
-}
-
-function arrivalTexts(time: number): string[] {
-  return renderArrival(time)
-    .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-    .map((call) => String(call.args[0]));
-}
+const arrivalMarkers = markerMap(arrivalVideo);
 
 describe('south-korea arrival scene', () => {
   test('declares ordered approach and arrival markers within the duration', () => {
@@ -135,76 +170,34 @@ describe('south-korea arrival scene', () => {
   });
 
   test('labels Buramsan on departure and ByeollaeByeolgaram on arrival', () => {
-    const start = arrivalTexts(0);
-    expect(start).toContain('불암산');
-    expect(start.join('')).toContain('Buramsan');
-    const arrival = arrivalTexts(arrivalVideo.duration - 0.2);
-    expect(arrival).toContain('별내별가람');
-    const joined = arrival.join('');
-    expect(joined).toContain('Byeollae Byeolgaram');
-    expect(joined).toContain('OpenStreetMap');
+    const start = captureFrame(arrivalVideo, 0);
+    expect(start.texts).toContain('불암산');
+    expect(joinedText(start)).toContain('Buramsan');
+    const arrival = captureFrame(arrivalVideo, arrivalVideo.duration - 0.2);
+    expect(arrival.texts).toContain('별내별가람');
+    expect(joinedText(arrival)).toContain('Byeollae Byeolgaram');
+    expect(joinedText(arrival)).toContain('OpenStreetMap');
   });
 });
 
 describe('south-korea arrival pin and framing', () => {
   test('pulls the pin into ByeollaeByeolgaram at arrival', () => {
-    const tip = pinTip(renderArrival(arrivalVideo.duration - 0.2));
-    const cameraAt = cameraKeyframes(
-      arrivalVideo.duration,
-      arrivalVideo.camera as CameraKey[],
-      undefined,
-      viewport,
-    );
-    const frame = new Frame(createMockCtx().ctx, {
-      ...viewport,
-      time: arrivalVideo.duration,
-      camera: cameraAt,
-    });
-    const expected = frame.screen(byeollaeByeolgaram);
+    const tip = pinTip(captureFrame(arrivalVideo, arrivalVideo.duration - 0.2).calls);
+    const expected = frameAt(arrivalVideo, arrivalVideo.duration).screen(byeollaeByeolgaram);
     expect(tip[0]).toBeCloseTo(expected[0], 3);
     expect(tip[1]).toBeCloseTo(expected[1], 3);
   });
 
   test('shares the arrival framing with the walk scene', () => {
-    const arrivalAt = cameraKeyframes(
-      arrivalVideo.duration,
-      arrivalVideo.camera as CameraKey[],
-      undefined,
-      viewport,
-    );
-    expect(arrivalAt).toEqual(walkCameraAt(0));
+    expect(sceneCameraAt(arrivalVideo, arrivalVideo.duration)).toEqual(sceneCameraAt(walkVideo, 0));
   });
 });
 
 const aegibongPeak: LonLat = [127.100058, 37.661156];
 const walkLayers = ['road_path', 'road_minor'];
-
-function walkCameraAt(time: number) {
-  return cameraKeyframes(time, walkVideo.camera as CameraKey[], undefined, viewport);
-}
-
-function screenAt(location: LonLat, time: number): Vec2 {
-  const { ctx } = createMockCtx();
-  const frame = new Frame(ctx, { ...viewport, time, camera: walkCameraAt(time) });
-  return frame.screen(location);
-}
-
-function renderWalk(time: number): { name: string; args: unknown[] }[] {
-  const { ctx, calls } = createMockCtx();
-  renderFrame(walkVideo, ctx, time);
-  return calls;
-}
-
-function pinTip(calls: { name: string; args: unknown[] }[]): Vec2 {
-  const bezier = calls.findIndex((call) => call.name === 'bezierCurveTo');
-  expect(bezier).toBeGreaterThan(0);
-  for (let i = bezier - 1; i >= 0; i--) {
-    if (calls[i]!.name === 'moveTo') {
-      return calls[i]!.args as Vec2;
-    }
-  }
-  throw new Error('Pin tip not found');
-}
+const walkMarkers = markerMap(walkVideo);
+const walkStart = walkMarkers.walkStart!;
+const walkArrives = walkMarkers.walkArrives!;
 
 describe('south-korea walk route', () => {
   test('connects the station to Aegibong on footpaths and minor roads', () => {
@@ -218,9 +211,6 @@ describe('south-korea walk route', () => {
 });
 
 describe('south-korea walk scene', () => {
-  const walkStart = walkVideo.markers!.walkStart!;
-  const walkArrives = walkVideo.markers!.walkArrives!;
-
   test('declares walk markers and a duration past arrival', () => {
     expect(walkStart).toBeGreaterThan(0);
     expect(walkArrives).toBeGreaterThan(walkStart);
@@ -228,37 +218,30 @@ describe('south-korea walk scene', () => {
   });
 
   test('labels the station and Aegibong peak', () => {
-    const texts = renderWalk(walkArrives + 0.6)
-      .filter((call) => call.name === 'fillText')
-      .map((call) => String(call.args[0]));
-    expect(texts).toContain('별내별가람');
-    expect(texts).toContain('애기봉');
-    const joined = texts.join('');
-    expect(joined).toContain('Byeollae Byeolgaram');
-    expect(joined).toContain('Aegibong · 204 m');
+    const capture = captureFrame(walkVideo, walkArrives + 0.6);
+    expect(capture.texts).toContain('별내별가람');
+    expect(capture.texts).toContain('애기봉');
+    expect(joinedText(capture)).toContain('Byeollae Byeolgaram');
+    expect(joinedText(capture)).toContain('Aegibong · 204 m');
   });
 });
 
 describe('south-korea walk pin', () => {
-  const walkStart = walkVideo.markers!.walkStart!;
-  const walkArrives = walkVideo.markers!.walkArrives!;
-
   test('travels from the station to Aegibong', () => {
-    const start = pinTip(renderWalk(0));
-    const station = screenAt(byeollaeByeolgaram, 0);
+    const start = pinTip(captureFrame(walkVideo, 0).calls);
+    const station = frameAt(walkVideo, 0).screen(byeollaeByeolgaram);
     expect(start[0]).toBeCloseTo(station[0], 3);
     expect(start[1]).toBeCloseTo(station[1], 3);
-    const end = pinTip(renderWalk(walkArrives));
-    const peak = screenAt(aegibongPeak, walkArrives);
+    const end = pinTip(captureFrame(walkVideo, walkArrives).calls);
+    const peak = frameAt(walkVideo, walkArrives).screen(aegibongPeak);
     expect(end[0]).toBeCloseTo(peak[0], 3);
     expect(end[1]).toBeCloseTo(peak[1], 3);
   });
 
   test('stays on the projected route mid-walk', () => {
     const time = walkStart + (walkArrives - walkStart) / 2;
-    const tip = pinTip(renderWalk(time));
-    const { ctx } = createMockCtx();
-    const frame = new Frame(ctx, { ...viewport, time, camera: walkCameraAt(time) });
+    const tip = pinTip(captureFrame(walkVideo, time).calls);
+    const frame = frameAt(walkVideo, time);
     const route = walkPath(basemap, byeollaeByeolgaram, aegibongPeak, {
       layers: walkLayers,
     }).points.map((point) => frame.screen(point));
@@ -266,50 +249,19 @@ describe('south-korea walk pin', () => {
   });
 });
 
-const flightMarkers = flightsVideo.markers!;
-const flightCamera = flightsVideo.camera as JourneyCamera;
-
-function flightsCameraAt(time: number) {
-  return flightCamera.at(time, viewport);
-}
-
-function renderFlights(time: number): { name: string; args: unknown[] }[] {
-  const { ctx, calls } = createMockCtx();
-  renderFrame(flightsVideo, ctx, time);
-  return calls;
-}
+const flightMarkers = markerMap(flightsVideo);
 
 function flightsPinTip(time: number): Vec2 {
-  const calls = renderFlights(time);
-  for (let i = calls.length - 1; i >= 0; i--) {
-    if (calls[i]!.name !== 'bezierCurveTo') {
-      continue;
-    }
-    for (let j = i - 1; j >= 0; j--) {
-      if (calls[j]!.name === 'moveTo') {
-        return calls[j]!.args as Vec2;
-      }
-    }
-  }
-  throw new Error('Pin tip not found');
+  return pinTip(captureFrame(flightsVideo, time).calls);
 }
 
 function projectFlightsRoute(route: LonLat[], time: number): Vec2[] {
-  const frame = new Frame(createMockCtx().ctx, {
-    ...viewport,
-    time,
-    camera: flightsCameraAt(time),
-  });
+  const frame = frameAt(flightsVideo, time);
   return route.map((point) => frame.screen(point));
 }
 
 function flightsScreenAt(location: LonLat, time: number): Vec2 {
-  const frame = new Frame(createMockCtx().ctx, {
-    ...viewport,
-    time,
-    camera: flightsCameraAt(time),
-  });
-  return frame.screen(location);
+  return frameAt(flightsVideo, time).screen(location);
 }
 
 describe('south-korea flights markers and tracks', () => {
@@ -387,38 +339,35 @@ describe('south-korea flights camera', () => {
 });
 
 describe('south-korea flights labels', () => {
-  function flightsTexts(time: number): string {
-    return renderFlights(time)
-      .filter((call) => call.name === 'fillText')
-      .map((call) => String(call.args[0]))
-      .join('');
+  function flightsText(time: number): string {
+    return joinedText(captureFrame(flightsVideo, time));
   }
 
   test('labels each city while it is on screen', () => {
-    expect(flightsTexts(0.2)).toContain('Melbourne');
-    expect(flightsTexts(0.2)).not.toContain('Taipei');
-    expect(flightsTexts(flightsVideo.markers!.arriveTpe!)).toContain('Taipei');
-    expect(flightsTexts(flightsVideo.duration - 0.2)).toContain('Incheon');
+    expect(flightsText(0.2)).toContain('Melbourne');
+    expect(flightsText(0.2)).not.toContain('Taipei');
+    expect(flightsText(flightMarkers.arriveTpe!)).toContain('Taipei');
+    expect(flightsText(flightsVideo.duration - 0.2)).toContain('Incheon');
     for (const code of ['YMML', 'RCTP', 'RKSI']) {
-      const seen = [0.2, flightsVideo.markers!.arriveTpe!, flightsVideo.duration - 0.2].some(
-        (time) => flightsTexts(time).includes(code),
+      const seen = [0.2, flightMarkers.arriveTpe!, flightsVideo.duration - 0.2].some((time) =>
+        flightsText(time).includes(code),
       );
       expect(seen).toBe(true);
     }
   });
 
   test('draws no HUD route chip', () => {
-    const leg1 = flightsVideo.markers!.departMel! + 2;
-    const leg2 = flightsVideo.markers!.departTpe! + 2;
-    expect(flightsTexts(leg1)).not.toContain('CI58');
-    expect(flightsTexts(leg2)).not.toContain('CI160');
+    const leg1 = flightMarkers.departMel! + 2;
+    const leg2 = flightMarkers.departTpe! + 2;
+    expect(flightsText(leg1)).not.toContain('CI58');
+    expect(flightsText(leg2)).not.toContain('CI160');
   });
 });
 
-const ktxMarkers = ktxVideo.markers!;
+const ktxMarkers = markerMap(ktxVideo);
 
 function createBakeCtx(): CanvasRenderingContext2D {
-  const { ctx } = createMockCtx();
+  const { ctx } = createMockContext();
   return new Proxy(ctx, {
     get(target, name) {
       if (name === 'createImageData') {
@@ -436,17 +385,15 @@ function createBakeCtx(): CanvasRenderingContext2D {
   });
 }
 
-function renderKtx(time: number): { name: string; args: unknown[] }[] {
-  const { ctx, calls } = createMockCtx();
+function captureKtx(time: number): FrameCapture {
   registerCanvasPlatform({
     createCanvas: () => ({ canvas: {} as CanvasImageSource, ctx: createBakeCtx() }),
   });
   try {
-    renderFrame(ktxVideo, ctx, time);
+    return captureFrame(ktxVideo, time);
   } finally {
     resetCanvasPlatform();
   }
-  return calls;
 }
 
 describe('south-korea ktx route', () => {
@@ -488,11 +435,8 @@ describe('south-korea ktx route', () => {
   });
 });
 
-function ktxTexts(time: number): string {
-  return renderKtx(time)
-    .filter((call) => call.name === 'fillText')
-    .map((call) => String(call.args[0]))
-    .join('');
+function ktxText(time: number): string {
+  return joinedText(captureKtx(time));
 }
 
 describe('south-korea ktx scene', () => {
@@ -505,48 +449,44 @@ describe('south-korea ktx scene', () => {
 
   test('draws baked city basemaps at both ends of the ride', () => {
     for (const time of [0.2, ktxVideo.duration - 0.2]) {
-      const images = renderKtx(time).filter((call) => call.name === 'drawImage');
+      const images = captureKtx(time).calls.filter((call) => call.name === 'drawImage');
       expect(images).toHaveLength(2);
     }
   });
 
   test('draws a terrain hillshade through the middle of the ride', () => {
     const mid = (ktxMarkers.departSeoul! + ktxMarkers.arriveBusan!) / 2;
-    const calls = renderKtx(mid);
-    const images = calls.filter((call) => call.name === 'drawImage');
-    const attributed = calls.some(
-      (call) => call.name === 'fillText' && String(call.args[0]).includes('Terrain: Mapzen'),
-    );
+    const capture = captureKtx(mid);
+    const images = capture.calls.filter((call) => call.name === 'drawImage');
+    const attributed = joinedText(capture).includes('Terrain: Mapzen');
     expect(images).toHaveLength(attributed ? 1 : 0);
   });
 
   test('labels every station while it is in view and attributes OSM data', () => {
-    const final = ktxTexts(ktxVideo.duration - 0.2);
+    const final = ktxText(ktxVideo.duration - 0.2);
     for (const label of ['부산', 'Busan', 'OpenStreetMap']) {
       expect(final).toContain(label);
     }
     for (const label of ['서울', 'Seoul']) {
-      expect(ktxTexts(0.2)).toContain(label);
+      expect(ktxText(0.2)).toContain(label);
     }
     for (const label of ['대전', 'Daejeon']) {
-      expect(ktxTexts(5.77)).toContain(label);
+      expect(ktxText(5.02)).toContain(label);
     }
     for (const label of ['동대구', 'Dongdaegu']) {
-      expect(ktxTexts(7.21)).toContain(label);
+      expect(ktxText(6.23)).toContain(label);
     }
   });
 });
 
-const geologyMarkers = geologyVideo.markers!;
+const geologyMarkers = markerMap(geologyVideo);
 
 function geologyCameraAt(time: number) {
-  return camera3DKeyframes(time, resolveCamera3DTimedKeys(geologyVideo.camera3d!, geologyMarkers));
+  return camera3dAt(geologyVideo, time)!;
 }
 
-function renderGeology(time: number): { name: string; args: unknown[] }[] {
-  const { ctx, calls } = createMockCtx();
-  renderFrame(geologyVideo, ctx, time);
-  return calls;
+function geologyText(time: number): string {
+  return joinedText(captureFrame(geologyVideo, time));
 }
 
 describe('south-korea geology schedule', () => {
@@ -640,10 +580,7 @@ describe('south-korea geology scene', () => {
   });
 
   test('labels the highlighted mountains, legend, and data credits', () => {
-    const texts = renderGeology(geologyMarkers.gwanaksan! + 1.5)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
+    const joined = geologyText(geologyMarkers.gwanaksan! + 1.5);
     for (const label of [
       '관악산',
       'Gwanaksan · 629 m',
@@ -662,10 +599,7 @@ describe('south-korea geology scene', () => {
 describe('south-korea geology credits and legend', () => {
   test('credits the geology loader and emphasizes other granites in the legend', () => {
     expect(story.targets.find((target) => target.key === 'granites')?.legend).toBe('granite');
-    const joined = renderGeology(geologyMarkers.granites! + 1.5)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]))
-      .join('');
+    const joined = geologyText(geologyMarkers.granites! + 1.5);
     expect(joined).toContain('KIGAM 1:50,000');
     expect(joined).toContain('CC BY-NC');
     expect(joined).toContain('Other Jurassic granites');
@@ -676,20 +610,14 @@ describe('south-korea geology credits and legend', () => {
 
 describe('south-korea geology mountains', () => {
   test('shows only primary peaks in the overview and reveals each group when framed', () => {
-    const texts = renderGeology(0.5)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
+    const joined = geologyText(0.5);
     for (const label of ['북한산', '불암산', '관악산']) {
       expect(joined).toContain(label);
     }
     for (const label of ['인왕산', '도봉산', '수락산', '삼성산', '남한산성']) {
       expect(joined).not.toContain(label);
     }
-    const framed = renderGeology(geologyMarkers.seoulgranite! + 1.5)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]))
-      .join('');
+    const framed = geologyText(geologyMarkers.seoulgranite! + 1.5);
     for (const label of ['도봉산', '수락산', '용마산']) {
       expect(framed).toContain(label);
     }
@@ -698,10 +626,7 @@ describe('south-korea geology mountains', () => {
 
 describe('south-korea geology towns and Bulamsan', () => {
   test('highlights Bulamsan with the place label and labels nearby towns', () => {
-    const texts = renderGeology(geologyMarkers.seoulgranite! + 1.5)
-      .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
-      .map((call) => String(call.args[0]));
-    const joined = texts.join('');
+    const joined = geologyText(geologyMarkers.seoulgranite! + 1.5);
     for (const label of [
       '불암산',
       'Bulamsan · 508 m',

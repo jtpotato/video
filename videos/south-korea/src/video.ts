@@ -1,36 +1,51 @@
 /** @layout Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map */
 
-import { arrivalLeg, journeyLayer, lonLatBounds, timeline, video } from '@video/renderer';
+import {
+  arrivalLeg,
+  defineScene,
+  journeyLayer,
+  lonLatBounds,
+  timeline,
+  video,
+} from '@video/renderer';
 
-import { line4 } from './data/line4.ts';
-import { arrivalView, attributions, drawBasemap, drawLine4 } from './map.ts';
-import { pinStyle } from './pins.ts';
-import { stationStyle, theme } from './theme.ts';
+import { loadBasemap } from './data/basemap.ts';
+import { loadLine4 } from './data/line4.ts';
+import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
+import { loadPinStyles } from './pins.ts';
+import { theme } from './theme.ts';
 
 const cues = timeline({
   trainApproach: 0.15,
-  trainArrives: 6.55,
+  trainArrives: ['trainApproach', 6.4],
 });
 
-const arrival = arrivalLeg({
-  points: line4,
-  start: 'trainApproach',
-  end: 'trainArrives',
-  from: 0.58,
-  pin: pinStyle,
-  station: { ...stationStyle, code: '408' },
-  label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
-});
-
-export default video({
+export default defineScene({
   name: 'south-korea',
-  duration: 7.95,
-  markers: cues,
-  theme,
-  attribution: attributions,
-  camera: [
-    [0, lonLatBounds(line4, 0.13)],
-    [cues.trainArrives, arrivalView],
-  ],
-  render: [drawBasemap, drawLine4, journeyLayer(arrival)],
+  data: {
+    map: async () => ({ basemap: await loadBasemap(), line4: await loadLine4() }),
+    pins: loadPinStyles,
+  },
+  build: ({ map, pins }) => {
+    const layers = createMapLayers(map);
+    const arrival = arrivalLeg({
+      points: map.line4.line4,
+      start: 'trainApproach',
+      end: 'trainArrives',
+      from: 0.58,
+      marker: { pin: pins.pinStyle },
+      stop: byeollaeStop,
+    });
+    return video({
+      name: 'south-korea',
+      duration: cues.end(1.4),
+      markers: cues,
+      theme,
+      camera: [
+        [0, lonLatBounds(map.line4.line4, 0.13)],
+        ['trainArrives', arrivalView],
+      ],
+      render: [layers.basemap, layers.line4, journeyLayer(arrival)],
+    });
+  },
 });

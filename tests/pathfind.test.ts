@@ -9,7 +9,7 @@ import {
   walkPath,
 } from '@video/renderer';
 
-import { basemap } from '../videos/south-korea/src/data/basemap.ts';
+import { loadBasemap } from '../videos/south-korea/src/data/basemap.ts';
 
 const A: [number, number] = [127.0, 37.66];
 const B: [number, number] = [127.001, 37.66];
@@ -39,6 +39,7 @@ const network: GeoJSONFeatureCollection = {
 };
 
 const walkLayers = ['road_path', 'road_minor'];
+const basemap = await loadBasemap();
 
 describe('buildPathGraph', () => {
   test('merges shared vertices and filters features by layer', () => {
