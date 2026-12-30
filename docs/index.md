@@ -16,3 +16,4 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | [Particles and ripples](examples/particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Lazy scene definitions](examples/scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [Theme presets and blending](examples/theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |
+| [Typography layers](examples/typography.md) | Title card, count-up counter, and word/letter kinetic titles. |

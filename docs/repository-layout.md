@@ -26,7 +26,8 @@ video/
 │   │   ├── markers.md
 │   │   ├── particles.md
 │   │   ├── scene-definition.md
-│   │   └── theme-presets.md
+│   │   ├── theme-presets.md
+│   │   └── typography.md
 │   ├── index.md                           # Generated example index from examples/ (do not edit by hand)
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
@@ -41,7 +42,8 @@ video/
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
 │   ├── particles.ts                       # Example: seeded particle bursts and expanding map ripple rings
 │   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
-│   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
+│   ├── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
+│   └── typography.ts                      # Example: titleCard, counter, and kineticTitle typography layers
 ├── guides/
 │   ├── authoring.md                       # Authoring checklist, errors, and helper reference
 │   ├── geology-terrain.md                 # Geology and terrain data loaders and rendering
@@ -176,7 +178,7 @@ video/
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
-│       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
+│       │   │   └── typography.ts          # Declarative typography layers: title cards, animated counters, and kinetic titles
 │       │   ├── map/
 │       │   │   ├── extrude.ts
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
