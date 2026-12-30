@@ -1,0 +1,4 @@
+{
+  "default": "city-sun",
+  "scenes": { "city-sun": "src/video.ts" }
+}

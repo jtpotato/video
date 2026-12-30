@@ -9,6 +9,13 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
+│   ├── city-sun/
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   └── city.ts                # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
+│   │   │   └── video.ts                   # Demo: city-sun — Midtown Manhattan footprints under a sweeping low sun, shadows, and haze
+│   │   ├── package.json
+│   │   └── scenes.json
 │   ├── code-to-video/
 │   │   ├── src/
 │   │   │   ├── source.ts                  # Demo: code-to-video — the snippet this demo types out as its own source
