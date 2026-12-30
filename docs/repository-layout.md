@@ -33,6 +33,20 @@ video/
 │   │   │   └── video.ts                     # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
 │   │   ├── package.json
 │   │   └── scenes.json
+│   ├── quake-film/
+│   │   ├── scripts/
+│   │   │   └── fetch-earth.sh
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-film demo
+│   │   │   ├── film.ts                      # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
+│   │   │   ├── overlay.ts                   # Quake glow cores, great-circle ripple fronts, and a quiet starfield
+│   │   │   ├── planet.ts                    # Real Earth imagery graded to ink and amber, shaded onto an orthographic globe
+│   │   │   ├── quakes.ts                    # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
+│   │   │   ├── type.ts                      # Quake film typography: title block, running date, largest-quake ledger, callout, end card
+│   │   │   └── video.ts                     # Demo: quake-film — thirty days of earthquakes playing out on a real, ink-graded Earth
+│   │   ├── package.json
+│   │   └── scenes.json
 │   ├── quake-pulse/
 │   │   ├── src/
 │   │   │   ├── data/
