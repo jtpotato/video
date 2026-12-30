@@ -21,6 +21,7 @@ export * from './draw/blur.ts';
 export * from './draw/bokeh.ts';
 export * from './draw/cache.ts';
 export * from './draw/dots.ts';
+export * from './draw/earth.ts';
 export * from './draw/effects.ts';
 export * from './draw/extrude.ts';
 export * from './draw/globe.ts';

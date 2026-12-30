@@ -3,6 +3,7 @@
 export * from './audio.ts';
 export * from './camera.ts';
 export * from './chart.ts';
+export * from './earth.ts';
 export * from './effects.ts';
 export * from './extrude.ts';
 export * from './globe.ts';

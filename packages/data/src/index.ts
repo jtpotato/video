@@ -16,6 +16,7 @@ export * from './attribution.ts';
 export * from './cache.ts';
 export * from './dataset.ts';
 export * from './earthquakes.ts';
+export * from './gibs.ts';
 export * from './geology/index.ts';
 export * from './http.ts';
 export * from './osm/buildings.ts';

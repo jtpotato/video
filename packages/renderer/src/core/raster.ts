@@ -1,7 +1,7 @@
 /** @layout Geo-referenced raster image decoding and pixel access */
 
 import type { Attribution } from '../draw/attribution.ts';
-import { loadImage } from './image.ts';
+import { type ImageSource, loadImage } from './image.ts';
 import { createOffscreenSurface } from './platform.ts';
 
 export type RasterBounds = readonly [west: number, south: number, east: number, north: number];
@@ -83,4 +83,48 @@ export async function loadRaster(source: RasterImage): Promise<LoadedRaster> {
     });
   }
   return loaded;
+}
+
+/** @layout Image decoding to RGBA pixels for raster shading */
+
+
+
+export interface RasterPixels {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+const rasterMemo = new Map<string, Promise<RasterPixels>>();
+
+function sourceKey(source: ImageSource): string {
+  return typeof source === 'string' ? source : source.href;
+}
+
+async function decodeRaster(source: ImageSource): Promise<RasterPixels> {
+  const image = await loadImage(source);
+  const { width, height } = image as { width: number; height: number };
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    throw new Error('Raster decoding needs an offscreen canvas; register a canvas platform first');
+  }
+  surface.ctx.drawImage(image, 0, 0);
+  const pixels = surface.ctx.getImageData(0, 0, width, height);
+  return { width, height, data: pixels.data };
+}
+
+export function loadRasterImage(source: ImageSource): Promise<RasterPixels> {
+  const key = sourceKey(source);
+  const existing = rasterMemo.get(key);
+  if (existing) {
+    return existing;
+  }
+  const task = decodeRaster(source);
+  rasterMemo.set(key, task);
+  task.catch(() => rasterMemo.delete(key));
+  return task;
+}
+
+export function clearRasterMemo(): void {
+  rasterMemo.clear();
 }
