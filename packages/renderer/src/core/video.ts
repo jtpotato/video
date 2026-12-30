@@ -8,8 +8,10 @@ import {
   cameraKeyframes,
   type CameraTimedKey,
   resolveCameraTimedKeys,
+  type Size,
 } from './camera.ts';
 import {
+  type Camera3D,
   type Camera3DKey,
   camera3DKeyframes,
   type Camera3DTimedKey,
@@ -29,6 +31,22 @@ import {
   resolveMarkerTime,
   type TimedLayer,
 } from './timeline.ts';
+
+/** Options for `renderFrame()`. */
+export interface RenderFrameOptions {
+  /** Record time-ref uses and map labels for diagnostics (default false); credits are always collected. */
+  record?: boolean;
+}
+
+/** Options for `cameraAt()` / `camera3dAt()`. */
+export interface CameraAtOptions {
+  /** Viewport for key arrays / `JourneyCamera.at` (default `{ width: video.width, height: video.height }`). */
+  viewport?: Size;
+  /** Frame used to evaluate an arbitrary `(frame) => Camera` function; required for such functions. */
+  frame?: Frame;
+  /** Markers for marker-aware keys/functions (default `video.markers`). */
+  markers?: MarkerSource;
+}
 
 /** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec<M extends MarkerSource = MarkerSource> {
@@ -323,41 +341,108 @@ export function video<const M extends MarkerSource | undefined = undefined>(
   return buildVideoSpec({ options, name, duration, camera, camera3d });
 }
 
-function videoCameraKeys(video: VideoSpec): CameraKey[] | undefined {
-  if (!Array.isArray(video.camera)) {
-    return undefined;
-  }
+function viewportOf(video: VideoSpec, options: CameraAtOptions): Size {
+  return options.viewport ?? { width: video.width, height: video.height };
+}
+
+function resolvedCameraKeys(video: VideoSpec, markers: MarkerSource | undefined): CameraKey[] {
   const keys = video.camera as readonly CameraTimedKey[];
   return hasTimedKeys(keys)
-    ? resolveCameraTimedKeys(keys, video.markers, video.name)
+    ? resolveCameraTimedKeys(keys, markers, video.name)
     : (video.camera as CameraKey[]);
 }
 
-function videoCamera3dKeys(video: VideoSpec): Camera3DKey[] | undefined {
-  if (video.camera3d === undefined) {
-    return undefined;
-  }
+function resolvedCamera3dKeys(video: VideoSpec, markers: MarkerSource | undefined): Camera3DKey[] {
   const keys = video.camera3d as readonly Camera3DTimedKey[];
   return hasTimedKeys(keys)
-    ? resolveCamera3DTimedKeys(keys, video.markers, video.name)
-    : video.camera3d;
+    ? resolveCamera3DTimedKeys(keys, markers, video.name)
+    : (video.camera3d as Camera3DKey[]);
 }
 
-function videoCamera(video: VideoSpec, time: number): Camera | undefined {
-  const keys = videoCameraKeys(video);
-  if (keys === undefined) {
-    return undefined;
-  }
-  return cameraKeyframes(time, keys, undefined, { width: video.width, height: video.height });
+interface CameraWithAt {
+  at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
 }
 
-function createRenderFrame(
+function hasCameraAt(camera: unknown): camera is CameraWithAt {
+  return typeof camera === 'function' && typeof (camera as { at?: unknown }).at === 'function';
+}
+
+interface Camera3DWithAt {
+  at(time: number, viewport?: Size, markers?: MarkerSource): Camera3D;
+}
+
+function hasCamera3dAt(camera: unknown): camera is Camera3DWithAt {
+  return typeof camera === 'function' && typeof (camera as { at?: unknown }).at === 'function';
+}
+
+/**
+ * Resolve the 2D camera at `time`: key array via `cameraKeyframes()`, `JourneyCamera.at()`,
+ * or an arbitrary `(frame) => Camera` function evaluated with `options.frame` (required for
+ * such functions; returns undefined without one). Returns undefined when the video has no camera.
+ *
+ * @param video Video spec to resolve the camera for.
+ * @param time Time in seconds.
+ * @param options Viewport override, frame for camera functions, and markers override.
+ */
+export function cameraAt(
   video: VideoSpec,
-  ctx: CanvasRenderingContext2D,
   time: number,
-  creditsEnabled: boolean,
-): Frame {
-  const keys3d = videoCamera3dKeys(video);
+  options: CameraAtOptions = {},
+): Camera | undefined {
+  const viewport = viewportOf(video, options);
+  const markers = options.markers ?? video.markers;
+  if (Array.isArray(video.camera)) {
+    return cameraKeyframes(time, resolvedCameraKeys(video, markers), undefined, viewport);
+  }
+  if (hasCameraAt(video.camera)) {
+    return video.camera.at(time, viewport, markers);
+  }
+  if (typeof video.camera === 'function') {
+    return options.frame === undefined ? undefined : video.camera(options.frame);
+  }
+  return undefined;
+}
+
+/**
+ * Resolve the 3D camera at `time`: key array via `camera3DKeyframes()`, a camera with `.at()`,
+ * or a function evaluated with `options.frame` (required for functions). Returns undefined when
+ * the video has no 3D camera.
+ *
+ * @param video Video spec to resolve the 3D camera for.
+ * @param time Time in seconds.
+ * @param options Viewport override, frame for camera functions, and markers override.
+ */
+export function camera3dAt(
+  video: VideoSpec,
+  time: number,
+  options: CameraAtOptions = {},
+): Camera3D | undefined {
+  const viewport = viewportOf(video, options);
+  const markers = options.markers ?? video.markers;
+  const camera = video.camera3d as unknown;
+  if (Array.isArray(camera)) {
+    return camera3DKeyframes(time, resolvedCamera3dKeys(video, markers), undefined, viewport);
+  }
+  if (hasCamera3dAt(camera)) {
+    return camera.at(time, viewport, markers);
+  }
+  if (typeof camera === 'function') {
+    return options.frame === undefined
+      ? undefined
+      : (camera as (frame: Frame) => Camera3D)(options.frame);
+  }
+  return undefined;
+}
+
+interface RenderFrameContext {
+  ctx: CanvasRenderingContext2D;
+  time: number;
+  creditsEnabled: boolean;
+  record: boolean;
+}
+
+function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame {
+  const { ctx, time, creditsEnabled, record } = context;
   const frame = new Frame(ctx, {
     width: video.width,
     height: video.height,
@@ -366,14 +451,15 @@ function createRenderFrame(
     markers: video.markers,
     safe: attributionSafe(video),
     collectCredits: creditsEnabled,
-    camera: videoCamera(video, time),
-    camera3d:
-      keys3d === undefined
-        ? undefined
-        : camera3DKeyframes(time, keys3d, undefined, { width: video.width, height: video.height }),
+    record,
   });
-  if (typeof video.camera === 'function') {
-    frame.camera = video.camera(frame);
+  const camera = cameraAt(video, time, { viewport: frame.size, frame });
+  if (camera !== undefined) {
+    frame.camera = camera;
+  }
+  const camera3d = camera3dAt(video, time, { viewport: frame.size, frame });
+  if (camera3d !== undefined) {
+    frame.camera3d = camera3d;
   }
   return frame;
 }
@@ -395,9 +481,28 @@ function drawVideoCredits(frame: Frame, video: VideoSpec): void {
   }
 }
 
-/** Render one frame of `video` at `time` into a Canvas2D context. */
-export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
-  const frame = createRenderFrame(video, ctx, time, video.attribution !== false);
+/**
+ * Render one frame of `video` at `time` into a Canvas2D context and return the `Frame`.
+ * Credits are always collected and drawn after render layers; pass `options.record` to
+ * record time-ref uses and map labels on the returned frame for diagnostics.
+ *
+ * @param video Video spec to render.
+ * @param ctx Target Canvas2D context.
+ * @param time Time in seconds.
+ * @param options Recording options (default no recording).
+ */
+export function renderFrame(
+  video: VideoSpec,
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  options: RenderFrameOptions = {},
+): Frame {
+  const frame = createRenderFrame(video, {
+    ctx,
+    time,
+    creditsEnabled: video.attribution !== false,
+    record: options.record ?? false,
+  });
   frame.clear();
   const draw = typeof video.render === 'function' ? video.render : sequence(video.render);
   try {
@@ -409,6 +514,7 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
       cause: error,
     });
   }
+  return frame;
 }
 
 function attributionSafe(video: VideoSpec): Partial<SafeInsets> | undefined {

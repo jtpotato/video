@@ -2,7 +2,7 @@
 
 import { tween } from '../core/animation.ts';
 import { type Camera, identityCamera, lerpCamera, type Size } from '../core/camera.ts';
-import type { Auditable } from '../core/diagnostics.ts';
+import type { Auditable, AuditContext } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import {
   LAYER_TIMING,
@@ -10,6 +10,7 @@ import {
   mergeMarkers,
   type TimedLayer,
 } from '../core/timeline.ts';
+import { auditJourney } from './journey-audit.ts';
 import {
   type JourneyInput,
   type JourneyLeg,
@@ -245,7 +246,14 @@ export function journeyCamera(
       viewport: frame.size,
       markers: mergeMarkers(options.markers, frame.markers),
     })) as JourneyCamera;
-  Object.assign(camera, { at, stateAt, timing, end, spec });
+  Object.assign(camera, {
+    at,
+    stateAt,
+    timing,
+    end,
+    spec,
+    audit: (context: AuditContext) => auditJourney(spec, context),
+  });
   Object.defineProperty(camera, LAYER_TIMING, {
     value: {
       name: 'journey',

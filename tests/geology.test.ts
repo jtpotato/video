@@ -35,6 +35,7 @@ import {
   type PeakLabelSpec,
   placeLabels,
   timeline,
+  validateVideo,
   type VideoSpec,
 } from '@video/renderer';
 
@@ -1520,5 +1521,52 @@ describe('kigamStoryData integration', () => {
     const drawn = (calls.find((call) => call.kind === 'geology')!.value as { data: object }).data;
     expect(attributionOf(drawn)).toEqual([KIGAM_ATTRIBUTION]);
     expect(Object.getOwnPropertyDescriptor(drawn, 'attribution')?.enumerable).toBe(false);
+  });
+});
+
+function numericGeologyStory() {
+  return geologyStory({
+    data: twoUnits(),
+    categories,
+    viewport: { width: 400, height: 300 },
+    duration: 8,
+    targets: [
+      { key: 'granite', at: 2, select: 'granite' },
+      { key: 'schist', at: 5, select: 'schist' },
+    ],
+  });
+}
+
+describe('geologyVideo audit', () => {
+  test('warns when a target window ends past the video duration', () => {
+    const diagnostics = validateVideo(geologyVideo(numericGeologyStory(), { duration: 6 })).filter(
+      (diagnostic) => diagnostic.kind === 'geology-target-out-of-range',
+    );
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        subject: 'schist',
+        time: 8,
+        message: 'Geology target "schist" holds until 8.00s, after the video duration (6s).',
+        hint: 'Raise duration to at least 8.20s or move the marker earlier.',
+      }),
+    );
+  });
+
+  test('warns when a target starts past the video duration', () => {
+    const diagnostics = validateVideo(geologyVideo(numericGeologyStory(), { duration: 4 })).filter(
+      (diagnostic) =>
+        diagnostic.kind === 'geology-target-out-of-range' && diagnostic.subject === 'schist',
+    );
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        subject: 'schist',
+        time: 5,
+        message:
+          'Geology target "schist" starts at 5.00s, after the video duration (4s); it never appears.',
+        hint: 'Move the target marker earlier or raise duration.',
+      }),
+    ]);
   });
 });

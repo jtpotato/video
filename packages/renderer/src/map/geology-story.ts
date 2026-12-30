@@ -8,6 +8,8 @@ import {
   type Camera3DKey,
   fitCamera3DBounds,
 } from '../core/camera3d.ts';
+import type { AuditContext, Diagnostic } from '../core/diagnostics.ts';
+import { registerVideoAudit } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import type { Draw, SceneLayer } from '../core/scene.ts';
 import {
@@ -1132,6 +1134,34 @@ function optionalVideoFields<M extends MarkerSource>(
   return fields;
 }
 
+function geologyAuditDiagnostics(story: GeologyStory, context: AuditContext): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const target of story.targets) {
+    if (target.start > context.duration + 1e-6) {
+      diagnostics.push({
+        severity: 'warning',
+        kind: 'geology-target-out-of-range',
+        subject: target.key,
+        video: context.name,
+        time: target.start,
+        message: `Geology target "${target.key}" starts at ${target.start.toFixed(2)}s, after the video duration (${context.duration}s); it never appears.`,
+        hint: 'Move the target marker earlier or raise duration.',
+      });
+    } else if (target.end > context.duration + 1e-6) {
+      diagnostics.push({
+        severity: 'warning',
+        kind: 'geology-target-out-of-range',
+        subject: target.key,
+        video: context.name,
+        time: target.end,
+        message: `Geology target "${target.key}" holds until ${target.end.toFixed(2)}s, after the video duration (${context.duration}s).`,
+        hint: `Raise duration to at least ${(target.end + 0.2).toFixed(2)}s or move the marker earlier.`,
+      });
+    }
+  }
+  return diagnostics;
+}
+
 export function geologyVideo<M extends MarkerSource = MarkerSource>(
   story: GeologyStory<M>,
   options: GeologyVideoOptions<M> = {},
@@ -1146,5 +1176,7 @@ export function geologyVideo<M extends MarkerSource = MarkerSource>(
     ...attributionOption(story, options),
     ...optionalVideoFields(options),
   };
-  return video(spec as unknown as VideoOptions) as unknown as VideoSpec<M>;
+  const result = video(spec as unknown as VideoOptions) as unknown as VideoSpec<M>;
+  registerVideoAudit(result, (context) => geologyAuditDiagnostics(story, context));
+  return result;
 }

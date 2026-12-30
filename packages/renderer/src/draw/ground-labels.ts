@@ -221,6 +221,7 @@ function drawPrimaryPeak(draw: PeakDraw, box: LabelBox): void {
       primaryStyle: { fontSize: layout.primary },
       secondaryStyle: { fontSize: layout.secondary, letterSpacing: 2.6 * scale },
       plate: { radius: 16 * scale, shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
+      recordLabel: false,
     },
   );
 }
@@ -304,6 +305,23 @@ function shouldShow(candidate: Candidate, overview: boolean): boolean {
   return candidate.label.kind !== 'peak' && candidate.label.major !== false;
 }
 
+function groundLabelText(label: GroundLabel, state: LabelState): string {
+  if (label.kind !== 'peak') {
+    return placeText(label);
+  }
+  if (state.primary && label.detail) {
+    return `${label.name} / ${label.detail}`;
+  }
+  return label.name;
+}
+
+function noteGroundLabel(frame: Frame, label: GroundLabel, state: LabelState, box: LabelBox): void {
+  if (state.alpha <= 0) {
+    return;
+  }
+  frame.noteLabel({ text: groundLabelText(label, state), kind: 'ground', rect: { ...box } });
+}
+
 function drawCandidate(
   frame: Frame,
   candidate: Candidate,
@@ -316,6 +334,7 @@ function drawCandidate(
   const fits = insideSafe(frame, box) && placed.every((other) => !overlaps(other, box));
   if (label.kind === 'peak') {
     drawPeak({ frame, label, anchor, state, options }, box);
+    noteGroundLabel(frame, label, state, box);
     if (!fits) {
       return;
     }
@@ -325,6 +344,7 @@ function drawCandidate(
       return;
     }
     drawPlace(frame, label, anchor, options);
+    noteGroundLabel(frame, label, state, box);
   }
   placed.push(box);
 }

@@ -1,6 +1,7 @@
 /** @layout Frosted-plate stacked place labels */
 
 import type { Vec2 } from '../core/camera.ts';
+import type { LabelRecord } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import type { PlateOptions } from './plate.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
@@ -195,34 +196,42 @@ function drawPlateContent(draw: PlateDraw): void {
   }
 }
 
+function plateLabelText(label: PlaceLabel): string {
+  return hasSecondary(label) ? `${label.primary} / ${label.secondary}` : label.primary;
+}
+
 /**
  * Draw a frosted-plate place label centered at `at` plus the configured offset,
  * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
  * (`scale`, default `frame.mapScale`); a string label draws a single primary line.
  * Omit `offset` to place the plate above `at` with its bottom edge `offsetGap`
  * screen pixels above it; explicit offsets are screen pixels unless `offsetSpace`
- * is `'map'`.
+ * is `'map'`. Returns the drawn plate rect in screen pixels, or undefined when skipped.
  */
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,
   label: StopLabel,
   options: PlaceLabelOptions = {},
-): void {
+): LabelRecord['rect'] | undefined {
   if (!isOnScreen(frame, at)) {
-    return;
+    return undefined;
   }
   const resolved: PlaceLabel = typeof label === 'string' ? { primary: label } : label;
   const scale = options.scale ?? frame.mapScale;
   const styles = labelStyles(frame, options, scale);
   const { width, height, gap } = labelSize(frame, resolved, { styles, options, scale });
   const [cx, cy] = clampToSafe(frame, labelCenter(at, options, scale, height), width, height);
+  const rect = { x: cx - width / 2, y: cy - height / 2, width, height };
+  const alpha = options.alpha ?? 1;
   const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };
-  frame.withAlpha(options.alpha ?? 1, () => {
-    frame.plate(
-      [cx - width / 2, cy - height / 2, width, height],
-      plateOptions(options, scale),
-      () => drawPlateContent(draw),
+  frame.withAlpha(alpha, () => {
+    frame.plate([rect.x, rect.y, rect.width, rect.height], plateOptions(options, scale), () =>
+      drawPlateContent(draw),
     );
   });
+  if (alpha > 0 && options.recordLabel !== false) {
+    frame.noteLabel({ text: plateLabelText(resolved), kind: 'plate', rect });
+  }
+  return rect;
 }

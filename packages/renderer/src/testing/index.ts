@@ -1,12 +1,6 @@
 /** @layout Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries */
 
-import {
-  type Camera,
-  cameraKeyframes,
-  resolveCameraTimedKeys,
-  type Size,
-  type Vec2,
-} from '../core/camera.ts';
+import type { Camera, Size, Vec2 } from '../core/camera.ts';
 import { Frame } from '../core/frame.ts';
 import {
   describeScene,
@@ -17,8 +11,7 @@ import {
   type SceneModule,
   type SceneValue,
 } from '../core/scene-definition.ts';
-import type { MarkerSource } from '../core/timeline.ts';
-import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { cameraAt, renderFrame, type VideoSpec } from '../core/video.ts';
 import { ATTRIBUTION_STRIP } from '../draw/attribution.ts';
 
 export { describeScene, isSceneDefinition, resolveScene };
@@ -132,35 +125,8 @@ export function pinTip(calls: readonly RecordedCall[]): Vec2 {
   throw new Error('Pin tip not found: no moveTo call precedes the pin curve');
 }
 
-interface CameraWithAt {
-  at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
-}
-
 function viewportOf(video: VideoSpec): Size {
   return { width: video.width, height: video.height };
-}
-
-function hasCameraAt(camera: unknown): camera is CameraWithAt {
-  return typeof camera === 'function' && typeof (camera as { at?: unknown }).at === 'function';
-}
-
-function resolveCamera(
-  video: VideoSpec,
-  time: number,
-  viewport: Size,
-  frame?: Frame,
-): Camera | undefined {
-  if (Array.isArray(video.camera)) {
-    const keys = resolveCameraTimedKeys(video.camera, video.markers ?? {}, video.name);
-    return cameraKeyframes(time, keys, undefined, viewport);
-  }
-  if (hasCameraAt(video.camera)) {
-    return video.camera.at(time, viewport, video.markers);
-  }
-  if (typeof video.camera === 'function' && frame !== undefined) {
-    return video.camera(frame);
-  }
-  return undefined;
 }
 
 function createFrame(video: VideoSpec, time: number, ctx: CanvasRenderingContext2D): Frame {
@@ -170,14 +136,18 @@ function createFrame(video: VideoSpec, time: number, ctx: CanvasRenderingContext
     time,
     theme: video.theme,
     markers: video.markers,
-    ...(video.attribution === undefined ? {} : { safe: { bottom: ATTRIBUTION_STRIP } }),
+    safe: video.attribution === false ? undefined : { bottom: ATTRIBUTION_STRIP },
+    collectCredits: video.attribution !== false,
   });
 }
 
-/** Build a Frame at `time` with the video's resolved camera (for `frame.screen(lonLat)` queries). */
+/**
+ * Build a Frame at `time` with the video's resolved camera (for `frame.screen(lonLat)` queries).
+ * Arbitrary camera functions are evaluated on the constructed frame.
+ */
 export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D): Frame {
   const frame = createFrame(video, time, ctx ?? createMockContext().ctx);
-  const camera = resolveCamera(video, time, frame.size, frame);
+  const camera = cameraAt(video, time, { viewport: frame.size, frame });
   if (camera !== undefined) {
     frame.camera = camera;
   }
@@ -190,18 +160,11 @@ export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingCon
  */
 export function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): Camera | undefined {
   const size = viewport ?? viewportOf(video);
-  if (Array.isArray(video.camera)) {
-    const keys = resolveCameraTimedKeys(video.camera, video.markers ?? {}, video.name);
-    return cameraKeyframes(time, keys, undefined, size);
-  }
-  if (hasCameraAt(video.camera)) {
-    return video.camera.at(time, size, video.markers);
-  }
   if (typeof video.camera === 'function') {
     const frame = createFrame(video, time, createMockContext().ctx);
-    return video.camera(frame);
+    return cameraAt(video, time, { viewport: size, frame });
   }
-  return undefined;
+  return cameraAt(video, time, { viewport: size });
 }
 
 /** Render a resolved video at `time` through a mock context (no native canvas). */
@@ -211,8 +174,7 @@ export function captureFrame(
   options?: CaptureOptions,
 ): FrameCapture {
   const mock = createMockContext(options);
-  renderFrame(video, mock.ctx, time);
-  const frame = frameAt(video, time, mock.ctx);
+  const frame = renderFrame(video, mock.ctx, time, { record: options?.record });
   const texts = drawnTexts(mock.calls);
   return {
     calls: mock.calls,

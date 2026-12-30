@@ -396,6 +396,19 @@ export interface ChipOptions {
   dot?: boolean;
 }
 
+interface CalloutRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function noteCallout(frame: Frame, text: string, rect: CalloutRect, alpha: number): void {
+  if (alpha > 0) {
+    frame.noteLabel({ text, kind: 'callout', rect });
+  }
+}
+
 /**
  * Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
  *
@@ -405,13 +418,15 @@ export interface ChipOptions {
  */
 export function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void {
   const layout = chipLayout(frame, text, options);
-  frame.withAlpha(options.alpha ?? 1, () => {
+  const alpha = options.alpha ?? 1;
+  frame.withAlpha(alpha, () => {
     frame.plate(
       [layout.x, layout.y, layout.width, layout.height],
       { radius: layout.height / 2, tintAlpha: 0.8, shadowBlur: 12, shadowOffsetY: 3 },
       () => drawChipContent(frame, text, layout, options),
     );
   });
+  noteCallout(frame, text, layout, alpha);
 }
 
 interface ChipLayout {
@@ -633,8 +648,9 @@ export function drawCallout(frame: Frame, options: CalloutOptions): void {
   const cy = ay + oy;
   const x = cx - width / 2;
   const y = cy - height / 2;
+  const alpha = options.alpha ?? 1;
 
-  frame.withAlpha(options.alpha ?? 1, () => {
+  frame.withAlpha(alpha, () => {
     frame.line([ax, ay], [cx, oy < 0 ? y + height : y], {
       stroke: color,
       lineWidth: 2,
@@ -652,4 +668,5 @@ export function drawCallout(frame: Frame, options: CalloutOptions): void {
       color: frame.theme.foreground,
     });
   });
+  noteCallout(frame, options.text, { x, y, width, height }, alpha);
 }

@@ -13,6 +13,9 @@ import {
   type DiagnosticKind,
   formatDiagnostic,
   type Frame,
+  journeyCamera,
+  journeyLayer,
+  type JourneyLeg,
   type LabelRecord,
   LAYER_TIMING,
   type MarkerSource,
@@ -626,5 +629,125 @@ describe('validateVideo() dedupe and sort', () => {
       ['warning', 'early warning', 2],
       ['warning', 'late warning', 8],
     ]);
+  });
+});
+
+const auditRail: JourneyLeg = {
+  mode: 'rail',
+  points: [
+    [127, 37.5],
+    [127.2, 37.6],
+  ],
+  start: 8,
+  duration: 2.5,
+};
+
+describe('validateVideo() journey audits — path and via', () => {
+  test('reports empty paths and out-of-range via fractions as errors', () => {
+    const empty: JourneyLeg = { mode: 'walk', points: [], start: 0, duration: 1 };
+    const via: JourneyLeg = {
+      mode: 'rail',
+      points: auditRail.points,
+      start: 0,
+      duration: 1,
+      via: [{ fraction: 1.2, label: 'Daejeon' }],
+    };
+    const diagnostics = validateVideo(
+      rawVideo({ duration: 10, render: [journeyLayer([empty, via])] }),
+    );
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        kind: 'journey-empty-path',
+        subject: 'leg 0',
+        message: 'Journey leg 0 (walk) has no path points; walkPath() returned connected: false.',
+      }),
+    );
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        kind: 'journey-via-out-of-range',
+        subject: 'Daejeon',
+        message: 'Journey via stop "Daejeon" has fraction 1.2; fractions must be between 0 and 1.',
+      }),
+    );
+  });
+});
+
+const stopAuditLeg: JourneyLeg = {
+  ...auditRail,
+  duration: 3.9,
+  stop: { label: 'Taipei', labelReveal: 1.6 },
+};
+const zeroAuditLeg: JourneyLeg = {
+  mode: 'rail',
+  points: auditRail.points,
+  start: 5,
+  duration: 0,
+};
+
+describe('validateVideo() journey audits — leg timing', () => {
+  test('reports legs past the duration', () => {
+    const diagnostics = validateVideo(
+      rawVideo({ duration: 11.55, render: [journeyLayer([stopAuditLeg])] }),
+    );
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        kind: 'journey-out-of-range',
+        subject: 'leg 0',
+        time: 11.9,
+        message:
+          'Journey leg 0 (rail) ends at 11.90s, after the video duration (11.55s); the arrival is never shown.',
+      }),
+    );
+  });
+});
+
+describe('validateVideo() journey audits — labels and zero legs', () => {
+  test('reports late stop labels and zero-duration legs', () => {
+    const stopDiagnostics = validateVideo(
+      rawVideo({ duration: 11.55, render: [journeyLayer([stopAuditLeg])] }),
+    );
+    expect(stopDiagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        kind: 'journey-stop-label-out-of-range',
+        subject: 'Taipei',
+        time: 13.5,
+      }),
+    );
+    const zeroOnly = validateVideo(
+      rawVideo({ duration: 10, render: [journeyLayer([zeroAuditLeg])] }),
+    );
+    expect(zeroOnly).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        kind: 'journey-out-of-range',
+        subject: 'leg 0',
+        message: 'Journey leg 0 starts at 5.00s but ends at 5.00s (duration 0.00s).',
+      }),
+    );
+  });
+});
+
+describe('validateVideo() journey audits — attachment', () => {
+  test('attaches audits to JourneyLayer and JourneyCamera', () => {
+    const layer = journeyLayer([auditRail]);
+    expect(typeof layer.audit).toBe('function');
+    const camera = journeyCamera([auditRail], { markers: { go: 0 } });
+    expect(typeof camera.audit).toBe('function');
+    const viaCamera = validateVideo(rawVideo({ duration: 5, camera }));
+    expect(viaCamera).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        kind: 'journey-out-of-range',
+        subject: 'leg 0',
+      }),
+    );
+    const viaLayer = validateVideo(rawVideo({ duration: 5, render: [sequence(layer)] }));
+    expect(viaLayer).toContainEqual(
+      expect.objectContaining({ severity: 'error', kind: 'journey-out-of-range' }),
+    );
   });
 });

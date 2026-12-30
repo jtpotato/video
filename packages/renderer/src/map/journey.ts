@@ -1,9 +1,10 @@
 /** @layout Journey facade: spec, follow-camera, drawing, and timed draw layer */
 
-import type { Auditable } from '../core/diagnostics.ts';
+import type { Auditable, AuditContext } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import { LAYER_TIMING, type MarkerSource, type TimedLayer } from '../core/timeline.ts';
 import { attachSources, type AttributedSource, type SourcedDraw } from '../draw/attribution.ts';
+import { auditJourney } from './journey-audit.ts';
 import { drawJourney, type JourneyResult } from './journey-draw.ts';
 import {
   type JourneyInput,
@@ -73,6 +74,7 @@ export function journeyLayer(
       resolveJourney(spec, time, markers),
     timing: (markers?: MarkerSource): JourneyTiming => journeyTiming(spec, markers),
     end: (markers?: MarkerSource): number => journeyTiming(spec, markers).end,
+    audit: (context: AuditContext) => auditJourney(spec, context),
   }) as JourneyLayer;
   Object.defineProperty(layer, LAYER_TIMING, {
     value: {

@@ -118,6 +118,7 @@ import {
   projectScale3D,
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
+import type { LabelRecord, TimeRefUse } from './diagnostics.ts';
 import { revealAlpha, type RevealOptions } from './scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
@@ -186,6 +187,8 @@ export interface FrameOptions {
    * no-op and `credits` stays empty (immediate `attribution()` still draws).
    */
   collectCredits?: boolean;
+  /** Record time-ref uses and map labels for diagnostics (default false); credits are always collected. */
+  record?: boolean;
 }
 
 interface CreditSink {
@@ -230,6 +233,12 @@ function resolveFadeTiming(duration: number | FadeOptions | undefined): {
   };
 }
 
+function shareRecording(child: Frame, parent: Frame): void {
+  const target = child as unknown as { timeUses: TimeRefUse[]; labels: LabelRecord[] };
+  target.timeUses = parent.timeUses;
+  target.labels = parent.labels;
+}
+
 /**
  * The single drawing surface passed to a video's `render(frame)` function.
  *
@@ -271,6 +280,12 @@ export class Frame {
   camera3d: Camera3D;
   /** Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). */
   readonly safe: SafeInsets;
+  /** True when this frame records time-ref uses and map labels for diagnostics. */
+  readonly record: boolean;
+  /** Recorded time-ref uses (empty unless `record`). */
+  readonly timeUses: TimeRefUse[];
+  /** Recorded map labels (empty unless `record`). */
+  readonly labels: LabelRecord[];
   private alphaDepth = 0;
   private creditSink: CreditSink;
 
@@ -284,6 +299,9 @@ export class Frame {
     this.camera = options.camera ?? { ...identityCamera };
     this.camera3d = options.camera3d ?? { ...identityCamera3D };
     this.safe = resolveSafeInsets(options.safe);
+    this.record = options.record ?? false;
+    this.timeUses = [];
+    this.labels = [];
     this.creditSink = {
       entries: [],
       drawn: [],
@@ -320,18 +338,46 @@ export class Frame {
       camera3d: this.camera3d,
       markers: this.markers,
       safe: this.safe,
+      record: this.record,
     });
     child.creditSink = this.creditSink;
+    shareRecording(child, this);
     return child;
   }
 
   /**
    * Resolve a time reference: seconds, a marker name, or `[name, offset]`.
    *
+   * Records one `'at'` time-ref use when `record` is enabled.
+   *
    * @param ref Time in seconds, a timeline marker name, or a relative `[name, offset]` reference.
    */
   at(ref: TimeRef): number {
-    return resolveMarkerTime(ref, this.markers);
+    const start = resolveMarkerTime(ref, this.markers);
+    this.recordTimeUse({ kind: 'at', ref, start });
+    return start;
+  }
+
+  /**
+   * Record a time-ref use; no-op when not recording.
+   *
+   * @param use Resolved time-ref use to record.
+   */
+  recordTimeUse(use: TimeRefUse): void {
+    if (this.record) {
+      this.timeUses.push(use);
+    }
+  }
+
+  /**
+   * Record a drawn map label; no-op when not recording. Stamps the current frame time.
+   *
+   * @param record Label text, kind, and final screen-pixel rect.
+   */
+  noteLabel(record: Omit<LabelRecord, 'time'>): void {
+    if (this.record) {
+      this.labels.push({ ...record, time: this.time });
+    }
   }
 
   /**
@@ -830,7 +876,9 @@ export class Frame {
    * @param ease Easing function (default `MOTION_EASE` = `easeInOutCubic`).
    */
   tween(start: TimeRef, duration: number, ease?: Easing): number {
-    return tween(this.time, this.timeOf(start), duration, ease ?? MOTION_EASE);
+    const at = this.timeOf(start);
+    this.recordTimeUse({ kind: 'tween', ref: start, start: at, end: at + duration });
+    return tween(this.time, at, duration, ease ?? MOTION_EASE);
   }
 
   /**
@@ -848,12 +896,26 @@ export class Frame {
   stagger(...args: [number, TimeRef, number, number, Easing?] | [FrameStaggerOptions]): number {
     if (typeof args[0] === 'object') {
       const options = args[0] as FrameStaggerOptions;
-      return stagger(this.time, { ...options, start: this.timeOf(options.start) });
+      const at = this.timeOf(options.start);
+      this.recordTimeUse({
+        kind: 'stagger',
+        ref: options.start,
+        start: at,
+        end: at + options.index * options.step + options.duration,
+      });
+      return stagger(this.time, { ...options, start: at });
     }
     const [index, start, step, duration, ease] = args as [number, TimeRef, number, number, Easing?];
+    const at = this.timeOf(start);
+    this.recordTimeUse({
+      kind: 'stagger',
+      ref: start,
+      start: at,
+      end: at + index * step + duration,
+    });
     return stagger(this.time, {
       index,
-      start: this.timeOf(start),
+      start: at,
       step,
       duration,
       ease: ease ?? FADE_EASE,
@@ -883,16 +945,60 @@ export class Frame {
   fade(inAt: TimeRef, outAt?: TimeRef, duration?: number | FadeOptions): number;
   fade(first: TimeRef | RevealOptions, outAt?: TimeRef, duration?: number | FadeOptions): number {
     if (isRevealOptions(first)) {
-      return revealAlpha(this, first);
+      return this.fadeOptions(first);
     }
     const timing = resolveFadeTiming(duration);
+    const at = this.timeOf(first);
+    const out = outAt === undefined ? undefined : this.timeOf(outAt);
+    const end = this.fadeEnd(at, out, {
+      out: timing.fadeOut,
+      hasDuration: duration !== undefined,
+    });
+    this.recordTimeUse({
+      kind: 'fade',
+      ref: first,
+      start: at,
+      ...(end === undefined ? {} : { end }),
+    });
     return fadeWindow(this.time, {
-      inAt: this.timeOf(first),
+      inAt: at,
       inDuration: timing.fadeIn,
-      outAt: outAt === undefined ? Infinity : this.timeOf(outAt),
+      outAt: out ?? Infinity,
       outDuration: timing.fadeOut,
       ease: timing.ease,
     });
+  }
+
+  private fadeOptions(options: RevealOptions): number {
+    const ref = options.in ?? 0;
+    const at = this.timeOf(ref);
+    const out = options.out === undefined ? undefined : this.timeOf(options.out);
+    const end = this.fadeEnd(at, out, {
+      out: options.fadeOut ?? 0.5,
+      hasDuration: options.fadeIn !== undefined,
+      in: options.fadeIn,
+    });
+    this.recordTimeUse({
+      kind: 'fade',
+      ref,
+      start: at,
+      ...(end === undefined ? {} : { end }),
+    });
+    return revealAlpha(this, options);
+  }
+
+  private fadeEnd(
+    start: number,
+    out: number | undefined,
+    fade: { out: number; in?: number; hasDuration: boolean },
+  ): number | undefined {
+    if (out !== undefined) {
+      return out + fade.out;
+    }
+    if (!fade.hasDuration) {
+      return undefined;
+    }
+    return start + (fade.in ?? fade.out);
   }
 
   /**
@@ -903,7 +1009,10 @@ export class Frame {
    * @param options Entrance duration, fade-out timing, and rise distance.
    */
   enter(at: TimeRef, options: EnterOptions = {}): EnterState {
-    const progress = tween(this.time, this.timeOf(at), options.duration ?? 0.4, MOTION_EASE);
+    const start = this.timeOf(at);
+    const duration = options.duration ?? 0.4;
+    this.recordTimeUse({ kind: 'enter', ref: at, start, end: start + duration });
+    const progress = tween(this.time, start, duration, MOTION_EASE);
     const out =
       options.out === undefined
         ? 0

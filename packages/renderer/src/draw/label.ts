@@ -97,6 +97,38 @@ function stringPosition(
   return [anchor.at[0], anchor.at[1] - anchor.top - LABEL_GAP - fontSize / 2];
 }
 
+function horizontalStart(align: CanvasTextAlign, x: number, width: number): number {
+  if (align === 'center') {
+    return x - width / 2;
+  }
+  return align === 'right' || align === 'end' ? x - width : x;
+}
+
+function verticalStart(baseline: CanvasTextBaseline, y: number, height: number): number {
+  if (baseline === 'middle') {
+    return y - height / 2;
+  }
+  return baseline === 'top' || baseline === 'hanging' ? y : y - height;
+}
+
+interface LabelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function stringLabelRect(box: LabelBox, style: TextStyle): LabelBox {
+  const align = style.align ?? 'center';
+  const baseline = style.baseline ?? 'middle';
+  return {
+    x: horizontalStart(align, box.x, box.width),
+    y: verticalStart(baseline, box.y, box.height),
+    width: box.width,
+    height: box.height,
+  };
+}
+
 function drawStringLabel(
   frame: Frame,
   anchor: LabelAnchor,
@@ -107,6 +139,19 @@ function drawStringLabel(
   const style = stringStyle(frame, options, scale);
   const [x, y] = stringPosition(anchor, options, style.fontSize ?? 0, scale);
   frame.text(label, x, y, style);
+  const width = frame.measureText(label, style);
+  const height = (style.fontSize ?? 0) * 1.2;
+  frame.noteLabel({
+    text: label,
+    kind: options.labelKind ?? 'marker',
+    rect: stringLabelRect({ x, y, width, height }, style),
+  });
+}
+
+function plateLabelText(label: PlaceLabel): string {
+  return label.secondary !== undefined && label.secondary.length > 0
+    ? `${label.primary} / ${label.secondary}`
+    : label.primary;
 }
 
 function drawPlateLabel(
@@ -117,20 +162,22 @@ function drawPlateLabel(
 ): void {
   const scale = options.scale ?? frame.mapScale;
   const base = { ...options.labelOptions, scale };
-  if (options.labelOffset !== undefined) {
-    drawPlaceLabel(frame, anchor.at, label, {
-      ...base,
-      offset: options.labelOffset,
-      offsetSpace: options.labelSpace ?? 'screen',
-      recordLabel: false,
-    });
-    return;
+  const rect =
+    options.labelOffset !== undefined
+      ? drawPlaceLabel(frame, anchor.at, label, {
+          ...base,
+          offset: options.labelOffset,
+          offsetSpace: options.labelSpace ?? 'screen',
+          recordLabel: false,
+        })
+      : drawPlaceLabel(frame, [anchor.at[0], anchor.at[1] - anchor.top], label, {
+          ...base,
+          offsetGap: LABEL_GAP,
+          recordLabel: false,
+        });
+  if (rect !== undefined) {
+    frame.noteLabel({ text: plateLabelText(label), kind: 'plate', rect });
   }
-  drawPlaceLabel(frame, [anchor.at[0], anchor.at[1] - anchor.top], label, {
-    ...base,
-    offsetGap: LABEL_GAP,
-    recordLabel: false,
-  });
 }
 
 /**

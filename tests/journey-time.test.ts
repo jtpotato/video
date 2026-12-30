@@ -287,14 +287,23 @@ describe('journeyCamera markers and auditable typing', () => {
     expect(() => bare.at(1, viewport)).toThrow('Timeline marker "depart" is not defined');
   });
 
-  test('journeyLayer and journeyCamera satisfy Auditable without runtime audit', () => {
+  test('journeyLayer and journeyCamera satisfy Auditable and attach runtime audits', () => {
     const layer: JourneyLayer = journeyLayer(legs);
     const camera: JourneyCamera = journeyCamera(legs, options);
     const auditable: Auditable[] = [layer, camera];
     expect(auditable).toHaveLength(2);
-    expect('audit' in layer).toBe(false);
-    expect('audit' in camera).toBe(false);
+    expect(typeof layer.audit).toBe('function');
+    expect(typeof camera.audit).toBe('function');
     expect(layer.sources).toEqual([]);
+    const context = {
+      name: 'test',
+      duration: 10,
+      markers: cues,
+      width: viewport.width,
+      height: viewport.height,
+    };
+    expect(layer.audit!(context)).toEqual([]);
+    expect(camera.audit!(context)).toEqual([]);
   });
 });
 

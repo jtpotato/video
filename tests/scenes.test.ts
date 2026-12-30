@@ -283,11 +283,9 @@ describe('importSceneEntry', () => {
 });
 
 describe('prefetch diagnostics', () => {
-  const rendererUrl = pathToFileURL(resolve('packages/renderer/src/index.ts')).href;
-
   test('logs validateVideo diagnostics once per scene, errors before warnings', async () => {
     const source = (name: string) =>
-      `import { video } from ${JSON.stringify(rendererUrl)};\nexport default video({ name: '${name}', duration: 2, markers: { late: 3 }, camera: [[3, { x: 0 }]], render: () => {} });\n`;
+      `export default { name: '${name}', width: 1920, height: 1080, fps: 60, duration: 2, markers: { late: 3 }, camera: [[3, { x: 0 }]], render: () => {} };\n`;
     const root = tempProject({
       'src/video.ts': source('alpha'),
       'scenes.json': JSON.stringify({ default: 'alpha', scenes: { alpha: 'src/video.ts' } }),
