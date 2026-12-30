@@ -36,4 +36,5 @@ export * from './map/pathfind.ts';
 export * from './map/projection.ts';
 export * from './map/simplify.ts';
 export * from './map/stop.ts';
+export * from './map/terrain.ts';
 export * from './map/transit.ts';

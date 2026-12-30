@@ -321,6 +321,8 @@ Terrain elevation grids from Mapzen/AWS terrarium tiles: minimal PNG decoding, g
 
 Source: `packages/data/src/terrain/fetch.ts`, `packages/data/src/terrain/grid.ts`, `packages/data/src/terrain/load.ts`, `packages/data/src/terrain/png.ts`
 
+Re-exports `TerrainGrid`.
+
 ### `TerrainBBox`
 
 Alias of `BBox` kept for existing imports.
@@ -330,19 +332,6 @@ Alias of `BBox` kept for existing imports.
 ```ts
 type TerrainBBox = BBox
 ```
-
-### `TerrainGrid`
-
-Geographic elevation grid in metres, row-major with the north edge first.
-
-| Field     | Type       | Description                                                                         |
-| --------- | ---------- | ----------------------------------------------------------------------------------- |
-| `bbox`    | `BBox`     | Geographic bounds `[west, south, east, north]` in degrees.                          |
-| `cols`    | `number`   | Number of columns (west to east samples).                                           |
-| `rows`    | `number`   | Number of rows (north to south samples).                                            |
-| `heights` | `number[]` | Row-major elevations in metres (length `cols * rows`, first row is the north edge). |
-| `min`     | `number`   | Lowest elevation in `heights` (metres).                                             |
-| `max`     | `number`   | Highest elevation in `heights` (metres).                                            |
 
 ### `TerrainFetchOptions`
 

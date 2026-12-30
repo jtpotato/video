@@ -24,7 +24,7 @@ Regenerate with `bun run docs:api`; `bun run lint:api` fails when a page is stal
 | [Shapes and plates](shapes-and-plates.md)          | Shape styles, plates, place labels, `drawLabel()`, attributions, and image loading.                       |
 | [Text](text.md)                                    | Text style resolution, font strings, wrapping, drawing, and measurement.                                  |
 | [Caching and platform](caching-and-platform.md)    | Path2D, gradient, and layer caches, plus host canvas platform registration.                               |
-| [Map and GeoJSON](map-and-geo.md)                  | Projection, `BBox`/`GeoBounds`, GeoJSON, basemap/world layers, paths, and pathfinding.                    |
+| [Map and GeoJSON](map-and-geo.md)                  | Projection, `BBox`/`GeoBounds`, GeoJSON, basemap/world layers, terrain hillshade, paths, and pathfinding. |
 | [OSM basemaps and points](osm.md)                  | OSM layers, palettes, theme-driven basemaps, baked basemaps, and points.                                  |
 | [Data library](data.md)                            | `@video/data`: cached OSM/world loaders, attribution, route helpers, bounds, and CLI.                     |
 | [Geology and terrain data](data-geology.md)        | `@video/data`: KIGAM geology and terrain loaders, granite helpers, and `kigamStoryData()`.                |

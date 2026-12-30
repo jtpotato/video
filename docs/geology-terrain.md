@@ -86,6 +86,11 @@ Seoul bbox `[126.6, 37.35, 127.35, 37.85]` yields 1,719 lithology polygons and 2
   256 on the longest side (`size`, `cols`, `rows`, `zoom`, `tileUrl` override).
 - **Sampling**: `sampleTerrain(grid, lon, lat)` bilinearly interpolates metres (clamped to
   the grid bounds).
+- **Rendering**: `terrainLayer(grid, { alpha })` (or `createHillshade(grid, options)`)
+  rasterises a paper-style hillshade from the grid, places it in world space, credits
+  attributed grids automatically, and accepts a number or per-frame function for alpha.
+  Defaults match the print look (north-west light, exaggeration 4, four smoothing passes,
+  sea-level cutoff 2 m, `oversample: 1`); pass `undefined` to `terrainLayer()` to skip.
 
 ## Declarative geology scenes
 

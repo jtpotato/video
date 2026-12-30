@@ -153,6 +153,7 @@ video/
 │       │   │   ├── simplify.ts            # GeoJSON basemap simplification (Douglas-Peucker) and building filtering
 │       │   │   ├── spatial-index.ts       # Uniform-grid spatial index for culling GeoJSON features
 │       │   │   ├── stop.ts                # Journey stop model: symbols, labels, station stops, and stop draw helpers
+│       │   │   ├── terrain.ts             # Terrain hillshade rasterisation and world-space terrain layer
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   ├── testing/
 │       │   │   └── index.ts               # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
