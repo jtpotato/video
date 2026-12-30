@@ -25,6 +25,7 @@ import {
   NATURAL_EARTH_ATTRIBUTION,
   OSM_ATTRIBUTION,
   OWID_ATTRIBUTION,
+  USGS_ATTRIBUTION,
   TERRAIN_ATTRIBUTION,
   type WithAttribution,
   withAttribution,
@@ -67,6 +68,16 @@ import {
   type OwidFetchOptions,
   type OwidFilters,
 } from './owid.ts';
+import {
+  DEFAULT_EARTHQUAKE_MIN_MAGNITUDE,
+  DEFAULT_EARTHQUAKE_WINDOW,
+  EARTHQUAKE_SPEC_VERSION,
+  earthquakeMinMagnitude,
+  type EarthquakeQueryOptions,
+  type EarthquakeRow,
+  earthquakeWindow,
+  USGS_EARTHQUAKE_FEED,
+} from './earthquakes.ts';
 import {
   DEFAULT_PLACES_RESOLUTION,
   filterPlaces,
@@ -210,6 +221,12 @@ export interface GeologyOptions extends KigamFetchOptions {
   validate?: (data: unknown) => boolean;
 }
 
+export interface EarthquakesOptions extends EarthquakeQueryOptions {
+  minMagnitude?: number;
+  window?: EarthquakeQueryOptions['window'];
+  validate?: (data: unknown) => boolean;
+}
+
 export interface OwidOptions extends OwidFetchOptions, OwidFilters {
   chart: string;
   validate?: (data: unknown) => boolean;
@@ -280,6 +297,11 @@ export interface DatasetKit {
   geology<const O extends GeologyOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<GeologyData, O>>;
+  earthquakes<
+    const O extends EarthquakesOptions & DatasetOptions = EarthquakesOptions & DatasetOptions,
+  >(
+    options?: O,
+  ): Dataset<DatasetResult<EarthquakeRow[], O>>;
   owid<const O extends OwidOptions & DatasetOptions>(
     options: O,
   ): Dataset<DatasetResult<OwidData, O>>;
@@ -994,6 +1016,55 @@ function resolvePlacesRequest(
   return { resolution, endpoint, params, defaultFile, cache };
 }
 
+function earthquakesParams(options: EarthquakesOptions, owner: string): CacheParams {
+  const params: CacheParams = {
+    minMagnitude: earthquakeMinMagnitude(options.minMagnitude),
+  };
+  if (options.start !== undefined || options.end !== undefined) {
+    if (options.start !== undefined) {
+      params.start = options.start;
+    }
+    if (options.end !== undefined) {
+      params.end = options.end;
+    }
+  } else {
+    params.window = earthquakeWindow(options.window ?? DEFAULT_EARTHQUAKE_WINDOW);
+  }
+  if (options.bbox !== undefined) {
+    params.bbox = [...osmBBox(options.bbox, owner)];
+  }
+  return params;
+}
+
+export function earthquakesDataset(
+  options: EarthquakesOptions & DatasetOptions = {},
+  context: DatasetFactoryContext = {},
+): Dataset<WithAttribution<EarthquakeRow[]>> {
+  const params = earthquakesParams(options, context.owner ?? 'earthquakes()');
+  const defaultFile = `earthquakes-${paramsHash(params)}.json`;
+  const cache = resolveDatasetCache(options.cache, defaultFile, context);
+  const adapter = adapterForKind('earthquakes');
+  const validate = combineValidate((data) => adapter.validate(data, params), options.validate);
+  const spec: InternalDatasetSpec<EarthquakeRow[]> = {
+    kind: 'earthquakes',
+    label: options.label,
+    params,
+    version: EARTHQUAKE_SPEC_VERSION,
+    source: options.endpoint ?? USGS_EARTHQUAKE_FEED,
+    attribution: [USGS_ATTRIBUTION],
+    defaultFile,
+    cache,
+    validate,
+    validateLegacy: validate,
+    options: pickDatasetOptions(options),
+    onProgress: context.onProgress,
+    envelopeMeta: context.envelopeMeta !== false,
+    fetch: (hint) =>
+      adapter.adapt(params, adapterContext(options, hint)) as Promise<EarthquakeRow[]>,
+  };
+  return createDescriptor(spec);
+}
+
 function owidParams(options: OwidOptions): CacheParams {
   const params: CacheParams = { chart: owidChart(options.chart) };
   const entities = owidEntities(options.entities);
@@ -1271,6 +1342,8 @@ export function datasets(metaUrl: string | URL, options: DatasetKitOptions = {})
       terrainDataset(factoryOptions, context)) as unknown as DatasetKit['terrain'],
     geology: ((factoryOptions: GeologyOptions & DatasetOptions) =>
       geologyDataset(factoryOptions, context)) as unknown as DatasetKit['geology'],
+    earthquakes: ((factoryOptions: EarthquakesOptions & DatasetOptions = {}) =>
+      earthquakesDataset(factoryOptions, context)) as unknown as DatasetKit['earthquakes'],
     owid: ((factoryOptions: OwidOptions & DatasetOptions) =>
       owidDataset(factoryOptions, context)) as unknown as DatasetKit['owid'],
     places: ((factoryOptions: PlacesOptions & DatasetOptions = {}) =>

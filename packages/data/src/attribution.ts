@@ -37,6 +37,13 @@ export const OWID_ATTRIBUTION: Attribution = {
   licence: 'CC BY 4.0',
 };
 
+/** Attribution for earthquake events from the USGS Earthquake Hazards Program (public domain). */
+export const USGS_ATTRIBUTION: Attribution = {
+  text: 'USGS Earthquake Hazards Program',
+  url: 'https://earthquake.usgs.gov/',
+  licence: 'Public domain',
+};
+
 /** Any loaded data object with its source attributions attached. */
 export type WithAttribution<T> = T & { attribution: Attribution[] };
 

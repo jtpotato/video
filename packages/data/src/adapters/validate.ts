@@ -3,6 +3,7 @@
 import type { GeoJSONFeatureCollection } from '@video/renderer';
 
 import type { BBoxTuple } from '../bounds.ts';
+import type { EarthquakeRow } from '../earthquakes.ts';
 import type { GeologyData } from '../geology/fetch.ts';
 import type { OsmRoute } from '../osm/fetch.ts';
 import type { OwidData } from '../owid.ts';
@@ -117,6 +118,25 @@ export function isOwidData(data: unknown): data is OwidData {
     Array.isArray(data.rows) && data.rows.length > 0,
   ];
   return checks.every(Boolean) && isRecord((data.rows as unknown[])[0]);
+}
+
+function isEarthquakeRow(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.id === 'string' &&
+    typeof value.time === 'string' &&
+    isFiniteNumber(value.lon) &&
+    isFiniteNumber(value.lat) &&
+    isFiniteNumber(value.depthKm) &&
+    isFiniteNumber(value.mag) &&
+    typeof value.place === 'string'
+  );
+}
+
+export function isEarthquakeRows(data: unknown): data is EarthquakeRow[] {
+  return Array.isArray(data) && data.every(isEarthquakeRow);
 }
 
 export function isGeologyData(data: unknown): data is GeologyData {

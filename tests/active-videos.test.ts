@@ -331,7 +331,6 @@ describe('repository demos', () => {
     expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual(
       active.map((project) => ({ project, script: 'verify', args: [] })),
     );
-    ]);
     expect(
       planRuns({ root: REPO_ROOT, action: 'verify', targets: ['hello'], dir: 'demos' }),
     ).toEqual([{ project: 'hello', script: 'verify', args: [] }]);
