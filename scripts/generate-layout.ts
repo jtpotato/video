@@ -33,6 +33,8 @@ const NOTES: Record<string, string> = {
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
   'docs/repository-layout.md':
     'Generated file tree with descriptions from @layout comments (do not edit by hand)',
+  'docs/index.md': 'Generated example index from examples/ (do not edit by hand)',
+  'docs/examples': 'Generated example pages from examples/ (do not edit by hand)',
 };
 
 interface Entry {

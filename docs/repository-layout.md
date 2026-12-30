@@ -14,41 +14,32 @@ video/
 │       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
 │       └── package.json
 ├── docs/
-│   ├── api/
-│   │   ├── animation-and-camera.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── benchmark.md                   # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── caching-and-platform.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── camera-3d-and-geology.md       # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
-│   │   ├── data-geology.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── diagnostics.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── geology-stories.md             # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── host-cheatsheet.md             # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
-│   │   ├── host-cli.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── host-preview.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── index.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── journeys.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── layers.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── osm.md                         # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── scene-definitions.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── scenes.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── shapes-and-plates.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── testing.md                     # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── text.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── theme.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   ├── transit-and-pins.md            # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   │   └── video-and-spec.md              # Generated API reference page from renderer JSDoc (do not edit by hand)
-│   ├── authoring.md
-│   ├── geology-terrain.md
-│   ├── installation.md
-│   ├── linting.md
-│   ├── osm.md
-│   ├── rendering-engine-research.md
-│   ├── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
-│   └── walkthrough-map-scene.md
+│   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
+│   │   ├── animatable.md
+│   │   ├── datasets.md
+│   │   ├── layers.md
+│   │   ├── map-layers.md
+│   │   ├── markers.md
+│   │   ├── scene-definition.md
+│   │   └── theme-presets.md
+│   ├── index.md                           # Generated example index from examples/ (do not edit by hand)
+│   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
+├── examples/
+│   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
+│   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
+│   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
+│   ├── markers.ts                         # Example: named timeline markers with relative offsets
+│   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
+│   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
+├── guides/
+│   ├── authoring.md                       # Authoring checklist, errors, and helper reference
+│   ├── geology-terrain.md                 # Geology and terrain data loaders and rendering
+│   ├── installation.md                    # Installation guide: prerequisites, clone/template, local checkout
+│   ├── linting.md                         # Linting, formatting, generated docs, and verification workflow
+│   ├── osm.md                             # OSM basemaps, routes, caching, and layer reference
+│   ├── rendering-engine-research.md       # Rendering engine research notes and alternative backends
+│   └── walkthrough-map-scene.md           # Worked walkthrough: build a map scene from scratch
 ├── packages/
 │   ├── data/
 │   │   ├── src/
@@ -191,20 +182,17 @@ video/
 │       ├── package.json                   # Exports, bin, build scripts, and dependencies
 │       └── tsconfig.build.json            # Emits dist ESM + .d.ts for Node/bundlers
 ├── scripts/
-│   ├── api-docs/
-│   │   ├── parse.ts                       # Lightweight TypeScript declaration and JSDoc scanner for API docs
-│   │   └── render.ts                      # Markdown renderer for the generated API reference
 │   ├── bench-ktx-zoom.ts                  # Repeatable benchmark for ktx city-zoom frame time
 │   ├── bench-scenes.ts                    # Repeatable benchmark for the active video scenes
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
-│   ├── generate-api-docs.ts               # Generates the comprehensive API reference from renderer JSDoc
+│   ├── examples-docs.ts                   # Generates docs/ from runnable examples/ integration checks
 │   ├── generate-layout.ts                 # Generates the repository layout doc from optional @layout header comments
 │   └── run-videos.ts                      # Runs root video scripts against active projects or explicit targets
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
-│   │   │   └── video.ts                   # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: docs/walkthrough-map-scene.md)
+│   │   │   └── video.ts                   # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: guides/walkthrough-map-scene.md)
 │   │   └── package.json                   # Reference video scripts and dependencies
 │   ├── singapore/
 │   │   ├── src/

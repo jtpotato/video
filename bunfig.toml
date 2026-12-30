@@ -25,5 +25,5 @@ sortImports = true
 ignorePatterns = [
   "videos/genshin-visions/**",
   "videos/south-korea/src/data/basemap.json",
-  "docs/api/**",
+  "docs/**",
 ]

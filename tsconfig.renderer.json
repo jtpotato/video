@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node", "bun"]
   },
-  "include": ["packages/renderer/src", "packages/data/src", "tests", "scripts"],
+  "include": ["packages/renderer/src", "packages/data/src", "tests", "scripts", "examples"],
   "exclude": ["**/node_modules", "**/.bun-cache", "**/dist", "**/output"]
 }

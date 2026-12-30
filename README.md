@@ -28,7 +28,7 @@ deterministic 60fps H.264 exports.
 
 ## Installation
 
-See [docs/installation.md](docs/installation.md) for prerequisites (Bun and
+See [guides/installation.md](guides/installation.md) for prerequisites (Bun and
 ffmpeg), cloning the repo or using it as a template, and referencing the
 renderer from a local checkout in an existing project.
 
@@ -66,8 +66,8 @@ export default defineScene({
 ```
 
 For a blank page to a verified scene, follow
-[docs/walkthrough-map-scene.md](docs/walkthrough-map-scene.md); the full checklist and
-common errors are in [docs/authoring.md](docs/authoring.md).
+[guides/walkthrough-map-scene.md](guides/walkthrough-map-scene.md); the full checklist and
+common errors are in [guides/authoring.md](guides/authoring.md).
 
 The preview page is generated from the project's scene registry — no `index.html` or
 `src/main.ts` needed. A project's scenes live in `scenes.json` (a map of scene names
@@ -251,15 +251,15 @@ inactive reference projects like `map-starter`.
 | `bun run active`            | List active video projects from `videos.json`                                          |
 | `bun run ci:local`          | Full local/agent check: build, lint, typecheck, test, and verify active videos         |
 | `bun run ci:github`         | GitHub-tier check: renderer/data build, lint, typecheck, and fixture tests (no videos) |
-| `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and API-doc checks in parallel         |
+| `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and example-doc checks in parallel     |
 | `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel (no build or video verify)       |
 | `bun run check:changed`     | Same, but tests only affected files (`bun test --parallel --changed`)                  |
 | `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                      |
 | `bun run test`              | `bun test --parallel` unit and Skia smoke checks                                       |
 | `bun run bench`             | Renderer performance benchmarks with baseline comparison                               |
 | `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                          |
-| `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc             |
-| `bun run lint:api`          | Verify `docs/api/` matches the generator output without rewriting it                   |
+| `bun run docs:examples`     | Regenerate `docs/index.md` and `docs/examples/` from the runnable examples             |
+| `bun run lint:docs`         | Verify `docs/` matches the examples generator output without rewriting it              |
 
 ### Per-project commands
 
@@ -339,9 +339,9 @@ render errors, non-finite numbers, or non-determinism.
 
 ## API at a glance
 
-The complete generated API reference — signatures, option fields, defaults, examples,
-host helpers, and CLI flags — lives in [docs/api/index.md](docs/api/index.md), split into
-one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md)).
+Runnable integration examples against the public API live in [`examples/`](examples/);
+`docs/` is generated from them (plus the repository layout) and is not meant for agents.
+[`AGENTS.md`](AGENTS.md) carries the compact cheat sheet and agent workflow.
 
 - **`defineScene()` / `video()` / `f`** — one import; `defineScene({ name, data, build })`
   keeps loaders lazy and `build()` returns `video({ duration, markers, render })`, which
@@ -382,7 +382,7 @@ flightPinStyle, basemapOptions }`), `geologyVideo`, `cameraForSpan`, `routeStops
   duration/markers/viewport/attribution into `geologyVideo()` (which accepts `underlays`,
   `overlays`, `render`, `width`/`height`/`fps`). `kigamStoryData(geology)` from
   `@video/data` spreads the KIGAM categories, classifier, data, and credits into the
-  story; see [docs/geology-terrain.md](docs/geology-terrain.md).
+  story; see [guides/geology-terrain.md](guides/geology-terrain.md).
 - **Data** — `@video/data` fetches and prepares data in renderer-compatible shapes:
   `loadOsmBasemap` / `loadOsmBasemaps`, `loadOsmRoute` / `loadOsmRoutes`, `loadGeology`,
   and `loadTerrain` auto-fetch and cache data (gitignored JSON under `src/data/`, resolved
@@ -391,8 +391,8 @@ flightPinStyle, basemapOptions }`), `geologyVideo`, `cameraForSpan`, `routeStops
   metadata-validated cache envelope (mismatched params refetch; legacy files load with a
   one-time warning; resolved loads are memoized). `loadOsmBasemap` accepts simplification
   options, `persistSimplify`, and coordinate `precision`; route loaders fall back through
-  localized name/ref tags for station names. See [docs/osm.md](docs/osm.md) and
-  [docs/geology-terrain.md](docs/geology-terrain.md). Drawing stays pure in
+  localized name/ref tags for station names. See [guides/osm.md](guides/osm.md) and
+  [guides/geology-terrain.md](guides/geology-terrain.md). Drawing stays pure in
   `@video/renderer` (`f.osm`, `f.points`, built-in dark/light styles).
 - **Timeline & audio** — named markers declared in code with `timeline()` (offsets
   relative to other markers included; `cues.end(tail)` for durations), jump buttons in
@@ -403,12 +403,11 @@ flightPinStyle, basemapOptions }`), `geologyVideo`, `cameraForSpan`, `routeStops
   `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, and `pinTip` for fast
   fixture tests without Skia.
 
-New to the library? Start with [docs/walkthrough-map-scene.md](docs/walkthrough-map-scene.md)
-for a worked scene, then [docs/authoring.md](docs/authoring.md) for the checklist,
-common errors, and helper cheat sheet.
+New to the library? Start with [guides/walkthrough-map-scene.md](guides/walkthrough-map-scene.md)
+for a worked scene, then [guides/authoring.md](guides/authoring.md) for the checklist,
+common errors, and helper cheat sheet, and [`examples/`](examples/) for runnable API usage.
 
-See [docs/api/index.md](docs/api/index.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
-for the agent workflow, conventions, and compact cheat sheet.
+See [`AGENTS.md`](AGENTS.md) for the agent workflow, conventions, and compact cheat sheet.
 
 ## Modding and extending
 
@@ -418,10 +417,10 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    files, `data/`) and `videos/<name>/scenes.json`.
 2. **Reusable capabilities** go in `packages/renderer/src/` (drawing, animation,
    camera, geographic helpers) or `packages/data/src/` (fetching, caching, data
-   preparation) with TypeScript types, JSDoc, and tests in `tests/`. The renderer never
-   imports `@video/data`. Add JSDoc to public exports and run `bun run docs:api` to
-   update the generated pages under `docs/api/`; keep `AGENTS.md` to the agent-start
-   essentials.
+   preparation) with TypeScript types, tests in `tests/`, and a runnable example in
+   `examples/`. The renderer never imports `@video/data`. No JSDoc/docstrings: add or
+   extend an example and run `bun run docs:examples` to regenerate `docs/`; keep
+   `AGENTS.md` to the agent-start essentials.
 3. **Iterate live** with `bun run dev <name>` (or `bun --filter @video/<name> dev`;
    switch scenes with the tabs in the preview; edits to `packages/renderer/src` are
    picked up immediately), and check every scene with `bun run verify <name>`.
@@ -432,9 +431,9 @@ The intended workflow is to edit one codebase, not to work around a dependency:
    time).
 
 Using an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md) for the workflow,
-conventions, and compact API cheat sheet, and [docs/api/index.md](docs/api/index.md) for the
-complete generated API reference. The agent can change the library and the video in
-the same commit and validate the result with `bun run ci:local`.
+conventions, compact API cheat sheet, and the rule to never read `docs/`; point it at
+[`examples/`](examples/) for runnable API usage. The agent can change the library and
+the video in the same commit and validate the result with `bun run ci:local`.
 
 ## Contributing
 

@@ -95,7 +95,7 @@ stays pure drawing and never imports it.
 
 ## Documentation
 
-- [Installation guide](https://github.com/jtpotato/video/blob/main/docs/installation.md)
+- [Installation guide](https://github.com/jtpotato/video/blob/main/guides/installation.md)
   — prerequisites, cloning the monorepo, and installing `@video/renderer`
 - [Repository README](https://github.com/jtpotato/video#readme) — commands,
   quick start, and modding guide

@@ -1,4 +1,4 @@
-/** @layout Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: docs/walkthrough-map-scene.md) */
+/** @layout Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: guides/walkthrough-map-scene.md) */
 
 import { loadWorldMap } from '@video/data';
 import { defineScene, type Frame, scene, timeline, video } from '@video/renderer';
