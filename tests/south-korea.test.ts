@@ -364,6 +364,12 @@ describe('south-korea flights labels', () => {
     }
   });
 
+  test('draws no graticule coordinate labels', () => {
+    for (const time of [0.2, flightMarkers.arriveTpe!, fixtureFlights.duration - 0.2]) {
+      expect(flightsText(time)).not.toMatch(/\d+°[NSEW]/);
+    }
+  });
+
   test('draws no HUD route chip', () => {
     const leg1 = flightMarkers.departMel! + 2;
     const leg2 = flightMarkers.departTpe! + 2;

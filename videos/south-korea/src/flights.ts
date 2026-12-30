@@ -98,7 +98,11 @@ export default defineScene({
         { text: 'Flight tracks: FlightAware ADS-B', url: 'https://www.flightaware.com' },
       ],
       camera,
-      render: [(f) => f.clear(f.theme.water), worldLayer(world), journeyLayer(trip)],
+      render: [
+        (f) => f.clear(f.theme.water),
+        worldLayer(world, { grid: { labels: false } }),
+        journeyLayer(trip),
+      ],
     });
   },
 });
