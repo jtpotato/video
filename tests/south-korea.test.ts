@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { createCanvas } from '@napi-rs/canvas';
 import { type BBox, isGraniteFeature, kigamCategory, loadGeology } from '@video/data';
 import {
   camera3dAt,
@@ -12,6 +13,7 @@ import {
   markerEntries,
   pointAlongRoute,
   registerCanvasPlatform,
+  renderFrame,
   resetCanvasPlatform,
   validateVideo,
   type Vec2,
@@ -28,6 +30,7 @@ import {
   sceneCameraAt,
 } from '@video/renderer/testing';
 
+import { registerHostPlatform } from '../packages/renderer/src/host/platform.ts';
 import { loadBasemap } from '../videos/south-korea/src/data/basemap.ts';
 import { flightAirports, flightTracks } from '../videos/south-korea/src/data/flight-tracks.ts';
 import { loadKtxSceneData } from '../videos/south-korea/src/data/ktx-scene.ts';
@@ -816,6 +819,94 @@ test.skipIf(!hasSouthKoreaCaches)(
     for (const label of ['동대구', 'Dongdaegu']) {
       expect(text(6.23)).toContain(label);
     }
+  },
+);
+
+const OCEAN_RGB = [216, 228, 236] as const;
+
+function renderScenePixels(video: VideoSpec, time: number): Uint8ClampedArray {
+  registerHostPlatform();
+  try {
+    const canvas = createCanvas(viewport.width, viewport.height);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    renderFrame(video, ctx, time);
+    return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
+  } finally {
+    resetCanvasPlatform();
+  }
+}
+
+function rowSeamFraction(pixels: Uint8ClampedArray, row: number): number {
+  let changed = 0;
+  for (let x = 0; x < viewport.width; x++) {
+    const a = (row * viewport.width + x) * 4;
+    const b = ((row + 1) * viewport.width + x) * 4;
+    const diff =
+      Math.abs(pixels[a]! - pixels[b]!) +
+      Math.abs(pixels[a + 1]! - pixels[b + 1]!) +
+      Math.abs(pixels[a + 2]! - pixels[b + 2]!);
+    if (diff > 20) {
+      changed++;
+    }
+  }
+  return changed / viewport.width;
+}
+
+function maxRowSeam(pixels: Uint8ClampedArray): number {
+  let worst = 0;
+  for (let row = 0; row < viewport.height - 100; row++) {
+    worst = Math.max(worst, rowSeamFraction(pixels, row));
+  }
+  return worst;
+}
+
+function oceanFraction(
+  pixels: Uint8ClampedArray,
+  frame: Frame,
+  points: readonly [number, number][],
+): number {
+  let ocean = 0;
+  let total = 0;
+  for (const [lon, lat] of points) {
+    const [x, y] = frame.screen([lon, lat]);
+    if (x < 0 || x >= viewport.width || y < 0 || y >= viewport.height) {
+      continue;
+    }
+    const index = (Math.round(y) * viewport.width + Math.round(x)) * 4;
+    const diff =
+      Math.abs(pixels[index]! - OCEAN_RGB[0]) +
+      Math.abs(pixels[index + 1]! - OCEAN_RGB[1]) +
+      Math.abs(pixels[index + 2]! - OCEAN_RGB[2]);
+    total++;
+    if (diff < 18) {
+      ocean++;
+    }
+  }
+  return total > 0 ? ocean / total : 0;
+}
+
+function inlandGrid(): [number, number][] {
+  const points: [number, number][] = [];
+  for (let lon = 129.005; lon <= 129.03; lon += 0.0025) {
+    for (let lat = 35.1; lat <= 35.13; lat += 0.0025) {
+      points.push([lon, lat]);
+    }
+  }
+  return points;
+}
+
+test.skipIf(!hasSouthKoreaCaches)(
+  'south-korea cached integration: ktx renders without basemap seams or water over land',
+  async () => {
+    const real = await loadRealData();
+    const video = await resolveScene(ktxScene, { data: { ktx: real.ktxData } });
+    for (const time of [9.3, 3.75]) {
+      expect(maxRowSeam(renderScenePixels(video, time))).toBeLessThan(0.25);
+    }
+    const arrival = video.duration - 0.05;
+    const pixels = renderScenePixels(video, arrival);
+    const frame = frameAt(video, arrival);
+    expect(oceanFraction(pixels, frame, inlandGrid())).toBeLessThan(0.05);
   },
 );
 

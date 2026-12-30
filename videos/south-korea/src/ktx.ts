@@ -4,6 +4,7 @@ import type { OsmLayer, TerrainGrid, WithAttribution } from '@video/data';
 import {
   type BakedBasemap,
   type BBox,
+  bboxViewportCoverage,
   clamp01,
   createBakedBasemap,
   createOffscreenSurface,
@@ -43,13 +44,15 @@ const DETAIL_LAYERS: readonly OsmLayer[] = KTX_DETAIL_LAYERS;
 const REGION_LAYERS: readonly OsmLayer[] = KTX_REGION_LAYERS;
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
-const CLOSE_SPAN = 0.085;
+const CLOSE_SPAN = 0.075;
 const WIDE_SPAN = 2.6;
 const REGION_SPAN_MIN = 0.34;
 const REGION_SPAN_MAX = 0.95;
 const REGION_BAKE_SPAN = 0.2;
 const DETAIL_OVERSAMPLE = 1;
 const REGION_OVERSAMPLE = 0.3;
+const BASEMAP_EDGE_FADE = 0.035;
+const COVERAGE_FADE_START = 0.35;
 
 interface KtxCity {
   detailBbox: BBox;
@@ -66,7 +69,12 @@ interface CityInput {
 }
 
 function createCity({ detailBbox, regionBbox, detailData, regionData }: CityInput): KtxCity {
-  const common = { ...basemapOptions, viewport: VIEWPORT };
+  const common = {
+    ...basemapOptions,
+    viewport: VIEWPORT,
+    edgeFade: BASEMAP_EDGE_FADE,
+    background: theme.land,
+  };
   return {
     detailBbox,
     regionBbox,
@@ -142,41 +150,69 @@ function createCamera(trip: JourneySpec) {
   });
 }
 
-function regionAlpha(span: number): number {
-  return clamp01((REGION_SPAN_MAX - span) / (REGION_SPAN_MAX - REGION_SPAN_MIN));
+function coverageFade(coverage: number): number {
+  const t = clamp01((coverage - COVERAGE_FADE_START) / (1 - COVERAGE_FADE_START));
+  return t * t * (3 - 2 * t);
 }
 
-function detailAlpha(span: number, bbox: BBox): number {
+function basemapAlpha(zoom: number, bbox: BBox, f: Frame): number {
+  return zoom * coverageFade(bboxViewportCoverage(bbox, f.camera, f.size));
+}
+
+function regionAlpha(f: Frame, span: number, bbox: BBox): number {
+  const zoom = clamp01((REGION_SPAN_MAX - span) / (REGION_SPAN_MAX - REGION_SPAN_MIN));
+  return basemapAlpha(zoom, bbox, f);
+}
+
+function detailAlpha(f: Frame, span: number, bbox: BBox): number {
   const coverage = bbox[2] - bbox[0];
-  return clamp01((coverage - span) / (coverage - CLOSE_SPAN));
+  const zoom = clamp01((coverage - span) / (coverage - CLOSE_SPAN));
+  return basemapAlpha(zoom, bbox, f);
 }
 
-function drawCity(f: Frame, city: KtxCity, span: number): void {
-  const region = regionAlpha(span);
-  const detail = detailAlpha(span, city.detailBbox);
-  if (region > 0) {
-    f.withAlpha(region, () => {
-      f.worldRect(city.regionBbox, f.theme.land);
-      city.region(f);
-    });
+interface CityAlphas {
+  region: number;
+  detail: number;
+}
+
+function cityAlphas(f: Frame, city: KtxCity, span: number): CityAlphas {
+  return {
+    region: regionAlpha(f, span, city.regionBbox),
+    detail: detailAlpha(f, span, city.detailBbox),
+  };
+}
+
+function drawCity(f: Frame, city: KtxCity, alphas: CityAlphas): void {
+  if (alphas.region > 0) {
+    f.withAlpha(alphas.region, () => city.region(f));
   }
-  if (detail > 0) {
-    f.withAlpha(detail, () => city.detail(f));
+  if (alphas.detail > 0) {
+    f.withAlpha(alphas.detail, () => city.detail(f));
   }
 }
 
-function createDrawCityBasemaps(
+type CityPicker = (f: Frame) => KtxCity;
+
+function createCityPicker(
   journey: JourneyLayer,
   cities: { seoul: KtxCity; busan: KtxCity },
   switchAfter: number,
-): (f: Frame) => void {
+): CityPicker {
   return (f) => {
+    const fraction = journey.stateAt(f.time, f.markers).legs[0]?.fraction ?? 0;
+    return fraction > switchAfter ? cities.busan : cities.seoul;
+  };
+}
+
+function createDrawCityBasemaps(cityAt: CityPicker): (f: Frame) => void {
+  return (f) => {
+    const city = cityAt(f);
     const span = visibleLonSpan(f.camera, f.size);
-    if (regionAlpha(span) <= 0) {
+    const alphas = cityAlphas(f, city, span);
+    if (alphas.region <= 0 && alphas.detail <= 0) {
       return;
     }
-    const fraction = journey.stateAt(f.time, f.markers).legs[0]?.fraction ?? 0;
-    drawCity(f, fraction > switchAfter ? cities.busan : cities.seoul, span);
+    drawCity(f, city, alphas);
   };
 }
 
@@ -318,6 +354,7 @@ function buildHillshade(grid: TerrainGrid): HillshadeRaster | undefined {
 
 function createTerrainBackdrop(
   terrain: WithAttribution<TerrainGrid> | undefined,
+  cityAt: CityPicker,
 ): (f: Frame) => void {
   let hillshade: HillshadeRaster | null | undefined;
   const terrainRaster = (): HillshadeRaster | undefined => {
@@ -327,7 +364,9 @@ function createTerrainBackdrop(
     return hillshade ?? undefined;
   };
   return (f) => {
-    const alpha = (1 - regionAlpha(visibleLonSpan(f.camera, f.size))) * TERRAIN_OPACITY;
+    const city = cityAt(f);
+    const span = visibleLonSpan(f.camera, f.size);
+    const alpha = (1 - regionAlpha(f, span, city.regionBbox)) * TERRAIN_OPACITY;
     if (alpha <= 0) {
       return;
     }
@@ -355,7 +394,7 @@ function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
   const journey = journeyLayer(trip);
   const camera = createCamera(trip);
   const cities = createCities(ktx);
-  const drawCityBasemaps = createDrawCityBasemaps(journey, cities, ktx.ktx.stops.daejeon.fraction);
+  const cityAt = createCityPicker(journey, cities, ktx.ktx.stops.daejeon.fraction);
   return video({
     name: 'south-korea-ktx',
     duration: cues.end(0.8),
@@ -365,8 +404,8 @@ function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
     render: [
       (f) => f.clear(f.theme.water),
       createBackdrop(ktx.world),
-      createTerrainBackdrop(ktx.terrain),
-      drawCityBasemaps,
+      createTerrainBackdrop(ktx.terrain, cityAt),
+      createDrawCityBasemaps(cityAt),
       journey,
     ],
   });
