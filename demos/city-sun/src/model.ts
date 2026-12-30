@@ -64,6 +64,7 @@ export interface CityModel {
   walls: Map<GeoJSONFeature, string>;
   roofs: Map<GeoJSONFeature, string>;
   roads: Road[];
+  greens: LonLat[][];
   field: HeightField;
   far: FarBox[];
   landmark: Landmark;
@@ -304,7 +305,7 @@ function farBoxes(input: FarInput): FarBox[] {
   const boxes: FarBox[] = [];
   for (let i = 0; i < count; i++) {
     const az = hash01(i * 3.11 + 0.3) * Math.PI * 2;
-    const radius = 1500 + hash01(i * 7.31 + 1.7) * 2300;
+    const radius = 600 + Math.pow(hash01(i * 7.31 + 1.7), 1.25) * 2200;
     const dirX = Math.sin(az);
     const dirY = -Math.cos(az);
     const spike = hash01(i * 9.17 + 4.2) > 0.92 ? 70 + hash01(i * 2.23) * 130 : 0;
@@ -316,7 +317,7 @@ function farBoxes(input: FarInput): FarBox[] {
       halfWidth,
       height: height * unit,
       depth: radius,
-      haze: Math.min(1, (radius - 1200) / 2300),
+      haze: Math.min(1, (radius - 520) / 2300),
     });
   }
   return boxes.sort((a, b) => b.depth - a.depth);
@@ -334,6 +335,20 @@ interface Buckets {
   walls: Map<GeoJSONFeature, string>;
   roofs: Map<GeoJSONFeature, string>;
   fieldInputs: { ring: LonLat[]; height: number }[];
+}
+
+function collectGreens(features: GeoJSONFeature[]): LonLat[][] {
+  const rings: LonLat[][] = [];
+  for (const feature of features) {
+    const geometry = feature.geometry;
+    if (feature.properties?.layer === 'green' && geometry?.type === 'Polygon') {
+      const ring = geometry.coordinates[0] as LonLat[] | undefined;
+      if (ring !== undefined && ring.length > 3) {
+        rings.push(ring);
+      }
+    }
+  }
+  return rings;
 }
 
 function collectRoads(features: GeoJSONFeature[]): Road[] {
@@ -405,8 +420,9 @@ function prepare(input: PrepareInput): CityModel {
   return {
     ...buckets,
     roads: collectRoads(collection.features),
+    greens: collectGreens(collection.features),
     field: buildHeightField(buckets.fieldInputs, { cellMetres: 5 }),
-    far: farBoxes({ centre, unit, count: 640 }),
+    far: farBoxes({ centre, unit, count: 900 }),
     landmark,
     count: raws.length,
     centre,

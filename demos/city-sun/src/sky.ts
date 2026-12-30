@@ -180,12 +180,12 @@ interface CloudSpec {
   tilt: number;
 }
 
-const CLOUDS: CloudSpec[] = Array.from({ length: 17 }, (_, i) => ({
-  az: -118 + i * 6.3 + hash01(i * 2.1) * 4,
-  el: 5.5 + hash01(i * 3.7 + 1) * 15,
-  wide: 5 + hash01(i * 5.3 + 2) * 13,
-  tall: 0.5 + hash01(i * 7.9 + 3) * 1.3,
-  alpha: 0.12 + hash01(i * 11.3) * 0.2,
+const CLOUDS: CloudSpec[] = Array.from({ length: 26 }, (_, i) => ({
+  az: -122 + i * 4.6 + hash01(i * 2.1) * 4,
+  el: 4.5 + hash01(i * 3.7 + 1) * 17,
+  wide: 5 + hash01(i * 5.3 + 2) * 15,
+  tall: 0.55 + hash01(i * 7.9 + 3) * 1.5,
+  alpha: 0.16 + hash01(i * 11.3) * 0.26,
   tone: hash01(i * 13.7 + 5),
   tilt: (hash01(i * 17.1 + 7) - 0.5) * 0.12,
 }));
@@ -199,7 +199,7 @@ function drawCloud(f: Frame, cloud: CloudSpec, horizon: number, pal: SkyPalette)
   const focal = focalOf(f);
   const rx = focal * Math.tan((cloud.wide * Math.PI) / 360) * 1.1;
   const ry = Math.max(4, focal * Math.tan((cloud.tall * Math.PI) / 360));
-  const colour = mixHex(pal.cloud, pal.mid, cloud.tone * 0.5);
+  const colour = mixHex(mixHex(pal.cloud, pal.horizon, 0.35), pal.mid, cloud.tone * 0.4);
   ctx.save();
   ctx.translate(point[0], point[1]);
   ctx.rotate(cloud.tilt);
@@ -284,11 +284,10 @@ export function drawHorizonBand(f: Frame, look: Look, horizon: number): void {
 
 function farBoxVisible(
   f: Frame,
-  box: FarBox,
   width: number,
-  base: { x: number; y: number },
+  base: { x: number; y: number; depth: number },
 ): boolean {
-  if (width > 90 || base.x < -width || base.x > f.width + width) {
+  if (width > 70 || base.depth < 0.045 || base.x < -width || base.x > f.width + width) {
     return false;
   }
   return base.y > -40 && base.y < f.height + 40;
@@ -304,7 +303,7 @@ export function drawSkyline(f: Frame, far: FarBox[], look: Look): void {
       continue;
     }
     const width = Math.max(1.5, box.halfWidth * 2 * f.toScale3d([box.x, box.y, 0]));
-    if (!farBoxVisible(f, box, width, base)) {
+    if (!farBoxVisible(f, width, base)) {
       continue;
     }
     const body = mixHex(mixHex(pal.haze, '#2c3a56', 0.58), pal.zenith, box.haze * 0.35);

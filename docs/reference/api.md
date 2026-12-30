@@ -445,8 +445,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/extrude.ts`
 
-- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1225)
-- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1204)
+- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1239)
+- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1218)
 - `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L60)
 - `interface ExtrudeFacadeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L44)
 - `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L25)

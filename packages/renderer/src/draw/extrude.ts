@@ -996,6 +996,20 @@ function facadeGrid(
   return rows < 1 ? undefined : { rows, cols: Math.max(1, cols) };
 }
 
+function paneFor(
+  base: readonly [number, number, number, number],
+  variant: number,
+): readonly [number, number, number, number] {
+  const style = variant % 4;
+  if (style === 1) {
+    return [0.05, 0.95, 0.34, 0.88];
+  }
+  if (style === 2) {
+    return [0.22, 0.78, 0.18, 0.8];
+  }
+  return base;
+}
+
 function facadeHash(seed: number, row: number, col: number): number {
   const raw = Math.sin(seed * 12.9898 + row * 78.233 + col * 37.719) * 43758.5453;
   return raw - Math.floor(raw);
@@ -1045,7 +1059,7 @@ function buildWallDetail(input: WallDetailInput): WallDetail | undefined {
     return undefined;
   }
   const map = wallMap(p);
-  const pane = facade.pane;
+  const pane = paneFor(facade.pane, context.variant);
   const unlit: number[][] = [];
   const lit: number[][] = [];
   const litAlt: number[][] = [];

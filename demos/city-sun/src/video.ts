@@ -148,6 +148,31 @@ function drawRoad(f: Frame, road: Road, look: Look, width: number): void {
   ctx.globalAlpha = 1;
 }
 
+function drawGreens(f: Frame, model: CityModel, look: Look): void {
+  const { ctx } = f;
+  const green = mixHex(mixHex(look.palette.ground, '#3c523e', 0.72), look.palette.haze, 0.12);
+  for (const ring of model.greens) {
+    ctx.beginPath();
+    let open = false;
+    for (const point of ring) {
+      const p = f.screen3d(point);
+      if (!p.visible) {
+        open = false;
+        continue;
+      }
+      if (open) {
+        ctx.lineTo(p.x, p.y);
+      } else {
+        ctx.moveTo(p.x, p.y);
+        open = true;
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba(green, 0.85);
+    ctx.fill();
+  }
+}
+
 function drawRoads(f: Frame, roads: Road[], look: Look): void {
   for (const road of roads) {
     const width = roadWidth(f, road);
@@ -221,6 +246,7 @@ function drawScene(f: Frame, model: CityModel, look: Look): void {
   drawGround(f, look, horizon);
   drawHorizonBand(f, look, horizon);
   drawSkyline(f, model.far, look);
+  drawGreens(f, model, look);
   drawRoads(f, model.roads, look);
   drawCity(f, model, look);
   drawHaze(f, look, horizon);
@@ -390,6 +416,7 @@ function renderFrame(f: Frame, model: CityModel): void {
     url: 'https://www.openstreetmap.org/copyright',
     licence: 'ODbL',
   });
+  f.drawCredits({ fontSize: 26 });
 }
 
 export default defineScene({
