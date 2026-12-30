@@ -23,9 +23,11 @@ const NOTES: Record<string, string> = {
   'packages/renderer/package.json': 'Exports, bin, build scripts, and dependencies',
   'packages/renderer/tsconfig.build.json': 'Emits dist ESM + .d.ts for Node/bundlers',
   'tsconfig.base.json': 'Shared strict TS options (including the "bun" condition)',
-  'tsconfig.json': 'Single root typecheck across active packages, videos, and tests',
+  'tsconfig.json': 'Single root typecheck across active packages, videos, demos, and tests',
   'tsconfig.renderer.json': 'GitHub-tier typecheck (excludes videos)',
   'videos.json': 'Active video projects included in root scripts and ci:local',
+  'demos.json': 'Active demo projects included in root demo:* scripts',
+  demos: 'Marketing demo samples, separate from videos/* (see demos.json)',
   'videos/south-korea/scenes.json':
     'Scene registry: named video entries and the default preview scene',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',
@@ -115,7 +117,7 @@ function buildTree(paths: string[]): Entry {
       const siblings = isLast ? node.files : node.dirs;
       let next = siblings.get(name);
       if (!next) {
-        next = entry(name, full, collapsed ?? (isLast ? noteFor(full) : ''));
+        next = entry(name, full, collapsed ?? noteFor(full));
         siblings.set(name, next);
       }
       node = next;

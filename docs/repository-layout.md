@@ -8,6 +8,11 @@ video/
 │   ├── workflows/
 │   │   └── ci.yml
 │   └── dependabot.yml
+├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
+│   └── hello/
+│       ├── src/
+│       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│       └── package.json
 ├── docs/
 │   ├── api/
 │   │   ├── animation-and-camera.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -217,10 +222,11 @@ video/
 ├── README.md                              # Project overview, quick start, and rendering diagram
 ├── bun.lock                               # Locked dependency versions
 ├── bunfig.toml
+├── demos.json                             # Active demo projects included in root demo:* scripts
 ├── package.json                           # Workspaces, scripts, and devDependencies
 ├── tests/                                 # bun test suite (unit + Skia smoke checks)
 ├── tsconfig.base.json                     # Shared strict TS options (including the "bun" condition)
-├── tsconfig.json                          # Single root typecheck across active packages, videos, and tests
+├── tsconfig.json                          # Single root typecheck across active packages, videos, demos, and tests
 ├── tsconfig.renderer.json                 # GitHub-tier typecheck (excludes videos)
 └── videos.json                            # Active video projects included in root scripts and ci:local
 ```
