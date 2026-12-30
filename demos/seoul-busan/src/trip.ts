@@ -45,10 +45,21 @@ export interface Trip {
 }
 
 const TRAVEL = { start: cues.trace, end: cues.arrive };
+const SCHEDULE_MINUTES = 135;
+const PACE = 0.363;
 
 export function tripProgress(time: number): number {
   const u = clamp01((time - TRAVEL.start) / (TRAVEL.end - TRAVEL.start));
   return 0.5 - 0.5 * Math.cos(Math.PI * u);
+}
+
+export function clockMinutes(progress: number): number {
+  return SCHEDULE_MINUTES * (progress + (PACE / (2 * Math.PI)) * Math.sin(2 * Math.PI * progress));
+}
+
+export function speedKmh(trip: Trip, progress: number): number {
+  const average = (trip.km * 60) / SCHEDULE_MINUTES;
+  return average / (1 + PACE * Math.cos(2 * Math.PI * progress));
 }
 
 export function pointAt(trip: Trip, time: number): LonLat {

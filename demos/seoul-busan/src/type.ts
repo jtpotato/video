@@ -10,7 +10,16 @@ import {
 } from '@video/renderer';
 
 import { fonts, palette } from './theme.ts';
-import { cues, pointAt, type Trip, tripProgress, type TripStop, tripSummary } from './trip.ts';
+import {
+  clockMinutes,
+  cues,
+  pointAt,
+  speedKmh,
+  type Trip,
+  tripProgress,
+  type TripStop,
+  tripSummary,
+} from './trip.ts';
 
 const MARGIN_X = 120;
 const RIGHT_X = 1800;
@@ -25,7 +34,7 @@ const DISPLAY = {
 } as const;
 const EYEBROW = {
   font: fonts.mono,
-  size: 26,
+  size: 28,
   weight: 500,
   letterSpacing: 7,
   color: palette.accent,
@@ -38,6 +47,21 @@ const CAPTION = {
   letterSpacing: 1.5,
   color: palette.muted,
   baseline: 'alphabetic',
+} as const;
+const KOREAN = {
+  font: fonts.korean,
+  size: 52,
+  weight: 500,
+  baseline: 'alphabetic',
+  color: palette.paper,
+} as const;
+const LATIN = {
+  font: fonts.mono,
+  size: 28,
+  weight: 500,
+  letterSpacing: 4,
+  baseline: 'alphabetic',
+  color: palette.muted,
 } as const;
 
 interface RevealSpec {
@@ -150,39 +174,31 @@ function stationNormal(trip: Trip, stop: TripStop): Vec2 {
   return [dy / length, dx / length];
 }
 
-function drawStationText(f: Frame, label: StationLabel): void {
-  const { stop, origin, normal, alpha } = label;
-  const align = normal[0] >= 0 ? 'left' : 'right';
-  const textX = origin[0] + normal[0] * 58;
-  const textY = origin[1] + normal[1] * 58;
-  f.text(stop.korean, textX, textY + 12, {
-    font: fonts.korean,
-    size: 52,
-    weight: 500,
-    align,
-    baseline: 'alphabetic',
-    color: palette.paper,
-    alpha,
-  });
-  f.text(stop.latin, textX + (normal[0] >= 0 ? 2 : -2), textY + 46, {
-    font: fonts.mono,
-    size: 24,
-    weight: 500,
-    letterSpacing: 4,
-    align,
-    baseline: 'alphabetic',
-    color: palette.muted,
-    alpha,
-  });
-}
-
 function drawStation(f: Frame, label: StationLabel): void {
-  const { origin, normal, alpha } = label;
-  const inner = [origin[0] + normal[0] * 14, origin[1] + normal[1] * 14] as Vec2;
-  const outer = [origin[0] + normal[0] * 46, origin[1] + normal[1] * 46] as Vec2;
-  f.circle(origin, 5.5, { fill: palette.ink, stroke: palette.paper, width: 2, alpha });
-  f.line(inner, outer, { stroke: palette.paper, lineWidth: 1.5, alpha: alpha * 0.55 });
-  drawStationText(f, label);
+  const { stop, origin, normal } = label;
+  const align = normal[0] >= 0 ? 'left' : 'right';
+  const textX = origin[0] + normal[0] * 60;
+  const textY = origin[1] + normal[1] * 60;
+  const korean = { ...KOREAN, align };
+  const latin = { ...LATIN, align };
+  const width = Math.max(f.measureText(stop.korean, korean), f.measureText(stop.latin, latin));
+  const plateX = align === 'left' ? textX - 20 : textX - width - 20;
+  const inner: Vec2 = [origin[0] + normal[0] * 14, origin[1] + normal[1] * 14];
+  const outer: Vec2 = [origin[0] + normal[0] * 48, origin[1] + normal[1] * 48];
+  f.withAlpha(label.alpha, () => {
+    f.circle(origin, 5.5, { fill: palette.ink, stroke: palette.paper, width: 2 });
+    f.line(inner, outer, { stroke: palette.paper, lineWidth: 1.5, alpha: 0.55 });
+    f.plate([plateX, textY - 52, width + 40, 122], {
+      radius: 12,
+      blur: 14,
+      tint: '#0b0c0f',
+      tintAlpha: 0.8,
+      border: 'rgba(243, 238, 228, 0.14)',
+      borderWidth: 1.5,
+    });
+    f.text(stop.korean, textX, textY + 8, korean);
+    f.text(stop.latin, textX + (normal[0] >= 0 ? 2 : -2), textY + 48, latin);
+  });
 }
 
 export function drawStations(f: Frame, trip: Trip): void {
@@ -208,6 +224,8 @@ export function drawReadout(f: Frame, trip: Trip): void {
     return;
   }
   const progress = tripProgress(f.time);
+  const clock = clockText(Math.round(clockMinutes(progress)));
+  const speed = `${Math.round(speedKmh(trip, progress))} km/h`;
   f.text(`${(trip.km * progress).toFixed(1)} km`, RIGHT_X, 124, {
     font: fonts.mono,
     size: 42,
@@ -217,10 +235,10 @@ export function drawReadout(f: Frame, trip: Trip): void {
     color: palette.paper,
     alpha,
   });
-  f.text(clockText(Math.round(135 * progress)), RIGHT_X, 164, {
+  f.text(`${clock} · ${speed}`, RIGHT_X, 166, {
     font: fonts.mono,
     size: 28,
-    letterSpacing: 2,
+    letterSpacing: 1.5,
     align: 'right',
     baseline: 'alphabetic',
     color: palette.muted,
