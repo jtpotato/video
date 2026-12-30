@@ -24,6 +24,7 @@ video/
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
+│   │   ├── particles.md
 │   │   ├── scene-definition.md
 │   │   └── theme-presets.md
 │   ├── index.md                           # Generated example index from examples/ (do not edit by hand)
@@ -38,6 +39,7 @@ video/
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
+│   ├── particles.ts                       # Example: seeded particle field, fountain sparks, and pulsing ripples
 │   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
 │   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
 ├── guides/
@@ -169,7 +171,7 @@ video/
 │       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
-│       │   │   ├── particles.ts           # Declarative particle layers (stubs for the Wave 2 particles thread)
+│       │   │   ├── particles.ts           # Declarative particle and ripple layers
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)

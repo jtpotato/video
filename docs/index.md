@@ -13,5 +13,6 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
+| [Particles and ripples](examples/particles.md) | Seeded drifting particles, a gravity fountain, and glowing concentric ripples. |
 | [Lazy scene definitions](examples/scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [Theme presets and blending](examples/theme-presets.md) | mapStylePresets style every basemap layer; mixTheme blends between looks. |
