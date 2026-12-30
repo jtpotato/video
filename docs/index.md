@@ -9,6 +9,7 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
 | [Camera helpers](examples/camera.md) | cameraTrack, fit, and focus frame a map while follow() drives an inset. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
+| [Extruded buildings](examples/extrude.md) | prism and extrude raise lit 3D solids from footprints over a camera3d orbit, staggered by rise timing. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](examples/markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |

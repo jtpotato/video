@@ -33,6 +33,14 @@ import {
 import { drawText, measureText, resolveTextStyle, type Text } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
 import {
+  drawExtrude,
+  drawPrism,
+  type ExtrudeBuilding,
+  type ExtrudeOptions,
+  type Footprint,
+  type PrismOptions,
+} from '../map/extrude.ts';
+import {
   drawGeoJSON,
   drawGraticule,
   type GeoJSON,
@@ -876,6 +884,14 @@ export class Frame {
   journey(options: JourneyOptions): JourneyResult;
   journey(legOrLegsOrOptions: JourneyInput, options: JourneyLayerOptions = {}): JourneyResult {
     return drawJourney(this, normalizeJourneySpec(legOrLegsOrOptions, options));
+  }
+
+  prism(footprint: Footprint, options: PrismOptions): void {
+    drawPrism(this, footprint, options);
+  }
+
+  extrude(buildings: readonly ExtrudeBuilding[], options: ExtrudeOptions = {}): void {
+    drawExtrude(this, buildings, options);
   }
 
   geology(data: GeoJSON, options: GeologyOptions): void {

@@ -20,6 +20,7 @@ video/
 │   │   ├── camera-track.md
 │   │   ├── camera.md
 │   │   ├── datasets.md
+│   │   ├── extrude.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
@@ -33,6 +34,7 @@ video/
 │   ├── camera-track.ts
 │   ├── camera.ts                          # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── extrude.ts                         # Example: extruded 3D city blocks and a landmark prism over a camera3d orbit
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
@@ -162,7 +164,7 @@ video/
 │       │   │   ├── camera.ts              # Camera track and framing helpers: cameraTrack, fit, focus, follow
 │       │   │   ├── chart.ts               # Declarative chart layers (stubs for the Wave 2 charts thread)
 │       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
-│       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── extrude.ts             # Declarative extruded 3D prism and building layers over the perspective camera
 │       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
@@ -172,6 +174,7 @@ video/
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
 │       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
 │       │   ├── map/
+│       │   │   ├── extrude.ts             # Extruded 3D prisms and buildings projected through the perspective camera
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geology-story.ts       # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
