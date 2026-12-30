@@ -1358,12 +1358,12 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/gibs.ts`
 
-- `const GIBS_ATTRIBUTION` — [src](../../packages/data/src/gibs.ts#L26)
-- `const GIBS_WMS_ENDPOINT` — [src](../../packages/data/src/gibs.ts#L24)
+- `const GIBS_ATTRIBUTION` — [src](../../packages/data/src/gibs.ts#L27)
+- `const GIBS_WMS_ENDPOINT` — [src](../../packages/data/src/gibs.ts#L25)
 - `interface GibsRaster` — [src](../../packages/data/src/gibs.ts#L7)
 - `interface GibsRasterOptions` — [src](../../packages/data/src/gibs.ts#L16)
-- `function gibsRasterSpec( options: GibsRasterOptions, datasetOptions: DatasetOptions = {}): DatasetSpec<GibsRaster>` — [src](../../packages/data/src/gibs.ts#L111)
-- `function gibsRasterUrl(options: GibsRasterOptions): string` — [src](../../packages/data/src/gibs.ts#L53)
+- `function gibsRasterSpec( options: GibsRasterOptions, datasetOptions: DatasetOptions = {}): DatasetSpec<GibsRaster>` — [src](../../packages/data/src/gibs.ts#L132)
+- `function gibsRasterUrl(options: GibsRasterOptions): string` — [src](../../packages/data/src/gibs.ts#L56)
 
 ### `packages/data/src/http.ts`
 

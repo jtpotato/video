@@ -18,6 +18,7 @@ export interface GibsRasterOptions {
   width?: number;
   height?: number;
   format?: 'image/jpeg' | 'image/png';
+  date?: string;
   endpoint?: string;
 }
 
@@ -36,6 +37,7 @@ interface ResolvedRaster {
   width: number;
   height: number;
   format: string;
+  date?: string;
   endpoint: string;
 }
 
@@ -46,6 +48,7 @@ function resolveRaster(options: GibsRasterOptions): ResolvedRaster {
     width,
     height: options.height ?? Math.round(width / 2),
     format: options.format ?? 'image/jpeg',
+    date: options.date,
     endpoint: options.endpoint ?? GIBS_WMS_ENDPOINT,
   };
 }
@@ -63,8 +66,20 @@ export function gibsRasterUrl(options: GibsRasterOptions): string {
     'BBOX=-90,-180,90,180',
     `WIDTH=${raster.width}`,
     `HEIGHT=${raster.height}`,
+    ...(raster.date === undefined ? [] : [`TIME=${encodeURIComponent(raster.date)}`]),
   ].join('&');
   return `${raster.endpoint}?${query}`;
+}
+
+function hasImageMagic(source: string): boolean {
+  const comma = source.indexOf(',');
+  if (comma < 0) {
+    return false;
+  }
+  const head = atob(source.slice(comma + 1, comma + 13));
+  const first = head.charCodeAt(0);
+  const second = head.charCodeAt(1);
+  return (first === 0xff && second === 0xd8) || (first === 0x89 && second === 0x50);
 }
 
 function isGibsRaster(value: unknown): value is GibsRaster {
@@ -75,6 +90,7 @@ function isGibsRaster(value: unknown): value is GibsRaster {
   return (
     typeof raster.source === 'string' &&
     raster.source.startsWith('data:image/') &&
+    hasImageMagic(raster.source) &&
     typeof raster.width === 'number' &&
     typeof raster.height === 'number'
   );
@@ -97,6 +113,11 @@ async function fetchRaster(url: string, raster: ResolvedRaster): Promise<GibsRas
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.length === 0) {
     throw new Error(`GIBS ${raster.layer} returned an empty image`);
+  }
+  const magic = `${bytes[0] ?? 0},${bytes[1] ?? 0}`;
+  if (magic !== '255,216' && magic !== '137,80') {
+    const detail = new TextDecoder().decode(bytes.subarray(0, 240)).replace(/\s+/g, ' ');
+    throw new Error(`GIBS ${raster.layer} returned a non-image response: ${detail}`);
   }
   return {
     layer: raster.layer,
