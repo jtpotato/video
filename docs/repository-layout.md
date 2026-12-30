@@ -9,20 +9,22 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
-│   ├── code-to-video/
+│   ├── hello/
 │   │   ├── src/
-│   │   │   ├── source.ts                  # Demo: code-to-video — the snippet this demo types out as its own source
-│   │   │   └── video.ts                   # Demo: code-to-video — split screen: a snippet types itself out beside the frame it renders
-│   │   ├── package.json
-│   │   └── scenes.json
-│   └── hello/
+│   │   │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│   │   └── package.json
+│   └── quake-pulse/
 │       ├── src/
-│       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
-│       └── package.json
+│       │   ├── data/
+│       │   │   └── quakes.ts              # Declared USGS earthquake dataset for the quake-pulse demo
+│       │   └── video.ts                   # Demo: quake-pulse — 30 days of USGS earthquakes rippling across the Pacific
+│       ├── package.json
+│       └── scenes.json
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
 │   │   ├── datasets.md
+│   │   ├── earthquakes.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
@@ -33,6 +35,7 @@ video/
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── earthquakes.ts                     # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
@@ -50,6 +53,7 @@ video/
 │   ├── data/
 │   │   ├── src/
 │   │   │   ├── adapters/
+│   │   │   │   ├── earthquakes.ts         # Adapter: USGS earthquake feeds to compact time-sorted quake rows
 │   │   │   │   ├── geology.ts             # Adapter: KIGAM 1:50,000 geology (lithology polygons and fault lines)
 │   │   │   │   ├── hints.ts               # Actionable data-fetch hints (command, project path, worktree copy location)
 │   │   │   │   ├── index.ts               # Adapter registry: one entry per dataset kind (add a kind here plus one file)
@@ -89,6 +93,7 @@ video/
 │   │   │   ├── bounds.ts                  # Geographic bounds normalization shared by data loaders and the CLI
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
 │   │   │   ├── dataset.ts                 # Callable lazy dataset descriptors with caching, provenance, and attribution
+│   │   │   ├── earthquakes.ts             # USGS earthquake feeds, compact row adaptation, and point helpers
 │   │   │   ├── http.ts                    # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
 │   │   │   ├── index.ts                   # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
 │   │   │   ├── testing.ts                 # Test helpers for dataset fixtures and cache presence checks
