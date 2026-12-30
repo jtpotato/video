@@ -16,8 +16,6 @@ video/
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
-│   │   ├── camera-follow.md
-│   │   ├── camera-track.md
 │   │   ├── camera.md
 │   │   ├── datasets.md
 │   │   ├── extrude.md
@@ -32,8 +30,6 @@ video/
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
-│   ├── camera-follow.ts
-│   ├── camera-track.ts
 │   ├── camera.ts                          # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
 │   ├── extrude.ts                         # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
@@ -180,7 +176,6 @@ video/
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
 │       │   │   └── typography.ts          # Declarative typography layers: title cards, counters, and kinetic titles
 │       │   ├── map/
-│       │   │   ├── extrude.ts
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geology-story.ts       # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
