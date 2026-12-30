@@ -16,24 +16,32 @@ video/
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
+│   │   ├── camera.md
 │   │   ├── datasets.md
+│   │   ├── extrude.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
 │   │   ├── owid.md
+│   │   ├── particles.md
 │   │   ├── scene-definition.md
-│   │   └── theme-presets.md
+│   │   ├── theme-presets.md
+│   │   └── typography.md
 │   ├── index.md                           # Generated example index from examples/ (do not edit by hand)
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
+│   ├── camera.ts                          # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── extrude.ts                         # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
 │   ├── owid.ts                            # Example: Our World in Data CSV fixture filtered and drawn as population bars
+│   ├── particles.ts                       # Example: seeded particle bursts and expanding map ripple rings
 │   ├── scene-definition.ts                # Example: lazy defineScene with typed data loaders and marker-timed video
-│   └── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
+│   ├── theme-presets.ts                   # Example: mapStylePresets palettes and mixTheme interpolation
+│   └── typography.ts                      # Example: titleCard, counter, and kineticTitle typography layers
 ├── guides/
 │   ├── authoring.md                       # Authoring checklist, errors, and helper reference
 │   ├── geology-terrain.md                 # Geology and terrain data loaders and rendering
@@ -124,9 +132,11 @@ video/
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
+│       │   │   ├── extrude.ts             # Extruded 3D building and prism solids projected through the perspective camera
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
+│       │   │   ├── particles.ts           # Seeded particle fields and expanding map ripple rings
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
@@ -157,18 +167,18 @@ video/
 │       │   │   └── verify.ts              # Frame verification and labeled contact-sheet generation
 │       │   ├── layers/
 │       │   │   ├── audio.ts               # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
-│       │   │   ├── camera.ts              # Camera track and framing helpers (stubs for the Wave 2 motion thread)
+│       │   │   ├── camera.ts              # Camera track and framing helpers: cameraTrack, fit, focus, follow
 │       │   │   ├── chart.ts               # Declarative chart layers (stubs for the Wave 2 charts thread)
 │       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
-│       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
+│       │   │   ├── extrude.ts             # Declarative extruded 3D building and prism layers over the perspective camera
 │       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                 # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
-│       │   │   ├── particles.ts           # Declarative particle layers (stubs for the Wave 2 particles thread)
+│       │   │   ├── particles.ts           # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
-│       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
+│       │   │   └── typography.ts          # Declarative typography layers: title cards, counters, and kinetic titles
 │       │   ├── map/
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts             # GeoJSON and graticule rendering in world coordinates
