@@ -43,27 +43,29 @@ const GOLD = '#ffb703';
 const MUTED = '#8b93a1';
 const GLOW_MIN_POP = 500_000;
 const LABEL_MIN_POP = 5_000_000;
-const LABEL_LIMIT = 14;
+const LABEL_LIMIT = 8;
 const WORLD_MAX_LAT = 85.051129;
 const BAND_DEG = 2;
-const LABEL_NAME_SIZE = 32;
-const LABEL_POP_SIZE = 24;
-const LABEL_HEIGHT = 54;
-const LABEL_PAD = 16;
-const LABEL_GAP = 12;
+const LABEL_NAME_SIZE = 34;
+const LABEL_POP_SIZE = 28;
+const LABEL_HEIGHT = 60;
+const LABEL_PAD = 18;
+const LABEL_GAP = 14;
+const ASIA_VIEW: [number, number, number, number, number] = [88, 2, 142, 44, 0.08];
 
 const cues = timeline({
-  night: 0.4,
-  cities: 1.4,
-  stats: 4.2,
-  asia: 6.0,
-  labels: 8.0,
-  outro: 11.0,
+  night: 0,
+  cities: 1.1,
+  stats: 3.8,
+  asia: 5.4,
+  labels: 7.4,
+  hero: 8.4,
+  outro: 11.2,
 });
 const END = cues.end(1.0);
 const CREDIT_OPTIONS = {
   position: 'bottom-right',
-  fontSize: 24,
+  fontSize: 28,
   color: '#9aa4b5',
   alpha: 0.85,
 } as const;
@@ -74,6 +76,13 @@ interface CityModel {
   count: number;
   population: number;
   maxPopulation: number;
+  region: RegionStats;
+}
+
+interface RegionStats {
+  count: number;
+  population: number;
+  hero: Place | undefined;
 }
 
 interface PlateBox {
@@ -91,6 +100,13 @@ interface CityLabel {
   nameWidth: number;
 }
 
+interface StatPlate {
+  label: string;
+  big: string;
+  caption: string;
+  alpha: number;
+}
+
 interface ViewRect {
   left: number;
   right: number;
@@ -98,16 +114,39 @@ interface ViewRect {
   bottom: number;
 }
 
+const STAT_ZONE: PlateBox = { x: 64, y: 740, width: 700, height: 280 };
 const TITLE_ZONE: PlateBox = { x: 40, y: 30, width: 1040, height: 320 };
+const HERO_ZONE: PlateBox = { x: 1380, y: 380, width: 496, height: 280 };
+
+function regionStats(places: readonly Place[]): RegionStats {
+  const inView = places
+    .filter(
+      (place) =>
+        place.lon >= ASIA_VIEW[0] &&
+        place.lon <= ASIA_VIEW[2] &&
+        place.lat >= ASIA_VIEW[1] &&
+        place.lat <= ASIA_VIEW[3],
+    )
+    .sort((a, b) => b.population - a.population);
+  return {
+    count: inView.length,
+    population: inView.reduce((sum, place) => sum + place.population, 0),
+    hero: inView[0],
+  };
+}
 
 function buildModel(places: readonly Place[]): CityModel {
   const ranked = places.slice().sort((a, b) => b.population - a.population);
+  const region = regionStats(places);
   return {
     glows: ranked.filter((place) => place.population >= GLOW_MIN_POP),
-    labelled: ranked.filter((place) => place.population >= LABEL_MIN_POP),
+    labelled: ranked.filter(
+      (place) => place.population >= LABEL_MIN_POP && place.name !== region.hero?.name,
+    ),
     count: places.length,
     population: places.reduce((sum, place) => sum + place.population, 0),
     maxPopulation: ranked[0]?.population ?? 1,
+    region,
   };
 }
 
@@ -156,10 +195,7 @@ function drawBand(
 }
 
 function drawNightLights(f: Frame, light: NightLights): void {
-  const alpha = f.tween(cues.night, 1.8);
-  if (alpha <= 0) {
-    return;
-  }
+  const alpha = 0.5 + 0.5 * f.tween(cues.night, 1.6);
   const view = viewWorldRect(f);
   const lons: [number, number] = [
     Math.max(-180, (view.left / WORLD_SIZE) * 360 - 182),
@@ -181,6 +217,8 @@ function drawNightLights(f: Frame, light: NightLights): void {
   });
 }
 
+let glowSpriteCache: CanvasImageSource | undefined;
+
 function glowSprite(): CanvasImageSource | undefined {
   const existing = glowSpriteCache;
   if (existing) {
@@ -201,8 +239,6 @@ function glowSprite(): CanvasImageSource | undefined {
   glowSpriteCache = surface.canvas;
   return glowSpriteCache;
 }
-
-let glowSpriteCache: CanvasImageSource | undefined;
 
 function cityGlowRadius(f: Frame, place: Place, maxPopulation: number): number {
   const pixelsPerDegree = f.camera.zoom * (WORLD_SIZE / 360);
@@ -257,10 +293,8 @@ function drawVignette(f: Frame): void {
 }
 
 function drawTitle(f: Frame, model: CityModel): void {
-  const alpha = f.tween(0.15, 0.9) * (1 - f.tween(cues.outro, 0.4));
-  if (alpha <= 0) {
-    return;
-  }
+  const grow = 0.62 + 0.38 * f.tween(0.1, 0.8);
+  const alpha = grow * (1 - f.tween(cues.outro, 0.4));
   titleBlock(
     f,
     'Where the world lives',
@@ -278,15 +312,9 @@ function drawTitle(f: Frame, model: CityModel): void {
   );
 }
 
-function drawStats(f: Frame, model: CityModel): void {
-  const alpha = f.tween(cues.stats, 0.5) * (1 - f.tween(cues.asia + 0.2, 0.4));
-  if (alpha <= 0) {
-    return;
-  }
-  const cities = Math.round(model.count * f.tween(cues.stats, 1));
-  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.3, 1.6);
+function drawStatPlate(f: Frame, plate: StatPlate): void {
   const box: PlateBox = { x: 88, y: 764, width: 640, height: 224 };
-  f.withAlpha(alpha, () => {
+  f.withAlpha(plate.alpha, () => {
     f.plate([box.x, box.y, box.width, box.height], {
       radius: 18,
       tint: '#060910',
@@ -294,24 +322,56 @@ function drawStats(f: Frame, model: CityModel): void {
       border: 'rgba(245, 240, 230, 0.16)',
       shadowBlur: 24,
     });
-    f.text('URBAN POPULATION MAPPED', box.x + 36, box.y + 52, {
-      size: 24,
+    f.text(plate.label, box.x + 36, box.y + 54, {
+      font: demoKit.fonts.mono,
+      size: 28,
       weight: 600,
-      letterSpacing: 4,
+      letterSpacing: 3,
       color: GOLD,
       align: 'left',
     });
-    f.text(`${billions.toFixed(2)} billion`, box.x + 30, box.y + 142, {
+    f.text(plate.big, box.x + 30, box.y + 142, {
       font: demoKit.fonts.display,
       size: 96,
       color: PAPER,
       align: 'left',
     });
-    f.text(`${cities.toLocaleString('en-US')} cities on the map`, box.x + 36, box.y + 194, {
+    f.text(plate.caption, box.x + 36, box.y + 196, {
       size: 28,
       color: MUTED,
       align: 'left',
     });
+  });
+}
+
+function drawWorldStats(f: Frame, model: CityModel): void {
+  const alpha = f.tween(cues.stats, 0.5) * (1 - f.tween(cues.asia - 0.2, 0.5));
+  if (alpha <= 0) {
+    return;
+  }
+  const cities = Math.round(model.count * f.tween(cues.stats, 1));
+  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.3, 1.6);
+  drawStatPlate(f, {
+    label: 'URBAN POPULATION MAPPED',
+    big: `${billions.toFixed(2)} billion`,
+    caption: `${cities.toLocaleString('en-US')} cities on the map`,
+    alpha,
+  });
+}
+
+function drawRegionStats(f: Frame, model: CityModel): void {
+  const start = cues.labels + 0.15;
+  const alpha = f.tween(start, 0.5) * (1 - f.tween(cues.outro, 0.4));
+  if (alpha <= 0) {
+    return;
+  }
+  const cities = Math.round(model.region.count * f.tween(start, 1.2));
+  const millions = (model.region.population / 1e6) * f.tween(start + 0.2, 1.4);
+  drawStatPlate(f, {
+    label: 'ASIA IN VIEW',
+    big: `${Math.round(millions).toLocaleString('en-US')} million`,
+    caption: `${cities} cities inside the frame`,
+    alpha,
   });
 }
 
@@ -328,18 +388,34 @@ function onBoard(box: PlateBox): boolean {
   );
 }
 
+const LABEL_ZONES: readonly PlateBox[] = [TITLE_ZONE, STAT_ZONE, HERO_ZONE];
+
+interface LabelSlot {
+  placed: PlateBox[];
+  avoid: Vec2 | undefined;
+}
+
+function coversPoint(box: PlateBox, point: Vec2, margin: number): boolean {
+  return (
+    point[0] > box.x - margin &&
+    point[0] < box.x + box.width + margin &&
+    point[1] > box.y - margin &&
+    point[1] < box.y + box.height + margin
+  );
+}
+
 function labelOrigins(at: Vec2, width: number): Vec2[] {
   return [
-    [at[0] + 24, at[1] - 46],
-    [at[0] + 24, at[1] + 14],
-    [at[0] - 24 - width, at[1] - 46],
-    [at[0] - 24 - width, at[1] + 14],
-    [at[0] - width / 2, at[1] - 78],
-    [at[0] - width / 2, at[1] + 32],
+    [at[0] + 26, at[1] - 50],
+    [at[0] + 26, at[1] + 16],
+    [at[0] - 26 - width, at[1] - 50],
+    [at[0] - 26 - width, at[1] + 16],
+    [at[0] - width / 2, at[1] - 84],
+    [at[0] - width / 2, at[1] + 36],
   ];
 }
 
-function placeLabel(f: Frame, place: Place, placed: PlateBox[]): CityLabel | undefined {
+function placeLabel(f: Frame, place: Place, slot: LabelSlot): CityLabel | undefined {
   const at = f.screen(placeLocation(place));
   const pop = `${(place.population / 1_000_000).toFixed(1)}M`;
   const nameWidth = f.measureText(place.name, {
@@ -350,10 +426,13 @@ function placeLabel(f: Frame, place: Place, placed: PlateBox[]): CityLabel | und
   const width = nameWidth + LABEL_GAP + popWidth + LABEL_PAD * 2;
   for (const origin of labelOrigins(at, width)) {
     const box: PlateBox = { x: origin[0], y: origin[1], width, height: LABEL_HEIGHT };
-    if (!onBoard(box) || intersects(box, TITLE_ZONE) || placed.some((o) => intersects(box, o))) {
+    const blocked =
+      LABEL_ZONES.some((zone) => intersects(box, zone)) ||
+      (slot.avoid !== undefined && coversPoint(box, slot.avoid, 22));
+    if (!onBoard(box) || blocked || slot.placed.some((other) => intersects(box, other))) {
       continue;
     }
-    placed.push(box);
+    slot.placed.push(box);
     return { at, box, name: place.name, pop, nameWidth };
   }
   return undefined;
@@ -369,16 +448,16 @@ function plateEdge(box: PlateBox, at: Vec2): Vec2 {
 function drawCityLabel(f: Frame, label: CityLabel): void {
   const { at, box, name, pop, nameWidth } = label;
   const midY = box.y + LABEL_HEIGHT / 2;
-  f.line(at, plateEdge(box, at), { stroke: '#ffd28a', width: 1.6, alpha: 0.55 });
-  f.circle(at, 4.5, { fill: GOLD, stroke: '#070a12', width: 2 });
+  f.line(at, plateEdge(box, at), { stroke: '#ffd28a', width: 1.8, alpha: 0.6 });
+  f.circle(at, 5, { fill: GOLD, stroke: '#070a12', width: 2 });
   f.plate(
     [box.x, box.y, box.width, box.height],
     {
-      radius: 12,
+      radius: 14,
       tint: '#060910',
-      tintAlpha: 0.82,
-      border: 'rgba(245, 240, 230, 0.18)',
-      shadowBlur: 18,
+      tintAlpha: 0.84,
+      border: 'rgba(245, 240, 230, 0.2)',
+      shadowBlur: 20,
     },
     () => {
       f.text(name, box.x + LABEL_PAD, midY, {
@@ -404,13 +483,17 @@ function drawLabels(f: Frame, model: CityModel): void {
   if (alpha <= 0) {
     return;
   }
-  const placed: PlateBox[] = [];
+  const hero = model.region.hero;
+  const slot: LabelSlot = {
+    placed: [],
+    avoid: hero === undefined ? undefined : f.screen(placeLocation(hero)),
+  };
   const labels: CityLabel[] = [];
   for (const place of model.labelled) {
     if (labels.length >= LABEL_LIMIT) {
       break;
     }
-    const label = placeLabel(f, place, placed);
+    const label = placeLabel(f, place, slot);
     if (label) {
       labels.push(label);
     }
@@ -419,6 +502,54 @@ function drawLabels(f: Frame, model: CityModel): void {
     for (const label of labels) {
       drawCityLabel(f, label);
     }
+  });
+}
+
+function drawHeroCard(f: Frame, hero: Place, box: PlateBox): void {
+  f.plate([box.x, box.y, box.width, box.height], {
+    radius: 16,
+    tint: '#060910',
+    tintAlpha: 0.84,
+    border: 'rgba(255, 210, 138, 0.32)',
+    shadowBlur: 26,
+  });
+  f.text('LARGEST CITY IN VIEW', box.x + 32, box.y + 52, {
+    font: demoKit.fonts.mono,
+    size: 28,
+    weight: 600,
+    letterSpacing: 3,
+    color: GOLD,
+    align: 'left',
+  });
+  f.text(hero.name, box.x + 28, box.y + 138, {
+    font: demoKit.fonts.display,
+    size: 88,
+    color: PAPER,
+    align: 'left',
+  });
+  f.text(`${(hero.population / 1_000_000).toFixed(1)} million people`, box.x + 32, box.y + 192, {
+    size: 32,
+    color: MUTED,
+    align: 'left',
+  });
+}
+
+function drawHero(f: Frame, model: CityModel): void {
+  const alpha = f.tween(cues.hero, 0.55) * (1 - f.tween(cues.outro, 0.4));
+  const hero = model.region.hero;
+  if (alpha <= 0 || hero === undefined) {
+    return;
+  }
+  const at = f.screen(placeLocation(hero));
+  const box: PlateBox = { x: 1404, y: 404, width: 452, height: 236 };
+  const pulse = clamp01((f.time - cues.hero) / 1.1);
+  if (pulse > 0 && pulse < 1) {
+    f.circle(at, 16 + pulse * 48, { stroke: GOLD, width: 2, alpha: (1 - pulse) * 0.8 * alpha });
+  }
+  f.withAlpha(alpha, () => {
+    f.line(at, plateEdge(box, at), { stroke: GOLD, width: 2, alpha: 0.7 });
+    f.circle(at, 8, { fill: GOLD, stroke: '#070a12', width: 2.5 });
+    drawHeroCard(f, hero, box);
   });
 }
 
@@ -478,7 +609,7 @@ function borderLayer({ world, lights }: SceneSources) {
       borders: (f) => ({
         stroke: '#9cc2ec',
         width: 1,
-        alpha: 0.22 * f.tween(cues.night, 1.8),
+        alpha: 0.22 * (0.6 + 0.4 * f.tween(cues.night, 1.6)),
       }),
     }),
   ];
@@ -493,16 +624,15 @@ function renderLayers(sources: SceneSources) {
     (f: Frame) => drawGlow(f, model),
     drawVignette,
     (f: Frame) => drawTitle(f, model),
-    (f: Frame) => drawStats(f, model),
+    (f: Frame) => drawWorldStats(f, model),
+    (f: Frame) => drawRegionStats(f, model),
     (f: Frame) => drawLabels(f, model),
+    (f: Frame) => drawHero(f, model),
     (f: Frame) => drawEndCard(f, model),
   ];
 }
 
-function creditItems(
-  places: WithAttribution<PlacesData>,
-  lights: NightLights | undefined,
-): AttributionItem[] {
+function creditItems(places: WithAttribution<PlacesData>, lights: NightLights | undefined) {
   if (lights === undefined) {
     return [places.attribution, CREDIT_OPTIONS];
   }
@@ -515,7 +645,6 @@ function buildVideo(
   lights: NightLights | undefined,
 ) {
   const model = buildModel(places.places);
-  const sources: SceneSources = { model, world, lights };
   return video({
     name: 'world-cities',
     width: WIDTH,
@@ -536,10 +665,10 @@ function buildVideo(
     camera: [
       [0, [-172, -58, 172, 74, 0.02]],
       [cues.asia, [-178, -58, 178, 76, 0.02]],
-      [cues.labels, [88, 2, 142, 44, 0.08]],
+      [cues.labels, ASIA_VIEW],
       [END, [92, 5, 140, 42, 0.08]],
     ],
-    render: renderLayers(sources),
+    render: renderLayers({ model, world, lights }),
   });
 }
 
