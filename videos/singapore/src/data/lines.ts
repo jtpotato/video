@@ -1,34 +1,58 @@
-/** @layout OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines */
+/** @layout Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines */
 
-import { loadOsmRoute, type LonLat, routeSegment, routeStation } from '@video/data';
+import {
+  type Attribution,
+  dataDir,
+  loadOsmRoutes,
+  type LonLat,
+  routeSegment,
+  routeStation,
+} from '@video/data';
 
-const [nsl, ewl, tel] = await Promise.all([
-  loadOsmRoute(2312797, { cache: new URL('./route-2312797.json', import.meta.url) }),
-  loadOsmRoute(2312796, { cache: new URL('./route-2312796.json', import.meta.url) }),
-  loadOsmRoute(2383439, { cache: new URL('./route-2383439.json', import.meta.url) }),
-]);
+/** Derived geometry and credits for the three MRT route relations used by the scenes. */
+export interface SingaporeLines {
+  /** OSM relation 2312797: North-South Line (Jurong East -> Marina South Pier). */
+  nslPath: LonLat[];
+  /** OSM relation 2312796: East-West Line (Pasir Ris -> Tuas Link). */
+  ewlPath: LonLat[];
+  /** OSM relation 2383439: Thomson-East Coast Line (Woodlands North -> Sungei Bedok). */
+  telPath: LonLat[];
+  cityHall: LonLat;
+  rafflesPlace: LonLat;
+  shentonWay: LonLat;
+  marinaBay: LonLat;
+  boonLay: LonLat;
+  pioneerLine: LonLat;
+  /** East-West Line track from Boon Lay (EW27) into Pioneer (EW28). */
+  pioneerApproach: LonLat[];
+  /** Thomson-East Coast Line track from Marina Bay (TE20) into Maxwell (TE18). */
+  telApproach: LonLat[];
+  /** Source attributions for the OSM route relations. */
+  lineAttributions: Attribution[];
+}
 
-/** Source attributions for the OSM route relations. */
-export const lineAttributions = [...nsl!.attribution, ...ewl!.attribution, ...tel!.attribution];
-
-/** OSM relation 2312797: North-South Line (Jurong East -> Marina South Pier). */
-export const nslPath: LonLat[] = nsl!.path;
-
-/** OSM relation 2312796: East-West Line (Pasir Ris -> Tuas Link). */
-export const ewlPath: LonLat[] = ewl!.path;
-
-/** OSM relation 2383439: Thomson-East Coast Line (Woodlands North -> Sungei Bedok). */
-export const telPath: LonLat[] = tel!.path;
-
-export const cityHall: LonLat = routeStation(nsl!, 'City Hall');
-export const rafflesPlace: LonLat = routeStation(nsl!, 'Raffles Place');
-export const shentonWay: LonLat = routeStation(tel!, 'Shenton Way');
-export const marinaBay: LonLat = routeStation(tel!, 'Marina Bay');
-export const boonLay: LonLat = routeStation(ewl!, 'Boon Lay');
-export const pioneerLine: LonLat = routeStation(ewl!, 'Pioneer');
-
-/** East-West Line track from Boon Lay (EW27) into Pioneer (EW28). */
-export const pioneerApproach: LonLat[] = routeSegment(ewl!, 'Boon Lay', 'Pioneer').path;
-
-/** Thomson-East Coast Line track from Marina Bay (TE20) into Maxwell (TE18). */
-export const telApproach: LonLat[] = routeSegment(tel!, 'Marina Bay', 'Maxwell').path;
+/** Load the MRT route relations and derive station coordinates and approach tracks. */
+export async function loadLines(): Promise<SingaporeLines> {
+  const routes = await loadOsmRoutes(
+    { nsl: 2312797, ewl: 2312796, tel: 2383439 },
+    { dir: dataDir(import.meta.url) },
+  );
+  return {
+    nslPath: routes.nsl.path,
+    ewlPath: routes.ewl.path,
+    telPath: routes.tel.path,
+    cityHall: routeStation(routes.nsl, 'City Hall'),
+    rafflesPlace: routeStation(routes.nsl, 'Raffles Place'),
+    shentonWay: routeStation(routes.tel, 'Shenton Way'),
+    marinaBay: routeStation(routes.tel, 'Marina Bay'),
+    boonLay: routeStation(routes.ewl, 'Boon Lay'),
+    pioneerLine: routeStation(routes.ewl, 'Pioneer'),
+    pioneerApproach: routeSegment(routes.ewl, 'Boon Lay', 'Pioneer').path,
+    telApproach: routeSegment(routes.tel, 'Marina Bay', 'Maxwell').path,
+    lineAttributions: [
+      ...routes.nsl.attribution,
+      ...routes.ewl.attribution,
+      ...routes.tel.attribution,
+    ],
+  };
+}

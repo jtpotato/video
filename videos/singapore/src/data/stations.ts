@@ -1,6 +1,6 @@
 /** @layout OSM station and campus coordinates for the singapore scenes */
 
-import type { LonLat } from '@video/renderer';
+import type { LonLat } from '@video/data';
 
 /** Maxwell MRT (TE18), OSM way 298087579 centroid. */
 export const maxwellStation: LonLat = [103.8438816, 1.2806224];
