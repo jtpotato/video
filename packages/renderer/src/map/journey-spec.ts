@@ -12,147 +12,88 @@ import type { BusOptions, TrackOptions, TrainOptions } from './transit.ts';
 
 const DEFAULT_DURATION = 2;
 
-/** Travel mode for a journey leg; picks the default path style and stop symbol. */
 export type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
 
-/** Path styling for a journey leg (everything except points, camera, and progress). */
 export type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & {
-  /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */
   underlay?: number;
 };
 
-/** Travelling marker configuration for a journey leg. */
 export type JourneyMarkerStyle =
   | 'pin'
   | 'train'
   | 'bus'
   | false
   | {
-      /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */
       kind?: 'pin' | 'train' | 'bus';
-      /** Pin style used when kind is `'pin'`. */
       pin?: PinStyle;
-      /** Train style used when kind is `'train'`. */
       train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
-      /** Bus marker style used when kind is `'bus'`. */
       bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
     };
 
-/** One leg of a journey: a mode, a lon/lat path, timing, and an optional arrival stop. */
 export interface JourneyLeg {
-  /** Travel mode; picks the default path style and stop symbol. */
   mode: JourneyMode;
-  /** Ordered lon/lat waypoints for this leg. */
   points: LonLat[];
-  /** Travel duration in seconds (default 2). */
   duration?: number;
-  /** End time: seconds, marker name, or `[name, offset]`; `duration = end - start`. */
   end?: TimeRef;
-  /** Absolute start: seconds, marker name, or `[name, offset]`; defaults to previous end + pause. */
   start?: TimeRef;
-  /** Delay after the previous leg arrives (default 0). */
   pause?: number;
-  /** Travel easing (default `MOTION_EASE` = `easeInOutCubic`). */
   ease?: Easing;
-  /** Fraction of the path (0..1) where travel begins (default 0). */
   from?: number;
-  /** Path style, or `false` to skip drawing this leg's path. */
   path?: JourneyPathStyle | false;
-  /** Travelling marker for this leg (default `'pin'`). */
   marker?: JourneyMarkerStyle;
-  /** Stop decoration drawn at this leg's final point. */
   stop?: JourneyStop;
-  /** Intermediate stops faded in and out as the traveller passes them. */
   via?: readonly JourneyVia[];
 }
 
-/** The single journey definition shared by layer, camera, state, and duration. */
 export interface JourneySpec {
-  /** Ordered legs; the marker hands over at shared stops. */
   legs: readonly JourneyLeg[];
-  /** Journey start time (seconds, marker name, or relative ref; default 0). */
   start?: TimeRef;
-  /** Stop decoration at the journey's first point (e.g. an origin station). */
   origin?: JourneyStop;
-  /** Explicit overall progress 0..1 (scrub/test override for timed progress). */
   progress?: number;
 }
 
-/** Journey definition plus draw-time options (`camera`/`alpha` are ignored by state/camera/timing). */
 export interface JourneyOptions extends JourneySpec {
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Opacity multiplier for every drawn element (default 1). */
   alpha?: number;
 }
 
-/** Journey-level options accepted alongside legs by `journeyLayer()`, `f.journey()`, and `journeyCamera()`. */
 export type JourneyLayerOptions = Omit<JourneyOptions, 'legs'>;
 
-/** Accepted anywhere a journey is used: full spec/options, one leg, or a leg list. */
 export type JourneyInput = JourneyOptions | JourneyLeg | readonly JourneyLeg[];
 
-/** One leg resolved to timing and travel progress for a specific moment. */
 export interface ResolvedJourneyLeg {
-  /** Leg specification. */
   leg: JourneyLeg;
-  /** Leg index in `legs`. */
   index: number;
-  /** Leg start time in seconds (0 when progress-driven). */
   start: number;
-  /** Leg arrival time in seconds (0 when progress-driven). */
   end: number;
-  /** `end - start` in seconds. */
   duration: number;
-  /** Un-eased 0..1 travel progress for this leg. */
   raw: number;
-  /** Eased 0..1 travel progress for this leg. */
   progress: number;
-  /** Marker distance fraction along the leg path, 0..1 (includes `from`). */
   fraction: number;
-  /** Whether the marker has reached this leg's end. */
   arrived: boolean;
 }
 
-/** A journey resolved at one moment: per-leg progress plus the travelling marker location. */
 export interface ResolvedJourney {
-  /** Per-leg resolved progress, in spec order. */
   legs: ResolvedJourneyLeg[];
-  /** Index of the active leg (or the leg whose stop the marker rests at during a pause); -1 when empty. */
   index: number;
-  /** Marker lon/lat location at that moment. */
   location: LonLat | undefined;
-  /** Overall journey progress 0..1 weighted by path length. */
   progress: number;
-  /** Journey start time in seconds (0 when progress-driven). */
   start: number;
-  /** Journey end time in seconds (last leg arrival; 0 when progress-driven). */
   end: number;
-  /** Whether the journey has finished (`time >= end`, or last leg arrived in progress mode). */
   arrived: boolean;
 }
 
-/** Static timing window for one leg. */
 export interface JourneyLegTiming {
-  /** Leg index in the spec. */
   index: number;
-  /** The leg specification at this index. */
   leg: JourneyLeg;
-  /** Leg start time in seconds. */
   start: number;
-  /** Leg arrival time in seconds. */
   end: number;
-  /** `end - start` in seconds. */
   duration: number;
 }
 
-/** Static timing windows for a whole journey, resolved against markers. */
 export interface JourneyTiming {
-  /** First leg start in seconds. */
   start: number;
-  /** Last leg arrival in seconds (equals `start` when there are no legs). */
   end: number;
-  /** Per-leg timing windows in spec order. */
   legs: JourneyLegTiming[];
 }
 
@@ -164,13 +105,6 @@ function isJourneyOptions(input: JourneyInput): input is JourneyOptions {
   return !Array.isArray(input) && 'legs' in input;
 }
 
-/**
- * Normalize any journey input (plus layer options) into a fresh `JourneyOptions` spec.
- * Legs are copied into a new array (leg objects and point arrays keep their identity).
- *
- * @param input Full spec/options, one leg, or a leg list.
- * @param options Journey-level options merged over the input (options win on conflicts).
- */
 export function normalizeJourneySpec(
   input: JourneyInput,
   options: JourneyLayerOptions = {},
@@ -207,12 +141,6 @@ function legWindow(
   return { start, end: start + duration };
 }
 
-/**
- * Static timing windows resolved against markers (ignores draw options and explicit progress).
- *
- * @param input Full spec/options, one leg, or a leg list.
- * @param markers Marker source for marker-name and relative starts/ends.
- */
 export function journeyTiming(input: JourneyInput, markers?: MarkerSource): JourneyTiming {
   const spec = normalizeJourneySpec(input);
   const startTime = timeOf(spec.start, 0, markers);
@@ -412,13 +340,6 @@ function resolveTimedJourney(
   };
 }
 
-/**
- * Resolve journey timing, marker location, and progress at a moment, without drawing.
- *
- * @param input Full spec/options, one leg, or a leg list.
- * @param time Time in seconds.
- * @param markers Marker source for marker-name and relative starts/ends.
- */
 export function resolveJourney(
   input: JourneyInput,
   time: number,

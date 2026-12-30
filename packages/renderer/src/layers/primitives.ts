@@ -14,44 +14,30 @@ const RESTYLE = Symbol.for('video.layer.restyle');
 const LAYER_OPTIONS = Symbol.for('video.layer.options');
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
 
-/** Shape style with animatable fill/stroke and layer timing options merged in. */
 export type ShapeLayerOptions<K extends string = string> = Omit<
   ShapeStyle,
   'fill' | 'stroke' | 'alpha'
 > & {
-  /** Fill color or animatable color track. */
   fill?: Animatable<string, K>;
-  /** Stroke color or animatable color track. */
   stroke?: Animatable<string, K>;
 } & LayerTimingOptions<K>;
 
-/** A bare color shorthand or a `ShapeLayerOptions` object with timing. */
 export type ShapeLayerStyle<K extends string = string> = Shape | ShapeLayerOptions<K>;
 
-/** Options for the `text()` layer: text position, style, animatable colors/sizes, and timing. */
 export type TextLayerOptions<K extends string = string> = Omit<
   TextStyle,
   'color' | 'alpha' | 'size' | 'fontSize' | 'outline' | 'strokeColor' | 'strokeWidth'
 > & {
-  /** Horizontal anchor in pixels (animatable). */
   x: Animatable<number, K>;
-  /** Vertical anchor in pixels (animatable). */
   y: Animatable<number, K>;
-  /** Font size in pixels (animatable). */
   size?: Animatable<number, K>;
-  /** Font size in pixels (animatable; `size` wins when both are set). */
   fontSize?: Animatable<number, K>;
-  /** Fill color (animatable). */
   color?: Animatable<string, K>;
-  /** Outline stroke width (animatable). */
   outline?: Animatable<number, K>;
-  /** Outline stroke color (animatable). */
   strokeColor?: Animatable<string, K>;
-  /** Outline stroke width in pixels (animatable). */
   strokeWidth?: Animatable<number, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `plate()` layer: plate styling plus layer timing. */
 export type PlateLayerOptions<K extends string = string> = Omit<PlateOptions, 'alpha'> &
   LayerTimingOptions<K>;
 
@@ -139,13 +125,6 @@ function buildShapeLayer<K extends string>(
   return build(own);
 }
 
-/**
- * Declarative text layer: draws text at animatable `x`/`y` with animatable color/size and
- * enter/exit timing.
- *
- * @param value Text to draw.
- * @param options Position, text style, animatable values, and layer timing.
- */
 export function text<K extends string = string>(
   value: string,
   options: TextLayerOptions<K>,
@@ -170,12 +149,6 @@ export function text<K extends string = string>(
   return build(own);
 }
 
-/**
- * Declarative rectangle layer.
- *
- * @param rect Rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
- * @param style Shape style or bare color plus layer timing.
- */
 export function rect<K extends string = string>(
   rectValue: RectLike,
   style?: ShapeLayerStyle<K>,
@@ -186,13 +159,6 @@ export function rect<K extends string = string>(
   });
 }
 
-/**
- * Declarative circle layer with animatable center and radius.
- *
- * @param at Center point `[x, y]` or animatable position.
- * @param radius Radius in pixels or animatable track.
- * @param style Shape style or bare color plus layer timing.
- */
 export function circle<K extends string = string>(
   at: Animatable<Vec2, K>,
   radius: Animatable<number, K>,
@@ -204,13 +170,6 @@ export function circle<K extends string = string>(
   });
 }
 
-/**
- * Declarative ellipse layer with animatable center and radii.
- *
- * @param at Center point `[x, y]` or animatable position.
- * @param radii `[radiusX, radiusY]` or animatable radii.
- * @param style Shape style or bare color plus layer timing.
- */
 export function ellipse<K extends string = string>(
   at: Animatable<Vec2, K>,
   radii: Animatable<Vec2, K>,
@@ -222,13 +181,6 @@ export function ellipse<K extends string = string>(
   });
 }
 
-/**
- * Declarative straight line layer.
- *
- * @param from Start point `[x, y]` or animatable position.
- * @param to End point `[x, y]` or animatable position.
- * @param style Shape style or bare color plus layer timing.
- */
 export function line<K extends string = string>(
   from: Animatable<Vec2, K>,
   to: Animatable<Vec2, K>,
@@ -240,12 +192,6 @@ export function line<K extends string = string>(
   });
 }
 
-/**
- * Declarative open polyline layer.
- *
- * @param points Ordered points or animatable point array.
- * @param style Shape style or bare color plus layer timing.
- */
 export function polyline<K extends string = string>(
   points: Animatable<Vec2[], K>,
   style?: ShapeLayerStyle<K>,
@@ -256,12 +202,6 @@ export function polyline<K extends string = string>(
   });
 }
 
-/**
- * Declarative polygon layer (first ring outer, remaining rings holes).
- *
- * @param rings Polygon rings in pixels.
- * @param style Shape style or bare color plus layer timing.
- */
 export function polygon<K extends string = string>(
   rings: Vec2[][],
   style?: ShapeLayerStyle<K>,
@@ -272,13 +212,6 @@ export function polygon<K extends string = string>(
   });
 }
 
-/**
- * Declarative arrow layer with an optional arrowhead size.
- *
- * @param from Tail point `[x, y]` or animatable position.
- * @param to Tip point `[x, y]` or animatable position.
- * @param style Shape style or bare color plus layer timing and optional `headSize`.
- */
 export function arrow<K extends string = string>(
   from: Animatable<Vec2, K>,
   to: Animatable<Vec2, K>,
@@ -298,13 +231,6 @@ export function arrow<K extends string = string>(
   });
 }
 
-/**
- * Declarative frosted-glass plate layer with optional content drawn on top.
- *
- * @param rect Plate rectangle.
- * @param options Plate styling plus layer timing.
- * @param draw Optional content callback drawn over the plate.
- */
 export function plate<K extends string = string>(
   rectValue: RectLike,
   options: PlateLayerOptions<K> = {},
@@ -329,14 +255,6 @@ export function plate<K extends string = string>(
   return build(own);
 }
 
-/**
- * Declarative image layer drawn at an animatable top-left position.
- *
- * @param source Loaded image or raster.
- * @param at Top-left `[x, y]` or animatable position.
- * @param size Optional target size in pixels.
- * @param timing Layer timing and transitions.
- */
 export function image<K extends string = string>(
   source: CanvasImageSource,
   at: Animatable<Vec2, K>,

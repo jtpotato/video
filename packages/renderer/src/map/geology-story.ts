@@ -38,127 +38,75 @@ import {
 } from './geology.ts';
 import { type GeoBounds, type LonLat, type LonLatBounds, validateGeoBounds } from './projection.ts';
 
-/** Highlight styling applied while a geology target is active. */
 interface GeologyHighlightStyle {
-  /** Opacity of non-highlighted features at full weight (default 0.35). */
   dim: number;
-  /** Outline color for highlighted features (default `'#ffffff'`). */
   stroke: string;
-  /** Outline width in screen pixels at full weight (default 3). */
   lineWidth: number;
-  /** Soft glow color for highlighted top faces (default `'rgba(255, 255, 255, 0.9)'`). */
   glow: string;
-  /** Fill color override for highlighted features. */
   color?: string;
-  /** Extra extrusion in metres for highlighted features. */
   lift?: number;
 }
 
-/** Highlight fade timing for target windows, in seconds. */
 export interface GeologyHighlightFade {
-  /** Fade-in duration when a target starts (default 0.55). */
   in?: number;
-  /** Fade-out duration before the next target starts (default 0.5). */
   out?: number;
 }
 
-/** Legend fade-in timing, in seconds or marker refs. */
 export interface GeologyLegendFade<R extends string = string> {
-  /** Start time in seconds, a marker name, or a `[name, offset]` ref (default 0). */
   at?: TimeRef<R>;
-  /** Fade-in duration in seconds (default 0.5). */
   duration?: number;
 }
 
-/** One highlighted rock region in a `geologyStory()`. */
 export interface GeologyTarget<
   C extends string = string,
   K extends string = string,
   R extends string = string,
 > {
-  /** Stable key: default `at` marker name, label `group` emphasis, and diagnostics. */
   key: K;
-  /** Start time in seconds, a marker name, or a `[name, offset]` ref (default: `key`). */
   at?: TimeRef<R>;
-  /** Selector for the highlighted features (category key, predicate, or selector object). */
   select: GeologySelector<C>;
-  /** Frame the selection around a `[lon, lat]`, a label name from `labels`, or a label object. */
   around?: LonLat | string | GroundLabel;
-  /** Radius in kilometres around `around` (default 10). */
   radiusKm?: number;
-  /**
-   * Legend entry emphasized while active. Must be a key in `categories`. Defaults to the
-   * category key for string or `{ category }` selectors; set explicitly for predicates.
-   */
   legend?: C;
-  /** Camera tilt while framed in degrees (default 55). */
   pitch?: number;
-  /** Camera heading on arrival in degrees clockwise from north (default 0). */
   heading?: number;
-  /** Heading change during the hold in degrees (default 18). */
   orbit?: number;
-  /** Pitch at the end of the hold (default `pitch + 1`, or `pitch - 6` for the last). */
   endPitch?: number;
-  /** Viewport padding when framing the target's bounds (default 0.1). */
   padding?: number;
-  /** Per-target highlight style overrides. */
   style?: Partial<GeologyHighlightStyle>;
 }
 
-/** Intro camera framing shown before the first target. */
 export interface GeologyOverview {
-  /** Bounds to frame (defaults to `extent`, then the first target's bounds). */
   bounds?: GeoBounds;
-  /** Camera tilt in degrees (default 32). */
   pitch?: number;
-  /** Camera heading in degrees (default -45). */
   heading?: number;
-  /** Viewport padding (default 0.1). */
   padding?: number;
 }
 
-/** Story-level camera defaults merged under each target's own framing fields. */
 export type GeologyCameraDefaults = Partial<
   Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'>
 >;
 
-/** Object row for `placeLabels()` / `labels.places`; tuple rows remain shorthand. */
 export interface GroundPlaceSpec {
-  /** Location `[lon, lat]` in degrees. */
   at: LonLat;
-  /** Primary name shown on the map. */
   name: string;
-  /** Secondary line, e.g. romanization. */
   detail?: string;
-  /** Show only in the overview and while its group is active (default true). */
   major?: boolean;
-  /** Label offset in target-plane pixels, scaled with camera distance. */
   offset?: Vec2;
 }
 
-/** Object row for `peakLabels()` / `labels.peaks`; tuple rows remain shorthand. */
 export interface PeakLabelSpec<K extends string = string> {
-  /** Location `[lon, lat]` in degrees. */
   at: LonLat;
-  /** Primary name shown on the map. */
   name: string;
-  /** Romanized name; combined with `metres` into `"<latin> · <metres> m"`. */
   latin?: string;
-  /** Elevation in metres. */
   metres?: number;
-  /** Explicit detail line; overrides `latin`/`metres` formatting. */
   detail?: string;
-  /** Highlight group key; must match a target `key`. */
   group?: NoInfer<K>;
-  /** Draw the large plate card while the group is active. */
   primary?: boolean;
-  /** Show a minor label outside the overview and outside its highlight group (default true). */
   major?: boolean;
-  /** Label offset in target-plane pixels, scaled with camera distance. */
   offset?: Vec2;
 }
 
-/** Tuple row for `placeLabels()`: `[lon, lat, name, detail?, options?]`. */
 export type GroundPlaceRow = readonly [
   lon: number,
   lat: number,
@@ -167,7 +115,6 @@ export type GroundPlaceRow = readonly [
   options?: { major?: boolean; offset?: Vec2 },
 ];
 
-/** Tuple row for `peakLabels()`: `[lon, lat, name, latinName, metres, options?]`. */
 export type PeakLabelRow<K extends string = string> = readonly [
   lon: number,
   lat: number,
@@ -177,41 +124,20 @@ export type PeakLabelRow<K extends string = string> = readonly [
   options?: { group?: NoInfer<K>; primary?: boolean; major?: boolean; offset?: Vec2 },
 ];
 
-/** A place label row: object spec or tuple shorthand. */
 export type GroundPlaceInput = GroundPlaceSpec | GroundPlaceRow;
-/** A peak label row: object spec or tuple shorthand. */
 export type PeakLabelInput<K extends string = string> = PeakLabelSpec<K> | PeakLabelRow<K>;
 
-/**
- * Alias of `GroundPlaceSpec`.
- *
- * @deprecated Use `GroundPlaceSpec`.
- */
 export type PlaceLabelSpec = GroundPlaceSpec;
-/**
- * Alias of `GroundPlaceRow`.
- *
- * @deprecated Use `GroundPlaceRow`.
- */
 export type PlaceLabelRow = GroundPlaceRow;
-/**
- * Alias of `GroundPlaceInput`.
- *
- * @deprecated Use `GroundPlaceInput`.
- */
 export type PlaceLabelInput = GroundPlaceInput;
 
-/** Labels accepted by `geologyStory()`: `GroundLabel` objects or compact place/peak rows. */
 export type GeologyLabelsInput<K extends string = string> =
   | readonly GroundLabel[]
   | {
-      /** Town labels, as rows for `placeLabels()`. */
       places?: readonly GroundPlaceInput[];
-      /** Peak labels, as rows for `peakLabels()`. */
       peaks?: readonly PeakLabelInput<K>[];
     };
 
-/** Options for `geologyStory()`. */
 export interface GeologyStoryOptions<
   C extends string = string,
   K extends string = string,
@@ -220,110 +146,54 @@ export interface GeologyStoryOptions<
   GeologyOptions,
   'walls' | 'extrusionScale' | 'alpha' | 'height' | 'stroke' | 'lineWidth' | 'fallbackColor'
 > {
-  /** Lithology polygons. */
   data: GeoJSON;
-  /** Category definitions keyed by the classifier's output. */
   categories: Record<C, GeologyCategory>;
-  /** Feature classifier (default category property lookup). */
   classify?: GeologyOptions['category'];
-  /** Clip features to this geographic extent before drawing and measuring. */
   extent?: GeoBounds;
-  /** Highlighted targets in story order; `key` values must be unique. */
   targets: readonly GeologyTarget<C, K, MarkerName<M>>[];
-  /** Timeline markers (`timeline()` result or plain map) used for `at`/`duration`/fade refs. */
   markers?: M;
-  /**
-   * Total scene duration in seconds, marker name, `[markerName, tail]`, or `cues.end(tail)`.
-   * Default: last target start + 3.2 s. Stored numerically on the story.
-   */
   duration?: DurationRef<MarkerName<M>>;
-  /** Viewport the camera framing is fitted to (default 1920×1080). */
   viewport?: Size;
-  /** Highlight fade timing (default `{ in: 0.55, out: 0.5 }`, eased with `FADE_EASE`). */
   highlightFade?: GeologyHighlightFade;
-  /** Default camera framing merged under every target (target fields win). */
   camera?: GeologyCameraDefaults;
-  /** Intro camera framing shown before the first target. */
   overview?: GeologyOverview;
-  /** Default highlight style for every target. */
   style?: Partial<GeologyHighlightStyle>;
-  /** Bokeh options; focus is derived from the active target's bounds automatically. */
   bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
-  /**
-   * Ground labels: `GroundLabel` objects, or compact `{ places, peaks }` rows (object rows
-   * or tuple shorthand). Every label `group` must match a target `key`.
-   */
   labels?: GeologyLabelsInput<K>;
-  /** Label style overrides (active group and weight come from the active target). */
   labelStyle?: GroundLabelsOptions;
-  /** Legend options (with named `fade` timing), or `false` to skip the legend. */
   legend?: (GeologyLegendOptions & { fade?: GeologyLegendFade<MarkerName<M>> }) | false;
-  /**
-   * Data attribution rendered on the video: a loaded source or explicit entries.
-   * `false` disables credits for this story/video (passed through to `video()`).
-   */
   attribution?: AttributionItem | readonly AttributionItem[] | false;
-  /**
-   * Fill drawn behind the geology inside the bokeh pass; `false` (default) keeps the frame
-   * background or layers underneath, so the story composes over a basemap or scene window.
-   * Pass `theme.background` for the old self-contained clear.
-   */
   background?: string | false;
-  /** Pass-throughs to `scene.geology()` for walls, extrusion, opacity, height, and outlines. */
   geology?: Omit<GeologyOptions, 'categories' | 'category' | 'camera' | 'highlight'>;
 }
 
-/** A target with its bounds and highlight window derived from the data. */
 export interface ResolvedGeologyTarget {
-  /** Target key. */
   key: string;
-  /** Highlight window start in seconds. */
   start: number;
-  /** Highlight window end in seconds. */
   end: number;
-  /** Geographic bounds of the selected features. */
   bounds: LonLatBounds;
-  /** Bounds center `[lon, lat]`. */
   center: LonLat;
-  /** Predicate matching the selected features. */
   where: (feature: GeoJSONFeature) => boolean;
-  /** Legend entry emphasized while active. */
   legend?: string;
-  /** Original declaration. */
   target: GeologyTarget;
 }
 
-/** Active highlight at a moment: which target is up and how strongly (0..1). */
 interface GeologyHighlightState {
-  /** Active target with derived bounds. */
   target: ResolvedGeologyTarget;
-  /** Fade weight in 0..1. */
   weight: number;
 }
 
-/** Declarative geology story returned by `geologyStory()`. */
 export interface GeologyStory<M extends MarkerSource = MarkerSource> {
-  /** Resolved targets with derived bounds and centers. */
   targets: ResolvedGeologyTarget[];
-  /** Resolved story duration in seconds (always numeric); inherited by `geologyVideo()`. */
   duration: number;
-  /** Timeline markers used to resolve target times; inherited by `geologyVideo()`. */
   markers?: M;
-  /** Viewport the camera framing was fitted to; inherited as video width/height. */
   viewport: Size;
-  /** Data attribution carried to `geologyVideo()` when omitted there. */
   attribution?: AttributionItem | readonly AttributionItem[] | false;
-  /** Resolved numeric 3D camera keys (timed keys are resolved by `geologyStory()`). */
   camera3d: Camera3DKey[];
-  /** Default render stack `[drawMap, drawLabels, drawLegend]`. */
   layers: Draw[];
-  /** Active target and fade weight at `time` (undefined before the first target). */
   activeAt(time: number): GeologyHighlightState | undefined;
-  /** Layer: bokeh-focused, highlighted geology map. */
   drawMap(f: Frame): void;
-  /** Layer: ground labels with active group emphasis. */
   drawLabels(f: Frame): void;
-  /** Layer: legend with the active target's entry emphasized. */
   drawLegend(f: Frame): void;
 }
 
@@ -835,36 +705,6 @@ function legendLayer<C extends string, K extends string, M extends MarkerSource>
   };
 }
 
-/**
- * Build a declarative geology story: declare categories, highlighted targets (by
- * category or predicate), and optional labels; the library derives each target's
- * bounds and center from the data, fits the 3D camera to them, schedules the
- * highlight fades, focuses bokeh on the active target's geometry automatically, and
- * emphasizes the active legend entry.
- *
- * Target `at` defaults to the target `key` (a marker name). Target `legend` keys must
- * exist in `categories`; predicate selectors need an explicit `legend` to emphasize a
- * legend entry. Label `group` keys must match target `key`s. The resolved numeric
- * `duration`, `markers`, `viewport`, `camera3d`, and `attribution` are stored on the
- * returned story so `geologyVideo()` can inherit them.
- *
- * @param options Data, categories, targets, labels, legend, and styling.
- *
- * @example
- * const cues = timeline({ granite: 1.8, gneiss: 6.4 });
- * const story = geologyStory({
- *   ...kigamStoryData(geology),
- *   markers: cues,
- *   duration: cues.end(3.2),
- *   targets: [
- *     { key: 'granite', select: 'Jbgr', pitch: 55, heading: -44 },
- *     { key: 'gneiss', select: 'gneiss', pitch: 50, heading: 4 },
- *   ],
- *   labels: {
- *     places: [{ at: [126.978, 37.566], name: '서울', detail: 'Seoul' }],
- *   },
- * });
- */
 export function geologyStory<
   C extends string = string,
   const K extends string = string,
@@ -935,11 +775,6 @@ function placeSpecLabel(spec: GroundPlaceSpec): GroundLabel {
   };
 }
 
-/**
- * Build place ground labels from object rows or compact tuple rows.
- *
- * @param rows `GroundPlaceSpec` objects or `[lon, lat, name, detail?, options?]` tuples.
- */
 export function placeLabels(rows: readonly GroundPlaceInput[]): GroundLabel[] {
   return rows.map((row) => (isPlaceRow(row) ? placeRowLabel(row) : placeSpecLabel(row)));
 }
@@ -983,43 +818,24 @@ function peakSpecLabel<K extends string>(spec: PeakLabelSpec<K>): GroundLabel {
   };
 }
 
-/**
- * Build peak ground labels from object rows or compact tuple rows; the default detail
- * line is formatted as `"<latin> · <metres> m"` (or `detail` when given).
- *
- * @param rows `PeakLabelSpec` objects or `[lon, lat, name, latinName, metres, options?]` tuples.
- */
 export function peakLabels<K extends string = string>(
   rows: readonly PeakLabelInput<K>[],
 ): GroundLabel[] {
   return rows.map((row) => (isPeakRow(row) ? peakRowLabel(row) : peakSpecLabel(row)));
 }
 
-/** Video options for `geologyVideo()`: the story supplies the camera and layers. */
 export interface GeologyVideoOptions<M extends MarkerSource = MarkerSource> {
-  /** Video name used for output filenames and error messages. */
   name?: string;
-  /** Extra theme overrides (merged by `video()`). */
   theme?: ThemeOverrides;
-  /** Canvas width in pixels; must match the story viewport. */
   width?: number;
-  /** Canvas height in pixels; must match the story viewport. */
   height?: number;
-  /** Frames per second (default 60). */
   fps?: number;
-  /** Audio file path relative to the video project directory. */
   audio?: string;
-  /** Credit entries or loaded data sources; `false` disables credits. */
   attribution?: AttributionItem | readonly AttributionItem[] | false;
-  /** Scene duration in seconds, marker ref, or `cues.end(tail)`; defaults to story duration. */
   duration?: DurationRef<MarkerName<M>>;
-  /** Timeline markers; default to the story markers. */
   markers?: M;
-  /** Layers drawn before the story's map, labels, and legend (e.g. a backdrop). */
   underlays?: SceneLayer;
-  /** Layers drawn after the story's map, labels, and legend (e.g. titles, callouts). */
   overlays?: SceneLayer;
-  /** Full render stack replacing `[...underlays, ...story.layers, ...overlays]`. */
   render?: SceneLayer;
 }
 
@@ -1154,26 +970,6 @@ function geologyAuditDiagnostics(story: GeologyStory, context: AuditContext): Di
   return diagnostics;
 }
 
-/**
- * Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map,
- * labels, and legend in order (or a custom `render` stack). Duration, markers, viewport
- * size, and attribution are inherited from the story unless overridden here; passing
- * `attribution: false` disables credits. `width`/`height` must match the viewport the
- * story was framed for (set `viewport` on `geologyStory()` to render at a different size).
- *
- * @param story Story returned by `geologyStory()`.
- * @param options Video name, theme, attribution, duration/marker overrides, audio,
- *   underlays/overlays/render composition, width, height, and fps.
- *
- * @example
- * ```ts
- * export default geologyVideo(story, {
- *   name: 'geology',
- *   theme,
- *   overlays: (f) => f.text('Seoul bedrock', 90, 110, 64),
- * });
- * ```
- */
 export function geologyVideo<M extends MarkerSource = MarkerSource>(
   story: GeologyStory<M>,
   options: GeologyVideoOptions<M> = {},

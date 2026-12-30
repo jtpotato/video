@@ -1,13 +1,5 @@
 /** @layout Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts) */
 
-/**
- * CSS shared by the generated preview shell and the JS-mounted preview chrome.
- *
- * Kept as a plain string so the page shell can inline it (no flash of unstyled
- * controls) while custom `index.html` pages still get the same chrome styling
- * when `mountPreview()` injects it. All tokens are `--vp-*` prefixed to avoid
- * clashing with a video's own page styles.
- */
 export const PREVIEW_STYLES = `
 :root {
   --vp-bg: #070a11;

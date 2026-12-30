@@ -28,37 +28,18 @@ import { type BusOptions, drawBus, drawTrack, drawTrain, type TrainOptions } fro
 const DEFAULT_LABEL_REVEAL = -0.35;
 const DEFAULT_LABEL_FADE = 0.6;
 
-/**
- * Options for `arrivalLeg()`: a thin `JourneyLeg` wrapper with arrival defaults
- * (`mode: 'rail'`, `ease: MOTION_EASE`, `path: false`, `marker: 'pin'`, and
- * `stop: { station: {} }`). Stop decoration lives entirely on `stop`.
- */
 export interface ArrivalLegOptions extends Omit<
   JourneyLeg,
   'mode' | 'ease' | 'path' | 'marker' | 'stop'
 > {
-  /** Start time in seconds, a marker name, or a `[name, offset]` reference. */
   start: TimeRef;
-  /** Travel mode (default `'rail'`). */
   mode?: JourneyMode;
-  /** Easing for travel progress (default `MOTION_EASE` = `easeInOutCubic`; matches `JourneyLeg`). */
   ease?: Easing;
-  /** Leg path style, or `false` to hide the path (default `false`). */
   path?: JourneyPathStyle | false;
-  /** Travelling marker (default `'pin'`). */
   marker?: JourneyMarkerStyle;
-  /** Arrival stop (default `{ station: {} }`: a default station badge). */
   stop?: JourneyStop;
 }
 
-/**
- * Build a single-leg arrival: a pinned traveller moves along `points` and arrives at
- * a station badge and place label, with the approach path hidden. Equivalent to a
- * `JourneyLeg` with arrival defaults; pass the stop through `stop` (for example
- * `stop: stationStop({ code, label })`).
- *
- * @param options Arrival path, timing, marker, path, and stop options.
- */
 export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
   const { mode, ease, path, marker, stop, ...rest } = options;
   return {
@@ -71,13 +52,9 @@ export function arrivalLeg(options: ArrivalLegOptions): JourneyLeg {
   };
 }
 
-/** Result of drawing a journey, for derived overlays anchored to it. */
 export interface JourneyResult {
-  /** Resolved timing and marker location at the current frame time. */
   state: ResolvedJourney;
-  /** Screen position of the travelling marker anchor (pin tip or train center), when drawn. */
   at: Vec2 | undefined;
-  /** Screen positions of drawn stops: origin first, then each leg's stop. */
   stops: Vec2[];
 }
 
@@ -315,22 +292,6 @@ function stopVisible(entry: StopEntry): boolean {
   return entry.ctx.arrived || entry.showBeforeArrival;
 }
 
-/**
- * Draw a multi-leg journey: each leg's path reveals as travel progresses, a pin (or train)
- * hands over at stops, and stops draw their symbol, arrival pulse, and place label.
- *
- * **Imperative primitive.** Prefer `journeyLayer()` / `journeyCamera()` for scenes; use
- * this for custom per-frame drawing.
- *
- * Pauses are just a leg's `pause`; stop symbols are inferred from stop fields
- * (`station`/`peak`/`bus`), not the travel mode. Stop symbols draw before arrival by
- * default; set `showBeforeArrival: false` on a stop to reveal it only on arrival. The
- * returned result exposes the marker's screen position and stop anchors for derived
- * overlays.
- *
- * @param frame Current frame.
- * @param spec Journey legs and options.
- */
 export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   const state = resolveJourney(spec, frame.time, frame.markers);
   const draw: JourneyDraw = {

@@ -2,60 +2,32 @@
 
 import type { Vec2 } from '../core/camera.ts';
 
-/** Text style options; short aliases are resolved by `resolveTextStyle()`. */
 export interface TextStyle {
-  /** Shorter alias for `fontSize`. */
   size?: number;
-  /** Shorter alias for `fontFamily`. */
   font?: string;
-  /** Shorter alias for `fontWeight`. */
   weight?: number | string;
-  /** Outline stroke width; `strokeColor` defaults to the theme background. */
   outline?: number;
-  /** Font size in pixels (default 48). */
   fontSize?: number;
-  /** CSS font family stack (default `theme.fontSans`). */
   fontFamily?: string;
-  /** Font weight (default 500). */
   fontWeight?: number | string;
-  /** Font style, e.g. `'italic'` for math or emphasis (default `'normal'`). */
   fontStyle?: 'normal' | 'italic' | 'oblique';
-  /** Fill color (default `theme.foreground`). */
   color?: string;
-  /** Horizontal alignment (default `'center'`). */
   align?: CanvasTextAlign;
-  /** Vertical baseline (default `'middle'`). */
   baseline?: CanvasTextBaseline;
-  /** Wrap lines to this width in pixels. */
   maxWidth?: number;
-  /** Line height multiplier when wrapping (default 1.25). */
   lineHeight?: number;
-  /** Extra spacing between characters in pixels (default 0). */
   letterSpacing?: number;
-  /** CSS `font-variation-settings`, e.g. `"'wght" 700'` (default `'normal'`). */
   fontVariationSettings?: string;
-  /** CSS `font-feature-settings`, e.g. `"'liga" 0'` (default `'normal'`). */
   fontFeatureSettings?: string;
-  /** Extra spacing between words in pixels or a CSS length (default `0px`). */
   wordSpacing?: number | string;
-  /** Canvas `textRendering` hint (default `'auto'`). */
   textRendering?: string;
-  /** BCP 47 language tag for language-specific shaping (default `'inherit'`). */
   lang?: string;
-  /** Outline stroke color (default `theme.background` when `outline` is set). */
   strokeColor?: string;
-  /** Outline stroke width in pixels. */
   strokeWidth?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /**
-   * Fraction of characters drawn, 0..1 (default 1). Useful for typewriter reveals;
-   * affects drawing only (measureText measures the full string).
-   */
   reveal?: number;
 }
 
-/** A style object, a color string, or a bare font size in pixels. */
 export type Text = number | string | TextStyle;
 
 type SpacingContext = CanvasRenderingContext2D & { letterSpacing?: string };
@@ -80,7 +52,6 @@ const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
 const MEASURE_CACHE_LIMIT = 8192;
 let measureCaches = new WeakMap<CanvasRenderingContext2D, Map<string, number>>();
 
-/** Clear cached `measureText()` widths (call after registering new fonts). */
 export function clearMeasureCache(): void {
   measureCaches = new WeakMap();
 }
@@ -151,12 +122,6 @@ function resolveObjectStyle(style: TextStyle, background: string): TextStyle {
   return resolved;
 }
 
-/**
- * Resolve short aliases into a full `TextStyle`.
- *
- * @param style Style object, bare font size in pixels, or color string.
- * @param background Theme background used as the default outline color (default `'#0b1020'`).
- */
 export function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle {
   if (typeof style === 'number') {
     return { fontSize: style };
@@ -189,7 +154,6 @@ function fontStack(fontFamily: string): string {
     .join(', ');
 }
 
-/** Build a CSS font string from a text style (default `500 48px sans-serif`). */
 export function fontString(style: Text = {}): string {
   const { fontStyle, fontWeight, fontSize, fontFamily } = resolveTextStyle(style);
   const stylePrefix = fontStyle && fontStyle !== 'normal' ? `${fontStyle} ` : '';
@@ -229,14 +193,6 @@ function textStateKey(style: TextStyle): string {
   ].join('\u0000');
 }
 
-/**
- * Word-wrap text to `maxWidth`, preserving explicit newlines.
- *
- * @param ctx Canvas2D context used for measuring.
- * @param text Text to wrap.
- * @param maxWidth Maximum line width in pixels.
- * @param letterSpacing Extra spacing between characters in pixels (default 0).
- */
 export function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -361,14 +317,6 @@ function revealedText(text: string, reveal: number | undefined): string {
   return chars.slice(0, Math.ceil(chars.length * clamped)).join('');
 }
 
-/**
- * Draw (optionally wrapped) text at `(x, y)` using Canvas2D text options.
- *
- * @param ctx Canvas2D context.
- * @param text Text to draw; `\n` creates explicit line breaks.
- * @param at Anchor position `[x, y]` in pixels.
- * @param style Text style, bare font size in pixels, or color string.
- */
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -399,16 +347,6 @@ export function drawText(
   ctx.restore();
 }
 
-/**
- * Measure single-line text width, including `letterSpacing` when set.
- *
- * Results are cached by text, font, and text-state options; call
- * `clearMeasureCache()` after registering new fonts.
- *
- * @param ctx Canvas2D context used for measuring.
- * @param text Text to measure.
- * @param style Text style, bare font size in pixels, or color string.
- */
 export function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number {
   const resolved = resolveTextStyle(style);
   const key = textStateKey(resolved);

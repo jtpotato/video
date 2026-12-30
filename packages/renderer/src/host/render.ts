@@ -16,83 +16,49 @@ import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 
-/** Progress snapshot emitted while `renderVideo()` renders frames. */
 export interface RenderProgress {
-  /** Frames finished so far. */
   rendered: number;
-  /** Total frames in the render. */
   total: number;
 }
 
-/** Options for `renderVideo()`. */
 export interface RenderOptions {
-  /** Output .mp4 path (default `<projectDir>/output/<video.name>.mp4`). */
   out?: string;
-  /** Start time in seconds (default 0). */
   start?: number;
-  /** Override video duration in seconds. */
   duration?: number;
-  /** Override frames per second. */
   fps?: number;
-  /** Resolution multiplier, e.g. 0.5 for a quick draft (default 1). */
   scale?: number;
-  /** Override audio file (relative to `projectDir` or absolute). */
   audio?: string;
-  /** ffmpeg executable (default `ffmpeg`). */
   ffmpeg?: string;
-  /** H.264 CRF quality, lower is better (default 18). */
   crf?: number;
-  /** x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). */
   preset?: string;
-  /** Worker processes for parallel export (default auto; 0 = auto, 1 = single-process). */
   workers?: number;
-  /** Video entry module path, required for parallel export (CLI passes the scene path). */
   entry?: string;
-  /** Called several times per second as frames finish; suppresses the default stdout progress lines. */
   onProgress?: (progress: RenderProgress) => void;
 }
 
-/** One contiguous frame range assigned to a worker process. */
 export interface FrameChunk {
-  /** Zero-based frame offset from the start of the render. */
   startFrame: number;
-  /** Number of frames in this chunk. */
   frameCount: number;
 }
 
-/** Encoding parameters shared by the single-process and segment ffmpeg invocations. */
 export interface EncodePlan {
-  /** Output width in pixels. */
   width: number;
-  /** Output height in pixels. */
   height: number;
-  /** Frames per second. */
   fps: number;
-  /** H.264 CRF quality, lower is better. */
   crf: number;
-  /** x264 speed/compression preset. */
   preset: string;
-  /** ffmpeg executable. */
   ffmpeg: string;
 }
 
-/** Output parameters for the single-process and concat ffmpeg invocations. */
 export interface OutputPlan extends EncodePlan {
-  /** Output .mp4 path. */
   out: string;
-  /** Optional audio file to mux into the output. */
   audioPath?: string;
 }
 
-/** Job description passed to a `render-worker.ts` child process. */
 export interface RenderJob extends EncodePlan {
-  /** Absolute path to the video entry module. */
   entry: string;
-  /** Output .mp4 path for this worker's segment. */
   out: string;
-  /** Time in seconds of the chunk's first frame. */
   start: number;
-  /** Number of frames this worker renders. */
   frameCount: number;
 }
 
@@ -119,7 +85,6 @@ interface WorkerTask {
   done: Promise<void>;
 }
 
-/** Renders shorter than this many frames stay on the single-process path. */
 export const MIN_PARALLEL_FRAMES = 48;
 const MAX_AUTO_WORKERS = 6;
 const BT709_FILTER =
@@ -142,16 +107,10 @@ function resolveAudio(
   return audioPath;
 }
 
-/**
- * Default worker count: one worker per ~3 cores. Each worker runs an x264 process that
- * auto-threads across ~4.5 cores, so the encoder is the CPU consumer; fewer, well-fed
- * encoders beat one-per-core once rendering is faster than encoding.
- */
 export function autoWorkerCount(cpus: number = availableParallelism()): number {
   return Math.max(1, Math.min(Math.round(cpus / 3), MAX_AUTO_WORKERS));
 }
 
-/** Resolve the requested worker count (0 = auto) and clamp it to the frame count. */
 export function resolveWorkerCount(requested: number, frameCount: number): number {
   if (!Number.isInteger(requested) || requested < 0) {
     throw new Error(`workers must be a non-negative integer, got ${requested}`);
@@ -160,7 +119,6 @@ export function resolveWorkerCount(requested: number, frameCount: number): numbe
   return Math.max(1, Math.min(workers, frameCount));
 }
 
-/** Split a frame range into balanced contiguous chunks, one per worker. */
 export function splitFrames(frameCount: number, workers: number): FrameChunk[] {
   if (!Number.isInteger(frameCount) || frameCount < 1) {
     throw new Error(`frameCount must be a positive integer, got ${frameCount}`);
@@ -181,14 +139,12 @@ export function splitFrames(frameCount: number, workers: number): FrameChunk[] {
   return chunks;
 }
 
-/** Whether a render should use parallel child processes instead of one process. */
 export function shouldRenderParallel(
   plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>,
 ): boolean {
   return plan.workers > 1 && plan.frameCount >= MIN_PARALLEL_FRAMES && Boolean(plan.entry);
 }
 
-/** Build the ffmpeg concat-demuxer list file contents for encoded segments. */
 export function buildConcatList(paths: string[]): string {
   const lines = paths.map((path) => "file '" + path.replaceAll("'", "'\\''") + "'");
   return lines.join('\n') + '\n';
@@ -237,7 +193,6 @@ function videoEncodeArgs(plan: EncodePlan): string[] {
   ];
 }
 
-/** Build ffmpeg arguments for a single-process render (video + optional audio). */
 export function buildFFmpegArgs(plan: OutputPlan): string[] {
   const args = [...rawInputArgs(plan)];
   if (plan.audioPath) {
@@ -255,12 +210,10 @@ export function buildFFmpegArgs(plan: OutputPlan): string[] {
   return args;
 }
 
-/** Build ffmpeg arguments for one video-only segment encoded by a worker. */
 export function buildSegmentArgs(plan: EncodePlan, out: string): string[] {
   return [...rawInputArgs(plan), '-map', '0:v:0', ...videoEncodeArgs(plan), '-an', out];
 }
 
-/** Build ffmpeg arguments to concat encoded segments and mux optional audio. */
 export function buildConcatArgs(plan: OutputPlan, listPath: string): string[] {
   const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listPath];
   if (plan.audioPath) {
@@ -311,7 +264,6 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
   };
 }
 
-/** Spawn ffmpeg with raw RGBA on stdin and collect its stderr for error messages. */
 export function spawnFFmpeg(ffmpeg: string, args: string[]) {
   const child = spawn(ffmpeg, args, {
     stdio: ['pipe', 'ignore', 'pipe'],
@@ -340,14 +292,12 @@ function progressInterval(range: FrameRange, override?: number): number {
   return Math.max(1, Math.min(Math.round(range.fps * 2), Math.ceil(range.frameCount / 4)));
 }
 
-/** Render a frame range into a canvas and stream raw RGBA frames into ffmpeg. */
 export async function streamFrames(params: {
   range: FrameRange;
   canvas: Canvas;
   ctx: CanvasRenderingContext2D;
   stdin: Writable;
   onProgress?: (rendered: number, total: number) => void;
-  /** Emit progress every N frames (default: about four times per render, capped at 2s of frames). */
   progressEvery?: number;
 }): Promise<void> {
   const { range, canvas, ctx, stdin, onProgress, progressEvery } = params;
@@ -576,49 +526,29 @@ async function renderSingle(plan: RenderPlan): Promise<void> {
   await finished;
 }
 
-/** Options for `renderGif()`. */
 export interface GifOptions {
-  /** Output .gif path (default `<projectDir>/output/<video.name>.gif`). */
   out?: string;
-  /** Start time in seconds (default 0). */
   start?: number;
-  /** End time in seconds (alternative to `duration`; default end of video). */
   end?: number;
-  /** Clip length in seconds (default: end of video minus `start`). */
   duration?: number;
-  /** Frames per second (default 24). */
   fps?: number;
-  /** Resolution multiplier, e.g. 0.5 for a quick draft (default 1). */
   scale?: number;
-  /** ffmpeg executable (default `ffmpeg`). */
   ffmpeg?: string;
-  /** Called several times per second as frames finish; suppresses default stdout progress lines. */
   onProgress?: (progress: RenderProgress) => void;
 }
 
-/** Resolved GIF timing and scale. */
 export interface GifTiming {
-  /** Frames per second. */
   fps: number;
-  /** Start time in seconds. */
   start: number;
-  /** Number of frames to render. */
   frameCount: number;
-  /** Resolution multiplier. */
   scale: number;
 }
 
-/** ffmpeg encoding parameters for a GIF export. */
 export interface GifPlan {
-  /** Output width in pixels. */
   width: number;
-  /** Output height in pixels. */
   height: number;
-  /** Frames per second. */
   fps: number;
-  /** ffmpeg executable. */
   ffmpeg: string;
-  /** Output .gif path. */
   out: string;
 }
 
@@ -646,12 +576,6 @@ function positiveNumber(value: number, label: string): number {
   return value;
 }
 
-/**
- * Resolve GIF frame rate, start time, frame count, and scale from options.
- *
- * @param video Video being exported.
- * @param options GIF range, fps, and scale options.
- */
 export function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming {
   const fps = positiveNumber(options.fps ?? DEFAULT_GIF_FPS, 'GIF fps');
   const start = options.start ?? 0;
@@ -664,11 +588,6 @@ export function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): Gi
   };
 }
 
-/**
- * Build ffmpeg arguments for a looping GIF encoded from raw RGBA frames.
- *
- * @param plan GIF size, frame rate, ffmpeg executable, and output path.
- */
 export function buildGifArgs(plan: GifPlan): string[] {
   return [
     '-y',
@@ -740,15 +659,6 @@ async function encodeGif(params: {
   }
 }
 
-/**
- * Render a time range and encode it as a looping GIF with ffmpeg palettegen/paletteuse.
- * Frames are rendered sequentially through `renderFrame`, so the GIF matches the video.
- * Fails with a clear error when ffmpeg is missing. Returns the absolute output path.
- *
- * @param video Video to render.
- * @param projectDir Video project directory used to resolve relative paths.
- * @param options Output path, start/end/duration range, fps, scale, and ffmpeg options.
- */
 export async function renderGif(
   video: VideoSpec,
   projectDir: string,
@@ -774,20 +684,6 @@ export async function renderGif(
   return out;
 }
 
-/**
- * Render a video deterministically with Skia and encode it with ffmpeg.
- *
- * Long renders split the frame range across worker child processes when an
- * `entry` path is provided; each worker encodes a segment and the segments are
- * concatenated with `-c copy` before audio is muxed. Short renders and renders
- * without an entry path use the single-process path. Muxes `video.audio` (or
- * `options.audio`) when the file exists; otherwise renders silent video with a
- * warning. Returns the absolute output path.
- *
- * @param video Video to render.
- * @param projectDir Video project directory used to resolve relative paths.
- * @param options Output path, time range, fps, scale, audio, ffmpeg, CRF, worker, and entry options.
- */
 export async function renderVideo(
   video: VideoSpec,
   projectDir: string,

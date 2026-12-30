@@ -1,12 +1,4 @@
-/**
- * @layout Build a video's preview page into a static dist bundle
- *
- * Bundle a video project's preview page and entry into a static browser bundle.
- *
- * ```bash
- * bun packages/renderer/src/host/build.ts --outdir dist
- * ```
- */
+/** @layout Build a video's preview page into a static dist bundle */
 
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';

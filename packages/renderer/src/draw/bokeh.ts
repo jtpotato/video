@@ -10,82 +10,40 @@ import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 import type { LonLat, LonLatBounds } from '../map/projection.ts';
 
-/** Focus target given as a lon/lat location with optional elevation in metres. */
 export interface BokehFocusLocation {
-  /** Longitude in degrees. */
   lon: number;
-  /** Latitude in degrees. */
   lat: number;
-  /** Elevation above ground in metres (default 0). */
   elevation?: number;
 }
 
-/**
- * Focus target given as geographic bounds: the focus depth is the bounds center's depth
- * and the sharp band spans the projected ground depth of the bounds corners.
- */
 export interface BokehFocusBounds {
-  /** Geographic bounds of the region that should stay sharp. */
   bounds: LonLatBounds;
-  /** Extra sharp margin on each side as a fraction of the focus depth (default 0.1). */
   margin?: number;
 }
 
-/**
- * Focus target for `drawBokeh()` / `f.bokeh()`: camera-space depth in metres from the
- * camera, a `[lon, lat]` location at ground, a `{ lon, lat, elevation? }` object, or
- * geographic bounds `{ west, south, east, north }` (or `{ bounds, margin? }`) whose
- * projected depth span becomes the sharp band automatically.
- */
 export type BokehFocus = number | LonLat | BokehFocusLocation | BokehFocusBounds | LonLatBounds;
 
-/** Depth value and sharp band of a focal region, in metres from the camera. */
 export interface DepthBand {
-  /** Focus depth in metres from the camera. */
   focus: number;
-  /** Nearest sharp depth in metres. */
   near: number;
-  /** Farthest sharp depth in metres. */
   far: number;
 }
 
-/** Options for `drawBokeh()` / `f.bokeh()`. */
 export interface BokehOptions {
-  /** Perspective camera used for depth (default `frame.camera3d`). */
   camera?: Camera3D;
-  /**
-   * Focus point: depth in metres from the camera, `[lon, lat]` at ground,
-   * `{ lon, lat, elevation? }`, or geographic bounds whose projected depth span sets
-   * the sharp band (pass a geology region's bounds to focus a highlight). Defaults to
-   * the camera target.
-   */
   focus?: BokehFocus;
-  /**
-   * Depth band around the focus that stays sharp, in metres: a symmetric half-width
-   * or `[near, far]`. Defaults to `[0.15, 0.25]` × focus depth.
-   */
   range?: number | [near: number, far: number];
-  /** Depth distance in metres past the sharp band to reach full blur (default 0.6 × focus). */
   falloff?: number;
-  /** Maximum blur radius in screen pixels (default 16); 0 disables the blur. */
   maxBlur?: number;
-  /** Number of blur pyramid levels (1..5; default derived from `maxBlur`). */
   levels?: number;
-  /** Resolution scale of the depth mask relative to the viewport (default 0.125). */
   maskScale?: number;
-  /** Overall opacity of the composited scene (default 1). */
   alpha?: number;
 }
 
-/** Resolved near/far sharp band and falloff used by `depthBlurAmount()`. */
 export interface DepthBlurSettings {
-  /** Focus depth in metres from the camera. */
   focus: number;
-  /** Sharp band half-width toward the camera in metres. */
   nearRange: number;
-  /** Sharp band half-width away from the camera in metres. */
   farRange: number;
-  /** Depth distance in metres over which blur ramps to full strength. */
   falloff: number;
 }
 
@@ -188,16 +146,6 @@ function getBlurSurface(
   return created;
 }
 
-/**
- * Projected camera-space depth band of a geographic bounds region: the focus is the
- * bounds center's depth and the band spans the ground depths of the bounds corners.
- * Use this to focus bokeh on a rock unit or any other geographic region.
- *
- * @param bounds Geographic bounds in degrees.
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- * @param margin Extra sharp margin on each side as a fraction of the focus depth (default 0.1).
- */
 export function boundsDepthBand(
   bounds: LonLatBounds,
   camera: Camera3D,
@@ -268,13 +216,6 @@ function resolveFocus(
   return { focus: depthToLocation([focus.lon, focus.lat], camera, viewport, focus.elevation ?? 0) };
 }
 
-/**
- * Resolve the sharp depth band and falloff around a focus depth.
- *
- * @param focus Focus depth in metres from the camera.
- * @param range Symmetric half-width or `[near, far]` pair in metres.
- * @param falloff Ramp distance in metres past the sharp band.
- */
 export function resolveDepthBlurSettings(
   focus: number,
   range?: number | [number, number],
@@ -291,14 +232,6 @@ export function resolveDepthBlurSettings(
   };
 }
 
-/**
- * Continuous 0..1 blur amount for a depth: 0 inside the sharp band around focus,
- * ramping to 1 over `falloff` on both the near and far sides. Non-finite depths are
- * treated as fully blurred.
- *
- * @param depthMetres Camera-space depth in metres.
- * @param settings Resolved focus, sharp band, and falloff settings.
- */
 export function depthBlurAmount(depthMetres: number, settings: DepthBlurSettings): number {
   if (Number.isNaN(depthMetres)) {
     return 0;
@@ -321,15 +254,6 @@ export function depthBlurAmount(depthMetres: number, settings: DepthBlurSettings
   return falloff > 0 ? Math.min(1, excess / falloff) : 1;
 }
 
-/**
- * Crossfade weight 0..1 for blur pyramid level `level` (1..levels) at a continuous
- * blur amount. Levels are composited in increasing blur order; each weight replaces
- * earlier levels where the amount exceeds that level's threshold.
- *
- * @param amount Continuous blur amount 0..1.
- * @param level Pyramid level, 1..levels.
- * @param levels Total number of pyramid levels.
- */
 export function depthBlurWeight(amount: number, level: number, levels: number): number {
   if (level <= 0 || levels <= 0) {
     return 0;
@@ -598,25 +522,6 @@ function compositeBokeh(frame: Frame, target: BokehScratch, plan: Plan): void {
   );
 }
 
-/**
- * Draw a scene with depth-of-field bokeh for the perspective 3D camera.
- *
- * The `draw` callback renders into an offscreen scene; near/far depth is read from
- * the 3D camera's ground projection, and blur pyramid levels (a downscaled mip
- * chain, no per-pixel JS blur and no canvas `filter` dependency) are crossfaded
- * through a smooth low-resolution depth mask. Content inside the sharp band around
- * the focus stays crisp; closer and farther content blurs with distance from focus.
- *
- * @param frame Current frame.
- * @param options Camera, focus, sharp range, falloff, and blur options.
- * @param draw Draws the scene to be depth-of-field composited.
- *
- * @example
- * f.bokeh({ focus: [126.97, 37.56], range: [1200, 2500], maxBlur: 14 }, (s) => {
- *   s.clear();
- *   s.geology(units, { camera: s.camera3d, categories, highlight: 'granite' });
- * });
- */
 export function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Frame) => void): void {
   const camera = options.camera ?? frame.camera3d;
   const scale = options.maskScale ?? 0.125;

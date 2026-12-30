@@ -6,39 +6,23 @@ import { drawPeakMarker } from '../map/overlay.ts';
 import type { LonLat } from '../map/projection.ts';
 import { drawPlaceLabel } from './place-label.ts';
 
-/** One ground-anchored label in a 3D scene. */
 export interface GroundLabel {
-  /** Location `[lon, lat]` in degrees. */
   at: LonLat;
-  /** Primary name shown on the map. */
   name: string;
-  /** Secondary text (transliteration, elevation, …). */
   detail?: string;
-  /** `'place'` draws a dot and inline name; `'peak'` draws a summit marker and name. */
   kind?: 'place' | 'peak';
-  /** Highlight group key; matches the active group to stay at full opacity. */
   group?: string;
-  /** Draw the large plate card while the label's group is active. */
   primary?: boolean;
-  /** Show a minor label outside the overview and outside its highlight group (default true). */
   major?: boolean;
-  /** Label offset in target-plane pixels, scaled with camera distance. */
   offset?: Vec2;
 }
 
-/** Options for `drawGroundLabels()` / `f.groundLabels()`. */
 export interface GroundLabelsOptions {
-  /** Currently emphasized highlight group key. */
   active?: string;
-  /** Fade weight 0..1 of the active group (default 1). */
   weight?: number;
-  /** Alpha of peak labels outside the active group (default 0.42). */
   dim?: number;
-  /** Base font size in pixels at the target plane (default 26). */
   fontSize?: number;
-  /** Inline label color (default `theme.muted` for places, `theme.foreground` for peaks). */
   color?: string;
-  /** Inline label outline color (default `theme.background`). */
   outline?: string;
 }
 
@@ -405,22 +389,6 @@ function collectCandidates(
   return candidates.sort((a, b) => b.priority - a.priority || a.index - b.index);
 }
 
-/**
- * Draw ground-anchored labels in a 3D scene: each label projects its lon/lat location
- * through the camera, scales with depth, and skips anchors that are off-camera.
- * Peak labels belonging to the `active` highlight group stay emphasized while the
- * others dim; place labels always draw at full opacity.
- *
- * @param frame Current frame.
- * @param labels Ground labels to draw.
- * @param options Active group, dim, color, and font options.
- *
- * @example
- * f.groundLabels([
- *   { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
- *   { at: [126.988, 37.658], name: '북한산', detail: 'Bukhansan · 836 m', kind: 'peak', group: 'bukhansan', primary: true },
- * ]);
- */
 export function drawGroundLabels(
   frame: Frame,
   labels: readonly GroundLabel[],

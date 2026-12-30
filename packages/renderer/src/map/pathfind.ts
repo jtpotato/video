@@ -5,62 +5,38 @@ import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojs
 import { asGeoJSON } from './osm.ts';
 import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
 
-/** Options for `buildPathGraph()` and `walkPath()`. */
 export interface PathGraphOptions {
-  /** Only include features whose `properties.layer` is in this list (default: all line features). */
   layers?: readonly string[];
-  /** Vertices within this many metres are merged into one graph node (default 1). */
   tolerance?: number;
 }
 
-/** A weighted edge in a `PathGraph`. */
 export interface PathEdge {
-  /** Destination node index. */
   to: number;
-  /** Edge length in ground metres. */
   metres: number;
 }
 
-/** Undirected walkable graph built from GeoJSON line features. */
 export interface PathGraph {
-  /** Graph node locations in lon/lat degrees. */
   nodes: LonLat[];
-  /** Adjacency list: `adjacency[i]` lists edges from node `i`. */
   adjacency: PathEdge[][];
 }
 
-/** Options for `solvePath()`. */
 export interface SolvePathOptions {
-  /** Maximum metres from an endpoint to its nearest graph node (default 250). */
   snapDistance?: number;
 }
 
-/** Reason a path could not be solved. */
 export type PathFailure = 'no-start' | 'no-end' | 'disconnected';
 
-/** Result of `solvePath()` / `walkPath()`. */
 export interface PathResult {
-  /** Ordered lon/lat route from `from` to `to`; empty when no route was found. */
   points: LonLat[];
-  /** Total route length in metres, including the connectors to the snapped nodes. */
   distanceMetres: number;
-  /** True when a route was found. */
   connected: boolean;
-  /** Metres from `from` to its snapped graph node (Infinity for an empty graph). */
   startSnapMetres: number;
-  /** Metres from `to` to its snapped graph node (Infinity for an empty graph). */
   endSnapMetres: number;
-  /** Failure reason when `connected` is false. */
   reason?: PathFailure;
 }
 
-/** Options for `walkPath()` (graph construction plus endpoint snapping). */
 export type WalkPathOptions = PathGraphOptions &
   SolvePathOptions & {
-    /**
-     * Throw a descriptive error when no route connects (default `true`). Pass `false`
-     * to receive `{ connected: false, points: [] }` for intentionally optional routes.
-     */
     require?: boolean;
   };
 
@@ -126,12 +102,6 @@ class MinHeap {
   }
 }
 
-/**
- * Ground distance in metres between two lon/lat points (local equirectangular scale).
- *
- * @param a First location `[lon, lat]` in degrees.
- * @param b Second location `[lon, lat]` in degrees.
- */
 export function groundDistanceMetres(a: LonLat, b: LonLat): number {
   const wa = lonLatToWorld(a);
   const wb = lonLatToWorld(b);
@@ -298,12 +268,6 @@ function asGeo(data: GeoJSON): GeoJSON {
   return asGeoJSON(data);
 }
 
-/**
- * Build a walkable graph from GeoJSON line features (LineString / MultiLineString).
- *
- * @param data GeoJSON FeatureCollection, Feature, or geometry.
- * @param options Layer filter and vertex merge tolerance.
- */
 export function buildPathGraph(data: GeoJSON, options: PathGraphOptions = {}): PathGraph {
   const geo = asGeo(data);
   const builder = createBuilder(options.tolerance ?? 1);
@@ -426,16 +390,6 @@ function snapEndpoint(
   return { snap: nearest, metres: nearest.metres };
 }
 
-/**
- * Solve the shortest walking route between two lon/lat points on a `PathGraph`.
- * Endpoints snap to the nearest graph node within `snapDistance`; the returned
- * points include short connectors from the exact endpoints to those nodes.
- *
- * @param graph Walkable graph from `buildPathGraph()`.
- * @param from Start location `[lon, lat]` in degrees.
- * @param to End location `[lon, lat]` in degrees.
- * @param options Endpoint snap distance.
- */
 export function solvePath(
   graph: PathGraph,
   from: LonLat,
@@ -490,15 +444,6 @@ function cachedGraph(data: GeoJSON, options: PathGraphOptions): PathGraph {
   return graph;
 }
 
-/**
- * Build (and cache per GeoJSON object) a path graph, then solve a walking route.
- * Throws a descriptive error when no route connects unless `require: false`.
- *
- * @param data GeoJSON containing line features.
- * @param from Start location `[lon, lat]` in degrees.
- * @param to End location `[lon, lat]` in degrees.
- * @param options Layer filter, merge tolerance, snap distance, and `require` (default true).
- */
 export function walkPath(
   data: GeoJSON,
   from: LonLat,

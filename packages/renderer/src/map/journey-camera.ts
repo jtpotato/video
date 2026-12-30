@@ -25,75 +25,39 @@ import {
 import { pointAlongRoute } from './overlay.ts';
 import { cameraForSpan, type LonLat, lonLatBounds } from './projection.ts';
 
-/** Visible span for a journey follow-camera: longitude degrees, or a `[lon, lat]` degree span. */
 export type JourneySpan = number | readonly [number, number];
 
-/** Context passed to a `JourneySpanCallback` for the active leg. */
 export interface JourneySpanContext {
-  /** Eased 0..1 travel progress of the active leg — same value driving marker/path. */
   progress: number;
-  /** Un-eased 0..1 time progress. */
   raw: number;
-  /** Marker path fraction including `from`, 0..1. */
   fraction: number;
-  /** Active leg index in `spec.legs`. */
   legIndex: number;
-  /** Active leg specification. */
   leg: JourneyLeg;
-  /** Resolved leg state. */
   entry: ResolvedJourneyLeg;
-  /** Full resolved journey state at this time. */
   state: ResolvedJourney;
-  /** Whether the traveller has arrived at this leg's end. */
   arrived: boolean;
 }
 
-/** Callback returning the visible span for the active leg. */
 export type JourneySpanCallback = (context: JourneySpanContext) => JourneySpan;
 
-/** Options for `journeyCamera()` and `journeyCameraAt()`. */
 export interface JourneyCameraOptions {
-  /**
-   * Visible span: one for all legs, one per leg (nested tuples), or a callback
-   * receiving the eased progress and full leg/state context. Default: fit the active
-   * leg's path bounds with `fitPadding`.
-   */
   span?: JourneySpan | readonly JourneySpan[] | JourneySpanCallback;
-  /** Padding fraction added around the active leg path for the default span (default 0.15). */
   fitPadding?: number;
-  /** Path fraction ahead of the traveller sampled for framing (default 0). */
   lookAhead?: number;
-  /** Weight of the look-ahead point 0..1 (default 0.6 when `lookAhead` is set). */
   lead?: number;
-  /** Markers for marker-name/relative journey starts and ends (default none). */
   markers?: MarkerSource;
 }
 
-/** Options for `journeyCameraAt()`. */
 export interface JourneyCameraAtOptions extends JourneyCameraOptions {
-  /** Viewport size in pixels (default 1920×1080). */
   viewport?: Size;
 }
 
-/** Follow-camera returned by `journeyCamera()`: callable per frame, with static queries. */
 export interface JourneyCamera extends TimedLayer, Auditable {
-  /** Camera at the frame's time, viewport, and timeline markers. */
   (frame: Frame): Camera;
-  /**
-   * Evaluate the follow-camera at a moment without a frame.
-   *
-   * @param time Time in seconds.
-   * @param viewport Viewport size in pixels (default 1920×1080).
-   * @param markers Marker source (default `options.markers`).
-   */
   at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
-  /** Resolved journey state at a moment (same spec the camera follows). */
   stateAt(time: number, markers?: MarkerSource): ResolvedJourney;
-  /** Static journey timing windows resolved against markers. */
   timing(markers?: MarkerSource): JourneyTiming;
-  /** Journey end time in seconds (last leg arrival). */
   end(markers?: MarkerSource): number;
-  /** Normalized journey spec (legs copied). */
   readonly spec: JourneySpec;
 }
 
@@ -185,16 +149,6 @@ function cameraAtSpec(spec: JourneySpec, time: number, evaluation: CameraEvaluat
   return lerpCamera(current, target, blend);
 }
 
-/**
- * Follow-camera for a journey at a moment: frames the travelling marker (with optional
- * look-ahead) at the span declared per leg, blending across pauses between legs.
- * Omitting `span` fits the active leg's path bounds with `fitPadding` and a 0.05°
- * minimum span per axis so short or single-point legs stay sane.
- *
- * @param input Journey spec/options, one leg, or a leg list.
- * @param time Time in seconds.
- * @param options Span, look-ahead, viewport, and markers.
- */
 export function journeyCameraAt(
   input: JourneyInput,
   time: number,
@@ -208,22 +162,6 @@ export function journeyCameraAt(
   });
 }
 
-/**
- * Declarative follow-camera: `camera: journeyCamera(trip, { span, markers })` keeps the
- * travelling marker framed as it moves along the same journey spec drawn by
- * `f.journey()` / `journeyLayer()`. The returned camera is callable per frame and
- * carries `.at()`, `.stateAt()`, `.timing()`, `.end()`, and `.spec` for direct queries.
- *
- * @param input Journey spec/options, one leg, or a leg list.
- * @param options Span, look-ahead, fit padding, and timeline markers.
- *
- * @example
- * ```ts
- * const camera = journeyCamera(legs, { span: [20, 12], markers: cues });
- * export default video({ camera, render: [journeyLayer(legs)] });
- * const mid = camera.at(3, { width: 1920, height: 1080 });
- * ```
- */
 export function journeyCamera(
   input: JourneyInput,
   options: JourneyCameraOptions = {},

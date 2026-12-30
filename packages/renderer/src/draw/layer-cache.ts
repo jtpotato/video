@@ -4,25 +4,13 @@ import type { Camera, Size } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 
-/** Options for `drawCachedLayer()`. */
 export interface LayerCacheOptions {
-  /** Camera the layer is drawn under (default `frame.camera`). */
   camera?: Camera;
-  /** Max camera drift in screen pixels before re-rendering (default 0 = exact). */
   tolerance?: number;
-  /** Max relative zoom drift before re-rendering (default 0 = exact). */
   zoomTolerance?: number;
-  /** Opacity multiplier applied when blitting the cached layer (default 1). */
   alpha?: number;
-  /**
-   * Track a moving camera: once baked, the cached surface is blitted with a pan/zoom
-   * transform while the view stays inside the baked region, re-baking only when the view
-   * leaves it or zooms in past `maxUpscale` (default false = exact camera only).
-   */
   track?: boolean;
-  /** Extra world coverage baked around the viewport, as a fraction of its size (default 0.25). */
   overscan?: number;
-  /** Largest zoom-in factor applied to a baked surface before re-baking (default 1.25). */
   maxUpscale?: number;
 }
 
@@ -32,7 +20,6 @@ interface LayerEntry {
   surfaceHeight: number;
   bakeCamera?: Camera;
   lastCamera?: Camera;
-  /** True when the last call could not use the cache and rendered (baked or direct). */
   lastMissed?: boolean;
   width: number;
   height: number;
@@ -45,7 +32,6 @@ interface LayerCall {
   options: LayerCacheOptions;
 }
 
-/** A blit from the cached surface (`sx..sh`) onto the full frame (`dw × dh`). */
 interface BlitWindow {
   surface: OffscreenSurface;
   sx: number;
@@ -291,26 +277,6 @@ function trackMiss(call: LayerCall, entry: LayerEntry, draw: (layer: Frame) => v
   return renderAndBlit(call, entry, draw);
 }
 
-/**
- * Draw a camera-dependent layer through an offscreen canvas cache.
- *
- * The first frame at a new camera draws directly (returns `false`, so the caller draws on
- * `frame`); the layer is then rendered into an offscreen canvas and blitted. With `track`
- * the baked surface covers an overscanned region and follows a panning/zooming camera by
- * blitting a transformed window, re-baking when the view leaves the region or zooms in
- * past `maxUpscale`. A fast-moving camera that needs a new bake on two consecutive calls
- * draws directly instead (returning `false`) until the camera holds still, so continuous
- * zooming never pays the overscanned re-bake every frame. Without `track` the cache is
- * invalidated as soon as the camera moves beyond `tolerance` / `zoomTolerance`. The cache
- * is also invalidated when `key` (data/style) or the viewport changes. Surface canvases
- * are reused across re-bakes.
- *
- * @param frame Current frame.
- * @param key Cache key identifying the layer content (data and style).
- * @param options Camera, tolerance, tracking, and alpha options.
- * @param draw Draws the layer into the frame passed to it.
- * @returns `true` when the layer was blitted from cache; `false` when the caller must draw.
- */
 export function drawCachedLayer(
   frame: Frame,
   key: string,
@@ -344,11 +310,6 @@ export function drawCachedLayer(
   return renderAndBlit(call, entry, draw);
 }
 
-/**
- * Drop cached layers, optionally only one key.
- *
- * @param key Layer key to drop; omit to clear every cached layer.
- */
 export function clearLayerCache(key?: string): void {
   if (key === undefined) {
     entries.clear();
@@ -357,7 +318,6 @@ export function clearLayerCache(key?: string): void {
   entries.delete(key);
 }
 
-/** Number of layer cache entries currently retained. */
 export function layerCacheSize(): number {
   return entries.size;
 }

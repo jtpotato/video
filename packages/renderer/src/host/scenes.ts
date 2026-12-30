@@ -8,35 +8,23 @@ import { formatDiagnostic, validateVideo } from '../core/diagnostics.ts';
 import { resolveScene, type SceneModule } from '../core/scene-definition.ts';
 import type { VideoSpec } from '../core/video.ts';
 
-/** One scene entry in a project's `scenes.json` registry. */
 export interface SceneEntry {
-  /** Scene name used in the preview switcher, URLs, and output filenames. */
   name: string;
-  /** Video entry path relative to the project root. */
   entry: string;
 }
 
-/** A project's scene registry loaded from `scenes.json` (or the `src/video.ts` fallback). */
 export interface SceneRegistry {
-  /** Scene selected first when the preview opens without a `?scene=` parameter. */
   defaultScene: string;
-  /** Scenes in registry order. */
   scenes: SceneEntry[];
 }
 
-/** A scene definition with its absolute entry path resolved. */
 export interface ResolvedSceneEntry extends SceneEntry {
-  /** Absolute path to the video entry file. */
   path: string;
 }
 
-/** Default output paths for a scene's still, contact sheet, and MP4. */
 export interface SceneOutputPaths {
-  /** Still PNG path relative to the project root. */
   still: string;
-  /** Contact sheet PNG path relative to the project root. */
   sheet: string;
-  /** MP4 output path relative to the project root. */
   render: string;
 }
 
@@ -95,11 +83,6 @@ function assertEntryExists(root: string, scene: SceneEntry, source: string): voi
   }
 }
 
-/**
- * Load a project's scene registry, falling back to `src/video.ts` when `scenes.json` is absent.
- *
- * @param root Video project directory.
- */
 export function loadSceneRegistry(root: string): SceneRegistry {
   const registryPath = resolve(root, REGISTRY_FILE);
   if (!existsSync(registryPath)) {
@@ -124,25 +107,15 @@ function entrySceneName(entry: string): string {
   return basename(entry, extname(entry));
 }
 
-/** Order the default scene first so previews start painting before the others finish loading. */
 function defaultSceneFirst(registry: SceneRegistry): SceneEntry[] {
   const first = registry.scenes.find((scene) => scene.name === registry.defaultScene);
   return first ? [first, ...registry.scenes.filter((scene) => scene !== first)] : registry.scenes;
 }
 
-/** Options for `prefetchScenes()`. */
 export interface PrefetchScenesOptions {
-  /** Log static `validateVideo()` diagnostics for each scene (default true). */
   diagnostics?: boolean;
 }
 
-/**
- * Import a scene entry module and resolve its default export to a `VideoSpec`
- * (plain `video()` specs and lazy `defineScene()` definitions are both accepted).
- *
- * @param entryPath Absolute or relative path to the scene entry file.
- * @param options Context label included in error messages (defaults to `entryPath`).
- */
 export async function importSceneEntry(
   entryPath: string,
   options?: { context?: string },
@@ -168,16 +141,6 @@ function logSceneDiagnostics(sceneName: string, video: VideoSpec): void {
   }
 }
 
-/**
- * Resolve every registered scene entry so lazy data loaders fetch and cache their data,
- * logging static authoring diagnostics for each scene.
- *
- * The default scene resolves first so the preview can paint without waiting on the other
- * scenes; the rest follow sequentially because their data loaders share modules.
- *
- * @param root Video project directory.
- * @param options Set `diagnostics: false` to skip diagnostic logging.
- */
 export async function prefetchScenes(
   root: string,
   options: PrefetchScenesOptions = {},
@@ -197,12 +160,6 @@ export async function prefetchScenes(
   }
 }
 
-/**
- * Resolve CLI entries (or the project's registry when no entries are given) to scenes.
- *
- * @param root Video project directory.
- * @param entries Explicit entry paths; empty uses the project's scene registry.
- */
 export function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[] {
   if (entries.length === 0) {
     const registry = loadSceneRegistry(root);
@@ -217,14 +174,6 @@ export function resolveCliScenes(root: string, entries: string[]): ResolvedScene
   });
 }
 
-/**
- * Default output paths for a scene; multi-scene projects include the scene name.
- *
- * @param sceneName Scene name used in multi-scene filenames.
- * @param multiScene Whether the project has more than one scene.
- * @param videoName Video name used for the single-scene MP4 filename.
- * @param stillTime Still time in seconds used in the still filename.
- */
 export function sceneOutputPaths(
   sceneName: string,
   multiScene: boolean,

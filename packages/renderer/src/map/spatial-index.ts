@@ -14,7 +14,6 @@ interface Grid {
   stamp: number;
 }
 
-/** Per-feature bounds plus a uniform grid of feature indices. */
 export interface SpatialIndex {
   featureBounds: (Bounds | null)[];
   grid?: Grid;
@@ -92,11 +91,6 @@ function createGrid(overall: Bounds, featureBounds: (Bounds | null)[]): Grid {
   return grid;
 }
 
-/**
- * Build a uniform-grid spatial index over per-feature world-space bounds.
- *
- * @param featureBounds Bounds per feature, or `null` for empty features.
- */
 export function buildSpatialIndex(featureBounds: (Bounds | null)[]): SpatialIndex {
   const overall = collectBounds(featureBounds);
   if (!overall) {
@@ -168,12 +162,6 @@ function addCellRange(state: QueryState): void {
   addCells(state, { x0, x1, y0, y1 });
 }
 
-/**
- * Return feature indices whose bounds intersect `bounds`, in ascending feature order.
- *
- * @param index Spatial index from `buildSpatialIndex()`.
- * @param bounds World-space query bounds.
- */
 export function querySpatialIndex(index: SpatialIndex, bounds: Bounds): number[] {
   const grid = index.grid;
   if (!grid) {
@@ -189,16 +177,6 @@ export function querySpatialIndex(index: SpatialIndex, bounds: Bounds): number[]
   return state.hits;
 }
 
-/**
- * Expand world-space bounds outward to the spatial index grid's cell edges.
- *
- * Returns bounds that cover every feature intersecting `bounds` (the grid spans all
- * indexed features). Used to quantize viewport culling so nearby cameras reuse the
- * same cached feature plan; returns `bounds` unchanged when the index has no grid.
- *
- * @param index Spatial index from `buildSpatialIndex()`.
- * @param bounds World-space query bounds.
- */
 export function snapSpatialBounds(index: SpatialIndex, bounds: Bounds): Bounds {
   const grid = index.grid;
   if (!grid) {

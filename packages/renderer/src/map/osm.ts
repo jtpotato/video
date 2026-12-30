@@ -35,7 +35,6 @@ import {
   worldToLonLat,
 } from './projection.ts';
 
-/** Fixed OSM basemap layer taxonomy shared by the fetcher and `f.osm`. */
 export const OSM_LAYERS = [
   'ocean',
   'green',
@@ -47,12 +46,9 @@ export const OSM_LAYERS = [
   'rail',
 ] as const;
 
-/** One of the fixed OSM basemap layer names. */
 export type OsmLayer = (typeof OSM_LAYERS)[number];
-/** Built-in basemap palette variant: `'dark'` or `'light'`. */
 export type OsmVariant = 'dark' | 'light';
 
-/** Built-in zoom-aware level-of-detail defaults for `f.osm()`. */
 export const OSM_LOD: GeoJSONLod = {
   layerMinSize: {
     building: 1.2,
@@ -62,7 +58,6 @@ export const OSM_LOD: GeoJSONLod = {
   },
 };
 
-/** Built-in basemap palettes: dark for night maps, light for a warm paper print look. */
 export const OSM_STYLES: Record<OsmVariant, Record<OsmLayer, ShapeStyle>> = {
   dark: {
     ocean: { fill: '#10263a' },
@@ -137,11 +132,6 @@ function isFeatureArray(value: unknown): value is GeoJSONFeature[] {
   return true;
 }
 
-/**
- * Validate imported JSON as GeoJSON, throwing a clear error instead of casting.
- *
- * @param data Imported JSON value to validate.
- */
 export function asGeoJSON(data: unknown): GeoJSON {
   if (!isRecord(data) || typeof data.type !== 'string') {
     throw new Error('Expected GeoJSON: an object with a "type" field');
@@ -164,27 +154,14 @@ export function asGeoJSON(data: unknown): GeoJSON {
   throw new Error(`Unsupported GeoJSON type "${data.type}"`);
 }
 
-/** Options for `drawOsm()` / `f.osm()`. */
 export interface OsmOptions {
-  /**
-   * Built-in palette. When omitted, uses `frame.theme.mapVariant` and merges
-   * `frame.theme.mapStyles` under `styles`. Passing an explicit `variant` opts out of
-   * theme map styles: palette = `OSM_STYLES[variant]` + `options.styles` only.
-   */
   variant?: OsmVariant;
-  /** Only draw these layers (default: all known layers). */
   layers?: readonly OsmLayer[];
-  /** Per-layer style overrides merged over theme map styles (when variant omitted), then the palette. */
   styles?: Partial<Record<OsmLayer, ShapeStyle>>;
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Skip features outside the visible viewport plus margin (default true). */
   cull?: boolean;
-  /** Extra screen-pixel culling margin beyond stroke and shadow extents (default 2). */
   cullMargin?: number;
-  /** Zoom-aware LOD overrides merged over `OSM_LOD`; `false` disables LOD. */
   lod?: GeoJSONLod | false;
-  /** Opacity multiplier 0..1 applied around drawing (default 1). */
   alpha?: number;
 }
 
@@ -356,17 +333,6 @@ function drawOsmLayer(frame: Frame, geo: GeoJSON, options: OsmOptions): void {
   draw(frame);
 }
 
-/**
- * Draw a layer-tagged OSM FeatureCollection with theme defaults and built-in styles.
- *
- * When `options.variant` is omitted, uses `frame.theme.mapVariant` and merges
- * `frame.theme.mapStyles` under `options.styles`; an explicit variant opts out of theme
- * map styles. Attributed data is credited automatically.
- *
- * @param frame Current frame.
- * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layer filter, per-layer style overrides, and opacity.
- */
 export function drawOsm(
   frame: Frame,
   data: GeoJSONFeatureCollection,
@@ -387,52 +353,22 @@ export function drawOsm(
   frame.withAlpha(alpha, () => drawOsmLayer(frame, geo, options));
 }
 
-/** A static raster of an OSM basemap, positioned in world space. */
 export interface BakedOsmBasemap {
-  /** Rasterized basemap canvas. */
   image: CanvasImageSource;
-  /** World-space top-left corner where the raster starts. */
   at: Vec2;
-  /** World-space size the raster covers. */
   size: Size;
-  /** Raster pixel dimensions (before world-space scaling). */
   pixelSize: Size;
-  /** Display zoom the raster is sized for; strokes and LOD match live drawing at this zoom. */
   targetZoom: number;
-  /** Raster pixels per screen pixel at `targetZoom` (actual oversampling factor). */
   oversample: number;
 }
 
-/** Options for `bakeOsmBasemap()` and `createBakedBasemap()`. */
 export interface BakeOsmOptions extends OsmOptions {
-  /** Viewport the raster is sized for (default 1920×1080). */
   viewport?: Size;
-  /**
-   * Visible geographic span the raster is sized for, in degrees: a longitude span
-   * (like `visibleLonSpan()`/`cameraForSpan()`), or `[lonSpan, latSpan]` fitted inside
-   * `viewport`. Derives `targetZoom` and, when `width` is omitted, the raster width.
-   * When both `span` and `width` are omitted, the bbox is fitted across the viewport width.
-   */
   span?: number | readonly [number, number];
-  /** Raster pixel density multiplier relative to the target viewport (default 2). */
   oversample?: number;
-  /**
-   * Feather the baked raster's edges to transparent over this fraction of its width and
-   * height (0..0.5, default 0 = hard edge). Softens the raster's rectangular boundary so
-   * a basemap whose extent is visible on screen blends into the layers underneath.
-   */
   edgeFade?: number;
-  /**
-   * Fill the baked raster with this color before drawing OSM layers (e.g. the theme's
-   * land color). The fill fades with `edgeFade`; the live fallback fills the bbox too.
-   */
   background?: string;
-  /** Explicit raster width in pixels; overrides the span-derived width. */
   width?: number;
-  /**
-   * Explicit display zoom for stroke and LOD scaling (default: derived from `span`,
-   * or the bake zoom when only `width` is given).
-   */
   targetZoom?: number;
 }
 
@@ -645,35 +581,6 @@ function paintBakedOsm(paint: BakedPaint): void {
   applyEdgeFade(surface, size, resolveEdgeFade(options.edgeFade));
 }
 
-/**
- * Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
- *
- * Size the raster from the visible map view with `span` and `viewport` (or pass an
- * explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live
- * `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for
- * crisp downscaling without changing world-space placement. Optional `background` fills
- * the raster before drawing layers and `edgeFade` feathers the raster edges to transparent.
- *
- * Draw the result in world space with `f.worldImage(baked.image, baked.at, baked.size)`.
- * For lazy, memoized baking with missing-platform reporting use `createBakedBasemap()`.
- *
- * @param bbox Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.
- * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layers, styles, sizing, background fill, edge fade, and explicit width/targetZoom.
- * @returns The raster and its world-space placement, or `undefined` without offscreen canvas support.
- *
- * @example
- * ```ts
- * const baked = bakeOsmBasemap(bbox, data, {
- *   variant: 'light',
- *   span: 0.32,
- *   viewport: { width: 1920, height: 1080 },
- * });
- * if (baked) {
- *   frame.worldImage(baked.image, baked.at, baked.size);
- * }
- * ```
- */
 export function bakeOsmBasemap(
   bbox: GeoBounds,
   data: GeoJSONFeatureCollection,
@@ -745,43 +652,18 @@ function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | und
   };
 }
 
-/** Options for `createBakedBasemap()`. */
 export interface BakedBasemapOptions extends Omit<BakeOsmOptions, 'alpha'> {
-  /** Opacity multiplier 0..1, or a per-frame function (default 1); values `<= 0` skip drawing. */
   alpha?: number | ((frame: Frame) => number);
-  /**
-   * Draw live with the same styles/options when the host has no offscreen canvas
-   * (default `true`).
-   */
   fallback?: boolean;
-  /**
-   * Missing-platform handling: `'warn'` logs one warning and falls back when enabled
-   * (default), `'silent'` falls back without logging, `'throw'` throws instead of
-   * falling back.
-   */
   missingPlatform?: 'warn' | 'silent' | 'throw';
-  /** Extra attribution entries/sources collected when this basemap draws. */
   attribution?: AttributionItem | readonly AttributionItem[];
 }
 
-/** A lazily baked, memoized OSM basemap positioned in world space; callable as a Draw layer. */
 export interface BakedBasemap extends SourcedDraw {
-  /** True once the raster has been baked successfully. */
   readonly baked: boolean;
-  /** Bake on first call and return the memoized raster (`undefined` without an offscreen canvas). */
   get(): BakedOsmBasemap | undefined;
-  /**
-   * Draw the raster in world space (or the live fallback) at the configured alpha;
-   * credits the data and returns `true` when anything drew, `false` when nothing
-   * could draw (including `alpha <= 0`).
-   *
-   * @param frame Current frame.
-   * @param camera Camera to draw with (default `frame.camera`).
-   */
   draw(frame: Frame, camera?: Camera): boolean;
-  /** Layer form: `render: [city]` or inside `f.withAlpha(alpha, () => city(f))`. */
   (frame: Frame): void;
-  /** Attributed data/options sources drawn by this basemap (populated on draw). */
   readonly sources: readonly AttributedSource[];
 }
 
@@ -938,33 +820,6 @@ function drawBakedBasemap(
   return false;
 }
 
-/**
- * Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport`
- * + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses
- * the same options for raster and live fallback, and credits `data` +
- * `options.attribution` on draw. `alpha` may be a number or a per-frame function
- * resolved on each draw for both the baked raster and the live fallback; values
- * `<= 0` skip drawing (and crediting).
- *
- * Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has
- * no offscreen canvas it falls back to live `f.osm()` drawing with identical options
- * (`fallback` defaults true); `missingPlatform` controls warning/throwing.
- *
- * @param bbox Geographic bounds (`BBox` tuple or `{ west, south, east, north }`).
- * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layers, styles, sizing, fallback, missing-platform, and attribution extras.
- *
- * @example
- * ```ts
- * const city = createBakedBasemap(bbox, data, {
- *   ...printMapKit().basemapOptions,
- *   span: 0.32,
- *   viewport: { width: 1920, height: 1080 },
- * });
- * // in render(frame):
- * city(f);
- * ```
- */
 export function createBakedBasemap(
   bbox: GeoBounds,
   data: GeoJSONFeatureCollection,
@@ -996,98 +851,44 @@ export function createBakedBasemap(
   return attachSources(layer, [data, options.attribution]);
 }
 
-/** Visible-lon-span fade range for one baked basemap scale. */
 export interface BasemapScaleFade {
-  /** Visible longitude span (degrees) where the scale is fully opaque; smaller spans stay at 1. */
   from: number;
-  /** Visible longitude span (degrees) where the scale is fully transparent; larger spans stay at 0. */
   to: number;
 }
 
-/** One baked scale (close-up or overview) of a multi-scale basemap place. */
 export interface BasemapScale {
-  /** Geographic bounds of the baked raster (`BBox` tuple or `{ west, south, east, north }`). */
   bbox: GeoBounds;
-  /** OSM FeatureCollection JSON for this scale (validated when baked). */
   data: GeoJSONFeatureCollection;
-  /** Visible lon span (degrees) the raster is sized for (see `BakeOsmOptions.span`). */
   span: number;
-  /** Only draw these OSM layers (default: all layers). */
   layers?: readonly OsmLayer[];
-  /** Raster pixel density multiplier relative to the target viewport. */
   oversample?: number;
-  /** Fade out as the visible lon span grows past this range (default: always opaque). */
   fade?: BasemapScaleFade;
-  /**
-   * Fill baked under transparent raster pixels: a color, a per-frame resolver, or
-   * `false` for no fill. Defaults to the shared `background`, else `frame.theme.land`.
-   */
   underlay?: string | ((frame: Frame) => string) | false;
 }
 
-/** One place (city, region, …) with its ordered baked scales. */
 export interface BasemapPlace<K extends string = string> {
-  /** Place key returned by `select()` (unique across places). */
   key: K;
-  /** Scales drawn bottom to top, for example `[region, detail]`. */
   scales: readonly BasemapScale[];
 }
 
-/** Shared baked-basemap options applied to every scale of a `multiScaleBasemap()`. */
 export type MultiScaleBasemapShared = Omit<
   BakedBasemapOptions,
   'alpha' | 'layers' | 'oversample' | 'span' | 'viewport'
 >;
 
-/** Options for `multiScaleBasemap()`. */
 export interface MultiScaleBasemapOptions<K extends string = string> {
-  /** Places that can be active (non-empty, unique keys). */
   places: readonly BasemapPlace<K>[];
-  /**
-   * Active place key each frame; defaults to the place whose first scale bbox center
-   * is nearest the camera center.
-   */
   select?: (frame: Frame) => K;
-  /** Viewport the rasters are sized for (default 1920×1080). */
   viewport?: Size;
-  /**
-   * Palette, styles, edge fade, background, fallback, missing-platform, and
-   * attribution options shared by every scale.
-   */
   basemap?: MultiScaleBasemapShared;
-  /**
-   * Viewport-coverage fade threshold for every scale: a scale fades out as its bbox
-   * covers less than this fraction of the viewport (default 0.35; `false` disables).
-   */
   coverageFade?: number | false;
 }
 
-/** Callable multi-scale baked-basemap layer; draws the active place's scales in order. */
 export interface MultiScaleBasemap<K extends string = string> extends SourcedDraw {
-  /**
-   * Draw the active place's scales bottom to top at their per-frame alpha, crediting
-   * the drawn data; returns `true` when any scale drew.
-   *
-   * @param frame Current frame.
-   */
   draw(frame: Frame): boolean;
-  /** Layer form: `render: [basemap]`. */
   (frame: Frame): void;
-  /**
-   * Active place key for `frame` (from `select()`, else nearest to the camera center).
-   *
-   * @param frame Current frame.
-   */
   placeAt(frame: Frame): K;
-  /**
-   * Effective opacity (0..1) of scale `scaleIndex` of the active place at `frame`:
-   * the visible-span fade multiplied by the viewport-coverage fade.
-   *
-   * @param frame Current frame.
-   * @param scaleIndex Scale index within the active place (default 0, the bottom scale).
-   */
   scaleAlpha(frame: Frame, scaleIndex?: number): number;
-  /** Attributed data/options sources drawn by this layer. */
   readonly sources: readonly AttributedSource[];
 }
 
@@ -1332,43 +1133,6 @@ function activeScaleAlpha<K extends string>(
   return scaleAlphaAt(scaleState.scale, frame, state.coverageStart);
 }
 
-/**
- * Compose a place's baked basemap scales into one callable layer.
- *
- * Each place lists baked scales bottom to top (for example a regional overview and a
- * city close-up), baked lazily once with `createBakedBasemap()` and drawn in order at a
- * per-frame alpha: the visible-lon-span fade (`BasemapScale.fade`) multiplied by a
- * viewport-coverage fade that hides a raster before its bbox edge enters the frame.
- * The active place each frame comes from `select(frame)`, defaulting to the place whose
- * first scale bbox center is nearest the camera center. Each scale can bake an underlay
- * fill (`BasemapScale.underlay`, defaulting to the shared `background` or
- * `frame.theme.land`), and attributed scale data plus `basemap.attribution` are credited
- * on draw and exposed through `.sources`.
- *
- * Call the result as a layer (`render: [basemap]`) or with `basemap.draw(frame)`;
- * `placeAt(frame)` and `scaleAlpha(frame, scaleIndex)` expose the active place and a
- * scale's opacity for companion layers (such as terrain that fades with the overview).
- *
- * @param options Places and scales, optional `select()`, viewport, shared basemap options, and coverage-fade threshold.
- *
- * @example
- * ```ts
- * const basemap = multiScaleBasemap({
- *   places: [
- *     {
- *       key: 'seoul',
- *       scales: [
- *         { bbox: regionBbox, data: region, span: 0.2, fade: { from: 0.34, to: 0.95 } },
- *         { bbox: cityBbox, data: city, span: 0.075, fade: { from: 0.075, to: 0.09 } },
- *       ],
- *     },
- *   ],
- *   viewport: { width: 1920, height: 1080 },
- *   basemap: { ...printMapKit().basemapOptions, edgeFade: 0.035 },
- * });
- * // in render(frame): basemap(f);
- * ```
- */
 export function multiScaleBasemap<K extends string = string>(
   options: MultiScaleBasemapOptions<K>,
 ): MultiScaleBasemap<K> {
@@ -1394,31 +1158,18 @@ export function multiScaleBasemap<K extends string = string>(
   return attachSources(layer, [...sources, options.basemap?.attribution]);
 }
 
-/** Options for `drawPoints()` / `f.points()`. */
 export interface PointsOptions {
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Circle radius in screen pixels (default 5). */
   radius?: number;
-  /** Shorter alias for `radius`. */
   size?: number;
-  /** Circle fill color (canonical; wins over `fill`; default `theme.accent`). */
   color?: string;
-  /** Alias for `color`; canonical `color` wins. */
   fill?: string;
-  /** Circle stroke color (default none). */
   stroke?: string;
-  /** Stroke width in screen pixels (default 2). */
   lineWidth?: number;
-  /** Shorter alias for `lineWidth`. */
   width?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** Optional label per point; undefined entries skip that label. */
   labels?: readonly (string | undefined)[];
-  /** Screen-pixel offset for labels (default `[0, -(radius + 14)]`). */
   labelOffset?: Vec2;
-  /** Text style overrides for labels. */
   labelStyle?: TextStyle;
 }
 
@@ -1455,13 +1206,6 @@ function resolvePoints(frame: Frame, options: PointsOptions): ResolvedPoints {
   };
 }
 
-/**
- * Draw lon/lat points as screen-constant circles with optional labels.
- *
- * @param frame Current frame.
- * @param locations Locations `[lon, lat]` in degrees.
- * @param options Circle, label, and camera options.
- */
 export function drawPoints(
   frame: Frame,
   locations: readonly LonLat[],

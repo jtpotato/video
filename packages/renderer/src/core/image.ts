@@ -1,6 +1,5 @@
 /** @layout Host-agnostic image loading for browser preview and headless Skia */
 
-/** A path or URL accepted by `loadImage`. */
 export type ImageSource = string | URL;
 
 interface CanvasModule {
@@ -24,11 +23,6 @@ async function loadHeadlessImage(source: ImageSource): Promise<CanvasImageSource
   return (await canvas.loadImage(source)) as CanvasImageSource;
 }
 
-/**
- * Load an image from a path or URL in both the browser preview and headless Skia rendering.
- *
- * @param source Path or URL to load.
- */
 export async function loadImage(source: ImageSource): Promise<CanvasImageSource> {
   if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
     return loadBrowserImage(source);
@@ -36,25 +30,11 @@ export async function loadImage(source: ImageSource): Promise<CanvasImageSource>
   return loadHeadlessImage(source);
 }
 
-/** Options for `loadOptionalImage()`. */
 export interface OptionalImageOptions {
-  /** Label used in the fallback warning (default `Image`). */
   label?: string;
-  /** Called with the load error instead of logging a warning. */
   onError?: (error: unknown) => void;
 }
 
-/**
- * Load an image from the video project's `assets/` folder.
- *
- * Call from a module directly inside `src/` (e.g. `src/avatar.ts`); the browser
- * preview resolves `/assets/<name>` and headless rendering resolves `../assets/<name>`
- * relative to `metaUrl`. Returns `undefined` with a warning when the asset is absent.
- *
- * @param name File name inside the project's `assets/` folder.
- * @param metaUrl The calling module's `import.meta.url`.
- * @param options Optional label for the fallback warning and a custom error hook.
- */
 export async function loadProjectImage(
   name: string,
   metaUrl: string | URL,
@@ -67,7 +47,6 @@ export async function loadProjectImage(
   return loadOptionalImage(source, options);
 }
 
-/** Load an image, returning `undefined` with a warning when it is missing or fails to load. */
 export async function loadOptionalImage(
   source: ImageSource,
   options: OptionalImageOptions = {},

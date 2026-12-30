@@ -3,35 +3,22 @@
 import type { Camera, Vec2 } from '../core/camera.ts';
 import { createPath2D } from '../core/platform.ts';
 
-/** One color stop in a cached gradient. */
 export interface GradientStop {
-  /** Position along the gradient in 0..1. */
   offset: number;
-  /** CSS color at this stop. */
   color: string;
 }
 
-/** Linear gradient definition used as a cache key. */
 export interface LinearGradientOptions {
-  /** Start point `[x0, y0]` in canvas pixels. */
   from: Vec2;
-  /** End point `[x1, y1]` in canvas pixels. */
   to: Vec2;
-  /** Color stops in order. */
   stops: readonly GradientStop[];
 }
 
-/** Radial gradient definition used as a cache key. */
 export interface RadialGradientOptions {
-  /** Inner circle center `[x0, y0]` in canvas pixels. */
   from: Vec2;
-  /** Inner circle radius in pixels. */
   innerRadius: number;
-  /** Outer circle center `[x1, y1]` in canvas pixels. */
   to: Vec2;
-  /** Outer circle radius in pixels. */
   outerRadius: number;
-  /** Color stops in order. */
   stops: readonly GradientStop[];
 }
 
@@ -71,12 +58,6 @@ function cachedGradient(
   return gradient;
 }
 
-/**
- * Return a cached linear gradient for `ctx`; repeated frames reuse the same object.
- *
- * @param ctx Canvas2D context the gradient belongs to.
- * @param options Gradient endpoints and color stops.
- */
 export function cachedLinearGradient(
   ctx: CanvasRenderingContext2D,
   options: LinearGradientOptions,
@@ -88,12 +69,6 @@ export function cachedLinearGradient(
   );
 }
 
-/**
- * Return a cached radial gradient for `ctx`; repeated frames reuse the same object.
- *
- * @param ctx Canvas2D context the gradient belongs to.
- * @param options Gradient circles and color stops.
- */
 export function cachedRadialGradient(
   ctx: CanvasRenderingContext2D,
   options: RadialGradientOptions,
@@ -108,13 +83,6 @@ export function cachedRadialGradient(
   );
 }
 
-/**
- * Return a cached pattern for `ctx` keyed by the source image and repetition.
- *
- * @param ctx Canvas2D context the pattern belongs to.
- * @param source Image, canvas, or video used as the pattern tile.
- * @param repetition Tiling mode (default `'repeat'`).
- */
 export function cachedPattern(
   ctx: CanvasRenderingContext2D,
   source: CanvasImageSource,
@@ -141,7 +109,6 @@ export function cachedPattern(
   return pattern;
 }
 
-/** Drop all cached gradients and patterns (e.g. after changing a source image). */
 export function clearStyleCaches(): void {
   gradientCaches = new WeakMap();
   patternCaches = new WeakMap();
@@ -150,11 +117,6 @@ export function clearStyleCaches(): void {
 const dataIds = new WeakMap<object, number>();
 let nextDataId = 1;
 
-/**
- * Stable numeric id for an input object (array, GeoJSON, style) used in cache keys.
- *
- * @param value Object to identify.
- */
 export function dataId(value: object): number {
   let id = dataIds.get(value);
   if (id === undefined) {
@@ -164,40 +126,22 @@ export function dataId(value: object): number {
   return id;
 }
 
-/**
- * Cache key for a camera and viewport; identical cameras produce identical keys.
- *
- * @param camera Camera state.
- * @param width Viewport width in pixels.
- * @param height Viewport height in pixels.
- */
 export function cameraKey(camera: Camera, width: number, height: number): string {
   return `${camera.x},${camera.y},${camera.zoom},${camera.rotation},${width},${height}`;
 }
 
-/** Bounded LRU cache of `Path2D` objects keyed by data, camera, and progress. */
 export class Path2DCache {
   private readonly entries = new Map<string, Path2D>();
   private readonly limit: number;
 
-  /**
-   * @param limit Maximum entries retained (default 16).
-   */
   constructor(limit = 16) {
     this.limit = Math.max(1, limit);
   }
 
-  /** Number of cached paths. */
   get size(): number {
     return this.entries.size;
   }
 
-  /**
-   * Return the cached path for `key`, building and storing it on a miss.
-   *
-   * @param key Cache key identifying the geometry and camera.
-   * @param build Builder returning a path, or `undefined` when Path2D is unavailable.
-   */
   get(key: string, build: () => Path2D | undefined): Path2D | undefined {
     const hit = this.entries.get(key);
     if (hit) {
@@ -219,17 +163,11 @@ export class Path2DCache {
     return path;
   }
 
-  /** Drop every cached path. */
   clear(): void {
     this.entries.clear();
   }
 }
 
-/**
- * Build a `Path2D` for an open polyline, or `undefined` when Path2D is unavailable.
- *
- * @param points Ordered points in pixels.
- */
 export function polylinePath(points: readonly Vec2[]): Path2D | undefined {
   const path = createPath2D();
   if (!path || points.length === 0) {
@@ -242,11 +180,6 @@ export function polylinePath(points: readonly Vec2[]): Path2D | undefined {
   return path;
 }
 
-/**
- * Build a `Path2D` for closed polygon rings, or `undefined` when Path2D is unavailable.
- *
- * @param rings Polygon rings in pixels (first outer, rest holes).
- */
 export function polygonPath(rings: readonly (readonly Vec2[])[]): Path2D | undefined {
   const path = createPath2D();
   if (!path) {

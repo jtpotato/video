@@ -11,7 +11,6 @@ import {
   type ThemeOverrides,
 } from './theme.ts';
 
-/** Names of the bundled map style presets. */
 export type MapStylePresetName = 'print' | 'midnight' | 'blueprint' | 'terracotta' | 'neon';
 
 function mapStylesFor(
@@ -25,17 +24,6 @@ function mapStylesFor(
   return styles;
 }
 
-/**
- * Complete map-look theme overrides for five named styles: light paper `print`,
- * deep navy `midnight` with cyan accent, blue `blueprint` with white linework,
- * warm clay `terracotta` with cream roads, and dark `neon` with magenta/cyan roads.
- * Each preset styles every OSM basemap layer and works directly as `video({ theme })`.
- *
- * @example
- * ```ts
- * video({ theme: mapStylePresets.midnight, duration: 4, render: [...] });
- * ```
- */
 export const mapStylePresets: Record<MapStylePresetName, ThemeOverrides> = {
   print: {
     ...lightPrintTheme,
@@ -300,17 +288,6 @@ function mixColors(from: Theme, to: Theme, t: number): Pick<Theme, ThemeColorKey
   return out;
 }
 
-/**
- * Interpolate two themes into a full `Theme`, resolving partial overrides with
- * `createTheme()` first. Colour fields (including rgba alpha) and numeric font
- * sizes and map-style widths/alphas lerp; OSM map-style colours lerp per layer;
- * non-colour fields (`fontSans`, `fontMono`, `mapVariant`, and OSM layers present
- * on only one side) switch at `t >= 0.5`. Clamped to 0..1; equal inputs return equal output.
- *
- * @param a Start theme or partial overrides.
- * @param b End theme or partial overrides.
- * @param t Interpolation factor (0 = `a`, 1 = `b`).
- */
 export function mixTheme(a: ThemeOverrides, b: ThemeOverrides, t: number): Theme {
   const from = createTheme(a);
   const to = createTheme(b);

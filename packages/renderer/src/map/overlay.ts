@@ -15,13 +15,6 @@ import {
 import { sampleAtLength } from './path.ts';
 import { type LonLat, lonLatToWorld, pixelsPerMetre, worldToLonLat } from './projection.ts';
 
-/**
- * Screen-space position of a lon/lat location under `camera`.
- *
- * @param location Location `[lon, lat]` in degrees.
- * @param frame Current frame.
- * @param camera Camera to project with (default `frame.camera`).
- */
 export function locationToScreen(
   location: LonLat,
   frame: Frame,
@@ -30,35 +23,20 @@ export function locationToScreen(
   return frame.worldToScreen(lonLatToWorld(location), camera);
 }
 
-/** Options for `drawMarker()` / `f.marker()`. */
 export interface MarkerOptions {
-  /** Marker location in lon/lat degrees. */
   location: LonLat;
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Optional label: string draws inline stroked text; `PlaceLabel` draws a frosted plate. */
   label?: StopLabel;
-  /** Marker color (canonical; wins over `fill`). */
   color?: string;
-  /** Alias for `color`; canonical `color` wins. */
   fill?: string;
-  /** Marker radius in screen pixels (default 10). */
   radius?: number;
-  /** Shorter alias for `radius`. */
   size?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** 0..1 expanding ring progress, e.g. `pulse(time, 2)`. */
   pulse?: number;
-  /** Soft shadow glow around the marker (default true). */
   glow?: boolean;
-  /** Explicit label offset from the marker center, screen pixels by default (auto above the marker when omitted). */
   labelOffset?: Vec2;
-  /** Coordinate space of `labelOffset` (default `'screen'`; `'map'` multiplies by map scale). */
   labelSpace?: LabelSpace;
-  /** Inline text style overrides for string labels. */
   labelStyle?: TextStyle;
-  /** Plate options for `PlaceLabel` labels. */
   labelOptions?: PlateLabelOptions;
 }
 
@@ -74,15 +52,6 @@ function drawMarkerLabel(frame: Frame, at: Vec2, options: MarkerOptions, scale: 
   });
 }
 
-/**
- * Draw a crisp marker (with optional pulse ring and label); radius, label, and
- * offsets scale with the camera zoom. The label uses the unified `drawLabel()`
- * placement: omitted `labelOffset` places it above the marker, and explicit
- * offsets are screen pixels by default.
- *
- * @param frame Current frame.
- * @param options Marker location, style, pulse, and label options.
- */
 export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
@@ -112,25 +81,16 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   return at;
 }
 
-/** Options for `drawPeakMarker()` and `Frame.peakMarker()`. */
 export interface PeakMarkerOptions {
-  /** Marker radius in screen pixels (default 12). */
   radius?: number;
-  /** Alias for `radius`; canonical `radius` wins. */
   size?: number;
-  /** Overall opacity multiplier (default 1). */
   alpha?: number;
-  /** Circle fill color (default `#ffffff`). */
   fill?: string;
-  /** Circle stroke and triangle fill color (default `theme.foreground`). */
   color?: string;
-  /** Circle stroke width in screen pixels (default 3.5). */
   lineWidth?: number;
-  /** Alias for `lineWidth`; canonical `lineWidth` wins. */
   width?: number;
 }
 
-/** Draw a summit marker: a white circle with an ink triangle at a screen-space point. */
 export function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void {
   const radius = options.radius ?? options.size ?? 12;
   const color = options.color ?? frame.theme.foreground;
@@ -153,57 +113,33 @@ export function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOption
   });
 }
 
-/** Options for the neutral drop shadow on a pin. */
 export interface PinShadow {
-  /** Shadow color (default `rgba(20, 28, 38, 0.22)`). */
   color?: string;
-  /** Shadow blur radius in screen pixels (default pin height * 0.16). */
   blur?: number;
-  /** Vertical shadow offset in screen pixels (default pin height * 0.05). */
   offsetY?: number;
 }
 
-/** Options for `drawPin()` / `f.pin()`. */
 export interface PinOptions {
-  /** Pin tip location in lon/lat degrees. */
   location: LonLat;
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Pin height in screen pixels (default 64). */
   size?: number;
-  /** Pin height in ground metres; overrides `size` and scales with camera zoom. */
   metres?: number;
-  /** Pin body color (default `theme.accent`). */
   color?: string;
-  /** Outline and avatar ring color (default `theme.foreground`). */
   ring?: string;
-  /** Outline width in screen pixels (default pin height * 0.045, min 2). */
   ringWidth?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** 0..1 expanding ring progress at the pin tip. */
   pulse?: number;
-  /** Soft shadow glow around the pin (default true; ignored when `shadow` is set). */
   glow?: boolean;
-  /** Soft neutral drop shadow instead of a colored glow (default off). */
   shadow?: boolean | PinShadow;
-  /** Avatar image center-cropped into the pin head; replaces the hole when it loads. */
   image?: CanvasImageSource;
-  /** Optional label: string draws inline stroked text; `PlaceLabel` draws a frosted plate. */
   label?: StopLabel;
-  /** Explicit label offset from the pin tip, screen pixels by default (auto above the pin head when omitted). */
   labelOffset?: Vec2;
-  /** Coordinate space of `labelOffset` (default `'screen'`; `'map'` multiplies by map scale). */
   labelSpace?: LabelSpace;
-  /** Screen-pixel offset applied to the pin anchor (used to stand a pin beside a stop symbol). */
   screenOffset?: Vec2;
-  /** Inline text style overrides for string labels. */
   labelStyle?: TextStyle;
-  /** Plate options for `PlaceLabel` labels. */
   labelOptions?: PlateLabelOptions;
 }
 
-/** Reusable pin style without the per-call location, label, camera, and pulse. */
 export type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>;
 
 function pinHeight(options: PinOptions, camera: Camera): number {
@@ -357,12 +293,6 @@ function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOption
   });
 }
 
-/**
- * Draw a location pin anchored at its tip at a lon/lat location.
- *
- * @param frame Current frame.
- * @param options Pin location, size, color, shadow, avatar, pulse, and label options.
- */
 export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const origin = locationToScreen(options.location, frame, camera);
@@ -377,22 +307,14 @@ export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   return at;
 }
 
-/** Corner where a HUD chip is anchored. */
 type ChipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-/** Options for `drawChip()` / `Frame.chip()`. */
 export interface ChipOptions {
-  /** Screen corner to anchor the chip in (default `'top-left'`). */
   position?: ChipPosition;
-  /** Gap from the canvas edges in pixels (default 40). */
   margin?: number;
-  /** Leading dot color (default `theme.accent`). */
   color?: string;
-  /** Text size in pixels (default 26). */
   fontSize?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** Draw the leading accent dot (default true). */
   dot?: boolean;
 }
 
@@ -409,13 +331,6 @@ function noteCallout(frame: Frame, text: string, rect: CalloutRect, alpha: numbe
   }
 }
 
-/**
- * Draw a frosted HUD chip (accent dot + caption) pinned to a screen corner.
- *
- * @param frame Current frame.
- * @param text Chip caption.
- * @param options Corner, margin, dot color, size, and opacity options.
- */
 export function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void {
   const layout = chipLayout(frame, text, options);
   const alpha = options.alpha ?? 1;
@@ -491,32 +406,17 @@ function drawChipContent(
   );
 }
 
-/** Options for `drawRoute()` / `f.route()`. */
 export interface RouteOptions {
-  /** Ordered lon/lat waypoints. */
   points: LonLat[];
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Fraction of the route to reveal, 0..1 (default 1). */
   progress?: number;
-  /** Route color (default `theme.accent`). */
   color?: string;
-  /** Stroke width in screen pixels (default 6). */
   width?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** Dash pattern in screen pixels. */
   lineDash?: number[];
-  /** Draw a glowing dot at the leading edge. */
   head?: boolean;
 }
 
-/**
- * Interpolate a lon/lat position along a route by projected distance fraction (0..1).
- *
- * @param points Ordered lon/lat waypoints.
- * @param progress Distance fraction along the route, 0..1.
- */
 export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
   if (points.length === 0) {
     return [0, 0];
@@ -579,12 +479,6 @@ function drawRouteStroke(stroke: RouteStroke): void {
   });
 }
 
-/**
- * Draw an animated route between lon/lat waypoints; width and dash scale with zoom.
- *
- * @param frame Current frame.
- * @param options Route waypoints, progress, style, and camera options.
- */
 export function drawRoute(frame: Frame, options: RouteOptions): void {
   if (isAttributed(options.points)) {
     frame.credit(options.points);
@@ -611,30 +505,16 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
   });
 }
 
-/** Options for `drawCallout()` / `f.callout()`. */
 export interface CalloutOptions {
-  /** Anchor point in screen pixels. */
   at: Vec2;
-  /** Callout text. */
   text: string;
-  /** Screen-pixel offset of the callout box from the anchor (default [0, -110]). */
   offset?: Vec2;
-  /** Leader and border color (default `theme.accent`). */
   color?: string;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** Text size in pixels (default `theme.fontSize.label`). */
   fontSize?: number;
-  /** Shorter alias for `fontSize`. */
   size?: number;
 }
 
-/**
- * Draw a screen-space label box connected to an anchor with a leader line.
- *
- * @param frame Current frame.
- * @param options Anchor, text, offset, color, and size options.
- */
 export function drawCallout(frame: Frame, options: CalloutOptions): void {
   const [ax, ay] = options.at;
   const [ox, oy] = options.offset ?? [0, -110];

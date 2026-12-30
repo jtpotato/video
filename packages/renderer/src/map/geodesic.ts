@@ -33,21 +33,12 @@ function centralAngle(a: Vector, b: Vector): number {
   return Math.atan2(Math.hypot(...cross(a, b)), dot(a, b));
 }
 
-/**
- * Great-circle distance in metres between two lon/lat points.
- *
- * @param from Start location `[lon, lat]` in degrees.
- * @param to End location `[lon, lat]` in degrees.
- */
 export function greatCircleDistanceMetres(from: LonLat, to: LonLat): number {
   return centralAngle(unitVector(from), unitVector(to)) * EARTH_RADIUS_METRES;
 }
 
-/** Options for `greatCircleRoute()`. */
 export interface GreatCircleOptions {
-  /** Number of segments along the arc (waypoints = steps + 1, default 64). */
   steps?: number;
-  /** Target spacing between waypoints in metres; overrides `steps` when set. */
   spacingMetres?: number;
 }
 
@@ -68,17 +59,6 @@ function slerp(a: Vector, b: Vector, angle: number, t: number): Vector {
   return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb, a[2] * wa + b[2] * wb];
 }
 
-/**
- * Sample points along the great-circle arc between two lon/lat locations.
- *
- * Uses spherical interpolation, so arcs that cross the antimeridian go over the
- * ±180° meridian rather than back across the world map. Returned longitudes are
- * wrapped to `[-180, 180]`.
- *
- * @param from Start location `[lon, lat]` in degrees.
- * @param to End location `[lon, lat]` in degrees.
- * @param options Step count or target waypoint spacing.
- */
 export function greatCircleRoute(
   from: LonLat,
   to: LonLat,

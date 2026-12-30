@@ -2,43 +2,23 @@
 
 import type { Vec2 } from '../core/camera.ts';
 
-/** Fill, stroke, and shadow options for shapes and paths. */
 export interface ShapeStyle {
-  /** Fill color (closed shapes). */
   fill?: string;
-  /** Stroke color (paths and outlines). */
   stroke?: string;
-  /** Shorter alias for `lineWidth`; `lineWidth` wins when both are set. */
   width?: number;
-  /** Stroke width in pixels (default 1). */
   lineWidth?: number;
-  /** Opacity multiplier (default 1). */
   alpha?: number;
-  /** Dash pattern in pixels. */
   lineDash?: number[];
-  /** Line cap style (default `'round'`). */
   lineCap?: CanvasLineCap;
-  /** Line join style (default `'round'`). */
   lineJoin?: CanvasLineJoin;
-  /** Shadow color (default transparent). */
   shadowColor?: string;
-  /** Shadow blur radius in pixels (default 0). */
   shadowBlur?: number;
-  /** Shadow horizontal offset in pixels (default 0). */
   shadowOffsetX?: number;
-  /** Shadow vertical offset in pixels (default 0). */
   shadowOffsetY?: number;
 }
 
-/** A style object or a bare color (fill for closed shapes, stroke for paths). */
 export type Shape = string | ShapeStyle;
 
-/**
- * Normalize shorthand styles and the `width` alias into a full `ShapeStyle`.
- *
- * @param style Style object or bare color string.
- * @param kind Whether a bare color fills closed shapes or strokes paths (default `'fill'`).
- */
 export function toShapeStyle(style: Shape = {}, kind: 'fill' | 'stroke' = 'fill'): ShapeStyle {
   const base =
     typeof style === 'string' ? (kind === 'fill' ? { fill: style } : { stroke: style }) : style;
@@ -64,7 +44,6 @@ function applyShadowStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle): voi
   ctx.shadowOffsetY = style.shadowOffsetY ?? 0;
 }
 
-/** Apply a `ShapeStyle` to a Canvas2D context (call inside save/restore). */
 export function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle = {}): void {
   if (style.alpha !== undefined) {
     ctx.globalAlpha *= style.alpha;
@@ -73,35 +52,21 @@ export function applyShapeStyle(ctx: CanvasRenderingContext2D, style: ShapeStyle
   applyShadowStyle(ctx, style);
 }
 
-/** Rectangle in pixels. */
 export interface Rect {
-  /** Left edge in pixels. */
   x: number;
-  /** Top edge in pixels. */
   y: number;
-  /** Width in pixels. */
   width: number;
-  /** Height in pixels. */
   height: number;
 }
 
-/** Rectangle as `{ x, y, width, height }` or a compact `[x, y, width, height]` tuple. */
 export type RectLike = Rect | [x: number, y: number, width: number, height: number];
 
-/** Normalize a `RectLike` tuple or object into a `Rect`. */
 export function toRect(rect: RectLike): Rect {
   return Array.isArray(rect)
     ? { x: rect[0]!, y: rect[1]!, width: rect[2]!, height: rect[3]! }
     : rect;
 }
 
-/**
- * Canvas2D-compatible rounded rectangle path (no reliance on ctx.roundRect).
- *
- * @param ctx Canvas2D context.
- * @param rect Rectangle in pixels.
- * @param radius Corner radius in pixels (clamped to half the rectangle size).
- */
 export function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radius: number): void {
   const { x, y, width, height } = rect;
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
@@ -118,7 +83,6 @@ export function roundedRectPath(ctx: CanvasRenderingContext2D, rect: Rect, radiu
   ctx.closePath();
 }
 
-/** Trace an open polyline path on a Canvas2D context. */
 export function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Vec2[]): void {
   if (points.length === 0) {
     return;
@@ -130,15 +94,6 @@ export function tracePolyline(ctx: CanvasRenderingContext2D, points: readonly Ve
   }
 }
 
-/**
- * Stroke a polyline using a prebuilt `Path2D` when available, falling back to tracing
- * `points` on the context. Applies `style` inside save/restore like `Frame.polyline()`.
- *
- * @param ctx Canvas2D context.
- * @param points Ordered points in pixels (used for the fallback path).
- * @param style Stroke style or bare color string.
- * @param path Optional cached `Path2D` for `points`.
- */
 export function strokePolyline(
   ctx: CanvasRenderingContext2D,
   points: readonly Vec2[],
@@ -160,7 +115,6 @@ export function strokePolyline(
   ctx.restore();
 }
 
-/** Trace one or more closed polygon rings (first outer, rest holes). */
 export function tracePolygon(
   ctx: CanvasRenderingContext2D,
   rings: readonly (readonly Vec2[])[],
@@ -178,22 +132,11 @@ export function tracePolygon(
   }
 }
 
-/** Options for `drawArrow()`. */
 export interface ArrowOptions {
-  /** Arrow style (default stroke `#ffffff`). */
   style?: Shape;
-  /** Arrowhead length in pixels (default 16). */
   headSize?: number;
 }
 
-/**
- * Draw an arrow from `from` to `to` with a triangular head.
- *
- * @param ctx Canvas2D context.
- * @param from Tail point `[x, y]` in pixels.
- * @param to Tip point `[x, y]` in pixels.
- * @param options Style and arrowhead size.
- */
 export function drawArrow(
   ctx: CanvasRenderingContext2D,
   from: Vec2,
@@ -224,11 +167,6 @@ export function drawArrow(
   ctx.fill();
 }
 
-/**
- * Total arc length of an open polyline in pixels.
- *
- * @param points Ordered points in pixels.
- */
 export function polylineLength(points: readonly Vec2[]): number {
   let total = 0;
   for (let index = 1; index < points.length; index += 1) {
@@ -276,12 +214,6 @@ function walkPrefix(points: readonly Vec2[], target: number): Vec2[] {
   return out;
 }
 
-/**
- * Clip an open polyline to the first `progress` fraction of its arc length.
- *
- * @param points Ordered points in pixels.
- * @param progress Fraction of the arc length to keep, 0..1 (default 1).
- */
 export function slicePolyline(points: readonly Vec2[], progress = 1): Vec2[] {
   const clamped = Math.min(1, Math.max(0, progress));
   if (clamped <= 0 || points.length === 0) {

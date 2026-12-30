@@ -21,46 +21,16 @@ export * from './journey-spec.ts';
 export * from './journey-camera.ts';
 export * from './journey-draw.ts';
 
-/**
- * Journey draw layer returned by `journeyLayer()`: call it with a frame to draw and
- * receive the `JourneyResult` (assignable to `Draw` / `SceneLayer`), or query its
- * timing and state without drawing.
- */
 export interface JourneyLayer extends TimedLayer, Auditable {
-  /** Attributed data sources drawn by this layer (populated by D3's attachSources after merge). */
   readonly sources?: readonly AttributedSource[];
-  /** Draw the journey at `frame.time` and return its resolved result. */
   (frame: Frame): JourneyResult;
-  /** Normalized journey spec (legs copied). */
   readonly spec: JourneySpec;
-  /** Resolve state from a frame's time and markers without drawing. */
   state(frame: Frame): ResolvedJourney;
-  /** Resolve state at a time without a frame (markers default none). */
   stateAt(time: number, markers?: MarkerSource): ResolvedJourney;
-  /** Static timing windows resolved against markers. */
   timing(markers?: MarkerSource): JourneyTiming;
-  /** Journey end time in seconds. */
   end(markers?: MarkerSource): number;
 }
 
-/**
- * Render layer that draws a journey spec, leg, or leg list (same input as `f.journey()`).
- *
- * The returned layer is callable: `layer(frame)` draws and returns the `JourneyResult`
- * (resolved state, marker position, stop anchors). It also exposes the normalized
- * `spec`, `state(frame)`, `stateAt(time, markers?)`, `timing(markers?)`, and
- * `end(markers?)` so scenes can derive overlays or validate timing without drawing.
- *
- * @param input Journey spec/options, one leg, or a leg list.
- * @param options Journey-level options merged over the input (options win on conflicts).
- *
- * @example
- * ```ts
- * const trip: JourneySpec = { legs, origin };
- * const journey = journeyLayer(trip);
- * const pastDaejeon = journey.stateAt(f.time, f.markers).legs[0]!.fraction > 0.5;
- * ```
- */
 export function journeyLayer(
   input: JourneyInput,
   options: JourneyLayerOptions = {},

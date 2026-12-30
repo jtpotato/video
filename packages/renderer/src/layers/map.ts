@@ -21,96 +21,67 @@ const RESTYLE = Symbol.for('video.layer.restyle');
 const LAYER_OPTIONS = Symbol.for('video.layer.options');
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
 
-/** Options for the `route()` layer: route styling plus animatable progress/color and timing. */
 export type RouteLayerOptions<K extends string = string> = Omit<
   RouteOptions,
   'points' | 'alpha' | 'progress' | 'color'
 > & {
-  /** Fraction of the route revealed, 0..1 (animatable). */
   progress?: Animatable<number, K>;
-  /** Route color (animatable). */
   color?: Animatable<string, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `marker()` layer: marker styling plus animatable radius/pulse/color and timing. */
 export type MarkerLayerOptions<K extends string = string> = Omit<
   MarkerOptions,
   'location' | 'label' | 'alpha' | 'radius' | 'size' | 'pulse' | 'color' | 'fill'
 > & {
-  /** Marker radius in screen pixels (animatable). */
   radius?: Animatable<number, K>;
-  /** Shorter alias for `radius` (animatable). */
   size?: Animatable<number, K>;
-  /** 0..1 expanding ring progress (animatable). */
   pulse?: Animatable<number, K>;
-  /** Marker color (animatable). */
   color?: Animatable<string, K>;
-  /** Alias for `color` (animatable). */
   fill?: Animatable<string, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `pin()` layer: pin styling plus animatable size/color/pulse and timing. */
 export type PinLayerOptions<K extends string = string> = Omit<
   PinOptions,
   'location' | 'label' | 'alpha' | 'pulse' | 'size' | 'color' | 'ring'
 > & {
-  /** Pin height in screen pixels (animatable). */
   size?: Animatable<number, K>;
-  /** Pin body color (animatable). */
   color?: Animatable<string, K>;
-  /** Outline and avatar ring color (animatable). */
   ring?: Animatable<string, K>;
-  /** 0..1 expanding ring progress at the pin tip (animatable). */
   pulse?: Animatable<number, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `callout()` layer: callout styling, geo anchor mode, and timing. */
 export type CalloutLayerOptions<K extends string = string> = Omit<
   CalloutOptions,
   'at' | 'text' | 'alpha' | 'color' | 'fontSize' | 'size'
 > & {
-  /** Treat the first argument as a lon/lat location and project it to screen pixels. */
   geo?: boolean;
-  /** Leader and border color (animatable). */
   color?: Animatable<string, K>;
-  /** Text size in pixels (animatable). */
   fontSize?: Animatable<number, K>;
-  /** Shorter alias for `fontSize` (animatable). */
   size?: Animatable<number, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `station()` layer: station badge styling plus animatable radius/pulse and timing. */
 export type StationLayerOptions<K extends string = string> = Omit<
   StationOptions,
   'location' | 'label' | 'alpha' | 'pulse' | 'radius' | 'color' | 'fill'
 > & {
-  /** Core radius in screen pixels (animatable). */
   radius?: Animatable<number, K>;
-  /** Ring and accent color (animatable). */
   color?: Animatable<string, K>;
-  /** Core fill (animatable). */
   fill?: Animatable<string, K>;
-  /** 0..1 expanding ring progress (animatable). */
   pulse?: Animatable<number, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `track()` rail layer: track styling plus animatable progress/color and timing. */
 export type TrackLayerOptions<K extends string = string> = Omit<
   TrackOptions,
   'points' | 'alpha' | 'progress' | 'color'
 > & {
-  /** Fraction of the track revealed, 0..1 (animatable). */
   progress?: Animatable<number, K>;
-  /** Rail line color (animatable). */
   color?: Animatable<string, K>;
 } & LayerTimingOptions<K>;
 
-/** Options for the `arrival()` layer: arrival options (with optional start defaulting to timing `at`) and timing. */
 export type ArrivalLayerOptions<K extends string = string> = Omit<
   ArrivalOptions,
   'points' | 'alpha' | 'start'
 > & {
-  /** Time when the train starts moving; defaults to the layer `at` (or 0). */
   start?: TimeRef<K>;
 } & LayerTimingOptions<K>;
 
@@ -194,12 +165,6 @@ function labelOptions(
   return { ...((label ?? options) as object | undefined) };
 }
 
-/**
- * Declarative lon/lat route layer.
- *
- * @param points Ordered lon/lat waypoints.
- * @param options Route style, animatable progress/color, and layer timing.
- */
 export function route<K extends string = string>(
   points: LonLat[],
   options: RouteLayerOptions<K> = {},
@@ -210,13 +175,6 @@ export function route<K extends string = string>(
   });
 }
 
-/**
- * Declarative lon/lat marker layer; the second argument is a label string or options.
- *
- * @param location Marker location `[lon, lat]` in degrees.
- * @param label Label text, or full marker layer options.
- * @param options Marker layer options when `label` is a string.
- */
 export function marker<K extends string = string>(
   location: LonLat,
   label?: string | MarkerLayerOptions<K>,
@@ -233,13 +191,6 @@ export function marker<K extends string = string>(
   });
 }
 
-/**
- * Declarative lon/lat pin layer; the second argument is a label string or options.
- *
- * @param location Pin tip location `[lon, lat]` in degrees.
- * @param label Label text, or full pin layer options.
- * @param options Pin layer options when `label` is a string.
- */
 export function pin<K extends string = string>(
   location: LonLat,
   label?: string | PinLayerOptions<K>,
@@ -256,13 +207,6 @@ export function pin<K extends string = string>(
   });
 }
 
-/**
- * Declarative screen-space callout layer; set `geo: true` to anchor by lon/lat.
- *
- * @param anchor Screen `[x, y]` or, with `geo: true`, a lon/lat location.
- * @param value Callout text.
- * @param options Offset, colors, geo mode, and layer timing.
- */
 export function callout<K extends string = string>(
   anchor: Vec2 | LonLat,
   value: string,
@@ -276,13 +220,6 @@ export function callout<K extends string = string>(
   });
 }
 
-/**
- * Declarative lon/lat station badge layer; the second argument is a label string or options.
- *
- * @param location Station location `[lon, lat]` in degrees.
- * @param label Label text, or full station layer options.
- * @param options Station layer options when `label` is a string.
- */
 export function station<K extends string = string>(
   location: LonLat,
   label?: string | StationLayerOptions<K>,
@@ -299,12 +236,6 @@ export function station<K extends string = string>(
   });
 }
 
-/**
- * Declarative rail-track layer along lon/lat waypoints.
- *
- * @param points Ordered lon/lat waypoints along the rail line.
- * @param options Track style, animatable progress/color, and layer timing.
- */
 export function track<K extends string = string>(
   points: LonLat[],
   options: TrackLayerOptions<K> = {},
@@ -315,12 +246,6 @@ export function track<K extends string = string>(
   });
 }
 
-/**
- * Declarative journey layer wrapping `journeyLayer()`; accepts a spec, leg, or leg list.
- *
- * @param input Journey spec/options, one leg, or a leg list.
- * @param options Journey-level options plus layer timing and transitions.
- */
 export function journey<K extends string = string>(
   input: JourneyInput,
   options: Omit<JourneyLayerOptions, 'alpha'> & LayerTimingOptions<K> = {},
@@ -331,12 +256,6 @@ export function journey<K extends string = string>(
   return makeElement('journey', timing, inner, { alpha: timing.alpha, when: timing.when });
 }
 
-/**
- * Declarative one-call arrival layer: track, station badge, and train pulling in.
- *
- * @param points Ordered lon/lat waypoints from approach to station.
- * @param options Arrival timing/track/station options plus layer timing and transitions.
- */
 export function arrival<K extends string = string>(
   points: LonLat[],
   options: ArrivalLayerOptions<K>,
@@ -356,12 +275,6 @@ export function arrival<K extends string = string>(
   );
 }
 
-/**
- * Declarative geology layer drawing categorized GeoJSON units with extrusion and highlights.
- *
- * @param data GeoJSON polygons classified by rock unit.
- * @param options Geology categories, highlight, camera options, and layer timing.
- */
 export function geology<K extends string = string>(
   data: GeoJSON,
   options: Omit<GeologyOptions, 'alpha'> & LayerTimingOptions<K>,

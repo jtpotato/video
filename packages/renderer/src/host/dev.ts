@@ -1,13 +1,4 @@
-/**
- * @layout Live Bun preview server with generated page, HMR, and static assets
- *
- * Serve a video project's preview page (custom `index.html` or generated) with
- * Bun's dev server, hot reload, static assets, and bundled fonts.
- *
- * ```bash
- * bun packages/renderer/src/host/dev.ts --port 5175
- * ```
- */
+/** @layout Live Bun preview server with generated page, HMR, and static assets */
 
 import './font-env.ts';
 
@@ -20,7 +11,6 @@ import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
 import { prefetchScenes } from './scenes.ts';
 
-/** Serve a project's preview page (custom index.html or generated) as a live Bun-bundled preview, plus static assets and bundled fonts. */
 function flagValue(args: string[], flag: string): string | undefined {
   const index = args.indexOf(flag);
   return index >= 0 ? args[index + 1] : undefined;
@@ -79,7 +69,6 @@ function hostCliPath(): string {
 
 const previewRenders = createPreviewRenderServer({ root, cliPath: hostCliPath() });
 
-/** Serve a static file, waiting for background data prefetch when a browser asks for a missing cache. */
 async function resolveStaticFile(pathname: string): Promise<string | undefined> {
   const file = resolve(root, `.${pathname}`);
   if (!file.startsWith(root + sep)) {
@@ -112,7 +101,6 @@ function refreshData(): Promise<boolean> {
   return refreshing;
 }
 
-/** Regenerate a cached JSON file through a browser's stale-cache validation POST. */
 async function refreshStaticJson(pathname: string): Promise<Response> {
   const file = resolve(root, `.${pathname}`);
   if (!file.startsWith(root + sep) || !isFile(file)) {

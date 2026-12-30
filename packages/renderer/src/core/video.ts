@@ -33,85 +33,43 @@ import {
   type TimedLayer,
 } from './timeline.ts';
 
-/** Options for `renderFrame()`. */
 export interface RenderFrameOptions {
-  /** Record time-ref uses and map labels for diagnostics (default false); credits are always collected. */
   record?: boolean;
 }
 
-/** Options for `cameraAt()` / `camera3dAt()`. */
 export interface CameraAtOptions {
-  /** Viewport for key arrays / `JourneyCamera.at` (default `{ width: video.width, height: video.height }`). */
   viewport?: Size;
-  /** Frame used to evaluate an arbitrary `(frame) => Camera` function; required for such functions. */
   frame?: Frame;
-  /** Markers for marker-aware keys/functions (default `video.markers`). */
   markers?: MarkerSource;
 }
 
-/** A video is a pure function from time (seconds) to pixels. */
 export interface VideoSpec<M extends MarkerSource = MarkerSource> {
-  /** Video name used for output filenames and error messages (default `'video'`). */
   name: string;
-  /** Canvas width in pixels (default 1920). */
   width: number;
-  /** Canvas height in pixels (default 1080). */
   height: number;
-  /** Frames per second (default 60). */
   fps: number;
-  /** Resolved duration in seconds. */
   duration: number;
-  /** Partial theme overrides merged over `defaultTheme`. */
   theme?: ThemeOverrides;
-  /** Audio file path relative to the video project directory (optional). */
   audio?: string;
-  /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */
   markers?: M;
-  /**
-   * Extra credit entries, lists, or loaded data objects drawn once after `render` layers,
-   * merged with credits collected automatically from drawn data. Pass `false` to disable
-   * credits entirely (no auto collection, no manual credits, safe bottom stays 40). A
-   * trailing `AttributionOptions` object applies to auto-collected credits too, e.g.
-   * `attribution: { position: 'top-left' }`.
-   */
   attribution?: AttributionItem | readonly AttributionItem[] | false;
-  /**
-   * Numeric camera track interpolated at `frame.time`, or a `(frame) => Camera` function
-   * evaluated per frame for follow-cameras; exposed as `frame.camera`. Marker-name and
-   * relative keys are resolved to numeric keys by `video()`.
-   */
   camera?: CameraKey[] | ((frame: Frame) => Camera);
-  /** Numeric 3D camera track interpolated at `frame.time` and exposed as `frame.camera3d`. */
   camera3d?: Camera3DKey[];
-  /** Draw function, or a list of layers / `scene()` windows composed in order. */
   render: SceneLayer;
 }
 
-/** Options for `video()`; `width`, `height`, `fps` and `name` have sensible defaults. */
 export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   VideoSpec<M>,
   'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d'
 > & {
-  /** Video name used for output filenames and error messages (default `'video'`). */
   name?: string;
-  /** Canvas width in pixels (default 1920). */
   width?: number;
-  /** Canvas height in pixels (default 1080). */
   height?: number;
-  /** Frames per second (default 60). */
   fps?: number;
-  /**
-   * Duration in seconds, a marker name, `[markerName, tailSeconds]`, or `timeline.end(tail)`.
-   * Default: `markers.end()` for a `timeline()` result, else the latest marker time.
-   */
   duration?: DurationRef<MarkerName<M>>;
-  /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */
   markers?: M;
-  /** Timed camera keys; marker names are checked against `markers` keys at compile time. */
   camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera);
-  /** Timed 3D camera keys; marker names are checked against `markers` keys. */
   camera3d?: Camera3DTimedKey<MarkerName<M>>[];
-  /** Extra seconds appended after the derived end when `duration` is omitted (default 0.5). */
   tail?: number;
 };
 
@@ -337,31 +295,6 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
   return spec;
 }
 
-/**
- * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
- *
- * Validates markers, resolves the duration (explicit ref, `timeline.end()`, or the
- * latest marker), normalises camera keys to numeric times, and checks scene windows
- * and timed layers (journeys) against the video duration at construction.
- *
- * @param options Video options; `name`, `width`, `height`, `fps`, and `duration` are optional when markers are given.
- *
- * @example
- * ```ts
- * import { timeline, video } from '@video/renderer';
- *
- * const cues = timeline({ title: 0, highlight: 3.5 });
- *
- * export default video({
- *   duration: cues.end(1.5),
- *   markers: cues,
- *   render: [
- *     (f) => f.clear(),
- *     ['title', (f) => f.text('Hello from video', 960, 540, 64)],
- *   ],
- * });
- * ```
- */
 export function video<const M extends MarkerSource | undefined = undefined>(
   options: VideoOptions<ResolvedMarkers<M>> & { markers?: M },
 ): VideoSpec<ResolvedMarkers<M>> {
@@ -428,15 +361,6 @@ function hasCamera3dAt(camera: unknown): camera is Camera3DWithAt {
   return typeof camera === 'function' && typeof (camera as { at?: unknown }).at === 'function';
 }
 
-/**
- * Resolve the 2D camera at `time`: key array via `cameraKeyframes()`, `JourneyCamera.at()`,
- * or an arbitrary `(frame) => Camera` function evaluated with `options.frame` (required for
- * such functions; returns undefined without one). Returns undefined when the video has no camera.
- *
- * @param video Video spec to resolve the camera for.
- * @param time Time in seconds.
- * @param options Viewport override, frame for camera functions, and markers override.
- */
 export function cameraAt(
   video: VideoSpec,
   time: number,
@@ -456,15 +380,6 @@ export function cameraAt(
   return undefined;
 }
 
-/**
- * Resolve the 3D camera at `time`: key array via `camera3DKeyframes()`, a camera with `.at()`,
- * or a function evaluated with `options.frame` (required for functions). Returns undefined when
- * the video has no 3D camera.
- *
- * @param video Video spec to resolve the 3D camera for.
- * @param time Time in seconds.
- * @param options Viewport override, frame for camera functions, and markers override.
- */
 export function camera3dAt(
   video: VideoSpec,
   time: number,
@@ -534,16 +449,6 @@ function drawVideoCredits(frame: Frame, video: VideoSpec): void {
   }
 }
 
-/**
- * Render one frame of `video` at `time` into a Canvas2D context and return the `Frame`.
- * Credits are always collected and drawn after render layers; pass `options.record` to
- * record time-ref uses and map labels on the returned frame for diagnostics.
- *
- * @param video Video spec to render.
- * @param ctx Target Canvas2D context.
- * @param time Time in seconds.
- * @param options Recording options (default no recording).
- */
 export function renderFrame(
   video: VideoSpec,
   ctx: CanvasRenderingContext2D,
@@ -584,27 +489,18 @@ function attributionItems(
   return Array.isArray(attribution) ? attribution : [attribution as AttributionItem];
 }
 
-/** Convert a frame index to seconds at `fps`. */
 export function frameToTime(frameIndex: number, fps: number): number {
   return frameIndex / fps;
 }
 
-/** Convert seconds to the nearest frame index at `fps`. */
 export function timeToFrame(time: number, fps: number): number {
   return Math.round(time * fps);
 }
 
-/** Total number of frames in `video` (`round(duration * fps)`). */
 export function totalFrames(video: VideoSpec): number {
   return Math.round(video.duration * video.fps);
 }
 
-/**
- * Look up a named timeline marker (throws a clear error if missing).
- *
- * @param video Video whose `markers` are searched.
- * @param name Marker name.
- */
 export function at(video: VideoSpec, name: string): number {
   return resolveMarkerTime(name, video.markers ?? {}, video.name);
 }

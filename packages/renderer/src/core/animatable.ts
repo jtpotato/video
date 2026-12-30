@@ -7,40 +7,23 @@ import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.t
 
 const TRACK_REFS = Symbol.for('video.track.refs');
 
-/** Unique marker key branding `ValueTrack` objects. */
 export const VALUE_TRACK: unique symbol = Symbol('video.valueTrack');
 
-/** A value that may be literal, computed per frame, or driven by a `ValueTrack`. */
 export type Animatable<T, K extends string = string> = T | ((frame: Frame) => T) | ValueTrack<T, K>;
 
-/** A pure, frame-resolved animation track created by `progress()`, `keys()`, `spring()`, or `mix()`. */
 export interface ValueTrack<T, K extends string = string> {
-  /** Brand identifying value tracks. */
   readonly [VALUE_TRACK]: true;
-  /**
-   * Resolve the track value at the frame's time; records a time use when `frame.record` is on.
-   *
-   * @param frame Current frame.
-   * @param markers Marker source used to resolve `TimeRef` keys.
-   */
   resolve(frame: Frame, markers: MarkerSource): T;
 }
 
-/** One keyframe input for `keys()`: compact `[at, value, ease?]` or object form. */
 export type KeyframeInput<T, K extends string = string> =
   readonly [at: TimeRef<K>, value: T, ease?: Easing] | { at: TimeRef<K>; value: T; ease?: Easing };
 
-/** Options for `spring()`. */
 export interface SpringOptions {
-  /** Spring stiffness (default 170). */
   stiffness?: number;
-  /** Damping coefficient (default 20). */
   damping?: number;
-  /** Oscillator mass (default 1). */
   mass?: number;
-  /** Value at the start time (default 0). */
   from?: number;
-  /** Resting value after settling (default 1). */
   to?: number;
 }
 
@@ -66,13 +49,6 @@ function resolveWithMarkers<T, K extends string>(
   return value;
 }
 
-/**
- * Resolve an `Animatable` value: tracks resolve at the frame's time, functions are
- * called with the frame, and literals pass through.
- *
- * @param value Animatable value, track, function, or literal.
- * @param frame Current frame.
- */
 export function resolveAnimatable<T, K extends string = string>(
   value: Animatable<T, K>,
   frame: Frame,
@@ -97,14 +73,6 @@ function refsOf(value: unknown): readonly TimeRef[] {
   return Array.isArray(refs) ? (refs as TimeRef[]) : [];
 }
 
-/**
- * Eased 0..1 progress starting at `start` and lasting `duration` seconds.
- * Records a `'tween'` time use when the frame is recording, matching `f.tween()`.
- *
- * @param start Start time: seconds, marker name, or `[name, offset]`.
- * @param duration Duration in seconds.
- * @param ease Easing function (default `MOTION_EASE` = `easeInOutCubic`).
- */
 export function progress<K extends string = string>(
   start: TimeRef<K>,
   duration: number,
@@ -173,13 +141,6 @@ function evaluateKeys<T>(time: number, keys: readonly ResolvedKey<T>[], ease: Ea
   return keys[keys.length - 1]!.value;
 }
 
-/**
- * Keyframed value track: frames sort by resolved time, clamp before the first and
- * after the last key, and each key's `ease` eases into that key from the previous one.
- *
- * @param frames Keyframes as `[at, value, ease?]` tuples or `{ at, value, ease? }` objects.
- * @param options Default easing for keys that omit `ease` (default `MOTION_EASE`).
- */
 export function keys<T, K extends string = string>(
   frames: readonly KeyframeInput<T, K>[],
   options: { ease?: Easing } = {},
@@ -260,14 +221,6 @@ function springState(options: SpringOptions): {
   };
 }
 
-/**
- * Closed-form damped spring from `from` (default 0) to `to` (default 1) starting at
- * `start`. Underdamped springs overshoot; after settling the value clamps to `to`.
- * Pure function of frame time (no integration state).
- *
- * @param start Start time: seconds, marker name, or `[name, offset]`.
- * @param options Stiffness, damping, mass, and start/end values.
- */
 export function spring<K extends string = string>(
   start: TimeRef<K>,
   options: SpringOptions = {},
@@ -296,14 +249,6 @@ export function spring<K extends string = string>(
   );
 }
 
-/**
- * Interpolate between two values driven by an animatable progress (number, function,
- * or track). Values interpolate through `mixValue()`.
- *
- * @param a Start value.
- * @param b End value.
- * @param t Progress 0..1 (literal, function, or value track).
- */
 export function mix<T, K extends string = string>(
   a: T,
   b: T,

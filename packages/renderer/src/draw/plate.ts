@@ -4,27 +4,16 @@ import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 import { type RectLike, roundedRectPath, toRect } from './shapes.ts';
 
-/** Options for `drawPlate()` / `frame.plate()`. */
 export interface PlateOptions {
-  /** Corner radius in pixels (default 14). */
   radius?: number;
-  /** Backdrop blur radius in pixels (default 16); 0 disables the blur. */
   blur?: number;
-  /** Neutral tint color (default `theme.plate`). */
   tint?: string;
-  /** Tint opacity over the blurred backdrop (default 0.55). */
   tintAlpha?: number;
-  /** Hairline border color (default `theme.plateBorder`); `transparent` hides it. */
   border?: string;
-  /** Hairline border width in pixels (default 1). */
   borderWidth?: number;
-  /** Shadow color (default `rgba(0, 0, 0, 0.35)`). */
   shadowColor?: string;
-  /** Shadow blur radius in pixels (default 18); 0 disables the shadow. */
   shadowBlur?: number;
-  /** Shadow vertical offset in pixels (default 6). */
   shadowOffsetY?: number;
-  /** Overall opacity multiplier (default 1). */
   alpha?: number;
 }
 
@@ -453,14 +442,6 @@ function drawPlateShadow(frame: Frame, geometry: PlateGeometry, options: PlateOp
   ctx.restore();
 }
 
-/**
- * Draw a frosted-glass plate over the current canvas, then optional content on top.
- *
- * @param frame Current frame.
- * @param rect Plate rectangle as `{ x, y, width, height }` or `[x, y, width, height]`.
- * @param options Plate styling options.
- * @param draw Optional callback that draws content on top of the plate.
- */
 export function drawPlate(
   frame: Frame,
   rect: RectLike,

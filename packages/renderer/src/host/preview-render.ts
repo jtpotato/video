@@ -9,54 +9,32 @@ import { fileURLToPath } from 'node:url';
 import type { RenderProgress } from './render.ts';
 import { loadSceneRegistry } from './scenes.ts';
 
-/** Lifecycle state of one preview render job. */
 export type PreviewRenderStatus = 'running' | 'done' | 'error' | 'cancelled';
 
-/** JSON snapshot of a preview render job returned by the dev server endpoints. */
 export interface PreviewRenderJob {
-  /** Unique job id used in progress, cancel, and file URLs. */
   id: string;
-  /** Registry scene name being rendered. */
   scene: string;
-  /** Current job state. */
   status: PreviewRenderStatus;
-  /** Frames finished so far. */
   rendered: number;
-  /** Total frames once known. */
   total?: number;
-  /** Epoch milliseconds when the render started. */
   startedAt: number;
-  /** Epoch milliseconds when the render ended (done, error, or cancelled). */
   finishedAt?: number;
-  /** Milliseconds the render has been running (or ran). */
   elapsedMs: number;
-  /** Average rendered frames per second so far. */
   fps?: number;
-  /** Output filename, e.g. `<scene>.mp4` (set when done). */
   fileName?: string;
-  /** Preview-server URL that streams the MP4 inline (set when done). */
   fileUrl?: string;
-  /** Preview-server URL that downloads the MP4 (set when done). */
   downloadUrl?: string;
-  /** Error text when the render failed. */
   error?: string;
 }
 
-/** Options for `createPreviewRenderServer()`. */
 export interface PreviewRenderOptions {
-  /** Video project root the CLI runs in (the dev server's working directory). */
   root: string;
-  /** Path to the renderer CLI script (default: `cli.ts`/`cli.js` beside this module). */
   cliPath?: string;
-  /** Extra CLI flags appended to every render (e.g. `--scale 0.5`). */
   cliFlags?: string[];
 }
 
-/** HTTP route handler for the preview render endpoints. */
 export interface PreviewRenderServer {
-  /** Handle a fetch request; returns undefined for paths outside `/__preview/render`. */
   handle(request: Request): Promise<Response | undefined>;
-  /** Cancel every running render (used when the dev server shuts down). */
   cancelAll(): void;
 }
 
@@ -93,12 +71,6 @@ function tail(text: string, limit = ERROR_TAIL): string {
   return text.length > limit ? text.slice(text.length - limit) : text;
 }
 
-/**
- * Parse one `--progress` JSON line from the renderer CLI.
- *
- * @param line One stdout line emitted while rendering.
- * @returns Frame progress when the line is a progress object, otherwise undefined.
- */
 export function parsePreviewProgress(line: string): RenderProgress | undefined {
   if (!line.startsWith('{')) {
     return undefined;
@@ -443,16 +415,6 @@ class PreviewRenderService implements PreviewRenderServer {
   }
 }
 
-/**
- * Create the dev server's preview render endpoints backed by the renderer CLI.
- *
- * Endpoints under `/__preview/render`: `POST /` starts a render (JSON `{ scene? }`),
- * `GET /<id>` reads progress, `POST /<id>/cancel` cancels it, and `GET /<id>/file`
- * streams the finished MP4 (`?download=1` for an attachment). The CLI runs as a
- * detached child process so the dev server stays responsive.
- *
- * @param options Project root, optional CLI path, and extra CLI flags.
- */
 export function createPreviewRenderServer(options: PreviewRenderOptions): PreviewRenderServer {
   return new PreviewRenderService(options);
 }

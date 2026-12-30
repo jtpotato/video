@@ -16,23 +16,15 @@ interface RenderJob {
   error?: string;
 }
 
-/** Options for `createPreviewActions()`. */
 export interface PreviewActionsOptions {
-  /** Canvas holding the current preview frame, used by the Still button. */
   canvas: HTMLCanvasElement;
-  /** Scene name to render; omitted renders the project's default scene. */
   scene?: string;
-  /** Returns the currently previewed time in seconds (used in the still filename). */
   currentTime: () => number;
 }
 
-/** Handle returned by `createPreviewActions()`. */
 export interface PreviewActions {
-  /** Buttons to append to the preview control bar (Render and Still). */
   buttons: HTMLButtonElement[];
-  /** Status/progress bar to append below the control bar. */
   statusBar: HTMLDivElement;
-  /** Stop polling and remove the status bar. */
   destroy(): void;
 }
 
@@ -266,15 +258,6 @@ function createStatusBar(): {
   return { statusBar, status, result };
 }
 
-/**
- * Create the dev preview's Render and Still buttons with live render progress.
- *
- * Render posts to the dev server's `/__preview/render` endpoints, polls progress,
- * and exposes cancel plus inline playback/download links when the MP4 finishes.
- * Still downloads the current canvas frame as a PNG.
- *
- * @param options Canvas, optional scene name, and current-time reader.
- */
 export function createPreviewActions(options: PreviewActionsOptions): PreviewActions {
   const { statusBar, status, result } = createStatusBar();
   const renderButton = createButton('Render');

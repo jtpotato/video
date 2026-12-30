@@ -15,9 +15,7 @@ import {
   type SpatialIndex,
 } from './spatial-index.ts';
 
-/** GeoJSON position `[lon, lat]` or `[lon, lat, altitude]` in degrees. */
 export type Position = [number, number] | [number, number, number];
-/** GeoJSON geometry object (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon, or GeometryCollection). */
 export type GeoJSONGeometry =
   | { type: 'Point'; coordinates: Position }
   | { type: 'MultiPoint'; coordinates: Position[] }
@@ -27,56 +25,32 @@ export type GeoJSONGeometry =
   | { type: 'MultiPolygon'; coordinates: Position[][][] }
   | { type: 'GeometryCollection'; geometries: GeoJSONGeometry[] };
 
-/** GeoJSON Feature with optional properties and a nullable geometry. */
 export interface GeoJSONFeature {
-  /** Always `'Feature'`. */
   type: 'Feature';
-  /** Optional feature id. */
   id?: string | number;
-  /** Arbitrary feature properties (e.g. `layer` for OSM data). */
   properties?: Record<string, unknown>;
-  /** Feature geometry, or `null` for an empty feature. */
   geometry: GeoJSONGeometry | null;
 }
 
-/** GeoJSON FeatureCollection. */
 export interface GeoJSONFeatureCollection {
-  /** Always `'FeatureCollection'`. */
   type: 'FeatureCollection';
-  /** Features in the collection. */
   features: GeoJSONFeature[];
 }
 
-/** Any GeoJSON value accepted by `drawGeoJSON()` and `f.geo()`. */
 export type GeoJSON = GeoJSONFeatureCollection | GeoJSONFeature | GeoJSONGeometry;
 
-/** Zoom-aware level-of-detail rules for `drawGeoJSON()` / `f.geo()` / `f.osm()`. */
 export interface GeoJSONLod {
-  /** Skip non-point features whose on-screen bbox longest side is below this many pixels (0 disables). */
   minFeatureSize?: number;
-  /** Per-layer minimum on-screen bbox size in pixels, keyed by `properties.layer`. */
   layerMinSize?: Record<string, number>;
-  /** Per-layer camera zoom visibility ranges, keyed by `properties.layer`. */
   layerZooms?: Record<string, { minZoom?: number; maxZoom?: number }>;
 }
 
-/** Style options for `drawGeoJSON()` / `f.geo()`. */
 export interface GeoJSONStyle extends ShapeStyle {
-  /** Apply this camera before drawing (otherwise caller must set the transform). */
   camera?: Camera;
-  /**
-   * Per-feature style override, e.g. to highlight one country.
-   * Must be pure: compiled paths are cached by data object, base style, and
-   * feature-style results, so changing results rebuild the cache.
-   */
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
-  /** Point radius in screen pixels (default 6). */
   radius?: number;
-  /** Skip features outside the visible viewport plus margin (default true). */
   cull?: boolean;
-  /** Extra screen-pixel culling margin beyond stroke and shadow extents (default 2). */
   cullMargin?: number;
-  /** Zoom-aware level-of-detail filter (default off). */
   lod?: GeoJSONLod;
 }
 
@@ -493,11 +467,6 @@ interface SelectionOptions {
   cull: boolean | undefined;
 }
 
-/**
- * Quantize the culling region of large datasets to the spatial index grid so nearby
- * cameras reuse the cached visible plan and its compiled paths; small datasets keep
- * exact per-view culling since rebuilding them is cheap.
- */
 function visibleBounds(
   plan: CompiledPlan,
   frame: Frame,
@@ -1001,20 +970,6 @@ function drawGroup(state: GroupDraw, group: StyleGroup): void {
   }
 }
 
-/**
- * Project and draw GeoJSON (FeatureCollection, Feature, or bare geometry).
- *
- * Features are projected once and cached per data object; opaque single-paint
- * runs batch into one `Path2D` per contiguous run, while translucent or
- * fill+stroke styles keep per-feature paths to preserve overlap darkening.
- * By default features outside the visible viewport (plus a stroke/shadow
- * margin) are culled through a cached spatial index, and an optional `lod`
- * filter drops tiny or layer-specific detail by zoom.
- *
- * @param frame Current frame.
- * @param data GeoJSON FeatureCollection, Feature, or geometry.
- * @param style Style options; stroke widths are screen pixels.
- */
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   if (isAttributed(data)) {
     frame.credit(data);
@@ -1045,21 +1000,13 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
   frame.withCamera(style.camera ?? frame.camera, draw);
 }
 
-/** Options for `drawGraticule()` / `f.grid()`. */
 export interface GraticuleOptions {
-  /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
-  /** Degrees between meridians/parallels (default 15). */
   step?: number;
-  /** Line color (default `theme.grid`). */
   stroke?: string;
-  /** Line width in screen pixels (default 1). */
   lineWidth?: number;
-  /** Shorter alias for `lineWidth`. */
   width?: number;
-  /** Line opacity (default 0.7). */
   alpha?: number;
-  /** Draw degree labels along the edges (default false; `worldLayer()` defaults to true). */
   labels?: boolean;
 }
 
@@ -1197,15 +1144,6 @@ function drawGraticuleDirect(frame: Frame, grid: GraticuleGrid): void {
   }
 }
 
-/**
- * Draw a latitude/longitude grid with optional degree labels.
- *
- * When the camera holds still, the grid and labels are cached in an offscreen layer
- * and blitted on later frames; moving cameras draw directly.
- *
- * @param frame Current frame.
- * @param options Step, stroke, label, and camera options.
- */
 export function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void {
   const grid = resolveGrid(frame, options);
   const key = graticuleKey(frame, grid);

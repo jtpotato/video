@@ -12,10 +12,8 @@ import {
 } from './timeline.ts';
 import type { VideoSpec } from './video.ts';
 
-/** Severity of an authoring diagnostic (`error` fails verify; `warning` is advisory). */
 export type DiagnosticSeverity = 'error' | 'warning';
 
-/** Stable authoring diagnostic categories (shared by `validateVideo()` and `VerifyIssue.kind`). */
 export type DiagnosticKind =
   | 'render-error'
   | 'non-finite'
@@ -49,71 +47,43 @@ export type DiagnosticKind =
   | 'attribution-missing'
   | 'audit-error';
 
-/** One authoring or verification finding. */
 export interface Diagnostic {
-  /** `'error'` fails verification; `'warning'` is advisory. */
   severity: DiagnosticSeverity;
-  /** Diagnostic category. */
   kind: DiagnosticKind;
-  /** Human-readable, actionable message naming the object and time. */
   message: string;
-  /** Video name when known. */
   video?: string;
-  /** Frame/marker time in seconds when time-localized. */
   time?: number;
-  /** Related marker, target key, stop label, or leg name. */
   subject?: string;
-  /** Concrete fix suggestion (what to change). */
   hint?: string;
 }
 
-/** Context passed to auditable layers during `validateVideo()`. */
 export interface AuditContext {
-  /** Video name. */
   name: string;
-  /** Video duration in seconds. */
   duration: number;
-  /** Timeline markers (a `timeline()` result or plain map); read via `markerEntries`/`resolveMarkerTime`. */
   markers: MarkerSource;
-  /** Canvas width in pixels. */
   width: number;
-  /** Canvas height in pixels. */
   height: number;
 }
 
-/** Optional protocol for layers/cameras that can report authoring problems without rendering. */
 export interface Auditable {
-  /** Return diagnostics for this layer given the video's timing. */
   audit?(context: AuditContext): Diagnostic[];
 }
 
-/** Options for `validateVideo()`. */
 export interface ValidateVideoOptions {
-  /** Include build-time diagnostics captured by `resolveScene()`/`collectDiagnostics()` (default true). */
   includeBuildDiagnostics?: boolean;
 }
 
-/** One recorded use of a time ref inside a draw callback. */
 export interface TimeRefUse {
-  /** Helper that used the ref. */
   kind: 'at' | 'tween' | 'stagger' | 'fade' | 'enter';
-  /** Original ref (seconds, marker name, or `[name, offset]`). */
   ref: TimeRef;
-  /** Resolved start time in seconds. */
   start: number;
-  /** Resolved end time in seconds when the helper has a duration. */
   end?: number;
 }
 
-/** One map label drawn during a recorded frame (recorded only when actually drawn). */
 export interface LabelRecord {
-  /** Label text (primary, or `primary / secondary` for plates). */
   text: string;
-  /** Label family: frosted plate, station text, marker/pin text, callout/chip, or 3D ground label. */
   kind: 'plate' | 'station' | 'marker' | 'callout' | 'ground';
-  /** Screen-pixel bounding box. */
   rect: { x: number; y: number; width: number; height: number };
-  /** Frame time in seconds. */
   time: number;
 }
 
@@ -131,11 +101,6 @@ const warned = new Set<string>();
 const audits = new WeakMap<object, Array<(context: AuditContext) => Diagnostic[]>>();
 const buildDiagnosticsMap = new WeakMap<object, Diagnostic[]>();
 
-/**
- * Run `fn` while collecting diagnostics emitted by helpers (e.g. `walkPath`); returns value + diagnostics.
- *
- * @param fn Synchronous build step that may call `reportDiagnostic()`.
- */
 export function collectDiagnostics<T>(fn: () => T): { value: T; diagnostics: Diagnostic[] } {
   const sink: Diagnostic[] = [];
   collectors.push(sink);
@@ -147,12 +112,6 @@ export function collectDiagnostics<T>(fn: () => T): { value: T; diagnostics: Dia
   }
 }
 
-/**
- * Emit a diagnostic from a build-time helper. When a `collectDiagnostics()` scope is active,
- * it is captured into the scene's build diagnostics; otherwise it warns once via console.warn.
- *
- * @param diagnostic Diagnostic to report.
- */
 export function reportDiagnostic(diagnostic: Diagnostic): void {
   if (collectors.length > 0) {
     for (const sink of collectors) {
@@ -168,31 +127,14 @@ export function reportDiagnostic(diagnostic: Diagnostic): void {
   console.warn(formatDiagnostic(diagnostic));
 }
 
-/**
- * Attach build-time diagnostics collected by `resolveScene()` to a video spec (advanced/internal).
- *
- * @param video Video spec receiving the diagnostics.
- * @param diagnostics Diagnostics to attach.
- */
 export function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void {
   buildDiagnosticsMap.set(video, [...diagnostics]);
 }
 
-/**
- * Read build-time diagnostics attached to a video spec (advanced/internal).
- *
- * @param video Video spec to inspect.
- */
 export function buildDiagnostics(video: VideoSpec): Diagnostic[] {
   return buildDiagnosticsMap.get(video) ?? [];
 }
 
-/**
- * Attach an audit callback to a composite video (used by `geologyVideo()` and custom wrappers).
- *
- * @param video Video spec to audit.
- * @param audit Callback returning diagnostics for the video's timing.
- */
 export function registerVideoAudit(
   video: VideoSpec,
   audit: (context: AuditContext) => Diagnostic[],
@@ -209,13 +151,6 @@ function formatSeconds(value: number): string {
   return value.toFixed(2).replace(/\.?0+$/, '');
 }
 
-/**
- * Format one diagnostic for CLI/dev logs, e.g.
- * `[warning] marker-out-of-range (video, t=11.9s): … — hint`.
- *
- * @param diagnostic Diagnostic to format.
- * @param options Optional prefix prepended to the formatted line (e.g. `[scene] `).
- */
 export function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string {
   const meta: string[] = [];
   if (diagnostic.video !== undefined) {
@@ -942,16 +877,6 @@ function compiledRender(
   }
 }
 
-/**
- * Static authoring checks for a video spec; never renders and never throws for authoring mistakes.
- *
- * Checks build diagnostics, duration, markers, 2D/3D camera keys (unknown markers, range,
- * order, finiteness), scene windows and timed layers through `walkSceneTree()`/`sceneTimeRefs()`,
- * layer/camera/registered audits, dedupes, and sorts errors before warnings by time.
- *
- * @param video Video spec to validate.
- * @param options Validation options (include build-time diagnostics).
- */
 export function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   if (options.includeBuildDiagnostics !== false) {

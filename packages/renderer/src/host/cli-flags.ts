@@ -1,16 +1,11 @@
 /** @layout CLI flag metadata shared by the host scripts and the generated API reference */
 
-/** A CLI flag documented in the API reference. */
 export interface CliFlag {
-  /** Flag name including leading dashes, e.g. `--out`. */
   flag: string;
-  /** Placeholder for the flag's value, e.g. `path`; omit for boolean flags. */
   value?: string;
-  /** What the flag does, including defaults. */
   description: string;
 }
 
-/** Flags accepted by `cli.ts [video.ts ...]` (the video renderer CLI). */
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--help',
@@ -159,7 +154,6 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
-/** Flags accepted by `cli.ts init <name>` (the project scaffolder). */
 export const INIT_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--port',
@@ -172,7 +166,6 @@ export const INIT_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
-/** Flags accepted by `bench-cli.ts`. */
 export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--save',
@@ -225,7 +218,6 @@ export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
-/** Flags accepted by `dev.ts`. */
 export const DEV_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--port',
@@ -235,7 +227,6 @@ export const DEV_CLI_FLAGS: readonly CliFlag[] = [
   },
 ];
 
-/** Flags accepted by `build.ts`. */
 export const BUILD_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--outdir',

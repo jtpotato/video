@@ -1,16 +1,5 @@
 #!/usr/bin/env node
-/**
- * @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export
- *
- * Render a video project from the command line: still PNGs, frame verification,
- * contact sheets, and full MP4 export.
- *
- * ```bash
- * bun packages/renderer/src/host/cli.ts src/video.ts --still 8
- * bun packages/renderer/src/host/cli.ts src/video.ts --check --sheet
- * bun packages/renderer/src/host/cli.ts src/video.ts --duration 2 --scale 0.5 --out output/draft.mp4
- * ```
- */
+/** @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export */
 import './font-env.ts';
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';

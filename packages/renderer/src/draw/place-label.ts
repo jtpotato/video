@@ -6,65 +6,29 @@ import type { Frame } from '../core/frame.ts';
 import type { PlateOptions } from './plate.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
 
-/** One- or two-line place name drawn inside a frosted plate. */
 export interface PlaceLabel {
-  /** Primary line, e.g. a local-script place name. */
   primary: string;
-  /**
-   * Optional secondary line, e.g. a Latin transliteration or elevation. When omitted
-   * or empty, the plate draws a single centered primary line.
-   */
   secondary?: string;
 }
 
-/** Coordinate space of a label offset. `'screen'` = raw screen pixels; `'map'` = multiplied by map scale. */
 export type LabelSpace = 'screen' | 'map';
 
-/**
- * Alias of `LabelSpace` kept for existing imports.
- *
- * @deprecated Use `LabelSpace`.
- */
 export type LabelOffsetSpace = LabelSpace;
 
-/** Any label slot: a plain string draws inline stroked text; a `PlaceLabel` draws a frosted plate. */
 export type StopLabel = string | PlaceLabel;
 
-/** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
-  /**
-   * Explicit offset from the anchor, clamped to the frame safe area. Screen pixels
-   * by default; `'map'` space multiplies the offset by `scale` so the label keeps
-   * its spacing relative to its scaled text and plate. Omit to place the plate
-   * above the anchor with its bottom edge `offsetGap` screen pixels above it.
-   */
   offset?: Vec2;
-  /** Coordinate space of `offset` (default `'screen'`; `'map'` multiplies by `scale`). */
   offsetSpace?: LabelSpace;
-  /** Screen-pixel gap above the anchor when `offset` is omitted (default 12). */
   offsetGap?: number;
-  /** Overall opacity multiplier (default 1). */
   alpha?: number;
-  /** Primary line style overrides. */
   primaryStyle?: TextStyle;
-  /** Secondary line style overrides (ignored for single-line labels). */
   secondaryStyle?: TextStyle;
-  /** Horizontal padding inside the plate in pixels (default 26). */
   paddingX?: number;
-  /** Vertical padding inside the plate in pixels (default 16). */
   paddingY?: number;
-  /** Gap between the two lines in pixels (default 6). */
   gap?: number;
-  /** Plate options (radius, blur, tint, shadow, border). */
   plate?: PlateOptions;
-  /** Map-scale override (default derived from the camera zoom). */
   scale?: number;
-  /**
-   * Record the plate label via `Frame.noteLabel()` (default true); false suppresses
-   * recording when `drawLabel()` delegates a plate.
-   *
-   * @internal D5 recording hook.
-   */
   recordLabel?: boolean;
 }
 
@@ -167,12 +131,6 @@ function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height
   return [at[0], at[1] - (options.offsetGap ?? 12) - height / 2];
 }
 
-/**
- * Draw a frosted-plate stacked place label centered at `at` plus the configured offset,
- * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
- * (`scale`, default `frame.mapScale`); the offset uses the same scale in `'map'` space
- * (the default) or raw screen pixels in `'screen'` space (`options.offsetSpace`).
- */
 interface PlateDraw {
   frame: Frame;
   label: PlaceLabel;
@@ -209,14 +167,6 @@ function plateLabelText(label: PlaceLabel): string {
   return hasSecondary(label) ? `${label.primary} / ${label.secondary}` : label.primary;
 }
 
-/**
- * Draw a frosted-plate place label centered at `at` plus the configured offset,
- * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
- * (`scale`, default `frame.mapScale`); a string label draws a single primary line.
- * Omit `offset` to place the plate above `at` with its bottom edge `offsetGap`
- * screen pixels above it; explicit offsets are screen pixels unless `offsetSpace`
- * is `'map'`. Returns the drawn plate rect in screen pixels, or undefined when skipped.
- */
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,

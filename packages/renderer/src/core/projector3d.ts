@@ -41,39 +41,16 @@ export function cameraBasis(camera: Camera3D, viewport: Size): CameraBasis {
   return { target: [tx, ty, 0], forward, right, up, distance, focal };
 }
 
-/** A projected 3D point filled in place by `Projector3D.project()`. */
 export interface ProjectedPoint3D {
-  /** Screen x in pixels (NaN when not visible). */
   x: number;
-  /** Screen y in pixels (NaN when not visible). */
   y: number;
-  /** Depth in front of the camera in world units (larger = farther). */
   depth: number;
 }
 
-/** Reusable perspective projector bound to one camera and viewport. */
 export interface Projector3D {
-  /**
-   * Project a world point onto screen pixels into `out`.
-   *
-   * @param x World x in Web Mercator pixels.
-   * @param y World y in Web Mercator pixels.
-   * @param z World z (elevation) in Web Mercator pixels.
-   * @param out Target receiving screen position and depth.
-   * @returns `true` when the point is in front of the camera.
-   */
   project(x: number, y: number, z: number, out: ProjectedPoint3D): boolean;
 }
 
-/**
- * Create a reusable perspective projector for many points sharing a camera and viewport.
- *
- * Computes the camera basis once instead of per point, and writes into a caller-owned
- * `out` object so projecting thousands of vertices allocates nothing.
- *
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function createProjector3D(camera: Camera3D, viewport: Size): Projector3D {
   const basis = cameraBasis(camera, viewport);
   const { target, forward, right, up, distance, focal } = basis;

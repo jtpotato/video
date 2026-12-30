@@ -10,39 +10,21 @@ import {
 } from '../core/camera.ts';
 import type { GeoJSONGeometry } from './geojson.ts';
 
-/** `[longitude, latitude]` in degrees. */
 export type LonLat = [number, number];
 
-/** World pixel size of a full Web Mercator map at camera.zoom = 1. */
 export const WORLD_SIZE = 4096;
 
 const MAX_LAT = 85.05112878;
 const EARTH_CIRCUMFERENCE = 40075016.686;
 
-/**
- * World units per metre on the ground at `latitude` (Web Mercator scale).
- *
- * @param latitude Latitude in degrees.
- */
 export function worldUnitsPerMetre(latitude: number): number {
   return WORLD_SIZE / (EARTH_CIRCUMFERENCE * Math.cos((latitude * Math.PI) / 180));
 }
 
-/**
- * Screen pixels per metre on the ground at `latitude` under `camera`.
- *
- * @param camera Current camera.
- * @param latitude Latitude in degrees.
- */
 export function pixelsPerMetre(camera: Camera, latitude: number): number {
   return camera.zoom * worldUnitsPerMetre(latitude);
 }
 
-/**
- * Convert lon/lat degrees to world pixels (Web Mercator).
- *
- * @param location Location `[lon, lat]` in degrees.
- */
 export function lonLatToWorld([lon, lat]: LonLat): Vec2 {
   const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
   const rad = (clampedLat * Math.PI) / 180;
@@ -51,11 +33,6 @@ export function lonLatToWorld([lon, lat]: LonLat): Vec2 {
   return [x, y];
 }
 
-/**
- * Convert world pixels back to lon/lat degrees.
- *
- * @param point World-space point `[x, y]`.
- */
 export function worldToLonLat([x, y]: Vec2): LonLat {
   const lon = (x / WORLD_SIZE) * 360 - 180;
   const n = Math.PI - (2 * Math.PI * y) / WORLD_SIZE;
@@ -63,9 +40,6 @@ export function worldToLonLat([x, y]: Vec2): LonLat {
   return [lon, lat];
 }
 
-/**
- * Geographic bounds `[west, south, east, north]`; `padding` is used only by camera framing.
- */
 export type BBox = readonly [
   west: number,
   south: number,
@@ -74,44 +48,22 @@ export type BBox = readonly [
   padding?: number,
 ];
 
-/** Geographic bounds object in degrees. */
 export interface LonLatBounds {
-  /** Western longitude in degrees. */
   west: number;
-  /** Southern latitude in degrees. */
   south: number;
-  /** Eastern longitude in degrees. */
   east: number;
-  /** Northern latitude in degrees. */
   north: number;
 }
 
-/** Any geographic bounds accepted by cameras, geology stories, and data loaders. */
 export type GeoBounds = BBox | (LonLatBounds & { padding?: number });
 
-/**
- * Alias of `BBox` kept for existing imports.
- *
- * @deprecated Use `BBox`.
- */
 export type LonLatBBox = BBox;
-/**
- * Alias of `GeoBounds` kept for existing imports.
- *
- * @deprecated Use `GeoBounds`.
- */
 export type LonLatBoundsLike = GeoBounds;
 
 function isBBox(bounds: GeoBounds): bounds is BBox {
   return Array.isArray(bounds);
 }
 
-/**
- * Normalize geographic bounds from either an object or a `[west, south, east, north]` tuple.
- * Does not validate ordering.
- *
- * @param bounds Geographic bounds in degrees.
- */
 export function toLonLatBounds(bounds: GeoBounds): LonLatBounds {
   if (isBBox(bounds)) {
     const [west, south, east, north] = bounds;
@@ -120,23 +72,11 @@ export function toLonLatBounds(bounds: GeoBounds): LonLatBounds {
   return { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north };
 }
 
-/**
- * Normalize either bounds form to a 4-number tuple `[west, south, east, north]`
- * (for cache params and queries; `padding` is ignored).
- *
- * @param bounds Geographic bounds in degrees.
- */
 export function toBBoxTuple(bounds: GeoBounds): readonly [number, number, number, number] {
   const box = toLonLatBounds(bounds);
   return [box.west, box.south, box.east, box.north];
 }
 
-/**
- * Validate finite numbers and `west < east`, `south < north`; returns the normalized object.
- *
- * @param bounds Geographic bounds in degrees.
- * @param owner Optional owner name shown in error messages.
- */
 export function validateGeoBounds(bounds: GeoBounds, owner?: string): LonLatBounds {
   const box = toLonLatBounds(bounds);
   const where = owner ? ` for ${owner}` : '';
@@ -160,12 +100,6 @@ export function validateGeoBounds(bounds: GeoBounds, owner?: string): LonLatBoun
   return box;
 }
 
-/**
- * Geographic bounding box covering one or more locations.
- *
- * @param locations Locations `[lon, lat]` in degrees (at least one).
- * @param padding Optional camera padding fraction passed through on the returned box.
- */
 export function lonLatBounds(
   locations: readonly LonLat[],
   padding?: number,
@@ -188,12 +122,6 @@ export function lonLatBounds(
   return padding === undefined ? box : { ...box, padding };
 }
 
-/**
- * World-space bounding box for a geographic bounding box.
- *
- * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or
- * `[west, south, east, north]`.
- */
 export function lonLatToBounds(bounds: GeoBounds): Bounds {
   const box = toLonLatBounds(bounds);
   const topLeft = lonLatToWorld([box.west, box.north]);
@@ -210,15 +138,6 @@ function boundsPadding(bounds: GeoBounds): number | undefined {
   return isBBox(bounds) ? bounds[4] : bounds.padding;
 }
 
-/**
- * Convenience: camera centered on a lon/lat bounding box.
- *
- * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or
- * `[west, south, east, north]`.
- * @param viewport Viewport size in pixels.
- * @param padding Fraction of the viewport kept as margin on each side (default: the
- * bounds object's `padding` when present, otherwise 0.1).
- */
 export function cameraForBounds(
   bounds: GeoBounds,
   viewport: { width: number; height: number },
@@ -228,12 +147,6 @@ export function cameraForBounds(
   return fitBounds(lonLatToBounds(bounds), viewport, resolved);
 }
 
-/**
- * Visible longitude span in degrees under a camera and viewport.
- *
- * @param camera Camera zoom and position.
- * @param viewport Viewport size in pixels.
- */
 export function visibleLonSpan(
   camera: Camera,
   viewport: { width: number; height: number },
@@ -241,18 +154,6 @@ export function visibleLonSpan(
   return viewport.width / camera.zoom / (WORLD_SIZE / 360);
 }
 
-/**
- * Fraction of the viewport area covered by a geographic bbox (0..1).
- *
- * Projects the bbox corners to screen space and intersects their axis-aligned bounds
- * with the viewport, so it stays exact for axis-aligned cameras and conservative under
- * rotation. Use it to fade a basemap baked to `bounds` out before its rectangular edge
- * enters the frame instead of showing a hard seam.
- *
- * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or `[west, south, east, north]`.
- * @param camera Camera zoom, position, and rotation.
- * @param viewport Viewport size in pixels.
- */
 export function bboxViewportCoverage(bounds: GeoBounds, camera: Camera, viewport: Size): number {
   const box = toLonLatBounds(bounds);
   const corners: LonLat[] = [
@@ -278,17 +179,6 @@ export function bboxViewportCoverage(bounds: GeoBounds, camera: Camera, viewport
   return area > 0 ? Math.min(1, (width * height) / area) : 0;
 }
 
-/**
- * Camera centered on a lon/lat point showing a fixed span.
- *
- * A numeric `span` is the visible longitude span in degrees (full-bleed, height
- * follows the viewport aspect); a `[lonDeg, latDeg]` tuple fits that geographic
- * span inside the viewport with no padding.
- *
- * @param center Center location `[lon, lat]` in degrees.
- * @param span Visible longitude degrees, or `[lonDeg, latDeg]` degrees to fit.
- * @param viewport Viewport size in pixels.
- */
 export function cameraForSpan(
   center: LonLat,
   span: number | readonly [number, number],
@@ -359,11 +249,6 @@ function geometryPoints(geometry: GeoJSONGeometry): Vec2[] {
   return points;
 }
 
-/**
- * Compute the world-space bounds of any GeoJSON geometry.
- *
- * @param geometry GeoJSON geometry to measure.
- */
 export function geometryBounds(geometry: GeoJSONGeometry): Bounds | null {
   return boundsOfPoints(geometryPoints(geometry));
 }

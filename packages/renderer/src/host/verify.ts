@@ -26,77 +26,45 @@ import {
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 
-/** Options for choosing sample times. */
 export interface SampleOptions {
-  /** Explicit times in seconds; overrides automatic sampling. */
   times?: number[];
-  /** Number of evenly spaced samples (default 8; 0 disables). */
   samples?: number;
-  /** Include `video.markers` in the samples (default true). */
   includeMarkers?: boolean;
 }
 
-/** One problem found while verifying a frame or validating the video spec. */
 export interface VerifyIssue extends Diagnostic {
-  /** Frame time in seconds (0 when not time-localized). */
   time: number;
 }
 
-/** Result of `verifyVideo()`. */
 export interface VerifyReport {
-  /** True when no errors were found (warnings do not fail verification). */
   ok: boolean;
-  /** Number of frames checked. */
   frames: number;
-  /** Sample times checked in seconds. */
   times: number[];
-  /** Issues found across all sampled frames. */
   issues: VerifyIssue[];
 }
 
-/** Options for `verifyVideo()`. */
 export interface VerifyOptions extends SampleOptions {
-  /** Resolution multiplier for verification renders (default 1). */
   scale?: number;
-  /** Seconds of the opening checked for motion (default 0.5; 0 disables the check). */
   startMotionWindow?: number;
-  /** Number of frames sampled across the opening window (default 6). */
   startMotionSamples?: number;
-  /** Run static authoring diagnostics from `validateVideo()` (default true). */
   diagnostics?: boolean;
-  /** Check recorded map labels for off-screen, safe-area, and overlap issues (default true). */
   labels?: boolean;
 }
 
-/** Options for `contactSheet()`. */
 export interface ContactSheetOptions extends SampleOptions {
-  /** Output PNG path relative to `projectDir` (default `output/contact-sheet.png`). */
   out?: string;
-  /** Number of columns in the grid (default 3). */
   columns?: number;
-  /** Tile width in pixels (default 480). */
   tileWidth?: number;
 }
 
-/** Options for `verifyWithSheet()`: verification and contact-sheet settings in one pass. */
 export interface VerifySheetOptions extends VerifyOptions, ContactSheetOptions {}
 
-/** Result of `verifyWithSheet()`. */
 export interface VerifySheetResult {
-  /** Verification report for the sampled frames. */
   report: VerifyReport;
-  /** Contact sheet PNG path. */
   path: string;
-  /** Sample times drawn into the sheet. */
   times: number[];
 }
 
-/**
- * Evenly spaced samples plus timeline markers, deduplicated and in ascending order.
- *
- * @param video Video whose duration, fps, and markers are sampled.
- * @param options Explicit times, sample count, and marker inclusion.
- */
 export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[] {
   const last = Math.max(0, video.duration - 1 / video.fps);
   const raw: number[] = [];
@@ -117,7 +85,6 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
-/** Wrap a Skia context to report non-finite numbers passed to Canvas2D. */
 function instrument(
   ctx: CanvasRenderingContext2D,
   onNonFinite: (where: string) => void,
@@ -156,7 +123,6 @@ function isUniform(data: Buffer): boolean {
   return max - min <= 2;
 }
 
-/** Bitmap layer-cache blits can differ by rounding (up to a few color levels) from direct draws. */
 const RENDER_TOLERANCE = 4;
 
 function framesMatch(a: Buffer, b: Buffer): boolean {
@@ -658,10 +624,6 @@ function startMotionTimes(video: VideoSpec, window: number, samples: number): nu
   return Array.from({ length: count }, (_, index) => (end * index) / (count - 1));
 }
 
-/**
- * Fail when every sampled frame across the opening window is identical, i.e. the
- * video starts frozen with no motion at t=0.
- */
 function checkStartMotion(
   video: VideoSpec,
   window: number,
@@ -763,15 +725,6 @@ function runVerification(
   return { report, times };
 }
 
-/**
- * Verify sampled frames and static authoring diagnostics: render errors, non-finite
- * coordinates/styles, non-determinism, uniform (accidentally blank) frames, static
- * `validateVideo()` diagnostics (markers, camera keys, scene windows, audits), and no
- * motion at the start of the video. Warnings are reported without failing verification.
- *
- * @param video Video to verify.
- * @param options Sample times, render scale, start-motion window, and diagnostics toggles.
- */
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
   return runVerification(video, options).report;
 }
@@ -858,14 +811,6 @@ function writeSheet(state: SheetState, projectDir: string, out?: string): string
   return path;
 }
 
-/**
- * Render sampled frames into a labeled PNG grid for fast visual inspection.
- * Intended as the primary way to check a whole timeline in one image.
- *
- * @param video Video to sample.
- * @param projectDir Video project directory used to resolve `options.out`.
- * @param options Sample times, output path, columns, and tile width.
- */
 export function contactSheet(
   video: VideoSpec,
   projectDir: string,
@@ -883,14 +828,6 @@ export function contactSheet(
   return { path: writeSheet(state, projectDir, options.out), times: state.times };
 }
 
-/**
- * Verify sampled frames and draw the contact sheet from the same renders,
- * avoiding a second render pass for every sampled frame.
- *
- * @param video Video to verify and sample.
- * @param projectDir Video project directory used to resolve `options.out`.
- * @param options Verification plus contact-sheet settings in one object.
- */
 export function verifyWithSheet(
   video: VideoSpec,
   projectDir: string,

@@ -7,23 +7,14 @@ import { cameraKey, dataId, Path2DCache, polylinePath } from '../draw/cache.ts';
 import { cumulativeLengths, sampleAtLength, trimPolylineWithLengths } from './path.ts';
 import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from './projection.ts';
 
-/** World-space projection and arc lengths for a lon/lat polyline. */
 export interface WorldGeometry {
-  /** Projected world coordinates. */
   world: Vec2[];
-  /** Cumulative arc length at each vertex. */
   lengths: number[];
-  /** Total arc length. */
   total: number;
 }
 
 const worldCache = new WeakMap<readonly LonLat[], WorldGeometry>();
 
-/**
- * Project a lon/lat polyline to world space and cache its arc lengths by input identity.
- *
- * @param points Ordered lon/lat waypoints.
- */
 export function cachedWorldGeometry(points: readonly LonLat[]): WorldGeometry {
   const hit = worldCache.get(points);
   if (hit) {
@@ -36,7 +27,6 @@ export function cachedWorldGeometry(points: readonly LonLat[]): WorldGeometry {
   return entry;
 }
 
-/** Mean latitude of a lon/lat path in degrees. */
 export function meanLatitude(points: readonly LonLat[]): number {
   if (points.length === 0) {
     return 0;
@@ -84,15 +74,6 @@ function cachedScreenGeometry(
   return entry;
 }
 
-/**
- * Project a lon/lat polyline to screen pixels and trim it to `progress`, reusing cached
- * projections and arc lengths when the camera and data are unchanged.
- *
- * @param points Ordered lon/lat waypoints.
- * @param frame Current frame (viewport size).
- * @param camera Camera to project with.
- * @param progress Fraction of the path to keep, 0..1.
- */
 export function trimmedScreenPolyline(
   points: readonly LonLat[],
   frame: Frame,
@@ -105,32 +86,20 @@ export function trimmedScreenPolyline(
 
 const pathCache = new Path2DCache(16);
 
-/** Inputs for `cachedPolylinePath()`. */
 export interface PolylinePathRequest {
-  /** Input lon/lat waypoints (identity key). */
   points: readonly LonLat[];
-  /** Current frame (viewport size). */
   frame: Frame;
-  /** Camera the screen points were projected with. */
   camera: Camera;
-  /** Reveal fraction used to build `visible`. */
   progress: number;
-  /** Screen-space points to trace. */
   visible: readonly Vec2[];
 }
 
-/**
- * Return a cached `Path2D` for a projected polyline keyed by data, camera, and progress.
- *
- * @param request Waypoints, frame, camera, progress, and screen points.
- */
 export function cachedPolylinePath(request: PolylinePathRequest): Path2D | undefined {
   const { points, frame, camera, progress, visible } = request;
   const key = `${dataId(points)}|${cameraKey(camera, frame.width, frame.height)}|${progress}`;
   return pathCache.get(key, () => polylinePath(visible));
 }
 
-/** Drop cached route/track paths (tests and explicit invalidation). */
 export function clearGeometryCaches(): void {
   pathCache.clear();
 }
@@ -166,13 +135,9 @@ function cachedTieSamples(points: readonly LonLat[], spacingMetres: number): Tie
   return samples;
 }
 
-/** One cross-tie segment in screen pixels, with its arc-length position along the track. */
 export interface TieSegment {
-  /** Arc length from the start of the track in world units. */
   distance: number;
-  /** First endpoint in screen pixels. */
   from: Vec2;
-  /** Second endpoint in screen pixels. */
   to: Vec2;
 }
 
@@ -183,17 +148,11 @@ interface ScreenTies {
 const tieScreenCache = new WeakMap<readonly LonLat[], Map<string, ScreenTies>>();
 const TIE_SCREEN_LIMIT = 4;
 
-/** Inputs for `cachedTieSegments()`. */
 export interface TieSegmentRequest {
-  /** Ordered lon/lat waypoints. */
   points: readonly LonLat[];
-  /** Camera to project with. */
   camera: Camera;
-  /** Viewport size in pixels. */
   viewport: Size;
-  /** Tie spacing in ground metres. */
   spacing: number;
-  /** Rail width in screen pixels. */
   width: number;
 }
 
@@ -221,11 +180,6 @@ function buildTieSegments(
   });
 }
 
-/**
- * Screen-space cross-tie segments for a track, cached by data, camera, spacing, and width.
- *
- * @param request Waypoints, camera, viewport, spacing, and rail width.
- */
 export function cachedTieSegments(request: TieSegmentRequest): TieSegment[] {
   const { points, camera, viewport, spacing, width } = request;
   const key = `${cameraKey(camera, viewport.width, viewport.height)}|${spacing}|${width}`;

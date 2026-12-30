@@ -15,99 +15,53 @@ import {
   worldUnitsPerMetre,
 } from './projection.ts';
 
-/** Definition of one geology category (rock unit). */
 export interface GeologyCategory {
-  /** Display name shown in the legend (defaults to the category key). */
   label?: string;
-  /** Fill color (any CSS color; hex colors get shaded side walls). */
   color: string;
-  /** Extrusion height in metres for polygons of this category (default 0). */
   extrude?: number;
-  /** Outline color for the top face (defaults to a darker shade of `color`). */
   stroke?: string;
-  /** Outline width in screen pixels (default 1). */
   lineWidth?: number;
 }
 
-/** Highlight one category, feature id, or predicate and dim everything else. */
 export type GeologyHighlight =
   | string
   | {
-      /** Category key to highlight. */
       category?: string;
-      /** Feature id to highlight. */
       id?: string | number;
-      /** Feature properties that must all match. */
       match?: Record<string, unknown>;
-      /** Custom predicate; wins over the other selectors. */
       where?: (feature: GeoJSONFeature) => boolean;
-      /** Opacity applied to non-highlighted features, 0..1 (default 0.2). */
       dim?: number;
-      /** Fill color override for highlighted features. */
       color?: string;
-      /** Extra extrusion in metres for highlighted features. */
       lift?: number;
-      /** Outline color for highlighted features. */
       stroke?: string;
-      /** Outline width in screen pixels for highlighted features (default 2.5). */
       lineWidth?: number;
-      /** Soft shadow glow color for highlighted top faces and their outline. */
       glow?: string;
     };
 
-/** Options for `drawGeology()` / `f.geology()`. */
 export interface GeologyOptions {
-  /** Category definitions keyed by unit name. */
   categories: Record<string, GeologyCategory>;
-  /** Perspective camera to draw with (default `frame.camera3d`). */
   camera?: Camera3D;
-  /**
-   * Property name or resolver for a feature's category. Defaults to the first string
-   * property among `unit`, `category`, `rock`, `geology`, `unit_name`.
-   */
   category?: string | ((feature: GeoJSONFeature) => string | undefined);
-  /**
-   * Extrusion height in metres per feature: a property name or resolver. Falls back to
-   * the category's `extrude` and then 0. Use this to feed DEM heights per polygon.
-   */
   height?: string | ((feature: GeoJSONFeature) => number | undefined);
-  /** Highlight one category or region and dim the rest. */
   highlight?: GeologyHighlight;
-  /** Multiplier applied to every extrusion height (default 1). */
   extrusionScale?: number;
-  /** Draw extruded side walls (default true). */
   walls?: boolean;
-  /** Default outline color for unhighlighted top faces. */
   stroke?: string;
-  /** Default outline width in screen pixels (default 1). */
   lineWidth?: number;
-  /** Fill for features whose category is missing or unknown (default `theme.muted`). */
   fallbackColor?: string;
-  /** Overall opacity multiplier (default 1). */
   alpha?: number;
 }
 
-/** Options for `drawGeologyLegend()` / `f.geologyLegend()`. */
 export interface GeologyLegendOptions {
-  /** Category keys in display order (default all keys in `categories`). */
   entries?: string[];
-  /** Highlighted category key to emphasize. */
   highlight?: string;
-  /** Anchor corner (default `'bottom-left'`). */
   position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-  /** Explicit top-left screen position; overrides `position`. */
   at?: Vec2;
-  /** Margin from the viewport edge in pixels (default 40). */
   margin?: number;
-  /** Optional legend title. */
   title?: string;
-  /** Draw the frosted plate behind the legend (default true). */
   plate?: boolean;
-  /** Swatch size in pixels (default 18). */
   swatchSize?: number;
-  /** Label font size in pixels (default `theme.fontSize.label`). */
   fontSize?: number;
-  /** Overall opacity multiplier (default 1). */
   alpha?: number;
 }
 
@@ -423,50 +377,28 @@ function compileGeology(data: GeoJSON, classify?: GeologyOptions['category']): C
   return compiled;
 }
 
-/** Selector matching geology features by category key, predicate, id, or properties. */
 export type GeologySelector<C extends string = string> =
   | C
   | ((feature: GeoJSONFeature) => boolean)
   | {
-      /** Category key to match. */
       category?: C;
-      /** Feature id to match. */
       id?: string | number;
-      /** Feature properties that must all match. */
       match?: Record<string, unknown>;
-      /** Custom predicate; wins over the other selectors. */
       where?: (feature: GeoJSONFeature) => boolean;
     };
 
-/** Options for `geologyBounds()` / `geologyRegion()`. */
 export interface GeologyBoundsOptions {
-  /** Restrict to features matching this selector (default: all features). */
   select?: GeologySelector;
-  /** Property name or resolver for a feature's category (same as `GeologyOptions.category`). */
   classify?: GeologyOptions['category'];
-  /**
-   * Keep only features whose bounds center lies within `radiusKm` of this location,
-   * e.g. one pluton of a unit that crops out in several places across the map.
-   */
   around?: LonLat;
-  /** Search radius in kilometres around `around` (default: unlimited). */
   radiusKm?: number;
 }
 
-/** Geographic bounds and center of a set of geology features. */
 interface GeologyRegion {
-  /** Geographic bounds in degrees. */
   bounds: LonLatBounds;
-  /** Bounds center `[lon, lat]` in degrees. */
   center: LonLat;
 }
 
-/**
- * Turn a `GeologySelector` into a feature predicate.
- *
- * @param selector Category key, predicate, function, or selector object.
- * @param classify Category resolver (same as `GeologyOptions.category`).
- */
 export function geologyWhere(
   selector: GeologySelector = {},
   classify?: GeologyOptions['category'],
@@ -566,17 +498,6 @@ function featureInRadius(featureBounds: LonLatBounds, options: GeologyBoundsOpti
   return distanceKm(options.around, center) <= (options.radiusKm ?? 10);
 }
 
-/**
- * Geographic bounds of the geology features matching a selector, measured directly
- * from their geometry. Use this to frame the camera on a rock unit or region, or as
- * the `focus` for bokeh, instead of hand-writing bounds.
- *
- * @param data Geology GeoJSON (FeatureCollection, Feature, or geometry).
- * @param options Selector and category resolver.
- *
- * @example
- * const bounds = geologyBounds(units, { select: 'Jbgr' });
- */
 export function geologyBounds(
   data: GeoJSON,
   options: GeologyBoundsOptions = {},
@@ -601,16 +522,6 @@ function distanceKm(a: LonLat, b: LonLat): number {
   return Math.hypot((a[0] - b[0]) * kmPerLon, (a[1] - b[1]) * kmPerLat);
 }
 
-/**
- * Bounds and center of the geology features matching a selector.
- *
- * @param data Geology GeoJSON (FeatureCollection, Feature, or geometry).
- * @param options Selector and category resolver.
- *
- * @example
- * const region = geologyRegion(units, { select: 'Jbgr' });
- * const camera = fitCamera3DBounds(region.bounds, viewport, { pitch: 55 });
- */
 export function geologyRegion(
   data: GeoJSON,
   options: GeologyBoundsOptions = {},
@@ -632,14 +543,6 @@ function copyAttributionDescriptor(from: object, to: object): void {
   }
 }
 
-/**
- * Clip geology features to a geographic extent (features overlapping the extent are kept).
- * Preserves any top-level `attribution` property descriptor (enumerable or non-enumerable)
- * from `data` onto the returned collection, so loaded-data credits survive clipping.
- *
- * @param data Geology GeoJSON (FeatureCollection or Feature).
- * @param extent Geographic extent in degrees (tuple or object form).
- */
 export function clipGeology(data: GeoJSON, extent: GeoBounds): GeoJSON {
   const box = validateGeoBounds(extent, 'clipGeology()');
   const overlaps = (feature: GeoJSONFeature): boolean => {
@@ -1315,25 +1218,6 @@ function pushFeatureFaces(pass: FacePass, entry: CompiledFeature): void {
   }
 }
 
-/**
- * Draw categorized GeoJSON geology polygons with a perspective 3D camera.
- *
- * Each feature is classified into a rock unit (`categories`), projected through the
- * 3D camera, optionally extruded vertically (category `extrude` or per-feature
- * `height` in metres), depth-sorted with a painter's algorithm, and shaded on its
- * side walls. Pass `highlight` to dim everything except one unit or region.
- *
- * @param frame Current frame.
- * @param data GeoJSON polygons (FeatureCollection, Feature, or geometry).
- * @param options Categories, camera, highlight, height, and style options.
- *
- * @example
- * f.geology(units, {
- *   camera: f.camera3d,
- *   categories: { granite: { label: 'Granite', color: '#e08a9b', extrude: 700 } },
- *   highlight: 'granite',
- * });
- */
 export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void {
   if (isAttributed(data)) {
     frame.credit(data);
@@ -1498,17 +1382,6 @@ function drawLegendRow(frame: Frame, layout: LegendLayout, row: LegendRow, y: nu
   });
 }
 
-/**
- * Draw a geology legend from category definitions: color swatches plus labels on a
- * frosted plate in a viewport corner (or at an explicit screen position).
- *
- * @param frame Current frame.
- * @param categories Category definitions keyed by unit name.
- * @param options Entries, position, highlight, title, and sizing options.
- *
- * @example
- * f.geologyLegend(categories, { highlight: 'granite', title: 'Bedrock' });
- */
 export function drawGeologyLegend(
   frame: Frame,
   categories: Record<string, GeologyCategory>,

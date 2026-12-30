@@ -15,38 +15,21 @@ import type { Size, Vec2 } from './camera.ts';
 import { cameraBasis } from './projector3d.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
-/** A 3D world point `[x, y, z]` in Web Mercator world pixels with `z` pointing up. */
 export type Vec3 = [number, number, number];
 
-/** Default vertical field of view in degrees for a 3D camera. */
 export const DEFAULT_FOV_3D = 45;
 
 const DEG = Math.PI / 180;
 
-/**
- * Perspective 3D camera that orbits a ground target.
- *
- * The camera sits above the target point and looks down at `pitch` degrees from
- * straight-down (0 = top-down map, 45–60 = classic oblique map view, 90 = horizon).
- * `zoom` stays in the same units as the 2D `Camera.zoom`: screen pixels per world
- * unit at the target. `heading` rotates the view clockwise from north-up.
- */
 export interface Camera3D {
-  /** Target longitude in degrees at the center of the view. */
   lon: number;
-  /** Target latitude in degrees at the center of the view. */
   lat: number;
-  /** Screen pixels per world unit at the target plane. */
   zoom: number;
-  /** Tilt from straight-down in degrees (0 = top-down, clamped to 0..89 by projection). */
   pitch: number;
-  /** Compass heading in degrees clockwise from north (0 = north up). */
   heading: number;
-  /** Vertical field of view in degrees (default 45; wider = stronger perspective). */
   fov: number;
 }
 
-/** Identity 3D camera: centered on 0,0 looking straight down with zoom 1. */
 export const identityCamera3D: Camera3D = {
   lon: 0,
   lat: 0,
@@ -56,48 +39,24 @@ export const identityCamera3D: Camera3D = {
   fov: DEFAULT_FOV_3D,
 };
 
-/**
- * Create a full `Camera3D` from partial overrides, filling missing fields from the identity.
- *
- * @param overrides Partial camera fields.
- */
 export function createCamera3D(overrides: Partial<Camera3D> = {}): Camera3D {
   return { ...identityCamera3D, ...overrides };
 }
 
-/** Raised region (or point) with elevation in metres. */
 export type Elevation = number;
 
-/**
- * Convert lon/lat plus elevation in metres into a 3D world point.
- *
- * @param location Location `[lon, lat]` in degrees.
- * @param elevation Elevation above ground in metres (default 0).
- */
 export function locationToWorld3D(location: LonLat, elevation: Elevation = 0): Vec3 {
   const [x, y] = lonLatToWorld(location);
   return [x, y, elevation * worldUnitsPerMetre(location[1])];
 }
 
-/** Projected 3D point: screen pixels, camera-space depth, and visibility. */
 export interface Projection3D {
-  /** Screen x in pixels (NaN when not visible). */
   x: number;
-  /** Screen y in pixels (NaN when not visible). */
   y: number;
-  /** Depth in front of the camera in world units (larger = farther). */
   depth: number;
-  /** False when the point is at or behind the camera plane. */
   visible: boolean;
 }
 
-/**
- * Perspective-project a 3D world point onto screen pixels.
- *
- * @param point World point `[x, y, z]` in Web Mercator pixels (z up).
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D {
   const basis = cameraBasis(camera, viewport);
   const rx = point[0] - basis.target[0];
@@ -119,14 +78,6 @@ export function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projec
   };
 }
 
-/**
- * Perspective-project a lon/lat location at an elevation onto screen pixels.
- *
- * @param location Location `[lon, lat]` in degrees.
- * @param elevation Elevation above ground in metres (default 0).
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function projectLocation3D(
   location: LonLat,
   elevation: Elevation,
@@ -136,16 +87,6 @@ export function projectLocation3D(
   return project3D(locationToWorld3D(location, elevation), camera, viewport);
 }
 
-/**
- * Projected screen pixels per world unit at a 3D world point.
- *
- * Multiply a world-space length by this to get its screen size at that depth.
- * Returns 0 when the point is at or behind the camera plane.
- *
- * @param point World point `[x, y, z]` in Web Mercator pixels (z up).
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number {
   const basis = cameraBasis(camera, viewport);
   const rx = point[0] - basis.target[0];
@@ -156,18 +97,6 @@ export function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): n
   return depth > 1e-4 ? basis.focal / depth : 0;
 }
 
-/**
- * Screen-size factor at a lon/lat anchor relative to the camera target plane.
- *
- * A component designed at a size in pixels on the target plane keeps its world size when
- * multiplied by this factor: nearer points return > 1, farther points < 1. Returns 0
- * when the anchor is at or behind the camera plane.
- *
- * @param location Location `[lon, lat]` in degrees.
- * @param elevation Elevation above ground in metres (default 0).
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function locationScale3D(
   location: LonLat,
   elevation: Elevation,
@@ -178,34 +107,19 @@ export function locationScale3D(
   return scale > 0 ? scale / Math.max(1e-9, camera.zoom) : 0;
 }
 
-/** Partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
 export type Camera3DValue = Partial<Camera3D> | GeoBounds;
 
-/** A full 3D camera keyframe `{ at, value, ease? }`. */
 export type Camera3DKeyframe = Keyframe<Camera3DValue> & { value: Camera3DValue };
 
-/** Compact `[at, value, ease?]` 3D camera keyframe. */
 export type Camera3DKey = Camera3DKeyframe | [at: number, value: Camera3DValue, ease?: Easing];
 
-/** Options for fitting a 3D camera to geographic bounds. */
 export interface Camera3DFitOptions {
-  /** Tilt from straight-down in degrees (default 45). */
   pitch?: number;
-  /** Compass heading in degrees (default 0). */
   heading?: number;
-  /** Vertical field of view in degrees (default 45). */
   fov?: number;
-  /** Fraction of the viewport kept as margin on each side (default 0.1). */
   padding?: number;
 }
 
-/**
- * Interpolate between two 3D cameras; zoom interpolates geometrically.
- *
- * @param a Start camera.
- * @param b End camera.
- * @param t Interpolation factor 0..1.
- */
 export function lerpCamera3D(a: Camera3D, b: Camera3D, t: number): Camera3D {
   const zoom = Math.exp(
     lerp(Math.log(Math.max(1e-6, a.zoom)), Math.log(Math.max(1e-6, b.zoom)), t),
@@ -311,13 +225,6 @@ function refineFit(camera: Camera3D, corners: Vec2[], viewport: Size, padding: n
   return current;
 }
 
-/**
- * Camera that centers and fits geographic bounds in the viewport at a given tilt.
- *
- * @param bounds Geographic bounds in degrees.
- * @param viewport Viewport size in pixels.
- * @param options Pitch, heading, fov, and padding.
- */
 export function fitCamera3DBounds(
   bounds: LonLatBounds,
   viewport: Size,
@@ -369,19 +276,6 @@ function resolveKeys(
   return full.sort((a, b) => a.at - b.at);
 }
 
-/**
- * Smoothly orbit a 3D camera through keyframes as a pure function of time.
- *
- * Each key's value can be a partial `Camera3D`, a `{ west, south, east, north, padding? }`
- * geographic bounds object, or a `[west, south, east, north, padding?]` bbox. Partial
- * cameras inherit unspecified fields from the previous key; zoom interpolates
- * geometrically, pitch/heading/fov linearly.
- *
- * @param time Current time in seconds.
- * @param frames 3D camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form.
- * @param defaultEase Easing used when a key omits `ease` (default `MOTION_EASE` = `easeInOutCubic`).
- * @param viewport Viewport used to fit geographic bounds (default 1920×1080).
- */
 export function camera3DKeyframes(
   time: number,
   frames: Camera3DKey[],
@@ -406,18 +300,10 @@ export function camera3DKeyframes(
   return { ...full[full.length - 1]!.value };
 }
 
-/** Keyframe with seconds, a timeline marker name, or `[name, offset]` for `at`. */
 export type Camera3DTimedKey<K extends string = string> =
   | { at: TimeRef<K>; value: Camera3DValue; ease?: Easing }
   | [at: TimeRef<K>, value: Camera3DValue, ease?: Easing];
 
-/**
- * Resolve timeline marker names and relative references in 3D camera keys into numeric times.
- *
- * @param keys Keys whose `at` may be a marker name or `[name, offset]` reference.
- * @param markers Marker source (`timeline()` result or plain map).
- * @param context Optional owner name shown in the error (e.g. the video name).
- */
 export function resolveCamera3DTimedKeys<K extends string = string>(
   keys: readonly Camera3DTimedKey<K>[],
   markers: MarkerSource = {},
@@ -432,25 +318,11 @@ export function resolveCamera3DTimedKeys<K extends string = string>(
   });
 }
 
-/**
- * Camera-space depth of the camera target in metres (distance along the view axis).
- *
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- */
 export function cameraTargetDepth(camera: Camera3D, viewport: Size): number {
   const basis = cameraBasis(camera, viewport);
   return basis.distance / worldUnitsPerMetre(camera.lat);
 }
 
-/**
- * Camera-space depth in metres from the camera to a lon/lat location at an elevation.
- *
- * @param location Location `[lon, lat]` in degrees.
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- * @param elevation Elevation above ground in metres (default 0).
- */
 export function depthToLocation(
   location: LonLat,
   camera: Camera3D,
@@ -464,16 +336,6 @@ export function depthToLocation(
   return projected.depth / worldUnitsPerMetre(camera.lat);
 }
 
-/**
- * Camera-space ground depth in metres at the center of each cell of a
- * `columns × rows` grid covering the viewport. Cells whose ray misses the ground
- * plane (at or above the horizon) get `Infinity`. Used to build depth-of-field masks.
- *
- * @param camera Perspective camera.
- * @param viewport Viewport size in pixels.
- * @param columns Mask columns (e.g. viewport width at a reduced scale).
- * @param rows Mask rows.
- */
 export function groundDepthField(
   camera: Camera3D,
   viewport: Size,

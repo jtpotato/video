@@ -7,11 +7,8 @@ import type {
   Position,
 } from './geojson.ts';
 
-/** Options for `simplifyBasemap()`. */
 export interface SimplifyBasemapOptions {
-  /** Douglas–Peucker tolerance in degrees (default 0.00005). */
   tolerance?: number;
-  /** Drop building polygons whose bounding box is smaller than this in degrees (default 0.0001). */
   minBuildingSize?: number;
 }
 
@@ -243,15 +240,6 @@ function simplifyFeature(
   return geometry === feature.geometry ? feature : { ...feature, geometry };
 }
 
-/**
- * Reduce OSM basemap geometry for a scene with a bounded closest zoom.
- *
- * Buildings smaller than `minBuildingSize` (sub-pixel at the closest camera) are
- * dropped and rings/lines are simplified with Douglas–Peucker.
- *
- * @param data OSM FeatureCollection from `loadOsmBasemap()`.
- * @param options Simplification tolerance and minimum building footprint size.
- */
 export function simplifyBasemap<T extends GeoJSONFeatureCollection>(
   data: T,
   options: SimplifyBasemapOptions = {},

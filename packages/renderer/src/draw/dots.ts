@@ -2,35 +2,21 @@
 
 import type { Vec2 } from '../core/camera.ts';
 
-/** Options for a deterministic cloud of dots scattered inside a circle. */
 export interface DotCloudOptions {
-  /** Cloud center in pixels. */
   center: Vec2;
-  /** Cloud radius in pixels. */
   radius: number;
-  /** Number of dots (default 64). */
   count?: number;
-  /** Seed for the deterministic scatter (default 1). */
   seed?: number;
-  /** Dot color (default `theme.foreground`). */
   color?: string;
-  /** Base dot radius in pixels; each dot varies around it (default 4). */
   size?: number;
-  /** Opacity multiplier for the whole cloud, 0..1 (default 1). */
   alpha?: number;
-  /** Fraction of the radius left empty around the center, 0..1 (default 0.1). */
   hollow?: number;
 }
 
-/** One placed dot of a dot cloud. */
 export interface DotPlacement {
-  /** Offset from the cloud center in pixels. */
   dx: number;
-  /** Offset from the cloud center in pixels. */
   dy: number;
-  /** Dot radius in pixels. */
   radius: number;
-  /** Relative opacity, 0..1. */
   alpha: number;
 }
 
@@ -47,11 +33,6 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/**
- * Compute a deterministic dot layout inside a circle (radial `sqrt` scatter).
- *
- * @param options Cloud center, radius, and scatter options.
- */
 export function dotCloudPlacements(options: DotCloudOptions): DotPlacement[] {
   const count = Math.max(0, Math.floor(options.count ?? 64));
   const hollow = Math.min(1, Math.max(0, options.hollow ?? 0.1));
@@ -71,13 +52,6 @@ export function dotCloudPlacements(options: DotCloudOptions): DotPlacement[] {
   return dots;
 }
 
-/**
- * Draw a deterministic cloud of dots with one fill color and varied dot sizes/opacities.
- *
- * @param ctx Canvas2D context.
- * @param options Cloud center, radius, and scatter options.
- * @param defaultColor Fallback dot color when `options.color` is unset.
- */
 export function drawDotCloud(
   ctx: CanvasRenderingContext2D,
   options: DotCloudOptions,

@@ -12,103 +12,61 @@ import { createDefaultCases } from './benchmark-cases.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 
-/** A named video workload to benchmark. */
 export interface BenchmarkCase {
-  /** Case name shown in reports. */
   name: string;
-  /** Video to render. */
   video: VideoSpec;
-  /** Explicit sample times in seconds; otherwise evenly spaced across the video. */
   times?: number[];
 }
 
-/** Options for `runBenchmarks()`. */
 export interface BenchmarkOptions {
-  /** Untimed passes over the sample times before measuring (default 2). */
   warmup?: number;
-  /** Measured passes over the sample times (default 5). */
   iterations?: number;
-  /** Number of evenly spaced sample frames per pass (default 12). */
   samples?: number;
-  /** Canvas and Frame size multiplier (default 1). */
   scale?: number;
 }
 
-/** Summary statistics for frame durations in milliseconds. */
 export interface BenchmarkStats {
-  /** Minimum frame time in ms. */
   minMs: number;
-  /** Median frame time in ms. */
   medianMs: number;
-  /** Mean frame time in ms. */
   meanMs: number;
-  /** 95th percentile frame time in ms. */
   p95Ms: number;
-  /** Maximum frame time in ms. */
   maxMs: number;
-  /** Median throughput in frames per second (1000 / medianMs). */
   fps: number;
-  /** Number of timed frames. */
   samples: number;
 }
 
-/** Benchmark result for one case. */
 export interface BenchmarkResult {
-  /** Case name. */
   name: string;
-  /** Rendered width in pixels. */
   width: number;
-  /** Rendered height in pixels. */
   height: number;
-  /** Number of sample frames per pass. */
   frames: number;
-  /** Sample times in seconds. */
   times: number[];
-  /** Timing statistics. */
   stats: BenchmarkStats;
 }
 
-/** Complete benchmark report. */
 export interface BenchmarkReport {
-  /** ISO timestamp when the report was created. */
   createdAt: string;
-  /** Runtime and CPU information. */
   environment: { bun: string; platform: string; arch: string; cpu: string };
-  /** Resolved benchmark options. */
   options: Required<BenchmarkOptions>;
-  /** Per-case results. */
   results: BenchmarkResult[];
 }
 
-/** Comparison of one case against a baseline. */
 export interface ComparisonEntry {
-  /** Case name. */
   name: string;
-  /** Baseline median frame time in ms. */
   baselineMs: number;
-  /** Current median frame time in ms. */
   currentMs: number;
-  /** Current minus baseline in ms. */
   deltaMs: number;
-  /** Percent change in median frame time; positive means slower. */
   changePct: number;
 }
 
-/** Comparison of a current report against a saved baseline. */
 export interface ComparisonReport {
-  /** Cases present in both reports. */
   entries: ComparisonEntry[];
-  /** Case names only in the current report. */
   added: string[];
-  /** Case names only in the baseline. */
   removed: string[];
-  /** Largest positive regression percentage, or 0 when there is none. */
   worstRegressionPct: number;
 }
 
-/** Benchmark options with defaults applied. */
 export interface ResolvedOptions extends Required<BenchmarkOptions> {
-  /** Canvas and Frame size multiplier. */
   scale: number;
 }
 
@@ -128,11 +86,6 @@ function percentile(sorted: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, rank)]!;
 }
 
-/**
- * Summary statistics for a set of frame durations in milliseconds.
- *
- * @param values Frame durations in ms; must be non-empty.
- */
 export function summarize(values: number[]): BenchmarkStats {
   if (values.length === 0) {
     throw new Error('Cannot summarize an empty set of timings');
@@ -222,12 +175,6 @@ function environmentInfo() {
   };
 }
 
-/**
- * Warm up, then repeatedly render every case and collect frame-time statistics.
- *
- * @param cases Benchmark workloads to measure.
- * @param options Warmup, iteration, sample, and scale options.
- */
 export function runBenchmarks(
   cases: BenchmarkCase[],
   options: BenchmarkOptions = {},
@@ -243,22 +190,14 @@ export function runBenchmarks(
   };
 }
 
-/** Wrap a `VideoSpec` as a named benchmark case. */
 export function benchmarkVideo(video: VideoSpec): BenchmarkCase {
   return { name: `video:${video.name}`, video };
 }
 
-/** The built-in synthetic renderer workloads. */
 export function defaultBenchmarks(): BenchmarkCase[] {
   return createDefaultCases();
 }
 
-/**
- * Compare the median frame times of a current report against a saved baseline.
- *
- * @param current Current benchmark report.
- * @param baseline Saved baseline report.
- */
 export function compareReports(
   current: BenchmarkReport,
   baseline: BenchmarkReport,
@@ -302,7 +241,6 @@ function signedPct(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
 }
 
-/** Format a report as a human-readable frame-time table. */
 export function formatReport(report: BenchmarkReport): string {
   const { bun, platform, arch } = report.environment;
   const { scale, warmup, iterations } = report.options;
@@ -322,7 +260,6 @@ export function formatReport(report: BenchmarkReport): string {
   );
 }
 
-/** Format a baseline comparison as a human-readable table. */
 export function formatComparison(comparison: ComparisonReport): string {
   const rows = comparison.entries.map((entry) =>
     [

@@ -7,87 +7,51 @@ import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { createPreviewActions } from './preview-actions.ts';
 import { PREVIEW_STYLES } from './preview-styles.ts';
 
-/** Options for `mountPreview()` and `mountPreviewScenes()`. */
 export interface PreviewOptions {
-  /** URL of an audio file to sync playback (optional). */
   audioUrl?: string;
-  /** Timeline markers to jump to; defaults to `video.markers`. */
   markers?: MarkerSource;
-  /** Where to append controls (default: canvas.parentElement). */
   controlsContainer?: HTMLElement;
-  /** Scene name sent to the dev server's Render button (default: project default scene). */
   scene?: string;
-  /** Show static authoring diagnostics in a panel below the stage (default true). */
   diagnostics?: boolean;
 }
 
-/** Handle returned by `mountPreview()` for tearing down the preview. */
 export interface PreviewHandle {
-  /** Stop playback, remove controls and listeners, and release the canvas. */
   destroy(): void;
 }
 
-/** One named scene in a project preview. */
 export interface PreviewScene {
-  /** Scene name shown in the switcher and URL. */
   name: string;
-  /** Video rendered for this scene. */
   video?: VideoSpec;
-  /** Loader for a scene code-split on demand; called once and cached. */
   load?: () => Promise<SceneValue>;
 }
 
-/** Options for `mountPreviewScenes()`. */
 export interface PreviewScenesOptions extends PreviewOptions {
-  /** Scene shown when the URL has no valid `?scene=` parameter (default: first scene). */
   defaultScene?: string;
 }
 
-/** Handle returned by `mountPreviewScenes()` for switching and tearing down scenes. */
 export interface PreviewScenesHandle {
-  /** Switch to a scene by name. */
   select(name: string): void;
-  /** Name of the currently mounted scene. */
   active(): string;
-  /** Tear down the active scene and the scene switcher. */
   destroy(): void;
 }
 
-/** Measured preview throughput over one sampling window. */
 export interface FpsSample {
-  /** Rendered frames per second. */
   fps: number;
-  /** Average time spent drawing one frame, in milliseconds. */
   frameMs: number;
 }
 
 const FPS_WINDOW_MS = 500;
 
-/**
- * Rolls drawn-frame timings into periodic fps and frame-time samples.
- *
- * Feed each drawn frame to `record()` with its timestamp and draw duration; a
- * sample is returned once per sampling window so the live readout updates only
- * a few times per second instead of on every frame.
- */
 export class FpsMeter {
   private readonly intervalMs: number;
   private windowStart: number | undefined;
   private frames = 0;
   private drawTime = 0;
 
-  /**
-   * @param intervalMs How often to emit a sample, in milliseconds (default 500).
-   */
   constructor(intervalMs = FPS_WINDOW_MS) {
     this.intervalMs = intervalMs;
   }
 
-  /**
-   * Record one drawn frame that started at `now` and took `drawMs` milliseconds to draw.
-   *
-   * @returns A sample once the sampling window has elapsed, otherwise undefined.
-   */
   record(now: number, drawMs: number): FpsSample | undefined {
     if (this.windowStart === undefined) {
       this.windowStart = now;
@@ -106,7 +70,6 @@ export class FpsMeter {
     return sample;
   }
 
-  /** Clear the current sampling window. */
   reset(): void {
     this.windowStart = undefined;
     this.frames = 0;
@@ -114,11 +77,6 @@ export class FpsMeter {
   }
 }
 
-/**
- * Format a throughput sample as a compact preview readout, e.g. `60 fps · 16.3 ms`.
- *
- * @param sample Sample returned by `FpsMeter.record()`, or undefined while measuring.
- */
 export function formatFpsReadout(sample: FpsSample | undefined): string {
   if (!sample) {
     return '…';
@@ -663,28 +621,6 @@ function mountDiagnosticsPanel(
   }
 }
 
-/**
- * Mount an interactive browser preview with scrubbing, frame stepping and audio sync.
- *
- * Adds play/pause (`Space`), frame stepping (`←`/`→`), a frame-accurate scrubber,
- * marker jump buttons, Render and Still buttons, optional audio-clock playback, and a
- * live fps/frame-time readout measured in the browser while playing (preview-only;
- * never drawn into rendered video).
- *
- * @param canvas Canvas element to render into.
- * @param video Video to preview.
- * @param options Audio URL, marker overrides, controls container, and scene name.
- *
- * @example
- * ```ts
- * import { mountPreview } from '@video/renderer/preview';
- * import video from './video.ts';
- *
- * const canvas = document.getElementById('stage') as HTMLCanvasElement;
- * const preview = mountPreview(canvas, video);
- * // later: preview.destroy();
- * ```
- */
 export function mountPreview(
   canvas: HTMLCanvasElement,
   video: VideoSpec,
@@ -876,27 +812,6 @@ function createSceneMounter(
   };
 }
 
-/**
- * Mount a project preview with scene tabs that swap the active video without reloading.
- *
- * The selected scene is reflected in the URL as `?scene=<name>`; a single scene mounts
- * without a switcher bar.
- *
- * @param canvas Canvas element to render into.
- * @param scenes Named scenes to make available in the switcher.
- * @param options Audio URL, marker overrides, controls container, and default scene.
- *
- * @example
- * ```ts
- * import { mountPreviewScenes } from '@video/renderer/preview';
- *
- * const canvas = document.getElementById('stage') as HTMLCanvasElement;
- * mountPreviewScenes(canvas, [
- *   { name: 'main', video: mainVideo },
- *   { name: 'walk', video: walkVideo },
- * ]);
- * ```
- */
 export function mountPreviewScenes(
   canvas: HTMLCanvasElement,
   scenes: PreviewScene[],

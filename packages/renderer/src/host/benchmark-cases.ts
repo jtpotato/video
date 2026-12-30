@@ -465,7 +465,6 @@ const drawOsmCityCase = (frame: Frame): void => {
   drawOsm(frame, syntheticCity, { variant: 'light' });
 };
 
-/** Built-in deterministic workloads covering the main renderer hot paths. */
 export function createDefaultCases(): BenchmarkCase[] {
   return [
     makeCase('primitives', drawPrimitives),

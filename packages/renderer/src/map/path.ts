@@ -3,21 +3,12 @@
 import type { Vec2 } from '../core/camera.ts';
 import { type LonLat, lonLatToWorld, worldToLonLat } from './projection.ts';
 
-/** Position and heading of a point along a polyline. */
 export interface PathSample {
-  /** Point on the polyline in the same space as the input. */
   at: Vec2;
-  /** Radians; 0 points along +x (east on screen). */
   angle: number;
-  /** Unit tangent vector at the sample. */
   tangent: Vec2;
 }
 
-/**
- * Cumulative arc length at each vertex, plus total length.
- *
- * @param points Ordered points in any consistent 2D space.
- */
 export function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: number } {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {
@@ -28,13 +19,11 @@ export function cumulativeLengths(points: Vec2[]): { lengths: number[]; total: n
   return { lengths, total: lengths[lengths.length - 1] ?? 0 };
 }
 
-/** Fractional position of `target` within segment `index`. */
 export function fractionBetween(lengths: number[], index: number, target: number): number {
   const segment = lengths[index]! - lengths[index - 1]!;
   return segment > 0 ? (target - lengths[index - 1]!) / segment : 0;
 }
 
-/** Linearly interpolate between points `a` and `b` by `k`. */
 export function segmentPoint(a: Vec2, b: Vec2, k: number): Vec2 {
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
@@ -46,12 +35,6 @@ function tangentOf(a: Vec2, b: Vec2): Vec2 {
   return len > 0 ? [dx / len, dy / len] : [1, 0];
 }
 
-/**
- * Trim a projected polyline to a fraction (0..1) of its total length.
- *
- * @param points Ordered points in any consistent 2D space.
- * @param progress Fraction of total length to keep, 0..1.
- */
 export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
   if (points.length < 2 || progress <= 0) {
     return [];
@@ -60,14 +43,6 @@ export function trimPolyline(points: Vec2[], progress: number): Vec2[] {
   return trimPolylineWithLengths(points, lengths, total, progress);
 }
 
-/**
- * Trim a polyline to a fraction (0..1) using precomputed cumulative lengths.
- *
- * @param points Ordered points in any consistent 2D space.
- * @param lengths Cumulative lengths from `cumulativeLengths(points)`.
- * @param total Total arc length.
- * @param progress Fraction of total length to keep, 0..1.
- */
 export function trimPolylineWithLengths(
   points: Vec2[],
   lengths: number[],
@@ -92,13 +67,6 @@ export function trimPolylineWithLengths(
   return result;
 }
 
-/**
- * Sample position and heading at an absolute arc length along a polyline.
- *
- * @param points Ordered points in any consistent 2D space.
- * @param lengths Cumulative lengths from `cumulativeLengths(points)`.
- * @param distance Arc length from the start.
- */
 export function sampleAtLength(
   points: Vec2[],
   lengths: number[],
@@ -127,28 +95,17 @@ export function sampleAtLength(
   };
 }
 
-/**
- * Sample position and heading at a fraction (0..1) of a polyline's length.
- *
- * @param points Ordered points in any consistent 2D space.
- * @param progress Fraction of total length, 0..1.
- */
 export function samplePath(points: Vec2[], progress: number): PathSample | undefined {
   const { lengths, total } = cumulativeLengths(points);
   return sampleAtLength(points, lengths, Math.max(0, Math.min(1, progress)) * total);
 }
 
-/** A stop declared with a known location to snap onto a path in `routeStops()`. */
 export interface RouteStopInput {
-  /** Approximate stop location `[lon, lat]` in degrees; snapped to the nearest point on the path. */
   at: LonLat;
 }
 
-/** Result of snapping a stop onto a path with `routeStops()`. */
 export interface RouteStopSnap {
-  /** Nearest point on the path, `[lon, lat]` in degrees. */
   location: LonLat;
-  /** Distance along the path from the start as a fraction of total length, 0..1. */
   fraction: number;
 }
 
@@ -221,25 +178,6 @@ function snapStop(
   return snapOnPath(path, lengths, total, best);
 }
 
-/**
- * Snap named stops onto the nearest point of a lon/lat path polyline, returning each stop's
- * original fields plus its snapped `location` on the path and its distance `fraction` (0..1)
- * along the path. Projection happens in projected world space, so stops off a segment snap
- * perpendicularly onto its interior rather than only to vertices.
- *
- * @param path Ordered lon/lat waypoints along the route.
- * @param stops Named stops with their approximate locations.
- *
- * @example
- * ```ts
- * const stops = routeStops(route.path, {
- *   start: { at: [126.97, 37.55] },
- *   mid: { at: [127.44, 36.33] },
- * });
- * stops.mid.location; // nearest point on the route polyline
- * stops.mid.fraction; // 0..1 distance along the route
- * ```
- */
 export function routeStops<const S extends Record<string, RouteStopInput>>(
   path: readonly LonLat[],
   stops: S,

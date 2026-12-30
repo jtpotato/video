@@ -126,15 +126,6 @@ function unknownMarkerDiagnostic(error: unknown, context: AuditContext): Diagnos
   };
 }
 
-/**
- * Audit a journey spec against a video's duration and markers using static journey timing.
- *
- * Reports empty leg paths, out-of-range via fractions, legs past the duration or with zero
- * duration, stop labels whose reveal starts after the duration, and marker resolution errors.
- *
- * @param spec Normalized journey spec.
- * @param context Video audit context (name, duration, markers, size).
- */
 export function auditJourney(spec: JourneySpec, context: AuditContext): Diagnostic[] {
   const diagnostics = legDiagnostics(spec, context);
   let timing: ReturnType<typeof journeyTiming>;

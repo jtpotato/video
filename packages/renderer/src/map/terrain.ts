@@ -1,6 +1,4 @@
-/**
- * @layout Terrain hillshade rasterisation and world-space terrain layer
- */
+/** @layout Terrain hillshade rasterisation and world-space terrain layer */
 
 import type { Camera, Size, Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
@@ -14,101 +12,53 @@ import {
 } from '../draw/attribution.ts';
 import { type BBox, lonLatToWorld } from './projection.ts';
 
-/** Geographic elevation grid in metres, row-major with the north edge first. */
 export interface TerrainGrid {
-  /** Geographic bounds `[west, south, east, north]` in degrees. */
   bbox: BBox;
-  /** Number of columns (west to east samples). */
   cols: number;
-  /** Number of rows (north to south samples). */
   rows: number;
-  /** Row-major elevations in metres (length `cols * rows`, first row is the north edge). */
   heights: number[];
-  /** Lowest elevation in `heights` (metres). */
   min: number;
-  /** Highest elevation in `heights` (metres). */
   max: number;
 }
 
-/** RGB colour triple `[r, g, b]` with channels in 0..255. */
 export type TerrainRgb = readonly [number, number, number];
 
-/** Direction towards the hillshade light source in map space. */
 export interface TerrainLight {
-  /** X component (east positive). */
   x: number;
-  /** Y component (north positive). */
   y: number;
-  /** Z component (upward). */
   z: number;
 }
 
-/** Rasterised hillshade positioned in world space; draw with `f.worldImage()`. */
 export interface HillshadeRaster {
-  /** Offscreen canvas holding the RGBA hillshade image. */
   image: CanvasImageSource;
-  /** World-space top-left position of the raster. */
   at: Vec2;
-  /** World-space width and height of the raster. */
   size: Size;
 }
 
-/** Options for `createHillshade()` and `terrainLayer()`. */
 export interface HillshadeOptions {
-  /** Direction towards the light source in map space (default `{ x: -0.55, y: -0.55, z: 0.63 }`). */
   light?: TerrainLight;
-  /** Vertical exaggeration applied to terrain gradients (default 4). */
   exaggeration?: number;
-  /** Box-blur passes applied to elevations before shading (default 4). */
   smoothPasses?: number;
-  /** Elevations at or below this height in metres stay transparent (default 2). */
   seaLevel?: number;
-  /** Paper colour at flat slopes, `[r, g, b]` 0..255 (default `[244, 242, 236]`). */
   paper?: TerrainRgb;
-  /** Colour for shadowed slopes, `[r, g, b]` 0..255 (default `[178, 171, 156]`). */
   shadow?: TerrainRgb;
-  /** Colour for lit slopes, `[r, g, b]` 0..255 (default `[255, 255, 255]`). */
   highlight?: TerrainRgb;
-  /** Shade delta from flat at which shadow reaches full strength (default 0.5). */
   shadowRange?: number;
-  /** Shade delta from flat at which highlight reaches full strength (default 0.35). */
   highlightRange?: number;
-  /** Raster resolution multiplier relative to the grid dimensions (default 1). */
   oversample?: number;
-  /**
-   * Missing-platform handling when the host has no offscreen canvas: `'warn'` logs one
-   * warning and skips drawing (default), `'silent'` skips without logging, `'throw'`
-   * throws instead.
-   */
   missingPlatform?: 'warn' | 'silent' | 'throw';
-  /** Extra attribution entries/sources collected when the hillshade draws. */
   attribution?: AttributionItem | readonly AttributionItem[];
 }
 
-/** Options for `terrainLayer()`. */
 export interface TerrainLayerOptions extends HillshadeOptions {
-  /** Opacity multiplier 0..1, or a per-frame function (default 1). */
   alpha?: number | ((frame: Frame) => number);
 }
 
-/** Lazy, memoized terrain hillshade handle; callable as a Draw layer. */
 export interface Hillshade extends SourcedDraw {
-  /** True once the raster has been built successfully. */
   readonly baked: boolean;
-  /** Build on first call and return the memoized raster (`undefined` without an offscreen canvas). */
   get(): HillshadeRaster | undefined;
-  /**
-   * Draw the raster in world space and credit attributed data; returns `true` when
-   * anything drew, `false` when the raster is unavailable or `alpha` is 0.
-   *
-   * @param frame Current frame.
-   * @param camera Camera to draw with (default `frame.camera`).
-   * @param alpha Opacity multiplier 0..1 (default 1).
-   */
   draw(frame: Frame, camera?: Camera, alpha?: number): boolean;
-  /** Layer form: `render: [terrain]` or inside `f.withAlpha(alpha, () => terrain(f))`. */
   (frame: Frame): void;
-  /** Attributed data/options sources drawn by this hillshade. */
   readonly sources: readonly AttributedSource[];
 }
 
@@ -380,30 +330,6 @@ function drawHillshade(
   return true;
 }
 
-/**
- * Create a lazily built, memoized terrain hillshade from an elevation grid.
- *
- * The raster is drawn offscreen on first use via `createOffscreenSurface()`, shaded
- * with the paper/sun-light relief style (box-smoothed slopes, lit from the north-west),
- * and positioned in world space with `lonLatToWorld()` so it pans and zooms with the
- * map. Call it as a layer (`render: [hillshade]`) or with `hillshade.draw(frame)`;
- * attributed grids (such as `loadTerrain()` results) and `options.attribution` are
- * credited automatically, and `.sources` exposes them for diagnostics.
- *
- * When the host has no offscreen canvas the raster is unavailable: `missingPlatform`
- * controls warning (`'warn'` default), silence (`'silent'`), or throwing (`'throw'`),
- * and a later registration is picked up on the next call.
- *
- * @param grid Elevation grid (for example from `@video/data` `loadTerrain()`).
- * @param options Lighting, exaggeration, smoothing, sea-level cutoff, palette, ramp ranges, oversample, and platform handling.
- *
- * @example
- * ```ts
- * const terrain = createHillshade(grid, { exaggeration: 4 });
- * // in render(frame):
- * terrain(f);
- * ```
- */
 export function createHillshade(grid: TerrainGrid, options: HillshadeOptions = {}): Hillshade {
   const resolved = resolveHillshade(options);
   let cached: HillshadeRaster | undefined;
@@ -439,18 +365,6 @@ function resolveAlpha(alpha: TerrainLayerOptions['alpha'], frame: Frame): number
   return alpha ?? 1;
 }
 
-/**
- * Render layer: draw a terrain hillshade in world space from a terrain grid.
- *
- * Never clears the canvas — add `(f) => f.clear(color)` as an earlier layer for a
- * background. Alpha composes with `scene()`/`reveal()` fades and per-frame functions.
- * Attributed grids are credited automatically; `sources` exposes attributed data for
- * diagnostics. Passing `undefined` (for example a scene whose terrain failed to load)
- * skips drawing.
- *
- * @param grid Elevation grid, or `undefined` to skip drawing.
- * @param options Hillshade options plus an opacity number or per-frame function.
- */
 export function terrainLayer(
   grid: TerrainGrid | undefined,
   options: TerrainLayerOptions = {},

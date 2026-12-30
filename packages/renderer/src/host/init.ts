@@ -3,25 +3,16 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-/** Options for `initVideoProject()`. */
 export interface InitProjectOptions {
-  /** Project folder name under `videos/` (lowercase letters, digits, hyphens). */
   name: string;
-  /** Repository root containing `videos/` and `videos.json` (default `process.cwd()`). */
   root?: string;
-  /** Dev server port (default: next free port from 5175). */
   port?: number;
 }
 
-/** Result of `initVideoProject()`. */
 export interface InitProjectResult {
-  /** Project folder name. */
   name: string;
-  /** Absolute project directory. */
   dir: string;
-  /** Dev server port written into the project `package.json`. */
   port: number;
-  /** Files created, relative to the repository root. */
   files: string[];
 }
 
@@ -134,12 +125,6 @@ function registerActive(root: string, name: string): void {
   writeFileSync(path, `${JSON.stringify({ ...data, active }, null, 2)}\n`);
 }
 
-/**
- * Create a new video project folder with a package, scene registry, and starter scene,
- * and register it in the repository's `videos.json`.
- *
- * @param options Project name, repository root, and optional dev port.
- */
 export function initVideoProject(options: InitProjectOptions): InitProjectResult {
   if (!PROJECT_NAME.test(options.name)) {
     throw new Error(
@@ -197,11 +182,6 @@ function parseInitArgs(argv: string[]): InitArgs {
   return result;
 }
 
-/**
- * Run the `init <name> [--port n]` CLI subcommand.
- *
- * @param argv Arguments after `init`.
- */
 export function runInitCommand(argv: string[]): void {
   const args = parseInitArgs(argv);
   if (args.help || !args.name) {

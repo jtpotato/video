@@ -16,7 +16,6 @@ import {
   type TimeRef,
 } from './timeline.ts';
 
-/** Transition preset names accepted by layer `enter`/`exit`. */
 export type TransitionType =
   | 'fade'
   | 'rise'
@@ -29,92 +28,56 @@ export type TransitionType =
   | 'blur'
   | 'none';
 
-/** Detailed transition options; a bare `TransitionType` string is shorthand for `{ type }`. */
 export interface TransitionSpec<K extends string = string> {
-  /** Transition preset to apply. */
   type: TransitionType;
-  /** Transition duration in seconds (default 0.5; implicit enter/exit defaults use 0.4). */
   duration?: number;
-  /** Easing function (default `FADE_EASE` for fade, `easeOutCubic` for move/scale/pop). */
   ease?: Easing;
-  /** Pixel travel distance for rise, drop, and slide transitions (default 48). */
   distance?: number;
-  /** Scale pivot for scale/pop (default `'center'`). */
   origin?: Vec2 | 'center' | 'left' | 'right' | 'top' | 'bottom';
-  /** Starting scale for scale/pop (default 0.92 for scale, 0.6 for pop). */
   from?: number;
-  /** Wipe direction (reserved for the Wave 2 transitions thread). */
   direction?: 'left' | 'right' | 'up' | 'down';
-  /** Blur radius in pixels for blur (reserved for the Wave 2 transitions thread). */
   blur?: number;
-  /** Delay in seconds or a time reference before the transition starts. */
   delay?: TimeRef<K>;
 }
 
-/** A transition preset name or detailed transition options object. */
 export type Transition<K extends string = string> = TransitionType | TransitionSpec<K>;
 
-/** Timing and lifecycle options shared by every declarative layer. */
 export interface LayerTimingOptions<K extends string = string> {
-  /** Enter start: seconds, marker name, or `[name, offset]` (default 0 / parent group time). */
   at?: TimeRef<K>;
-  /** Lifetime in seconds when `until` is omitted. */
   dur?: number;
-  /** Exit start: seconds, marker name, or `[name, offset]`. */
   until?: TimeRef<K>;
-  /** Enter transition (default `'fade'` 0.4s when `at` is set and non-zero, else `'none'`). */
   enter?: Transition<K>;
-  /** Exit transition (default `'fade'` 0.4s when `until` or `dur` is set, else `'none'`). */
   exit?: Transition<K>;
-  /** Extra opacity track multiplied with transition alpha. */
   alpha?: Animatable<number, K>;
-  /** Diagnostics / marker label name. */
   name?: string;
-  /** Per-frame predicate; the layer is skipped when it returns false. */
   when?: (frame: Frame) => boolean;
 }
 
-/** Open-ended layer options: shared timing plus factory-specific fields. */
 export type LayerOptions<K extends string = string> = LayerTimingOptions<K> &
   Record<string, unknown>;
 
-/** Symbol branding declarative element layers. */
 export const LAYER_ELEMENT: unique symbol = Symbol('video.layerElement');
-/** Symbol branding declarative group layers. */
 export const LAYER_GROUP: unique symbol = Symbol('video.layerGroup');
 
-/** A declarative element layer: a named draw function plus timing/transition options. */
 export interface ElementLayer<K extends string = string> extends LayerTimingOptions<K> {
-  /** Brand identifying element layers. */
   readonly [LAYER_ELEMENT]: true;
-  /** Element kind used in diagnostics and default names (for example `'rect'`). */
   readonly kind: string;
-  /** Draw the element itself; transitions and windows are added by `compileLayer()`. */
   draw(frame: Frame): void;
 }
 
-/** A declarative container that flattens children with shared timing, style, and camera. */
 export interface GroupLayer<K extends string = string> extends LayerTimingOptions<K> {
-  /** Brand identifying group layers. */
   readonly [LAYER_GROUP]: true;
-  /** Child layers drawn in order. */
   layers: readonly Layer<K>[];
-  /** Seconds between children that omit `at` (default 0). */
   stagger?: number;
-  /** Camera to draw children under via `Frame.withCamera()`. */
   camera?: Camera | ((frame: Frame) => Camera);
-  /** Style defaults merged into child layer options (child values win). */
   style?: ShapeStyle & TextStyle;
 }
 
-/** Existing render-layer shapes accepted unchanged alongside declarative layers. */
 export type LegacyLayer<K extends string = string> =
   Scene | Draw | SceneWindow<K> | LegacyLayer<K>[];
 
-/** Any render layer: declarative element/group descriptors or legacy scenes/draws/windows. */
 export type Layer<K extends string = string> = ElementLayer<K> | GroupLayer<K> | LegacyLayer<K>;
 
-/** True when `layer` was created as a declarative element layer. */
 export function isElementLayer<K extends string = string>(
   layer: unknown,
 ): layer is ElementLayer<K> {
@@ -125,27 +88,15 @@ export function isElementLayer<K extends string = string>(
   );
 }
 
-/** True when `layer` was created as a declarative group layer. */
 export function isGroupLayer<K extends string = string>(layer: unknown): layer is GroupLayer<K> {
   return (
     typeof layer === 'object' && layer !== null && (layer as GroupLayer<K>)[LAYER_GROUP] === true
   );
 }
 
-/**
- * Group layers under shared timing, stagger, style, and camera.
- *
- * @param options Full group options including `layers`.
- */
 export function group<K extends string = string>(
   options: Omit<GroupLayer<K>, typeof LAYER_GROUP>,
 ): GroupLayer<K>;
-/**
- * Group layers under shared timing, stagger, style, and camera.
- *
- * @param timing Shared timing/stagger/style/camera options.
- * @param layers Child layers drawn in order.
- */
 export function group<K extends string = string>(
   timing: Omit<GroupLayer<K>, typeof LAYER_GROUP | 'layers'>,
   layers: readonly Layer<K>[],
@@ -469,14 +420,6 @@ function paintWithAlpha(frame: Frame, alpha: number, draw: Draw): void {
   }
 }
 
-/**
- * Wrap a draw function with enter/exit timing: resolves `at`/`until`/`dur` against the
- * frame's markers, applies the transitions' alpha and translate/scale transforms, skips
- * frames outside the window or when `when` returns false, and multiplies `alpha`.
- *
- * @param draw Element draw function without transitions.
- * @param timing Layer timing and enter/exit transitions.
- */
 export function withTransition<K extends string = string>(
   draw: Draw,
   timing: LayerTimingOptions<K>,
@@ -959,16 +902,6 @@ function compileList<K extends string>(
   return result;
 }
 
-/**
- * Compile declarative layers to legacy `Scene`/`Draw` windows: element layers become
- * `scene()` windows with transition wrappers and `LAYER_TIMING`; groups flatten their
- * children with stagger, style, and camera applied. Legacy layers pass through unchanged,
- * and compilation is idempotent (already-compiled arrays return as-is).
- *
- * @param layer Layer descriptor, legacy layer, or array of layers.
- * @param markers Marker source for resolving layer timing references.
- * @param context Optional owner name shown in unknown-marker errors (e.g. the video name).
- */
 export function compileLayer<K extends string = string>(
   layer: Layer<K>,
   markers: MarkerSource = {},

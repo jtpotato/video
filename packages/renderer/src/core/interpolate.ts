@@ -135,15 +135,6 @@ function pairKind(a: unknown, b: unknown): string {
   return kind === valueKind(b) ? kind : 'other';
 }
 
-/**
- * Interpolate two values by `t` (0..1): numbers, `#hex`/`rgb()`/`rgba()` colors,
- * `Vec2`/`Vec3`, rect tuples, arrays of points, `Camera` (geometric zoom), and plain
- * objects (recursive). Anything else steps from `a` to `b` at `t >= 1`.
- *
- * @param a Start value.
- * @param b End value.
- * @param t Interpolation factor (may overshoot for spring easing).
- */
 export function mixValue<T>(a: T, b: T, t: number): T {
   return mixPair(a, b, t) as T;
 }

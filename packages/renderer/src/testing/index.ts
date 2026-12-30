@@ -16,33 +16,22 @@ import { ATTRIBUTION_STRIP } from '../draw/attribution.ts';
 
 export { describeScene, isSceneDefinition, resolveScene };
 
-/** One recorded Canvas2D call. */
 export interface RecordedCall {
-  /** Canvas2D method name. */
   name: string;
-  /** Arguments passed to the method. */
   args: unknown[];
 }
 
-/** Minimal Canvas2D stand-in that records calls without loading a native backend. */
 export interface MockContext {
-  /** Proxy typed as a Canvas2D context that records calls and property writes. */
   ctx: CanvasRenderingContext2D;
-  /** Recorded method calls in draw order. */
   calls: RecordedCall[];
-  /** Last written values of Canvas2D properties. */
   props: Record<string, unknown>;
-  /** Recorded property writes in draw order. */
   writes: { name: string; value: unknown }[];
 }
 
-/** Options for `createMockContext()`. */
 export interface MockContextOptions {
-  /** Text width estimator used by `measureText` (default: 10px per character). */
   measureText?: (text: string) => number;
 }
 
-/** Create a recording Canvas2D mock (the library equivalent of tests/helpers/mock-ctx.ts). */
 export function createMockContext(options?: MockContextOptions): MockContext {
   const calls: RecordedCall[] = [];
   const props: Record<string, unknown> = {};
@@ -77,34 +66,24 @@ export function createMockContext(options?: MockContextOptions): MockContext {
   return { ctx, calls, props, writes };
 }
 
-/** Options for `captureFrame()`. */
 export interface CaptureOptions extends MockContextOptions {
-  /** Enable Frame recording (time refs, labels, credits, camera) while drawing. */
   record?: boolean;
 }
 
-/** Result of drawing one frame into a mock context. */
 export interface FrameCapture {
-  /** Recorded Canvas2D calls in draw order. */
   calls: RecordedCall[];
-  /** Recorded Canvas2D property writes (`strokeStyle`, `fillStyle`, …). */
   writes: { name: string; value: unknown }[];
-  /** The Frame used for drawing (projection queries, `frame.camera`, `frame.timeUses`). */
   frame: Frame;
-  /** Individual strings drawn via fillText/strokeText. */
   texts: string[];
-  /** All drawn strings joined in draw order. */
   text: string;
 }
 
-/** Text strings drawn in a capture (`fillText`/`strokeText`). */
 export function drawnTexts(calls: readonly RecordedCall[]): string[] {
   return calls
     .filter((call) => call.name === 'fillText' || call.name === 'strokeText')
     .map((call) => String(call.args[0]));
 }
 
-/** Last pin/traveller tip anchor found in recorded calls (throws a descriptive error when absent). */
 export function pinTip(calls: readonly RecordedCall[]): Vec2 {
   let bezier = -1;
   for (let index = calls.length - 1; index >= 0; index--) {
@@ -141,10 +120,6 @@ function createFrame(video: VideoSpec, time: number, ctx: CanvasRenderingContext
   });
 }
 
-/**
- * Build a Frame at `time` with the video's resolved camera (for `frame.screen(lonLat)` queries).
- * Arbitrary camera functions are evaluated on the constructed frame.
- */
 export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D): Frame {
   const frame = createFrame(video, time, ctx ?? createMockContext().ctx);
   const camera = cameraAt(video, time, { viewport: frame.size, frame });
@@ -154,10 +129,6 @@ export function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingCon
   return frame;
 }
 
-/**
- * Resolve the 2D camera at `time` (key array, JourneyCamera.at, or camera function evaluated on a
- * mock-context Frame). Uses `createMockContext` when a Frame is needed.
- */
 export function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): Camera | undefined {
   const size = viewport ?? viewportOf(video);
   if (typeof video.camera === 'function') {
@@ -167,7 +138,6 @@ export function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): 
   return cameraAt(video, time, { viewport: size });
 }
 
-/** Render a resolved video at `time` through a mock context (no native canvas). */
 export function captureFrame(
   video: VideoSpec,
   time: number,
@@ -185,7 +155,6 @@ export function captureFrame(
   };
 }
 
-/** Resolve a scene (definition, module, or VideoSpec) and capture one frame; accepts data overrides. */
 export async function captureScene<D extends Record<string, unknown>>(
   scene: SceneDefinition<D> | SceneValue | SceneModule,
   time: number,
