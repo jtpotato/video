@@ -37,7 +37,7 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-pulse demo
-│   │   │   └── video.ts                     # Demo: quake-pulse — 30 days of USGS earthquakes rippling across the Pacific
+│   │   │   └── video.ts                     # Demo: quake-pulse — 30 days of USGS earthquakes as glowing shockwaves on ink
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── seoul-busan/
