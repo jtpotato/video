@@ -2,12 +2,15 @@
 
 import { datasets, type EarthquakeRow } from '@video/data';
 import {
+  cameraForBounds,
   clamp01,
+  createOffscreenSurface,
   defineScene,
   demoKit,
   demoTheme,
   type Frame,
   mixColor,
+  type OffscreenSurface,
   timeline,
   type Vec2,
   video,
@@ -124,26 +127,136 @@ function drawRing(f: Frame, at: Vec2, pulse: QuakePulse, age: number): void {
   });
 }
 
-function drawPulse(f: Frame, pulse: QuakePulse): void {
+interface DotSprite {
+  surface: OffscreenSurface;
+  size: number;
+}
+
+const dotSprites = new Map<string, DotSprite>();
+
+function dotSprite(radius: number, blur: number, color: string): DotSprite | undefined {
+  const key = `${radius}|${blur}|${color}`;
+  const hit = dotSprites.get(key);
+  if (hit) {
+    return hit;
+  }
+  const pad = Math.ceil(blur * 2) + 2;
+  const size = Math.ceil((radius + pad) * 2);
+  const surface = createOffscreenSurface(size, size);
+  if (!surface) {
+    return undefined;
+  }
+  const sctx = surface.ctx;
+  sctx.shadowColor = color;
+  sctx.shadowBlur = blur;
+  sctx.fillStyle = color;
+  sctx.beginPath();
+  sctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
+  sctx.fill();
+  const sprite = { surface, size };
+  if (dotSprites.size >= 1024) {
+    const oldest = dotSprites.keys().next().value;
+    if (oldest !== undefined) {
+      dotSprites.delete(oldest);
+    }
+  }
+  dotSprites.set(key, sprite);
+  return sprite;
+}
+
+function drawDot(f: Frame, at: Vec2, pulse: QuakePulse, appear: number): void {
+  const radius = pulse.dot * (0.6 + 0.4 * appear);
+  const blur = 4 + pulse.heat * 12;
+  const sprite = dotSprite(radius, blur, pulse.color);
+  if (!sprite) {
+    f.circle(at, radius, {
+      fill: pulse.color,
+      alpha: 0.95 * appear,
+      shadowColor: pulse.color,
+      shadowBlur: blur,
+    });
+    return;
+  }
+  const { ctx } = f;
+  ctx.save();
+  ctx.globalAlpha *= 0.95 * appear;
+  ctx.drawImage(sprite.surface.canvas, at[0] - sprite.size / 2, at[1] - sprite.size / 2);
+  ctx.restore();
+}
+
+const WORLD_CAMERA = cameraForBounds(
+  { west: -180, south: -58, east: 180, north: 78 },
+  { width: WIDTH, height: HEIGHT },
+  0.05,
+);
+
+let settledSurface: OffscreenSurface | undefined;
+let settledReady = false;
+
+function cameraMatches(f: Frame): boolean {
+  const { x, y, zoom, rotation } = f.camera;
+  return (
+    Math.abs(x - WORLD_CAMERA.x) < 1e-6 &&
+    Math.abs(y - WORLD_CAMERA.y) < 1e-6 &&
+    Math.abs(zoom - WORLD_CAMERA.zoom) < 1e-6 &&
+    rotation === WORLD_CAMERA.rotation
+  );
+}
+
+function ensureSettledLayer(f: Frame, layout: QuakeLayout): void {
+  if (settledReady) {
+    return;
+  }
+  if (!settledSurface) {
+    settledSurface = createOffscreenSurface(WIDTH, HEIGHT);
+  }
+  if (!settledSurface) {
+    return;
+  }
+  const layer = f.child(settledSurface.ctx, WORLD_CAMERA, f.size);
+  for (const pulse of layout.pulses) {
+    drawDot(layer, layer.screen([pulse.row.lon, pulse.row.lat]), pulse, 1);
+  }
+  settledSurface.ctx.getImageData(0, 0, 1, 1);
+  settledReady = true;
+}
+
+function settledLayer(f: Frame, layout: QuakeLayout): OffscreenSurface | undefined {
+  ensureSettledLayer(f, layout);
+  if (!settledReady || !cameraMatches(f)) {
+    return undefined;
+  }
+  return settledSurface;
+}
+
+function drawLivePulse(f: Frame, pulse: QuakePulse): void {
   const age = f.time - pulse.born;
   if (age < 0) {
     return;
   }
   const at = f.screen([pulse.row.lon, pulse.row.lat]);
-  const appear = Math.min(1, age / 0.2);
-  f.circle(at, pulse.dot * (0.6 + 0.4 * appear), {
-    fill: pulse.color,
-    alpha: 0.95 * appear,
-    shadowColor: pulse.color,
-    shadowBlur: 4 + pulse.heat * 12,
-  });
+  drawDot(f, at, pulse, Math.min(1, age / 0.2));
   drawRing(f, at, pulse, age);
   drawRing(f, at, pulse, age - RING_DELAY);
 }
 
 function drawQuakes(f: Frame, layout: QuakeLayout): void {
+  const layer = settledLayer(f, layout);
+  if (layer) {
+    f.ctx.drawImage(layer.canvas, 0, 0);
+    for (const pulse of layout.pulses) {
+      const age = f.time - pulse.born;
+      if (age < 0 || age > RING_LIFE + RING_DELAY) {
+        continue;
+      }
+      const at = f.screen([pulse.row.lon, pulse.row.lat]);
+      drawRing(f, at, pulse, age);
+      drawRing(f, at, pulse, age - RING_DELAY);
+    }
+    return;
+  }
   for (const pulse of layout.pulses) {
-    drawPulse(f, pulse);
+    drawLivePulse(f, pulse);
   }
 }
 
@@ -217,9 +330,7 @@ function counterDates(f: Frame, layout: QuakeLayout): string {
   return sweepDate(layout, f.time);
 }
 
-function drawCounter(f: Frame, layout: QuakeLayout): void {
-  const seen = layout.pulses.filter((pulse) => pulse.born <= f.time).length;
-  const punch = recentPunch(f, layout.pulses);
+function drawCounterContent(f: Frame, layout: QuakeLayout, seen: number, punch: number): void {
   const x = WIDTH - MARGIN;
   f.rect([x - 76, 680, 76, 5], { fill: ACCENT });
   kicker(f, 'EARTHQUAKES RECORDED · M4.5+', { x, y: 732, align: 'right' });
@@ -241,6 +352,35 @@ function drawCounter(f: Frame, layout: QuakeLayout): void {
     letterSpacing: 2,
     outline: 5,
   });
+}
+
+const COUNTER_REGION = { x: WIDTH - 820, y: 660, width: 820, height: 380 };
+let counterSurface: OffscreenSurface | undefined;
+
+function drawCachedCounter(f: Frame, layout: QuakeLayout, seen: number): boolean {
+  if (!counterSurface) {
+    counterSurface = createOffscreenSurface(COUNTER_REGION.width, COUNTER_REGION.height);
+  }
+  if (!counterSurface) {
+    return false;
+  }
+  const sctx = counterSurface.ctx;
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, COUNTER_REGION.width, COUNTER_REGION.height);
+  sctx.setTransform(1, 0, 0, 1, -COUNTER_REGION.x, -COUNTER_REGION.y);
+  drawCounterContent(f.child(sctx, f.camera, f.size), layout, seen, 0);
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  f.ctx.drawImage(counterSurface.canvas, COUNTER_REGION.x, COUNTER_REGION.y);
+  return true;
+}
+
+function drawCounter(f: Frame, layout: QuakeLayout): void {
+  const seen = layout.pulses.filter((pulse) => pulse.born <= f.time).length;
+  const punch = recentPunch(f, layout.pulses);
+  if (f.time >= cues.sweep && punch === 0 && drawCachedCounter(f, layout, seen)) {
+    return;
+  }
+  drawCounterContent(f, layout, seen, punch);
 }
 
 function legendRadius(mag: number): number {
@@ -268,6 +408,28 @@ function drawLegend(f: Frame): void {
     f.text(String(mag), x + radius * 2 + 12, 160, { ...style, baseline: 'alphabetic', outline: 5 });
     x += widths[index]!;
   });
+}
+
+const TOP_REGION = { width: WIDTH, height: 300 };
+let topChrome: OffscreenSurface | undefined;
+
+function drawTopChrome(f: Frame): void {
+  if (!topChrome) {
+    topChrome = createOffscreenSurface(TOP_REGION.width, TOP_REGION.height);
+    if (topChrome) {
+      const layer = f.child(topChrome.ctx, f.camera, f.size);
+      drawKicker(layer);
+      drawTitle(layer);
+      drawLegend(layer);
+    }
+  }
+  if (topChrome) {
+    f.ctx.drawImage(topChrome.canvas, 0, 0);
+    return;
+  }
+  drawKicker(f);
+  drawTitle(f);
+  drawLegend(f);
 }
 
 interface CalloutBox {
@@ -378,40 +540,63 @@ function drawVignette(f: Frame): void {
   });
 }
 
+const END_REGION = { x: WIDTH / 2 - 620, y: 360, width: 1240, height: 420 };
+let endCardSurface: OffscreenSurface | undefined;
+let endCardReady = false;
+
+function drawEndCardContent(f: Frame, layout: QuakeLayout): void {
+  const cx = WIDTH / 2;
+  f.rect([cx - 36, 388, 72, 5], { fill: ACCENT });
+  kicker(f, 'USGS EARTHQUAKE CATALOGUE · M4.5+', { x: cx, y: 446, align: 'center' });
+  f.text(`${layout.pulses.length} earthquakes`, cx, 600, {
+    font: DISPLAY,
+    size: 150,
+    color: PAPER,
+    align: 'center',
+    baseline: 'alphabetic',
+  });
+  f.text('in thirty days, in the order they struck', cx, 672, {
+    font: SANS,
+    size: 34,
+    color: MUTED,
+    align: 'center',
+    baseline: 'alphabetic',
+  });
+  f.text(`${dateLabel(layout.firstTime)} — ${dateLabel(layout.lastTime)}`, cx, 742, {
+    font: MONO,
+    size: 28,
+    weight: 500,
+    color: MUTED,
+    align: 'center',
+    baseline: 'alphabetic',
+    letterSpacing: 2,
+  });
+}
+
 function drawEndCard(f: Frame, layout: QuakeLayout): void {
   const t = f.tween(cues.outro, 0.9);
   if (t <= 0) {
     return;
   }
-  const cx = WIDTH / 2;
   f.rect([0, 0, WIDTH, HEIGHT], { fill: INK, alpha: t * 0.95 });
-  f.withAlpha(t, () => {
-    f.rect([cx - 36, 388, 72, 5], { fill: ACCENT });
-    kicker(f, 'USGS EARTHQUAKE CATALOGUE · M4.5+', { x: cx, y: 446, align: 'center' });
-    f.text(`${layout.pulses.length} earthquakes`, cx, 600, {
-      font: DISPLAY,
-      size: 150,
-      color: PAPER,
-      align: 'center',
-      baseline: 'alphabetic',
-    });
-    f.text('in thirty days, in the order they struck', cx, 672, {
-      font: SANS,
-      size: 34,
-      color: MUTED,
-      align: 'center',
-      baseline: 'alphabetic',
-    });
-    f.text(`${dateLabel(layout.firstTime)} — ${dateLabel(layout.lastTime)}`, cx, 742, {
-      font: MONO,
-      size: 28,
-      weight: 500,
-      color: MUTED,
-      align: 'center',
-      baseline: 'alphabetic',
-      letterSpacing: 2,
-    });
-  });
+  if (!endCardSurface) {
+    endCardSurface = createOffscreenSurface(END_REGION.width, END_REGION.height);
+  }
+  if (!endCardSurface) {
+    f.withAlpha(t, () => drawEndCardContent(f, layout));
+    return;
+  }
+  if (!endCardReady) {
+    const sctx = endCardSurface.ctx;
+    sctx.setTransform(1, 0, 0, 1, -END_REGION.x, -END_REGION.y);
+    drawEndCardContent(f.child(sctx, f.camera, f.size), layout);
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    endCardReady = true;
+  }
+  f.ctx.save();
+  f.ctx.globalAlpha *= t;
+  f.ctx.drawImage(endCardSurface.canvas, END_REGION.x, END_REGION.y);
+  f.ctx.restore();
 }
 
 function mapLayer(world: WorldMapData): (f: Frame) => void {
@@ -467,9 +652,7 @@ export default defineScene({
         drawVignette,
         (f) => f.credit(rows),
         ['quakes', (f) => drawQuakes(f, layout)],
-        (f) => drawKicker(f),
-        (f) => drawTitle(f),
-        (f) => drawLegend(f),
+        drawTopChrome,
         (f) => drawCounter(f, layout),
         ['top', (f) => drawTopThree(f, layout)],
         ['outro', (f) => drawEndCard(f, layout)],
