@@ -7,8 +7,7 @@ Generated from the runnable integration examples in `examples/`. Add or change a
 | Example | Summary |
 | --- | --- |
 | [Animatable values](examples/animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
-| [Follow camera](examples/camera-follow.md) | follow() tracks a route with look-ahead while the route draws. |
-| [Camera track](examples/camera-track.md) | cameraTrack sequences fit() bounds and focus() views on named markers. |
+| [Camera helpers](examples/camera.md) | cameraTrack, fit, and focus frame a map while follow() drives an inset. |
 | [Dataset descriptors](examples/datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
 | [Layers and transitions](examples/layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [World map layers](examples/map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |

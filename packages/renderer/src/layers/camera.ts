@@ -149,7 +149,12 @@ export function focus(
   return frameCamera(assertCenter(center, 'focus() center'), { ...options, span });
 }
 
-export type FollowTarget = LonLat | readonly LonLat[] | ((frame: Frame) => LonLat);
+export interface FollowPoint {
+  at: (frame: Frame) => LonLat;
+  span?: number | readonly [number, number];
+}
+
+export type FollowTarget = LonLat | readonly LonLat[] | FollowPoint | ((frame: Frame) => LonLat);
 
 export interface FollowOptions extends FramingOptions {
   progress?: number | ((frame: Frame) => number);
@@ -186,6 +191,10 @@ function pathCenter(points: readonly LonLat[], frame: Frame, options: FollowOpti
   return [at[0] + (ahead[0] - at[0]) * lead, at[1] + (ahead[1] - at[1]) * lead];
 }
 
+function isFollowPoint(target: FollowTarget): target is FollowPoint {
+  return typeof target === 'object' && !Array.isArray(target) && 'at' in target;
+}
+
 function targetCenter(target: FollowTarget, frame: Frame, options: FollowOptions): LonLat {
   if (typeof target === 'function') {
     return assertCenter(target(frame), 'follow() target');
@@ -193,12 +202,25 @@ function targetCenter(target: FollowTarget, frame: Frame, options: FollowOptions
   if (isLonLat(target)) {
     return assertCenter(target, 'follow() target');
   }
+  if (isFollowPoint(target)) {
+    return assertCenter(target.at(frame), 'follow() target');
+  }
   return assertCenter(pathCenter(target, frame, options), 'follow() target');
+}
+
+function targetSpan(target: FollowTarget, options: FollowOptions) {
+  return isFollowPoint(target) ? (options.span ?? target.span) : options.span;
 }
 
 export function follow(
   target: FollowTarget,
   options: FollowOptions = {},
 ): (frame: Frame) => Camera {
-  return (frame: Frame): Camera => frameCamera(targetCenter(target, frame, options), options);
+  const span = targetSpan(target, options);
+  return (frame: Frame): Camera =>
+    frameCamera(targetCenter(target, frame, options), {
+      ...options,
+      span,
+      viewport: options.viewport ?? frame.size ?? DEFAULT_VIEWPORT,
+    });
 }

@@ -18,6 +18,7 @@ video/
 │   │   ├── animatable.md
 │   │   ├── camera-follow.md
 │   │   ├── camera-track.md
+│   │   ├── camera.md
 │   │   ├── datasets.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
@@ -28,8 +29,9 @@ video/
 │   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
-│   ├── camera-follow.ts                   # Example: follow camera tracking a moving marker along a route
-│   ├── camera-track.ts                    # Example: cameraTrack, fit, and focus framing a scene
+│   ├── camera-follow.ts
+│   ├── camera-track.ts
+│   ├── camera.ts                          # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
