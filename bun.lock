@@ -54,6 +54,14 @@
         "@video/renderer": "workspace:*",
       },
     },
+    "demos/seoul-busan": {
+      "name": "@video/demo-seoul-busan",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
     "demos/world-cities": {
       "name": "@video/demo-world-cities",
       "version": "0.1.0",
@@ -208,6 +216,8 @@
     "@video/demo-map-styles": ["@video/demo-map-styles@workspace:demos/map-styles"],
 
     "@video/demo-quake-pulse": ["@video/demo-quake-pulse@workspace:demos/quake-pulse"],
+
+    "@video/demo-seoul-busan": ["@video/demo-seoul-busan@workspace:demos/seoul-busan"],
 
     "@video/demo-world-cities": ["@video/demo-world-cities@workspace:demos/world-cities"],
 

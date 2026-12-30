@@ -40,6 +40,17 @@ video/
 │   │   │   └── video.ts                     # Demo: quake-pulse — 30 days of USGS earthquakes rippling across the Pacific
 │   │   ├── package.json
 │   │   └── scenes.json
+│   ├── seoul-busan/
+│   │   ├── src/
+│   │   │   ├── data/
+│   │   │   │   └── route.ts                 # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
+│   │   │   ├── camera.ts                    # Seoul–Busan camera: country framing easing into a route follow
+│   │   │   ├── theme.ts                     # Seoul–Busan demo palette, type stack, and editorial theme
+│   │   │   ├── trip.ts                      # Seoul–Busan journey: KTX path, stop fractions, and progress timing
+│   │   │   ├── type.ts                      # Seoul–Busan typography: opening lockup, map labels, readout, and finale
+│   │   │   └── video.ts                     # Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route
+│   │   ├── package.json
+│   │   └── scenes.json
 │   └── world-cities/
 │       ├── src/
 │       │   └── video.ts                     # Demo: world-cities — Natural Earth populated places glowing over a world map
