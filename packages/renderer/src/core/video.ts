@@ -49,11 +49,13 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */
   markers?: M;
   /**
-   * Credit entries or loaded data objects drawn once on every frame (see `frame.attribution()`);
-   * items are rendered on top of `render` layers and deduplicated. Pass `[data, options]` for
-   * custom placement.
+   * Extra credit entries, lists, or loaded data objects drawn once after `render` layers,
+   * merged with credits collected automatically from drawn data. Pass `false` to disable
+   * credits entirely (no auto collection, no manual credits, safe bottom stays 40). A
+   * trailing `AttributionOptions` object applies to auto-collected credits too, e.g.
+   * `attribution: { position: 'top-left' }`.
    */
-  attribution?: AttributionItem | readonly AttributionItem[];
+  attribution?: AttributionItem | readonly AttributionItem[] | false;
   /**
    * Numeric camera track interpolated at `frame.time`, or a `(frame) => Camera` function
    * evaluated per frame for follow-cameras; exposed as `frame.camera`. Marker-name and
@@ -349,8 +351,12 @@ function videoCamera(video: VideoSpec, time: number): Camera | undefined {
   return cameraKeyframes(time, keys, undefined, { width: video.width, height: video.height });
 }
 
-/** Render one frame of `video` at `time` into a Canvas2D context. */
-export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
+function createRenderFrame(
+  video: VideoSpec,
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  creditsEnabled: boolean,
+): Frame {
   const keys3d = videoCamera3dKeys(video);
   const frame = new Frame(ctx, {
     width: video.width,
@@ -359,6 +365,7 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
     theme: video.theme,
     markers: video.markers,
     safe: attributionSafe(video),
+    collectCredits: creditsEnabled,
     camera: videoCamera(video, time),
     camera3d:
       keys3d === undefined
@@ -368,13 +375,34 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
   if (typeof video.camera === 'function') {
     frame.camera = video.camera(frame);
   }
+  return frame;
+}
+
+function manualAttribution(video: VideoSpec): readonly AttributionItem[] {
+  if (video.attribution === undefined || video.attribution === false) {
+    return [];
+  }
+  return attributionItems(video.attribution);
+}
+
+function drawVideoCredits(frame: Frame, video: VideoSpec): void {
+  if (video.attribution === false) {
+    return;
+  }
+  const items = [...frame.credits, ...manualAttribution(video)];
+  if (items.length > 0) {
+    drawAttribution(frame, items);
+  }
+}
+
+/** Render one frame of `video` at `time` into a Canvas2D context. */
+export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void {
+  const frame = createRenderFrame(video, ctx, time, video.attribution !== false);
   frame.clear();
   const draw = typeof video.render === 'function' ? video.render : sequence(video.render);
   try {
     draw(frame);
-    if (video.attribution !== undefined) {
-      drawAttribution(frame, attributionItems(video.attribution));
-    }
+    drawVideoCredits(frame, video);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to render "${video.name}" at t=${time.toFixed(3)}s: ${message}`, {
@@ -384,14 +412,14 @@ export function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, tim
 }
 
 function attributionSafe(video: VideoSpec): Partial<SafeInsets> | undefined {
-  if (video.attribution === undefined) {
+  if (video.attribution === false) {
     return undefined;
   }
   return { bottom: ATTRIBUTION_STRIP };
 }
 
 function attributionItems(
-  attribution: AttributionItem | readonly AttributionItem[],
+  attribution: Exclude<VideoSpec['attribution'], false | undefined>,
 ): readonly AttributionItem[] {
   return Array.isArray(attribution) ? attribution : [attribution as AttributionItem];
 }

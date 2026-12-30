@@ -237,6 +237,26 @@ describe('peakMarker options', () => {
   });
 });
 
+describe('peakMarker aliases', () => {
+  test('size aliases radius and width aliases lineWidth; canonical wins', () => {
+    const { ctx, calls, writes } = createMockCtx();
+    const frame = new Frame(ctx, { ...viewport, time: 0 });
+    drawPeakMarker(frame, [50, 60], { size: 18, width: 5 });
+    const arc = calls.find((call) => call.name === 'arc')!;
+    expect(arc.args[2]).toBe(18);
+    expect(writes).toContainEqual({ name: 'lineWidth', value: 5 });
+    const canonical = makeFrame();
+    drawPeakMarker(canonical.frame, [50, 60], {
+      radius: 20,
+      size: 10,
+      lineWidth: 2,
+      width: 9,
+    });
+    expect(canonical.calls.find((call) => call.name === 'arc')!.args[2]).toBe(20);
+    expect(canonical.writes).toContainEqual({ name: 'lineWidth', value: 2 });
+  });
+});
+
 describe('pin', () => {
   test('drawPin anchors at the projected location and draws body, hole, pulse and label', () => {
     const { frame, calls, writes } = makeFrame();

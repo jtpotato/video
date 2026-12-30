@@ -15,6 +15,7 @@ import {
   type Frame,
   type GeoJSON,
   type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
   type GeologyCategory,
   type LonLat,
   type Position,
@@ -397,7 +398,7 @@ function cityLines(
   return features;
 }
 
-function createSyntheticCity(): GeoJSON {
+function createSyntheticCity(): GeoJSONFeatureCollection {
   const random = seededRandom(417);
   const features = [
     ...cityPolygons('green', 100, random),

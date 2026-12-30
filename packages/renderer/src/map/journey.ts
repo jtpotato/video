@@ -3,7 +3,7 @@
 import type { Auditable } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import { LAYER_TIMING, type MarkerSource, type TimedLayer } from '../core/timeline.ts';
-import type { AttributedSource } from '../draw/attribution.ts';
+import { attachSources, type AttributedSource, type SourcedDraw } from '../draw/attribution.ts';
 import { drawJourney, type JourneyResult } from './journey-draw.ts';
 import {
   type JourneyInput,
@@ -60,7 +60,10 @@ export interface JourneyLayer extends TimedLayer, Auditable {
  * const pastDaejeon = journey.stateAt(f.time, f.markers).legs[0]!.fraction > 0.5;
  * ```
  */
-export function journeyLayer(input: JourneyInput, options: JourneyLayerOptions = {}): JourneyLayer {
+export function journeyLayer(
+  input: JourneyInput,
+  options: JourneyLayerOptions = {},
+): JourneyLayer & SourcedDraw {
   const spec = normalizeJourneySpec(input, options);
   const draw = (frame: Frame): JourneyResult => drawJourney(frame, spec);
   const layer = Object.assign(draw, {
@@ -78,5 +81,5 @@ export function journeyLayer(input: JourneyInput, options: JourneyLayerOptions =
     },
     enumerable: false,
   });
-  return layer;
+  return attachSources(layer, [spec.legs.map((leg) => leg.points), spec.origin]);
 }

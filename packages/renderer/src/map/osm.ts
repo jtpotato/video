@@ -3,6 +3,13 @@
 import type { Bounds, Camera, Size, Vec2 } from '../core/camera.ts';
 import { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
+import {
+  attachSources,
+  type AttributedSource,
+  type AttributionItem,
+  isAttributed,
+  type SourcedDraw,
+} from '../draw/attribution.ts';
 import { dataId } from '../draw/cache.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import type { ShapeStyle } from '../draw/shapes.ts';
@@ -11,13 +18,14 @@ import {
   drawGeoJSON,
   type GeoJSON,
   type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
   type GeoJSONGeometry,
   type GeoJSONLod,
 } from './geojson.ts';
 import { locationToScreen } from './overlay.ts';
 import {
+  type GeoBounds,
   type LonLat,
-  type LonLatBoundsLike,
   lonLatToBounds,
   lonLatToWorld,
   WORLD_SIZE,
@@ -155,11 +163,15 @@ export function asGeoJSON(data: unknown): GeoJSON {
 
 /** Options for `drawOsm()` / `f.osm()`. */
 export interface OsmOptions {
-  /** Built-in palette (default 'dark'). */
+  /**
+   * Built-in palette. When omitted, uses `frame.theme.mapVariant` and merges
+   * `frame.theme.mapStyles` under `styles`. Passing an explicit `variant` opts out of
+   * theme map styles: palette = `OSM_STYLES[variant]` + `options.styles` only.
+   */
   variant?: OsmVariant;
   /** Only draw these layers (default: all known layers). */
   layers?: readonly OsmLayer[];
-  /** Per-layer style overrides merged over the palette. */
+  /** Per-layer style overrides merged over theme map styles (when variant omitted), then the palette. */
   styles?: Partial<Record<OsmLayer, ShapeStyle>>;
   /** Camera to draw with (default `frame.camera`). */
   camera?: Camera;
@@ -169,6 +181,8 @@ export interface OsmOptions {
   cullMargin?: number;
   /** Zoom-aware LOD overrides merged over `OSM_LOD`; `false` disables LOD. */
   lod?: GeoJSONLod | false;
+  /** Opacity multiplier 0..1 applied around drawing (default 1). */
+  alpha?: number;
 }
 
 function isOsmLayer(layer: unknown): layer is OsmLayer {
@@ -285,33 +299,89 @@ function cachedOsmFeatureStyle(
   return style;
 }
 
-/**
- * Draw a layer-tagged OSM FeatureCollection with built-in dark/light styles.
- *
- * @param frame Current frame.
- * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layer filter, and per-layer style overrides.
- */
-export function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void {
-  const geo = osmGeoJSON(data);
-  const palette = OSM_STYLES[options.variant ?? 'dark'];
-  const optionsKey = osmOptionsKey(options);
-  const featureStyle = cachedOsmFeatureStyle(geo, palette, options, optionsKey);
-  const camera = options.camera ?? frame.camera;
-  const lod = osmLod(options);
+function mergeOsmStyles(
+  themeStyles: OsmOptions['styles'],
+  optionsStyles: OsmOptions['styles'],
+): OsmOptions['styles'] {
+  if (!themeStyles) {
+    return optionsStyles;
+  }
+  if (!optionsStyles) {
+    return themeStyles;
+  }
+  const merged: Partial<Record<OsmLayer, ShapeStyle>> = {};
+  for (const layer of OSM_LAYERS) {
+    const base = themeStyles[layer];
+    const override = optionsStyles[layer];
+    if (base || override) {
+      merged[layer] = { ...base, ...override };
+    }
+  }
+  return merged;
+}
+
+function resolveOsmOptions(frame: Frame, options: OsmOptions): OsmOptions {
+  const variant = options.variant ?? frame.theme.mapVariant;
+  const themeStyles = options.variant === undefined ? frame.theme.mapStyles : undefined;
+  return {
+    ...options,
+    variant,
+    styles: mergeOsmStyles(themeStyles, options.styles),
+  };
+}
+
+function drawOsmLayer(frame: Frame, geo: GeoJSON, options: OsmOptions): void {
+  const resolved = resolveOsmOptions(frame, options);
+  const variant = resolved.variant ?? 'dark';
+  const palette = OSM_STYLES[variant];
+  const optionsKey = osmOptionsKey(resolved);
+  const featureStyle = cachedOsmFeatureStyle(geo, palette, resolved, optionsKey);
+  const camera = resolved.camera ?? frame.camera;
+  const lod = osmLod(resolved);
   const key = `osm|${dataId(geo)}|${optionsKey}`;
   const draw = (layer: Frame) =>
     drawGeoJSON(layer, geo, {
       camera,
       featureStyle,
-      cull: options.cull,
-      cullMargin: options.cullMargin,
+      cull: resolved.cull,
+      cullMargin: resolved.cullMargin,
       lod,
     });
   if (drawCachedLayer(frame, key, { camera, track: true }, draw)) {
     return;
   }
   draw(frame);
+}
+
+/**
+ * Draw a layer-tagged OSM FeatureCollection with theme defaults and built-in styles.
+ *
+ * When `options.variant` is omitted, uses `frame.theme.mapVariant` and merges
+ * `frame.theme.mapStyles` under `options.styles`; an explicit variant opts out of theme
+ * map styles. Attributed data is credited automatically.
+ *
+ * @param frame Current frame.
+ * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
+ * @param options Palette, layer filter, per-layer style overrides, and opacity.
+ */
+export function drawOsm(
+  frame: Frame,
+  data: GeoJSONFeatureCollection,
+  options: OsmOptions = {},
+): void {
+  const alpha = options.alpha ?? 1;
+  if (alpha <= 0) {
+    return;
+  }
+  const geo = osmGeoJSON(data);
+  if (isAttributed(data)) {
+    frame.credit(data);
+  }
+  if (alpha >= 1) {
+    drawOsmLayer(frame, geo, options);
+    return;
+  }
+  frame.withAlpha(alpha, () => drawOsmLayer(frame, geo, options));
 }
 
 /** A static raster of an OSM basemap, positioned in world space. */
@@ -418,7 +488,7 @@ function resolveRasterWidth(
   return Math.max(1, Math.ceil(worldWidth * targetZoom * oversample));
 }
 
-function bakeBounds(bbox: LonLatBoundsLike): Bounds {
+function bakeBounds(bbox: GeoBounds): Bounds {
   const bounds = lonLatToBounds(bbox);
   if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) {
     throw new Error('bakeOsmBasemap() needs a non-empty bbox');
@@ -506,8 +576,8 @@ function drawBakedOsm(draw: BakedOsmDraw): void {
  * ```
  */
 export function bakeOsmBasemap(
-  bbox: LonLatBoundsLike,
-  data: unknown,
+  bbox: GeoBounds,
+  data: GeoJSONFeatureCollection,
   options: BakeOsmOptions = {},
 ): BakedOsmBasemap | undefined {
   const geo = osmGeoJSON(data);
@@ -588,27 +658,38 @@ function bakeLod(options: BakeOsmOptions, strokeScale: number): GeoJSONLod | und
 /** Options for `createBakedBasemap()`. */
 export interface BakedBasemapOptions extends BakeOsmOptions {
   /**
-   * How to handle a host without offscreen canvas support when the raster is first
-   * needed: `'warn'` logs one clear warning and makes `draw()` return false (default),
-   * `'throw'` throws a clear error, `'silent'` returns false without logging.
+   * Draw live with the same styles/options when the host has no offscreen canvas
+   * (default `true`).
    */
-  missingPlatform?: 'warn' | 'throw' | 'silent';
+  fallback?: boolean;
+  /**
+   * Missing-platform handling: `'warn'` logs one warning and falls back when enabled
+   * (default), `'silent'` falls back without logging, `'throw'` throws instead of
+   * falling back.
+   */
+  missingPlatform?: 'warn' | 'silent' | 'throw';
+  /** Extra attribution entries/sources collected when this basemap draws. */
+  attribution?: AttributionItem | readonly AttributionItem[];
 }
 
-/** A lazily baked, memoized OSM basemap positioned in world space. */
-export interface BakedBasemap {
+/** A lazily baked, memoized OSM basemap positioned in world space; callable as a Draw layer. */
+export interface BakedBasemap extends SourcedDraw {
   /** True once the raster has been baked successfully. */
   readonly baked: boolean;
   /** Bake on first call and return the memoized raster (`undefined` without an offscreen canvas). */
   get(): BakedOsmBasemap | undefined;
   /**
-   * Draw the raster in world space (lazily baking once on first draw).
+   * Draw the raster in world space (or the live fallback); credits the data and
+   * returns `true` when anything drew, `false` when nothing could draw.
    *
    * @param frame Current frame.
    * @param camera Camera to draw with (default `frame.camera`).
-   * @returns `true` when the raster drew, `false` when the host has no offscreen canvas.
    */
   draw(frame: Frame, camera?: Camera): boolean;
+  /** Layer form: `render: [city]` or inside `f.withAlpha(alpha, () => city(f))`. */
+  (frame: Frame): void;
+  /** Attributed data/options sources drawn by this basemap (populated on draw). */
+  readonly sources: readonly AttributedSource[];
 }
 
 interface MissingState {
@@ -629,63 +710,150 @@ function reportMissingPlatform(
   console.warn(MISSING_PLATFORM_MESSAGE);
 }
 
+function resolveBakedOptions(options: BakedBasemapOptions): {
+  live: OsmOptions;
+  bake: BakeOsmOptions;
+} {
+  const variant = options.variant ?? 'dark';
+  const styles = options.styles;
+  const live: OsmOptions = {
+    variant,
+    layers: options.layers,
+    styles,
+    cull: options.cull,
+    cullMargin: options.cullMargin,
+    lod: options.lod,
+    alpha: options.alpha,
+  };
+  return {
+    live,
+    bake: {
+      ...live,
+      viewport: options.viewport,
+      span: options.span,
+      oversample: options.oversample,
+      width: options.width,
+      targetZoom: options.targetZoom,
+    },
+  };
+}
+
+function creditBaked(
+  frame: Frame,
+  data: GeoJSONFeatureCollection,
+  attribution: BakedBasemapOptions['attribution'],
+): void {
+  if (isAttributed(data)) {
+    frame.credit(data);
+  }
+  if (attribution !== undefined) {
+    frame.credit(attribution as AttributionItem);
+  }
+}
+
+function drawBakedRaster(
+  frame: Frame,
+  baked: BakedOsmBasemap,
+  camera: Camera | undefined,
+  alpha: number | undefined,
+): void {
+  const draw = (): void => frame.worldImage(baked.image, baked.at, baked.size, camera);
+  if (alpha !== undefined && alpha < 1) {
+    frame.withAlpha(alpha, draw);
+  } else {
+    draw();
+  }
+}
+
 /**
- * Create a lazily baked, memoized OSM basemap handle.
+ * Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport`
+ * + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses
+ * the same options for raster and live fallback, and credits `data` +
+ * `options.attribution` on draw.
  *
- * The raster is baked on the first `get()` or `draw()` call instead of at module load,
- * then reused for every frame. When the host cannot create an offscreen canvas,
- * `draw()` returns `false` so the caller can fall back to live `f.osm()` drawing;
- * `missingPlatform` controls whether that is warned once (default), thrown, or silent.
+ * Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has
+ * no offscreen canvas it falls back to live `f.osm()` drawing with identical options
+ * (`fallback` defaults true); `missingPlatform` controls warning/throwing.
  *
- * @param bbox Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.
+ * @param bbox Geographic bounds (`BBox` tuple or `{ west, south, east, north }`).
  * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layers, styles, viewport/span/oversample, and missing-platform mode.
+ * @param options Palette, layers, styles, sizing, fallback, missing-platform, and attribution extras.
  *
  * @example
  * ```ts
  * const city = createBakedBasemap(bbox, data, {
- *   variant: 'light',
+ *   ...printMapKit().basemapOptions,
  *   span: 0.32,
  *   viewport: { width: 1920, height: 1080 },
  * });
  * // in render(frame):
- * if (!city.draw(f)) {
- *   f.osm(data, { variant: 'light' });
- * }
+ * city(f);
  * ```
  */
+interface BakedDrawContext {
+  data: GeoJSONFeatureCollection;
+  live: OsmOptions;
+  attribution: BakedBasemapOptions['attribution'];
+  fallback: boolean;
+  missingPlatform: BakedBasemapOptions['missingPlatform'];
+  get: () => BakedOsmBasemap | undefined;
+}
+
+function drawBakedBasemap(
+  frame: Frame,
+  camera: Camera | undefined,
+  context: BakedDrawContext,
+): boolean {
+  const baked = context.get();
+  if (baked) {
+    creditBaked(frame, context.data, context.attribution);
+    drawBakedRaster(frame, baked, camera, context.live.alpha);
+    return true;
+  }
+  if (context.fallback && context.missingPlatform !== 'throw') {
+    creditBaked(frame, context.data, context.attribution);
+    drawOsm(frame, context.data, context.live);
+    return true;
+  }
+  return false;
+}
+
 export function createBakedBasemap(
-  bbox: LonLatBoundsLike,
-  data: unknown,
+  bbox: GeoBounds,
+  data: GeoJSONFeatureCollection,
   options: BakedBasemapOptions = {},
 ): BakedBasemap {
-  const { missingPlatform, ...bakeOptions } = options;
+  const { live, bake } = resolveBakedOptions(options);
   let cached: BakedOsmBasemap | undefined;
   const state: MissingState = { warned: false };
   const get = (): BakedOsmBasemap | undefined => {
     if (cached) {
       return cached;
     }
-    cached = bakeOsmBasemap(bbox, data, bakeOptions);
+    cached = bakeOsmBasemap(bbox, data, bake);
     if (!cached) {
-      reportMissingPlatform(missingPlatform, state);
+      reportMissingPlatform(options.missingPlatform, state);
     }
     return cached;
   };
-  return {
-    get baked(): boolean {
-      return cached !== undefined;
-    },
+  const context: BakedDrawContext = {
+    data,
+    live,
+    attribution: options.attribution,
+    fallback: options.fallback ?? true,
+    missingPlatform: options.missingPlatform,
     get,
-    draw(frame: Frame, camera?: Camera): boolean {
-      const baked = get();
-      if (!baked) {
-        return false;
-      }
-      frame.worldImage(baked.image, baked.at, baked.size, camera);
-      return true;
-    },
   };
+  const draw = (frame: Frame, camera?: Camera): boolean => drawBakedBasemap(frame, camera, context);
+  const layer = ((frame: Frame): void => {
+    draw(frame);
+  }) as BakedBasemap;
+  Object.assign(layer, { get, draw });
+  Object.defineProperty(layer, 'baked', {
+    get: () => cached !== undefined,
+    enumerable: false,
+  });
+  return attachSources(layer, [data, options.attribution]);
 }
 
 /** Options for `drawPoints()` / `f.points()`. */
@@ -696,9 +864,9 @@ export interface PointsOptions {
   radius?: number;
   /** Shorter alias for `radius`. */
   size?: number;
-  /** Fill color (default `theme.accent`). */
+  /** Circle fill color (canonical; wins over `fill`; default `theme.accent`). */
   color?: string;
-  /** Explicit fill color; wins over `color`. */
+  /** Alias for `color`; canonical `color` wins. */
   fill?: string;
   /** Circle stroke color (default none). */
   stroke?: string;
@@ -730,7 +898,7 @@ function pointRadius(options: PointsOptions): number {
 }
 
 function pointFill(frame: Frame, options: PointsOptions): string {
-  return options.fill ?? options.color ?? frame.theme.accent;
+  return options.color ?? options.fill ?? frame.theme.accent;
 }
 
 function pointLineWidth(options: PointsOptions): number {
@@ -761,6 +929,9 @@ export function drawPoints(
   locations: readonly LonLat[],
   options: PointsOptions = {},
 ): Vec2[] {
+  if (isAttributed(locations)) {
+    frame.credit(locations);
+  }
   const resolved = resolvePoints(frame, options);
   const screen = locations.map((location) => locationToScreen(location, frame, resolved.camera));
   frame.withAlpha(resolved.alpha, () => {

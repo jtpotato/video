@@ -1,19 +1,34 @@
 /** @layout Declarative basemap and world-map scene layers */
 
 import type { Frame } from '../core/frame.ts';
-import type { Draw } from '../core/scene.ts';
-import type { GeoJSON, GeoJSONStyle, GraticuleOptions } from './geojson.ts';
+import {
+  attachSources,
+  type AttributedSource,
+  type AttributionItem,
+  isAttributed,
+  type SourcedDraw,
+} from '../draw/attribution.ts';
+import type {
+  GeoJSON,
+  GeoJSONFeatureCollection,
+  GeoJSONStyle,
+  GraticuleOptions,
+} from './geojson.ts';
 import { drawOsm, type OsmOptions } from './osm.ts';
 
+/** Loaded basemap data, or a per-frame resolver returning data (or `undefined` to skip). */
+export type BasemapSource =
+  GeoJSONFeatureCollection | ((frame: Frame) => GeoJSONFeatureCollection | undefined);
+
+type BasemapDrawOptions = Omit<OsmOptions, 'camera' | 'alpha'>;
+
 /** Options for `basemapLayer()`. */
-export interface BasemapLayerOptions extends OsmOptions {
-  /** Clear color before drawing; `false` skips clearing (default `theme.background`). */
-  clear?: string | false;
+export interface BasemapLayerOptions extends BasemapDrawOptions {
   /** Opacity multiplier 0..1, or a per-frame function (default 1). */
   alpha?: number | ((frame: Frame) => number);
+  /** Extra attribution entries/sources to collect when the basemap draws. */
+  attribution?: AttributionItem | readonly AttributionItem[];
 }
-
-type BasemapSource = unknown | ((frame: Frame) => unknown | undefined);
 
 function resolveOpacity(alpha: BasemapLayerOptions['alpha'], frame: Frame): number {
   if (typeof alpha === 'function') {
@@ -22,30 +37,43 @@ function resolveOpacity(alpha: BasemapLayerOptions['alpha'], frame: Frame): numb
   return alpha ?? 1;
 }
 
+function appendSource(sources: AttributedSource[], value: unknown): void {
+  if (isAttributed(value) && !sources.includes(value)) {
+    sources.push(value);
+  }
+}
+
 /**
- * Render layer: clear the canvas and draw a styled OSM basemap. Pass a function for a
- * per-frame basemap (e.g. switching cities) or a per-frame `alpha` to fade it in and out.
+ * Render layer: draw a basemap in world space. Never clears the canvas — add
+ * `(f) => f.clear(color)` as an earlier layer for a background. Alpha composes with
+ * `scene()`/`reveal()` fades and per-frame functions. Attributed data is credited
+ * automatically; `sources` exposes attributed static/resolved data for diagnostics.
  *
  * @param data Basemap FeatureCollection, or a function returning one (or undefined to skip).
- * @param options Clear color, opacity, and OSM drawing options.
+ * @param options Opacity, attribution extras, and OSM drawing options.
  */
-export function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): Draw {
-  const { clear, alpha, ...osm } = options;
-  return (frame) => {
-    if (clear !== false) {
-      frame.clear(clear ?? frame.theme.background);
-    }
-    const basemap = typeof data === 'function' ? (data as (f: Frame) => unknown)(frame) : data;
+export function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw {
+  const { alpha, attribution, ...osm } = options;
+  function layer(frame: Frame): void {
+    const basemap = typeof data === 'function' ? data(frame) : data;
     const opacity = resolveOpacity(alpha, frame);
     if (!basemap || opacity <= 0) {
       return;
+    }
+    if (typeof data === 'function') {
+      appendSource(sourced.sources as AttributedSource[], basemap);
+    }
+    if (attribution !== undefined) {
+      frame.credit(attribution as AttributionItem);
     }
     if (opacity >= 1) {
       drawOsm(frame, basemap, osm);
     } else {
       frame.withAlpha(opacity, () => drawOsm(frame, basemap, osm));
     }
-  };
+  }
+  const sourced = attachSources(layer, [data, attribution]);
+  return sourced;
 }
 
 /** World datasets drawn by `worldLayer()` (e.g. the result of `loadWorldMap()`). */
@@ -67,8 +95,6 @@ export type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | 
 
 /** Options for `worldLayer()`. */
 export interface WorldLayerOptions {
-  /** Clear color before drawing; `false` skips clearing (default `theme.water`). */
-  clear?: string | false;
   /** Graticule options, or `false` to skip it (default `{ step: 10, alpha: 0.55, labels: true }`). */
   grid?: GraticuleOptions | false;
   /**
@@ -84,8 +110,8 @@ export interface WorldLayerOptions {
   countries?: WorldStyleValue;
   /** Shared-border style, or `false` to skip it (default 1.4px `theme.border` at 0.85 alpha). */
   borders?: WorldStyleValue;
-  /** Opacity multiplier 0..1 (default 1). */
-  alpha?: number;
+  /** Opacity multiplier 0..1, or a per-frame function (default 1). */
+  alpha?: number | ((frame: Frame) => number);
 }
 
 function resolveWorldStyle(
@@ -129,30 +155,42 @@ function drawWorldData(world: WorldMapData, frame: Frame, options: WorldLayerOpt
   }
 }
 
+function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
+  if (typeof alpha === 'function') {
+    return alpha(frame);
+  }
+  return alpha ?? 1;
+}
+
 /**
- * Render layer: clear to water color, draw the graticule, land/country fill, and shared
- * borders for a whole-world backdrop. Shared borders are stroked once by default
- * (country fills have no outline), so borders never double-stroke.
+ * Render layer: draw the graticule, land/country fill, and shared borders for a
+ * whole-world backdrop. Never clears the canvas — add `(f) => f.clear(color)` as an
+ * earlier layer for a background. Shared borders are stroked once by default (country
+ * fills have no outline), so borders never double-stroke.
  *
  * @param world World datasets (`countries`, `borders`, and optional `land`).
- * @param options Clear color, grid, land/country/border styles, and opacity.
+ * @param options Grid, land/country/border styles, and opacity.
  */
-export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw {
-  return (frame) => {
-    if (options.clear !== false) {
-      frame.clear(options.clear ?? frame.theme.water);
+export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw {
+  const layer = (frame: Frame): void => {
+    const alpha = worldAlpha(options.alpha, frame);
+    if (alpha <= 0) {
+      return;
     }
     const draw = (): void => {
+      if (isAttributed(world)) {
+        frame.credit(world);
+      }
       if (options.grid !== false) {
         frame.grid(options.grid ?? { step: 10, alpha: 0.55, labels: true });
       }
       drawWorldData(world, frame, options);
     };
-    const alpha = options.alpha ?? 1;
     if (alpha >= 1) {
       draw();
-    } else if (alpha > 0) {
+    } else {
       frame.withAlpha(alpha, draw);
     }
   };
+  return attachSources(layer, [world]);
 }

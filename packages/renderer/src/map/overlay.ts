@@ -2,6 +2,7 @@
 
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { isAttributed } from '../draw/attribution.ts';
 import { drawLabel, type PlateLabelOptions } from '../draw/label.ts';
 import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
 import { strokePolyline } from '../draw/shapes.ts';
@@ -26,7 +27,7 @@ export function locationToScreen(
   frame: Frame,
   camera: Camera = frame.camera,
 ): Vec2 {
-  return frame.toScreen(lonLatToWorld(location), camera);
+  return frame.worldToScreen(lonLatToWorld(location), camera);
 }
 
 /** Options for `drawMarker()` / `f.marker()`. */
@@ -115,6 +116,8 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
 export interface PeakMarkerOptions {
   /** Marker radius in screen pixels (default 12). */
   radius?: number;
+  /** Alias for `radius`; canonical `radius` wins. */
+  size?: number;
   /** Overall opacity multiplier (default 1). */
   alpha?: number;
   /** Circle fill color (default `#ffffff`). */
@@ -123,17 +126,19 @@ export interface PeakMarkerOptions {
   color?: string;
   /** Circle stroke width in screen pixels (default 3.5). */
   lineWidth?: number;
+  /** Alias for `lineWidth`; canonical `lineWidth` wins. */
+  width?: number;
 }
 
 /** Draw a summit marker: a white circle with an ink triangle at a screen-space point. */
 export function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void {
-  const radius = options.radius ?? 12;
+  const radius = options.radius ?? options.size ?? 12;
   const color = options.color ?? frame.theme.foreground;
   frame.withAlpha(options.alpha ?? 1, () => {
     frame.circle(at, radius, {
       fill: options.fill ?? '#ffffff',
       stroke: color,
-      lineWidth: options.lineWidth ?? 3.5,
+      lineWidth: options.lineWidth ?? options.width ?? 3.5,
     });
     frame.polygon(
       [
@@ -566,6 +571,9 @@ function drawRouteStroke(stroke: RouteStroke): void {
  * @param options Route waypoints, progress, style, and camera options.
  */
 export function drawRoute(frame: Frame, options: RouteOptions): void {
+  if (isAttributed(options.points)) {
+    frame.credit(options.points);
+  }
   const camera = options.camera ?? frame.camera;
   const progress = options.progress ?? 1;
   const visible = trimmedScreenPolyline(options.points, frame, camera, progress);

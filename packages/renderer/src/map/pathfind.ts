@@ -57,7 +57,10 @@ export interface PathResult {
 /** Options for `walkPath()` (graph construction plus endpoint snapping). */
 export type WalkPathOptions = PathGraphOptions &
   SolvePathOptions & {
-    /** Throw a descriptive error instead of returning `connected: false` (default false). */
+    /**
+     * Throw a descriptive error when no route connects (default `true`). Pass `false`
+     * to receive `{ connected: false, points: [] }` for intentionally optional routes.
+     */
     require?: boolean;
   };
 
@@ -280,14 +283,29 @@ function addLine(builder: GraphBuilder, line: Position[]): void {
   }
 }
 
+const validatedGeo = new WeakMap<object, GeoJSON>();
+
+function asGeo(data: GeoJSON): GeoJSON {
+  if (typeof data === 'object' && data !== null) {
+    const cached = validatedGeo.get(data);
+    if (cached) {
+      return cached;
+    }
+    const geo = asGeoJSON(data);
+    validatedGeo.set(data, geo);
+    return geo;
+  }
+  return asGeoJSON(data);
+}
+
 /**
  * Build a walkable graph from GeoJSON line features (LineString / MultiLineString).
  *
  * @param data GeoJSON FeatureCollection, Feature, or geometry.
  * @param options Layer filter and vertex merge tolerance.
  */
-export function buildPathGraph(data: unknown, options: PathGraphOptions = {}): PathGraph {
-  const geo = asGeoJSON(data);
+export function buildPathGraph(data: GeoJSON, options: PathGraphOptions = {}): PathGraph {
+  const geo = asGeo(data);
   const builder = createBuilder(options.tolerance ?? 1);
   for (const feature of collectionFeatures(geo)) {
     if (!featureIncluded(feature, options.layers)) {
@@ -453,7 +471,7 @@ function graphKey(options: PathGraphOptions): string {
   return `${options.layers?.join(',') ?? '*'}|${options.tolerance ?? 1}`;
 }
 
-function cachedGraph(data: unknown, options: PathGraphOptions): PathGraph {
+function cachedGraph(data: GeoJSON, options: PathGraphOptions): PathGraph {
   if (typeof data !== 'object' || data === null) {
     return buildPathGraph(data, options);
   }
@@ -474,20 +492,21 @@ function cachedGraph(data: unknown, options: PathGraphOptions): PathGraph {
 
 /**
  * Build (and cache per GeoJSON object) a path graph, then solve a walking route.
+ * Throws a descriptive error when no route connects unless `require: false`.
  *
  * @param data GeoJSON containing line features.
  * @param from Start location `[lon, lat]` in degrees.
  * @param to End location `[lon, lat]` in degrees.
- * @param options Layer filter, merge tolerance, and snap distance.
+ * @param options Layer filter, merge tolerance, snap distance, and `require` (default true).
  */
 export function walkPath(
-  data: unknown,
+  data: GeoJSON,
   from: LonLat,
   to: LonLat,
   options: WalkPathOptions = {},
 ): PathResult {
   const result = solvePath(cachedGraph(data, options), from, to, options);
-  if (options.require && !result.connected) {
+  if ((options.require ?? true) && !result.connected) {
     throw routeNotFound(options, from, to, result);
   }
   return result;

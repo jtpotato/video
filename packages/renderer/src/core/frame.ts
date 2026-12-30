@@ -1,6 +1,14 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
-import { type AttributionItem, drawAttribution } from '../draw/attribution.ts';
+import {
+  type AttributedSource,
+  type Attribution,
+  type AttributionItem,
+  type AttributionOptions,
+  collectAttribution,
+  drawAttribution,
+  isAttributed,
+} from '../draw/attribution.ts';
 import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
 import { type DotCloudOptions, drawDotCloud } from '../draw/dots.ts';
 import {
@@ -8,7 +16,7 @@ import {
   type GroundLabel,
   type GroundLabelsOptions,
 } from '../draw/ground-labels.ts';
-import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
+import { drawPlaceLabel, type PlaceLabelOptions, type StopLabel } from '../draw/place-label.ts';
 import { drawPlate, type PlateOptions } from '../draw/plate.ts';
 import {
   applyShapeStyle,
@@ -28,6 +36,7 @@ import {
   drawGeoJSON,
   drawGraticule,
   type GeoJSON,
+  type GeoJSONFeatureCollection,
   type GeoJSONStyle,
   type GraticuleOptions,
 } from '../map/geojson.ts';
@@ -63,8 +72,7 @@ import {
   type PinOptions,
   type RouteOptions,
 } from '../map/overlay.ts';
-import { type PathResult, walkPath, type WalkPathOptions } from '../map/pathfind.ts';
-import type { LonLat } from '../map/projection.ts';
+import { type GeoBounds, type LonLat, toLonLatBounds } from '../map/projection.ts';
 import {
   type ArrivalOptions,
   type BusOptions,
@@ -86,6 +94,7 @@ import {
   fadeWindow,
   MOTION_EASE,
   stagger,
+  type StaggerOptions,
   tween,
 } from './animation.ts';
 import {
@@ -109,6 +118,7 @@ import {
   projectScale3D,
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
+import { revealAlpha, type RevealOptions } from './scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 /** Inset in screen pixels kept clear of map furniture (labels, graticule text, chips). */
@@ -136,6 +146,22 @@ function resolveSafeInsets(safe: Partial<SafeInsets> | undefined): SafeInsets {
   };
 }
 
+/** Asymmetric fade durations and easing for positional `Frame.fade()`. */
+export interface FadeOptions {
+  /** Fade-in duration in seconds (default 0.5). */
+  fadeIn?: number;
+  /** Fade-out duration in seconds (default 0.5). */
+  fadeOut?: number;
+  /** Easing function (default `FADE_EASE` = `easeOutCubic`). */
+  ease?: Easing;
+}
+
+/** Marker-aware options for the object form of `Frame.stagger()`. */
+export type FrameStaggerOptions = Omit<StaggerOptions, 'start'> & {
+  /** Start time of the first item in seconds or a timeline marker name. */
+  start: TimeRef;
+};
+
 /** Options for constructing a `Frame` directly (normally `renderFrame` does this). */
 export interface FrameOptions {
   /** Canvas width in pixels. */
@@ -154,6 +180,54 @@ export interface FrameOptions {
   markers?: MarkerSource;
   /** Partial safe-area inset overrides (default 40 px on every edge). */
   safe?: Partial<SafeInsets>;
+  /**
+   * Collect attribution credits from `credit()` and drawn data (default true).
+   * `renderFrame()` passes `video.attribution !== false`; when false, `credit()` is a
+   * no-op and `credits` stays empty (immediate `attribution()` still draws).
+   */
+  collectCredits?: boolean;
+}
+
+interface CreditSink {
+  entries: Attribution[];
+  drawn: Attribution[];
+  enabled: boolean;
+}
+
+function sameCredit(a: Attribution, b: Attribution): boolean {
+  return a.text === b.text && a.url === b.url && a.licence === b.licence;
+}
+
+function pushUnique(list: Attribution[], entry: Attribution): void {
+  if (!list.some((seen) => sameCredit(seen, entry))) {
+    list.push(entry);
+  }
+}
+
+function isRevealOptions(value: TimeRef | RevealOptions): value is RevealOptions {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function fadeInDuration(options: FadeOptions | undefined, fallback: number): number {
+  return options?.fadeIn ?? options?.fadeOut ?? fallback;
+}
+
+function fadeOutDuration(options: FadeOptions | undefined, fallback: number): number {
+  return options?.fadeOut ?? options?.fadeIn ?? fallback;
+}
+
+function resolveFadeTiming(duration: number | FadeOptions | undefined): {
+  fadeIn: number;
+  fadeOut: number;
+  ease: Easing;
+} {
+  const options = typeof duration === 'object' ? duration : undefined;
+  const fallback = typeof duration === 'number' ? duration : 0.5;
+  return {
+    fadeIn: fadeInDuration(options, fallback),
+    fadeOut: fadeOutDuration(options, fallback),
+    ease: options?.ease ?? FADE_EASE,
+  };
 }
 
 /**
@@ -187,12 +261,18 @@ export class Frame {
   readonly theme: Theme;
   /** Marker source (`timeline()` result or plain map) in seconds. */
   readonly markers: MarkerSource;
-  /** Current camera; updated inside `withCamera()`. */
+  /**
+   * Current camera. Treat as read-only: use `withCamera()` to draw under another
+   * camera. Mutating it directly is unsupported by convention; host/runtime camera
+   * assignment stays internal.
+   */
   camera: Camera;
   /** Current perspective 3D camera; updated inside `withCamera3d()`. */
   camera3d: Camera3D;
   /** Screen-pixel insets kept clear of labels and chips (attribution reserves the bottom strip). */
   readonly safe: SafeInsets;
+  private alphaDepth = 0;
+  private creditSink: CreditSink;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.ctx = ctx;
@@ -204,6 +284,11 @@ export class Frame {
     this.camera = options.camera ?? { ...identityCamera };
     this.camera3d = options.camera3d ?? { ...identityCamera3D };
     this.safe = resolveSafeInsets(options.safe);
+    this.creditSink = {
+      entries: [],
+      drawn: [],
+      enabled: options.collectCredits ?? true,
+    };
   }
 
   /** Current viewport size `{ width, height }`. */
@@ -226,7 +311,7 @@ export class Frame {
    * @param size Viewport size for the child (default this frame's size).
    */
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame {
-    return new Frame(ctx, {
+    const child = new Frame(ctx, {
       width: size?.width ?? this.width,
       height: size?.height ?? this.height,
       time: this.time,
@@ -236,6 +321,8 @@ export class Frame {
       markers: this.markers,
       safe: this.safe,
     });
+    child.creditSink = this.creditSink;
+    return child;
   }
 
   /**
@@ -248,14 +335,20 @@ export class Frame {
   }
 
   /**
-   * Reset the transform and paint the full canvas.
+   * Clear the full canvas at the current alpha; resets transform, line dash, and shadow.
+   * At top level (`alphaDepth === 0`) resets `globalAlpha = 1`; inside `withAlpha()` it
+   * fills at the current multiplied alpha so fades/scene windows compose. Clear is
+   * full-canvas: do not call inside `withCamera()` if you expect the camera transform
+   * to persist for subsequent draws.
    *
    * @param color Fill color (default `theme.background`).
    */
   clear(color?: string): void {
     const { ctx } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
+    if (this.alphaDepth === 0) {
+      ctx.globalAlpha = 1;
+    }
     ctx.shadowBlur = 0;
     ctx.shadowColor = 'transparent';
     ctx.setLineDash([]);
@@ -272,9 +365,11 @@ export class Frame {
   withAlpha(alpha: number, draw: () => void): void {
     this.ctx.save();
     this.ctx.globalAlpha *= Math.max(0, Math.min(1, alpha));
+    this.alphaDepth++;
     try {
       draw();
     } finally {
+      this.alphaDepth--;
       this.ctx.restore();
     }
   }
@@ -308,8 +403,27 @@ export class Frame {
    * @param point World-space point `[x, y]` in Web Mercator pixels.
    * @param camera Camera to project with (default `frame.camera`).
    */
-  toScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
+  worldToScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
     return worldToScreen(point, camera, this.size);
+  }
+
+  /**
+   * Draw geographic bounds (`BBox` tuple or `{west,south,east,north}` object, with
+   * optional padding ignored) as a screen-space polygon of the projected NW/NE/SE/SW
+   * corners through `camera`; stroke widths are screen pixels and rotation is handled.
+   *
+   * @param bounds Geographic bounds in degrees.
+   * @param style Shape style or bare color string.
+   */
+  worldRect(bounds: GeoBounds, style: Shape = {}): void {
+    const box = toLonLatBounds(bounds);
+    const corners: Vec2[] = [
+      this.screen([box.west, box.north]),
+      this.screen([box.east, box.north]),
+      this.screen([box.east, box.south]),
+      this.screen([box.west, box.south]),
+    ];
+    this.polygon([corners], style);
   }
 
   /**
@@ -595,21 +709,75 @@ export class Frame {
     drawPlate(this, rect, options, draw);
   }
 
-  /** Draw a frosted-plate stacked place label anchored at a screen-space point. */
-  placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void {
+  /**
+   * Draw a stop label (string inline text or `PlaceLabel` frosted plate) anchored at
+   * a screen-space point.
+   *
+   * @param at Anchor point `[x, y]` in screen pixels.
+   * @param label Label content: string for inline text or `PlaceLabel` for a plate.
+   * @param options Offset, opacity, padding, and plate options.
+   */
+  placeLabel(at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): void {
     drawPlaceLabel(this, at, label, options);
   }
 
   /**
-   * Draw a small source-credit line in a canvas corner.
+   * Register attribution entries (entries, lists, or loaded data objects carrying
+   * `attribution`) to be drawn once after all render layers. Accepts `AttributionItem |
+   * AttributedSource`; no-ops when `collectCredits` is false. `renderFrame()` draws them
+   * automatically; direct `Frame` hosts call `drawCredits()`.
+   *
+   * @param items Attribution entries, lists, or attributed data sources.
+   */
+  credit(...items: (AttributionItem | AttributedSource)[]): void {
+    if (!this.creditSink.enabled) {
+      return;
+    }
+    for (const entry of collectAttribution(items)) {
+      pushUnique(this.creditSink.entries, entry);
+    }
+  }
+
+  /**
+   * Deduplicated attribution entries collected so far, excluding entries already drawn
+   * immediately by `attribution()` or `drawCredits()`.
+   */
+  get credits(): readonly Attribution[] {
+    return this.creditSink.entries.filter(
+      (entry) => !this.creditSink.drawn.some((drawn) => sameCredit(drawn, entry)),
+    );
+  }
+
+  /**
+   * Draw collected credits now (deduplicated), with optional placement options.
+   *
+   * @param options Attribution placement and styling options.
+   */
+  drawCredits(options?: AttributionOptions): void {
+    const entries = [...this.credits];
+    if (entries.length === 0) {
+      return;
+    }
+    drawAttribution(this, options === undefined ? entries : [...entries, options]);
+    for (const entry of entries) {
+      pushUnique(this.creditSink.drawn, entry);
+    }
+  }
+
+  /**
+   * Draw a small source-credit line in a canvas corner immediately.
    *
    * Pass attribution entries directly (e.g. `...loadResult.attribution`), lists of
-   * entries, and an optional trailing `AttributionOptions` object.
+   * entries, and an optional trailing `AttributionOptions` object. Entries are marked
+   * drawn so automatic credits do not repeat them.
    *
    * @param items Attribution entries and an optional trailing options object.
    */
   attribution(...items: AttributionItem[]): void {
     drawAttribution(this, items);
+    for (const entry of collectAttribution(items)) {
+      pushUnique(this.creditSink.drawn, entry);
+    }
   }
 
   /**
@@ -672,14 +840,23 @@ export class Frame {
    * @param start Start time of the first item in seconds, a marker name, or a `[name, offset]` reference.
    * @param step Delay between consecutive items in seconds.
    * @param duration Duration of each item's animation in seconds.
+   * @param ease Easing function (default `FADE_EASE` = `easeOutCubic`).
    */
-  stagger(index: number, start: TimeRef, step: number, duration: number): number {
+  stagger(index: number, start: TimeRef, step: number, duration: number, ease?: Easing): number;
+  /** Object form mirroring standalone `stagger()`, with marker-name `start`. */
+  stagger(options: FrameStaggerOptions): number;
+  stagger(...args: [number, TimeRef, number, number, Easing?] | [FrameStaggerOptions]): number {
+    if (typeof args[0] === 'object') {
+      const options = args[0] as FrameStaggerOptions;
+      return stagger(this.time, { ...options, start: this.timeOf(options.start) });
+    }
+    const [index, start, step, duration, ease] = args as [number, TimeRef, number, number, Easing?];
     return stagger(this.time, {
       index,
       start: this.timeOf(start),
       step,
       duration,
-      ease: FADE_EASE,
+      ease: ease ?? FADE_EASE,
     });
   }
 
@@ -693,20 +870,28 @@ export class Frame {
     return ((((this.time + offset) % period) + period) % period) / period;
   }
 
+  /** Fade opacity inside a reveal window (options form mirrors `scene()`/`reveal()`). */
+  fade(options: RevealOptions): number;
   /**
    * Fade opacity inside a window (times are seconds, marker names, or `[name, offset]`).
+   * Third argument is a symmetric duration in seconds or asymmetric `{ fadeIn, fadeOut, ease }`.
    *
    * @param inAt Time when the fade-in starts.
    * @param outAt Time when the fade-out starts; omit to stay visible to the end.
-   * @param duration Fade-in and fade-out duration in seconds (default 0.5).
+   * @param duration Fade duration in seconds or `{ fadeIn, fadeOut, ease }` (default 0.5).
    */
-  fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number {
+  fade(inAt: TimeRef, outAt?: TimeRef, duration?: number | FadeOptions): number;
+  fade(first: TimeRef | RevealOptions, outAt?: TimeRef, duration?: number | FadeOptions): number {
+    if (isRevealOptions(first)) {
+      return revealAlpha(this, first);
+    }
+    const timing = resolveFadeTiming(duration);
     return fadeWindow(this.time, {
-      inAt: this.timeOf(inAt),
-      inDuration: duration,
+      inAt: this.timeOf(first),
+      inDuration: timing.fadeIn,
       outAt: outAt === undefined ? Infinity : this.timeOf(outAt),
-      outDuration: duration,
-      ease: FADE_EASE,
+      outDuration: timing.fadeOut,
+      ease: timing.ease,
     });
   }
 
@@ -730,6 +915,12 @@ export class Frame {
     return resolveMarkerTime(ref, this.markers);
   }
 
+  private creditIfAttributed(value: unknown): void {
+    if (isAttributed(value)) {
+      this.credit(value);
+    }
+  }
+
   /**
    * Draw GeoJSON in world coordinates using the current camera.
    *
@@ -737,6 +928,7 @@ export class Frame {
    * @param style Style options; stroke widths are screen pixels.
    */
   geo(data: GeoJSON, style: GeoJSONStyle = {}): void {
+    this.creditIfAttributed(data);
     drawGeoJSON(this, data, style);
   }
 
@@ -746,20 +938,9 @@ export class Frame {
    * @param data OSM FeatureCollection JSON (e.g. from `fetchOsm()`).
    * @param options Palette, layer filter, and per-layer style overrides.
    */
-  osm(data: unknown, options: OsmOptions = {}): void {
+  osm(data: GeoJSONFeatureCollection, options: OsmOptions = {}): void {
+    this.creditIfAttributed(data);
     drawOsm(this, data, options);
-  }
-
-  /**
-   * Solve a walking route between two lon/lat points on GeoJSON line features.
-   *
-   * @param data GeoJSON containing line features (e.g. an OSM basemap).
-   * @param from Start location `[lon, lat]` in degrees.
-   * @param to End location `[lon, lat]` in degrees.
-   * @param options Layer filter, merge tolerance, and snap distance.
-   */
-  walkPath(data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}): PathResult {
-    return walkPath(data, from, to, options);
   }
 
   /**
@@ -769,6 +950,7 @@ export class Frame {
    * @param options Circle, label, and camera options.
    */
   points(locations: readonly LonLat[], options: PointsOptions = {}): Vec2[] {
+    this.creditIfAttributed(locations);
     return drawPoints(this, locations, options);
   }
 
@@ -785,7 +967,7 @@ export class Frame {
    * Screen-space position of a geographic `[lon, lat]` location.
    *
    * Converts lon/lat degrees to Web Mercator world pixels and projects them through
-   * `camera`. For an already-projected world point use `toScreen(point, camera)`.
+   * `camera`. For an already-projected world point use `worldToScreen(point, camera)`.
    *
    * @param location Location `[lon, lat]` in degrees.
    * @param camera Camera to project with (default `frame.camera`).
@@ -801,6 +983,7 @@ export class Frame {
    * @param options Progress, style, and camera options.
    */
   route(points: LonLat[], options: Omit<RouteOptions, 'points'> = {}): void {
+    this.creditIfAttributed(points);
     drawRoute(this, { ...options, points });
   }
 
@@ -852,8 +1035,8 @@ export class Frame {
     const scale = this.mapScale;
     drawPeakMarker(this, at, {
       ...options,
-      radius: (options.radius ?? 12) * scale,
-      lineWidth: (options.lineWidth ?? 3.5) * scale,
+      radius: (options.radius ?? options.size ?? 12) * scale,
+      lineWidth: (options.lineWidth ?? options.width ?? 3.5) * scale,
     });
     return at;
   }
@@ -891,6 +1074,7 @@ export class Frame {
    * @param options Width, casing, ties, progress, and glow options.
    */
   track(points: LonLat[], options: Omit<TrackOptions, 'points'> = {}): Vec2[] {
+    this.creditIfAttributed(points);
     return drawTrack(this, { ...options, points });
   }
 
@@ -986,6 +1170,7 @@ export class Frame {
    * @param options Categories, highlight, height, and camera options.
    */
   geology(data: GeoJSON, options: GeologyOptions): void {
+    this.creditIfAttributed(data);
     drawGeology(this, data, options);
   }
 

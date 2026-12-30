@@ -8,6 +8,7 @@ import {
   Frame,
   type GeoJSON,
   type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
   lonLatToWorld,
   resetCanvasPlatform,
 } from '@video/renderer';
@@ -90,7 +91,7 @@ function makeFrame(camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 }) {
   };
 }
 
-function osmData(): GeoJSON {
+function osmData(): GeoJSONFeatureCollection {
   return {
     type: 'FeatureCollection',
     features: [

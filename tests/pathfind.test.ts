@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   buildPathGraph,
-  Frame,
+  type GeoJSONFeatureCollection,
   groundDistanceMetres,
   routeStops,
   solvePath,
@@ -10,7 +10,6 @@ import {
 } from '@video/renderer';
 
 import { basemap } from '../videos/south-korea/src/data/basemap.ts';
-import { createMockCtx } from './helpers/mock-ctx.ts';
 
 const A: [number, number] = [127.0, 37.66];
 const B: [number, number] = [127.001, 37.66];
@@ -29,8 +28,8 @@ function line(layer: string, coordinates: [number, number][]) {
   };
 }
 
-const network = {
-  type: 'FeatureCollection' as const,
+const network: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
   features: [
     line('road_path', [A, B, C, D]),
     line('road_minor', [A, E, F, D]),
@@ -55,7 +54,7 @@ describe('buildPathGraph', () => {
 
 describe('buildPathGraph tolerance', () => {
   test('merges near-coincident vertices and reads MultiLineString', () => {
-    const data = {
+    const data: GeoJSONFeatureCollection = {
       type: 'FeatureCollection',
       features: [
         line('road_path', [
@@ -174,7 +173,7 @@ describe('solvePath same node', () => {
   });
 });
 
-describe('walkPath and f.walkPath', () => {
+describe('walkPath', () => {
   test('walkPath caches graphs per data object and matches solvePath', () => {
     const expected = solvePath(buildPathGraph(network, { layers: walkLayers }), A, D);
     const first = walkPath(network, A, D, { layers: walkLayers });
@@ -183,18 +182,13 @@ describe('walkPath and f.walkPath', () => {
     expect(second).toEqual(expected);
   });
 
-  test('require throws a descriptive error when no route connects', () => {
-    expect(() => walkPath(network, A, [140, 0], { layers: walkLayers, require: true })).toThrow(
+  test('throws by default when no route connects and require:false returns disconnected', () => {
+    expect(() => walkPath(network, A, [140, 0], { layers: walkLayers })).toThrow(
       /No connected route.*over layers/,
     );
-  });
-
-  test('f.walkPath delegates to walkPath', () => {
-    const { ctx } = createMockCtx();
-    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
-    const result = frame.walkPath(network, A, D, { layers: walkLayers });
-    expect(result.connected).toBe(true);
-    expect(result.points).toEqual([A, B, C, D]);
+    const result = walkPath(network, A, [140, 0], { layers: walkLayers, require: false });
+    expect(result.connected).toBe(false);
+    expect(result.points).toEqual([]);
   });
 });
 
@@ -299,7 +293,10 @@ describe('south-korea basemap route', () => {
   });
 
   test('footpaths alone do not connect the station to the peak', () => {
-    const route = walkPath(basemap, station, aegibong, { layers: ['road_path'] });
+    const route = walkPath(basemap, station, aegibong, {
+      layers: ['road_path'],
+      require: false,
+    });
     expect(route.connected).toBe(false);
     expect(route.reason).toBe('disconnected');
   });

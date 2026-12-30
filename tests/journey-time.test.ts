@@ -294,7 +294,7 @@ describe('journeyCamera markers and auditable typing', () => {
     expect(auditable).toHaveLength(2);
     expect('audit' in layer).toBe(false);
     expect('audit' in camera).toBe(false);
-    expect(layer.sources).toBeUndefined();
+    expect(layer.sources).toEqual([]);
   });
 });
 

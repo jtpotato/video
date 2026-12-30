@@ -319,6 +319,9 @@ function stopVisible(entry: StopEntry): boolean {
  * Draw a multi-leg journey: each leg's path reveals as travel progresses, a pin (or train)
  * hands over at stops, and stops draw their symbol, arrival pulse, and place label.
  *
+ * **Imperative primitive.** Prefer `journeyLayer()` / `journeyCamera()` for scenes; use
+ * this for custom per-frame drawing.
+ *
  * Pauses are just a leg's `pause`; stop symbols are inferred from stop fields
  * (`station`/`peak`/`bus`), not the travel mode. Stop symbols draw before arrival by
  * default; set `showBeforeArrival: false` on a stop to reveal it only on arrival. The

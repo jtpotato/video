@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
+import { createCanvas } from '@napi-rs/canvas';
 import {
   cameraKeyframes,
   Frame,
   linear,
   locationToScreen,
+  lonLatToWorld,
   renderFrame,
   scene,
   sequence,
+  type Vec2,
   video,
 } from '@video/renderer';
 
@@ -199,4 +202,118 @@ test('peakMarker projects a lon/lat location and returns its screen position', (
   const at = frame.peakMarker([0, 0]);
   expect(at).toEqual(locationToScreen([0, 0], frame));
   expect(calls.some((call) => call.name === 'arc')).toBe(true);
+});
+
+describe('Frame.clear alpha semantics', () => {
+  test('top-level clear resets globalAlpha while clear inside withAlpha paints at the current alpha', () => {
+    const { ctx, writes } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+    frame.clear('#ff0000');
+    expect(writes).toContainEqual({ name: 'globalAlpha', value: 1 });
+    writes.length = 0;
+    frame.withAlpha(0.5, () => frame.clear('#00ff00'));
+    const alphaWrites = writes.filter((write) => write.name === 'globalAlpha');
+    expect(alphaWrites).toEqual([{ name: 'globalAlpha', value: 0.5 }]);
+  });
+
+  test('clear inside withAlpha blends on a real canvas', () => {
+    const canvas = createCanvas(10, 10);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const frame = new Frame(ctx, { width: 10, height: 10, time: 0 });
+    frame.clear('#000000');
+    frame.withAlpha(0.5, () => frame.clear('#ffffff'));
+    const pixel = ctx.getImageData(5, 5, 1, 1).data;
+    expect(pixel[0]).toBeGreaterThan(100);
+    expect(pixel[0]).toBeLessThan(160);
+    frame.clear('#ffffff');
+    expect(ctx.getImageData(5, 5, 1, 1).data[0]).toBe(255);
+  });
+});
+
+describe('Frame.worldRect', () => {
+  test('projects NW/NE/SE/SW corners through the camera as a screen-space polygon', () => {
+    const { ctx } = createMockCtx();
+    const camera = { x: 2048, y: 2048, zoom: 2, rotation: 0.3 };
+    const frame = new Frame(ctx, { width: 400, height: 300, time: 0, camera });
+    const calls: { rings: Vec2[][]; style: unknown }[] = [];
+    const original = frame.polygon.bind(frame);
+    frame.polygon = (rings, style) => {
+      calls.push({ rings, style });
+      original(rings, style);
+    };
+    const bounds = { west: 10, south: 20, east: 30, north: 40 };
+    frame.worldRect(bounds, { fill: '#ff0000' });
+    expect(calls[0]?.rings).toEqual([
+      [
+        frame.screen([10, 40]),
+        frame.screen([30, 40]),
+        frame.screen([30, 20]),
+        frame.screen([10, 20]),
+      ],
+    ]);
+    expect(calls[0]?.style).toEqual({ fill: '#ff0000' });
+    frame.worldRect([10, 20, 30, 40]);
+    expect(calls[1]?.rings).toEqual(calls[0]?.rings);
+  });
+
+  test('fills the projected screen-space bounds on a real canvas', () => {
+    const canvas = createCanvas(100, 100);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const frame = new Frame(ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: lonLatToWorld([5, 5])[0], y: lonLatToWorld([5, 5])[1], zoom: 20, rotation: 0 },
+    });
+    frame.worldRect({ west: 4, south: 4, east: 6, north: 6 }, { fill: '#ff0000' });
+    const pixel = ctx.getImageData(50, 50, 1, 1).data;
+    expect([pixel[0], pixel[1], pixel[2]]).toEqual([255, 0, 0]);
+  });
+});
+
+describe('Frame.fade and Frame.stagger overloads', () => {
+  test('fade accepts RevealOptions and asymmetric options with custom easing', () => {
+    const { frame } = makeFrame(2.5, { cue: 2 });
+    expect(frame.fade({ in: 'cue', fadeIn: 1, ease: linear })).toBeCloseTo(0.5);
+    const atOut = makeFrame(4.5, {}).frame;
+    expect(atOut.fade(0, 4, { fadeIn: 1, fadeOut: 1, ease: linear })).toBeCloseTo(0.5);
+    const early = makeFrame(0.5, {}).frame;
+    expect(early.fade(0, 4, { fadeIn: 1, fadeOut: 2, ease: linear })).toBeCloseTo(0.5);
+  });
+
+  test('stagger accepts optional ease and an object form with marker start', () => {
+    const { frame } = makeFrame(4, { cue: 2 });
+    expect(frame.stagger(1, 'cue', 1, 2, linear)).toBeCloseTo(0.5);
+    expect(
+      frame.stagger({ index: 1, start: 'cue', step: 1, duration: 2, ease: linear }),
+    ).toBeCloseTo(0.5);
+    expect(frame.stagger(1, 'cue', 1, 2)).toBeCloseTo(
+      frame.stagger({ index: 1, start: 'cue', step: 1, duration: 2 }),
+    );
+  });
+});
+
+describe('Frame credit helpers and placeLabel strings', () => {
+  test('drawCredits draws collected entries once and marks them drawn', () => {
+    const { frame, calls } = makeFrame();
+    frame.credit({ text: 'Credit A' });
+    frame.credit({ text: 'Credit A' }, { text: 'Credit B' });
+    frame.drawCredits({ position: 'top-left' });
+    const texts = calls
+      .filter((call) => call.name === 'fillText')
+      .map((call) => String(call.args[0]));
+    expect(texts.join(' ')).toBe('Credit A · Credit B');
+    const drawnCount = texts.length;
+    expect(frame.credits).toEqual([]);
+    frame.drawCredits();
+    expect(calls.filter((call) => call.name === 'fillText')).toHaveLength(drawnCount);
+  });
+
+  test('placeLabel accepts a string label', () => {
+    const { frame, calls } = makeFrame();
+    frame.placeLabel([50, 50], 'Inline label');
+    expect(calls.some((call) => call.name === 'fillText' && call.args[0] === 'Inline label')).toBe(
+      true,
+    );
+  });
 });

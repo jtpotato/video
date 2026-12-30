@@ -5,9 +5,13 @@ import {
   defaultTheme,
   lightPrintPalette,
   lightPrintTheme,
+  printBasemapStyles,
   printCodeStyle,
+  printMapKit,
+  printPinKit,
   printPinStyle,
   printStationStyle,
+  printTheme,
 } from '@video/renderer';
 
 describe('light print theme preset', () => {
@@ -25,6 +29,12 @@ describe('light print theme preset', () => {
       grid: '#e2ded4',
       plate: '#ffffff',
       plateBorder: 'rgba(28, 36, 48, 0.14)',
+      mapVariant: 'light',
+      mapStyles: printBasemapStyles,
+    });
+    expect(printBasemapStyles).toEqual({
+      building: { fill: '#dfdbd1' },
+      road_path: { stroke: '#cec8bb' },
     });
   });
 
@@ -61,5 +71,69 @@ describe('light print style presets', () => {
       glow: false,
       shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
     });
+  });
+});
+
+describe('theme basemap fields', () => {
+  test('defaultTheme uses the dark palette with no map style overrides', () => {
+    expect(defaultTheme.mapVariant).toBe('dark');
+    expect(defaultTheme.mapStyles).toEqual({});
+  });
+
+  test('printTheme returns light print overrides with merged basemap styles', () => {
+    const theme = printTheme();
+    expect(theme.mapVariant).toBe('light');
+    expect(theme.mapStyles).toEqual(printBasemapStyles);
+    const custom = printTheme({
+      background: '#000000',
+      mapStyles: { building: { fill: '#111111' } },
+    });
+    expect(custom.background).toBe('#000000');
+    expect(custom.mapStyles).toEqual({
+      building: { fill: '#111111' },
+      road_path: { stroke: '#cec8bb' },
+    });
+  });
+});
+
+describe('printPinKit', () => {
+  test('returns pin styles only and omits the avatar unless provided', () => {
+    const kit = printPinKit({ pinMetres: 100 });
+    expect(Object.keys(kit).sort()).toEqual(['flightPinStyle', 'pinStyle']);
+    expect(kit.pinStyle.metres).toBe(100);
+    expect(kit.pinStyle.image).toBeUndefined();
+    expect(kit.flightPinStyle.size).toBe(88);
+    const image = {} as CanvasImageSource;
+    const withAvatar = printPinKit({ avatar: image });
+    expect(withAvatar.pinStyle.image).toBe(image);
+    expect(withAvatar.flightPinStyle.image).toBe(image);
+  });
+});
+
+describe('printMapKit basemap options', () => {
+  test('exposes basemapOptions matching the theme and accepts basemap overrides', () => {
+    const kit = printMapKit();
+    expect(kit.basemapOptions).toEqual({
+      variant: 'light',
+      styles: printBasemapStyles,
+    });
+    expect(kit.pinStyle.image).toBeUndefined();
+    expect(kit.stationStyle).toEqual(printStationStyle);
+    const custom = printMapKit({
+      basemap: { building: { fill: '#222222' } },
+      theme: { mapVariant: 'dark' },
+    });
+    expect(custom.basemapOptions).toEqual({
+      variant: 'dark',
+      styles: { building: { fill: '#222222' }, road_path: { stroke: '#cec8bb' } },
+    });
+    expect(custom.theme.mapVariant).toBe('dark');
+  });
+
+  test('passes the avatar only when supplied', () => {
+    const image = {} as CanvasImageSource;
+    const kit = printMapKit({ avatar: image });
+    expect(kit.pinStyle.image).toBe(image);
+    expect(kit.flightPinStyle.image).toBe(image);
   });
 });

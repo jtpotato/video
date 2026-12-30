@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
+import { attachAttribution } from '@video/data';
 import {
   asGeoJSON,
   bakeOsmBasemap,
@@ -8,9 +9,13 @@ import {
   clearLayerCache,
   createBakedBasemap,
   Frame,
+  type GeoJSONFeatureCollection,
+  lightPrintTheme,
   lonLatToBounds,
   lonLatToWorld,
   OSM_STYLES,
+  printBasemapStyles,
+  printMapKit,
   registerCanvasPlatform,
   resetCanvasPlatform,
   WORLD_SIZE,
@@ -33,7 +38,7 @@ function makeFrame(camera = { x: 2076, y: 2020, zoom: 1, rotation: 0 }) {
   };
 }
 
-const osmDrawFixture = {
+const osmDrawFixture: GeoJSONFeatureCollection = {
   type: 'FeatureCollection',
   features: [
     {
@@ -78,7 +83,7 @@ const osmDrawFixture = {
 
 describe('asGeoJSON', () => {
   test('validates imported JSON with clear errors', () => {
-    const data = { type: 'FeatureCollection' as const, features: [] };
+    const data: GeoJSONFeatureCollection = { type: 'FeatureCollection', features: [] };
     expect(asGeoJSON(data)).toEqual(data);
     expect(() => asGeoJSON({ type: 'Nope' })).toThrow(/GeoJSON/);
     expect(() => asGeoJSON({ type: 'FeatureCollection', features: [{}] })).toThrow(
@@ -116,11 +121,13 @@ describe('f.osm', () => {
 
   test('rejects non-GeoJSON data with a clear error', () => {
     const { frame } = makeFrame();
-    expect(() => frame.osm({ type: 'NotGeoJSON' })).toThrow(/GeoJSON/);
+    expect(() => frame.osm({ type: 'NotGeoJSON' } as unknown as GeoJSONFeatureCollection)).toThrow(
+      /GeoJSON/,
+    );
   });
 });
 
-const waterAndRoadFixture = {
+const waterAndRoadFixture: GeoJSONFeatureCollection = {
   type: 'FeatureCollection',
   features: [
     {
@@ -165,14 +172,14 @@ describe('f.osm light palette', () => {
   });
 
   test('fills the ocean layer with the pale blue water fill', () => {
-    const ocean = {
-      type: 'FeatureCollection' as const,
+    const ocean: GeoJSONFeatureCollection = {
+      type: 'FeatureCollection',
       features: [
         {
-          type: 'Feature' as const,
+          type: 'Feature',
           properties: { layer: 'ocean' },
           geometry: {
-            type: 'Polygon' as const,
+            type: 'Polygon',
             coordinates: [
               [
                 [0, 0],
@@ -193,14 +200,14 @@ describe('f.osm light palette', () => {
 
 describe('f.osm default LOD', () => {
   test('skips tiny buildings by default and allows disabling it', () => {
-    const tiny = {
-      type: 'FeatureCollection' as const,
+    const tiny: GeoJSONFeatureCollection = {
+      type: 'FeatureCollection',
       features: [
         {
-          type: 'Feature' as const,
+          type: 'Feature',
           properties: { layer: 'building' },
           geometry: {
-            type: 'Polygon' as const,
+            type: 'Polygon',
             coordinates: [
               [
                 [0, 0],
@@ -257,14 +264,14 @@ describe('f.points and GeoJSON point radius', () => {
 
 const BAKE_VIEWPORT = { width: 1920, height: 1080 };
 
-const ROAD_FIXTURE = {
-  type: 'FeatureCollection' as const,
+const ROAD_FIXTURE: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
   features: [
     {
-      type: 'Feature' as const,
+      type: 'Feature',
       properties: { layer: 'road_major' },
       geometry: {
-        type: 'LineString' as const,
+        type: 'LineString',
         coordinates: [
           [0, 0],
           [1, 0],
@@ -274,14 +281,14 @@ const ROAD_FIXTURE = {
   ],
 };
 
-const TINY_BUILDING_FIXTURE = {
-  type: 'FeatureCollection' as const,
+const TINY_BUILDING_FIXTURE: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
   features: [
     {
-      type: 'Feature' as const,
+      type: 'Feature',
       properties: { layer: 'building' },
       geometry: {
-        type: 'Polygon' as const,
+        type: 'Polygon',
         coordinates: [
           [
             [0, 0],
@@ -296,14 +303,14 @@ const TINY_BUILDING_FIXTURE = {
   ],
 };
 
-const COMPARISON_FIXTURE = {
-  type: 'FeatureCollection' as const,
+const COMPARISON_FIXTURE: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
   features: [
     {
-      type: 'Feature' as const,
+      type: 'Feature',
       properties: { layer: 'green' },
       geometry: {
-        type: 'Polygon' as const,
+        type: 'Polygon',
         coordinates: [
           [
             [0.1, 0.05],
@@ -316,10 +323,10 @@ const COMPARISON_FIXTURE = {
       },
     },
     {
-      type: 'Feature' as const,
+      type: 'Feature',
       properties: { layer: 'road_major' },
       geometry: {
-        type: 'LineString' as const,
+        type: 'LineString',
         coordinates: [
           [0.05, 0.25],
           [0.95, 0.25],
@@ -354,7 +361,7 @@ function hasLineWidth(writes: { name: string; value: unknown }[], expected: numb
 }
 
 function renderLive(
-  fixture: unknown,
+  fixture: GeoJSONFeatureCollection,
   camera: { x: number; y: number; zoom: number; rotation: number },
   viewport: { width: number; height: number },
 ): Uint8ClampedArray {
@@ -649,6 +656,7 @@ describe('createBakedBasemap missing platform', () => {
       const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
         variant: 'light',
         width: 200,
+        fallback: false,
       });
       expect(handle.get()).toBeUndefined();
       const { ctx } = createMockCtx();
@@ -712,5 +720,308 @@ describe('createBakedBasemap late platform', () => {
     expect(handle?.get()).toBeDefined();
     expect(handle?.baked).toBe(true);
     expect(warnings).toHaveLength(1);
+  });
+});
+
+const BUILDING_AND_PATH_FIXTURE: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { layer: 'green' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0.1, 0.05],
+            [0.6, 0.05],
+            [0.6, 0.35],
+            [0.1, 0.35],
+            [0.1, 0.05],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { layer: 'building' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0.2, 0.1],
+            [0.4, 0.1],
+            [0.4, 0.25],
+            [0.2, 0.25],
+            [0.2, 0.1],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { layer: 'road_path' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0.05, 0.2],
+          [0.95, 0.2],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { layer: 'road_major' },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0.05, 0.25],
+          [0.95, 0.25],
+        ],
+      },
+    },
+  ],
+};
+
+describe('f.osm theme-driven palette', () => {
+  test('omitting variant uses theme mapVariant and merges theme mapStyles under options.styles', () => {
+    const { ctx, writes } = createMockCtx();
+    const frame = new Frame(ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+      theme: { mapVariant: 'light', mapStyles: { green: { fill: '#00ff00' } } },
+    });
+    frame.osm(osmDrawFixture);
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#00ff00' });
+    expect(writes).toContainEqual({
+      name: 'strokeStyle',
+      value: OSM_STYLES.light.road_major.stroke,
+    });
+    const overrideWrites = createMockCtx();
+    const overrideFrame = new Frame(overrideWrites.ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+      theme: { mapVariant: 'light', mapStyles: { green: { fill: '#00ff00' } } },
+    });
+    overrideFrame.osm(osmDrawFixture, { styles: { green: { fill: '#0000ff' } } });
+    expect(overrideWrites.writes).toContainEqual({ name: 'fillStyle', value: '#0000ff' });
+  });
+});
+
+describe('f.osm explicit variant', () => {
+  test('an explicit variant opts out of theme mapStyles', () => {
+    const { ctx, writes } = createMockCtx();
+    const frame = new Frame(ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+      theme: { mapVariant: 'light', mapStyles: { green: { fill: '#00ff00' } } },
+    });
+    frame.osm(osmDrawFixture, { variant: 'dark' });
+    expect(writes).not.toContainEqual({ name: 'fillStyle', value: '#00ff00' });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: OSM_STYLES.dark.green.fill });
+  });
+});
+
+describe('f.osm alpha', () => {
+  test('OsmOptions.alpha wraps drawing and alpha 0 skips drawing', () => {
+    const { ctx, writes } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+    frame.osm(waterAndRoadFixture, { variant: 'light', alpha: 0.5 });
+    expect(writes).toContainEqual({ name: 'globalAlpha', value: 0.5 });
+    const skipped = createMockCtx();
+    const skippedFrame = new Frame(skipped.ctx, { width: 100, height: 100, time: 0 });
+    skippedFrame.osm(waterAndRoadFixture, { variant: 'light', alpha: 0 });
+    expect(skipped.calls.filter((call) => call.name === 'fill')).toHaveLength(0);
+    expect(skipped.calls.filter((call) => call.name === 'stroke')).toHaveLength(0);
+  });
+});
+
+describe('f.points color precedence', () => {
+  test('canonical color wins over fill', () => {
+    const { frame, writes } = makeFrame({ x: 2048, y: 2048, zoom: 2, rotation: 0 });
+    frame.points([[0, 0]], { color: '#ff0000', fill: '#00ff00' });
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+    const fillOnly = makeFrame({ x: 2048, y: 2048, zoom: 2, rotation: 0 });
+    fillOnly.frame.points([[0, 0]], { fill: '#00ff00' });
+    expect(fillOnly.writes).toContainEqual({ name: 'fillStyle', value: '#00ff00' });
+  });
+});
+
+describe('createBakedBasemap fallback and credits', () => {
+  test('falls back to live drawing with the same options and returns true', () => {
+    resetCanvasPlatform();
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+        variant: 'light',
+        width: 200,
+      });
+      const { ctx, calls, writes } = createMockCtx();
+      const frame = new Frame(ctx, {
+        width: 100,
+        height: 100,
+        time: 0,
+        camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+      });
+      expect(handle.draw(frame)).toBe(true);
+      expect(handle.baked).toBe(false);
+      expect(calls.some((call) => call.name === 'fill')).toBe(true);
+      expect(writes).toContainEqual({ name: 'fillStyle', value: OSM_STYLES.light.green.fill });
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('createBakedBasemap callable layer', () => {
+  test('layer form draws the live fallback', () => {
+    resetCanvasPlatform();
+    const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      missingPlatform: 'silent',
+    });
+    const { ctx, calls } = createMockCtx();
+    const frame = new Frame(ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+    });
+    handle(frame);
+    expect(calls.some((call) => call.name === 'fill')).toBe(true);
+  });
+});
+
+describe('createBakedBasemap credits and throw', () => {
+  test('missingPlatform throw throws from draw even with fallback enabled', () => {
+    resetCanvasPlatform();
+    const handle = createBakedBasemap([0, 0, 1, 1], osmDrawFixture, {
+      variant: 'light',
+      width: 200,
+      missingPlatform: 'throw',
+    });
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+    expect(() => handle.draw(frame)).toThrow(/offscreen canvas/);
+  });
+
+  test('credits data and attribution extras and exposes sources', () => {
+    resetCanvasPlatform();
+    const data = attachAttribution({ ...osmDrawFixture }, [{ text: 'Baked OSM' }]);
+    const extra = { attribution: [{ text: 'Baked extra' }] };
+    const handle = createBakedBasemap([0, 0, 1, 1], data, {
+      variant: 'light',
+      width: 200,
+      missingPlatform: 'silent',
+      attribution: extra,
+    });
+    expect(handle.sources).toEqual([data, extra]);
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0 });
+    handle.draw(frame);
+    expect(frame.credits).toEqual([{ text: 'Baked OSM' }, { text: 'Baked extra' }]);
+  });
+});
+
+interface ThemedLiveOptions {
+  fixture: GeoJSONFeatureCollection;
+  camera: { x: number; y: number; zoom: number; rotation: number };
+  viewport: { width: number; height: number };
+  theme?: typeof lightPrintTheme;
+  osmOptions?: Parameters<Frame['osm']>[1];
+}
+
+function renderThemedLive(options: ThemedLiveOptions): Uint8ClampedArray {
+  const { fixture, camera, viewport, theme, osmOptions } = options;
+  const canvas = createCanvas(viewport.width, viewport.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const frame = new Frame(ctx, { ...viewport, time: 0, camera, theme });
+  frame.clear('#000000');
+  frame.osm(fixture, osmOptions);
+  return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
+}
+
+function renderBakedHandle(
+  handle: ReturnType<typeof createBakedBasemap>,
+  camera: { x: number; y: number; zoom: number; rotation: number },
+  viewport: { width: number; height: number },
+): Uint8ClampedArray {
+  const canvas = createCanvas(viewport.width, viewport.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const frame = new Frame(ctx, { ...viewport, time: 0, camera });
+  frame.clear('#000000');
+  handle(frame);
+  return ctx.getImageData(0, 0, viewport.width, viewport.height).data;
+}
+
+describe('createBakedBasemap palette parity (C12)', () => {
+  test('lightPrintTheme + basemapOptions match live theme drawing', () => {
+    registerHostPlatform();
+    const viewport = { width: 400, height: 240 };
+    const bbox = { west: 0, south: 0, east: 1, north: 0.5 };
+    const kit = printMapKit();
+    const handle = createBakedBasemap(bbox, BUILDING_AND_PATH_FIXTURE, {
+      ...kit.basemapOptions,
+      span: 1,
+      viewport,
+      oversample: 2,
+    });
+    const baked = handle.get();
+    expect(baked).toBeDefined();
+    const bounds = lonLatToBounds(bbox);
+    const camera = {
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: (bounds.minY + bounds.maxY) / 2,
+      zoom: baked!.targetZoom,
+      rotation: 0,
+    };
+    const live = renderThemedLive({
+      fixture: BUILDING_AND_PATH_FIXTURE,
+      camera,
+      viewport,
+      theme: lightPrintTheme,
+    });
+    const rendered = renderBakedHandle(handle, camera, viewport);
+    const stats = pixelStats(live, rendered);
+    expect(stats.lit).toBeGreaterThan(1000);
+    expect(stats.mean).toBeLessThan(3);
+    expect(printBasemapStyles.building).toEqual({ fill: '#dfdbd1' });
+  });
+});
+
+describe('createBakedBasemap default dark palette', () => {
+  test('frame-less defaults resolve dark for both bake and live paths', () => {
+    registerHostPlatform();
+    const viewport = { width: 400, height: 240 };
+    const bbox = { west: 0, south: 0, east: 1, north: 0.5 };
+    const handle = createBakedBasemap(bbox, BUILDING_AND_PATH_FIXTURE, {
+      span: 1,
+      viewport,
+      oversample: 2,
+    });
+    const baked = handle.get();
+    expect(baked).toBeDefined();
+    const bounds = lonLatToBounds(bbox);
+    const camera = {
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: (bounds.minY + bounds.maxY) / 2,
+      zoom: baked!.targetZoom,
+      rotation: 0,
+    };
+    const live = renderThemedLive({ fixture: BUILDING_AND_PATH_FIXTURE, camera, viewport });
+    const rendered = renderBakedHandle(handle, camera, viewport);
+    const stats = pixelStats(live, rendered);
+    expect(stats.lit).toBeGreaterThan(1000);
+    expect(stats.mean).toBeLessThan(3);
   });
 });

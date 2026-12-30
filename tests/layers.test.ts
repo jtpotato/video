@@ -1,15 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
+import { attachAttribution } from '@video/data';
 import {
+  basemapLayer,
   cameraForBounds,
   Frame,
   type GeoJSON,
+  type GeoJSONFeatureCollection,
   type GeoJSONStyle,
   type GraticuleOptions,
   lonLatBounds,
   lonLatToBounds,
   lonLatToWorld,
+  sequence,
   toLonLatBounds,
   worldLayer,
 } from '@video/renderer';
@@ -45,8 +49,8 @@ describe('worldLayer defaults', () => {
   test('strokes shared borders once and fills countries when land is absent', () => {
     const { frame, events } = layerRecorder();
     worldLayer({ countries, borders })(frame);
-    expect(events[0]).toEqual({ type: 'clear', color: frame.theme.water });
-    expect(events[1]).toEqual({
+    expect(events.some((event) => event.type === 'clear')).toBe(false);
+    expect(events[0]).toEqual({
       type: 'grid',
       options: { step: 10, alpha: 0.55, labels: true },
     });
@@ -81,7 +85,6 @@ describe('worldLayer overrides', () => {
     worldLayer(
       { countries, borders, land },
       {
-        clear: false,
         grid: false,
         land: false,
         countries: { fill: '#ff0000' },
@@ -91,7 +94,17 @@ describe('worldLayer overrides', () => {
     expect(events).toEqual([{ type: 'geo', data: countries, style: { fill: '#ff0000' } }]);
   });
 
-  test('applies layer alpha to drawn content after clearing', () => {
+  test('ignores land style when world has no land', () => {
+    const { frame, events } = layerRecorder();
+    worldLayer({ countries, borders }, { land: { fill: '#ff0000' } })(frame);
+    const geos = events.filter((event) => event.type === 'geo');
+    expect(geos.map((event) => event.data)).toEqual([countries, borders]);
+    expect(geos[0]?.style).toEqual({ fill: frame.theme.land });
+  });
+});
+
+describe('worldLayer alpha', () => {
+  test('applies layer alpha to drawn content without clearing', () => {
     const { frame, events } = layerRecorder();
     const alphas: number[] = [];
     const originalGeo = frame.geo.bind(frame);
@@ -104,15 +117,23 @@ describe('worldLayer overrides', () => {
     expect(geos.map((event) => event.data)).toEqual([countries, borders]);
     expect(geos[0]?.style).toEqual({ fill: frame.theme.land });
     expect(alphas).toEqual([0.5, 0.5]);
-    expect(events[0]).toEqual({ type: 'clear', color: frame.theme.water });
+    expect(events.some((event) => event.type === 'clear')).toBe(false);
   });
 
-  test('ignores land style when world has no land', () => {
+  test('accepts a per-frame alpha function and skips when it returns 0', () => {
     const { frame, events } = layerRecorder();
-    worldLayer({ countries, borders }, { land: { fill: '#ff0000' } })(frame);
-    const geos = events.filter((event) => event.type === 'geo');
-    expect(geos.map((event) => event.data)).toEqual([countries, borders]);
-    expect(geos[0]?.style).toEqual({ fill: frame.theme.land });
+    const alphas: number[] = [];
+    const originalGeo = frame.geo.bind(frame);
+    frame.geo = (data, style) => {
+      alphas.push(frame.ctx.globalAlpha);
+      originalGeo(data, style);
+    };
+    worldLayer({ countries, borders }, { grid: false, alpha: () => 0.25 })(frame);
+    expect(alphas).toEqual([0.25, 0.25]);
+    events.length = 0;
+    alphas.length = 0;
+    worldLayer({ countries, borders }, { grid: false, alpha: () => 0 })(frame);
+    expect(events).toEqual([]);
   });
 });
 
@@ -179,15 +200,17 @@ describe('Frame.worldImage pixels', () => {
   });
 });
 
-describe('Frame.screen and toScreen', () => {
-  test('screen projects lon/lat locations and accepts an explicit camera', () => {
+describe('Frame.screen and worldToScreen', () => {
+  test('screen projects lon/lat locations and worldToScreen projects world points', () => {
     const { ctx } = createMockCtx();
     const camera = { x: 2100, y: 1900, zoom: 3, rotation: 0.2 };
     const frame = new Frame(ctx, { width: 400, height: 300, time: 0, camera });
     const location: [number, number] = [127, 37.5];
-    expect(frame.screen(location)).toEqual(frame.toScreen(lonLatToWorld(location)));
+    expect(frame.screen(location)).toEqual(frame.worldToScreen(lonLatToWorld(location)));
     const other = { x: 2000, y: 2000, zoom: 1.5, rotation: 0 };
-    expect(frame.screen(location, other)).toEqual(frame.toScreen(lonLatToWorld(location), other));
+    expect(frame.screen(location, other)).toEqual(
+      frame.worldToScreen(lonLatToWorld(location), other),
+    );
     expect(frame.camera).toEqual(camera);
   });
 });
@@ -222,5 +245,154 @@ describe('geographic bounds shapes', () => {
       cameraForBounds(plain, viewport, 0.05).zoom,
       8,
     );
+  });
+});
+
+const coverCountries: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-170, -80],
+            [170, -80],
+            [170, 80],
+            [-170, 80],
+            [-170, -80],
+          ],
+        ],
+      },
+    },
+  ],
+};
+
+const coverBasemap: GeoJSONFeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { layer: 'green' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-170, -80],
+            [170, -80],
+            [170, 80],
+            [-170, 80],
+            [-170, -80],
+          ],
+        ],
+      },
+    },
+  ],
+};
+
+const centerCamera = { x: 2048, y: 2048, zoom: 1, rotation: 0 };
+
+function canvasFrame(
+  width = 100,
+  height = 100,
+): {
+  ctx: CanvasRenderingContext2D;
+  frame: Frame;
+} {
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  return {
+    ctx,
+    frame: new Frame(ctx, { width, height, time: 0, camera: centerCamera }),
+  };
+}
+
+function pixelAt(ctx: CanvasRenderingContext2D, x: number, y: number): number[] {
+  const data = ctx.getImageData(x, y, 1, 1).data;
+  return [data[0]!, data[1]!, data[2]!];
+}
+
+describe('composable layer pixels', () => {
+  test('worldLayer alpha blends over an existing background on a real canvas', () => {
+    const { ctx, frame } = canvasFrame();
+    frame.clear('#ff0000');
+    worldLayer(
+      { countries: coverCountries, borders },
+      { grid: false, countries: { fill: '#0000ff' }, borders: false, alpha: 0.5 },
+    )(frame);
+    const [r, g, b] = pixelAt(ctx, 50, 50);
+    expect(r).toBeGreaterThan(100);
+    expect(b).toBeGreaterThan(100);
+    expect(g).toBeLessThan(30);
+  });
+
+  test('basemapLayer fades inside a scene window instead of clearing', () => {
+    const full = canvasFrame();
+    full.frame.clear('#ff0000');
+    basemapLayer(coverBasemap, { variant: 'dark' })(full.frame);
+    const opaque = pixelAt(full.ctx, 50, 50);
+
+    const faded = canvasFrame();
+    faded.frame.clear('#ff0000');
+    const draw = sequence([0, 2, basemapLayer(coverBasemap, { variant: 'dark' }), [0.4, 0.4]]);
+    draw(new Frame(faded.ctx, { width: 100, height: 100, time: 0.2, camera: centerCamera }));
+    const blended = pixelAt(faded.ctx, 50, 50);
+    expect(blended).not.toEqual(opaque);
+    expect(blended).not.toEqual([255, 0, 0]);
+  });
+});
+
+describe('stacking layers', () => {
+  test('stacking worldLayer and basemapLayer draws both without clearing', () => {
+    const { ctx, calls } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera: centerCamera });
+    const clearCalls: string[] = [];
+    frame.clear = (color?: string) => {
+      clearCalls.push(color ?? 'default');
+    };
+    worldLayer({ countries: coverCountries, borders }, { grid: false, borders: false })(frame);
+    basemapLayer(coverBasemap, { variant: 'dark' })(frame);
+    expect(clearCalls).toEqual([]);
+    expect(calls.filter((call) => call.name === 'fill').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('basemapLayer sources and credits', () => {
+  test('resolver data is credited and appended to sources on draw', () => {
+    const credited = attachAttribution({ ...coverBasemap }, [{ text: 'Resolver OSM' }]);
+    const extra = { attribution: [{ text: 'Extra source' }] };
+    const layer = basemapLayer(() => credited, { attribution: extra });
+    expect(layer.sources).toEqual([extra]);
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera: centerCamera });
+    layer(frame);
+    expect(layer.sources).toEqual([extra, credited]);
+    expect(frame.credits).toEqual([{ text: 'Extra source' }, { text: 'Resolver OSM' }]);
+  });
+
+  test('static attributed data is listed in sources immediately and credited on draw', () => {
+    const credited = attachAttribution({ ...coverBasemap }, [{ text: 'Static OSM' }]);
+    const layer = basemapLayer(credited, { variant: 'dark' });
+    expect(layer.sources).toEqual([credited]);
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera: centerCamera });
+    layer(frame);
+    expect(frame.credits).toEqual([{ text: 'Static OSM' }]);
+  });
+});
+
+describe('worldLayer sources', () => {
+  test('sources include attributed world data and drawing credits it', () => {
+    const world = attachAttribution({ countries: coverCountries, borders }, [
+      { text: 'Natural Earth' },
+    ]);
+    const layer = worldLayer(world, { grid: false });
+    expect(layer.sources).toEqual([world]);
+    const { ctx } = createMockCtx();
+    const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera: centerCamera });
+    layer(frame);
+    expect(frame.credits).toEqual([{ text: 'Natural Earth' }]);
   });
 });

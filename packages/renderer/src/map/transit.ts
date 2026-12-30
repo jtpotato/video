@@ -4,6 +4,7 @@ import type { Easing } from '../core/animation.ts';
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { Draw, TimeRef } from '../core/scene.ts';
+import { attachSources, isAttributed, type SourcedDraw } from '../draw/attribution.ts';
 import {
   drawLabel,
   type LabelAnchor,
@@ -25,7 +26,7 @@ import { sampleAtLength } from './path.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
 
 function locationToScreen(location: LonLat, frame: Frame, camera: Camera): Vec2 {
-  return frame.toScreen(lonLatToWorld(location), camera);
+  return frame.worldToScreen(lonLatToWorld(location), camera);
 }
 
 interface TieStyle {
@@ -142,13 +143,44 @@ function strokeTrackUnder(frame: Frame, stroke: TrackUnderStroke): void {
   }
 }
 
+interface TrackLineStroke {
+  frame: Frame;
+  visible: Vec2[];
+  path?: Path2D;
+  color: string;
+  width: number;
+  scale: number;
+  lineDash?: number[];
+}
+
+function strokeTrackLine(stroke: TrackLineStroke): void {
+  const { frame, visible, path, color, width, scale, lineDash } = stroke;
+  strokePolyline(
+    frame.ctx,
+    visible,
+    {
+      stroke: color,
+      lineWidth: width,
+      lineCap: 'round',
+      lineJoin: 'round',
+      ...(lineDash ? { lineDash: lineDash.map((dash) => dash * scale) } : {}),
+    },
+    path,
+  );
+}
+
 /**
  * Draw a screen-space-width rail line along a lon/lat path; returns visible screen points.
+ * **Imperative primitive.** Prefer `transitLine()` or `journeyLayer()` for scenes; use
+ * this for custom per-frame drawing.
  *
  * @param frame Current frame.
  * @param options Track waypoints, width, casing, ties, progress, and glow options.
  */
 export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
+  if (isAttributed(options.points)) {
+    frame.credit(options.points);
+  }
   const camera = options.camera ?? frame.camera;
   const progress = options.progress ?? 1;
   const visible = trimmedScreenPolyline(options.points, frame, camera, progress);
@@ -172,18 +204,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
         scale,
       });
     }
-    strokePolyline(
-      frame.ctx,
-      visible,
-      {
-        stroke: color,
-        lineWidth: width,
-        lineCap: 'round',
-        lineJoin: 'round',
-        ...(options.lineDash ? { lineDash: options.lineDash.map((dash) => dash * scale) } : {}),
-      },
-      path,
-    );
+    strokeTrackLine({ frame, visible, path, color, width, scale, lineDash: options.lineDash });
   });
   return visible.slice();
 }
@@ -394,6 +415,9 @@ function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale
  * label above the badge (clearing the code pill when `code` is set). Badge size,
  * code pill, label, and offsets scale with the camera zoom.
  *
+ * **Imperative primitive.** Prefer `transitLine()` / `journeyLayer()` / `stationStop()`
+ * for scenes; use this for custom per-frame drawing.
+ *
  * @param frame Current frame.
  * @param options Station location, badge, pulse, code, and label options.
  */
@@ -499,8 +523,8 @@ function sampleScreenPath(
   if (!sample) {
     return undefined;
   }
-  const at = frame.toScreen(sample.at, camera);
-  const ahead = frame.toScreen(
+  const at = frame.worldToScreen(sample.at, camera);
+  const ahead = frame.worldToScreen(
     [sample.at[0] + sample.tangent[0], sample.at[1] + sample.tangent[1]],
     camera,
   );
@@ -509,6 +533,8 @@ function sampleScreenPath(
 
 /**
  * Draw a top-down train oriented along a lon/lat path; returns its screen position.
+ * **Imperative primitive.** Prefer `journeyLayer()` with a train marker for scenes;
+ * use this for custom per-frame drawing.
  *
  * @param frame Current frame.
  * @param options Train path, progress, size, car count, color, and glow options.
@@ -756,6 +782,9 @@ function drawArrivalTrain(
  * badge and ignore `stopBefore`, so the pin tip lands on the station center. `label` accepts
  * plain text or a `PlaceLabel` frosted plate.
  *
+ * **Imperative primitive.** Prefer `arrivalLeg()` + `journeyLayer()` for scenes; use this
+ * for custom per-frame drawing.
+ *
  * @param frame Current frame.
  * @param options Arrival path, timing, track, station, train, and pin options.
  *
@@ -1001,8 +1030,8 @@ function drawLineStation(ctx: LineStationContext, station: TransitLineStation): 
  * });
  * ```
  */
-export function transitLine(options: TransitLineOptions): Draw {
-  return (frame) => {
+export function transitLine(options: TransitLineOptions): Draw & SourcedDraw {
+  const layer: Draw = (frame) => {
     const width = options.width ?? 12;
     const color = options.color ?? frame.theme.accent;
     const casing = lineCasing(options.casing, width);
@@ -1018,4 +1047,5 @@ export function transitLine(options: TransitLineOptions): Draw {
       drawLineStation({ frame, line: options, color }, station);
     }
   };
+  return attachSources(layer, [options.points]);
 }

@@ -1,11 +1,12 @@
 /** @layout Source attribution metadata and credit line rendering */
 
 import type { Frame } from '../core/frame.ts';
+import type { Draw } from '../core/scene.ts';
 import type { TextStyle } from './text.ts';
 
 /**
  * Credit metadata for a data source, attached to loaded data by `@video/data`
- * loaders and rendered by `Frame.attribution()`.
+ * loaders and rendered by `Frame.attribution()` / automatic credits.
  */
 export interface Attribution {
   /** Credit line text, e.g. `© OpenStreetMap contributors`. */
@@ -62,39 +63,122 @@ export interface AttributedSource {
 export type AttributionItem =
   Attribution | readonly Attribution[] | AttributedSource | AttributionOptions;
 
-function isOptions(item: AttributionItem): item is AttributionOptions {
+/**
+ * True when `value` is a non-null object carrying an `attribution` array
+ * (including arrays tagged non-enumerably by `@video/data`).
+ *
+ * @param value Value to inspect.
+ */
+export function isAttributed(value: unknown): value is AttributedSource {
   return (
-    typeof item === 'object' &&
-    !Array.isArray(item) &&
-    !('text' in item) &&
-    !('attribution' in item)
+    typeof value === 'object' &&
+    value !== null &&
+    Array.isArray((value as { attribution?: unknown }).attribution)
   );
 }
 
-function isSource(item: AttributionItem): item is AttributedSource {
-  return typeof item === 'object' && !Array.isArray(item) && 'attribution' in item;
+function isEntry(value: unknown): value is Attribution {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as { text?: unknown }).text === 'string'
+  );
 }
 
-function flatten(items: readonly AttributionItem[]): Attribution[] {
-  const result: Attribution[] = [];
-  const push = (item: Attribution) => {
-    const duplicate = result.some(
-      (seen) => seen.text === item.text && seen.url === item.url && seen.licence === item.licence,
-    );
-    if (!duplicate) {
-      result.push(item);
+function sameEntry(a: Attribution, b: Attribution): boolean {
+  return a.text === b.text && a.url === b.url && a.licence === b.licence;
+}
+
+function pushEntry(result: Attribution[], entry: Attribution): void {
+  if (!result.some((seen) => sameEntry(seen, entry))) {
+    result.push(entry);
+  }
+}
+
+function collectInto(result: Attribution[], value: unknown): void {
+  if (isAttributed(value)) {
+    for (const entry of value.attribution) {
+      if (isEntry(entry)) {
+        pushEntry(result, entry);
+      }
     }
-  };
-  for (const item of items) {
-    if (Array.isArray(item)) {
-      item.forEach(push);
-    } else if (isSource(item)) {
-      item.attribution.forEach(push);
-    } else if (!isOptions(item)) {
-      push(item as Attribution);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const child of value) {
+      collectInto(result, child);
+    }
+    return;
+  }
+  if (isEntry(value)) {
+    pushEntry(result, value);
+  }
+}
+
+/**
+ * Collect deduplicated attribution entries from entries, lists, and loaded sources.
+ * Trailing `AttributionOptions` objects are ignored.
+ *
+ * @param items Attribution entries, lists, or attributed data sources.
+ */
+export function collectAttribution(items: readonly AttributionItem[]): Attribution[] {
+  const result: Attribution[] = [];
+  collectInto(result, items);
+  return result;
+}
+
+/** A draw layer that reports the attributed data sources it draws (for diagnostics). */
+export interface SourcedDraw extends Draw {
+  /** Attributed data sources drawn by this layer (static sources plus any resolved during draw). */
+  readonly sources: readonly AttributedSource[];
+}
+
+function collectSources(value: unknown, result: AttributedSource[]): void {
+  if (isAttributed(value)) {
+    if (!result.includes(value)) {
+      result.push(value);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const child of value) {
+      collectSources(child, result);
     }
   }
-  return result;
+}
+
+/**
+ * Attach attributed sources to a layer function under a non-enumerable `sources`
+ * property. Non-attributed values (and nested arrays of values) are ignored; static
+ * sources are listed immediately, and dynamic layers (per-frame resolvers/baked
+ * basemaps) append resolved attributed data to the same array when drawn.
+ *
+ * @param layer Draw layer to tag.
+ * @param sources Attributed sources (or nested arrays) the layer may draw.
+ */
+export function attachSources<T extends Draw>(
+  layer: T,
+  sources: readonly (unknown | undefined)[] = [],
+): T & SourcedDraw {
+  const list: AttributedSource[] = [];
+  collectSources(sources, list);
+  Object.defineProperty(layer, 'sources', {
+    value: list,
+    enumerable: false,
+    configurable: true,
+  });
+  return layer as T & SourcedDraw;
+}
+
+function isOptions(item: AttributionItem): item is AttributionOptions {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    !Array.isArray(item) &&
+    !isEntry(item) &&
+    !isAttributed(item)
+  );
 }
 
 function splitItems(items: readonly AttributionItem[]): {
@@ -104,7 +188,7 @@ function splitItems(items: readonly AttributionItem[]): {
   const last = items.at(-1);
   const hasOptions = last !== undefined && isOptions(last);
   return {
-    entries: flatten(hasOptions ? items.slice(0, -1) : items),
+    entries: collectAttribution(hasOptions ? items.slice(0, -1) : items),
     options: hasOptions ? (last as AttributionOptions) : {},
   };
 }

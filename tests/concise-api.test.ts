@@ -5,6 +5,7 @@ import {
   cameraForSpan,
   Frame,
   fromCenter,
+  type GeoJSONFeatureCollection,
   geologyVideo,
   journeyCamera,
   journeyCameraAt,
@@ -112,7 +113,7 @@ describe('transitLine layer', () => {
   });
 });
 
-const ROAD_DATA = {
+const ROAD_DATA: GeoJSONFeatureCollection = {
   type: 'FeatureCollection',
   features: [
     {
@@ -130,16 +131,16 @@ const ROAD_DATA = {
 };
 
 describe('basemapLayer', () => {
-  test('clears, then draws the OSM basemap at the given opacity', () => {
+  test('draws the OSM basemap at the given opacity without clearing', () => {
     const { frame, calls, writes } = makeFrame();
     basemapLayer(ROAD_DATA, { variant: 'light', alpha: 0.5 })(frame);
-    expect(callNames(calls)).toContain('fillRect');
+    expect(callNames(calls)).not.toContain('fillRect');
     expect(writes.some((write) => write.name === 'globalAlpha' && write.value === 0.5)).toBe(true);
   });
 });
 
 describe('worldLayer', () => {
-  test('draws clear, grid, countries, and borders in order', () => {
+  test('draws grid, countries, and borders in order without clearing', () => {
     const calls: string[] = [];
     const countries = { type: 'FeatureCollection' as const, features: [] };
     const borders = { type: 'FeatureCollection' as const, features: [] };
@@ -158,7 +159,7 @@ describe('worldLayer', () => {
         borders: false,
       },
     )(frame);
-    expect(calls).toEqual(['clear:#water', 'grid', 'geo:countries:{"fill":"#land"}']);
+    expect(calls).toEqual(['grid', 'geo:countries:{"fill":"#land"}']);
   });
 });
 
@@ -266,11 +267,15 @@ describe('geology label helpers and video', () => {
 });
 
 describe('printMapKit', () => {
-  test('bundles theme and pin/station styles', () => {
+  test('bundles theme, pin/station styles, and basemap options', () => {
     const kit = printMapKit({ pinMetres: 120 });
     expect(kit.pinStyle.metres).toBe(120);
     expect(kit.flightPinStyle.size).toBe(88);
     expect(kit.stationStyle.radius).toBe(14);
     expect(kit.theme.background).toBe('#f4f2ec');
+    expect(kit.basemapOptions).toEqual({
+      variant: 'light',
+      styles: { building: { fill: '#dfdbd1' }, road_path: { stroke: '#cec8bb' } },
+    });
   });
 });

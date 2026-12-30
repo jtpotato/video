@@ -4,6 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import { type Camera3D, type Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import { createProjector3D, type ProjectedPoint3D, type Projector3D } from '../core/projector3d.ts';
+import { isAttributed } from '../draw/attribution.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from './geojson.ts';
 import {
   type GeoBounds,
@@ -1334,6 +1335,9 @@ function pushFeatureFaces(pass: FacePass, entry: CompiledFeature): void {
  * });
  */
 export function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void {
+  if (isAttributed(data)) {
+    frame.credit(data);
+  }
   const highlight = normalizeHighlight(options.highlight);
   const camera = options.camera ?? frame.camera3d;
   const context: RenderContext = {

@@ -4,6 +4,7 @@ import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
 import { screenToWorld } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createPath2D } from '../core/platform.ts';
+import { isAttributed } from '../draw/attribution.ts';
 import { drawCachedLayer } from '../draw/layer-cache.ts';
 import { applyShapeStyle, type ShapeStyle, toShapeStyle } from '../draw/shapes.ts';
 import { type LonLat, lonLatToWorld } from './projection.ts';
@@ -962,6 +963,9 @@ function drawGroup(state: GroupDraw, group: StyleGroup): void {
  * @param style Style options; stroke widths are screen pixels.
  */
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
+  if (isAttributed(data)) {
+    frame.credit(data);
+  }
   const draw = () => {
     const { camera: _camera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
     const baseStyle = toShapeStyle(rest);
@@ -1091,7 +1095,7 @@ function drawLonLabels(frame: Frame, grid: GraticuleGrid): void {
   const y = frame.height - frame.safe.bottom - 10;
   const inset = frame.safe.left + 30;
   for (let lon = -180; lon <= 180; lon += grid.step) {
-    const [sx] = frame.toScreen(lonLatToWorld([lon, 0] as LonLat), grid.camera);
+    const [sx] = frame.worldToScreen(lonLatToWorld([lon, 0] as LonLat), grid.camera);
     if (sx > inset && sx < frame.width - frame.safe.right - 30) {
       const suffix = hemisphere(lon, 'W', 'E');
       frame.text(`${Math.abs(lon)}°${suffix}`, sx, y, style);
@@ -1105,7 +1109,7 @@ function drawLatLabels(frame: Frame, grid: GraticuleGrid): void {
   const top = frame.safe.top + 20;
   const bottom = frame.height - frame.safe.bottom - 20;
   for (let lat = -75; lat <= 75; lat += grid.step) {
-    const [, sy] = frame.toScreen(lonLatToWorld([0, lat] as LonLat), grid.camera);
+    const [, sy] = frame.worldToScreen(lonLatToWorld([0, lat] as LonLat), grid.camera);
     if (sy > top && sy < bottom) {
       const suffix = hemisphere(lat, 'S', 'N');
       frame.text(`${Math.abs(lat)}°${suffix}`, x, sy, style);

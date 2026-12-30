@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { createCanvas } from '@napi-rs/canvas';
+import { attachAttribution } from '@video/data';
 import {
   boundsDepthBand,
   cameraTargetDepth,
@@ -9,6 +10,7 @@ import {
   depthBlurWeight,
   depthToLocation,
   Frame,
+  type GeoJSONFeatureCollection,
   resetCanvasPlatform,
   resolveDepthBlurSettings,
 } from '@video/renderer';
@@ -180,5 +182,26 @@ describe('bounds focus', () => {
     expect(depthBlurAmount(band.focus, settings)).toBe(0);
     expect(depthBlurAmount(band.near + 1, settings)).toBe(0);
     expect(depthBlurAmount(band.far - 1, settings)).toBe(0);
+  });
+});
+
+describe('bokeh credit sink', () => {
+  test('credits drawn inside the bokeh child frame propagate to the outer frame', () => {
+    const canvas = createCanvas(viewport.width, viewport.height);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const frame = new Frame(ctx, {
+      width: viewport.width,
+      height: viewport.height,
+      time: 0,
+      camera3d: camera,
+    });
+    const data = attachAttribution(
+      { type: 'FeatureCollection', features: [] } as GeoJSONFeatureCollection,
+      [{ text: 'Bokeh geology' }],
+    );
+    frame.bokeh({ focus: [camera.lon, camera.lat] }, (scene) => {
+      scene.geo(data);
+    });
+    expect(frame.credits).toEqual([{ text: 'Bokeh geology' }]);
   });
 });

@@ -1,7 +1,9 @@
 /** @layout Default theme, light print preset, and partial theme overrides */
 
+import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
+import type { ShapeStyle } from './shapes.ts';
 
 /** Theme colors, fonts, and type scale used by `Frame` and the drawing helpers. */
 export interface Theme {
@@ -40,6 +42,10 @@ export interface Theme {
     /** Label size in pixels (default 26). */
     label: number;
   };
+  /** Default OSM basemap palette for `f.osm()` / `basemapLayer()` (default `'dark'`). */
+  mapVariant: OsmVariant;
+  /** Per-layer OSM basemap style overrides merged over the palette (default `{}`). */
+  mapStyles: Partial<Record<OsmLayer, ShapeStyle>>;
 }
 
 /** Default dark theme used when `video()` has no `theme` override. */
@@ -62,6 +68,8 @@ export const defaultTheme: Theme = {
     body: 36,
     label: 26,
   },
+  mapVariant: 'dark',
+  mapStyles: {},
 };
 
 /** Partial theme overrides, including partial `fontSize` overrides. */
@@ -90,7 +98,13 @@ export const lightPrintPalette = {
   amber: '#d98a2b',
 } as const;
 
-/** Light print theme preset: warm paper ground, ink foreground, muted blue accent. */
+/** Warm light-print OSM overrides (building warmth + road_path ink). */
+export const printBasemapStyles: Partial<Record<OsmLayer, ShapeStyle>> = {
+  building: { fill: '#dfdbd1' },
+  road_path: { stroke: '#cec8bb' },
+};
+
+/** Light print theme preset: warm paper ground, ink foreground, muted blue accent, light basemap. */
 export const lightPrintTheme: ThemeOverrides = {
   background: lightPrintPalette.paper,
   water: lightPrintPalette.water,
@@ -102,6 +116,8 @@ export const lightPrintTheme: ThemeOverrides = {
   grid: lightPrintPalette.grid,
   plate: '#ffffff',
   plateBorder: 'rgba(28, 36, 48, 0.14)',
+  mapVariant: 'light',
+  mapStyles: printBasemapStyles,
 };
 
 /** Station code pill for light print maps: white pill, hairline border, ink text. */
@@ -132,9 +148,17 @@ export const printPinStyle: PinStyle = {
   shadow: { color: 'rgba(28, 36, 48, 0.22)', blur: 16, offsetY: 5 },
 };
 
+/** OSM palette options matching a theme (for frame-less baked basemaps). */
+export interface PrintBasemapOptions {
+  /** Built-in OSM palette variant. */
+  variant: OsmVariant;
+  /** Per-layer OSM style overrides. */
+  styles: Partial<Record<OsmLayer, ShapeStyle>>;
+}
+
 /** Options for `printMapKit()`. */
 export interface PrintMapKitOptions {
-  /** Avatar image shown in the travelling pin head. */
+  /** Avatar image for the travelling pin head (optional; omit for pinless scenes). */
   avatar?: PinStyle['image'];
   /** Ground-metre pin size for street-level maps (default 160). */
   pinMetres?: number;
@@ -142,9 +166,11 @@ export interface PrintMapKitOptions {
   theme?: ThemeOverrides;
   /** Extra pin style overrides. */
   pin?: Partial<PinStyle>;
+  /** Extra basemap layer style overrides merged over `printBasemapStyles`. */
+  basemap?: Partial<Record<OsmLayer, ShapeStyle>>;
 }
 
-/** Light print map theme plus reusable pin and station styles from `printMapKit()`. */
+/** Light print map theme plus reusable pin, station, and basemap styles from `printMapKit()`. */
 export interface PrintMapKit {
   /** Light print theme overrides. */
   theme: ThemeOverrides;
@@ -154,20 +180,28 @@ export interface PrintMapKit {
   pinStyle: PinStyle;
   /** Screen-sized pin for world/flight maps (no ground metres, 88px). */
   flightPinStyle: PinStyle;
+  /** OSM palette options matching `theme`, for `bakeOsmBasemap` / `createBakedBasemap`. */
+  basemapOptions: PrintBasemapOptions;
 }
 
 /**
- * Bundle the light print map look: theme overrides, station badge style, a ground-sized
- * avatar pin, and a screen-sized pin for world maps.
+ * Light print theme overrides only (no pins, no avatar, no basemap load).
  *
- * @param options Avatar image, pin size, and extra theme/pin overrides.
- *
- * @example
- * ```ts
- * const { theme, stationStyle, pinStyle, flightPinStyle } = printMapKit({ avatar });
- * ```
+ * @param overrides Extra theme overrides merged over `lightPrintTheme`.
  */
-export function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit {
+export function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides {
+  return {
+    ...lightPrintTheme,
+    ...overrides,
+    mapVariant: overrides.mapVariant ?? 'light',
+    mapStyles: { ...printBasemapStyles, ...overrides.mapStyles },
+  };
+}
+
+function printPinStyles(options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'>): {
+  pinStyle: PinStyle;
+  flightPinStyle: PinStyle;
+} {
   const pinStyle: PinStyle = {
     ...printPinStyle,
     metres: options.pinMetres ?? 160,
@@ -175,9 +209,49 @@ export function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit {
     ...options.pin,
   };
   return {
-    theme: options.theme ? { ...lightPrintTheme, ...options.theme } : lightPrintTheme,
-    stationStyle: printStationStyle,
     pinStyle,
     flightPinStyle: { ...pinStyle, metres: undefined, size: 88 },
+  };
+}
+
+/**
+ * Pin styles only (no theme, no avatar required).
+ *
+ * @param options Avatar image, pin size, and extra pin overrides.
+ */
+export function printPinKit(
+  options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {},
+): Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'> {
+  return printPinStyles(options);
+}
+
+/**
+ * Bundle the light print map look: theme overrides (including the light basemap
+ * palette), station badge style, a ground-sized avatar pin, a screen-sized pin for
+ * world maps, and `basemapOptions` for frame-less baked basemaps. `avatar` is optional.
+ *
+ * @param options Avatar image, pin size, and extra theme/pin/basemap overrides.
+ *
+ * @example
+ * ```ts
+ * const { theme, stationStyle, pinStyle, flightPinStyle, basemapOptions } = printMapKit();
+ * ```
+ */
+export function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit {
+  const theme = printTheme({
+    ...options.theme,
+    mapVariant: options.theme?.mapVariant ?? 'light',
+    mapStyles: { ...options.theme?.mapStyles, ...options.basemap },
+  });
+  const { pinStyle, flightPinStyle } = printPinStyles(options);
+  return {
+    theme,
+    stationStyle: printStationStyle,
+    pinStyle,
+    flightPinStyle,
+    basemapOptions: {
+      variant: theme.mapVariant ?? 'light',
+      styles: theme.mapStyles ?? printBasemapStyles,
+    },
   };
 }
