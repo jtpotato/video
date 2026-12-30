@@ -28,7 +28,7 @@ import {
   type VideoSpec,
 } from '@video/renderer';
 
-function rawVideo(overrides: Partial<VideoSpec> = {}): VideoSpec {
+function rawVideo(overrides: Record<string, unknown> = {}): VideoSpec {
   return {
     name: 'raw',
     width: 1920,
@@ -37,7 +37,7 @@ function rawVideo(overrides: Partial<VideoSpec> = {}): VideoSpec {
     duration: 1,
     render: () => {},
     ...overrides,
-  };
+  } as VideoSpec;
 }
 
 describe('formatDiagnostic()', () => {
