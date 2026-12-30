@@ -5,7 +5,7 @@ import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** One scene entry in a project's `scenes.json` registry. */
-export interface SceneDefinition {
+export interface SceneEntry {
   /** Scene name used in the preview switcher, URLs, and output filenames. */
   name: string;
   /** Video entry path relative to the project root. */
@@ -17,11 +17,11 @@ export interface SceneRegistry {
   /** Scene selected first when the preview opens without a `?scene=` parameter. */
   defaultScene: string;
   /** Scenes in registry order. */
-  scenes: SceneDefinition[];
+  scenes: SceneEntry[];
 }
 
 /** A scene definition with its absolute entry path resolved. */
-export interface ResolvedScene extends SceneDefinition {
+export interface ResolvedSceneEntry extends SceneEntry {
   /** Absolute path to the video entry file. */
   path: string;
 }
@@ -55,7 +55,7 @@ function validateSceneName(name: string, path: string): void {
   }
 }
 
-function parseScenes(value: unknown, path: string): SceneDefinition[] {
+function parseScenes(value: unknown, path: string): SceneEntry[] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`${path} must contain a "scenes" object mapping names to entry files`);
   }
@@ -72,7 +72,7 @@ function parseScenes(value: unknown, path: string): SceneDefinition[] {
   });
 }
 
-function parseDefault(value: unknown, scenes: SceneDefinition[], path: string): string {
+function parseDefault(value: unknown, scenes: SceneEntry[], path: string): string {
   if (value === undefined) {
     return scenes[0]!.name;
   }
@@ -85,7 +85,7 @@ function parseDefault(value: unknown, scenes: SceneDefinition[], path: string): 
   return value;
 }
 
-function assertEntryExists(root: string, scene: SceneDefinition, source: string): void {
+function assertEntryExists(root: string, scene: SceneEntry, source: string): void {
   if (!existsSync(resolve(root, scene.entry))) {
     throw new Error(`Missing video entry "${scene.entry}" for scene "${scene.name}" in ${source}`);
   }
@@ -99,7 +99,7 @@ function assertEntryExists(root: string, scene: SceneDefinition, source: string)
 export function loadSceneRegistry(root: string): SceneRegistry {
   const registryPath = resolve(root, REGISTRY_FILE);
   if (!existsSync(registryPath)) {
-    const fallback: SceneDefinition = { name: 'default', entry: DEFAULT_ENTRY };
+    const fallback: SceneEntry = { name: 'default', entry: DEFAULT_ENTRY };
     assertEntryExists(root, fallback, `${root} (no ${REGISTRY_FILE} found)`);
     return { defaultScene: fallback.name, scenes: [fallback] };
   }
@@ -121,7 +121,7 @@ function entrySceneName(entry: string): string {
 }
 
 /** Order the default scene first so previews start painting before the others finish loading. */
-function defaultSceneFirst(registry: SceneRegistry): SceneDefinition[] {
+function defaultSceneFirst(registry: SceneRegistry): SceneEntry[] {
   const first = registry.scenes.find((scene) => scene.name === registry.defaultScene);
   return first ? [first, ...registry.scenes.filter((scene) => scene !== first)] : registry.scenes;
 }
@@ -150,7 +150,7 @@ export async function prefetchScenes(root: string): Promise<void> {
  * @param root Video project directory.
  * @param entries Explicit entry paths; empty uses the project's scene registry.
  */
-export function resolveCliScenes(root: string, entries: string[]): ResolvedScene[] {
+export function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[] {
   if (entries.length === 0) {
     const registry = loadSceneRegistry(root);
     return registry.scenes.map((scene) => ({ ...scene, path: resolve(root, scene.entry) }));

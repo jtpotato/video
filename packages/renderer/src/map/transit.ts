@@ -4,6 +4,7 @@ import type { Easing } from '../core/animation.ts';
 import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { Draw, TimeRef } from '../core/scene.ts';
+import type { LabelConfig } from '../draw/label.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
@@ -363,6 +364,15 @@ export interface StationOptions {
 
 /** Reusable station style without the per-call location, label, code, camera, and pulse. */
 export type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+
+/** Reusable station badge visuals only (no location, code, pulse, or label). */
+export type StationBadge = Pick<
+  StationStyle,
+  'radius' | 'color' | 'fill' | 'dotColor' | 'ringWidth' | 'alpha' | 'glow' | 'halo' | 'codeStyle'
+> & { code?: string };
+
+/** Complete station specification: badge style + code + label config. */
+export interface StationSpec extends StationBadge, LabelConfig {}
 
 interface StationDraw {
   at: Vec2;

@@ -17,8 +17,12 @@ import {
   type Vec2,
 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { TimeRef } from '../core/scene.ts';
-import { resolveMarkerTime } from '../core/timeline.ts';
+import {
+  type MarkerSource,
+  mergeMarkers,
+  resolveMarkerTime,
+  type TimeRef,
+} from '../core/timeline.ts';
 import { drawPlaceLabel, type PlaceLabel, type PlaceLabelOptions } from '../draw/place-label.ts';
 import { cachedWorldGeometry } from './geometry-cache.ts';
 import {
@@ -317,7 +321,7 @@ export interface JourneyResult {
 
 interface TimingContext {
   time: number;
-  markers: Record<string, number>;
+  markers: MarkerSource;
 }
 
 interface TimingWindow {
@@ -326,11 +330,7 @@ interface TimingWindow {
   raw: number;
 }
 
-function timeOf(
-  ref: TimeRef | undefined,
-  fallback: number,
-  markers: Record<string, number>,
-): number {
+function timeOf(ref: TimeRef | undefined, fallback: number, markers: MarkerSource): number {
   if (ref === undefined) {
     return fallback;
   }
@@ -383,7 +383,7 @@ function resolveTimedLeg(
 function resolveTimed(
   spec: JourneyOptions,
   time: number,
-  markers: Record<string, number>,
+  markers: MarkerSource,
 ): ResolvedJourneyLeg[] {
   const context: TimingContext = { time, markers };
   const legs: ResolvedJourneyLeg[] = [];
@@ -459,7 +459,7 @@ function overallProgress(legs: ResolvedJourneyLeg[]): number {
 export function resolveJourney(
   spec: JourneyOptions,
   time: number,
-  markers: Record<string, number> = {},
+  markers: MarkerSource = {},
 ): ResolvedJourney {
   const explicit = spec.progress !== undefined;
   const legs = explicit
@@ -982,7 +982,7 @@ export interface JourneyCameraOptions {
    * Named timeline markers for marker-name journey starts and ends (default none).
    * `journeyCamera()` also reads `frame.markers` per frame and merges them over these.
    */
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
 }
 
 /** Options for `journeyCameraAt()`. */
@@ -1002,7 +1002,7 @@ export interface JourneyCamera {
    * @param viewport Viewport size in pixels (default 1920×1080).
    * @param markers Named timeline markers (default `options.markers`).
    */
-  at(time: number, viewport?: Size, markers?: Record<string, number>): Camera;
+  at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
 }
 
 function asJourneySpec(spec: JourneyOptions | readonly JourneyLeg[]): JourneyOptions {
@@ -1102,7 +1102,7 @@ export function journeyCamera(
   const at = (
     time: number,
     viewport: Size = { width: 1920, height: 1080 },
-    markers?: Record<string, number>,
+    markers?: MarkerSource,
   ): Camera =>
     journeyCameraAt(spec, time, {
       ...options,
@@ -1113,7 +1113,7 @@ export function journeyCamera(
     journeyCameraAt(spec, frame.time, {
       ...options,
       viewport: frame.size,
-      markers: { ...options.markers, ...frame.markers },
+      markers: mergeMarkers(options.markers, frame.markers),
     })) as JourneyCamera;
   camera.at = at;
   return camera;

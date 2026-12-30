@@ -176,7 +176,7 @@ Project scene registry (`scenes.json`), CLI scene resolution, and per-scene outp
 
 Source: `packages/renderer/src/host/scenes.ts`, `packages/renderer/src/host/init.ts`
 
-### `SceneDefinition`
+### `SceneEntry`
 
 One scene entry in a project's `scenes.json` registry.
 
@@ -192,13 +192,13 @@ A project's scene registry loaded from `scenes.json` (or the `src/video.ts` fall
 | Field          | Type                | Description                                                                |
 | -------------- | ------------------- | -------------------------------------------------------------------------- |
 | `defaultScene` | `string`            | Scene selected first when the preview opens without a `?scene=` parameter. |
-| `scenes`       | `SceneDefinition[]` | Scenes in registry order.                                                  |
+| `scenes`       | `SceneEntry[]` | Scenes in registry order.                                                  |
 
-### `ResolvedScene`
+### `ResolvedSceneEntry`
 
 A scene definition with its absolute entry path resolved.
 
-Extends `SceneDefinition`.
+Extends `SceneEntry`.
 
 | Field  | Type     | Description                            |
 | ------ | -------- | -------------------------------------- |
@@ -241,7 +241,7 @@ function prefetchScenes(root: string): Promise<void>
 Resolve CLI entries (or the project's registry when no entries are given) to scenes.
 
 ```ts
-function resolveCliScenes(root: string, entries: string[]): ResolvedScene[]
+function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[]
 ```
 
 | Parameter | Type       | Description                                                    |

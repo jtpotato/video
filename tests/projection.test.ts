@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  type BBox,
   cameraForBounds,
+  type GeoBounds,
   type GeoJSONGeometry,
   geometryBounds,
   lonLatBounds,
   lonLatToBounds,
   lonLatToWorld,
+  toBBoxTuple,
+  validateGeoBounds,
   WORLD_SIZE,
   worldToLonLat,
 } from '@video/renderer';
@@ -97,5 +101,35 @@ describe('lonLatBounds', () => {
 
   test('rejects an empty list', () => {
     expect(() => lonLatBounds([])).toThrow('at least one location');
+  });
+});
+
+describe('canonical bounds', () => {
+  test('toBBoxTuple normalizes objects and tuples and ignores padding', () => {
+    expect(toBBoxTuple({ west: 1, south: 2, east: 3, north: 4, padding: 0.2 })).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(toBBoxTuple([1, 2, 3, 4, 0.2])).toEqual([1, 2, 3, 4]);
+    const box: BBox = [1, 2, 3, 4] as const;
+    const bounds: GeoBounds = box;
+    expect(validateGeoBounds(bounds)).toEqual({ west: 1, south: 2, east: 3, north: 4 });
+  });
+
+  test('validateGeoBounds rejects non-finite and inverted bounds', () => {
+    expect(validateGeoBounds({ west: 1, south: 2, east: 3, north: 4, padding: 0.1 })).toEqual({
+      west: 1,
+      south: 2,
+      east: 3,
+      north: 4,
+    });
+    expect(() => validateGeoBounds([1, 2, 3, Number.NaN], 'osm')).toThrow(
+      'Invalid geographic bounds for osm',
+    );
+    expect(() => validateGeoBounds({ west: 3, south: 2, east: 3, north: 4 })).toThrow(
+      'west (3) must be less than east (3)',
+    );
+    expect(() => validateGeoBounds({ west: 1, south: 5, east: 3, north: 4 })).toThrow(
+      'south (5) must be less than north (4)',
+    );
   });
 });

@@ -1,23 +1,22 @@
-/** @layout Scene windows, sequence composition, and reveal helpers */
+/** @layout Scene windows, sequence composition, reveal helpers, and scene-tree walking */
 
 import { type Easing, fadeWindow } from './animation.ts';
 import type { Frame } from './frame.ts';
-import { resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
-/** A time in seconds, or the name of a timeline marker resolved via `frame.at()`. */
-export type TimeRef = number | string;
+export type { RelativeTime, TimeRef } from './timeline.ts';
 
 /** Options for `reveal()` and `scene()` fade windows. */
 export interface RevealOptions {
-  /** Time when the fade-in starts (seconds or marker name, default 0). */
+  /** Start time: seconds, marker name, or `[name, offset]` (default 0). */
   in?: TimeRef;
-  /** Time when the fade-out starts; omit to stay visible to the end. */
+  /** Fade-out start; omit to stay visible. */
   out?: TimeRef;
   /** Fade-in duration in seconds (default 0.5). */
   fadeIn?: number;
   /** Fade-out duration in seconds (default 0.5). */
   fadeOut?: number;
-  /** Easing function for fades (default `easeOutCubic`). */
+  /** Easing for fades (default `FADE_EASE` = `easeOutCubic`). */
   ease?: Easing;
 }
 
@@ -34,22 +33,61 @@ export type Draw = (frame: Frame) => void;
 
 /**
  * Compact scene window for `render`: `[in, draw]`, `[in, out, draw]`, or
- * `[in, out, draw, [fadeIn, fadeOut]]` (times are seconds or marker names).
+ * `[in, out, draw, [fadeIn, fadeOut]]` (times are seconds, marker names, or
+ * `[name, offset]` relative references).
  */
-export type SceneWindow =
-  | [inAt: TimeRef, draw: Draw]
-  | [inAt: TimeRef, outAt: TimeRef, draw: Draw]
-  | [inAt: TimeRef, outAt: TimeRef, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
+export type SceneWindow<K extends string = string> =
+  | [inAt: TimeRef<K>, draw: Draw]
+  | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw]
+  | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
 
 /** A continuous layer, a time-windowed scene, or a compact window tuple. */
-export type SceneLayer = Scene | Draw | SceneWindow | SceneLayer[];
+export type SceneLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | SceneLayer<K>[];
+
+/** Symbol key under which `sequence()` exposes its flattened `(Scene | Draw)[]` list. */
+export const SEQUENCE_LAYERS: unique symbol = Symbol('video.sequenceLayers');
+
+/** Draw function returned by `sequence()`, carrying its flattened layers for validation/audits. */
+export type SequencedDraw = Draw & {
+  readonly [SEQUENCE_LAYERS]?: readonly (Scene | Draw)[];
+};
+
+/** One entry in the flattened render tree. */
+export interface SceneTreeEntry {
+  /** Scene/window metadata when this entry came from a `Scene`/window; undefined for plain Draw. */
+  scene?: Scene;
+  /** Draw function to call; for a Scene this is `scene.draw`. */
+  draw: Draw;
+  /** Path indices into the render tree, e.g. `[2, 0]`. */
+  path: number[];
+}
+
+/** One time reference found in the render tree (used by D5 `validateVideo`). */
+export interface SceneTimeRef {
+  /** The marker name / relative tuple as written (numbers are skipped by validation). */
+  ref: TimeRef;
+  /** Which Scene field the ref belongs to. */
+  field: 'in' | 'out';
+  /** Path indices into the render tree, e.g. `[2, 0]`. */
+  path: number[];
+  /** Scene/window metadata when available. */
+  scene?: Scene;
+}
 
 function resolveTime(frame: Frame, ref: TimeRef): number {
   return resolveMarkerTime(ref, frame.markers);
 }
 
 function isTimeRef(value: unknown): value is TimeRef {
-  return typeof value === 'number' || typeof value === 'string';
+  if (typeof value === 'number' || typeof value === 'string') {
+    return true;
+  }
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    typeof value[0] === 'string' &&
+    typeof value[1] === 'number'
+  );
 }
 
 function isWindow(value: unknown): value is SceneWindow {
@@ -57,6 +95,15 @@ function isWindow(value: unknown): value is SceneWindow {
     return false;
   }
   return typeof (value.length === 4 ? value[2] : value[value.length - 1]) === 'function';
+}
+
+function isScene(value: unknown): value is Scene {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as Scene).draw === 'function'
+  );
 }
 
 function windowToScene(window: SceneWindow): Scene {
@@ -73,6 +120,13 @@ function windowToScene(window: SceneWindow): Scene {
     fadeIn: window[3][0],
     fadeOut: window[3][1],
   };
+}
+
+function sequenceLayersOf(layer: unknown): readonly (Scene | Draw)[] | undefined {
+  if (typeof layer !== 'function') {
+    return undefined;
+  }
+  return (layer as SequencedDraw)[SEQUENCE_LAYERS];
 }
 
 /**
@@ -109,18 +163,22 @@ export function reveal(frame: Frame, options: RevealOptions, draw: () => void): 
   frame.withAlpha(alpha, draw);
 }
 
+function isRevealOptions(value: TimeRef | RevealOptions): value is RevealOptions {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Declare a time-windowed scene; accepts options or compact `(in, out?, draw)` arguments.
  *
- * @param inAt Start time in seconds or a timeline marker name, or a `RevealOptions` object.
- * @param outAt End time in seconds or a timeline marker name, or the draw function for the 2-argument form.
+ * @param inAt Start time (seconds, marker name, or `[name, offset]`), or a `RevealOptions` object.
+ * @param outAt End time, or the draw function for the 2-argument form.
  * @param draw Draw function for the scene.
  */
 export function scene(inAt: TimeRef, draw: Draw): Scene;
 export function scene(inAt: TimeRef, outAt: TimeRef, draw: Draw): Scene;
 export function scene(options: RevealOptions & { name?: string }, draw: Draw): Scene;
 export function scene(a: TimeRef | RevealOptions, b: TimeRef | Draw, c?: Draw): Scene {
-  if (typeof a === 'object') {
+  if (isRevealOptions(a)) {
     return { ...a, draw: b as Draw };
   }
   if (typeof b === 'function') {
@@ -136,6 +194,8 @@ function flatten(layers: SceneLayer[]): (Scene | Draw)[] {
       result.push(windowToScene(layer));
     } else if (Array.isArray(layer)) {
       result.push(...flatten(layer));
+    } else if (typeof layer === 'function' && sequenceLayersOf(layer) !== undefined) {
+      result.push(...sequenceLayersOf(layer)!);
     } else {
       result.push(layer);
     }
@@ -147,22 +207,14 @@ function flatten(layers: SceneLayer[]): (Scene | Draw)[] {
  * Compose layers in draw order. Plain functions draw every frame; `scene()` layers
  * are faded in/out automatically and skipped outside their window.
  *
- * ```ts
- * export const video: VideoSpec = {
- *   ...,
- *   render: sequence(
- *     drawBackground,
- *     scene({ in: 0.2, out: 'zoomEurope' }, drawTitle),
- *     scene({ in: 'drawRoute', out: 'outro' }, drawRouteLayer),
- *   ),
- * };
- * ```
+ * The returned draw function exposes its flattened layers under `SEQUENCE_LAYERS`
+ * (non-enumerably) so validation and audits can walk through it.
  *
  * @param layers Continuous draw functions, `scene()` layers, compact window tuples, or nested arrays.
  */
-export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
+export function sequence(...layers: SceneLayer[]): SequencedDraw {
   const ordered = flatten(layers);
-  return (frame) => {
+  const draw: Draw = (frame) => {
     for (const layer of ordered) {
       if (typeof layer === 'function') {
         layer(frame);
@@ -171,4 +223,92 @@ export function sequence(...layers: SceneLayer[]): (frame: Frame) => void {
       }
     }
   };
+  Object.defineProperty(draw, SEQUENCE_LAYERS, { value: ordered, enumerable: false });
+  return draw as SequencedDraw;
+}
+
+function walkAt(layer: SceneLayer, path: number[], visit: (entry: SceneTreeEntry) => void): void {
+  if (Array.isArray(layer)) {
+    if (isWindow(layer)) {
+      const sceneValue = windowToScene(layer);
+      visit({ scene: sceneValue, draw: sceneValue.draw, path });
+      return;
+    }
+    layer.forEach((child, index) => walkAt(child, [...path, index], visit));
+    return;
+  }
+  if (typeof layer === 'function') {
+    const nested = sequenceLayersOf(layer);
+    if (nested !== undefined) {
+      nested.forEach((child, index) => walkAt(child, [...path, index], visit));
+      return;
+    }
+    visit({ draw: layer, path });
+    return;
+  }
+  if (isScene(layer)) {
+    visit({ scene: layer, draw: layer.draw, path });
+  }
+}
+
+/**
+ * Walk the render tree in draw order: nested arrays, scene windows, Scene objects,
+ * and `SEQUENCE_LAYERS`-tagged `sequence()` results. Plain opaque functions are
+ * leaves with `scene: undefined`. `path` indices refer to the original tree.
+ *
+ * @param layer Render layer to walk.
+ * @param visit Callback invoked for each draw entry in draw order.
+ */
+export function walkSceneTree(layer: SceneLayer, visit: (entry: SceneTreeEntry) => void): void {
+  walkAt(layer, [], visit);
+}
+
+/**
+ * Thin wrapper over `walkSceneTree` visiting only draw functions.
+ *
+ * @param layer Render layer to walk.
+ * @param visit Callback invoked for each draw function in draw order.
+ */
+export function walkLayers(layer: SceneLayer, visit: (draw: Draw) => void): void {
+  walkSceneTree(layer, (entry) => visit(entry.draw));
+}
+
+/**
+ * Collect every marker-name/relative time reference from Scene/window entries (numbers skipped).
+ *
+ * @param layer Render layer to inspect.
+ */
+export function sceneTimeRefs(layer: SceneLayer): SceneTimeRef[] {
+  const refs: SceneTimeRef[] = [];
+  walkSceneTree(layer, (entry) => {
+    if (entry.scene === undefined) {
+      return;
+    }
+    for (const field of ['in', 'out'] as const) {
+      const ref = entry.scene[field];
+      if (ref !== undefined && typeof ref !== 'number') {
+        refs.push({ ref, field, path: entry.path, scene: entry.scene });
+      }
+    }
+  });
+  return refs;
+}
+
+/**
+ * Resolve every marker/relative time reference in scene windows and scene objects
+ * at construction; throws the standard unknown-marker error with `context`.
+ * Walks through `sequence()` results via `SEQUENCE_LAYERS`; opaque functions are leaves.
+ *
+ * @param layer Render layer to validate.
+ * @param markers Marker source (`timeline()` result or plain map).
+ * @param context Optional owner name shown in error messages (e.g. the video name).
+ */
+export function validateSceneTimes(
+  layer: SceneLayer,
+  markers: MarkerSource,
+  context?: string,
+): void {
+  for (const ref of sceneTimeRefs(layer)) {
+    resolveMarkerTime(ref.ref, markers, context);
+  }
 }

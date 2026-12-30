@@ -1,5 +1,6 @@
 /** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
 
+import { markerEntries, type MarkerSource } from '../core/timeline.ts';
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { createPreviewActions } from './preview-actions.ts';
 import { PREVIEW_STYLES } from './preview-styles.ts';
@@ -9,7 +10,7 @@ export interface PreviewOptions {
   /** URL of an audio file to sync playback (optional). */
   audioUrl?: string;
   /** Timeline markers to jump to; defaults to `video.markers`. */
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   /** Where to append controls (default: canvas.parentElement). */
   controlsContainer?: HTMLElement;
   /** Scene name sent to the dev server's Render button (default: project default scene). */
@@ -254,15 +255,12 @@ function createScrubber(video: VideoSpec): HTMLInputElement {
   return scrub;
 }
 
-function createMarkerBar(
-  markers: Record<string, number>,
-  seek: (time: number) => void,
-): HTMLDivElement {
+function createMarkerBar(markers: MarkerSource, seek: (time: number) => void): HTMLDivElement {
   const bar = document.createElement('div');
   bar.className = 'vp-markers';
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Timeline markers');
-  for (const [name, at] of Object.entries(markers)) {
+  for (const [name, at] of markerEntries(markers)) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'vp-chip';
@@ -373,7 +371,7 @@ function mountControls(options: {
   canvas: HTMLCanvasElement;
   container?: HTMLElement;
   bar: HTMLDivElement;
-  markers: Record<string, number>;
+  markers: MarkerSource;
   seek: (time: number) => void;
 }): HTMLElement[] {
   const { canvas, container, bar, markers, seek } = options;
@@ -383,7 +381,7 @@ function mountControls(options: {
   }
   target.append(bar);
   const elements: HTMLElement[] = [bar];
-  if (Object.keys(markers).length > 0) {
+  if (markerEntries(markers).length > 0) {
     const markerBar = createMarkerBar(markers, seek);
     target.append(markerBar);
     elements.push(markerBar);

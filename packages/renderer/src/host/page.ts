@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 
 import { PREVIEW_STYLES } from './preview-styles.ts';
-import { loadSceneRegistry, type SceneDefinition } from './scenes.ts';
+import { loadSceneRegistry, type SceneEntry } from './scenes.ts';
 
 /** Resolved preview HTML entry for a video project. */
 export interface PreviewPage {
@@ -193,7 +193,7 @@ function moduleSpecifier(fromDir: string, target: string): string {
 }
 
 function previewEntrySource(
-  scenes: SceneDefinition[],
+  scenes: SceneEntry[],
   videoImports: string[],
   defaultScene: string,
 ): string {

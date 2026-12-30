@@ -11,6 +11,7 @@ import {
   journeyLayer,
   type JourneyLeg,
   keyframesPoint,
+  type MarkerSource,
   mixColor,
   mixPoint,
   peakLabels,
@@ -24,7 +25,7 @@ import {
 } from '../packages/renderer/src/index.ts';
 import { createMockCtx } from './helpers/mock-ctx.ts';
 
-function makeFrame(time = 0, markers: Record<string, number> = {}) {
+function makeFrame(time = 0, markers: MarkerSource = {}) {
   const { ctx, calls, writes } = createMockCtx();
   return {
     frame: new Frame(ctx, { width: 1920, height: 1080, time, markers }),

@@ -26,7 +26,7 @@ import { registerHostPlatform } from './platform.ts';
 import { type RenderOptions, type RenderProgress, renderVideo } from './render.ts';
 import {
   resolveCliScenes,
-  type ResolvedScene,
+  type ResolvedSceneEntry,
   type SceneOutputPaths,
   sceneOutputPaths,
 } from './scenes.ts';
@@ -204,7 +204,7 @@ function assertSingleScenePaths(args: Args, multi: boolean): void {
   }
 }
 
-async function loadSceneVideo(scene: ResolvedScene): Promise<VideoSpec> {
+async function loadSceneVideo(scene: ResolvedSceneEntry): Promise<VideoSpec> {
   const module = (await import(pathToFileURL(scene.path).href)) as { default?: VideoSpec };
   const video = module.default;
   if (!video || video.render === undefined) {
@@ -335,7 +335,7 @@ async function runRender(context: SceneContext): Promise<void> {
 }
 
 async function runScene(
-  scene: ResolvedScene,
+  scene: ResolvedSceneEntry,
   args: Args,
   multi: boolean,
   results: SceneVerifyResult[],
@@ -396,7 +396,7 @@ function mergeSceneReports(runs: { code: number; stdout: string }[]): string | u
 }
 
 async function runScenesParallel(
-  scenes: ResolvedScene[],
+  scenes: ResolvedSceneEntry[],
   argv: string[],
   json: boolean,
 ): Promise<number> {
@@ -417,7 +417,7 @@ function parseAndValidate(argv: string[]): Args {
 }
 
 async function runSerial(
-  scenes: ResolvedScene[],
+  scenes: ResolvedSceneEntry[],
   args: Args,
   multi: boolean,
 ): Promise<SceneVerifyResult[]> {

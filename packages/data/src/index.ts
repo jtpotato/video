@@ -2,9 +2,12 @@
 
 export type {
   Attribution,
+  BBox,
+  GeoBounds,
   GeoJSONFeatureCollection,
   GeoJSONGeometry,
   LonLat,
+  LonLatBounds,
   OsmLayer,
 } from '@video/renderer';
 export * from './attribution.ts';

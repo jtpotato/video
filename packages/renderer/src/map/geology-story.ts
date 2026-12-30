@@ -8,7 +8,7 @@ import {
   fitCamera3DBounds,
 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
-import { resolveMarkerTime } from '../core/timeline.ts';
+import { type MarkerSource, resolveMarkerTime } from '../core/timeline.ts';
 import { video, type VideoOptions, type VideoSpec } from '../core/video.ts';
 import type { AttributionItem } from '../draw/attribution.ts';
 import type { BokehOptions } from '../draw/bokeh.ts';
@@ -121,7 +121,7 @@ export interface GeologyStoryOptions {
    * Timeline markers used to resolve marker names in each target's `at`; stored on the
    * story and inherited by `geologyVideo()` when omitted there.
    */
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   /**
    * Total scene duration in seconds; the last target holds until then. Stored on the
    * story and inherited by `geologyVideo()` when omitted there.
@@ -191,7 +191,7 @@ export interface GeologyStory {
   /** Resolved story duration in seconds; inherited by `geologyVideo()` when omitted. */
   duration?: number;
   /** Timeline markers used to resolve target times; inherited by `geologyVideo()`. */
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   /** Viewport the camera framing was fitted to; inherited as video width/height. */
   viewport?: Size;
   /** Data attribution carried to `geologyVideo()` when omitted there. */
@@ -321,10 +321,7 @@ function validateLabelGroups(
   }
 }
 
-function resolveStarts(
-  targets: readonly GeologyTarget[],
-  markers: Record<string, number>,
-): number[] {
+function resolveStarts(targets: readonly GeologyTarget[], markers: MarkerSource): number[] {
   const starts = targets.map((target) => resolveMarkerTime(target.at, markers));
   for (let i = 1; i < starts.length; i++) {
     if (starts[i]! <= starts[i - 1]!) {
@@ -337,7 +334,7 @@ function resolveStarts(
 function resolveTargets(
   options: GeologyStoryOptions,
   data: GeoJSON,
-  markers: Record<string, number>,
+  markers: MarkerSource,
   labels: readonly GroundLabel[] | undefined,
 ): ResolvedGeologyTarget[] {
   if (options.targets.length === 0) {
@@ -643,7 +640,7 @@ export type GeologyVideoOptions = Pick<
   /** Total scene duration in seconds; defaults to the story duration. */
   duration?: number;
   /** Timeline markers; default to the story markers. */
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   /** Extra theme overrides (merged by `video()`). */
   theme?: ThemeOverrides;
 };

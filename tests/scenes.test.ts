@@ -9,6 +9,8 @@ import {
   loadSceneRegistry,
   prefetchScenes,
   resolveCliScenes,
+  type ResolvedSceneEntry,
+  type SceneEntry,
   sceneOutputPaths,
 } from '../packages/renderer/src/host/scenes.ts';
 
@@ -222,5 +224,14 @@ describe('parallel scene CLI', () => {
     expect(report.ok).toBe(true);
     expect(report.scenes.map((item) => item.scene)).toEqual(['a', 'b']);
     expect(report.scenes.map((item) => item.frames)).toEqual([2, 2]);
+  });
+});
+
+describe('registry entry types', () => {
+  test('exposes SceneEntry and ResolvedSceneEntry types', () => {
+    const entry: SceneEntry = { name: 'arrival', entry: 'src/video.ts' };
+    const resolved: ResolvedSceneEntry = { ...entry, path: '/tmp/project/src/video.ts' };
+    expect(resolved.name).toBe('arrival');
+    expect(resolved.path).toContain('src/video.ts');
   });
 });

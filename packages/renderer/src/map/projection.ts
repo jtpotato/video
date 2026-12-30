@@ -57,11 +57,17 @@ export function worldToLonLat([x, y]: Vec2): LonLat {
 }
 
 /**
- * Geographic bounding box in degrees.
- *
- * Projection helpers also accept the equivalent `[west, south, east, north]` tuple
- * (`LonLatBBox` / `LonLatBoundsLike`); `lonLatBounds()` returns this object form.
+ * Geographic bounds `[west, south, east, north]`; `padding` is used only by camera framing.
  */
+export type BBox = readonly [
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+  padding?: number,
+];
+
+/** Geographic bounds object in degrees. */
 export interface LonLatBounds {
   /** Western longitude in degrees. */
   west: number;
@@ -73,23 +79,70 @@ export interface LonLatBounds {
   north: number;
 }
 
-/** `[west, south, east, north]` geographic bounding box tuple in degrees. */
-export type LonLatBBox = readonly [west: number, south: number, east: number, north: number];
+/** Any geographic bounds accepted by cameras, geology stories, and data loaders. */
+export type GeoBounds = BBox | (LonLatBounds & { padding?: number });
 
-/** Geographic bounds accepted by projection helpers: object or `[west, south, east, north]`. */
-export type LonLatBoundsLike = (LonLatBounds & { padding?: number }) | LonLatBBox;
+/** @deprecated Use `BBox`. */
+export type LonLatBBox = BBox;
+/** @deprecated Use `GeoBounds`. */
+export type LonLatBoundsLike = GeoBounds;
 
 /**
  * Normalize geographic bounds from either an object or a `[west, south, east, north]` tuple.
+ * Does not validate ordering.
  *
  * @param bounds Geographic bounds in degrees.
  */
-export function toLonLatBounds(bounds: LonLatBoundsLike): LonLatBounds {
-  if ('west' in bounds) {
-    return { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north };
+function isBBox(bounds: GeoBounds): bounds is BBox {
+  return Array.isArray(bounds);
+}
+
+export function toLonLatBounds(bounds: GeoBounds): LonLatBounds {
+  if (isBBox(bounds)) {
+    const [west, south, east, north] = bounds;
+    return { west, south, east, north };
   }
-  const [west, south, east, north] = bounds;
-  return { west, south, east, north };
+  return { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north };
+}
+
+/**
+ * Normalize either bounds form to a 4-number tuple `[west, south, east, north]`
+ * (for cache params and queries; `padding` is ignored).
+ *
+ * @param bounds Geographic bounds in degrees.
+ */
+export function toBBoxTuple(bounds: GeoBounds): readonly [number, number, number, number] {
+  const box = toLonLatBounds(bounds);
+  return [box.west, box.south, box.east, box.north];
+}
+
+/**
+ * Validate finite numbers and `west < east`, `south < north`; returns the normalized object.
+ *
+ * @param bounds Geographic bounds in degrees.
+ * @param owner Optional owner name shown in error messages.
+ */
+export function validateGeoBounds(bounds: GeoBounds, owner?: string): LonLatBounds {
+  const box = toLonLatBounds(bounds);
+  const where = owner ? ` for ${owner}` : '';
+  for (const key of ['west', 'south', 'east', 'north'] as const) {
+    if (!Number.isFinite(box[key])) {
+      throw new Error(
+        `Invalid geographic bounds${where}: ${key} must be a finite number, got ${String(box[key])}`,
+      );
+    }
+  }
+  if (box.west >= box.east) {
+    throw new Error(
+      `Invalid geographic bounds${where}: west (${box.west}) must be less than east (${box.east})`,
+    );
+  }
+  if (box.south >= box.north) {
+    throw new Error(
+      `Invalid geographic bounds${where}: south (${box.south}) must be less than north (${box.north})`,
+    );
+  }
+  return box;
 }
 
 /**
@@ -126,7 +179,7 @@ export function lonLatBounds(
  * @param bounds Geographic bounds in degrees as `{ west, south, east, north }` or
  * `[west, south, east, north]`.
  */
-export function lonLatToBounds(bounds: LonLatBoundsLike): Bounds {
+export function lonLatToBounds(bounds: GeoBounds): Bounds {
   const box = toLonLatBounds(bounds);
   const topLeft = lonLatToWorld([box.west, box.north]);
   const bottomRight = lonLatToWorld([box.east, box.south]);
@@ -138,8 +191,8 @@ export function lonLatToBounds(bounds: LonLatBoundsLike): Bounds {
   };
 }
 
-function boundsPadding(bounds: LonLatBoundsLike): number | undefined {
-  return 'west' in bounds ? bounds.padding : undefined;
+function boundsPadding(bounds: GeoBounds): number | undefined {
+  return isBBox(bounds) ? bounds[4] : bounds.padding;
 }
 
 /**
@@ -152,7 +205,7 @@ function boundsPadding(bounds: LonLatBoundsLike): number | undefined {
  * bounds object's `padding` when present, otherwise 0.1).
  */
 export function cameraForBounds(
-  bounds: LonLatBoundsLike,
+  bounds: GeoBounds,
   viewport: { width: number; height: number },
   padding?: number,
 ) {

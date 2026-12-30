@@ -13,10 +13,12 @@ import {
   easeOutQuad,
   easeOutQuart,
   type Easing,
+  FADE_EASE,
   fadeWindow,
   keyframes,
   lerp,
   linear,
+  MOTION_EASE,
   pulse,
   smoothstep,
   stagger,
@@ -118,5 +120,19 @@ describe('fadeWindow, stagger and pulse', () => {
     expect(clamp01(0.4)).toBe(0.4);
     expect(clamp01(3)).toBe(1);
     expect(lerp(2, 10, 0.25)).toBe(4);
+  });
+});
+
+describe('easing defaults', () => {
+  test('MOTION_EASE and FADE_EASE match the documented curves', () => {
+    expect(MOTION_EASE).toBe(easeInOutCubic);
+    expect(FADE_EASE).toBe(easeOutCubic);
+    expect(tween(0.5, 0, 1)).toBeCloseTo(easeInOutCubic(0.5));
+    expect(fadeWindow(0.5, { inAt: 0, inDuration: 1, outAt: 2, outDuration: 1 })).toBeCloseTo(
+      easeOutCubic(0.5),
+    );
+    expect(stagger(0.5, { index: 0, start: 0, step: 1, duration: 1 })).toBeCloseTo(
+      easeOutCubic(0.5),
+    );
   });
 });

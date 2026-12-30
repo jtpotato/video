@@ -1,9 +1,8 @@
 /** @layout Camera type, keyframe interpolation, and world/screen transforms */
 
-import { type LonLatBounds, lonLatToBounds } from '../map/projection.ts';
+import { type BBox, type GeoBounds, lonLatToBounds } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
-import type { TimeRef } from './scene.ts';
-import { resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 /** A 2D point or vector `[x, y]` in world or screen pixels. */
 export type Vec2 = [number, number];
@@ -104,11 +103,8 @@ export function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   };
 }
 
-/** GeoJSON-style `[west, south, east, north, padding?]` bounding box. */
-export type BBox = [west: number, south: number, east: number, north: number, padding?: number];
-
-/** A partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
-export type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox;
+/** A partial camera or geographic bounds (`BBox` tuple or object form) to fit. */
+export type CameraValue = Partial<Camera> | GeoBounds;
 
 /** A full numeric camera keyframe `{ at, value, ease? }`. */
 export type CameraKeyframe = Keyframe<Partial<Camera>>;
@@ -117,27 +113,27 @@ export type CameraKeyframe = Keyframe<Partial<Camera>>;
 export type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing];
 
 /**
- * Camera keyframe whose `at` may be a timeline marker name: `[at, value, ease?]`
- * or `{ at, value, ease? }`. Resolve names with `resolveCameraTimedKeys()` before
- * passing numeric keys to `cameraKeyframes()`; `video({ camera })` resolves them
- * automatically against `video.markers`.
+ * Camera key whose `at` is seconds, a marker name, or `[name, offset]`:
+ * `[at, value, ease?]` or `{ at, value, ease? }`. Resolve references with
+ * `resolveCameraTimedKeys()` before passing numeric keys to `cameraKeyframes()`;
+ * `video({ camera })` resolves them automatically against `video.markers`.
  */
-export type CameraTimedKey =
-  | { at: TimeRef; value: CameraValue; ease?: Easing }
-  | [at: TimeRef, value: CameraValue, ease?: Easing];
+export type CameraTimedKey<K extends string = string> =
+  | { at: TimeRef<K>; value: CameraValue; ease?: Easing }
+  | [at: TimeRef<K>, value: CameraValue, ease?: Easing];
 
 /**
- * Resolve timeline marker names in 2D camera keys into numeric times.
+ * Resolve timeline marker names and relative references in 2D camera keys into numeric times.
  *
  * Throws a clear error listing available markers when a name is unknown.
  *
- * @param keys Keys whose `at` may be a marker name.
- * @param markers Named timeline markers in seconds.
+ * @param keys Keys whose `at` may be a marker name or `[name, offset]` reference.
+ * @param markers Marker source (`timeline()` result or plain map).
  * @param context Optional owner name shown in the error (e.g. the video name).
  */
 export function resolveCameraTimedKeys(
-  keys: CameraTimedKey[],
-  markers: Record<string, number> = {},
+  keys: readonly CameraTimedKey[],
+  markers: MarkerSource = {},
   context?: string,
 ): CameraKey[] {
   return keys.map((key) => {
@@ -157,8 +153,12 @@ function bboxCamera(box: BBox, viewport: Size): Camera {
   );
 }
 
+function isBBox(value: CameraValue): value is BBox {
+  return Array.isArray(value);
+}
+
 function resolveCameraValue(value: CameraValue, viewport: Size): Partial<Camera> {
-  if (Array.isArray(value)) {
+  if (isBBox(value)) {
     return bboxCamera(value, viewport);
   }
   if ('west' in value) {

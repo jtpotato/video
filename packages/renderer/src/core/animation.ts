@@ -32,6 +32,11 @@ export const easeOutBack: Easing = (t) => {
 /** Smoothstep (cubic Hermite) easing. */
 export const smoothstep: Easing = (t) => t * t * (3 - 2 * t);
 
+/** Default easing for movement/travel/interpolation (`easeInOutCubic`). */
+export const MOTION_EASE: Easing = easeInOutCubic;
+/** Default easing for opacity/appearance fades and staggers (`easeOutCubic`). */
+export const FADE_EASE: Easing = easeOutCubic;
+
 /** Clamp a number to the 0..1 range. */
 export function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -49,13 +54,13 @@ export function lerp(a: number, b: number, t: number): number {
  * @param time Current time in seconds.
  * @param start Start time in seconds.
  * @param duration Duration in seconds.
- * @param ease Easing function (default `easeInOutCubic`).
+ * @param ease Easing function (default `MOTION_EASE` = `easeInOutCubic`).
  */
 export function tween(
   time: number,
   start: number,
   duration: number,
-  ease: Easing = easeInOutCubic,
+  ease: Easing = MOTION_EASE,
 ): number {
   if (duration <= 0) {
     return time >= start ? 1 : 0;
@@ -73,13 +78,13 @@ export interface AnimateOptions {
   start: number;
   /** Duration in seconds. */
   duration: number;
-  /** Easing function (default `easeInOutCubic`). */
+  /** Easing function (default `MOTION_EASE` = `easeInOutCubic`). */
   ease?: Easing;
 }
 
 /** Interpolate a number over a time window. */
 export function animate(time: number, options: AnimateOptions): number {
-  const ease = options.ease ?? easeInOutCubic;
+  const ease = options.ease ?? MOTION_EASE;
   return lerp(options.from, options.to, tween(time, options.start, options.duration, ease));
 }
 
@@ -106,7 +111,7 @@ export function keyframes(time: number, frames: Keyframe<number>[]): number {
     const prev = sorted[i - 1]!;
     const next = sorted[i]!;
     if (time <= next.at) {
-      const k = tween(time, prev.at, next.at - prev.at, next.ease ?? easeInOutCubic);
+      const k = tween(time, prev.at, next.at - prev.at, next.ease ?? MOTION_EASE);
       return lerp(prev.value, next.value, k);
     }
   }
@@ -123,13 +128,13 @@ export interface FadeWindowOptions {
   outAt: number;
   /** Fade-out duration in seconds. */
   outDuration: number;
-  /** Easing function (default `easeOutCubic`). */
+  /** Easing function (default `FADE_EASE` = `easeOutCubic`). */
   ease?: Easing;
 }
 
 /** Opacity that fades in over `inDuration` and fades out starting at `outAt`. */
 export function fadeWindow(time: number, options: FadeWindowOptions): number {
-  const ease = options.ease ?? easeOutCubic;
+  const ease = options.ease ?? FADE_EASE;
   const fadeIn = tween(time, options.inAt, options.inDuration, ease);
   const fadeOut = 1 - tween(time, options.outAt, options.outDuration, ease);
   return clamp01(Math.min(fadeIn, fadeOut));
@@ -145,13 +150,13 @@ export interface StaggerOptions {
   step: number;
   /** Duration of each item's animation in seconds. */
   duration: number;
-  /** Easing function (default `easeOutCubic`). */
+  /** Easing function (default `FADE_EASE` = `easeOutCubic`). */
   ease?: Easing;
 }
 
 /** Eased 0..1 progress for the `index`-th item in a staggered list. */
 export function stagger(time: number, options: StaggerOptions): number {
-  const ease = options.ease ?? easeOutCubic;
+  const ease = options.ease ?? FADE_EASE;
   return tween(time, options.start + options.index * options.step, options.duration, ease);
 }
 
@@ -214,7 +219,7 @@ export interface PositionMove {
   to: Vec2;
   /** Move duration in seconds (default 1). */
   duration?: number;
-  /** Easing function (default `easeInOutCubic`). */
+  /** Easing function (default `MOTION_EASE` = `easeInOutCubic`). */
   ease?: Easing;
 }
 
@@ -232,7 +237,7 @@ export function keyframesPoint(time: number, initial: Vec2, moves: readonly Posi
     if (time <= move.at) {
       return current;
     }
-    const progress = tween(time, move.at, move.duration ?? 1, move.ease ?? easeInOutCubic);
+    const progress = tween(time, move.at, move.duration ?? 1, move.ease ?? MOTION_EASE);
     current = mixPoint(current, move.to, progress);
   }
   return current;

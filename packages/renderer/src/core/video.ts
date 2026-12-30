@@ -11,10 +11,10 @@ import {
 import { camera3DKeyframes, type Camera3DTimedKey, resolveCamera3DTimedKeys } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
 import { type SceneLayer, sequence } from './scene.ts';
-import { resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime } from './timeline.ts';
 
 /** A video is a pure function from time (seconds) to pixels. */
-export interface VideoSpec {
+export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   /** Video name used for output filenames and error messages (default `'video'`). */
   name: string;
   /** Canvas width in pixels (default 1920). */
@@ -29,8 +29,8 @@ export interface VideoSpec {
   theme?: ThemeOverrides;
   /** Audio file path relative to the video project directory (optional). */
   audio?: string;
-  /** Named timestamps in seconds for syncing animations to narration (declare them with `timeline()`). */
-  markers?: Record<string, number>;
+  /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */
+  markers?: M;
   /**
    * Credit entries or loaded data objects drawn once on every frame (see `frame.attribution()`);
    * items are rendered on top of `render` layers and deduplicated. Pass `[data, options]` for
@@ -50,12 +50,19 @@ export interface VideoSpec {
 }
 
 /** Options for `video()`; `width`, `height`, `fps` and `name` have sensible defaults. */
-export type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> & {
+export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
+  VideoSpec<M>,
+  'name' | 'width' | 'height' | 'fps'
+> & {
   name?: string;
   width?: number;
   height?: number;
   fps?: number;
 };
+
+type ResolvedMarkers<M extends MarkerSource | undefined> = M extends MarkerSource
+  ? M
+  : MarkerSource;
 
 /**
  * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
@@ -76,13 +83,17 @@ export type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> 
  * });
  * ```
  */
-export function video(options: VideoOptions): VideoSpec {
+export function video<const M extends MarkerSource | undefined = undefined>(
+  options: VideoOptions<ResolvedMarkers<M>> & { markers?: M },
+): VideoSpec<ResolvedMarkers<M>> {
   if (!Number.isFinite(options.duration) || options.duration <= 0) {
     throw new Error(
       `video() duration must be a positive number of seconds, got ${String(options.duration)}`,
     );
   }
-  return { name: 'video', width: 1920, height: 1080, fps: 60, ...options };
+  return { name: 'video', width: 1920, height: 1080, fps: 60, ...options } as VideoSpec<
+    ResolvedMarkers<M>
+  >;
 }
 
 function videoCamera(video: VideoSpec, time: number): Camera | undefined {

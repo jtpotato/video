@@ -105,7 +105,7 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { TimeRef } from './scene.ts';
-import { resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime } from './timeline.ts';
 
 /** Inset in screen pixels kept clear of map furniture (labels, graticule text, chips). */
 const DEFAULT_SAFE_INSET = 40;
@@ -146,8 +146,8 @@ export interface FrameOptions {
   camera?: Camera;
   /** Initial perspective 3D camera (default `identityCamera3D`). */
   camera3d?: Camera3D;
-  /** Named timeline markers in seconds. */
-  markers?: Record<string, number>;
+  /** Marker source (`timeline()` result or plain map) in seconds. */
+  markers?: MarkerSource;
   /** Partial safe-area inset overrides (default 40 px on every edge). */
   safe?: Partial<SafeInsets>;
 }
@@ -181,8 +181,8 @@ export class Frame {
   readonly time: number;
   /** Resolved theme for this frame. */
   readonly theme: Theme;
-  /** Named timeline markers in seconds. */
-  readonly markers: Record<string, number>;
+  /** Marker source (`timeline()` result or plain map) in seconds. */
+  readonly markers: MarkerSource;
   /** Current camera; updated inside `withCamera()`. */
   camera: Camera;
   /** Current perspective 3D camera; updated inside `withCamera3d()`. */
@@ -712,7 +712,7 @@ export class Frame {
   }
 
   private timeOf(ref: TimeRef): number {
-    return typeof ref === 'string' ? this.at(ref) : ref;
+    return typeof ref === 'number' ? ref : resolveMarkerTime(ref, this.markers);
   }
 
   /**

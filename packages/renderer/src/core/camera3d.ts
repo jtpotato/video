@@ -1,6 +1,8 @@
 /** @layout Perspective 3D camera, keyframe interpolation, and projection */
 
 import {
+  type BBox,
+  type GeoBounds,
   type LonLat,
   type LonLatBounds,
   lonLatToBounds,
@@ -9,9 +11,9 @@ import {
   worldUnitsPerMetre,
 } from '../map/projection.ts';
 import { clamp01, easeInOutCubic, type Easing, type Keyframe, lerp, tween } from './animation.ts';
-import type { BBox, Size, Vec2 } from './camera.ts';
+import type { Size, Vec2 } from './camera.ts';
 import { cameraBasis } from './projector3d.ts';
-import { resolveMarkerTime } from './timeline.ts';
+import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 /** A 3D world point `[x, y, z]` in Web Mercator world pixels with `z` pointing up. */
 export type Vec3 = [number, number, number];
@@ -177,7 +179,7 @@ export function locationScale3D(
 }
 
 /** Partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit. */
-export type Camera3DValue = Partial<Camera3D> | (LonLatBounds & { padding?: number }) | BBox;
+export type Camera3DValue = Partial<Camera3D> | GeoBounds;
 
 /** A full 3D camera keyframe `{ at, value, ease? }`. */
 export type Camera3DKeyframe = Keyframe<Camera3DValue> & { value: Camera3DValue };
@@ -326,9 +328,13 @@ export function fitCamera3DBounds(
   return refineFit(initial, fitCorners(box), viewport, options.padding ?? 0.1);
 }
 
+function isBBox(value: Camera3DValue): value is BBox {
+  return Array.isArray(value);
+}
+
 function resolveValue(value: Camera3DValue, viewport: Size, current: Camera3D): Partial<Camera3D> {
-  if (Array.isArray(value)) {
-    const bbox = value as BBox;
+  if (isBBox(value)) {
+    const bbox = value;
     const fitted = fitCamera3DBounds(
       { west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3] },
       viewport,
@@ -400,27 +406,29 @@ export function camera3DKeyframes(
   return { ...full[full.length - 1]!.value };
 }
 
-/** Keyframe with seconds or a timeline marker name for `at`. */
-export type Camera3DTimedKey =
-  | { at: number | string; value: Camera3DValue; ease?: Easing }
-  | [at: number | string, value: Camera3DValue, ease?: Easing];
+/** Keyframe with seconds, a timeline marker name, or `[name, offset]` for `at`. */
+export type Camera3DTimedKey<K extends string = string> =
+  | { at: TimeRef<K>; value: Camera3DValue; ease?: Easing }
+  | [at: TimeRef<K>, value: Camera3DValue, ease?: Easing];
 
 /**
- * Resolve timeline marker names in 3D camera keys into numeric times.
+ * Resolve timeline marker names and relative references in 3D camera keys into numeric times.
  *
- * @param keys Keys whose `at` may be a marker name.
- * @param markers Named timeline markers in seconds.
+ * @param keys Keys whose `at` may be a marker name or `[name, offset]` reference.
+ * @param markers Marker source (`timeline()` result or plain map).
+ * @param context Optional owner name shown in the error (e.g. the video name).
  */
 export function resolveCamera3DTimedKeys(
-  keys: Camera3DTimedKey[],
-  markers: Record<string, number> = {},
+  keys: readonly Camera3DTimedKey[],
+  markers: MarkerSource = {},
+  context?: string,
 ): Camera3DKey[] {
   return keys.map((key) => {
     const [at, value, ease] = Array.isArray(key) ? key : [key.at, key.value, key.ease];
     if (typeof at === 'number') {
       return [at, value, ease] as Camera3DKey;
     }
-    return [resolveMarkerTime(at, markers), value, ease] as Camera3DKey;
+    return [resolveMarkerTime(at, markers, context), value, ease] as Camera3DKey;
   });
 }
 

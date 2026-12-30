@@ -43,15 +43,15 @@ class FpsMeter {
 function formatFpsReadout(sample: FpsSample | undefined): string
 function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}, ): PreviewHandle
 function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}, ): PreviewScenesHandle
-interface SceneDefinition {
+interface SceneEntry {
   name: string;
   entry: string;
 }
 interface SceneRegistry {
   defaultScene: string;
-  scenes: SceneDefinition[];
+  scenes: SceneEntry[];
 }
-interface ResolvedScene extends SceneDefinition {
+interface ResolvedSceneEntry extends SceneEntry {
   path: string;
 }
 interface SceneOutputPaths {
@@ -61,7 +61,7 @@ interface SceneOutputPaths {
 }
 function loadSceneRegistry(root: string): SceneRegistry
 function prefetchScenes(root: string): Promise<void>
-function resolveCliScenes(root: string, entries: string[]): ResolvedScene[]
+function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[]
 function sceneOutputPaths( sceneName: string, multiScene: boolean, videoName: string, stillTime: number, ): SceneOutputPaths
 interface InitProjectOptions {
   name: string;

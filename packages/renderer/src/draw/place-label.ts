@@ -5,35 +5,43 @@ import type { Frame } from '../core/frame.ts';
 import type { PlateOptions } from './plate.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
 
-/** Two-line place name lockup drawn inside a frosted plate. */
+/** One- or two-line place name drawn inside a frosted plate. */
 export interface PlaceLabel {
   /** Primary line, e.g. a local-script place name. */
   primary: string;
-  /** Secondary line, e.g. a Latin transliteration or elevation. */
-  secondary: string;
+  /**
+   * Optional secondary line, e.g. a Latin transliteration or elevation. When omitted
+   * or empty, the plate draws a single centered primary line.
+   */
+  secondary?: string;
 }
 
-/** Coordinate space of a place label offset. */
-export type LabelOffsetSpace = 'map' | 'screen';
+/** Coordinate space of a label offset. `'screen'` = raw screen pixels; `'map'` = multiplied by map scale. */
+export type LabelSpace = 'screen' | 'map';
+
+/** @deprecated Use `LabelSpace`. Kept as a cheap alias for existing imports. */
+export type LabelOffsetSpace = LabelSpace;
+
+/** Any label slot: a plain string draws inline stroked text; a `PlaceLabel` draws a frosted plate. */
+export type StopLabel = string | PlaceLabel;
 
 /** Options for `drawPlaceLabel()` and `Frame.placeLabel()`. */
 export interface PlaceLabelOptions {
   /**
-   * Offset from the anchor point (default `[0, -120]`), clamped to the frame safe area.
-   * Scaled by `scale` (default `frame.mapScale`) in `'map'` space so the label keeps its
-   * spacing relative to its scaled text and plate; raw screen pixels in `'screen'` space.
+   * Explicit offset from the anchor, clamped to the frame safe area. `'map'` space
+   * multiplies the offset by `scale` so the label keeps its spacing relative to its
+   * scaled text and plate; `'screen'` space uses raw screen pixels.
    */
   offset?: Vec2;
-  /**
-   * Coordinate space of `offset` (default `'map'`): `'map'` multiplies the offset by
-   * `scale` with the label; `'screen'` uses unscaled screen pixels.
-   */
-  offsetSpace?: LabelOffsetSpace;
+  /** Coordinate space of `offset`: `'screen'` uses raw screen pixels; `'map'` multiplies by `scale`. */
+  offsetSpace?: LabelSpace;
+  /** Screen-pixel gap above the anchor when `offset` is omitted (default 12). */
+  offsetGap?: number;
   /** Overall opacity multiplier (default 1). */
   alpha?: number;
   /** Primary line style overrides. */
   primaryStyle?: TextStyle;
-  /** Secondary line style overrides. */
+  /** Secondary line style overrides (ignored for single-line labels). */
   secondaryStyle?: TextStyle;
   /** Horizontal padding inside the plate in pixels (default 26). */
   paddingX?: number;
@@ -45,6 +53,8 @@ export interface PlaceLabelOptions {
   plate?: PlateOptions;
   /** Map-scale override (default derived from the camera zoom). */
   scale?: number;
+  /** @internal D5 recording hook (default true): false suppresses `noteLabel` when `drawLabel` delegates a plate. */
+  recordLabel?: boolean;
 }
 
 function scaleStyle(style: TextStyle, scale: number): TextStyle {
@@ -95,6 +105,10 @@ interface LabelLayout {
   scale: number;
 }
 
+function hasSecondary(label: PlaceLabel): label is PlaceLabel & { secondary: string } {
+  return label.secondary !== undefined && label.secondary.length > 0;
+}
+
 function labelSize(
   frame: Frame,
   label: PlaceLabel,
@@ -106,12 +120,12 @@ function labelSize(
   const padY = (options.paddingY ?? 16) * scale;
   const primarySize = styles.primary.fontSize ?? 40 * scale;
   const secondarySize = styles.secondary.fontSize ?? 22 * scale;
+  const primaryWidth = frame.measureText(label.primary, styles.primary);
+  if (!hasSecondary(label)) {
+    return { width: primaryWidth + padX * 2, height: primarySize + padY * 2, gap: 0 };
+  }
   const width =
-    Math.max(
-      frame.measureText(label.primary, styles.primary),
-      frame.measureText(label.secondary, styles.secondary),
-    ) +
-    padX * 2;
+    Math.max(primaryWidth, frame.measureText(label.secondary, styles.secondary)) + padX * 2;
   return { width, height: primarySize + gap + secondarySize + padY * 2, gap };
 }
 
@@ -140,37 +154,65 @@ function offsetFactor(options: PlaceLabelOptions, scale: number): number {
  * (`scale`, default `frame.mapScale`); the offset uses the same scale in `'map'` space
  * (the default) or raw screen pixels in `'screen'` space (`options.offsetSpace`).
  */
+interface PlateDraw {
+  frame: Frame;
+  label: PlaceLabel;
+  styles: { primary: TextStyle; secondary: TextStyle };
+  options: PlaceLabelOptions;
+  scale: number;
+  cx: number;
+  cy: number;
+  gap: number;
+}
+
+function plateOptions(options: PlaceLabelOptions, scale: number): PlateOptions {
+  return {
+    radius: 16 * scale,
+    shadowColor: 'rgba(28, 36, 48, 0.18)',
+    shadowBlur: 16 * scale,
+    shadowOffsetY: 5 * scale,
+    ...options.plate,
+  };
+}
+
+function drawPlateContent(draw: PlateDraw): void {
+  const { frame, label, styles, scale, cx, cy, gap } = draw;
+  const primarySize = styles.primary.fontSize ?? 40 * scale;
+  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
+  const twoLines = hasSecondary(label);
+  frame.text(label.primary, cx, twoLines ? cy - (secondarySize + gap) / 2 : cy, styles.primary);
+  if (twoLines) {
+    frame.text(label.secondary, cx, cy + (primarySize + gap) / 2, styles.secondary);
+  }
+}
+
+/**
+ * Draw a frosted-plate place label centered at `at` plus the configured offset,
+ * clamped inside the safe area. Text, padding, and plate scale with the camera zoom
+ * (`scale`, default `frame.mapScale`); a string label draws a single primary line.
+ */
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,
-  label: PlaceLabel,
+  label: StopLabel,
   options: PlaceLabelOptions = {},
 ): void {
   if (!isOnScreen(frame, at)) {
     return;
   }
+  const resolved: PlaceLabel = typeof label === 'string' ? { primary: label } : label;
   const scale = options.scale ?? frame.mapScale;
   const styles = labelStyles(frame, options, scale);
-  const { width, height, gap } = labelSize(frame, label, { styles, options, scale });
+  const { width, height, gap } = labelSize(frame, resolved, { styles, options, scale });
   const [ox, oy] = options.offset ?? [0, -120];
   const factor = offsetFactor(options, scale);
   const [cx, cy] = clampToSafe(frame, [at[0] + ox * factor, at[1] + oy * factor], width, height);
-  const primarySize = styles.primary.fontSize ?? 40 * scale;
-  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
+  const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };
   frame.withAlpha(options.alpha ?? 1, () => {
     frame.plate(
       [cx - width / 2, cy - height / 2, width, height],
-      {
-        radius: 16 * scale,
-        shadowColor: 'rgba(28, 36, 48, 0.18)',
-        shadowBlur: 16 * scale,
-        shadowOffsetY: 5 * scale,
-        ...options.plate,
-      },
-      () => {
-        frame.text(label.primary, cx, cy - (secondarySize + gap) / 2, styles.primary);
-        frame.text(label.secondary, cx, cy + (primarySize + gap) / 2, styles.secondary);
-      },
+      plateOptions(options, scale),
+      () => drawPlateContent(draw),
     );
   });
 }

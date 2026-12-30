@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 
 import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 
+import { markerEntries, type MarkerSource } from '../core/timeline.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
@@ -101,7 +102,7 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
       raw.push((last * i) / Math.max(1, count));
     }
     if (options.includeMarkers !== false) {
-      raw.push(...Object.values(video.markers ?? {}));
+      raw.push(...markerEntries(video.markers).map(([, at]) => at));
     }
   }
   const clamped = raw
@@ -285,7 +286,7 @@ function checkStartMotion(
 }
 
 function markerIssues(video: VideoSpec): VerifyIssue[] {
-  return Object.entries(video.markers ?? {})
+  return markerEntries(video.markers)
     .filter(([, at]) => at < 0 || at > video.duration)
     .map(([name, at]) => ({
       severity: 'error' as const,
@@ -370,13 +371,13 @@ interface SheetLayout {
 interface SheetState {
   sheet: SKRSContext2D;
   canvas: Canvas;
-  markers: Record<string, number>;
+  markers: MarkerSource;
   times: number[];
   layout: SheetLayout;
 }
 
-function cueAt(markers: Record<string, number>, time: number): string {
-  return Object.entries(markers)
+function cueAt(markers: MarkerSource, time: number): string {
+  return markerEntries(markers)
     .filter(([, at]) => Math.abs(at - time) < 0.08)
     .map(([name]) => name)
     .join(', ');
