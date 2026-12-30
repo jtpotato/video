@@ -1,6 +1,13 @@
 /** @layout Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator */
 
-import { datasets, gibsRasterSpec, type Place } from '@video/data';
+import {
+  attachAttribution,
+  datasets,
+  type GibsRaster,
+  gibsRasterSpec,
+  type Place,
+  type WithAttribution,
+} from '@video/data';
 import {
   clamp01,
   defineScene,
@@ -14,16 +21,16 @@ import {
   type Frame,
   labelPlate,
   lerp,
-  loadRasterImage,
+  type LoadedRaster,
+  loadRaster,
   type LonLat,
   projectEarth,
+  resolveEarthSun,
   resolveEarthView,
-  subsolarPoint,
-  terminatorDate,
+  sunFacing,
   timeline,
   titleBlock,
   video,
-  viewVector,
 } from '@video/renderer';
 
 const WIDTH = 1920;
@@ -35,6 +42,16 @@ const dayDataset = data.define(
   gibsRasterSpec({ layer: 'BlueMarble_ShadedRelief_Bathymetry', width: 8192 }),
 );
 const placesDataset = data.places({ minPopulation: 200_000 });
+
+async function rasterFor(raster: WithAttribution<GibsRaster>): Promise<LoadedRaster> {
+  const loaded = await loadRaster({
+    width: raster.width,
+    height: raster.height,
+    bounds: [-180, -90, 180, 90],
+    src: raster.source,
+  });
+  return attachAttribution(loaded, raster.attribution);
+}
 
 const cues = timeline({
   intro: 0,
@@ -51,6 +68,15 @@ const DURATION = cues.end(0.8);
 const SUN: EarthSunClock = { at: '2026-12-30T07:30:00Z', speed: 3000 };
 
 const { palette, fonts, type: typeScale } = demoKit;
+
+const CREDIT_STYLE = {
+  position: 'bottom-right' as const,
+  margin: 36,
+  fontSize: 24,
+  color: palette.muted,
+  outlineWidth: 0,
+  showLicence: false,
+};
 
 interface Camera {
   center: LonLat;
@@ -115,8 +141,8 @@ function cameraAt(f: Frame): Camera {
   const lat = lerp(lerp(lerp(12, 16, drift), 26, orbit), 31, push);
   return {
     center: [lon, lat],
-    radius: lerp(lerp(lerp(498, 508, drift), 560, orbit), 628, push) + hold * 6,
-    distance: lerp(6, 2.0, push),
+    radius: lerp(lerp(lerp(498, 508, drift), 520, orbit), 560, push) + hold * 4,
+    distance: lerp(6, 2.8, push),
     x: lerp(1084, 1128, push),
     y: lerp(545, 558, push),
     tilt: lerp(18, 8, push),
@@ -127,19 +153,8 @@ function viewOptions(f: Frame): EarthViewOptions {
   return cameraAt(f);
 }
 
-function tiltedVector(vector: [number, number, number], view: EarthView): [number, number, number] {
-  return [
-    vector[0] * view.cosTilt - vector[1] * view.sinTilt,
-    vector[0] * view.sinTilt + vector[1] * view.cosTilt,
-    vector[2],
-  ];
-}
-
 function cosSunAt(f: Frame, lonLat: LonLat, view: EarthView): number {
-  const sun = subsolarPoint(terminatorDate(SUN.at, f.time, SUN.speed ?? 3600));
-  const sunVector = tiltedVector(viewVector(sun[0], sun[1], view.center), view);
-  const point = tiltedVector(viewVector(lonLat[0], lonLat[1], view.center), view);
-  return sunVector[0] * point[0] + sunVector[1] * point[1] + sunVector[2] * point[2];
+  return sunFacing(lonLat, view, resolveEarthSun(SUN, f, view));
 }
 
 function drawStars(f: Frame): void {
@@ -157,43 +172,6 @@ function drawSpace(f: Frame): void {
   f.ctx.fillStyle = glow;
   f.ctx.fillRect(0, 0, f.width, f.height);
   drawStars(f);
-}
-
-function onScreen(f: Frame, x: number, y: number, margin: number): boolean {
-  return x >= margin && x <= f.width - margin && y >= margin && y <= f.height - margin;
-}
-
-function drawPlaceGlow(f: Frame, view: EarthView, place: Place, zoom: number): void {
-  if (place.population < 2_000_000) {
-    return;
-  }
-  const at: LonLat = [place.lon, place.lat];
-  if (cosSunAt(f, at, view) > -0.02) {
-    return;
-  }
-  const point = projectEarth(at, view);
-  if (!point.visible || !onScreen(f, point.x, point.y, 30)) {
-    return;
-  }
-  const radius = (2.2 + Math.sqrt(place.population) * 0.0038) * zoom;
-  const gradient = f.ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, radius);
-  gradient.addColorStop(0, 'rgba(255, 199, 130, 0.2)');
-  gradient.addColorStop(0.4, 'rgba(255, 163, 86, 0.09)');
-  gradient.addColorStop(1, 'rgba(255, 140, 60, 0)');
-  f.ctx.fillStyle = gradient;
-  f.ctx.beginPath();
-  f.ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-  f.ctx.fill();
-}
-
-function drawCityGlow(f: Frame, places: readonly Place[]): void {
-  const view = resolveEarthView(f, viewOptions(f));
-  const zoom = 1 + 2.4 * phase(f.time, cues.push, cues.card);
-  f.withBlend('lighter', () => {
-    for (const place of places) {
-      drawPlaceGlow(f, view, place, zoom);
-    }
-  });
 }
 
 const LABEL_PLAN: readonly (readonly [string, number])[] = [
@@ -477,23 +455,6 @@ function drawEndCard(f: Frame, placeCount: number): void {
   });
 }
 
-function drawCredit(f: Frame): void {
-  const alpha = 0.7 * f.tween(cues.title, 0.6);
-  f.text(
-    'NASA GIBS · VIIRS BLACK MARBLE + BLUE MARBLE · NATURAL EARTH',
-    f.width - 64,
-    f.height - 36,
-    {
-      font: fonts.mono,
-      size: 24,
-      color: palette.muted,
-      align: 'right',
-      letterSpacing: 1.4,
-      alpha,
-    },
-  );
-}
-
 function drawGrade(f: Frame): void {
   f.vignette({ strength: 0.42 });
 }
@@ -516,10 +477,7 @@ export default defineScene({
     places: placesDataset,
     rasters: async () => {
       const [night, day] = await Promise.all([nightDataset(), dayDataset()]);
-      return {
-        night: await loadRasterImage(night.source),
-        day: await loadRasterImage(day.source),
-      };
+      return { night: await rasterFor(night), day: await rasterFor(day) };
     },
   },
   build: ({ rasters, places }) => {
@@ -531,7 +489,7 @@ export default defineScene({
       markers: cues,
       duration: DURATION,
       theme: demoTheme(),
-      attribution: false,
+      attribution: CREDIT_STYLE,
       render: [
         (f) => drawSpace(f),
         earth({
@@ -546,16 +504,14 @@ export default defineScene({
           tilt: (f) => cameraAt(f).tilt,
           dayGain: 0.94,
           nightGain: 1.0,
-          bloom: 1.0,
+          bloom: 0.45,
           atmosphere: 1,
         }),
-        (f) => drawCityGlow(f, places.places),
         (f) => drawLabels(f, labels),
         (f) => drawOpening(f),
         (f) => drawCaption(f),
         (f) => drawEndCard(f, places.places.length),
         (f) => drawBadge(f),
-        (f) => drawCredit(f),
         (f) => drawGrade(f),
       ],
     });

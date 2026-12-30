@@ -11,7 +11,6 @@ import {
   pin,
   raster,
   type RasterImage,
-  type RasterPixels,
   rect,
   route,
   text,
@@ -69,11 +68,7 @@ const ROUTE_STOPS: readonly { at: [number, number]; name: string }[] = [
   { at: [139.69, 35.69], name: 'Tokyo' },
 ];
 
-function pixelsOf(raster: LoadedRaster): RasterPixels {
-  return { width: raster.width, height: raster.height, data: raster.pixels().data };
-}
-
-function globeScreen(day: RasterPixels, night: RasterPixels) {
+function globeScreen(day: LoadedRaster, night: LoadedRaster) {
   return earth({
     day,
     night,
@@ -211,19 +206,6 @@ export default defineScene({
         ['map', [122, 30, 146, 46, 0]],
         ['route', [125.5, 33.5, 140, 41.5, 0]],
       ],
-      render: [
-        (f) => f.clear(),
-        (f) => {
-          if (earth.attribution) {
-            f.credit(earth.attribution);
-          }
-          if (night.attribution) {
-            f.credit(night.attribution);
-          }
-        },
-        globeScreen(pixelsOf(earth), pixelsOf(night)),
-        ...globeTitle(),
-        ...mapShot(region),
-      ],
+      render: [(f) => f.clear(), globeScreen(earth, night), ...globeTitle(), ...mapShot(region)],
     }),
 });

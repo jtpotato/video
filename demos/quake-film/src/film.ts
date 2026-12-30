@@ -8,7 +8,7 @@ import {
   lerp,
   type LonLat,
   resolveGlobeView,
-  solarDeclination,
+  subsolarPoint,
   timeline,
 } from '@video/renderer';
 
@@ -63,11 +63,6 @@ function sunOffset(t: number): number {
   return t <= cues.top ? lerp(34, 25, k) : lerp(25, 28, clamp01((t - cues.top) / 2.6));
 }
 
-function dayOfYear(date: Date): number {
-  const start = Date.UTC(date.getUTCFullYear(), 0, 1);
-  return 1 + (date.getTime() - start) / 86_400_000;
-}
-
 function seenAt(reel: QuakeReel, t: number): number {
   let seen = 0;
   for (const beat of reel.beats) {
@@ -86,7 +81,7 @@ export function shotAt(reel: QuakeReel, t: number): Shot {
     lon,
     lat,
     sunLon: lon + sunOffset(t),
-    sunLat: solarDeclination(dayOfYear(date)),
+    sunLat: subsolarPoint(date)[1],
     date,
     seen: seenAt(reel, t),
   };

@@ -87,13 +87,13 @@ export function drawTitle(f: Frame, shot: Shot): void {
     const display = { font: SERIF, size: 200, color: PAPER, align: 'left' as const };
     f.text('30 days', MARGIN - 6, 600 + lift, display);
     f.text('of earthquakes', MARGIN - 6, 766 + lift, display);
-    f.text('Every quake the USGS recorded between', MARGIN + 4, 852 + lift, {
+    f.text('Every quake the USGS recorded between', MARGIN + 4, 888 + lift, {
       font: SANS,
       size: 32,
       color: MUTED,
       align: 'left',
     });
-    f.text(spanLabel(shot), MARGIN + 4, 896 + lift, {
+    f.text(spanLabel(shot), MARGIN + 4, 932 + lift, {
       font: SANS,
       size: 32,
       color: PAPER,

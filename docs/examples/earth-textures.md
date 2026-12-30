@@ -92,9 +92,9 @@ export default video({
       ...VIEW,
       tilt: 14,
       rotation: spin,
-      sun: { at: '2026-06-21T18:00:00Z', speed: 1800 },
-      nightGain: 1.3,
-      bloom: 1.4,
+      sun: { at: '2026-06-21T05:40:00Z', speed: -600 },
+      nightGain: 1.1,
+      bloom: 0.35,
     }),
     (f) => {
       const alpha = f.tween('label', 0.6);

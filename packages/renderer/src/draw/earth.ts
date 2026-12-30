@@ -3,7 +3,7 @@
 import type { Vec3 } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
-import type { RasterPixels } from '../core/raster.ts';
+import type { LoadedRaster, RasterPixels } from '../core/raster.ts';
 import type { LonLat } from '../map/projection.ts';
 import { type GlobeViewOptions, viewVector } from './globe.ts';
 import { parseRgb, type Rgb } from './raster.ts';
@@ -15,8 +15,7 @@ const DEFAULT_SOFTNESS = 2.4;
 
 const SUN: Rgb = [1.3, 1.27, 1.22];
 const AIR: Rgb = [0.36, 0.56, 0.95];
-const EMBER: Rgb = [1, 0.46, 0.18];
-const DEFAULT_TINT: Rgb = [255, 220, 172];
+const DEFAULT_TINT: Rgb = [255, 244, 230];
 const DEFAULT_SUN: EarthSunClock = { at: '2026-06-21T12:00:00Z' };
 
 export interface EarthSunClock {
@@ -27,6 +26,7 @@ export interface EarthSunClock {
 
 export type EarthSun = EarthSunClock | LonLat;
 export type EarthSunSource = EarthSun | ((frame: Frame) => EarthSun);
+export type EarthSource = RasterPixels | LoadedRaster;
 
 export interface EarthViewOptions extends GlobeViewOptions {
   distance?: number;
@@ -45,13 +45,12 @@ export interface EarthView {
 }
 
 export interface EarthDrawOptions extends EarthViewOptions {
-  day?: RasterPixels;
-  night?: RasterPixels;
+  day?: EarthSource;
+  night?: EarthSource;
   sun?: EarthSunSource;
   dayGain?: number;
   nightGain?: number;
   nightTint?: string;
-  exposure?: number;
   ambient?: number;
   atmosphere?: number;
   limb?: number;
@@ -73,8 +72,7 @@ interface EarthScene {
   night?: RasterPixels;
   dayGain: number;
   nightGain: number;
-  tint: Rgb;
-  exposure: number;
+  bias: Rgb;
   ambient: number;
   atmosphere: number;
   limb: number;
@@ -87,6 +85,7 @@ interface EarthScene {
   geodetic: Float64Array;
   sample: Float32Array;
   color: Float32Array;
+  emitted: Float32Array;
 }
 
 interface Box {
@@ -124,27 +123,31 @@ function surfaceFor(width: number, height: number): OffscreenSurface | undefined
   return created;
 }
 
-function fallback<T>(value: T | undefined, base: T): T {
-  return value === undefined ? base : value;
-}
+const VIEW_DEFAULTS = { rotation: 0, tilt: 0, distance: 6 };
 
 export function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView {
-  const base = fallback(options.center, [0, 0] as LonLat);
-  const tilt = fallback(options.tilt, 0) * DEG;
-  const distance = Math.max(1.06, fallback(options.distance, 6));
-  const lat0 = base[1] * DEG;
-  const cosTilt = Math.cos(tilt);
-  const sinTilt = Math.sin(tilt);
-  return {
-    position: [fallback(options.x, frame.width / 2), fallback(options.y, frame.height / 2)],
-    radius: fallback(options.radius, Math.min(frame.width, frame.height) * 0.4),
+  const {
+    center = [0, 0] as LonLat,
+    rotation,
+    tilt,
     distance,
-    center: [base[0] + fallback(options.rotation, 0), base[1]],
-    cosTilt,
-    sinTilt,
+  } = {
+    ...VIEW_DEFAULTS,
+    ...options,
+  };
+  const lat0 = center[1] * DEG;
+  const units = Math.max(1.06, distance);
+  const angle = tilt * DEG;
+  return {
+    position: [options.x ?? frame.width / 2, options.y ?? frame.height / 2],
+    radius: options.radius ?? Math.min(frame.width, frame.height) * 0.4,
+    distance: units,
+    center: [center[0] + rotation, center[1]],
+    cosTilt: Math.cos(angle),
+    sinTilt: Math.sin(angle),
     cosLat0: Math.cos(lat0),
     sinLat0: Math.sin(lat0),
-    silhouette: distance / Math.sqrt(distance * distance - 1),
+    silhouette: units / Math.sqrt(units * units - 1),
   };
 }
 
@@ -161,6 +164,10 @@ export function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection {
   };
 }
 
+function resolveSun(source: EarthSunSource, frame: Frame): EarthSun {
+  return typeof source === 'function' ? source(frame) : source;
+}
+
 function sunVector(sun: EarthSun, frame: Frame, view: EarthView): Vec3 {
   const point: LonLat = Array.isArray(sun)
     ? sun
@@ -171,6 +178,17 @@ function sunVector(sun: EarthSun, frame: Frame, view: EarthView): Vec3 {
   const z = vector[2];
   const length = Math.hypot(x, y, z) || 1;
   return [x / length, y / length, z / length];
+}
+
+export function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3 {
+  return sunVector(resolveSun(sun, frame), frame, view);
+}
+
+export function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number {
+  const vector = viewVector(lonLat[0], lonLat[1], view.center);
+  const x = vector[0] * view.cosTilt - vector[1] * view.sinTilt;
+  const y = vector[0] * view.sinTilt + vector[1] * view.cosTilt;
+  return x * sun[0] + y * sun[1] + vector[2] * sun[2];
 }
 
 function sunSoftness(sun: EarthSun): number {
@@ -185,6 +203,13 @@ function smooth(edge0: number, edge1: number, value: number): number {
 
 function wrap(value: number, max: number): number {
   return ((value % max) + max) % max;
+}
+
+function pixelsOf(source: EarthSource | undefined): RasterPixels | undefined {
+  if (!source) {
+    return undefined;
+  }
+  return 'data' in source ? source : source.pixels();
 }
 
 function sampleRaster(raster: RasterPixels, lon: number, lat: number, out: Float32Array): void {
@@ -222,7 +247,7 @@ function dayLight(scene: EarthScene, cosSun: number, dayMix: number): number {
   const direct = Math.pow(Math.max(0, cosSun), 0.78);
   const dark = 1 - scene.limb * (1 - scene.normal[2]!) ** 2;
   const light = scene.ambient + dayMix * (1 - scene.ambient) * direct;
-  return light * dark * scene.dayGain * scene.exposure;
+  return light * dark * scene.dayGain;
 }
 
 function addDay(scene: EarthScene, cosSun: number, dayMix: number): void {
@@ -243,28 +268,19 @@ function addNight(scene: EarthScene, px: number, py: number, nightMix: number): 
   }
   geoPoint(scene, scene.geodetic);
   sampleRaster(scene.night, scene.geodetic[0]!, scene.geodetic[1]!, scene.sample);
-  const lum = Math.max(scene.sample[0]!, scene.sample[1]!, scene.sample[2]!) / 255;
-  const lift = Math.max(0, lum - 0.2) / 0.8;
-  const glow = Math.pow(lift, 1.4) * nightMix * scene.nightGain * scene.exposure;
+  const peak = Math.max(scene.sample[0]!, scene.sample[1]!, scene.sample[2]!) / 255;
+  const lift = Math.max(0, peak - 0.2) / 0.8;
+  const glow = Math.pow(lift, 1.4) * nightMix * scene.nightGain;
   if (glow <= 0.002) {
     return;
   }
   for (let channel = 0; channel < 3; channel++) {
-    scene.color[channel]! += scene.tint[channel]! * glow;
+    const lit = scene.sample[channel]! * glow * scene.bias[channel]!;
+    scene.color[channel]! += lit;
+    scene.emitted[channel] = lit;
   }
   if (scene.emitter) {
-    registerBloom(scene.emitter, px, py, glow);
-  }
-}
-
-function addTwilight(scene: EarthScene, cosSun: number): void {
-  const width = scene.soft * 1.2;
-  const ember = Math.exp(-(((cosSun - 0.01) / width) ** 2)) * 0.07;
-  if (ember <= 0.001) {
-    return;
-  }
-  for (let channel = 0; channel < 3; channel++) {
-    scene.color[channel]! += EMBER[channel]! * ember * 255;
+    registerBloom(scene.emitter, px, py, scene.emitted);
   }
 }
 
@@ -288,7 +304,6 @@ function writePixel(scene: EarthScene, px: number, py: number, rho: number): voi
   scene.color[2] = 0;
   addDay(scene, cosSun, dayMix);
   addNight(scene, px, py, 1 - dayMix);
-  addTwilight(scene, cosSun);
   addAir(scene, cosSun);
   const offset = (py * scene.box.width + px) * 4;
   const coverage = Math.min(1, Math.max(0, (view.silhouette - rho) * view.radius + 0.5));
@@ -370,16 +385,18 @@ function bloomBox(width: number, height: number): BloomBuffers {
   return {
     width: bloomWidth,
     height: bloomHeight,
-    data: new Float32Array(bloomWidth * bloomHeight),
+    data: new Float32Array(bloomWidth * bloomHeight * 3),
   };
 }
 
-function registerBloom(buffer: BloomBuffers, px: number, py: number, value: number): void {
+function registerBloom(buffer: BloomBuffers, px: number, py: number, emitted: Float32Array): void {
   const bx = Math.min(buffer.width - 1, Math.floor(px / BLOOM_STEP));
   const by = Math.min(buffer.height - 1, Math.floor(py / BLOOM_STEP));
-  const index = by * buffer.width + bx;
-  if (value > buffer.data[index]!) {
-    buffer.data[index] = value;
+  const index = (by * buffer.width + bx) * 3;
+  for (let channel = 0; channel < 3; channel++) {
+    if (emitted[channel]! > buffer.data[index + channel]!) {
+      buffer.data[index + channel] = emitted[channel]!;
+    }
   }
 }
 
@@ -400,17 +417,31 @@ function blurPass(
   const length = horizontal ? width : height;
   const lines = horizontal ? height : width;
   for (let line = 0; line < lines; line++) {
-    const at = (index: number) =>
-      horizontal
+    const at = (index: number) => {
+      const clamped = horizontal
         ? line * width + Math.min(width - 1, Math.max(0, index))
         : Math.min(height - 1, Math.max(0, index)) * width + line;
-    let sum = 0;
+      return clamped * 3;
+    };
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
     for (let step = -radius; step <= radius; step++) {
-      sum += source[at(step)]!;
+      const base = at(step);
+      sumR += source[base]!;
+      sumG += source[base + 1]!;
+      sumB += source[base + 2]!;
     }
     for (let index = 0; index < length; index++) {
-      target[at(index)] = sum / span;
-      sum += source[at(index + radius + 1)]! - source[at(index - radius)]!;
+      const base = at(index);
+      target[base] = sumR / span;
+      target[base + 1] = sumG / span;
+      target[base + 2] = sumB / span;
+      const entering = at(index + radius + 1);
+      const leaving = at(index - radius);
+      sumR += source[entering]! - source[leaving]!;
+      sumG += source[entering + 1]! - source[leaving + 1]!;
+      sumB += source[entering + 2]! - source[leaving + 2]!;
     }
   }
 }
@@ -424,7 +455,7 @@ function boxBloom(buffer: BloomBuffers, radius: number): Float32Array {
   return result;
 }
 
-function bloomSample(buffer: BloomBuffers, px: number, py: number): number {
+function bloomSample(buffer: BloomBuffers, px: number, py: number, out: Float32Array): void {
   const fx = (px + 0.5) / BLOOM_STEP - 0.5;
   const fy = (py + 0.5) / BLOOM_STEP - 0.5;
   const ix = Math.floor(fx);
@@ -436,18 +467,20 @@ function bloomSample(buffer: BloomBuffers, px: number, py: number): number {
   const x1 = Math.min(width - 1, Math.max(0, ix + 1));
   const y0 = Math.min(height - 1, Math.max(0, iy));
   const y1 = Math.min(height - 1, Math.max(0, iy + 1));
-  const top = data[y0 * width + x0]! * (1 - tx) + data[y0 * width + x1]! * tx;
-  const bottom = data[y1 * width + x0]! * (1 - tx) + data[y1 * width + x1]! * tx;
-  return top * (1 - ty) + bottom * ty;
-}
-
-function addGlow(out: Uint8ClampedArray, offset: number, glow: number): void {
-  if (glow <= 0.002 || out[offset + 3] === 0) {
-    return;
+  const weights = [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty];
+  const bases = [
+    (y0 * width + x0) * 3,
+    (y0 * width + x1) * 3,
+    (y1 * width + x0) * 3,
+    (y1 * width + x1) * 3,
+  ];
+  for (let channel = 0; channel < 3; channel++) {
+    let sum = 0;
+    for (let corner = 0; corner < 4; corner++) {
+      sum += data[bases[corner]! + channel]! * weights[corner]!;
+    }
+    out[channel] = sum;
   }
-  out[offset] = Math.min(255, out[offset]! + glow * 255);
-  out[offset + 1] = Math.min(255, out[offset + 1]! + glow * 200);
-  out[offset + 2] = Math.min(255, out[offset + 2]! + glow * 140);
 }
 
 function addBloom(scene: EarthScene, blurred: Float32Array): void {
@@ -456,10 +489,17 @@ function addBloom(scene: EarthScene, blurred: Float32Array): void {
     return;
   }
   const buffer: BloomBuffers = { width: emitter.width, height: emitter.height, data: blurred };
+  const sample = new Float32Array(3);
   for (let py = 0; py < box.height; py++) {
     for (let px = 0; px < box.width; px++) {
-      const glow = bloomSample(buffer, px, py) * bloom;
-      addGlow(out, (py * box.width + px) * 4, glow);
+      const offset = (py * box.width + px) * 4;
+      if (out[offset + 3] === 0) {
+        continue;
+      }
+      bloomSample(buffer, px, py, sample);
+      out[offset] = Math.min(255, out[offset]! + sample[0]! * bloom);
+      out[offset + 1] = Math.min(255, out[offset + 1]! + sample[1]! * bloom);
+      out[offset + 2] = Math.min(255, out[offset + 2]! + sample[2]! * bloom);
     }
   }
 }
@@ -477,25 +517,25 @@ function sceneBox(view: EarthView, frame: Frame, halo: number): Box | undefined 
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-function resolveSun(source: EarthSunSource, frame: Frame): EarthSun {
-  return typeof source === 'function' ? source(frame) : source;
+function tintBias(color: string | undefined): Rgb {
+  const rgb = parseRgb(color ?? '') ?? DEFAULT_TINT;
+  return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
 }
 
 function shadeStyle(
   options: EarthDrawOptions,
 ): Pick<
   EarthScene,
-  'dayGain' | 'nightGain' | 'tint' | 'exposure' | 'ambient' | 'atmosphere' | 'limb' | 'bloom'
+  'dayGain' | 'nightGain' | 'bias' | 'ambient' | 'atmosphere' | 'limb' | 'bloom'
 > {
   return {
-    dayGain: fallback(options.dayGain, 1),
-    nightGain: fallback(options.nightGain, 1.2),
-    tint: parseRgb(options.nightTint ?? '') ?? DEFAULT_TINT,
-    exposure: fallback(options.exposure, 1),
-    ambient: fallback(options.ambient, 0.022),
-    atmosphere: fallback(options.atmosphere, 1),
-    limb: fallback(options.limb, 0.3),
-    bloom: fallback(options.bloom, 0),
+    dayGain: options.dayGain ?? 1,
+    nightGain: options.nightGain ?? 1.2,
+    bias: tintBias(options.nightTint),
+    ambient: options.ambient ?? 0.022,
+    atmosphere: options.atmosphere ?? 1,
+    limb: options.limb ?? 0.3,
+    bloom: options.bloom ?? 0.3,
   };
 }
 
@@ -511,8 +551,8 @@ function createScene(
     view,
     sun: sunVector(sun, frame, view),
     soft: sunSoftness(sun),
-    day: options.day,
-    night: options.night,
+    day: pixelsOf(options.day),
+    night: pixelsOf(options.night),
     halo: target.halo,
     box: target.box,
     out: target.image.data,
@@ -521,6 +561,7 @@ function createScene(
     geodetic: new Float64Array(2),
     sample: new Float32Array(3),
     color: new Float32Array(3),
+    emitted: new Float32Array(3),
   };
 }
 
@@ -535,7 +576,7 @@ interface EarthTarget {
 
 function prepareEarth(frame: Frame, options: EarthDrawOptions): EarthTarget | undefined {
   const view = resolveEarthView(frame, options);
-  const halo = Math.max(0.001, fallback(options.halo, 0.04));
+  const halo = Math.max(0.001, options.halo ?? 0.04);
   const box = sceneBox(view, frame, halo);
   const surface = box ? surfaceFor(box.width, box.height) : undefined;
   if (!box || !surface) {
@@ -543,7 +584,7 @@ function prepareEarth(frame: Frame, options: EarthDrawOptions): EarthTarget | un
   }
   const image = surface.ctx.createImageData(box.width, box.height);
   const emitter =
-    options.night && fallback(options.bloom, 0) > 0 ? bloomBox(box.width, box.height) : undefined;
+    options.night && (options.bloom ?? 0.3) > 0 ? bloomBox(box.width, box.height) : undefined;
   return { view, halo, box, surface, image, emitter };
 }
 
