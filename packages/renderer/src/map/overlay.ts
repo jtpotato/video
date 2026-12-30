@@ -443,20 +443,32 @@ interface RouteStroke {
   scale: number;
 }
 
+const ROUTE_GLOW_STEPS: readonly (readonly [number, number])[] = [
+  [30, 0.01],
+  [20, 0.022],
+  [10, 0.045],
+  [0, 0.18],
+];
+
+function drawRouteGlow(stroke: RouteStroke): void {
+  const { frame, visible, path, color, width, scale } = stroke;
+  for (const [spread, alpha] of ROUTE_GLOW_STEPS) {
+    strokePolyline(
+      frame.ctx,
+      visible,
+      {
+        stroke: color,
+        lineWidth: width + (8 + spread * 2) * scale,
+        alpha,
+      },
+      path,
+    );
+  }
+}
+
 function drawRouteStroke(stroke: RouteStroke): void {
   const { frame, visible, path, color, width, lineDash, head, scale } = stroke;
-  strokePolyline(
-    frame.ctx,
-    visible,
-    {
-      stroke: color,
-      lineWidth: width + 8 * scale,
-      alpha: 0.18,
-      shadowColor: color,
-      shadowBlur: 20 * scale,
-    },
-    path,
-  );
+  drawRouteGlow(stroke);
   strokePolyline(
     frame.ctx,
     visible,

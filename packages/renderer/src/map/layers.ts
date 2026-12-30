@@ -8,6 +8,8 @@ import {
   isAttributed,
   type SourcedDraw,
 } from '../draw/attribution.ts';
+import { dataId } from '../draw/cache.ts';
+import { drawCachedLayer } from '../draw/layer-cache.ts';
 import type {
   GeoJSON,
   GeoJSONFeatureCollection,
@@ -93,31 +95,68 @@ function resolveWorldStyle(
   return typeof value === 'function' ? value(frame) : value;
 }
 
-function drawWorldData(world: WorldMapData, frame: Frame, options: WorldLayerOptions): void {
-  const land = resolveWorldStyle(
-    options.land,
-    frame,
-    world.land ? { fill: frame.theme.land } : undefined,
-  );
-  if (land && world.land) {
-    frame.geo(world.land, land);
+interface ResolvedWorldStyles {
+  land: GeoJSONStyle | undefined;
+  countries: GeoJSONStyle | undefined;
+  borders: GeoJSONStyle | undefined;
+}
+
+function resolveWorldStyles(
+  world: WorldMapData,
+  frame: Frame,
+  options: WorldLayerOptions,
+): ResolvedWorldStyles {
+  return {
+    land: resolveWorldStyle(
+      options.land,
+      frame,
+      world.land ? { fill: frame.theme.land } : undefined,
+    ),
+    countries: resolveWorldStyle(
+      options.countries,
+      frame,
+      world.land ? undefined : { fill: frame.theme.land },
+    ),
+    borders: resolveWorldStyle(options.borders, frame, {
+      stroke: frame.theme.border,
+      width: 1.4,
+      alpha: 0.85,
+    }),
+  };
+}
+
+function drawWorldData(
+  world: WorldMapData,
+  frame: Frame,
+  options: WorldLayerOptions,
+  styles: ResolvedWorldStyles,
+): void {
+  if (styles.land && world.land) {
+    frame.geo(world.land, styles.land);
   }
-  const countries = resolveWorldStyle(
-    options.countries,
-    frame,
-    world.land ? undefined : { fill: frame.theme.land },
-  );
-  if (countries) {
-    frame.geo(world.countries, countries);
+  if (styles.countries) {
+    frame.geo(world.countries, styles.countries);
   }
-  const borders = resolveWorldStyle(options.borders, frame, {
-    stroke: frame.theme.border,
-    width: 1.4,
-    alpha: 0.85,
-  });
-  if (borders) {
-    frame.geo(world.borders, borders);
+  if (styles.borders) {
+    frame.geo(world.borders, styles.borders);
   }
+}
+
+function worldCacheSignature(
+  world: WorldMapData,
+  frame: Frame,
+  options: WorldLayerOptions,
+  styles: ResolvedWorldStyles,
+): string {
+  const grid = options.grid === false ? false : (options.grid ?? null);
+  return JSON.stringify([
+    dataId(world),
+    dataId(frame.theme),
+    grid,
+    styles.land ?? null,
+    styles.countries ?? null,
+    styles.borders ?? null,
+  ]);
 }
 
 function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
@@ -130,24 +169,39 @@ function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
 const WORLD_GRID_DEFAULTS: GraticuleOptions = { step: 10, alpha: 0.55, labels: true };
 
 export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw {
+  let lastSignature: string | undefined;
   const layer = (frame: Frame): void => {
     const alpha = worldAlpha(options.alpha, frame);
     if (alpha <= 0) {
       return;
     }
-    const draw = (): void => {
-      if (isAttributed(world)) {
-        frame.credit(world);
-      }
+    if (isAttributed(world)) {
+      frame.credit(world);
+    }
+    const styles = resolveWorldStyles(world, frame, options);
+    const signature = worldCacheSignature(world, frame, options, styles);
+    const draw = (target: Frame = frame): void => {
       if (options.grid !== false) {
-        frame.grid({ ...WORLD_GRID_DEFAULTS, ...options.grid });
+        target.grid({ ...WORLD_GRID_DEFAULTS, ...options.grid });
       }
-      drawWorldData(world, frame, options);
+      drawWorldData(world, target, options, styles);
+    };
+    const render = (): void => {
+      if (signature !== lastSignature) {
+        lastSignature = signature;
+        draw();
+        return;
+      }
+      const key = `world|${signature}`;
+      if (drawCachedLayer(frame, key, { camera: frame.camera }, draw)) {
+        return;
+      }
+      draw();
     };
     if (alpha >= 1) {
-      draw();
+      render();
     } else {
-      frame.withAlpha(alpha, draw);
+      frame.withAlpha(alpha, render);
     }
   };
   return attachSources(layer, [world]);

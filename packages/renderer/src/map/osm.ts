@@ -327,7 +327,7 @@ function drawOsmLayer(frame: Frame, geo: GeoJSON, options: OsmOptions): void {
       cullMargin: resolved.cullMargin,
       lod,
     });
-  if (drawCachedLayer(frame, key, { camera, track: true }, draw)) {
+  if (drawCachedLayer(frame, key, { camera }, draw)) {
     return;
   }
   draw(frame);

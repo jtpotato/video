@@ -378,21 +378,23 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/cache.ts`
 
-- `function cachedLinearGradient( ctx: CanvasRenderingContext2D, options: LinearGradientOptions): CanvasGradient` — [src](../../packages/renderer/src/draw/cache.ts#L61)
-- `function cachedPattern( ctx: CanvasRenderingContext2D, source: CanvasImageSource, repetition: string = 'repeat'): CanvasPattern | null` — [src](../../packages/renderer/src/draw/cache.ts#L86)
-- `function cachedRadialGradient( ctx: CanvasRenderingContext2D, options: RadialGradientOptions): CanvasGradient` — [src](../../packages/renderer/src/draw/cache.ts#L72)
-- `function cameraKey(camera: Camera, width: number, height: number): string` — [src](../../packages/renderer/src/draw/cache.ts#L129)
-- `function clearStyleCaches(): void` — [src](../../packages/renderer/src/draw/cache.ts#L112)
-- `function dataId(value: object): number` — [src](../../packages/renderer/src/draw/cache.ts#L120)
-- `interface GradientStop` — [src](../../packages/renderer/src/draw/cache.ts#L6)
-- `interface LinearGradientOptions` — [src](../../packages/renderer/src/draw/cache.ts#L11)
-- `class Path2DCache` — [src](../../packages/renderer/src/draw/cache.ts#L133)
+- `function cachedLinearGradient( ctx: CanvasRenderingContext2D, options: LinearGradientOptions): CanvasGradient` — [src](../../packages/renderer/src/draw/cache.ts#L63)
+- `function cachedPattern( ctx: CanvasRenderingContext2D, source: CanvasImageSource, repetition: string = 'repeat'): CanvasPattern | null` — [src](../../packages/renderer/src/draw/cache.ts#L88)
+- `function cachedRadialGradient( ctx: CanvasRenderingContext2D, options: RadialGradientOptions): CanvasGradient` — [src](../../packages/renderer/src/draw/cache.ts#L74)
+- `function cameraKey(camera: Camera, width: number, height: number): string` — [src](../../packages/renderer/src/draw/cache.ts#L131)
+- `function clearStyleCaches(): void` — [src](../../packages/renderer/src/draw/cache.ts#L114)
+- `function dataId(value: object): number` — [src](../../packages/renderer/src/draw/cache.ts#L122)
+- `function drawFrostedPlate( frame: Frame, rect: RectLike, options: FrostedPlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/cache.ts#L648)
+- `interface FrostedPlateOptions` — [src](../../packages/renderer/src/draw/cache.ts#L203)
+- `interface GradientStop` — [src](../../packages/renderer/src/draw/cache.ts#L8)
+- `interface LinearGradientOptions` — [src](../../packages/renderer/src/draw/cache.ts#L13)
+- `class Path2DCache` — [src](../../packages/renderer/src/draw/cache.ts#L135)
   - `get size(): number`
   - `get(key: string, build: () => Path2D | undefined): Path2D | undefined`
   - `clear(): void`
-- `function polygonPath(rings: readonly (readonly Vec2[])[]): Path2D | undefined` — [src](../../packages/renderer/src/draw/cache.ts#L183)
-- `function polylinePath(points: readonly Vec2[]): Path2D | undefined` — [src](../../packages/renderer/src/draw/cache.ts#L171)
-- `interface RadialGradientOptions` — [src](../../packages/renderer/src/draw/cache.ts#L17)
+- `function polygonPath(rings: readonly (readonly Vec2[])[]): Path2D | undefined` — [src](../../packages/renderer/src/draw/cache.ts#L185)
+- `function polylinePath(points: readonly Vec2[]): Path2D | undefined` — [src](../../packages/renderer/src/draw/cache.ts#L173)
+- `interface RadialGradientOptions` — [src](../../packages/renderer/src/draw/cache.ts#L19)
 
 ### `packages/renderer/src/draw/chart.ts`
 
@@ -778,15 +780,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geojson.ts`
 
-- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1146)
-- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1320)
+- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1562)
+- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1736)
 - `type GeoJSON` — [src](../../packages/renderer/src/map/geojson.ts#L41)
 - `interface GeoJSONFeature` — [src](../../packages/renderer/src/map/geojson.ts#L29)
 - `interface GeoJSONFeatureCollection` — [src](../../packages/renderer/src/map/geojson.ts#L36)
 - `type GeoJSONGeometry` — [src](../../packages/renderer/src/map/geojson.ts#L20)
 - `interface GeoJSONLod` — [src](../../packages/renderer/src/map/geojson.ts#L43)
 - `interface GeoJSONStyle` — [src](../../packages/renderer/src/map/geojson.ts#L49)
-- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1176)
+- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1592)
 - `type Position` — [src](../../packages/renderer/src/map/geojson.ts#L19)
 
 ### `packages/renderer/src/map/geology-story.ts`
@@ -873,13 +875,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/layers.ts`
 
-- `function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L42)
-- `interface BasemapLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L24)
-- `type BasemapSource` — [src](../../packages/renderer/src/map/layers.ts#L19)
-- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L132)
-- `interface WorldLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L74)
-- `interface WorldMapData` — [src](../../packages/renderer/src/map/layers.ts#L66)
-- `type WorldStyleValue` — [src](../../packages/renderer/src/map/layers.ts#L72)
+- `function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L44)
+- `interface BasemapLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L26)
+- `type BasemapSource` — [src](../../packages/renderer/src/map/layers.ts#L21)
+- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L171)
+- `interface WorldLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L76)
+- `interface WorldMapData` — [src](../../packages/renderer/src/map/layers.ts#L68)
+- `type WorldStyleValue` — [src](../../packages/renderer/src/map/layers.ts#L74)
 
 ### `packages/renderer/src/map/osm.ts`
 
@@ -909,14 +911,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/overlay.ts`
 
-- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L508)
+- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L520)
 - `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L312)
-- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L518)
+- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L530)
 - `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L334)
 - `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L55)
 - `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L94)
 - `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L296)
-- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L482)
+- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L494)
 - `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L18)
 - `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L26)
 - `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L84)

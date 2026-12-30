@@ -88,42 +88,64 @@ interface StyleGroup {
   hasFill: boolean;
   hasStroke: boolean;
   units: DrawUnit[];
+  signature: string;
   fillPath?: Path2D;
   strokePath?: Path2D;
   pathsBuilt?: boolean;
   unitPaths?: UnitPaths[];
 }
 
-interface FeatureEntry {
-  geometry: GeoJSONGeometry | null;
-  style: ShapeStyle;
-  key: string;
-  layer: string | undefined;
+interface GeometryItem {
+  units: DrawUnit[];
+  bounds: Bounds | null;
+  vertices: number;
+  pointOnly: boolean;
+  simplified?: Map<number, DrawUnit[]>;
+}
+
+interface PlannedItem extends GeometryItem {
+  feature: number;
+  source: GeometryItem;
+}
+
+interface GeometryPlan {
+  items: GeometryItem[];
+  bounds: Bounds | null;
+  vertices: number;
+  pointOnly: boolean;
 }
 
 interface PlannedFeature {
   style: ShapeStyle;
   key: string;
-  units: DrawUnit[];
   layer: string | undefined;
-  pointOnly: boolean;
-  bounds: Bounds | null;
-  vertices: number;
+  geometry: GeometryPlan;
 }
 
 interface VisiblePlan {
   groups: StyleGroup[];
 }
 
+interface BatchedPaths {
+  fill?: Path2D;
+  stroke?: Path2D;
+  ok: boolean;
+}
+
 interface CompiledPlan {
+  baseKey: string;
   featureStyle?: FeatureStyle;
-  featureStyleKeys: string[];
   features: PlannedFeature[];
+  items: PlannedItem[];
   vertices: number;
   index: SpatialIndex;
   marginPx: number;
   hasPoints: boolean;
+  styleSignature: string;
   visible: Map<string, VisiblePlan>;
+  paths: Map<string, BatchedPaths>;
+  lastBounds?: Bounds;
+  lastIndices?: number[];
 }
 
 interface GroupDraw {
@@ -150,8 +172,20 @@ interface StyleState {
   alpha?: number;
 }
 
-const planCache = new WeakMap<object, Map<string, CompiledPlan>>();
-const spatialIndexCache = new WeakMap<object, SpatialIndex>();
+interface FeatureEntry {
+  geometry: GeoJSONGeometry | null;
+  style: ShapeStyle;
+  key: string;
+  layer: string | undefined;
+}
+
+interface DataPlans {
+  plain?: CompiledPlan;
+  styled: WeakMap<object, CompiledPlan>;
+}
+
+const planCache = new WeakMap<object, DataPlans>();
+const pathCaches = new WeakMap<object, Map<string, BatchedPaths>>();
 
 function project(position: Position): Vec2 {
   return lonLatToWorld([position[0] as number, position[1] as number]);
@@ -390,49 +424,84 @@ function projectPolygons(polygons: Position[][][]): Vec2[][][] {
   return polygons.flatMap(projectPolygonPieces);
 }
 
-function collectShapeGeometry(geometry: GeoJSONGeometry, units: DrawUnit[]): void {
+function pathItem(unit: PathUnit): GeometryItem | null {
+  const measured = boundsOfUnits([unit]);
+  if (!measured) {
+    return null;
+  }
+  return { units: [unit], bounds: measured.bounds, vertices: measured.vertices, pointOnly: false };
+}
+
+function lineItems(lines: Vec2[][]): GeometryItem[] {
+  const items: GeometryItem[] = [];
+  for (const line of lines) {
+    for (const chunk of chunkLine(line)) {
+      const item = pathItem({ kind: 'path', lines: [chunk], polygons: [] });
+      if (item) {
+        items.push(item);
+      }
+    }
+  }
+  return items;
+}
+
+function polygonItems(polygons: Vec2[][][]): GeometryItem[] {
+  const items: GeometryItem[] = [];
+  for (const polygon of polygons) {
+    const item = pathItem({ kind: 'path', lines: [], polygons: [polygon] });
+    if (item) {
+      items.push(item);
+    }
+  }
+  return items;
+}
+
+function collectShapeItems(geometry: GeoJSONGeometry, items: GeometryItem[]): void {
   if (geometry.type === 'LineString') {
-    units.push({ kind: 'path', lines: [projectRing(geometry.coordinates)], polygons: [] });
+    items.push(...lineItems([projectRing(geometry.coordinates)]));
     return;
   }
   if (geometry.type === 'MultiLineString') {
-    units.push({ kind: 'path', lines: projectLines(geometry.coordinates), polygons: [] });
+    items.push(...lineItems(projectLines(geometry.coordinates)));
     return;
   }
   if (geometry.type === 'Polygon') {
-    units.push({
-      kind: 'path',
-      lines: [],
-      polygons: projectPolygonPieces(geometry.coordinates),
-    });
+    items.push(...polygonItems(projectPolygonPieces(geometry.coordinates)));
     return;
   }
   if (geometry.type === 'MultiPolygon') {
-    units.push({ kind: 'path', lines: [], polygons: projectPolygons(geometry.coordinates) });
+    items.push(...polygonItems(projectPolygons(geometry.coordinates)));
   }
 }
 
-function collectGeometry(geometry: GeoJSONGeometry | null, units: DrawUnit[]): void {
-  if (!geometry) {
-    return;
+function pointItems(points: Vec2[]): GeometryItem[] {
+  if (points.length === 0) {
+    return [];
   }
+  const units: DrawUnit[] = points.map((at) => ({ kind: 'point', at }));
+  const measured = boundsOfUnits(units);
+  if (!measured) {
+    return [];
+  }
+  return [{ units, bounds: measured.bounds, vertices: 0, pointOnly: true }];
+}
+
+function collectItems(geometry: GeoJSONGeometry, items: GeometryItem[]): void {
   if (geometry.type === 'Point') {
-    units.push({ kind: 'point', at: project(geometry.coordinates) });
+    items.push(...pointItems([project(geometry.coordinates)]));
     return;
   }
   if (geometry.type === 'MultiPoint') {
-    for (const position of geometry.coordinates) {
-      units.push({ kind: 'point', at: project(position) });
-    }
+    items.push(...pointItems(geometry.coordinates.map(project)));
     return;
   }
   if (geometry.type === 'GeometryCollection') {
     for (const child of geometry.geometries) {
-      collectGeometry(child, units);
+      collectItems(child, items);
     }
     return;
   }
-  collectShapeGeometry(geometry, units);
+  collectShapeItems(geometry, items);
 }
 
 function or<T>(value: T | undefined, fallback: T): T {
@@ -447,21 +516,53 @@ function paintDash(value: number[] | undefined): number[] | null {
   return value && value.length > 0 ? value : null;
 }
 
+const paintKeys = new WeakMap<object, string>();
+
+function paintKey(value: Paint | string | undefined): string {
+  if (!value || value === 'transparent') {
+    return '';
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  const cached = paintKeys.get(value);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const key = JSON.stringify(value);
+  paintKeys.set(value, key);
+  return key;
+}
+
+function styleWidth(style: ShapeStyle): number {
+  return style.lineWidth ?? style.width ?? 1;
+}
+
+function styleDash(style: ShapeStyle): string {
+  const dash = style.lineDash;
+  return dash && dash.length > 0 ? dash.join(',') : '';
+}
+
+function styleShadowKey(style: ShapeStyle): string {
+  return [
+    paintKey(style.shadowColor),
+    style.shadowBlur ?? 0,
+    style.shadowOffsetX ?? 0,
+    style.shadowOffsetY ?? 0,
+  ].join('\u0002');
+}
+
 function styleKey(style: ShapeStyle): string {
-  const s = toShapeStyle(style);
-  return JSON.stringify([
-    paintColor(s.fill),
-    paintColor(s.stroke),
-    or(s.lineWidth, 1),
-    or(s.alpha, 1),
-    paintDash(s.lineDash),
-    or(s.lineCap, 'round'),
-    or(s.lineJoin, 'round'),
-    paintColor(s.shadowColor),
-    or(s.shadowBlur, 0),
-    or(s.shadowOffsetX, 0),
-    or(s.shadowOffsetY, 0),
-  ]);
+  return [
+    paintKey(style.fill),
+    paintKey(style.stroke),
+    styleWidth(style),
+    style.alpha ?? 1,
+    styleDash(style),
+    style.lineCap ?? 'round',
+    style.lineJoin ?? 'round',
+    styleShadowKey(style),
+  ].join('\u0001');
 }
 
 function mergeStyle(base: ShapeStyle, override: ShapeStyle | undefined): ShapeStyle {
@@ -476,45 +577,52 @@ function featureLayer(feature: GeoJSONFeature): string | undefined {
   return typeof layer === 'string' ? layer : undefined;
 }
 
+function entryPainted(style: ShapeStyle): boolean {
+  return paintColor(style.fill) !== null || paintColor(style.stroke) !== null;
+}
+
 function resolveEntries(
   data: GeoJSON,
   baseStyle: ShapeStyle,
   featureStyle?: FeatureStyle,
 ): FeatureEntry[] {
   if (data.type === 'FeatureCollection') {
-    return data.features.map((feature, index) => {
+    const entries: FeatureEntry[] = [];
+    data.features.forEach((feature, index) => {
       const style = mergeStyle(baseStyle, featureStyle?.(feature, index));
-      return {
+      if (!entryPainted(style)) {
+        return;
+      }
+      entries.push({
         geometry: feature.geometry,
         style,
         key: styleKey(style),
         layer: featureLayer(feature),
-      };
+      });
     });
+    return entries;
   }
   if (data.type === 'Feature') {
     const style = mergeStyle(baseStyle, featureStyle?.(data, 0));
-    return [{ geometry: data.geometry, style, key: styleKey(style), layer: featureLayer(data) }];
+    return entryPainted(style)
+      ? [{ geometry: data.geometry, style, key: styleKey(style), layer: featureLayer(data) }]
+      : [];
   }
   const style = mergeStyle(baseStyle, undefined);
-  return [{ geometry: data, style, key: styleKey(style), layer: undefined }];
+  return entryPainted(style)
+    ? [{ geometry: data, style, key: styleKey(style), layer: undefined }]
+    : [];
 }
 
 function canBatch(style: ShapeStyle): boolean {
   const s = toShapeStyle(style);
-  if (or(s.alpha, 1) < 1) {
-    return false;
-  }
-  if (paintColor(s.fill) !== null && paintColor(s.stroke) !== null) {
-    return false;
-  }
   if (or(s.shadowBlur, 0) > 0) {
     return false;
   }
   return paintDash(s.lineDash) === null;
 }
 
-function createGroup(feature: PlannedFeature): StyleGroup {
+function createGroup(feature: PlannedFeature, signature: string): StyleGroup {
   return {
     key: feature.key,
     style: feature.style,
@@ -522,6 +630,7 @@ function createGroup(feature: PlannedFeature): StyleGroup {
     hasFill: paintColor(feature.style.fill) !== null,
     hasStroke: paintColor(feature.style.stroke) !== null,
     units: [],
+    signature,
   };
 }
 
@@ -559,20 +668,48 @@ function boundsOfUnits(units: DrawUnit[]): { bounds: Bounds; vertices: number } 
   return Number.isFinite(minX) ? { bounds: { minX, minY, maxX, maxY }, vertices } : null;
 }
 
-function planFeature(entry: FeatureEntry): PlannedFeature {
-  const units: DrawUnit[] = [];
-  collectGeometry(entry.geometry, units);
-  const pointOnly = units.length > 0 && units.every((unit) => unit.kind === 'point');
-  const measured = boundsOfUnits(units);
+const EMPTY_GEOMETRY: GeometryPlan = { items: [], bounds: null, vertices: 0, pointOnly: false };
+const geometryCache = new WeakMap<object, GeometryPlan>();
+
+function mergeBounds(a: Bounds | null, b: Bounds | null): Bounds | null {
+  if (!a) {
+    return b;
+  }
+  if (!b) {
+    return a;
+  }
   return {
-    style: entry.style,
-    key: entry.key,
-    units,
-    layer: entry.layer,
-    pointOnly,
-    bounds: measured?.bounds ?? null,
-    vertices: measured?.vertices ?? 0,
+    minX: Math.min(a.minX, b.minX),
+    minY: Math.min(a.minY, b.minY),
+    maxX: Math.max(a.maxX, b.maxX),
+    maxY: Math.max(a.maxY, b.maxY),
   };
+}
+
+function planGeometry(geometry: GeoJSONGeometry | null): GeometryPlan {
+  if (!geometry) {
+    return EMPTY_GEOMETRY;
+  }
+  const cached = geometryCache.get(geometry);
+  if (cached) {
+    return cached;
+  }
+  const items: GeometryItem[] = [];
+  collectItems(geometry, items);
+  let bounds: Bounds | null = null;
+  let vertices = 0;
+  for (const item of items) {
+    bounds = mergeBounds(bounds, item.bounds);
+    vertices += item.vertices;
+  }
+  const plan: GeometryPlan = {
+    items,
+    bounds,
+    vertices,
+    pointOnly: items.length > 0 && items.every((item) => item.pointOnly),
+  };
+  geometryCache.set(geometry, plan);
+  return plan;
 }
 
 function styleMarginPx(style: ShapeStyle): number {
@@ -582,57 +719,271 @@ function styleMarginPx(style: ShapeStyle): number {
   return stroke + shadow + offset;
 }
 
+function styleSignature(features: PlannedFeature[]): string {
+  return features.map((feature) => feature.key).join('\u0001');
+}
+
+function buildItems(features: PlannedFeature[]): PlannedItem[] {
+  const items: PlannedItem[] = [];
+  features.forEach((feature, index) => {
+    for (const source of feature.geometry.items) {
+      items.push({
+        feature: index,
+        source,
+        units: source.units,
+        bounds: source.bounds,
+        vertices: source.vertices,
+        pointOnly: source.pointOnly,
+      });
+    }
+  });
+  return items;
+}
+
+function pathsFor(data: GeoJSON): Map<string, BatchedPaths> {
+  let cache = pathCaches.get(data);
+  if (!cache) {
+    cache = new Map();
+    pathCaches.set(data, cache);
+  }
+  return cache;
+}
+
+function spatialIndexFor(items: PlannedItem[]): SpatialIndex {
+  return buildSpatialIndex(items.map((item) => item.bounds));
+}
+
 function compilePlan(
   data: GeoJSON,
+  baseKey: string,
   entries: FeatureEntry[],
   featureStyle?: FeatureStyle,
 ): CompiledPlan {
-  const features = entries.map(planFeature);
-  const index = spatialIndexCache.get(data) ?? buildSpatialIndex(features.map((f) => f.bounds));
-  spatialIndexCache.set(data, index);
+  const features = entries.map((entry) => ({
+    style: entry.style,
+    key: entry.key,
+    layer: entry.layer,
+    geometry: planGeometry(entry.geometry),
+  }));
+  const items = buildItems(features);
+  let marginPx = 0;
+  let vertices = 0;
+  for (const feature of features) {
+    marginPx = Math.max(marginPx, styleMarginPx(feature.style));
+    vertices += feature.geometry.vertices;
+  }
   return {
+    baseKey,
     featureStyle,
-    featureStyleKeys: entries.map((entry) => entry.key),
     features,
-    vertices: features.reduce((sum, feature) => sum + feature.vertices, 0),
-    index,
-    marginPx: features.reduce((max, feature) => Math.max(max, styleMarginPx(feature.style)), 0),
-    hasPoints: features.some((feature) => feature.pointOnly),
+    items,
+    vertices,
+    index: spatialIndexFor(items),
+    marginPx,
+    hasPoints: features.some((feature) => feature.geometry.pointOnly),
+    styleSignature: styleSignature(features),
     visible: new Map(),
+    paths: pathsFor(data),
   };
 }
 
 function keysMatch(plan: CompiledPlan, entries: FeatureEntry[]): boolean {
-  if (plan.featureStyleKeys.length !== entries.length) {
-    return false;
+  return plan.features.every((feature, index) => feature.key === entries[index]!.key);
+}
+
+function updatePlan(
+  plan: CompiledPlan,
+  baseKey: string,
+  entries: FeatureEntry[],
+  featureStyle?: FeatureStyle,
+): void {
+  entries.forEach((entry, index) => {
+    const feature = plan.features[index]!;
+    feature.style = entry.style;
+    feature.key = entry.key;
+    feature.layer = entry.layer;
+  });
+  plan.baseKey = baseKey;
+  plan.featureStyle = featureStyle;
+  let marginPx = 0;
+  for (const feature of plan.features) {
+    marginPx = Math.max(marginPx, styleMarginPx(feature.style));
   }
-  return plan.featureStyleKeys.every((key, index) => key === entries[index]!.key);
+  plan.marginPx = marginPx;
+  plan.styleSignature = styleSignature(plan.features);
+}
+
+function plansFor(data: GeoJSON): DataPlans {
+  let plans = planCache.get(data);
+  if (!plans) {
+    plans = { styled: new WeakMap() };
+    planCache.set(data, plans);
+  }
+  return plans;
+}
+
+function storePlan(
+  plans: DataPlans,
+  featureStyle: FeatureStyle | undefined,
+  plan: CompiledPlan,
+): void {
+  if (featureStyle) {
+    plans.styled.set(featureStyle, plan);
+  } else {
+    plans.plain = plan;
+  }
 }
 
 function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureStyle): CompiledPlan {
   const baseKey = styleKey(baseStyle);
-  let byBase = planCache.get(data);
-  if (!byBase) {
-    byBase = new Map();
-    planCache.set(data, byBase);
-  }
-  const existing = byBase.get(baseKey);
-  if (existing && existing.featureStyle === featureStyle) {
+  const plans = plansFor(data);
+  const existing = featureStyle ? plans.styled.get(featureStyle) : plans.plain;
+  if (existing && existing.baseKey === baseKey) {
     return existing;
   }
   const entries = resolveEntries(data, baseStyle, featureStyle);
-  if (existing && keysMatch(existing, entries)) {
-    existing.featureStyle = featureStyle;
+  if (existing && existing.features.length === entries.length) {
+    if (!keysMatch(existing, entries)) {
+      updatePlan(existing, baseKey, entries, featureStyle);
+    }
     return existing;
   }
-  const plan = compilePlan(data, entries, featureStyle);
-  byBase.set(baseKey, plan);
+  const plan = compilePlan(data, baseKey, entries, featureStyle);
+  storePlan(plans, featureStyle, plan);
   return plan;
 }
 
 const VISIBLE_PLAN_LIMIT = 8;
+const PATH_CACHE_LIMIT = 24;
 const SNAP_MIN_VERTICES = 1024;
+const LINE_CHUNK = 256;
+const SIMPLIFY_MIN_VERTICES = 16;
+const SIMPLIFY_MIN_BUCKET = -4;
+const SIMPLIFY_MAX_BUCKET = 4;
+const SIMPLIFY_PX = 0.75;
 const lodKeyCache = new WeakMap<object, string>();
+
+function chunkLine(line: Vec2[]): Vec2[][] {
+  if (line.length <= LINE_CHUNK) {
+    return [line];
+  }
+  const chunks: Vec2[][] = [];
+  for (let i = 0; i < line.length - 1; i += LINE_CHUNK - 1) {
+    chunks.push(line.slice(i, Math.min(line.length, i + LINE_CHUNK)));
+  }
+  return chunks;
+}
+
+function sqSegDist(p: Vec2, a: Vec2, b: Vec2): number {
+  let x = a[0];
+  let y = a[1];
+  const dx = b[0] - x;
+  const dy = b[1] - y;
+  if (dx !== 0 || dy !== 0) {
+    const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
+    if (t > 1) {
+      x = b[0];
+      y = b[1];
+    } else if (t > 0) {
+      x += dx * t;
+      y += dy * t;
+    }
+  }
+  const px = p[0] - x;
+  const py = p[1] - y;
+  return px * px + py * py;
+}
+
+function simplifyLine(line: Vec2[], tolSq: number): Vec2[] {
+  if (line.length <= 2) {
+    return line;
+  }
+  const keep = new Uint8Array(line.length);
+  keep[0] = 1;
+  keep[line.length - 1] = 1;
+  const stack: number[] = [0, line.length - 1];
+  while (stack.length > 0) {
+    const last = stack.pop()!;
+    const first = stack.pop()!;
+    const a = line[first]!;
+    const b = line[last]!;
+    let max = tolSq;
+    let index = -1;
+    for (let i = first + 1; i < last; i++) {
+      const distance = sqSegDist(line[i]!, a, b);
+      if (distance > max) {
+        max = distance;
+        index = i;
+      }
+    }
+    if (index !== -1) {
+      keep[index] = 1;
+      stack.push(first, index, index, last);
+    }
+  }
+  const out: Vec2[] = [];
+  for (let i = 0; i < line.length; i++) {
+    if (keep[i]) {
+      out.push(line[i]!);
+    }
+  }
+  return out;
+}
+
+function simplifyRing(ring: Vec2[], tolSq: number): Vec2[] {
+  if (ring.length <= 4) {
+    return ring;
+  }
+  const first = ring[0]!;
+  const last = ring[ring.length - 1]!;
+  const closed = first[0] === last[0] && first[1] === last[1];
+  const simplified = simplifyLine(closed ? ring : [...ring, first], tolSq);
+  if (simplified.length < 4) {
+    return ring;
+  }
+  if (!closed) {
+    simplified.pop();
+  }
+  return simplified.length >= 3 ? simplified : ring;
+}
+
+function simplifyUnit(unit: PathUnit, tolSq: number): PathUnit {
+  return {
+    kind: 'path',
+    lines: unit.lines.map((line) => simplifyLine(line, tolSq)),
+    polygons: unit.polygons.map((polygon) => polygon.map((ring) => simplifyRing(ring, tolSq))),
+  };
+}
+
+function simplifyItem(item: PlannedItem): Map<number, DrawUnit[]> {
+  const map = new Map<number, DrawUnit[]>();
+  for (let bucket = SIMPLIFY_MIN_BUCKET; bucket <= SIMPLIFY_MAX_BUCKET; bucket++) {
+    const tolSq = (SIMPLIFY_PX / 2 ** (bucket / 2)) ** 2;
+    map.set(
+      bucket,
+      item.units.map((unit) => (unit.kind === 'path' ? simplifyUnit(unit, tolSq) : unit)),
+    );
+  }
+  return map;
+}
+
+function itemUnits(item: PlannedItem, bucket: number): DrawUnit[] {
+  if (
+    item.vertices < SIMPLIFY_MIN_VERTICES ||
+    bucket < SIMPLIFY_MIN_BUCKET ||
+    bucket > SIMPLIFY_MAX_BUCKET
+  ) {
+    return item.units;
+  }
+  if (!item.source.simplified) {
+    item.source.simplified = simplifyItem(item);
+  }
+  return item.source.simplified.get(bucket) ?? item.units;
+}
+
+function zoomBucket(zoom: number): number {
+  return Math.floor(Math.log2(Math.max(zoom, 1e-6)) * 2);
+}
 
 interface SelectionOptions {
   camera: Camera;
@@ -667,24 +1018,33 @@ function lodKey(lod: GeoJSONLod | undefined): string {
 }
 
 function viewportBounds(frame: Frame, camera: Camera, marginPx: number): Bounds {
-  const corners: Vec2[] = [
-    [-marginPx, -marginPx],
-    [frame.width + marginPx, -marginPx],
-    [frame.width + marginPx, frame.height + marginPx],
-    [-marginPx, frame.height + marginPx],
-  ];
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const corner of corners) {
-    const [x, y] = screenToWorld(corner, camera, frame.size);
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-  }
-  return { minX, minY, maxX, maxY };
+  const left = -marginPx;
+  const top = -marginPx;
+  const right = frame.width + marginPx;
+  const bottom = frame.height + marginPx;
+  const halfWidth = frame.width / 2;
+  const halfHeight = frame.height / 2;
+  const cos = Math.cos(-camera.rotation);
+  const sin = Math.sin(-camera.rotation);
+  const invZoom = 1 / camera.zoom;
+  const px0 = (left - halfWidth) * invZoom;
+  const px1 = (right - halfWidth) * invZoom;
+  const py0 = (top - halfHeight) * invZoom;
+  const py1 = (bottom - halfHeight) * invZoom;
+  const x0 = camera.x + px0 * cos - py0 * sin;
+  const y0 = camera.y + px0 * sin + py0 * cos;
+  const x1 = camera.x + px1 * cos - py0 * sin;
+  const y1 = camera.y + px1 * sin + py0 * cos;
+  const x2 = camera.x + px1 * cos - py1 * sin;
+  const y2 = camera.y + px1 * sin + py1 * cos;
+  const x3 = camera.x + px0 * cos - py1 * sin;
+  const y3 = camera.y + px0 * sin + py1 * cos;
+  return {
+    minX: Math.min(x0, x1, x2, x3),
+    maxX: Math.max(x0, x1, x2, x3),
+    minY: Math.min(y0, y1, y2, y3),
+    maxY: Math.max(y0, y1, y2, y3),
+  };
 }
 
 function zoomVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): boolean {
@@ -699,7 +1059,7 @@ function zoomVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): bo
 }
 
 function sizeVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): boolean {
-  if (feature.pointOnly) {
+  if (feature.geometry.pointOnly) {
     return true;
   }
   const layerMin = feature.layer !== undefined ? lod.layerMinSize?.[feature.layer] : undefined;
@@ -707,48 +1067,91 @@ function sizeVisible(feature: PlannedFeature, lod: GeoJSONLod, zoom: number): bo
   if (minSize <= 0) {
     return true;
   }
-  const box = feature.bounds;
+  const box = feature.geometry.bounds;
   if (!box) {
     return false;
   }
   return Math.max(box.maxX - box.minX, box.maxY - box.minY) * zoom >= minSize;
 }
 
-function passesLod(feature: PlannedFeature, zoom: number, lod: GeoJSONLod | undefined): boolean {
+function passesLod(
+  plan: CompiledPlan,
+  item: PlannedItem,
+  zoom: number,
+  lod: GeoJSONLod | undefined,
+): boolean {
   if (!lod) {
     return true;
   }
+  const feature = plan.features[item.feature]!;
   return zoomVisible(feature, lod, zoom) && sizeVisible(feature, lod, zoom);
 }
 
-function selectFeatures(
+function sameBounds(a: Bounds, b: Bounds): boolean {
+  return a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY;
+}
+
+function cachedSelection(plan: CompiledPlan, bounds: Bounds | undefined): number[] | undefined {
+  if (!bounds || !plan.lastBounds || !plan.lastIndices) {
+    return undefined;
+  }
+  return sameBounds(plan.lastBounds, bounds) ? plan.lastIndices : undefined;
+}
+
+function selectItems(
   plan: CompiledPlan,
   bounds: Bounds | undefined,
   zoom: number,
   lod: GeoJSONLod | undefined,
 ): number[] {
+  if (!lod) {
+    const cached = cachedSelection(plan, bounds);
+    if (cached) {
+      return cached;
+    }
+  }
   const candidates = bounds
     ? querySpatialIndex(plan.index, bounds)
-    : plan.features.map((_, index) => index);
+    : plan.items.map((_, index) => index);
   if (!lod) {
+    if (bounds) {
+      plan.lastBounds = bounds;
+      plan.lastIndices = candidates;
+    }
     return candidates;
   }
-  return candidates.filter((index) => passesLod(plan.features[index]!, zoom, lod));
+  return candidates.filter((index) => passesLod(plan, plan.items[index]!, zoom, lod));
 }
 
-function buildVisiblePlan(plan: CompiledPlan, indices: number[]): VisiblePlan {
+function buildVisiblePlan(plan: CompiledPlan, indices: number[], bucket: number): VisiblePlan {
   const groups: StyleGroup[] = [];
   let current: StyleGroup | undefined;
+  let currentKey: string | undefined;
+  let sig: string[] = [];
   for (const index of indices) {
-    const feature = plan.features[index]!;
-    if (!current || current.key !== feature.key) {
-      current = createGroup(feature);
+    const item = plan.items[index]!;
+    const feature = plan.features[item.feature]!;
+    if (!current || currentKey !== feature.key) {
+      if (current) {
+        current.signature = `${sig.join(',')}|${bucket}`;
+      }
+      current = createGroup(feature, '');
+      currentKey = feature.key;
+      sig = [];
       groups.push(current);
     }
-    for (const unit of feature.units) {
+    sig.push(String(index));
+    for (const unit of itemUnits(item, bucket)) {
       current.units.push(unit);
     }
   }
+  if (current) {
+    current.signature = `${sig.join(',')}|${bucket}`;
+  }
+  return finalizeGroups(groups);
+}
+
+function finalizeGroups(groups: StyleGroup[]): VisiblePlan {
   for (const group of groups) {
     if (group.batched && group.units.some((unit) => unit.kind === 'point')) {
       group.batched = false;
@@ -757,33 +1160,30 @@ function buildVisiblePlan(plan: CompiledPlan, indices: number[]): VisiblePlan {
   return { groups };
 }
 
-function visiblePlanKey(
-  bounds: Bounds | undefined,
-  zoom: number,
-  lod: GeoJSONLod | undefined,
-): string {
-  if (!bounds && !lod) {
-    return '*';
+function indicesHash(indices: number[]): number {
+  let hash = 2166136261;
+  for (let i = 0; i < indices.length; i++) {
+    hash ^= indices[i]!;
+    hash = Math.imul(hash, 16777619);
   }
-  const region = bounds ? `${bounds.minX},${bounds.minY},${bounds.maxX},${bounds.maxY}` : '*';
-  const zoomPart = lod ? `${zoom}` : '';
-  return `${region}|${zoomPart}|${lodKey(lod)}`;
+  return hash >>> 0;
 }
 
 function resolveVisiblePlan(
   plan: CompiledPlan,
-  bounds: Bounds | undefined,
+  indices: number[],
   zoom: number,
   lod: GeoJSONLod | undefined,
 ): VisiblePlan {
-  const key = visiblePlanKey(bounds, zoom, lod);
+  const bucket = zoomBucket(zoom);
+  const key = `${plan.styleSignature}|${bucket}|${lod ? zoom : ''}|${lodKey(lod)}|${indices.length}:${indicesHash(indices)}`;
   const hit = plan.visible.get(key);
   if (hit) {
     plan.visible.delete(key);
     plan.visible.set(key, hit);
     return hit;
   }
-  const visible = buildVisiblePlan(plan, selectFeatures(plan, bounds, zoom, lod));
+  const visible = buildVisiblePlan(plan, indices, bucket);
   plan.visible.set(key, visible);
   if (plan.visible.size > VISIBLE_PLAN_LIMIT) {
     const oldest = plan.visible.keys().next().value;
@@ -871,18 +1271,30 @@ function traceGroupPath(group: StyleGroup, fill: boolean): Path2D | undefined {
   return path;
 }
 
-function buildBatchedPaths(group: StyleGroup): boolean {
+function trimPathCache(paths: Map<string, BatchedPaths>): void {
+  if (paths.size <= PATH_CACHE_LIMIT) {
+    return;
+  }
+  const oldest = paths.keys().next().value;
+  if (oldest !== undefined) {
+    paths.delete(oldest);
+  }
+}
+
+function cachedBatchedPaths(plan: CompiledPlan, group: StyleGroup): BatchedPaths {
+  const hit = plan.paths.get(group.signature);
+  if (hit) {
+    plan.paths.delete(group.signature);
+    plan.paths.set(group.signature, hit);
+    return hit;
+  }
   const fill = group.hasFill ? traceGroupPath(group, true) : undefined;
-  if (group.hasFill && !fill) {
-    return false;
-  }
   const stroke = group.hasStroke ? traceGroupPath(group, false) : undefined;
-  if (group.hasStroke && !stroke) {
-    return false;
-  }
-  group.fillPath = fill;
-  group.strokePath = stroke;
-  return true;
+  const ok = (!group.hasFill || Boolean(fill)) && (!group.hasStroke || Boolean(stroke));
+  const built: BatchedPaths = { fill, stroke, ok };
+  plan.paths.set(group.signature, built);
+  trimPathCache(plan.paths);
+  return built;
 }
 
 function traceUnitPath(unit: PathUnit, fill: boolean): Path2D | undefined {
@@ -921,10 +1333,13 @@ function buildUnitPaths(group: StyleGroup): UnitPaths[] | undefined {
   return group.units.map((unit) => (unit.kind === 'path' ? buildUnitPath(unit, group) : {}));
 }
 
-function ensurePaths(group: StyleGroup): boolean {
+function ensurePaths(plan: CompiledPlan, group: StyleGroup): boolean {
   if (group.batched) {
     if (!group.pathsBuilt) {
-      group.pathsBuilt = buildBatchedPaths(group);
+      const paths = cachedBatchedPaths(plan, group);
+      group.fillPath = paths.fill;
+      group.strokePath = paths.stroke;
+      group.pathsBuilt = paths.ok;
     }
     return group.pathsBuilt;
   }
@@ -979,11 +1394,11 @@ function drawBatchedFallback(state: GroupDraw, group: StyleGroup): void {
   }
 }
 
-function drawBatchedGroup(state: GroupDraw, group: StyleGroup): void {
+function drawBatchedGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): void {
   if (!state.hasFill && !state.hasStroke) {
     return;
   }
-  if (ensurePaths(group)) {
+  if (ensurePaths(plan, group)) {
     drawBatchedPaths(state, group);
     return;
   }
@@ -1005,8 +1420,8 @@ function drawUnitFallback(state: GroupDraw, unit: PathUnit): void {
   }
 }
 
-function drawUnits(state: GroupDraw, group: StyleGroup): void {
-  const paths = ensurePaths(group) ? group.unitPaths : undefined;
+function drawUnits(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): void {
+  const paths = ensurePaths(plan, group) ? group.unitPaths : undefined;
   group.units.forEach((unit, index) => {
     if (unit.kind === 'point') {
       drawPoint(state, unit.at);
@@ -1045,7 +1460,8 @@ function applyStrokeStyle(state: StyleState, style: ShapeStyle, zoom: number): v
     state.ctx.strokeStyle = resolvePaint(state.ctx, stroke);
     state.stroke = stroke;
   }
-  const lineWidth = (style.lineWidth ?? style.width ?? 1) / zoom;
+  const deviceWidth = style.lineWidth ?? style.width ?? 1;
+  const lineWidth = (deviceWidth === 1 ? 0.999 : deviceWidth) / zoom;
   if (state.lineWidth !== lineWidth) {
     state.ctx.lineWidth = lineWidth;
     state.lineWidth = lineWidth;
@@ -1133,13 +1549,13 @@ function applyGroupStyle(state: StyleState, group: StyleGroup, zoom: number): vo
   applyShadow(state, group.style);
 }
 
-function drawGroup(state: GroupDraw, group: StyleGroup): void {
+function drawGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): void {
   state.hasFill = group.hasFill;
   state.hasStroke = group.hasStroke;
   if (group.batched) {
-    drawBatchedGroup(state, group);
+    drawBatchedGroup(plan, state, group);
   } else {
-    drawUnits(state, group);
+    drawUnits(plan, state, group);
   }
 }
 
@@ -1155,7 +1571,8 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
     const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
     const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
     const bounds = visibleBounds(plan, frame, { camera: frame.camera, margin, cull });
-    const visible = resolveVisiblePlan(plan, bounds, zoom, lod);
+    const indices = selectItems(plan, bounds, zoom, lod);
+    const visible = resolveVisiblePlan(plan, indices, zoom, lod);
     const styleState = createStyleState(frame.ctx);
     const drawState: GroupDraw = {
       ctx: frame.ctx,
@@ -1166,10 +1583,9 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
     };
     for (const group of visible.groups) {
       applyGroupStyle(styleState, group, zoom);
-      drawGroup(drawState, group);
+      drawGroup(plan, drawState, group);
     }
   };
-
   frame.withCamera(style.camera ?? frame.camera, draw);
 }
 
