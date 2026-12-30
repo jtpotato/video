@@ -65,6 +65,7 @@ video/
 │   │   ├── camera.md
 │   │   ├── charts.md
 │   │   ├── datasets.md
+│   │   ├── earth-textures.md
 │   │   ├── earthquakes.md
 │   │   ├── effects.md
 │   │   ├── extrude.md
@@ -94,6 +95,7 @@ video/
 │   ├── camera.ts                            # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── charts.ts                            # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
 │   ├── datasets.ts                          # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── earth-textures.ts                    # Example: textured Earth shading from day and night equirectangular rasters
 │   ├── earthquakes.ts                       # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── effects.ts                           # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── extrude.ts                           # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d

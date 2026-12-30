@@ -11,6 +11,7 @@ example, then run `bun run docs`.
 | [Camera helpers](camera.md) | cameraTrack, fit, and focus frame a map while follow() drives an inset. |
 | [Chart layers](charts.md) | Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and choroplethStyle. |
 | [Dataset descriptors](datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
+| [Textured Earth from rasters](earth-textures.md) | Perspective globe shaded from synthetic day and night equirectangular rasters on the real solar terminator, with an atmosphere limb and a projected label. |
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
 | [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |

@@ -248,8 +248,8 @@ function addLimb(scene: EarthScene, cosSun: number): void {
 function writePixel(scene: EarthScene, px: number, py: number, rho: number): void {
   const { normal, sun, view } = scene;
   const cosSun = normal[0]! * sun[0]! + normal[1]! * sun[1]! + normal[2]! * sun[2]!;
-  const dayMix = smooth(-0.07, 0.09, cosSun);
-  const nightMix = 1 - smooth(-0.15, 0.03, cosSun);
+  const dayMix = smooth(-0.1, 0.12, cosSun);
+  const nightMix = 1 - smooth(-0.2, 0.06, cosSun);
   scene.color[0] = 0;
   scene.color[1] = 0;
   scene.color[2] = 0;
