@@ -2,14 +2,13 @@
 
 import './font-env.ts';
 
-import { pathToFileURL } from 'node:url';
-
 import { createCanvas } from '@napi-rs/canvas';
 
 import { type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 import { buildSegmentArgs, type RenderJob, spawnFFmpeg, streamFrames } from './render.ts';
+import { importSceneEntry } from './scenes.ts';
 
 function parseJob(argv: string[]): RenderJob {
   const raw = argv[2];
@@ -20,14 +19,7 @@ function parseJob(argv: string[]): RenderJob {
 }
 
 async function loadVideo(entry: string): Promise<VideoSpec> {
-  const module = (await import(pathToFileURL(entry).href)) as { default?: VideoSpec };
-  const video = module.default;
-  if (!video || video.render === undefined) {
-    throw new Error(
-      `${entry} must export a default VideoSpec with a render function or layer list`,
-    );
-  }
-  return video;
+  return importSceneEntry(entry);
 }
 
 async function runJob(job: RenderJob): Promise<void> {
