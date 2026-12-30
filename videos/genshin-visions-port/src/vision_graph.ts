@@ -18,7 +18,7 @@ const CLOUDS: Omit<CloudOptions, 'show'>[] = [
 
 export default video({
   name: 'vision_graph',
-  duration: 4.6,
+  duration: cues.end(1.3556),
   markers: cues,
   theme: THEME,
   render: (f) => {

@@ -23,7 +23,7 @@ function ringPosition(index: number): Vec2 {
 
 export default video({
   name: 'whats_a_personality',
-  duration: 8.9,
+  duration: cues.end(1.5235),
   markers: cues,
   theme: THEME,
   render: (f) => {

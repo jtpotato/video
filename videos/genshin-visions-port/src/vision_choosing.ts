@@ -114,7 +114,7 @@ function drawScene(f: Frame): void {
 
 export default video({
   name: 'vision_choosing',
-  duration: 16.3,
+  duration: cues.end(1.6),
   markers: cues,
   theme: THEME,
   render: drawScene,

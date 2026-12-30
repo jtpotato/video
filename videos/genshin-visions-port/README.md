@@ -75,6 +75,8 @@ Remaining friction/gaps:
 - Screen coordinates are top-left origin while the legacy Motion Canvas scenes use a centered
   origin; every scene maps through `at(x, y)` (a general frame-center option could help).
 - `--check` treats the intentionally empty `wait` scene as `no-motion-start` (plus blank-frame
-  warnings on scene in/out holds); every other scene verifies clean.
+  warnings on scene in/out holds), so `verify` exits non-zero for the project because of `wait`
+  alone; this is the documented intentional verify exception (no opt-out flag), and every other
+  scene verifies with 0 errors.
 - Rendering all ten scenes with `--check --sheet` is fast (~4.5s headless, including contact
   sheets), so the renderer handled this content without performance work.

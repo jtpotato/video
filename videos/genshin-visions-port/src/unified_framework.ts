@@ -17,7 +17,7 @@ const SUBTITLE = fromCenter(0, 50);
 
 export default video({
   name: 'unified_framework',
-  duration: 7.4,
+  duration: cues.end(2.6263),
   markers: cues,
   theme: THEME,
   render: (f) => {

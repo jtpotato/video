@@ -24,7 +24,7 @@ function itemPosition(index: number): Vec2 {
 
 export default video({
   name: 'grading_system',
-  duration: 3.6,
+  duration: cues.end(1.0),
   markers: cues,
   theme: THEME,
   render: (f) => {

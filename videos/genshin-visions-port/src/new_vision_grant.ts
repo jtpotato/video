@@ -18,7 +18,7 @@ const HOLDER_END = fromCenter(370, 60);
 
 export default video({
   name: 'new_vision_grant',
-  duration: 6.7,
+  duration: cues.end(0.7),
   markers: cues,
   theme: THEME,
   render: (f) => {

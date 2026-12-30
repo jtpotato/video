@@ -19,7 +19,7 @@ const MOVES: PositionMove[] = [
 
 export default video({
   name: 'distance_demo',
-  duration: 11.2,
+  duration: cues.end(2.2),
   markers: cues,
   theme: THEME,
   render: (f) => {

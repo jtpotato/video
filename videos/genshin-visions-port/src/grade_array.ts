@@ -54,7 +54,7 @@ function drawCode(f: Frame): void {
 
 export default video({
   name: 'grade_array',
-  duration: 7.3,
+  duration: cues.end(0.3),
   markers: cues,
   theme: THEME,
   render: drawCode,
