@@ -10,6 +10,14 @@ Regenerate with `bun run docs:api`.
 ## [video() and VideoSpec](video-and-spec.md)
 
 ```ts
+interface RenderFrameOptions {
+  record?: boolean;
+}
+interface CameraAtOptions {
+  viewport?: Size;
+  frame?: Frame;
+  markers?: MarkerSource;
+}
 interface VideoSpec {
   name: string;
   width: number;
@@ -18,15 +26,20 @@ interface VideoSpec {
   duration: number;
   theme?: ThemeOverrides;
   audio?: string;
-  markers?: Record<string, number>;
-  attribution?: AttributionItem | readonly AttributionItem[];
-  camera?: CameraTimedKey[] | ((frame: Frame) => Camera);
-  camera3d?: Camera3DTimedKey[];
+  markers?: M;
+  attribution?: AttributionItem | readonly AttributionItem[] | false;
+  camera?: CameraKey[] | ((frame: Frame) => Camera);
+  camera3d?: Camera3DKey[];
   render: SceneLayer;
 }
-type VideoOptions = Omit<VideoSpec, 'name' | 'width' | 'height' | 'fps'> & { name?: string; width?: number; height?: number; fps?: number; };
-function video(options: VideoOptions): VideoSpec
-function renderFrame(video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): void
+type VideoOptions<M extends MarkerSource = MarkerSource> = Omit< VideoSpec<M>, 'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d' > & { /** Video name used for output filenames and error messages (default `'video'`). */ name?: string; /** Canvas width in pixels (default 1920). */ width?: number; /** Canvas height in pixels (default 1080). */ height?: number; /** Frames per second (default 60). */ fps?: number; /**
+   * Duration in seconds, a marker name, `[markerName, tailSeconds]`, or `timeline.end(tail)`.
+   * Default: `markers.end()` for a `timeline()` result, else the latest marker time.
+   */ duration?: DurationRef<MarkerName<M>>; /** Marker source (plain map or `timeline()` result) for syncing animations to narration. */ markers?: M; /** Timed camera keys; marker names are checked against `markers` keys at compile time. */ camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera); /** Timed 3D camera keys; marker names are checked against `markers` keys. */ camera3d?: Camera3DTimedKey<MarkerName<M>>[]; };
+function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }, ): VideoSpec<ResolvedMarkers<M>>
+function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}, ): Camera | undefined
+function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}, ): Camera3D | undefined
+function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}, ): Frame
 function frameToTime(frameIndex: number, fps: number): number
 function timeToFrame(time: number, fps: number): number
 function totalFrames(video: VideoSpec): number
@@ -42,6 +55,12 @@ interface SafeInsets {
   right: number;
   bottom: number;
 }
+interface FadeOptions {
+  fadeIn?: number;
+  fadeOut?: number;
+  ease?: Easing;
+}
+type FrameStaggerOptions = Omit<StaggerOptions, 'start'> & { /** Start time of the first item in seconds or a timeline marker name. */ start: TimeRef; };
 interface FrameOptions {
   width: number;
   height: number;
@@ -49,8 +68,10 @@ interface FrameOptions {
   theme?: ThemeOverrides;
   camera?: Camera;
   camera3d?: Camera3D;
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   safe?: Partial<SafeInsets>;
+  collectCredits?: boolean;
+  record?: boolean;
 }
 class Frame {
   readonly ctx: CanvasRenderingContext2D;
@@ -58,18 +79,25 @@ class Frame {
   readonly height: number;
   readonly time: number;
   readonly theme: Theme;
-  readonly markers: Record<string, number>;
+  readonly markers: MarkerSource;
   camera: Camera;
   camera3d: Camera3D;
   readonly safe: SafeInsets;
+  readonly record: boolean;
+  readonly timeUses: TimeRefUse[];
+  readonly labels: LabelRecord[];
   readonly size: Size;
   readonly mapScale: number;
+  readonly credits: readonly Attribution[];
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame;
-  at(name: string): number;
+  at(ref: TimeRef): number;
+  recordTimeUse(use: TimeRefUse): void;
+  noteLabel(record: Omit<LabelRecord, 'time'>): void;
   clear(color?: string): void;
   withAlpha(alpha: number, draw: () => void): void;
   withCamera(camera: Camera, draw: () => void): void;
-  toScreen(point: Vec2, camera: Camera = this.camera): Vec2;
+  worldToScreen(point: Vec2, camera: Camera = this.camera): Vec2;
+  worldRect(bounds: GeoBounds, style: Shape = {}): void;
   withCamera3d(camera: Camera3D, draw: () => void): void;
   toScreen3d(point: [number, number, number], camera: Camera3D = this.camera3d): Projection3D;
   screen3d(location: LonLat, elevation = 0, camera: Camera3D = this.camera3d): Projection3D;
@@ -88,18 +116,23 @@ class Frame {
   text(text: string, x: number, y: number, style: Text = {}): void;
   measureText(text: string, style: Text = {}): number;
   plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void;
-  placeLabel(at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}): void;
+  placeLabel(at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): void;
+  credit(...items: (AttributionItem | AttributedSource)[]): void;
+  drawCredits(options?: AttributionOptions): void;
   attribution(...items: AttributionItem[]): void;
   image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void;
   worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void;
   tween(start: TimeRef, duration: number, ease?: Easing): number;
-  stagger(index: number, start: TimeRef, step: number, duration: number): number;
+  stagger(index: number, start: TimeRef, step: number, duration: number, ease?: Easing): number;
+  stagger(options: FrameStaggerOptions): number;
+  stagger(...args: [number, TimeRef, number, number, Easing?] | [FrameStaggerOptions]): number;
   pulse(period: number, offset = 0): number;
-  fade(inAt: TimeRef, outAt?: TimeRef, duration = 0.5): number;
+  fade(options: RevealOptions): number;
+  fade(inAt: TimeRef, outAt?: TimeRef, duration?: number | FadeOptions): number;
+  fade(first: TimeRef | RevealOptions, outAt?: TimeRef, duration?: number | FadeOptions): number;
   enter(at: TimeRef, options: EnterOptions = {}): EnterState;
   geo(data: GeoJSON, style: GeoJSONStyle = {}): void;
-  osm(data: unknown, options: OsmOptions = {}): void;
-  walkPath(data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}): PathResult;
+  osm(data: GeoJSONFeatureCollection, options: OsmOptions = {}): void;
   points(locations: readonly LonLat[], options: PointsOptions = {}): Vec2[];
   grid(options: GraticuleOptions = {}): void;
   screen(location: LonLat, camera: Camera = this.camera): Vec2;
@@ -116,10 +149,10 @@ class Frame {
   arrival(points: LonLat[], options: Omit<ArrivalOptions, 'points'>): Vec2;
   bus(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
   busStop(location: LonLat, options: Omit<BusOptions, 'location'> = {}): Vec2;
-  journey(leg: JourneyLeg, options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
+  journey(leg: JourneyLeg, options?: JourneyLayerOptions): JourneyResult;
+  journey(legs: readonly JourneyLeg[], options?: JourneyLayerOptions): JourneyResult;
   journey(options: JourneyOptions): JourneyResult;
-  journey(legs: JourneyLeg[], options?: Omit<JourneyOptions, 'legs'>): JourneyResult;
-  journey( legOrLegsOrOptions: JourneyLeg | JourneyLeg[] | JourneyOptions, options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyResult;
+  journey(legOrLegsOrOptions: JourneyInput, options: JourneyLayerOptions = {}): JourneyResult;
   geology(data: GeoJSON, options: GeologyOptions): void;
   geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void;
   bokeh(options: BokehOptions, draw: (scene: Frame) => void): void;
@@ -129,12 +162,33 @@ class Frame {
 ## [Timeline, scenes and composition](scenes.md)
 
 ```ts
-type MarkerTime = number | readonly [name: string, offset: number];
+type RelativeTime<K extends string = string> = readonly [name: K, offset: number];
+type TimeRef<K extends string = string> = number | K | RelativeTime<K>;
+type MarkerTime<K extends string = string> = number | RelativeTime<K>;
+type DurationRef<K extends string = string> = TimeRef<K>;
 type MarkerDeclaration = Record<string, MarkerTime>;
-type Timeline<K extends string = string> = Record<K, number> & Record<string, number>;
-function timeline<const T extends MarkerDeclaration>( declarations: T, ): Timeline<keyof T & string>
-function resolveMarkerTime( ref: number | string, markers: Record<string, number>, context?: string, ): number
-type TimeRef = number | string;
+type MarkerMap = Readonly<Record<string, number>>;
+interface TimelineHelpers {
+  last: number;
+  end(tail?: number): number;
+}
+type Timeline<K extends string = string> = { readonly [P in K]: number; } & TimelineHelpers;
+type MarkerSource = MarkerMap | TimelineHelpers;
+function timeline<const T extends Record<string, number | readonly [string, number]>>( declarations: T & SiblingMarkerDeclaration<T>, ): Timeline<Exclude<keyof T & string, 'end' | 'last'>>
+function markerEntries(markers: MarkerSource | undefined): [name: string, at: number][]
+function mergeMarkers(...sources: readonly (MarkerSource | undefined)[]): MarkerMap
+function isTimeline(markers: MarkerSource | undefined): markers is TimelineHelpers
+function resolveMarkerTime(ref: TimeRef, markers?: MarkerSource, context?: string): number
+function resolveDuration( ref: DurationRef, markers?: MarkerSource, context?: string, ): number
+type MarkerName<M extends MarkerSource | undefined> = M extends Timeline<infer K> ? K : M extends Readonly<Record<string, number>> ? keyof M & string : string;
+interface LayerTiming {
+  name: string;
+  end(markers: MarkerSource): number;
+}
+declare const LAYER_TIMING: unique symbol;
+interface TimedLayer {
+  [LAYER_TIMING]?: LayerTiming;
+}
 interface RevealOptions {
   in?: TimeRef;
   out?: TimeRef;
@@ -147,14 +201,112 @@ interface Scene extends RevealOptions {
   draw: (frame: Frame) => void;
 }
 type Draw = (frame: Frame) => void;
-type SceneWindow = | [inAt: TimeRef, draw: Draw] | [inAt: TimeRef, outAt: TimeRef, draw: Draw] | [inAt: TimeRef, outAt: TimeRef, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
-type SceneLayer = Scene | Draw | SceneWindow | SceneLayer[];
+type SceneWindow<K extends string = string> = | [inAt: TimeRef<K>, draw: Draw] | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw] | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
+type SceneLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | SceneLayer<K>[];
+declare const SEQUENCE_LAYERS: unique symbol;
+type SequencedDraw = Draw & { readonly [SEQUENCE_LAYERS]?: readonly (Scene | Draw)[]; };
+interface SceneTreeEntry {
+  scene?: Scene;
+  draw: Draw;
+  path: number[];
+}
+interface SceneTimeRef {
+  ref: TimeRef;
+  field: 'in' | 'out';
+  path: number[];
+  scene?: Scene;
+}
 function revealAlpha(frame: Frame, options: RevealOptions): number
 function reveal(frame: Frame, options: RevealOptions, draw: () => void): void
 function scene(inAt: TimeRef, draw: Draw): Scene;
 function scene(inAt: TimeRef, outAt: TimeRef, draw: Draw): Scene;
 function scene(options: RevealOptions & { name?: string }, draw: Draw): Scene;
-function sequence(...layers: SceneLayer[]): (frame: Frame) => void
+function sequence(...layers: SceneLayer[]): SequencedDraw
+function walkSceneTree(layer: SceneLayer, visit: (entry: SceneTreeEntry) => void): void
+function walkLayers(layer: SceneLayer, visit: (draw: Draw) => void): void
+function sceneTimeRefs(layer: SceneLayer): SceneTimeRef[]
+function validateSceneTimes( layer: SceneLayer, markers: MarkerSource, context?: string, ): void
+```
+
+## [Scene definitions](scene-definitions.md)
+
+```ts
+type SceneDataLoader<T> = () => T | Promise<T>;
+type SceneDataLoaders = Record<string, SceneDataLoader<unknown>>;
+type SceneData<L extends SceneDataLoaders> = { [K in keyof L]: Awaited<ReturnType<L[K]>>; };
+interface SceneDefinitionOptions {
+  name?: string;
+  data?: L;
+  build: (data: SceneData<L>) => VideoSpec;
+}
+interface SceneDefinition {
+  kind: 'scene';
+  name?: string;
+  data?: SceneDefinitionData<D>;
+  build: (data: D) => VideoSpec;
+}
+type SceneValue = VideoSpec | SceneDefinition<never>;
+interface SceneModule {
+  default: SceneValue;
+}
+interface ResolveSceneOptions {
+  data?: Partial<D>;
+  context?: string;
+}
+function clearSceneMemo(): void
+function isSceneDefinition(value: unknown): value is SceneDefinition<never>
+function defineScene<L extends SceneDataLoaders>( options: SceneDefinitionOptions<L>, ): SceneDefinition<SceneData<L>>
+function describeScene(source: SceneValue | SceneModule):
+function resolveScene<D extends Record<string, unknown>>( source: SceneDefinition<D>, options?: ResolveSceneOptions<D>, ): Promise<VideoSpec>;
+function resolveScene( source: SceneValue | SceneModule, options?: ResolveSceneOptions, ): Promise<VideoSpec>;
+```
+
+## [Diagnostics](diagnostics.md)
+
+```ts
+type DiagnosticSeverity = 'error' | 'warning';
+type DiagnosticKind = | 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start' | 'marker-out-of-range' | 'marker-not-finite' | 'marker-at-end' | 'unknown-marker' | 'camera-key-out-of-range' | 'camera-key-order' | 'camera-non-finite' | 'camera-invalid' | 'invalid-duration' | 'scene-window-out-of-range' | 'scene-window-order' | 'tween-out-of-range' | 'layer-out-of-range' | 'journey-out-of-range' | 'journey-empty-path' | 'journey-stop-label-out-of-range' | 'journey-via-out-of-range' | 'walk-path-disconnected' | 'geology-target-out-of-range' | 'geology-target-legend-missing' | 'label-offscreen' | 'label-clipped' | 'label-overlap' | 'label-safe-area' | 'attribution-missing' | 'audit-error';
+interface Diagnostic {
+  severity: DiagnosticSeverity;
+  kind: DiagnosticKind;
+  message: string;
+  video?: string;
+  time?: number;
+  subject?: string;
+  hint?: string;
+}
+interface AuditContext {
+  name: string;
+  duration: number;
+  markers: MarkerSource;
+  width: number;
+  height: number;
+}
+interface Auditable {
+  audit?(context: AuditContext): Diagnostic[];
+}
+interface ValidateVideoOptions {
+  includeBuildDiagnostics?: boolean;
+}
+interface TimeRefUse {
+  kind: 'at' | 'tween' | 'stagger' | 'fade' | 'enter';
+  ref: TimeRef;
+  start: number;
+  end?: number;
+}
+interface LabelRecord {
+  text: string;
+  kind: 'plate' | 'station' | 'marker' | 'callout' | 'ground';
+  rect: { x: number; y: number; width: number; height: number };
+  time: number;
+}
+function collectDiagnostics<T>(fn: () => T):
+function reportDiagnostic(diagnostic: Diagnostic): void
+function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void
+function buildDiagnostics(video: VideoSpec): Diagnostic[]
+function registerVideoAudit( video: VideoSpec, audit: (context: AuditContext) => Diagnostic[], ): void
+function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string
+function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[]
 ```
 
 ## [Animation and camera](animation-and-camera.md)
@@ -172,9 +324,11 @@ declare const easeOutQuart: Easing;
 declare const easeInOutQuint: Easing;
 declare const easeOutBack: Easing;
 declare const smoothstep: Easing;
+declare const MOTION_EASE: Easing;
+declare const FADE_EASE: Easing;
 function clamp01(value: number): number
 function lerp(a: number, b: number, t: number): number
-function tween( time: number, start: number, duration: number, ease: Easing = easeInOutCubic, ): number
+function tween( time: number, start: number, duration: number, ease: Easing = MOTION_EASE, ): number
 interface AnimateOptions {
   from: number;
   to: number;
@@ -218,7 +372,7 @@ interface PositionMove {
 function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2
 interface EnterOptions {
   duration?: number;
-  out?: number | string;
+  out?: TimeRef;
   outDuration?: number;
   rise?: number;
 }
@@ -249,13 +403,12 @@ function screenToWorld(point: Vec2, camera: Camera, viewport: Size): Vec2
 function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size): void
 function mapScale(camera: Camera): number
 function lerpCamera(a: Camera, b: Camera, t: number): Camera
-type BBox = [west: number, south: number, east: number, north: number, padding?: number];
-type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox;
+type CameraValue = Partial<Camera> | GeoBounds;
 type CameraKeyframe = Keyframe<Partial<Camera>>;
 type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing];
-type CameraTimedKey = | { at: TimeRef; value: CameraValue; ease?: Easing } | [at: TimeRef, value: CameraValue, ease?: Easing];
-function resolveCameraTimedKeys( keys: CameraTimedKey[], markers: Record<string, number> = {}, context?: string, ): CameraKey[]
-function cameraKeyframes( time: number, frames: CameraKey[], defaultEase: Easing = easeInOutCubic, viewport: Size = { width: 1920, height: 1080 }, ): Camera
+type CameraTimedKey<K extends string = string> = | { at: TimeRef<K>; value: CameraValue; ease?: Easing } | [at: TimeRef<K>, value: CameraValue, ease?: Easing];
+function resolveCameraTimedKeys<K extends string = string>( keys: readonly CameraTimedKey<K>[], markers: MarkerSource = {}, context?: string, ): CameraKey[]
+function cameraKeyframes( time: number, frames: CameraKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }, ): Camera
 function fitBounds(bounds: Bounds, viewport: Size, padding = 0.1): Camera
 ```
 
@@ -286,7 +439,7 @@ function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D
 function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): Projection3D
 function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number
 function locationScale3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size, ): number
-type Camera3DValue = Partial<Camera3D> | (LonLatBounds & { padding?: number }) | BBox;
+type Camera3DValue = Partial<Camera3D> | GeoBounds;
 type Camera3DKeyframe = Keyframe<Camera3DValue> & { value: Camera3DValue };
 type Camera3DKey = Camera3DKeyframe | [at: number, value: Camera3DValue, ease?: Easing];
 interface Camera3DFitOptions {
@@ -297,9 +450,9 @@ interface Camera3DFitOptions {
 }
 function lerpCamera3D(a: Camera3D, b: Camera3D, t: number): Camera3D
 function fitCamera3DBounds( bounds: LonLatBounds, viewport: Size, options: Camera3DFitOptions = {}, ): Camera3D
-function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = easeInOutCubic, viewport: Size = { width: 1920, height: 1080 }, ): Camera3D
-type Camera3DTimedKey = | { at: number | string; value: Camera3DValue; ease?: Easing } | [at: number | string, value: Camera3DValue, ease?: Easing];
-function resolveCamera3DTimedKeys( keys: Camera3DTimedKey[], markers: Record<string, number> = {}, ): Camera3DKey[]
+function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }, ): Camera3D
+type Camera3DTimedKey<K extends string = string> = | { at: TimeRef<K>; value: Camera3DValue; ease?: Easing } | [at: TimeRef<K>, value: Camera3DValue, ease?: Easing];
+function resolveCamera3DTimedKeys<K extends string = string>( keys: readonly Camera3DTimedKey<K>[], markers: MarkerSource = {}, context?: string, ): Camera3DKey[]
 function cameraTargetDepth(camera: Camera3D, viewport: Size): number
 function depthToLocation( location: LonLat, camera: Camera3D, viewport: Size, elevation = 0, ): number
 function groundDepthField( camera: Camera3D, viewport: Size, columns: number, rows: number, ): Float32Array
@@ -336,7 +489,7 @@ interface GeologyLegendOptions {
   fontSize?: number;
   alpha?: number;
 }
-type GeologySelector = | string | ((feature: GeoJSONFeature) => boolean) | { /** Category key to match. */ category?: string; /** Feature id to match. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; };
+type GeologySelector<C extends string = string> = | C | ((feature: GeoJSONFeature) => boolean) | { /** Category key to match. */ category?: C; /** Feature id to match. */ id?: string | number; /** Feature properties that must all match. */ match?: Record<string, unknown>; /** Custom predicate; wins over the other selectors. */ where?: (feature: GeoJSONFeature) => boolean; };
 interface GeologyBoundsOptions {
   select?: GeologySelector;
   classify?: GeologyOptions['category'];
@@ -346,7 +499,7 @@ interface GeologyBoundsOptions {
 function geologyWhere( selector: GeologySelector = {}, classify?: GeologyOptions['category'], ): (feature: GeoJSONFeature) => boolean
 function geologyBounds( data: GeoJSON, options: GeologyBoundsOptions = {}, ): LonLatBounds | undefined
 function geologyRegion( data: GeoJSON, options: GeologyBoundsOptions = {}, ): GeologyRegion | undefined
-function clipGeology(data: GeoJSON, extent: LonLatBounds): GeoJSON
+function clipGeology(data: GeoJSON, extent: GeoBounds): GeoJSON
 function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void
 function drawGeologyLegend( frame: Frame, categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}, ): void
 interface BokehFocusLocation {
@@ -390,13 +543,21 @@ function drawBokeh(frame: Frame, options: BokehOptions, draw: (scene: Frame) => 
 ## [Geology stories](geology-stories.md)
 
 ```ts
+interface GeologyHighlightFade {
+  in?: number;
+  out?: number;
+}
+interface GeologyLegendFade {
+  at?: TimeRef<R>;
+  duration?: number;
+}
 interface GeologyTarget {
-  key: string;
-  at: number | string;
-  select: GeologySelector;
-  around?: LonLat | string;
+  key: K;
+  at?: TimeRef<R>;
+  select: GeologySelector<C>;
+  around?: LonLat | string | GroundLabel;
   radiusKm?: number;
-  legend?: string;
+  legend?: C;
   pitch?: number;
   heading?: number;
   orbit?: number;
@@ -404,26 +565,59 @@ interface GeologyTarget {
   padding?: number;
   style?: Partial<GeologyHighlightStyle>;
 }
+interface GeologyOverview {
+  bounds?: GeoBounds;
+  pitch?: number;
+  heading?: number;
+  padding?: number;
+}
 type GeologyCameraDefaults = Partial< Pick<GeologyTarget, 'pitch' | 'heading' | 'orbit' | 'endPitch' | 'padding'> >;
-type GeologyLabelsInput = | readonly GroundLabel[] | { /** Town labels, as rows for `placeLabels()`. */ places?: readonly PlaceLabelRow[]; /** Peak labels, as rows for `peakLabels()`. */ peaks?: readonly PeakLabelRow[]; };
-interface GeologyStoryOptions {
+interface GroundPlaceSpec {
+  at: LonLat;
+  name: string;
+  detail?: string;
+  major?: boolean;
+  offset?: Vec2;
+}
+interface PeakLabelSpec {
+  at: LonLat;
+  name: string;
+  latin?: string;
+  metres?: number;
+  detail?: string;
+  group?: NoInfer<K>;
+  primary?: boolean;
+  major?: boolean;
+  offset?: Vec2;
+}
+type GroundPlaceRow = readonly [ lon: number, lat: number, name: string, detail?: string, options?: { major?: boolean; offset?: Vec2 }, ];
+type PeakLabelRow<K extends string = string> = readonly [ lon: number, lat: number, name: string, latinName: string, metres: number, options?: { group?: NoInfer<K>; primary?: boolean; major?: boolean; offset?: Vec2 }, ];
+type GroundPlaceInput = GroundPlaceSpec | GroundPlaceRow;
+type PeakLabelInput<K extends string = string> = PeakLabelSpec<K> | PeakLabelRow<K>;
+type PlaceLabelSpec = GroundPlaceSpec;
+type PlaceLabelRow = GroundPlaceRow;
+type PlaceLabelInput = GroundPlaceInput;
+type GeologyLabelsInput<K extends string = string> = | readonly GroundLabel[] | { /** Town labels, as rows for `placeLabels()`. */ places?: readonly GroundPlaceInput[]; /** Peak labels, as rows for `peakLabels()`. */ peaks?: readonly PeakLabelInput<K>[]; };
+interface GeologyStoryOptions extends Pick< GeologyOptions, 'walls' | 'extrusionScale' | 'alpha' | 'height' | 'stroke' | 'lineWidth' | 'fallbackColor' > {
   data: GeoJSON;
-  categories: Record<string, GeologyCategory>;
+  categories: Record<C, GeologyCategory>;
   classify?: GeologyOptions['category'];
-  extent?: LonLatBounds;
-  targets: GeologyTarget[];
-  markers?: Record<string, number>;
-  duration?: number;
+  extent?: GeoBounds;
+  targets: readonly GeologyTarget<C, K, MarkerName<M>>[];
+  markers?: M;
+  duration?: DurationRef<MarkerName<M>>;
   viewport?: Size;
-  fade?: [number, number];
+  highlightFade?: GeologyHighlightFade;
   camera?: GeologyCameraDefaults;
   overview?: GeologyOverview;
   style?: Partial<GeologyHighlightStyle>;
   bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
-  labels?: GeologyLabelsInput;
+  labels?: GeologyLabelsInput<K>;
   labelStyle?: GroundLabelsOptions;
-  legend?: (GeologyLegendOptions & { fade?: [start: number, duration?: number] }) | false;
-  attribution?: AttributionItem | readonly AttributionItem[];
+  legend?: (GeologyLegendOptions & { fade?: GeologyLegendFade<MarkerName<M>> }) | false;
+  attribution?: AttributionItem | readonly AttributionItem[] | false;
+  background?: string | false;
+  geology?: Omit<GeologyOptions, 'categories' | 'category' | 'camera' | 'highlight'>;
 }
 interface ResolvedGeologyTarget {
   key: string;
@@ -437,23 +631,35 @@ interface ResolvedGeologyTarget {
 }
 interface GeologyStory {
   targets: ResolvedGeologyTarget[];
-  duration?: number;
-  markers?: Record<string, number>;
-  viewport?: Size;
-  attribution?: AttributionItem | readonly AttributionItem[];
-  camera3d: Camera3DTimedKey[];
+  duration: number;
+  markers?: M;
+  viewport: Size;
+  attribution?: AttributionItem | readonly AttributionItem[] | false;
+  camera3d: Camera3DKey[];
+  layers: Draw[];
   activeAt(time: number): GeologyHighlightState | undefined;
   drawMap(f: Frame): void;
   drawLabels(f: Frame): void;
   drawLegend(f: Frame): void;
 }
-function geologyStory(options: GeologyStoryOptions): GeologyStory
-type PlaceLabelRow = readonly [ lon: number, lat: number, name: string, detail?: string, options?: { major?: boolean; offset?: [number, number] }, ];
-type PeakLabelRow = readonly [ lon: number, lat: number, name: string, latinName: string, metres: number, options?: { group?: string; primary?: boolean; major?: boolean; offset?: [number, number] }, ];
-function placeLabels(rows: readonly PlaceLabelRow[]): GroundLabel[]
-function peakLabels(rows: readonly PeakLabelRow[]): GroundLabel[]
-type GeologyVideoOptions = Pick< VideoOptions, 'name' | 'theme' | 'attribution' | 'width' | 'height' | 'fps' > & { /** Total scene duration in seconds; defaults to the story duration. */ duration?: number; /** Timeline markers; default to the story markers. */ markers?: Record<string, number>; /** Extra theme overrides (merged by `video()`). */ theme?: ThemeOverrides; };
-function geologyVideo(story: GeologyStory, options: GeologyVideoOptions = {}): VideoSpec
+function geologyStory< C extends string = string, const K extends string = string, M extends MarkerSource = MarkerSource, >(options: GeologyStoryOptions<C, K, M>): GeologyStory<M>
+function placeLabels(rows: readonly GroundPlaceInput[]): GroundLabel[]
+function peakLabels<K extends string = string>( rows: readonly PeakLabelInput<K>[], ): GroundLabel[]
+interface GeologyVideoOptions {
+  name?: string;
+  theme?: ThemeOverrides;
+  width?: number;
+  height?: number;
+  fps?: number;
+  audio?: string;
+  attribution?: AttributionItem | readonly AttributionItem[] | false;
+  duration?: DurationRef<MarkerName<M>>;
+  markers?: M;
+  underlays?: SceneLayer;
+  overlays?: SceneLayer;
+  render?: SceneLayer;
+}
+function geologyVideo<M extends MarkerSource = MarkerSource>( story: GeologyStory<M>, options: GeologyVideoOptions<M> = {}, ): VideoSpec<M>
 ```
 
 ## [Theme](theme.md)
@@ -473,27 +679,38 @@ interface Theme {
   fontSans: string;
   fontMono: string;
   fontSize: { /** Title size in pixels (default 84). */ title: number; /** Heading size in pixels (default 56). */ heading: number; /** Body size in pixels (default 36). */ body: number; /** Label size in pixels (default 26). */ label: number; };
+  mapVariant: OsmVariant;
+  mapStyles: Partial<Record<OsmLayer, ShapeStyle>>;
 }
 declare const defaultTheme: Theme;
 type ThemeOverrides = Partial<Omit<Theme, 'fontSize'>> & { fontSize?: Partial<Theme['fontSize']>; };
 function createTheme(overrides: ThemeOverrides = {}): Theme
 declare const lightPrintPalette;
+declare const printBasemapStyles: Partial<Record<OsmLayer, ShapeStyle>>;
 declare const lightPrintTheme: ThemeOverrides;
 declare const printCodeStyle: StationCodeStyle;
 declare const printStationStyle: StationStyle;
 declare const printPinStyle: PinStyle;
+interface PrintBasemapOptions {
+  variant: OsmVariant;
+  styles: Partial<Record<OsmLayer, ShapeStyle>>;
+}
 interface PrintMapKitOptions {
   avatar?: PinStyle['image'];
   pinMetres?: number;
   theme?: ThemeOverrides;
   pin?: Partial<PinStyle>;
+  basemap?: Partial<Record<OsmLayer, ShapeStyle>>;
 }
 interface PrintMapKit {
   theme: ThemeOverrides;
   stationStyle: StationStyle;
   pinStyle: PinStyle;
   flightPinStyle: PinStyle;
+  basemapOptions: PrintBasemapOptions;
 }
+function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides
+function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}, ): Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>
 function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
 ```
 
@@ -569,12 +786,15 @@ interface PlateOptions {
 function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void, ): void
 interface PlaceLabel {
   primary: string;
-  secondary: string;
+  secondary?: string;
 }
-type LabelOffsetSpace = 'map' | 'screen';
+type LabelSpace = 'screen' | 'map';
+type LabelOffsetSpace = LabelSpace;
+type StopLabel = string | PlaceLabel;
 interface PlaceLabelOptions {
   offset?: Vec2;
-  offsetSpace?: LabelOffsetSpace;
+  offsetSpace?: LabelSpace;
+  offsetGap?: number;
   alpha?: number;
   primaryStyle?: TextStyle;
   secondaryStyle?: TextStyle;
@@ -583,8 +803,34 @@ interface PlaceLabelOptions {
   gap?: number;
   plate?: PlateOptions;
   scale?: number;
+  recordLabel?: boolean;
 }
-function drawPlaceLabel( frame: Frame, at: Vec2, label: PlaceLabel, options: PlaceLabelOptions = {}, ): void
+function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}, ): LabelRecord['rect'] | undefined
+type PlateLabelOptions = Omit< PlaceLabelOptions, 'offset' | 'offsetSpace' | 'offsetGap' | 'alpha' | 'scale' >;
+interface LabelPlacement {
+  labelOffset?: Vec2;
+  labelSpace?: LabelSpace;
+  labelStyle?: TextStyle;
+  labelOptions?: PlateLabelOptions;
+}
+interface LabelConfig extends LabelPlacement {
+  label?: StopLabel;
+}
+interface StopLabelTiming {
+  labelReveal?: number;
+  labelFade?: number;
+}
+interface LabelAnchor {
+  at: Vec2;
+  top: number;
+}
+interface LabelDrawOptions extends LabelPlacement {
+  alpha?: number;
+  scale?: number;
+  labelKind?: 'station' | 'marker';
+}
+declare const LABEL_GAP;
+function drawLabel( frame: Frame, anchor: LabelAnchor, label: StopLabel | undefined, options: LabelDrawOptions = {}, ): void
 interface GroundLabel {
   at: LonLat;
   name: string;
@@ -628,6 +874,12 @@ interface AttributedSource {
   attribution: readonly Attribution[];
 }
 type AttributionItem = Attribution | readonly Attribution[] | AttributedSource | AttributionOptions;
+function isAttributed(value: unknown): value is AttributedSource
+function collectAttribution(items: readonly AttributionItem[]): Attribution[]
+interface SourcedDraw extends Draw {
+  sources: readonly AttributedSource[];
+}
+function attachSources<T extends Draw>( layer: T, sources: readonly (unknown | undefined)[] = [], ): T & SourcedDraw
 function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void
 type ImageSource = string | URL;
 function loadImage(source: ImageSource): Promise<CanvasImageSource>
@@ -740,18 +992,22 @@ function worldUnitsPerMetre(latitude: number): number
 function pixelsPerMetre(camera: Camera, latitude: number): number
 function lonLatToWorld([lon, lat]: LonLat): Vec2
 function worldToLonLat([x, y]: Vec2): LonLat
+type BBox = readonly [ west: number, south: number, east: number, north: number, padding?: number, ];
 interface LonLatBounds {
   west: number;
   south: number;
   east: number;
   north: number;
 }
-type LonLatBBox = readonly [west: number, south: number, east: number, north: number];
-type LonLatBoundsLike = (LonLatBounds & { padding?: number }) | LonLatBBox;
-function toLonLatBounds(bounds: LonLatBoundsLike): LonLatBounds
+type GeoBounds = BBox | (LonLatBounds & { padding?: number });
+type LonLatBBox = BBox;
+type LonLatBoundsLike = GeoBounds;
+function toLonLatBounds(bounds: GeoBounds): LonLatBounds
+function toBBoxTuple(bounds: GeoBounds): readonly [number, number, number, number]
+function validateGeoBounds(bounds: GeoBounds, owner?: string): LonLatBounds
 function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLatBounds &
-function lonLatToBounds(bounds: LonLatBoundsLike): Bounds
-function cameraForBounds( bounds: LonLatBoundsLike, viewport: { width: number; height: number }, padding?: number, )
+function lonLatToBounds(bounds: GeoBounds): Bounds
+function cameraForBounds( bounds: GeoBounds, viewport: { width: number; height: number }, padding?: number, )
 function visibleLonSpan( camera: Camera, viewport: { width: number; height: number }, ): number
 function cameraForSpan( center: LonLat, span: number | readonly [number, number], viewport: { width: number; height: number }, ): Camera
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
@@ -803,11 +1059,12 @@ interface SimplifyBasemapOptions {
   minBuildingSize?: number;
 }
 function simplifyBasemap<T extends GeoJSONFeatureCollection>( data: T, options: SimplifyBasemapOptions = {}, ): T
-interface BasemapLayerOptions extends OsmOptions {
-  clear?: string | false;
+type BasemapSource = GeoJSONFeatureCollection | ((frame: Frame) => GeoJSONFeatureCollection | undefined);
+interface BasemapLayerOptions extends BasemapDrawOptions {
   alpha?: number | ((frame: Frame) => number);
+  attribution?: AttributionItem | readonly AttributionItem[];
 }
-function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): Draw
+function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw
 interface WorldMapData {
   countries: GeoJSON;
   borders: GeoJSON;
@@ -815,14 +1072,13 @@ interface WorldMapData {
 }
 type WorldStyleValue = GeoJSONStyle | ((frame: Frame) => GeoJSONStyle) | false;
 interface WorldLayerOptions {
-  clear?: string | false;
   grid?: GraticuleOptions | false;
   land?: WorldStyleValue;
   countries?: WorldStyleValue;
   borders?: WorldStyleValue;
-  alpha?: number;
+  alpha?: number | ((frame: Frame) => number);
 }
-function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): Draw
+function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw
 interface PathSample {
   at: Vec2;
   angle: number;
@@ -867,11 +1123,14 @@ interface PathResult {
   endSnapMetres: number;
   reason?: PathFailure;
 }
-type WalkPathOptions = PathGraphOptions & SolvePathOptions & { /** Throw a descriptive error instead of returning `connected: false` (default false). */ require?: boolean; };
+type WalkPathOptions = PathGraphOptions & SolvePathOptions & { /**
+     * Throw a descriptive error when no route connects (default `true`). Pass `false`
+     * to receive `{ connected: false, points: [] }` for intentionally optional routes.
+     */ require?: boolean; };
 function groundDistanceMetres(a: LonLat, b: LonLat): number
-function buildPathGraph(data: unknown, options: PathGraphOptions = {}): PathGraph
+function buildPathGraph(data: GeoJSON, options: PathGraphOptions = {}): PathGraph
 function solvePath( graph: PathGraph, from: LonLat, to: LonLat, options: SolvePathOptions = {}, ): PathResult
-function walkPath( data: unknown, from: LonLat, to: LonLat, options: WalkPathOptions = {}, ): PathResult
+function walkPath( data: GeoJSON, from: LonLat, to: LonLat, options: WalkPathOptions = {}, ): PathResult
 ```
 
 ## [OSM basemaps and points](osm.md)
@@ -891,8 +1150,9 @@ interface OsmOptions {
   cull?: boolean;
   cullMargin?: number;
   lod?: GeoJSONLod | false;
+  alpha?: number;
 }
-function drawOsm(frame: Frame, data: unknown, options: OsmOptions = {}): void
+function drawOsm( frame: Frame, data: GeoJSONFeatureCollection, options: OsmOptions = {}, ): void
 interface BakedOsmBasemap {
   image: CanvasImageSource;
   at: Vec2;
@@ -908,16 +1168,20 @@ interface BakeOsmOptions extends OsmOptions {
   width?: number;
   targetZoom?: number;
 }
-function bakeOsmBasemap( bbox: LonLatBoundsLike, data: unknown, options: BakeOsmOptions = {}, ): BakedOsmBasemap | undefined
+function bakeOsmBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakeOsmOptions = {}, ): BakedOsmBasemap | undefined
 interface BakedBasemapOptions extends BakeOsmOptions {
-  missingPlatform?: 'warn' | 'throw' | 'silent';
+  fallback?: boolean;
+  missingPlatform?: 'warn' | 'silent' | 'throw';
+  attribution?: AttributionItem | readonly AttributionItem[];
 }
-interface BakedBasemap {
+interface BakedBasemap extends SourcedDraw {
   baked: boolean;
   get(): BakedOsmBasemap | undefined;
   draw(frame: Frame, camera?: Camera): boolean;
+  (frame: Frame): void;
+  sources: readonly AttributedSource[];
 }
-function createBakedBasemap( bbox: LonLatBoundsLike, data: unknown, options: BakedBasemapOptions = {}, ): BakedBasemap
+function createBakedBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakedBasemapOptions = {}, ): BakedBasemap
 interface PointsOptions {
   camera?: Camera;
   radius?: number;
@@ -943,7 +1207,9 @@ declare const NATURAL_EARTH_ATTRIBUTION: Attribution;
 declare const KIGAM_ATTRIBUTION: Attribution;
 declare const TERRAIN_ATTRIBUTION: Attribution;
 type WithAttribution<T> = T & { attribution: Attribution[] };
+function attachAttribution<T extends object>( data: T, attribution: readonly Attribution[], ): WithAttribution<T>
 function withAttribution<T extends object>( data: T, attribution: Attribution[], ): WithAttribution<T>
+function attributionOf(value: unknown): readonly Attribution[] | undefined
 declare const CACHE_FORMAT;
 declare const CACHE_VERSION;
 type CacheParams = Record<string, unknown>;
@@ -957,8 +1223,11 @@ interface CacheEnvelope {
   cache: CacheMetadata;
   data: T;
 }
+function dataDir(metaUrl: string | URL): URL
+function dataFile(name: string, metaUrl: string | URL): URL
 interface CacheOptions {
-  cache: string | URL;
+  cache?: string | URL;
+  dir?: string | URL;
   url?: string;
   refresh?: boolean;
   params?: CacheParams;
@@ -966,14 +1235,21 @@ interface CacheOptions {
   validateLegacy?: (data: unknown) => boolean;
   label?: string;
 }
+interface ResolvedCacheOptions extends CacheOptions {
+  cache: string | URL;
+}
+function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string, ): ResolvedCacheOptions
 function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions, ): Promise<T>
 interface FetchHint {
   cached: boolean;
 }
 type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
 function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, ): CacheEnvelope<T>
-function loadCachedJson<T>( kind: string, options: CacheOptions, fetchFresh: CachedFetcher<T>, ): Promise<T>
+function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>, ): Promise<T>
 function clearCacheMemo(): void
+type BBoxTuple = readonly [west: number, south: number, east: number, north: number];
+function validatedBBox(bounds: GeoBounds, owner?: string): BBoxTuple
+function osmBBox(bounds: GeoBounds, owner?: string): BBoxTuple
 interface OsmDataCacheOptions extends CacheOptions, OverpassRequestOptions {
 }
 interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
@@ -982,9 +1258,48 @@ interface LoadOsmBasemapOptions extends OsmDataCacheOptions {
   persistSimplify?: boolean;
   precision?: number;
 }
-function loadOsmBasemap( bbox: OsmBBox, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
+function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions, ): Promise<WithAttribution<GeoJSONFeatureCollection>>
 function loadOsmRoute( relationId: number, options: OsmDataCacheOptions, ): Promise<WithAttribution<OsmRoute>>
-type OsmBBox = [west: number, south: number, east: number, north: number];
+interface OsmBasemapRequest {
+  bbox: GeoBounds;
+  layers?: readonly OsmLayer[];
+  simplify?: boolean | SimplifyBasemapOptions;
+  persistSimplify?: boolean;
+  precision?: number;
+  file?: string;
+}
+interface LoadOsmBasemapsOptions extends OverpassRequestOptions {
+  dir: string | URL;
+  refresh?: boolean;
+}
+function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions, ): Promise<
+interface LoadOsmRoutesOptions extends OverpassRequestOptions {
+  dir: string | URL;
+  refresh?: boolean;
+}
+function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions, ): Promise<
+function findRouteStation(route: OsmRoute, query: string): OsmRouteStation
+function routeStation(route: OsmRoute, query: string): LonLat
+function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment
+interface JoinRoutesOptions {
+  toleranceDeg?: number;
+}
+type JoinRouteSegment = Pick<OsmRouteSegment, 'path'> | readonly LonLat[];
+function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}, ): WithAttribution<LonLat[]>
+interface RouteStopSpec {
+  station?: string;
+  fallback?: 'first' | 'last';
+  at?: LonLat;
+  path?: readonly LonLat[];
+  [key: string]: unknown;
+}
+interface RouteStopSnap {
+  at: LonLat;
+  location: LonLat;
+  fraction: number;
+}
+function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S, ):
+type OsmBBox = BBox;
 interface OverpassRequestOptions {
   endpoint?: string;
   timeoutMs?: number;
@@ -1017,7 +1332,7 @@ interface OsmRouteMatch {
   colour?: string;
 }
 interface OsmRouteSearchOptions extends OverpassRequestOptions {
-  bbox: OsmBBox;
+  bbox: GeoBounds;
   query?: string;
   routes?: readonly string[];
   limit?: number;
@@ -1029,26 +1344,41 @@ interface OsmRouteSegment {
 declare const DEFAULT_OVERPASS_ENDPOINT;
 declare const OSM_ROUTE_SPEC_VERSION;
 function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined
-function parseBbox(value: string): OsmBBox
+function parseBbox(value: string): BBox
 function validateLayers(layers: readonly OsmLayer[]): void
-function buildOsmQuery(bbox: OsmBBox, layers: readonly OsmLayer[] = OSM_LAYERS): string
+function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string
+function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5, ): CacheParams
+function routeCacheParams(relationId: number): CacheParams
 function buildRouteQuery(relationId: number): string
 interface OsmParseOptions {
   layers?: readonly OsmLayer[];
-  bbox?: OsmBBox;
+  bbox?: GeoBounds;
 }
 function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}, ): GeoJSONFeatureCollection
 function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string
 function parseOsmRoute(response: unknown, relationId?: number): OsmRoute
-function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment
-function fetchOsm( bbox: OsmBBox, options: OsmFetchOptions = {}, ): Promise<GeoJSONFeatureCollection>
-function buildRouteSearchQuery( bbox: OsmBBox, routes: readonly string[] = ROUTE_SEARCH_TYPES, ): string
+function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}, ): Promise<GeoJSONFeatureCollection>
+function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES, ): string
 function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]
 function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>
 function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}, ): Promise<OsmRoute>
-function routeStation(route: OsmRoute, name: string): LonLat
-function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bbox: OsmBBox, ): GeoJSONGeometry | null
-type GeologyBBox = [west: number, south: number, east: number, north: number];
+function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds, ): GeoJSONGeometry | null
+type WorldResolution = '110m' | '50m';
+interface WorldMapOptions {
+  resolution?: WorldResolution;
+}
+interface WorldMap {
+  countries: GeoJSONFeatureCollection;
+  borders: GeoJSONGeometry;
+  land: GeoJSONFeatureCollection;
+}
+function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>
+```
+
+## [Geology and terrain data](data-geology.md)
+
+```ts
+type GeologyBBox = BBox;
 interface GeologyUnitProperties {
   code: string;
   era?: string;
@@ -1078,12 +1408,13 @@ declare const GEOLOGY_SPEC_VERSION;
 declare const KIGAM_WFS_ENDPOINT;
 declare const KIGAM_LITHO_LAYER;
 declare const KIGAM_FAULT_LAYER;
-function fetchKigamGeology( bbox: GeologyBBox, options: KigamFetchOptions = {}, ): Promise<GeologyData>
+function fetchKigamGeology( bbox: GeoBounds, options: KigamFetchOptions = {}, ): Promise<GeologyData>
 interface LoadGeologyOptions extends CacheOptions, KigamFetchOptions {
 }
-function loadGeology( bbox: GeologyBBox, options: LoadGeologyOptions, ): Promise<WithAttribution<GeologyData>>
+function loadGeology( bbox: GeoBounds, options: LoadGeologyOptions, ): Promise<WithAttribution<GeologyData>>
 declare const GRANITE_UNIT_CODES: readonly string[];
-function isGraniteUnit(code: string | undefined): boolean
+function isGraniteCode(code: string | undefined): boolean
+declare const isGraniteUnit: typeof isGraniteCode;
 interface GeologyUnitSummary {
   code: string;
   era?: string;
@@ -1094,12 +1425,21 @@ interface GeologyUnitSummary {
   granite: boolean;
 }
 function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]
-declare const kigamCategories: Record<string, GeologyCategory>;
-function kigamCategory(feature: GeoJSONFeature): string
+type KigamCategory = 'Jbgr' | 'Jsgr' | 'Jdgr' | 'granite' | 'gneiss' | 'alluvium' | 'water' | 'other';
+declare const kigamCategories: Record<KigamCategory, GeologyCategory>;
+function kigamCategory(feature: GeoJSONFeature): KigamCategory
 function isGraniteFeature(feature: GeoJSONFeature): boolean
-type TerrainBBox = [west: number, south: number, east: number, north: number];
+interface KigamStoryData {
+  data: WithAttribution<GeoJSONFeatureCollection>;
+  categories: Record<KigamCategory, GeologyCategory>;
+  classify: (feature: GeoJSONFeature) => KigamCategory;
+  attribution: Attribution[];
+}
+type KigamStorySource = Pick<GeologyData, 'lithology'> & { attribution?: readonly Attribution[]; };
+function kigamStoryData(source: KigamStorySource): KigamStoryData
+type TerrainBBox = BBox;
 interface TerrainGrid {
-  bbox: TerrainBBox;
+  bbox: BBox;
   cols: number;
   rows: number;
   heights: number[];
@@ -1115,11 +1455,11 @@ interface TerrainFetchOptions {
   fetchImpl?: typeof fetch;
 }
 declare const TERRARIUM_TILE_URL;
-function fetchTerrainGrid( bbox: TerrainBBox, options: TerrainFetchOptions = {}, ): Promise<TerrainGrid>
+function fetchTerrainGrid( bbox: GeoBounds, options: TerrainFetchOptions = {}, ): Promise<TerrainGrid>
 function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number
 interface LoadTerrainOptions extends CacheOptions, TerrainFetchOptions {
 }
-function loadTerrain( bbox: TerrainBBox, options: LoadTerrainOptions, ): Promise<WithAttribution<TerrainGrid>>
+function loadTerrain( bbox: GeoBounds, options: LoadTerrainOptions, ): Promise<WithAttribution<TerrainGrid>>
 interface DecodedPng {
   width: number;
   height: number;
@@ -1127,16 +1467,6 @@ interface DecodedPng {
   data: Uint8Array;
 }
 function decodePng(bytes: Uint8Array): Promise<DecodedPng>
-type WorldResolution = '110m' | '50m';
-interface WorldMapOptions {
-  resolution?: WorldResolution;
-}
-interface WorldMap {
-  countries: GeoJSONFeatureCollection;
-  borders: GeoJSONGeometry;
-  land: GeoJSONFeatureCollection;
-}
-function loadWorldMap( options: WorldMapOptions = {}, ): Promise<WithAttribution<WorldMap>>
 ```
 
 ## [Transit, pins, and overlays](transit-and-pins.md)
@@ -1146,23 +1476,28 @@ function locationToScreen( location: LonLat, frame: Frame, camera: Camera = fram
 interface MarkerOptions {
   location: LonLat;
   camera?: Camera;
-  label?: string;
+  label?: StopLabel;
   color?: string;
+  fill?: string;
   radius?: number;
   size?: number;
   alpha?: number;
   pulse?: number;
   glow?: boolean;
   labelOffset?: Vec2;
+  labelSpace?: LabelSpace;
   labelStyle?: TextStyle;
+  labelOptions?: PlateLabelOptions;
 }
 function drawMarker(frame: Frame, options: MarkerOptions): Vec2
 interface PeakMarkerOptions {
   radius?: number;
+  size?: number;
   alpha?: number;
   fill?: string;
   color?: string;
   lineWidth?: number;
+  width?: number;
 }
 function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void
 interface PinShadow {
@@ -1183,10 +1518,12 @@ interface PinOptions {
   glow?: boolean;
   shadow?: boolean | PinShadow;
   image?: CanvasImageSource;
-  label?: string;
+  label?: StopLabel;
   labelOffset?: Vec2;
+  labelSpace?: LabelSpace;
   screenOffset?: Vec2;
   labelStyle?: TextStyle;
+  labelOptions?: PlateLabelOptions;
 }
 type PinStyle = Omit<PinOptions, 'location' | 'camera' | 'label' | 'pulse'>;
 function drawPin(frame: Frame, options: PinOptions): Vec2
@@ -1248,28 +1585,31 @@ interface StationCodeStyle {
   fontWeight?: number | string;
   fontFamily?: string;
 }
-type StationLabel = string | PlaceLabel;
-interface StationOptions {
-  location: LonLat;
-  camera?: Camera;
-  label?: StationLabel;
-  code?: string;
+type StationLabel = StopLabel;
+interface StationStyle {
+  radius?: number;
   color?: string;
   fill?: string;
   dotColor?: string;
   ringWidth?: number;
-  radius?: number;
-  size?: number;
   alpha?: number;
-  pulse?: number;
   glow?: boolean;
   halo?: boolean;
   codeStyle?: StationCodeStyle;
-  labelOffset?: Vec2;
-  labelStyle?: TextStyle;
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
 }
-type StationStyle = Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+type StationBadge = StationStyle & { code?: string };
+interface StationSpec extends StationBadge, LabelConfig {
+}
+interface StationOptions extends StationSpec {
+  location: LonLat;
+  camera?: Camera;
+  pulse?: number;
+}
+interface StationLabelAnchorOptions extends StationBadge {
+  camera?: Camera;
+}
+function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}, ): LabelAnchor
+function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1, ): LabelAnchor
 function drawStation(frame: Frame, options: StationOptions): Vec2
 interface TrainOptions {
   points: LonLat[];
@@ -1299,7 +1639,7 @@ interface ArrivalOptions {
   duration: number;
   ease?: Easing;
   camera?: Camera;
-  label?: StationLabel;
+  label?: StopLabel;
   code?: string;
   arrivalPulse?: number;
   stopBefore?: number;
@@ -1308,21 +1648,12 @@ interface ArrivalOptions {
   track?: Omit<TrackOptions, 'points' | 'camera' | 'progress'> | false;
   pin?: Omit<PinOptions, 'location' | 'camera' | 'pulse'>;
   train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>;
-  station?: Omit<StationOptions, 'location' | 'camera' | 'label' | 'code' | 'pulse'>;
+  station?: StationStyle;
 }
 function drawArrival(frame: Frame, options: ArrivalOptions): Vec2
-interface TransitLineStation {
+interface TransitLineStation extends StationSpec {
   at: LonLat;
-  name?: StationLabel;
-  label?: StationLabel;
-  code?: string;
-  color?: string;
-  labelOffset?: Vec2;
-  alpha?: number;
   pulse?: number | false;
-  style?: Partial<StationStyle>;
-  labelStyle?: TextStyle;
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
 }
 interface TransitLineOptions {
   points: LonLat[];
@@ -1332,40 +1663,56 @@ interface TransitLineOptions {
   progress?: number;
   alpha?: number;
   stations?: readonly TransitLineStation[];
-  stationStyle?: Partial<StationStyle>;
+  stationStyle?: StationStyle;
+  labelOffset?: Vec2;
+  labelSpace?: LabelSpace;
   labelStyle?: TextStyle;
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
+  labelOptions?: PlateLabelOptions;
 }
-function transitLine(options: TransitLineOptions): Draw
+function transitLine(options: TransitLineOptions): Draw & SourcedDraw
 ```
 
 ## [Journeys](journeys.md)
 
 ```ts
-type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
-type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & { /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */ underlay?: number; };
 type JourneyStopSymbol = 'station' | 'peak' | 'bus' | 'none';
-interface JourneyStop {
-  label?: PlaceLabel;
-  labelOffset?: Vec2;
-  labelReveal?: number;
-  labelFade?: number;
-  labelOptions?: Omit<PlaceLabelOptions, 'offset' | 'alpha'>;
+interface JourneyStop extends LabelConfig, StopLabelTiming {
   symbol?: JourneyStopSymbol;
-  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
+  station?: StationBadge;
   peak?: PeakMarkerOptions;
   bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>;
   alpha?: number;
   pulse?: number | false;
   showBeforeArrival?: boolean;
 }
-type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: PinStyle; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
 interface JourneyVia extends JourneyStop {
   fraction: number;
   lead?: number;
   fadeAfter?: number;
   fade?: number;
 }
+interface StationStopOptions extends StationSpec, StopLabelTiming {
+  symbol?: JourneyStopSymbol;
+  pulse?: number | false;
+  showBeforeArrival?: boolean;
+}
+function stationStop(options: StationStopOptions): JourneyStop
+function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol
+interface StopDrawContext {
+  frame: Frame;
+  camera: Camera;
+  location: LonLat;
+  stop: JourneyStop;
+  alpha: number;
+  arrived: boolean;
+  labelAlpha: number;
+  role: 'origin' | 'stop' | 'via';
+}
+function drawStopSymbol(ctx: StopDrawContext): Vec2
+function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void
+type JourneyMode = 'rail' | 'walk' | 'flight' | 'bus';
+type JourneyPathStyle = Omit<TrackOptions, 'points' | 'camera' | 'progress'> & { /** Opacity of a full-path underlay drawn beneath the progressive reveal (omit for none). */ underlay?: number; };
+type JourneyMarkerStyle = | 'pin' | 'train' | 'bus' | false | { /** Marker kind (default `'pin'`, or `'train'`/`'bus'` when those options are given). */ kind?: 'pin' | 'train' | 'bus'; /** Pin style used when kind is `'pin'`. */ pin?: PinStyle; /** Train style used when kind is `'train'`. */ train?: Omit<TrainOptions, 'points' | 'camera' | 'progress'>; /** Bus marker style used when kind is `'bus'`. */ bus?: Omit<BusOptions, 'location' | 'camera' | 'pulse'>; };
 interface JourneyLeg {
   mode: JourneyMode;
   points: LonLat[];
@@ -1380,36 +1727,24 @@ interface JourneyLeg {
   stop?: JourneyStop;
   via?: readonly JourneyVia[];
 }
-interface JourneyOptions {
-  legs: JourneyLeg[];
+interface JourneySpec {
+  legs: readonly JourneyLeg[];
   start?: TimeRef;
-  camera?: Camera;
-  progress?: number;
-  alpha?: number;
   origin?: JourneyStop;
+  progress?: number;
 }
-interface ArrivalLegOptions extends Partial< Omit<JourneyStop, 'symbol' | 'station' | 'label' | 'labelOffset'> > {
-  points: LonLat[];
-  start: TimeRef;
-  duration?: number;
-  end?: TimeRef;
-  from?: number;
-  station?: Omit<StationOptions, 'location' | 'camera' | 'pulse'>;
-  label?: PlaceLabel;
-  labelOffset?: Vec2;
-  pin?: PinStyle;
-  mode?: JourneyMode;
-  ease?: Easing;
-  path?: JourneyPathStyle | false;
-  symbol?: JourneyStopSymbol;
-  stop?: Partial<JourneyStop>;
+interface JourneyOptions extends JourneySpec {
+  camera?: Camera;
+  alpha?: number;
 }
-function arrivalLeg(options: ArrivalLegOptions): JourneyLeg
+type JourneyLayerOptions = Omit<JourneyOptions, 'legs'>;
+type JourneyInput = JourneyOptions | JourneyLeg | readonly JourneyLeg[];
 interface ResolvedJourneyLeg {
   leg: JourneyLeg;
   index: number;
   start: number;
   end: number;
+  duration: number;
   raw: number;
   progress: number;
   fraction: number;
@@ -1420,33 +1755,80 @@ interface ResolvedJourney {
   index: number;
   location: LonLat | undefined;
   progress: number;
+  start: number;
+  end: number;
+  arrived: boolean;
 }
+interface JourneyLegTiming {
+  index: number;
+  leg: JourneyLeg;
+  start: number;
+  end: number;
+  duration: number;
+}
+interface JourneyTiming {
+  start: number;
+  end: number;
+  legs: JourneyLegTiming[];
+}
+function normalizeJourneySpec( input: JourneyInput, options: JourneyLayerOptions = {}, ): JourneyOptions
+function journeyTiming(input: JourneyInput, markers?: MarkerSource): JourneyTiming
+function resolveJourney( input: JourneyInput, time: number, markers?: MarkerSource, ): ResolvedJourney
+type JourneySpan = number | readonly [number, number];
+interface JourneySpanContext {
+  progress: number;
+  raw: number;
+  fraction: number;
+  legIndex: number;
+  leg: JourneyLeg;
+  entry: ResolvedJourneyLeg;
+  state: ResolvedJourney;
+  arrived: boolean;
+}
+type JourneySpanCallback = (context: JourneySpanContext) => JourneySpan;
+interface JourneyCameraOptions {
+  span?: JourneySpan | readonly JourneySpan[] | JourneySpanCallback;
+  fitPadding?: number;
+  lookAhead?: number;
+  lead?: number;
+  markers?: MarkerSource;
+}
+interface JourneyCameraAtOptions extends JourneyCameraOptions {
+  viewport?: Size;
+}
+interface JourneyCamera extends TimedLayer, Auditable {
+  (frame: Frame): Camera;
+  at(time: number, viewport?: Size, markers?: MarkerSource): Camera;
+  stateAt(time: number, markers?: MarkerSource): ResolvedJourney;
+  timing(markers?: MarkerSource): JourneyTiming;
+  end(markers?: MarkerSource): number;
+  spec: JourneySpec;
+}
+function journeyCameraAt( input: JourneyInput, time: number, options: JourneyCameraAtOptions = {}, ): Camera
+function journeyCamera( input: JourneyInput, options: JourneyCameraOptions = {}, ): JourneyCamera
+interface ArrivalLegOptions extends Omit< JourneyLeg, 'mode' | 'ease' | 'path' | 'marker' | 'stop' > {
+  start: TimeRef;
+  mode?: JourneyMode;
+  ease?: Easing;
+  path?: JourneyPathStyle | false;
+  marker?: JourneyMarkerStyle;
+  stop?: JourneyStop;
+}
+function arrivalLeg(options: ArrivalLegOptions): JourneyLeg
 interface JourneyResult {
   state: ResolvedJourney;
   at: Vec2 | undefined;
   stops: Vec2[];
 }
-function resolveJourney( spec: JourneyOptions, time: number, markers: Record<string, number> = {}, ): ResolvedJourney
 function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult
-type JourneySpan = number | readonly [number, number];
-interface JourneyCameraOptions {
-  span: JourneySpan | readonly JourneySpan[] | ((progress: number, legIndex: number) => JourneySpan);
-  lookAhead?: number;
-  lead?: number;
-  markers?: Record<string, number>;
-}
-interface JourneyCameraAtOptions extends JourneyCameraOptions {
-  viewport?: Size;
-}
-interface JourneyCamera {
-  (frame: Frame): Camera;
-  at(time: number, viewport?: Size, markers?: Record<string, number>): Camera;
-}
-function journeyCameraAt( spec: JourneyOptions | readonly JourneyLeg[], time: number, options: JourneyCameraAtOptions, ): Camera
-function journeyCamera( spec: JourneyOptions | readonly JourneyLeg[], options: JourneyCameraOptions, ): JourneyCamera
-interface JourneyLayer {
+interface JourneyLayer extends TimedLayer, Auditable {
+  sources?: readonly AttributedSource[];
   (frame: Frame): JourneyResult;
+  spec: JourneySpec;
   state(frame: Frame): ResolvedJourney;
+  stateAt(time: number, markers?: MarkerSource): ResolvedJourney;
+  timing(markers?: MarkerSource): JourneyTiming;
+  end(markers?: MarkerSource): number;
 }
-function journeyLayer( leg: JourneyLeg | readonly JourneyLeg[], options: Omit<JourneyOptions, 'legs'> = {}, ): JourneyLayer
+function journeyLayer( input: JourneyInput, options: JourneyLayerOptions = {}, ): JourneyLayer & SourcedDraw
 ```

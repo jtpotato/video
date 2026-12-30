@@ -4,6 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { drawPeakMarker } from '../map/overlay.ts';
 import type { LonLat } from '../map/projection.ts';
+import { drawPlaceLabel } from './place-label.ts';
 
 /** One ground-anchored label in a 3D scene. */
 export interface GroundLabel {
@@ -204,12 +205,13 @@ function boxForPrimaryPeak(frame: Frame, label: GroundLabel, anchor: Anchor): La
   return textBox(layout.centre, width, height);
 }
 
-function drawPrimaryPeak(draw: PeakDraw, box: LabelBox): void {
+function drawPrimaryPeak(draw: PeakDraw, box: LabelBox): LabelBox | undefined {
   const { frame, label, anchor, state } = draw;
   const layout = primaryPlateLayout(label, anchor);
   const { scale } = anchor;
   const centre: Vec2 = [box.x + box.width / 2, box.y + box.height / 2];
-  frame.placeLabel(
+  return drawPlaceLabel(
+    frame,
     centre,
     { primary: label.name, secondary: label.detail ?? '' },
     {
@@ -271,18 +273,18 @@ function drawPeakSymbol({ frame, anchor, state }: PeakDraw): void {
   drawPeakMarker(frame, anchor.at, { alpha: state.alpha, radius: peakRadius(state, anchor) });
 }
 
-function drawPeak(draw: PeakDraw, box: LabelBox): void {
+function drawPeak(draw: PeakDraw, box: LabelBox): LabelBox | undefined {
   const { frame, label, anchor, state, options } = draw;
   drawPeakSymbol(draw);
   if (state.primary) {
-    drawPrimaryPeak(draw, box);
-    return;
+    return drawPrimaryPeak(draw, box);
   }
   const [x, y] = peakTextOffset(label, anchor);
   frame.text(label.name, x, y, {
     ...peakTextStyle(frame, options, anchor.scale),
     alpha: state.alpha,
   });
+  return box;
 }
 
 function labelBox(frame: Frame, candidate: Candidate, options: GroundLabelsOptions): LabelBox {
@@ -322,6 +324,35 @@ function noteGroundLabel(frame: Frame, label: GroundLabel, state: LabelState, bo
   frame.noteLabel({ text: groundLabelText(label, state), kind: 'ground', rect: { ...box } });
 }
 
+function drawPeakCandidate({
+  frame,
+  candidate,
+  options,
+  box,
+  fits,
+  placed,
+}: {
+  frame: Frame;
+  candidate: Candidate;
+  options: GroundLabelsOptions;
+  box: LabelBox;
+  fits: boolean;
+  placed: LabelBox[];
+}): void {
+  const { label, anchor, state } = candidate;
+  if (!state.primary && !fits) {
+    drawPeakSymbol({ frame, label, anchor, state, options });
+    return;
+  }
+  const drawn = drawPeak({ frame, label, anchor, state, options }, box);
+  if (drawn) {
+    noteGroundLabel(frame, label, state, drawn);
+  }
+  if (fits) {
+    placed.push(drawn ?? box);
+  }
+}
+
 function drawCandidate(
   frame: Frame,
   candidate: Candidate,
@@ -333,19 +364,15 @@ function drawCandidate(
   const box = label.kind === 'peak' && state.primary ? clampBox(frame, raw) : raw;
   const fits = insideSafe(frame, box) && placed.every((other) => !overlaps(other, box));
   if (label.kind === 'peak') {
-    drawPeak({ frame, label, anchor, state, options }, box);
-    noteGroundLabel(frame, label, state, box);
-    if (!fits) {
-      return;
-    }
-  } else {
-    frame.circle(anchor.at, 4 * anchor.scale, { fill: frame.theme.muted, alpha: 0.85 });
-    if (!fits) {
-      return;
-    }
-    drawPlace(frame, label, anchor, options);
-    noteGroundLabel(frame, label, state, box);
+    drawPeakCandidate({ frame, candidate, options, box, fits, placed });
+    return;
   }
+  frame.circle(anchor.at, 4 * anchor.scale, { fill: frame.theme.muted, alpha: 0.85 });
+  if (!fits) {
+    return;
+  }
+  drawPlace(frame, label, anchor, options);
+  noteGroundLabel(frame, label, state, box);
   placed.push(box);
 }
 

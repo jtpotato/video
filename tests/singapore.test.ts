@@ -49,13 +49,15 @@ describe('singapore maxwell scene', () => {
       'Maxwell',
       'Maxwell MRT · TE18',
       'TE18',
-      'City Hall',
-      'NS25',
       'Raffles Place',
       'NS26',
       'OpenStreetMap',
     ]) {
       expect(texts(capture)).toContain(label);
+    }
+    const early = captureFrame(fixtureMaxwell, 0.5);
+    for (const label of ['City Hall', 'NS25']) {
+      expect(texts(early)).toContain(label);
     }
     expect(capture.writes).toContainEqual({ name: 'strokeStyle', value: '#dc241f' });
   });
@@ -277,8 +279,6 @@ test.skipIf(!hasSingaporeCaches)(
     for (const label of [
       'Maxwell',
       'Maxwell MRT · TE18',
-      'City Hall',
-      'NS25',
       'Raffles Place',
       'NS26',
       'Shenton Way',
@@ -286,6 +286,10 @@ test.skipIf(!hasSingaporeCaches)(
       'OpenStreetMap',
     ]) {
       expect(texts(capture)).toContain(label);
+    }
+    const early = captureFrame(video, 0.5);
+    for (const label of ['City Hall', 'NS25']) {
+      expect(texts(early)).toContain(label);
     }
     expect(capture.writes).toContainEqual({ name: 'strokeStyle', value: '#dc241f' });
     expect(capture.writes).toContainEqual({ name: 'strokeStyle', value: '#734538' });

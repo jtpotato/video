@@ -15,7 +15,9 @@ video/
 │   │   ├── caching-and-platform.md        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── camera-3d-and-geology.md       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── cheatsheet.md                  # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
+│   │   ├── data-geology.md                # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── data.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── diagnostics.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── frame.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── geology-stories.md             # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── host-cheatsheet.md             # Generated signature-only API cheat sheet from renderer JSDoc (do not edit by hand)
@@ -25,8 +27,10 @@ video/
 │   │   ├── journeys.md                    # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── map-and-geo.md                 # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── osm.md                         # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── scene-definitions.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── scenes.md                      # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── shapes-and-plates.md           # Generated API reference page from renderer JSDoc (do not edit by hand)
+│   │   ├── testing.md                     # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── text.md                        # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── theme.md                       # Generated API reference page from renderer JSDoc (do not edit by hand)
 │   │   ├── transit-and-pins.md            # Generated API reference page from renderer JSDoc (do not edit by hand)
@@ -37,7 +41,8 @@ video/
 │   ├── linting.md
 │   ├── osm.md
 │   ├── rendering-engine-research.md
-│   └── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
+│   ├── repository-layout.md               # Generated file tree with descriptions from @layout comments (do not edit by hand)
+│   └── walkthrough-map-scene.md
 ├── packages/
 │   ├── data/
 │   │   ├── src/
@@ -46,6 +51,7 @@ video/
 │   │   │   │   ├── fetch.ts               # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
 │   │   │   │   ├── index.ts               # Browser-safe public API: KIGAM geology fetch, cached loader, granite set, unit summaries
 │   │   │   │   ├── load.ts                # Cached KIGAM geology loader with attribution
+│   │   │   │   ├── story-data.ts          # Spreadable KIGAM geology story preset (data, categories, classifier, attribution)
 │   │   │   │   └── units.ts               # Granite unit set and legend aggregation for KIGAM geology data
 │   │   │   ├── host/
 │   │   │   │   ├── cli-flags.ts           # CLI flag metadata for the data fetch CLI, shared with the API reference
@@ -54,7 +60,8 @@ video/
 │   │   │   │   ├── coastline.ts           # OSM coastline assembly into renderable ocean polygons clipped to a bbox
 │   │   │   │   ├── fetch.ts               # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
 │   │   │   │   ├── index.ts               # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
-│   │   │   │   └── load.ts                # Auto-fetching cached OSM basemap and route loader
+│   │   │   │   ├── load.ts                # Auto-fetching cached OSM basemap and route loader
+│   │   │   │   └── route.ts               # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
 │   │   │   ├── terrain/
 │   │   │   │   ├── fetch.ts               # Terrain height grid from Mapzen/AWS terrarium tiles
 │   │   │   │   ├── grid.ts                # Terrain grid sampling helper
@@ -62,6 +69,7 @@ video/
 │   │   │   │   ├── load.ts                # Cached terrain loader with attribution
 │   │   │   │   └── png.ts                 # Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
 │   │   │   ├── attribution.ts             # Source attribution constants attached to loaded data
+│   │   │   ├── bounds.ts                  # Geographic bounds normalization shared by data loaders and the CLI
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
 │   │   │   ├── index.ts                   # Browser-safe public API: cached OSM, geology, and terrain loaders plus world-atlas maps
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
@@ -81,11 +89,13 @@ video/
 │       │   │   ├── animation.ts           # Easing functions, tweens, fades, staggers, pulses, and vector helpers
 │       │   │   ├── camera.ts              # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── camera3d.ts            # Perspective 3D camera, keyframe interpolation, and projection
+│       │   │   ├── diagnostics.ts         # Authoring diagnostics, video audits, and build-time diagnostic collection
 │       │   │   ├── frame.ts               # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts               # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── platform.ts            # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── projector3d.ts         # Internal perspective projection helpers for many points sharing one camera
-│       │   │   ├── scene.ts               # Scene windows, sequence composition, and reveal helpers
+│       │   │   ├── scene-definition.ts    # Lazy scene definitions: defineScene(), resolveScene(), and scene module description
+│       │   │   ├── scene.ts               # Scene windows, sequence composition, reveal helpers, and scene-tree walking
 │       │   │   ├── timeline.ts            # Code-declared timeline markers and relative-time resolution
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
@@ -94,6 +104,7 @@ video/
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
+│       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
@@ -128,7 +139,11 @@ video/
 │       │   │   ├── geology-story.ts       # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
 │       │   │   ├── geology.ts             # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
 │       │   │   ├── geometry-cache.ts      # Cached world/screen projections, arc lengths, and tie geometry
-│       │   │   ├── journey.ts             # Multi-leg journeys: timed travel across modes with path reveal, stops, and labels
+│       │   │   ├── journey-audit.ts       # Static journey audit: leg timing, empty paths, via fractions, stop label reveal
+│       │   │   ├── journey-camera.ts      # Journey follow-camera: span callbacks, default path fit, and static state
+│       │   │   ├── journey-draw.ts        # Journey drawing: leg paths, travellers, stops, vias, and arrival legs
+│       │   │   ├── journey-spec.ts        # Journey spec, timing, and state resolution (pure, no drawing)
+│       │   │   ├── journey.ts             # Journey facade: spec, follow-camera, drawing, and timed draw layer
 │       │   │   ├── layers.ts              # Declarative basemap and world-map scene layers
 │       │   │   ├── osm.ts                 # OSM layer styles, basemap drawing, and screen-space point lists
 │       │   │   ├── overlay.ts             # Routes, markers, and callouts in lon/lat or screen space
@@ -137,7 +152,10 @@ video/
 │       │   │   ├── projection.ts          # Web Mercator projection, bounds, and camera fitting
 │       │   │   ├── simplify.ts            # GeoJSON basemap simplification (Douglas-Peucker) and building filtering
 │       │   │   ├── spatial-index.ts       # Uniform-grid spatial index for culling GeoJSON features
+│       │   │   ├── stop.ts                # Journey stop model: symbols, labels, station stops, and stop draw helpers
 │       │   │   └── transit.ts             # Rail tracks, stations, and animated trains along lon/lat paths
+│       │   ├── testing/
+│       │   │   └── index.ts               # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
 │       │   └── index.ts                   # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md
@@ -157,35 +175,35 @@ video/
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
-│   │   │   └── video.ts                   # Reference VideoSpec: world map, camera track, route, markers
+│   │   │   └── video.ts                   # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: docs/walkthrough-map-scene.md)
 │   │   └── package.json                   # Reference video scripts and dependencies
 │   ├── singapore/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   ├── basemap.ts             # Scene-local OSM basemaps: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
-│   │   │   │   ├── lines.ts               # OSM MRT route relations: North-South, East-West, and Thomson-East Coast lines
+│   │   │   │   ├── basemap.ts             # Lazy OSM basemap loaders: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
+│   │   │   │   ├── lines.ts               # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
 │   │   │   │   └── stations.ts            # OSM station and campus coordinates for the singapore scenes
-│   │   │   ├── avatar.ts
 │   │   │   ├── bus.ts                     # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
-│   │   │   ├── map.ts                     # Shared basemap, MRT line tracks, and attribution layers for the singapore scenes
+│   │   │   ├── map.ts                     # Pure map layer builders and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                 # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
+│   │   │   ├── pins.ts                    # Lazy avatar pin styles for the singapore scenes
 │   │   │   ├── pioneer.ts                 # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
-│   │   │   └── theme.ts                   # Shared light print theme, palette, and pin styling for the singapore scenes
+│   │   │   └── theme.ts                   # Shared light print theme, palette, and station styling for the singapore scenes
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── south-korea/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   ├── basemap.ts
+│   │   │   │   ├── basemap.ts             # Lazy cached OSM basemap loader for the south-korea scenes
 │   │   │   │   ├── flight-tracks.ts       # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
-│   │   │   │   ├── ktx.ts                 # Gyeongbu high-speed railway (KTX Seoul → Busan) alignment and station positions
-│   │   │   │   └── line4.ts
-│   │   │   ├── avatar.ts
+│   │   │   │   ├── ktx-scene.ts           # Lazy KTX scene data loader: route, world, city/region basemaps, and optional terrain
+│   │   │   │   ├── ktx.ts                 # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
+│   │   │   │   └── line4.ts               # Lazy OSM route loader for Line 4 alignment, stations, and credits
 │   │   │   ├── flights.ts                 # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │   │   │   ├── map.ts                     # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
-│   │   │   ├── pins.ts                    # Avatar pin styles for south-korea scenes that show a travelling pin
+│   │   │   ├── pins.ts                    # Lazy avatar pin styles for south-korea scenes that show a travelling pin
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and station styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak

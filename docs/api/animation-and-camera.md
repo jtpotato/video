@@ -9,7 +9,7 @@ Back to the [API reference index](index.md) — regenerate with `bun run docs:ap
 
 ## Animation and easing
 
-Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods.
+Pure easing, tween, keyframe, fade, stagger, and pulse helpers. `Frame` wraps the time-bound ones as methods. `MOTION_EASE` and `FADE_EASE` are the shared defaults for motion and fades.
 
 Source: `packages/renderer/src/core/animation.ts`
 
@@ -109,6 +109,22 @@ Smoothstep (cubic Hermite) easing.
 const smoothstep: Easing
 ```
 
+### `MOTION_EASE`
+
+Default easing for movement/travel/interpolation (`easeInOutCubic`).
+
+```ts
+const MOTION_EASE: Easing
+```
+
+### `FADE_EASE`
+
+Default easing for opacity/appearance fades and staggers (`easeOutCubic`).
+
+```ts
+const FADE_EASE: Easing
+```
+
 ### `clamp01`
 
 Clamp a number to the 0..1 range.
@@ -130,32 +146,27 @@ function lerp(a: number, b: number, t: number): number
 Eased 0..1 progress of an animation starting at `start` and lasting `duration`. Pure function of `time` so any frame can be rendered in isolation.
 
 ```ts
-function tween(
-  time: number,
-  start: number,
-  duration: number,
-  ease: Easing = easeInOutCubic,
-): number
+function tween( time: number, start: number, duration: number, ease: Easing = MOTION_EASE, ): number
 ```
 
-| Parameter  | Type     | Description                                 |
-| ---------- | -------- | ------------------------------------------- |
-| `time`     | `number` | Current time in seconds.                    |
-| `start`    | `number` | Start time in seconds.                      |
-| `duration` | `number` | Duration in seconds.                        |
-| `ease`     | `Easing` | Easing function (default `easeInOutCubic`). |
+| Parameter  | Type     | Description                                                 |
+| ---------- | -------- | ----------------------------------------------------------- |
+| `time`     | `number` | Current time in seconds.                                    |
+| `start`    | `number` | Start time in seconds.                                      |
+| `duration` | `number` | Duration in seconds.                                        |
+| `ease`     | `Easing` | Easing function (default `MOTION_EASE` = `easeInOutCubic`). |
 
 ### `AnimateOptions`
 
 Options for `animate()`.
 
-| Field      | Type     | Description                                 |
-| ---------- | -------- | ------------------------------------------- |
-| `from`     | `number` | Start value.                                |
-| `to`       | `number` | End value.                                  |
-| `start`    | `number` | Start time in seconds.                      |
-| `duration` | `number` | Duration in seconds.                        |
-| `ease?`    | `Easing` | Easing function (default `easeInOutCubic`). |
+| Field      | Type     | Description                                                 |
+| ---------- | -------- | ----------------------------------------------------------- |
+| `from`     | `number` | Start value.                                                |
+| `to`       | `number` | End value.                                                  |
+| `start`    | `number` | Start time in seconds.                                      |
+| `duration` | `number` | Duration in seconds.                                        |
+| `ease?`    | `Easing` | Easing function (default `MOTION_EASE` = `easeInOutCubic`). |
 
 ### `animate`
 
@@ -187,13 +198,13 @@ function keyframes(time: number, frames: Keyframe<number>[]): number
 
 Options for `fadeWindow()`.
 
-| Field         | Type     | Description                               |
-| ------------- | -------- | ----------------------------------------- |
-| `inAt`        | `number` | Time when the fade-in starts (seconds).   |
-| `inDuration`  | `number` | Fade-in duration in seconds.              |
-| `outAt`       | `number` | Time when the fade-out starts (seconds).  |
-| `outDuration` | `number` | Fade-out duration in seconds.             |
-| `ease?`       | `Easing` | Easing function (default `easeOutCubic`). |
+| Field         | Type     | Description                                             |
+| ------------- | -------- | ------------------------------------------------------- |
+| `inAt`        | `number` | Time when the fade-in starts (seconds).                 |
+| `inDuration`  | `number` | Fade-in duration in seconds.                            |
+| `outAt`       | `number` | Time when the fade-out starts (seconds).                |
+| `outDuration` | `number` | Fade-out duration in seconds.                           |
+| `ease?`       | `Easing` | Easing function (default `FADE_EASE` = `easeOutCubic`). |
 
 ### `fadeWindow`
 
@@ -207,13 +218,13 @@ function fadeWindow(time: number, options: FadeWindowOptions): number
 
 Options for `stagger()`.
 
-| Field      | Type     | Description                                   |
-| ---------- | -------- | --------------------------------------------- |
-| `index`    | `number` | Zero-based item index.                        |
-| `start`    | `number` | Start time of the first item in seconds.      |
-| `step`     | `number` | Delay between consecutive items in seconds.   |
-| `duration` | `number` | Duration of each item's animation in seconds. |
-| `ease?`    | `Easing` | Easing function (default `easeOutCubic`).     |
+| Field      | Type     | Description                                             |
+| ---------- | -------- | ------------------------------------------------------- |
+| `index`    | `number` | Zero-based item index.                                  |
+| `start`    | `number` | Start time of the first item in seconds.                |
+| `step`     | `number` | Delay between consecutive items in seconds.             |
+| `duration` | `number` | Duration of each item's animation in seconds.           |
+| `ease?`    | `Easing` | Easing function (default `FADE_EASE` = `easeOutCubic`). |
 
 ### `stagger`
 
@@ -277,12 +288,12 @@ function mixColor(from: string, to: string, t: number): string
 
 One eased move to a target point in `keyframesPoint()`.
 
-| Field       | Type     | Description                                      |
-| ----------- | -------- | ------------------------------------------------ |
-| `at`        | `number` | Global time in seconds at which the move starts. |
-| `to`        | `Vec2`   | Target point `[x, y]`.                           |
-| `duration?` | `number` | Move duration in seconds (default 1).            |
-| `ease?`     | `Easing` | Easing function (default `easeInOutCubic`).      |
+| Field       | Type     | Description                                                 |
+| ----------- | -------- | ----------------------------------------------------------- |
+| `at`        | `number` | Global time in seconds at which the move starts.            |
+| `to`        | `Vec2`   | Target point `[x, y]`.                                      |
+| `duration?` | `number` | Move duration in seconds (default 1).                       |
+| `ease?`     | `Easing` | Easing function (default `MOTION_EASE` = `easeInOutCubic`). |
 
 ### `keyframesPoint`
 
@@ -302,12 +313,12 @@ function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMov
 
 Options for `Frame.enter()`.
 
-| Field          | Type               | Description                                                          |
-| -------------- | ------------------ | -------------------------------------------------------------------- |
-| `duration?`    | `number`           | Entrance duration in seconds (default 0.4).                          |
-| `out?`         | `number \| string` | Fade-out start time in seconds or marker name; omit to stay visible. |
-| `outDuration?` | `number`           | Fade-out duration in seconds (default 0.4).                          |
-| `rise?`        | `number`           | Rise distance in pixels during the entrance (default 60).            |
+| Field          | Type      | Description                                                                           |
+| -------------- | --------- | ------------------------------------------------------------------------------------- |
+| `duration?`    | `number`  | Entrance duration in seconds (default 0.4).                                           |
+| `out?`         | `TimeRef` | Fade-out start time: seconds, marker name, or `[name, offset]`; omit to stay visible. |
+| `outDuration?` | `number`  | Fade-out duration in seconds (default 0.4).                                           |
+| `rise?`        | `number`  | Rise distance in pixels during the entrance (default 60).                             |
 
 ### `EnterState`
 
@@ -417,20 +428,12 @@ Interpolate between two cameras; zoom interpolates geometrically.
 function lerpCamera(a: Camera, b: Camera, t: number): Camera
 ```
 
-### `BBox`
-
-GeoJSON-style `[west, south, east, north, padding?]` bounding box.
-
-```ts
-type BBox = [west: number, south: number, east: number, north: number, padding?: number]
-```
-
 ### `CameraValue`
 
-A partial camera, geographic bounds, or a `[w, s, e, n, padding?]` bbox to fit.
+A partial camera or geographic bounds (`BBox` tuple or object form) to fit.
 
 ```ts
-type CameraValue = Partial<Camera> | (LonLatBounds & { padding?: number }) | BBox
+type CameraValue = Partial<Camera> | GeoBounds
 ```
 
 ### `CameraKeyframe`
@@ -451,33 +454,33 @@ type CameraKey = CameraKeyframe | [at: number, value: CameraValue, ease?: Easing
 
 ### `CameraTimedKey`
 
-Camera keyframe whose `at` may be a timeline marker name: `[at, value, ease?]` or `{ at, value, ease? }`. Resolve names with `resolveCameraTimedKeys()` before passing numeric keys to `cameraKeyframes()`; `video({ camera })` resolves them automatically against `video.markers`.
+Camera key whose `at` is seconds, a marker name, or `[name, offset]`: `[at, value, ease?]` or `{ at, value, ease? }`. Resolve references with `resolveCameraTimedKeys()` before passing numeric keys to `cameraKeyframes()`; `video({ camera })` resolves them automatically against `video.markers`.
 
 ```ts
-type CameraTimedKey =
-  | { at: TimeRef; value: CameraValue; ease?: Easing }
-  | [at: TimeRef, value: CameraValue, ease?: Easing]
+type CameraTimedKey<K extends string = string> =
+  | { at: TimeRef<K>; value: CameraValue; ease?: Easing }
+  | [at: TimeRef<K>, value: CameraValue, ease?: Easing]
 ```
 
 ### `resolveCameraTimedKeys`
 
-Resolve timeline marker names in 2D camera keys into numeric times.
+Resolve timeline marker names and relative references in 2D camera keys into numeric times.
 
 Throws a clear error listing available markers when a name is unknown.
 
 ```ts
-function resolveCameraTimedKeys(
-  keys: CameraTimedKey[],
-  markers: Record<string, number> = {},
+function resolveCameraTimedKeys<K extends string = string>(
+  keys: readonly CameraTimedKey<K>[],
+  markers: MarkerSource = {},
   context?: string,
 ): CameraKey[]
 ```
 
-| Parameter  | Type                     | Description                                                   |
-| ---------- | ------------------------ | ------------------------------------------------------------- |
-| `keys`     | `CameraTimedKey[]`       | Keys whose `at` may be a marker name.                         |
-| `markers`  | `Record<string, number>` | Named timeline markers in seconds. (default `{}`)             |
-| `context?` | `string`                 | Optional owner name shown in the error (e.g. the video name). |
+| Parameter  | Type                           | Description                                                         |
+| ---------- | ------------------------------ | ------------------------------------------------------------------- |
+| `keys`     | `readonly CameraTimedKey<K>[]` | Keys whose `at` may be a marker name or `[name, offset]` reference. |
+| `markers`  | `MarkerSource`                 | Marker source (`timeline()` result or plain map). (default `{}`)    |
+| `context?` | `string`                       | Optional owner name shown in the error (e.g. the video name).       |
 
 ### `cameraKeyframes`
 
@@ -491,17 +494,17 @@ Keys use numeric `at` times; resolve marker names with `resolveCameraTimedKeys()
 function cameraKeyframes(
   time: number,
   frames: CameraKey[],
-  defaultEase: Easing = easeInOutCubic,
+  defaultEase: Easing = MOTION_EASE,
   viewport: Size = { width: 1920, height: 1080 },
 ): Camera
 ```
 
-| Parameter     | Type          | Description                                                                 |
-| ------------- | ------------- | --------------------------------------------------------------------------- |
-| `time`        | `number`      | Current time in seconds.                                                    |
-| `frames`      | `CameraKey[]` | Numeric camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form. |
-| `defaultEase` | `Easing`      | Easing used when a key omits `ease` (default `easeInOutCubic`).             |
-| `viewport`    | `Size`        | Viewport used to fit geographic bounds (default 1920×1080).                 |
+| Parameter     | Type          | Description                                                                     |
+| ------------- | ------------- | ------------------------------------------------------------------------------- |
+| `time`        | `number`      | Current time in seconds.                                                        |
+| `frames`      | `CameraKey[]` | Numeric camera keys in `[at, value, ease?]` or `{ at, value, ease? }` form.     |
+| `defaultEase` | `Easing`      | Easing used when a key omits `ease` (default `MOTION_EASE` = `easeInOutCubic`). |
+| `viewport`    | `Size`        | Viewport used to fit geographic bounds (default 1920×1080).                     |
 
 ### `fitBounds`
 

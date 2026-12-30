@@ -134,6 +134,15 @@ function stringLabelRect(box: LabelBox, style: TextStyle): LabelBox {
   };
 }
 
+function rectFullyOffscreen(frame: Frame, rect: LabelBox): boolean {
+  return (
+    rect.x + rect.width <= 0 ||
+    rect.x >= frame.width ||
+    rect.y + rect.height <= 0 ||
+    rect.y >= frame.height
+  );
+}
+
 function drawStringLabel(
   frame: Frame,
   anchor: LabelAnchor,
@@ -143,14 +152,17 @@ function drawStringLabel(
   const scale = options.scale ?? frame.mapScale;
   const style = stringStyle(frame, options, scale);
   const [x, y] = stringPosition(anchor, options, style.fontSize ?? 0, scale);
-  frame.text(label, x, y, style);
   const width = frame.measureText(label, style);
   const height = (style.fontSize ?? 0) * 1.2;
-  frame.noteLabel({
-    text: label,
-    kind: options.labelKind ?? 'marker',
-    rect: stringLabelRect({ x, y, width, height }, style),
-  });
+  const rect = stringLabelRect({ x, y, width, height }, style);
+  frame.text(label, x, y, style);
+  if (!rectFullyOffscreen(frame, rect)) {
+    frame.noteLabel({
+      text: label,
+      kind: options.labelKind ?? 'marker',
+      rect,
+    });
+  }
 }
 
 function plateLabelText(label: PlaceLabel): string {

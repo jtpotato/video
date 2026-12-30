@@ -7,14 +7,50 @@ Signatures only, no field docs or examples, grouped by area for quick lookup. Fu
 
 Regenerate with `bun run docs:api`.
 
+## [Testing helpers](testing.md)
+
+```ts
+interface RecordedCall {
+  name: string;
+  args: unknown[];
+}
+interface MockContext {
+  ctx: CanvasRenderingContext2D;
+  calls: RecordedCall[];
+  props: Record<string, unknown>;
+  writes: { name: string; value: unknown }[];
+}
+interface MockContextOptions {
+  measureText?: (text: string) => number;
+}
+function createMockContext(options?: MockContextOptions): MockContext
+interface CaptureOptions extends MockContextOptions {
+  record?: boolean;
+}
+interface FrameCapture {
+  calls: RecordedCall[];
+  writes: { name: string; value: unknown }[];
+  frame: Frame;
+  texts: string[];
+  text: string;
+}
+function drawnTexts(calls: readonly RecordedCall[]): string[]
+function pinTip(calls: readonly RecordedCall[]): Vec2
+function frameAt(video: VideoSpec, time: number, ctx?: CanvasRenderingContext2D): Frame
+function sceneCameraAt(video: VideoSpec, time: number, viewport?: Size): Camera | undefined
+function captureFrame( video: VideoSpec, time: number, options?: CaptureOptions, ): FrameCapture
+function captureScene<D extends Record<string, unknown>>( scene: SceneDefinition<D> | SceneValue | SceneModule, time: number, options?: ResolveSceneOptions<D> & CaptureOptions, ): Promise<FrameCapture>
+```
+
 ## [Host: preview](host-preview.md)
 
 ```ts
 interface PreviewOptions {
   audioUrl?: string;
-  markers?: Record<string, number>;
+  markers?: MarkerSource;
   controlsContainer?: HTMLElement;
   scene?: string;
+  diagnostics?: boolean;
 }
 interface PreviewHandle {
   destroy(): void;
@@ -22,7 +58,7 @@ interface PreviewHandle {
 interface PreviewScene {
   name: string;
   video?: VideoSpec;
-  load?: () => Promise<VideoSpec>;
+  load?: () => Promise<SceneValue>;
 }
 interface PreviewScenesOptions extends PreviewOptions {
   defaultScene?: string;
@@ -60,7 +96,11 @@ interface SceneOutputPaths {
   render: string;
 }
 function loadSceneRegistry(root: string): SceneRegistry
-function prefetchScenes(root: string): Promise<void>
+interface PrefetchScenesOptions {
+  diagnostics?: boolean;
+}
+function importSceneEntry( entryPath: string, options?: { context?: string }, ): Promise<VideoSpec>
+function prefetchScenes( root: string, options: PrefetchScenesOptions = {}, ): Promise<void>
 function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[]
 function sceneOutputPaths( sceneName: string, multiScene: boolean, videoName: string, stillTime: number, ): SceneOutputPaths
 interface InitProjectOptions {
@@ -155,11 +195,8 @@ interface SampleOptions {
   samples?: number;
   includeMarkers?: boolean;
 }
-interface VerifyIssue {
-  severity: 'error' | 'warning';
+interface VerifyIssue extends Diagnostic {
   time: number;
-  kind: | 'render-error' | 'non-finite' | 'nondeterministic' | 'blank' | 'no-motion-start' | 'marker-out-of-range';
-  message: string;
 }
 interface VerifyReport {
   ok: boolean;
@@ -171,6 +208,8 @@ interface VerifyOptions extends SampleOptions {
   scale?: number;
   startMotionWindow?: number;
   startMotionSamples?: number;
+  diagnostics?: boolean;
+  labels?: boolean;
 }
 interface ContactSheetOptions extends SampleOptions {
   out?: string;
