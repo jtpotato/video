@@ -1,9 +1,10 @@
-/** @layout Browser-safe public API: cached OSM, geology, and terrain loaders plus world-atlas maps */
+/** @layout Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps */
 
 export type {
   Attribution,
   BBox,
   GeoBounds,
+  GeoJSONFeature,
   GeoJSONFeatureCollection,
   GeoJSONGeometry,
   LonLat,
@@ -12,7 +13,10 @@ export type {
 } from '@video/renderer';
 export * from './attribution.ts';
 export * from './cache.ts';
+export * from './dataset.ts';
 export * from './geology/index.ts';
+export * from './osm/buildings.ts';
 export * from './osm/index.ts';
 export * from './terrain/index.ts';
+export * from './testing.ts';
 export * from './world.ts';

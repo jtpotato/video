@@ -8,8 +8,14 @@
  * Loaders that pass request `params` write a metadata envelope
  * (`{ cache: { format, version, kind, params }, data }`) so a cache created for a
  * different bbox, layer set, relation id, or option set is detected and refetched.
- * Legacy cache files without an envelope are still accepted after structural
- * validation with a one-time warning, so existing local caches keep working.
+ * New envelopes also record additive metadata (`fetchedAt`, `source`, `bytes`, and
+ * optional `etag`, `lastModified`, `specVersion`); older caches without those fields
+ * keep working. Legacy cache files without an envelope are still accepted after
+ * structural validation with a one-time warning, so existing local caches keep working.
+ *
+ * Cache policy options cover explicit `refresh`, `offline` mode (also
+ * `VIDEO_DATA_OFFLINE=1`), `ttlMs` staleness revalidation, `optional`/`fallback`
+ * failure absorption, and stale-cache fallback when refetching fails.
  */
 
 /** Format marker stored in metadata-aware cache files. */
@@ -30,14 +36,79 @@ export interface CacheMetadata {
   kind: string;
   /** Request parameters used to produce the cached data. */
   params: CacheParams;
+  /** ISO-8601 fetch time (additive, optional). */
+  fetchedAt?: string;
+  /** Upstream URL or source identifier (additive, optional). */
+  source?: string;
+  /** Payload JSON size in bytes (additive, optional). */
+  bytes?: number;
+  /** HTTP ETag of the fetched payload (optional). */
+  etag?: string;
+  /** HTTP Last-Modified header (optional). */
+  lastModified?: string;
+  /** Payload/spec version written by the dataset (optional). */
+  specVersion?: number;
+}
+
+/** Additive metadata written into new cache envelopes. */
+export interface CacheEnvelopeMeta {
+  /** ISO-8601 fetch time. */
+  fetchedAt?: string;
+  /** Upstream URL or source identifier. */
+  source?: string;
+  /** Payload JSON size in bytes. */
+  bytes?: number;
+  /** HTTP ETag from the upstream response. */
+  etag?: string;
+  /** HTTP Last-Modified from the upstream response. */
+  lastModified?: string;
+  /** Payload/spec version written by the dataset. */
+  specVersion?: number;
 }
 
 /** JSON wrapper written for metadata-aware caches. */
 export interface CacheEnvelope<T = unknown> {
-  /** Format, version, kind, and request parameters of the cached payload. */
+  /** Format, version, kind, request params, and additive metadata. */
   cache: CacheMetadata;
   /** Cached payload. */
   data: T;
+}
+
+/** Failure codes reported by cache loads and `DatasetError`. */
+export type CacheErrorCode =
+  | 'missing-cache'
+  | 'offline-miss'
+  | 'invalid-cache'
+  | 'params-mismatch'
+  | 'upstream-failed'
+  | 'timeout';
+
+/** Cache load error carrying a machine-readable failure code. */
+export class CacheLoadError extends Error {
+  /** Failure code. */
+  readonly code: CacheErrorCode;
+
+  constructor(message: string, init: { code: CacheErrorCode; cause?: unknown }) {
+    super(message, init.cause === undefined ? undefined : { cause: init.cause });
+    this.name = 'CacheLoadError';
+    this.code = init.code;
+  }
+}
+
+/** Progress event emitted during cache loads. */
+export interface CacheProgressEvent {
+  /** Data kind. */
+  kind: string;
+  /** Human label (defaults to kind). */
+  label: string;
+  /** Current load state. */
+  state: 'cached' | 'fetching' | 'fetched' | 'revalidated' | 'stale' | 'failed' | 'skipped';
+  /** Elapsed milliseconds for fetch steps. */
+  ms?: number;
+  /** Payload size in bytes when known. */
+  bytes?: number;
+  /** Resolved cache path or URL. */
+  cache?: string;
 }
 
 /**
@@ -116,7 +187,7 @@ export interface CacheOptions {
    * http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).
    */
   url?: string;
-  /** Refetch from the network even when the cache exists (default false; Bun only). */
+  /** Refetch from the network even when the cache exists (default false). */
   refresh?: boolean;
   /**
    * Request parameters stored with a new cache and compared against existing
@@ -128,8 +199,24 @@ export interface CacheOptions {
   validate?: (data: unknown) => boolean;
   /** Structural validation for legacy cache files without metadata (default: `validate`). */
   validateLegacy?: (data: unknown) => boolean;
-  /** Human-readable label used in errors (default derived from the cache path). */
+  /** Human-readable label used in errors and progress. */
   label?: string;
+  /** Never touch the network; use only a valid cache (`VIDEO_DATA_OFFLINE=1` also enables). */
+  offline?: boolean;
+  /** Revalidate when cached payload metadata is older than `ttlMs` ms. */
+  ttlMs?: number;
+  /** Return an existing stale cache when refetching fails (default true). */
+  staleFallback?: boolean;
+  /** Upstream URL recorded in new cache metadata. */
+  source?: string;
+  /** Payload/spec version recorded in metadata and compared on read. */
+  specVersion?: number;
+  /** Resolve to `undefined` (warn once) instead of throwing on failure. */
+  optional?: boolean;
+  /** Resolve to this value (warn once) instead of throwing on failure. */
+  fallback?: unknown;
+  /** Progress callback for loaders and prefetch tools. */
+  onProgress?: (event: CacheProgressEvent) => void;
 }
 
 /** Resolved cache location passed to `loadCachedJson()`. */
@@ -162,6 +249,31 @@ export function resolveCacheLocation(
   );
 }
 
+/** Hint passed to a cached loader's fresh-fetch callback. */
+export interface FetchHint {
+  /** True when a cached JSON file already exists on disk (possibly stale or refreshing). */
+  cached: boolean;
+  /** Conditional-request hints from existing cache metadata, when present. */
+  revalidate?: { etag?: string; lastModified?: string };
+  /** Existing cache metadata when a cache file was read. */
+  metadata?: CacheMetadata;
+}
+
+/** Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file. */
+export type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
+
+/** Cached load result with provenance metadata. */
+export interface CachedLoadResult<T> {
+  /** Loaded payload. */
+  data: T;
+  /** True when the payload came from an existing cache (or stale fallback). */
+  fromCache: boolean;
+  /** Cache metadata of the file read or written. */
+  metadata?: CacheMetadata;
+  /** True when `optional`/`fallback` absorbed a failure. */
+  failed?: boolean;
+}
+
 interface BunFileLike {
   exists: () => Promise<boolean>;
   text: () => Promise<string>;
@@ -172,26 +284,38 @@ interface BunRuntime {
   write: (path: string | URL, data: string) => Promise<number>;
 }
 
+interface Reason {
+  reason: string;
+  code: CacheErrorCode;
+}
+
 interface CacheInspection {
   data: unknown;
   ok: boolean;
   legacy: boolean;
   reason?: string;
+  code?: CacheErrorCode;
+  metadata?: CacheMetadata;
 }
 
-interface StaleInfo {
-  data: unknown;
-  reason?: string;
-}
-
-interface LoadedResult<T> {
+interface FreshOutcome<T> {
   value: T;
-  memoize: boolean;
+  metadata?: CacheMetadata;
+  stale: boolean;
 }
 
-const inflight = new Map<string, Promise<unknown>>();
-const resolvedMemo = new Map<string, unknown>();
+interface MemoEntry {
+  data: unknown;
+  fromCache: boolean;
+  metadata?: CacheMetadata;
+  failed?: boolean;
+}
+
+const inflight = new Map<string, Promise<CachedLoadResult<unknown>>>();
+const resolvedMemo = new Map<string, MemoEntry>();
 const legacyWarned = new Set<string>();
+const failureWarned = new Set<string>();
+const clearListeners = new Set<() => void>();
 
 function bunRuntime(): BunRuntime | undefined {
   return (globalThis as { Bun?: BunRuntime }).Bun;
@@ -228,6 +352,59 @@ function errorMessage(error: unknown): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function envFlag(name: string): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env;
+  const value = env?.[name];
+  return value === '1' || value === 'true';
+}
+
+function isOffline(options: CacheOptions): boolean {
+  return options.offline === true || envFlag('VIDEO_DATA_OFFLINE');
+}
+
+function isRefresh(options: CacheOptions): boolean {
+  return options.refresh === true || envFlag('VIDEO_DATA_REFRESH');
+}
+
+function emitProgress(options: CacheOptions, event: CacheProgressEvent): void {
+  if (!options.onProgress) {
+    return;
+  }
+  try {
+    options.onProgress(event);
+  } catch {
+    // Progress reporting must never break a data load.
+  }
+}
+
+interface StepExtra {
+  started?: number;
+  bytes?: number;
+  cache?: string;
+}
+
+function emitStep(
+  options: CacheOptions,
+  kind: string,
+  state: CacheProgressEvent['state'],
+  extra: StepExtra = {},
+): void {
+  const event: CacheProgressEvent = {
+    kind,
+    label: options.label ?? kind,
+    state,
+    cache: extra.cache ?? cacheLabel(options.cache),
+  };
+  if (extra.started !== undefined) {
+    event.ms = Date.now() - extra.started;
+  }
+  if (extra.bytes !== undefined) {
+    event.bytes = extra.bytes;
+  }
+  emitProgress(options, event);
 }
 
 function looksLikeEnvelope(value: unknown): value is { cache: unknown; data: unknown } {
@@ -284,32 +461,71 @@ function firstMismatch(a: unknown, b: unknown, path: string): string | undefined
   return path || 'params';
 }
 
-function metadataReason(
+function metadataVersionReason(
   kind: string,
   options: CacheOptions,
   meta: Record<string, unknown>,
-): string | undefined {
+): Reason | undefined {
   if (meta.version !== CACHE_VERSION) {
-    return `metadata version ${String(meta.version)} (expected ${CACHE_VERSION})`;
+    return {
+      reason: `metadata version ${String(meta.version)} (expected ${CACHE_VERSION})`,
+      code: 'params-mismatch',
+    };
   }
   if (meta.kind !== kind) {
-    return `metadata kind "${String(meta.kind)}" does not match "${kind}"`;
+    return {
+      reason: `metadata kind "${String(meta.kind)}" does not match "${kind}"`,
+      code: 'params-mismatch',
+    };
   }
+  if (
+    options.specVersion !== undefined &&
+    meta.specVersion !== undefined &&
+    meta.specVersion !== options.specVersion
+  ) {
+    return {
+      reason: `payload spec version ${String(meta.specVersion)} (expected ${options.specVersion})`,
+      code: 'params-mismatch',
+    };
+  }
+  return undefined;
+}
+
+function metadataParamsReason(
+  options: CacheOptions,
+  meta: Record<string, unknown>,
+): Reason | undefined {
   if (options.params === undefined) {
     return undefined;
   }
   if (!isRecord(meta.params)) {
-    return 'metadata params are missing or malformed';
+    return { reason: 'metadata params are missing or malformed', code: 'params-mismatch' };
   }
   const mismatch = firstMismatch(meta.params, options.params, '');
-  return mismatch === undefined ? undefined : `request parameter "${mismatch}" changed`;
+  return mismatch === undefined
+    ? undefined
+    : { reason: `request parameter "${mismatch}" changed`, code: 'params-mismatch' };
+}
+
+function metadataReason(
+  kind: string,
+  options: CacheOptions,
+  meta: Record<string, unknown>,
+): Reason | undefined {
+  return metadataVersionReason(kind, options, meta) ?? metadataParamsReason(options, meta);
 }
 
 function validationReason(
   validate: ((data: unknown) => boolean) | undefined,
   data: unknown,
-): string | undefined {
-  return validate && !validate(data) ? 'cached data failed validation' : undefined;
+): Reason | undefined {
+  return validate && !validate(data)
+    ? { reason: 'cached data failed validation', code: 'invalid-cache' }
+    : undefined;
+}
+
+function envelopeMetadata(raw: { cache: unknown }): CacheMetadata {
+  return raw.cache as CacheMetadata;
 }
 
 function inspectEnvelope(
@@ -318,15 +534,28 @@ function inspectEnvelope(
   raw: { cache: unknown; data: unknown },
 ): CacheInspection {
   const meta = raw.cache as Record<string, unknown>;
-  const reason =
+  const problem =
     metadataReason(kind, options, meta) ?? validationReason(options.validate, raw.data);
-  return { data: raw.data, ok: reason === undefined, legacy: false, reason };
+  return {
+    data: raw.data,
+    ok: problem === undefined,
+    legacy: false,
+    reason: problem?.reason,
+    code: problem?.code,
+    metadata: envelopeMetadata(raw),
+  };
 }
 
 function inspectLegacy(options: CacheOptions, raw: unknown): CacheInspection {
   const validate = options.validateLegacy ?? options.validate;
-  const reason = validationReason(validate, raw);
-  return { data: raw, ok: reason === undefined, legacy: options.params !== undefined, reason };
+  const problem = validationReason(validate, raw);
+  return {
+    data: raw,
+    ok: problem === undefined,
+    legacy: options.params !== undefined,
+    reason: problem?.reason,
+    code: problem?.code,
+  };
 }
 
 function inspectCache(kind: string, options: CacheOptions, raw: unknown): CacheInspection {
@@ -334,6 +563,23 @@ function inspectCache(kind: string, options: CacheOptions, raw: unknown): CacheI
     return inspectEnvelope(kind, options, raw);
   }
   return inspectLegacy(options, raw);
+}
+
+function ttlReason(
+  metadata: CacheMetadata | undefined,
+  ttlMs: number | undefined,
+): string | undefined {
+  if (ttlMs === undefined) {
+    return undefined;
+  }
+  if (!metadata?.fetchedAt) {
+    return `cache has no fetch time (ttl ${ttlMs} ms)`;
+  }
+  const fetched = Date.parse(metadata.fetchedAt);
+  if (Number.isNaN(fetched)) {
+    return `cache fetch time "${metadata.fetchedAt}" is invalid`;
+  }
+  return Date.now() - fetched > ttlMs ? `cache is older than ttl ${ttlMs} ms` : undefined;
 }
 
 function legacyKey(kind: string, options: CacheOptions): string {
@@ -351,7 +597,25 @@ function warnLegacy(kind: string, options: CacheOptions): void {
   );
 }
 
-function stableStringify(value: unknown): string {
+function warnOnceFailure(kind: string, options: CacheOptions, error: unknown): void {
+  const key = `${legacyKey(kind, options)}\0${options.label ?? ''}`;
+  if (failureWarned.has(key)) {
+    return;
+  }
+  failureWarned.add(key);
+  const fallback = options.fallback !== undefined;
+  const detail = options.label ? ` (${options.label})` : '';
+  console.warn(
+    `Optional ${kind}${detail} failed; ${fallback ? 'using the fallback value' : 'continuing without it'} (${errorMessage(error)}).`,
+  );
+}
+
+/**
+ * Serialize JSON with recursively sorted keys so equal params hash identically.
+ *
+ * @param value Value to serialize.
+ */
+export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(stableStringify).join(',')}]`;
   }
@@ -367,19 +631,37 @@ function stableStringify(value: unknown): string {
 
 function cacheKey(kind: string, options: CacheOptions): string {
   const params = options.params === undefined ? '' : stableStringify(options.params);
-  return `${kind}\0${cacheLabel(options.cache)}\0${options.url ?? ''}\0${params}`;
+  return `${kind}\0${cacheLabel(options.cache)}\0${options.url ?? ''}\0${options.specVersion ?? ''}\0${params}`;
 }
 
-function memoHit<T>(key: string, options: CacheOptions): T | undefined {
-  if (!resolvedMemo.has(key)) {
+function memoHit<T>(key: string, options: CacheOptions): CachedLoadResult<T> | undefined {
+  const entry = resolvedMemo.get(key);
+  if (entry === undefined) {
     return undefined;
   }
-  const value = resolvedMemo.get(key);
-  if (options.validate && !options.validate(value)) {
+  if (options.validate && !options.validate(entry.data)) {
     resolvedMemo.delete(key);
     return undefined;
   }
-  return value as T;
+  if (ttlReason(entry.metadata, options.ttlMs) !== undefined) {
+    resolvedMemo.delete(key);
+    return undefined;
+  }
+  return {
+    data: entry.data as T,
+    fromCache: entry.fromCache,
+    metadata: entry.metadata,
+    failed: entry.failed,
+  };
+}
+
+function memoStore(key: string, result: CachedLoadResult<unknown>): void {
+  resolvedMemo.set(key, {
+    data: result.data,
+    fromCache: result.fromCache,
+    metadata: result.metadata,
+    failed: result.failed,
+  });
 }
 
 async function readBunCache(
@@ -395,9 +677,9 @@ async function readBunCache(
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new Error(
+    throw new CacheLoadError(
       `Cached ${kind} data at ${cacheLabel(cache)} is not valid JSON: ${errorMessage(error)}. Delete the file to refetch it.`,
-      { cause: error },
+      { code: 'invalid-cache', cause: error },
     );
   }
 }
@@ -431,17 +713,25 @@ function browserCacheUrl(options: CacheOptions): string | undefined {
 async function readBrowserCache(kind: string, url: string): Promise<unknown> {
   const response = await fetch(url);
   if (!response.ok) {
-    throw new Error(
+    throw new CacheLoadError(
       `Missing ${kind} data cache at ${url} (HTTP ${response.status}). Run the video through the renderer dev server or build so it can fetch and serve cached data.`,
+      { code: 'missing-cache' },
     );
   }
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new CacheLoadError(
+      `Cached ${kind} data at ${url} is not valid JSON: ${errorMessage(error)}. Delete the file to refetch it.`,
+      { code: 'invalid-cache', cause: error },
+    );
+  }
 }
 
 function staleFallback<T>(
   kind: string,
   options: CacheOptions,
-  stale: StaleInfo,
+  stale: CacheInspection,
   error: unknown,
 ): T {
   const detail = stale.reason ? ` (${stale.reason})` : '';
@@ -451,12 +741,125 @@ function staleFallback<T>(
   return stale.data as T;
 }
 
+function classifyFetchError(error: unknown): CacheErrorCode {
+  const name = error instanceof Error ? error.name : '';
+  const code = (error as { code?: unknown } | null)?.code;
+  const message = errorMessage(error);
+  if (
+    name === 'TimeoutError' ||
+    name === 'AbortError' ||
+    code === 'ETIMEDOUT' ||
+    /timed? ?out|timeout/i.test(message)
+  ) {
+    return 'timeout';
+  }
+  return 'upstream-failed';
+}
+
+const PREFETCH_COMMAND = 'video-data fetch <project>';
+
+function offlineMiss(kind: string, options: CacheOptions, reason?: string): CacheLoadError {
+  const label = options.label ? ` (${options.label})` : '';
+  const detail = reason ? ` (${reason})` : '';
+  return new CacheLoadError(
+    `Offline mode is enabled (offline or VIDEO_DATA_OFFLINE=1) and no valid ${kind}${label} cache exists at ${cacheLabel(options.cache)}${detail}. Run \`${PREFETCH_COMMAND}\` online to download it, then retry offline.`,
+    { code: 'offline-miss' },
+  );
+}
+
+function fetchFailureError(
+  kind: string,
+  options: CacheOptions,
+  stale: CacheInspection | undefined,
+  error: unknown,
+): CacheLoadError {
+  const label = options.label ? ` (${options.label})` : '';
+  const fetchCode = classifyFetchError(error);
+  if (stale === undefined) {
+    return new CacheLoadError(
+      `Failed to fetch ${kind}${label} and no cache exists at ${cacheLabel(options.cache)}. Check your network connection and retry, or run \`${PREFETCH_COMMAND}\` to prefetch it. (${errorMessage(error)})`,
+      { code: fetchCode, cause: error },
+    );
+  }
+  const code = stale.code === 'params-mismatch' ? 'params-mismatch' : fetchCode;
+  const detail = stale.reason ? ` (${stale.reason})` : '';
+  return new CacheLoadError(
+    `Failed to fetch ${kind}${label} and the cache at ${cacheLabel(options.cache)} is unusable${detail}. Check your network connection and retry, or run \`${PREFETCH_COMMAND}\` to prefetch it. (${errorMessage(error)})`,
+    { code, cause: error },
+  );
+}
+
+function revalidateHint(metadata: CacheMetadata | undefined): FetchHint['revalidate'] {
+  if (!metadata) {
+    return undefined;
+  }
+  const hint: { etag?: string; lastModified?: string } = {};
+  if (metadata.etag !== undefined) {
+    hint.etag = metadata.etag;
+  }
+  if (metadata.lastModified !== undefined) {
+    hint.lastModified = metadata.lastModified;
+  }
+  return hint.etag !== undefined || hint.lastModified !== undefined ? hint : undefined;
+}
+
+function buildFetchHint(stale: CacheInspection | undefined): FetchHint {
+  const hint: FetchHint = { cached: stale !== undefined };
+  const revalidate = revalidateHint(stale?.metadata);
+  if (revalidate) {
+    hint.revalidate = revalidate;
+  }
+  if (stale?.metadata) {
+    hint.metadata = stale.metadata;
+  }
+  return hint;
+}
+
+interface FetchFailureContext {
+  stale?: CacheInspection;
+  error: unknown;
+  started: number;
+}
+
+function handleFetchFailure<T>(
+  kind: string,
+  options: ResolvedCacheOptions,
+  context: FetchFailureContext,
+): FreshOutcome<T> {
+  const { stale, error, started } = context;
+  if (stale !== undefined && options.staleFallback !== false) {
+    const value = staleFallback<T>(kind, options, stale, error);
+    emitStep(options, kind, 'stale', { started });
+    return { value, metadata: stale.metadata, stale: true };
+  }
+  emitStep(options, kind, 'failed', { started });
+  throw fetchFailureError(kind, options, stale, error);
+}
+
+async function fetchFreshResult<T>(
+  kind: string,
+  options: ResolvedCacheOptions,
+  fetchFresh: CachedFetcher<T>,
+  stale: CacheInspection | undefined,
+): Promise<FreshOutcome<T>> {
+  const started = Date.now();
+  emitStep(options, kind, 'fetching');
+  try {
+    const data = await fetchFresh(buildFetchHint(stale));
+    const bytes = byteLength(JSON.stringify(data));
+    emitStep(options, kind, stale !== undefined ? 'revalidated' : 'fetched', { started, bytes });
+    return { value: data, stale: false };
+  } catch (error) {
+    return handleFetchFailure<T>(kind, options, { stale, error, started });
+  }
+}
+
 async function requestBrowserRefresh(
   kind: string,
   url: string,
   stale: CacheInspection,
   options: CacheOptions,
-): Promise<unknown> {
+): Promise<CachedLoadResult<unknown> | undefined> {
   try {
     const response = await fetch(url, { method: 'POST' });
     if (response.ok) {
@@ -465,16 +868,346 @@ async function requestBrowserRefresh(
         if (refreshed.legacy) {
           warnLegacy(kind, options);
         }
-        return refreshed.data;
+        return {
+          data: refreshed.data,
+          fromCache: false,
+          metadata: refreshed.metadata,
+        };
       }
     }
   } catch {
     // Fall through to the warning and stale cache below.
   }
-  console.warn(
-    `${kind} cache at ${url} is stale (${stale.reason ?? 'validation failed'}) and could not be refreshed automatically. Run through the dev server with network access, or delete the cache file to refetch it.`,
+  if (stale.data !== undefined && options.staleFallback !== false) {
+    console.warn(
+      `${kind} cache at ${url} is stale (${stale.reason ?? 'validation failed'}) and could not be refreshed automatically. Run through the dev server with network access, or delete the cache file to refetch it.`,
+    );
+    return { data: stale.data, fromCache: true, metadata: stale.metadata };
+  }
+  return undefined;
+}
+
+function browserHit<T>(
+  kind: string,
+  url: string,
+  inspection: CacheInspection,
+  options: CacheOptions,
+): CachedLoadResult<T> {
+  if (inspection.legacy) {
+    warnLegacy(kind, options);
+  }
+  emitStep(options, kind, 'cached', { bytes: inspection.metadata?.bytes, cache: url });
+  return { data: inspection.data as T, fromCache: true, metadata: inspection.metadata };
+}
+
+async function readBrowserCacheForLoad(
+  kind: string,
+  url: string,
+  options: CacheOptions,
+): Promise<unknown> {
+  try {
+    return await readBrowserCache(kind, url);
+  } catch (error) {
+    if (isOffline(options)) {
+      throw offlineMiss(kind, options, 'cache missing');
+    }
+    throw error;
+  }
+}
+
+async function browserRefresh<T>(
+  kind: string,
+  url: string,
+  stale: CacheInspection,
+  options: CacheOptions,
+): Promise<CachedLoadResult<T>> {
+  const refreshed = await requestBrowserRefresh(kind, url, stale, options);
+  if (refreshed) {
+    emitStep(options, kind, 'revalidated', {
+      bytes: refreshed.metadata?.bytes,
+      cache: url,
+    });
+    return refreshed as CachedLoadResult<T>;
+  }
+  throw new CacheLoadError(
+    `Failed to refresh ${kind} cache at ${url}. Run through the dev server with network access, or delete the cache file to refetch it.`,
+    { code: 'upstream-failed' },
   );
-  return stale.data;
+}
+
+function browserUrlOrThrow(kind: string, options: CacheOptions): string {
+  const url = browserCacheUrl(options);
+  if (!url) {
+    throw new CacheLoadError(
+      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Use cache: dataFile("<name>.json", import.meta.url) (or pass a "url" option), or run through the renderer dev server or build.`,
+      { code: 'missing-cache' },
+    );
+  }
+  return url;
+}
+
+function browserStaleInspection(
+  inspection: CacheInspection,
+  staleReason: string | undefined,
+): CacheInspection {
+  if (staleReason === undefined || !inspection.ok) {
+    return inspection;
+  }
+  return { ...inspection, ok: false, reason: staleReason };
+}
+
+function browserOfflineReason(
+  inspection: CacheInspection,
+  usable: boolean,
+  staleReason: string | undefined,
+): string | undefined {
+  return usable ? staleReason : (inspection.reason ?? 'cache missing');
+}
+
+async function loadBrowserResult<T>(
+  kind: string,
+  options: CacheOptions,
+): Promise<CachedLoadResult<T>> {
+  const url = browserUrlOrThrow(kind, options);
+  const raw = await readBrowserCacheForLoad(kind, url, options);
+  const inspection = inspectCache(kind, options, raw);
+  const staleReason = ttlReason(inspection.metadata, options.ttlMs);
+  const usable = inspection.ok && staleReason === undefined;
+  if (usable && (!isRefresh(options) || isOffline(options))) {
+    return browserHit<T>(kind, url, inspection, options);
+  }
+  if (isOffline(options)) {
+    throw offlineMiss(kind, options, browserOfflineReason(inspection, usable, staleReason));
+  }
+  return browserRefresh<T>(kind, url, browserStaleInspection(inspection, staleReason), options);
+}
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+async function writeCached<T>(
+  runtime: BunRuntime,
+  kind: string,
+  options: ResolvedCacheOptions,
+  data: T,
+): Promise<CacheMetadata | undefined> {
+  if (options.params === undefined) {
+    await runtime.write(options.cache, JSON.stringify(data));
+    return undefined;
+  }
+  const extra = envelopeMetaFor(options, data);
+  const payload = createCacheEnvelope(kind, options.params, data, extra);
+  await runtime.write(options.cache, JSON.stringify(payload));
+  return payload.cache;
+}
+
+function envelopeMetaFor(options: CacheOptions, data: unknown): CacheEnvelopeMeta | undefined {
+  if (options.source === undefined && options.specVersion === undefined) {
+    return undefined;
+  }
+  const extra: CacheEnvelopeMeta = {
+    fetchedAt: new Date().toISOString(),
+    bytes: byteLength(JSON.stringify(data)),
+  };
+  if (options.source !== undefined) {
+    extra.source = options.source;
+  }
+  if (options.specVersion !== undefined) {
+    extra.specVersion = options.specVersion;
+  }
+  return extra;
+}
+
+interface BunLoadOutcome<T> {
+  result: CachedLoadResult<T>;
+  memoize: boolean;
+}
+
+interface CachedState {
+  usable: boolean;
+  staleReason?: string;
+}
+
+function cachedState(cached: CacheInspection | undefined, options: CacheOptions): CachedState {
+  if (!cached || !cached.ok) {
+    return { usable: false };
+  }
+  const staleReason = ttlReason(cached.metadata, options.ttlMs);
+  return { usable: staleReason === undefined, staleReason };
+}
+
+function staleInspectionFor(
+  cached: CacheInspection | undefined,
+  state: CachedState,
+): CacheInspection | undefined {
+  if (!cached) {
+    return undefined;
+  }
+  if (cached.ok && state.staleReason !== undefined) {
+    return { ...cached, ok: false, reason: state.staleReason };
+  }
+  return cached;
+}
+
+function offlineMissReason(
+  cached: CacheInspection | undefined,
+  state: CachedState,
+): string | undefined {
+  return state.usable ? state.staleReason : (cached?.reason ?? 'cache missing');
+}
+
+function bunCacheHit<T>(
+  kind: string,
+  cached: CacheInspection,
+  options: ResolvedCacheOptions,
+): BunLoadOutcome<T> {
+  if (cached.legacy) {
+    warnLegacy(kind, options);
+  }
+  emitStep(options, kind, 'cached', { bytes: cached.metadata?.bytes });
+  return {
+    result: { data: cached.data as T, fromCache: true, metadata: cached.metadata },
+    memoize: true,
+  };
+}
+
+async function loadBunResult<T>(
+  runtime: BunRuntime,
+  kind: string,
+  options: ResolvedCacheOptions,
+  fetchFresh: CachedFetcher<T>,
+): Promise<BunLoadOutcome<T>> {
+  const raw = await readBunCache(runtime, kind, options.cache);
+  const cached = raw === undefined ? undefined : inspectCache(kind, options, raw);
+  const state = cachedState(cached, options);
+  const offline = isOffline(options);
+  if (state.usable && cached && (!isRefresh(options) || offline)) {
+    return bunCacheHit<T>(kind, cached, options);
+  }
+  if (offline) {
+    throw offlineMiss(kind, options, offlineMissReason(cached, state));
+  }
+  const fresh = await fetchFreshResult(
+    kind,
+    options,
+    fetchFresh,
+    staleInspectionFor(cached, state),
+  );
+  if (fresh.stale) {
+    return {
+      result: { data: fresh.value, fromCache: true, metadata: fresh.metadata },
+      memoize: false,
+    };
+  }
+  const metadata = await writeCached(runtime, kind, options, fresh.value);
+  return { result: { data: fresh.value, fromCache: false, metadata }, memoize: true };
+}
+
+function absorbFailure<T>(
+  kind: string,
+  options: CacheOptions,
+  error: unknown,
+): CachedLoadResult<T> | undefined {
+  if (options.fallback === undefined && options.optional !== true) {
+    return undefined;
+  }
+  warnOnceFailure(kind, options, error);
+  emitProgress(options, {
+    kind,
+    label: options.label ?? kind,
+    state: 'skipped',
+    cache: cacheLabel(options.cache),
+  });
+  const data = options.fallback !== undefined ? options.fallback : undefined;
+  return { data: data as T, fromCache: false, failed: true };
+}
+
+async function loadCachedBrowser<T>(
+  kind: string,
+  options: ResolvedCacheOptions,
+  key: string,
+): Promise<CachedLoadResult<T>> {
+  try {
+    const result = await loadBrowserResult<T>(kind, options);
+    memoStore(key, result);
+    return result;
+  } catch (error) {
+    const absorbed = absorbFailure<T>(kind, options, error);
+    if (absorbed) {
+      return absorbed;
+    }
+    throw error;
+  }
+}
+
+interface BunLoadContext {
+  runtime: BunRuntime;
+  kind: string;
+  options: ResolvedCacheOptions;
+  key: string;
+}
+
+async function loadCachedBun<T>(
+  context: BunLoadContext,
+  fetchFresh: CachedFetcher<T>,
+): Promise<CachedLoadResult<T>> {
+  const { runtime, kind, options, key } = context;
+  const flightKey = `${key}\0${isRefresh(options) ? 'refresh' : ''}\0${isOffline(options) ? 'offline' : ''}`;
+  const existing = inflight.get(flightKey);
+  if (existing) {
+    return existing as Promise<CachedLoadResult<T>>;
+  }
+  const task = loadBunResult(runtime, kind, options, fetchFresh)
+    .then((outcome) => {
+      if (outcome.memoize) {
+        memoStore(key, outcome.result);
+      } else {
+        resolvedMemo.delete(key);
+      }
+      return outcome.result;
+    })
+    .catch((error: unknown) => {
+      const absorbed = absorbFailure<T>(kind, options, error);
+      if (absorbed) {
+        return absorbed;
+      }
+      throw error;
+    });
+  inflight.set(flightKey, task as Promise<CachedLoadResult<unknown>>);
+  try {
+    return await task;
+  } finally {
+    inflight.delete(flightKey);
+  }
+}
+
+/**
+ * Load cached JSON with full cache policy (memo, refresh/offline env, ttlMs, stale
+ * fallback, optional/fallback) and return the payload plus cache metadata.
+ *
+ * @param kind Human-readable data kind (e.g. "OSM basemap").
+ * @param options Cache location, request metadata, and policy options.
+ * @param fetchFresh Fetches fresh data from the upstream source.
+ */
+export async function loadCachedJsonWithMeta<T>(
+  kind: string,
+  options: ResolvedCacheOptions,
+  fetchFresh: CachedFetcher<T>,
+): Promise<CachedLoadResult<T>> {
+  const key = cacheKey(kind, options);
+  const refresh = isRefresh(options);
+  if (!refresh) {
+    const memoized = memoHit<T>(key, options);
+    if (memoized !== undefined) {
+      return memoized;
+    }
+  }
+  const runtime = bunRuntime();
+  if (!runtime) {
+    return loadCachedBrowser<T>(kind, options, key);
+  }
+  return loadCachedBun<T>({ runtime, kind, options, key }, fetchFresh);
 }
 
 /**
@@ -483,7 +1216,8 @@ async function requestBrowserRefresh(
  * When the cached file fails metadata or structural validation, the loader POSTs the
  * same URL so the renderer dev server can re-run the scene loaders in Bun (which
  * refetch stale data), then returns the regenerated JSON. Static hosts without the
- * refresh endpoint fall back to the stale cache with a warning.
+ * refresh endpoint fall back to the stale cache with a warning. `offline: true` skips
+ * the refresh request and reports `offline-miss` for missing or stale caches.
  *
  * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
  * @param options Cache URL, request metadata, and validation options.
@@ -492,104 +1226,50 @@ export async function loadBrowserCachedJson<T = unknown>(
   kind: string,
   options: CacheOptions,
 ): Promise<T> {
-  const url = browserCacheUrl(options);
-  if (!url) {
-    throw new Error(
-      `Cannot read ${kind} data cache "${cacheLabel(options.cache)}" in the browser. Use cache: dataFile("<name>.json", import.meta.url) (or pass a "url" option), or run through the renderer dev server or build.`,
-    );
-  }
-  const raw = await readBrowserCache(kind, url);
-  const inspection = inspectCache(kind, options, raw);
-  if (inspection.ok) {
-    if (inspection.legacy) {
-      warnLegacy(kind, options);
-    }
-    return inspection.data as T;
-  }
-  return (await requestBrowserRefresh(kind, url, inspection, options)) as T;
-}
-
-async function writeCached<T>(
-  runtime: BunRuntime,
-  kind: string,
-  options: ResolvedCacheOptions,
-  data: T,
-): Promise<void> {
-  const payload =
-    options.params === undefined ? data : createCacheEnvelope(kind, options.params, data);
-  await runtime.write(options.cache, JSON.stringify(payload));
-}
-
-async function fetchFreshResult<T>(
-  kind: string,
-  options: ResolvedCacheOptions,
-  fetchFresh: CachedFetcher<T>,
-  stale: CacheInspection | undefined,
-): Promise<LoadedResult<T>> {
   try {
-    const data = await fetchFresh({ cached: stale !== undefined });
-    return { value: data, memoize: true };
+    return (await loadBrowserResult<T>(kind, options)).data;
   } catch (error) {
-    if (stale !== undefined) {
-      return { value: staleFallback<T>(kind, options, stale, error), memoize: false };
+    const absorbed = absorbFailure<T>(kind, options, error);
+    if (absorbed) {
+      return absorbed.data;
     }
-    throw new Error(
-      `Failed to fetch ${kind} and no cache exists at ${cacheLabel(options.cache)}. Check your network connection and retry. (${errorMessage(error)})`,
-      { cause: error },
-    );
+    throw error;
   }
 }
 
-async function loadBunCached<T>(
-  runtime: BunRuntime,
-  kind: string,
-  options: ResolvedCacheOptions,
-  fetchFresh: CachedFetcher<T>,
-): Promise<LoadedResult<T>> {
-  const raw = await readBunCache(runtime, kind, options.cache);
-  const cached = raw === undefined ? undefined : inspectCache(kind, options, raw);
-  if (cached?.ok && !options.refresh) {
-    if (cached.legacy) {
-      warnLegacy(kind, options);
-    }
-    return { value: cached.data as T, memoize: true };
-  }
-  const result = await fetchFreshResult(kind, options, fetchFresh, cached);
-  if (result.memoize) {
-    await writeCached(runtime, kind, options, result.value);
-  }
-  return result;
-}
-
-/** Hint passed to a cached loader's fresh-fetch callback. */
-export interface FetchHint {
-  /** True when a cached JSON file already exists on disk (possibly stale or refreshing). */
-  cached: boolean;
-}
-
-/** Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file. */
-export type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
+const ENVELOPE_EXTRA_KEYS = [
+  'fetchedAt',
+  'source',
+  'bytes',
+  'etag',
+  'lastModified',
+  'specVersion',
+] as const;
 
 /**
- * Wrap cached data with metadata for writing to a cache file.
- *
- * `loadCachedJson()` writes this envelope automatically when `params` is provided;
- * this helper is exported for tools that write cache files directly (such as the
- * data CLI).
+ * Wrap cached data in a metadata envelope for tools that write caches directly.
  *
  * @param kind Human-readable data kind (e.g. `'OSM basemap'`).
- * @param params Request parameters that identify the cached data.
+ * @param params Request parameters identifying the cached data.
  * @param data Payload to wrap.
+ * @param extra Optional additive metadata (`fetchedAt`, `source`, `bytes`, `etag`, `lastModified`, `specVersion`).
  */
 export function createCacheEnvelope<T>(
   kind: string,
   params: CacheParams,
   data: T,
+  extra?: CacheEnvelopeMeta,
 ): CacheEnvelope<T> {
-  return {
-    cache: { format: CACHE_FORMAT, version: CACHE_VERSION, kind, params },
-    data,
-  };
+  const cache: CacheMetadata = { format: CACHE_FORMAT, version: CACHE_VERSION, kind, params };
+  if (extra) {
+    for (const key of ENVELOPE_EXTRA_KEYS) {
+      const value = extra[key];
+      if (value !== undefined) {
+        (cache as unknown as Record<string, unknown>)[key] = value;
+      }
+    }
+  }
+  return { cache, data };
 }
 
 /**
@@ -598,9 +1278,9 @@ export function createCacheEnvelope<T>(
  * When `options.params` is set, new cache files store metadata and existing metadata
  * is compared against the requested parameters; mismatches refetch. Legacy files
  * without metadata are accepted after structural validation with a one-time warning.
- * Resolved values are memoized per kind, cache location, URL, and parameters, so
- * repeated loads avoid re-reading and re-parsing the cache file; `refresh: true`
- * bypasses the memo and rewrites it.
+ * Resolved values are memoized per kind, cache location, URL, parameters, and spec
+ * version, so repeated loads avoid re-reading and re-parsing the cache file;
+ * `refresh: true` bypasses the memo and rewrites it.
  *
  * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
  * @param options Cache location, request metadata, and refresh options.
@@ -612,42 +1292,26 @@ export async function loadCachedJson<T>(
   options: ResolvedCacheOptions,
   fetchFresh: CachedFetcher<T>,
 ): Promise<T> {
-  const key = cacheKey(kind, options);
-  if (!options.refresh) {
-    const memoized = memoHit<T>(key, options);
-    if (memoized !== undefined) {
-      return memoized;
-    }
-  }
-  const runtime = bunRuntime();
-  if (!runtime) {
-    const data = await loadBrowserCachedJson<T>(kind, options);
-    resolvedMemo.set(key, data);
-    return data;
-  }
-  const flightKey = options.refresh ? `${key}\0refresh` : key;
-  const existing = inflight.get(flightKey);
-  if (existing) {
-    return existing as Promise<T>;
-  }
-  const task = loadBunCached(runtime, kind, options, fetchFresh).then((result) => {
-    if (result.memoize) {
-      resolvedMemo.set(key, result.value);
-    } else {
-      resolvedMemo.delete(key);
-    }
-    return result.value;
-  });
-  inflight.set(flightKey, task);
-  try {
-    return await task;
-  } finally {
-    inflight.delete(flightKey);
-  }
+  return (await loadCachedJsonWithMeta(kind, options, fetchFresh)).data;
 }
 
-/** Clear memoized resolved cache values and one-time legacy-cache warnings. */
+/**
+ * Register a callback run by `clearCacheMemo()`.
+ *
+ * @param listener Callback invoked when the memo clears.
+ * @returns Unsubscribe function.
+ */
+export function onCacheMemoClear(listener: () => void): () => void {
+  clearListeners.add(listener);
+  return () => clearListeners.delete(listener);
+}
+
+/** Clear memoized resolved cache values, one-time warnings, and registered clear listeners. */
 export function clearCacheMemo(): void {
   resolvedMemo.clear();
   legacyWarned.clear();
+  failureWarned.clear();
+  for (const listener of clearListeners) {
+    listener();
+  }
 }

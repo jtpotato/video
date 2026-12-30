@@ -87,3 +87,23 @@ export function attributionOf(value: unknown): readonly Attribution[] | undefine
   const attribution = (value as { attribution?: unknown }).attribution;
   return Array.isArray(attribution) ? (attribution as readonly Attribution[]) : undefined;
 }
+
+/**
+ * Deduplicate attribution entries by text, URL, and licence, preserving first-seen
+ * order. Used by derived datasets to merge credits from their dependencies.
+ *
+ * @param entries Attribution entries to merge.
+ */
+export function dedupeAttribution(entries: readonly Attribution[]): Attribution[] {
+  const seen = new Set<string>();
+  const result: Attribution[] = [];
+  for (const entry of entries) {
+    const key = `${entry.text}\0${entry.url ?? ''}\0${entry.licence ?? ''}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(entry);
+  }
+  return result;
+}
