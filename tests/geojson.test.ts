@@ -10,6 +10,7 @@ import {
   type GeoJSONFeature,
   type GeoJSONFeatureCollection,
   lonLatToWorld,
+  type Position,
   resetCanvasPlatform,
 } from '@video/renderer';
 
@@ -213,6 +214,85 @@ describe('GeoJSON batching order', () => {
     const [bx, by] = frame.screen([2.8, 2.8]);
     const bluePixel = ctx.getImageData(Math.round(bx), Math.round(by), 1, 1).data;
     expect(Array.from(bluePixel.slice(0, 3))).toEqual([0, 0, 255]);
+  });
+});
+
+function renderPolygonFill(coordinates: Position[][]): {
+  frame: Frame;
+  ctx: CanvasRenderingContext2D;
+} {
+  const canvas = createCanvas(100, 100);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 100, 100);
+  const camera = cameraForBounds(
+    { west: -1, south: -1, east: 11, north: 11 },
+    { width: 100, height: 100 },
+    0.1,
+  );
+  const frame = new Frame(ctx, { width: 100, height: 100, time: 0, camera });
+  const data: GeoJSON = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates },
+      },
+    ],
+  };
+  withPath2D(() => {
+    drawGeoJSON(frame, data, { fill: '#ff0000' });
+  });
+  return { frame, ctx };
+}
+
+function polygonPixel(
+  frame: Frame,
+  ctx: CanvasRenderingContext2D,
+  point: [number, number],
+): number[] {
+  const [x, y] = frame.screen(point);
+  return Array.from(ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3));
+}
+
+const FULL_BOX: Position[] = [
+  [0, 0],
+  [10, 0],
+  [10, 10],
+  [0, 10],
+  [0, 0],
+];
+
+describe('GeoJSON polygon holes', () => {
+  test('keeps holes contained in their outer ring', () => {
+    const { frame, ctx } = renderPolygonFill([
+      FULL_BOX,
+      [
+        [3, 3],
+        [7, 3],
+        [7, 7],
+        [3, 7],
+        [3, 3],
+      ],
+    ]);
+    expect(polygonPixel(frame, ctx, [1, 1])).toEqual([255, 0, 0]);
+    expect(polygonPixel(frame, ctx, [5, 5])).toEqual([255, 255, 255]);
+  });
+
+  test('drops holes that are not contained in their outer ring', () => {
+    const { frame, ctx } = renderPolygonFill([
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ],
+      FULL_BOX,
+    ]);
+    expect(polygonPixel(frame, ctx, [0.5, 0.5])).toEqual([255, 0, 0]);
+    expect(polygonPixel(frame, ctx, [5, 5])).toEqual([255, 255, 255]);
   });
 });
 
