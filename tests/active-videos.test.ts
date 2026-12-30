@@ -325,9 +325,10 @@ describe('repository demos', () => {
     expect(demos.has('hello')).toBe(true);
     expect(demos.get('hello')?.packageName).toBe('@video/demo-hello');
     expect(loadVideoProjects(REPO_ROOT).has('hello')).toBe(false);
-    expect(loadActiveVideos(REPO_ROOT, demos, 'demos.json')).toEqual(['hello']);
+    expect(loadActiveVideos(REPO_ROOT, demos, 'demos.json')).toEqual(['hello', 'map-styles']);
     expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual([
       { project: 'hello', script: 'verify', args: [] },
+      { project: 'map-styles', script: 'verify', args: [] },
     ]);
     expect(
       planRuns({ root: REPO_ROOT, action: 'verify', targets: ['hello'], dir: 'demos' }),

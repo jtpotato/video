@@ -22,8 +22,8 @@
         "@video/renderer": "workspace:*",
       },
     },
-    "demos/world-cities": {
-      "name": "@video/demo-world-cities",
+    "demos/map-styles": {
+      "name": "@video/demo-map-styles",
       "version": "0.1.0",
       "dependencies": {
         "@video/data": "workspace:*",
@@ -169,7 +169,7 @@
 
     "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
 
-    "@video/demo-world-cities": ["@video/demo-world-cities@workspace:demos/world-cities"],
+    "@video/demo-map-styles": ["@video/demo-map-styles@workspace:demos/map-styles"],
 
     "@video/genshin-visions-port": ["@video/genshin-visions-port@workspace:videos/genshin-visions-port"],
 

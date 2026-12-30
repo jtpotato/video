@@ -9,10 +9,17 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
-│   └── hello/
+│   ├── hello/
+│   │   ├── src/
+│   │   │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│   │   └── package.json
+│   └── map-styles/
 │       ├── src/
-│       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
-│       └── package.json
+│       │   ├── data/
+│       │   │   └── basemap.ts             # Demo dataset: declared OSM basemap for one dense Melbourne street block
+│       │   └── video.ts                   # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
+│       ├── package.json
+│       └── scenes.json
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
