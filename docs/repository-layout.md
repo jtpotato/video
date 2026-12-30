@@ -49,7 +49,6 @@ video/
 │   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-film demo
 │   │   │   ├── film.ts                      # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
 │   │   │   ├── overlay.ts                   # Quake glow cores, great-circle ripple fronts, and a quiet starfield
-│   │   │   ├── planet.ts
 │   │   │   ├── quakes.ts                    # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
 │   │   │   ├── type.ts                      # Quake film typography: title block, running date, largest-quake ledger, callout, end card
 │   │   │   └── video.ts                     # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
@@ -241,7 +240,6 @@ video/
 │       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
-│       │   │   ├── globe-raster.ts
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)

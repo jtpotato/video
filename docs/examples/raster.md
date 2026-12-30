@@ -229,6 +229,14 @@ export default defineScene({
       ],
       render: [
         (f) => f.clear(),
+        (f) => {
+          if (earth.attribution) {
+            f.credit(earth.attribution);
+          }
+          if (night.attribution) {
+            f.credit(night.attribution);
+          }
+        },
         globeScreen(pixelsOf(earth), pixelsOf(night)),
         ...globeTitle(),
         ...mapShot(region),
