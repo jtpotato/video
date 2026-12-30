@@ -52,7 +52,7 @@ Extends `JourneyStop`.
 
 ### `StationStopOptions`
 
-Options for `stationStop()`. Inherited `StationSpec.alpha` is hoisted to `stop.alpha` (overall stop opacity); the station badge gets no `alpha` unless set on `JourneyStop.station`.
+Options for `stationStop()`. Inherited `StationSpec.alpha` is hoisted to `stop.alpha` (overall stop opacity); the station badge gets no `alpha` unless set on `JourneyStop.station`. Station badge fields default to `printStationStyle` and can be overridden per field.
 
 Extends `StationSpec`, `StopLabelTiming`.
 
@@ -64,7 +64,7 @@ Extends `StationSpec`, `StopLabelTiming`.
 
 ### `stationStop`
 
-Build a `JourneyStop` from a station spec: station badge style (minus `alpha`) and `code` go to `stop.station`, while `alpha`, `label`, placement/style options, and label timing are hoisted onto the stop (the stop owns its single label slot and overall opacity).
+Build a `JourneyStop` from a station spec: station badge style (minus `alpha`) and `code` go to `stop.station`, while `alpha`, `label`, placement/style options, and label timing are hoisted onto the stop (the stop owns its single label slot and overall opacity). Badge fields default to `printStationStyle` (white fill, ink dot, radius 14, ring 4, print code pill) and any passed station field overrides them, so scenes can write `stationStop({ code, label })` without spreading `stationStyle`.
 
 ```ts
 function stationStop(options: StationStopOptions): JourneyStop
@@ -418,7 +418,7 @@ Extends `Omit< JourneyLeg, 'mode' | 'ease' | 'path' | 'marker' | 'stop' >`.
 
 ### `arrivalLeg`
 
-Build a single-leg arrival: a pinned traveller moves along `points` and arrives at a station badge and place label, with the approach path hidden. Equivalent to a `JourneyLeg` with arrival defaults; pass the stop through `stop` (for example `stop: stationStop({ ...stationStyle, code, label })`).
+Build a single-leg arrival: a pinned traveller moves along `points` and arrives at a station badge and place label, with the approach path hidden. Equivalent to a `JourneyLeg` with arrival defaults; pass the stop through `stop` (for example `stop: stationStop({ code, label })`).
 
 ```ts
 function arrivalLeg(options: ArrivalLegOptions): JourneyLeg

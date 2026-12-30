@@ -4,14 +4,13 @@ import { basemapLayer, type BBox, type Draw, stationStop, transitLine } from '@v
 
 import type { BasemapData } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
-import { line4Blue, stationStyle } from './theme.ts';
+import { line4Blue } from './theme.ts';
 
 /** Arrival camera framing shared by the arrival and walk scenes. */
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 
 /** ByeollaeByeolgaram (408) stop shared by the arrival and walk scenes. */
 export const byeollaeStop = stationStop({
-  ...stationStyle,
   code: '408',
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
 });
@@ -37,7 +36,6 @@ export function createMapLayers({ basemap, line4 }: SouthKoreaMapData): {
       stations: [
         {
           at: line4.buramsanStation,
-          ...stationStyle,
           code: '409',
           label: { primary: '불암산', secondary: 'Buramsan' },
           alpha: 0.9,

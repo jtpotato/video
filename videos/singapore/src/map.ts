@@ -4,13 +4,12 @@ import { basemapLayer, type Draw, stationStop, transitLine } from '@video/render
 
 import type { MaxwellBasemap, WestBasemap } from './data/basemap.ts';
 import type { SingaporeLines } from './data/lines.ts';
-import { ewlGreen, nslRed, stationStyle, telBrown, theme } from './theme.ts';
+import { ewlGreen, nslRed, telBrown, theme } from './theme.ts';
 
 const lineLabelStyle = { fontSize: 20, color: theme.muted, strokeWidth: 4 };
 
 /** Pioneer MRT (EW28) stop shared by the pioneer and bus scenes. */
 export const pioneerStop = stationStop({
-  ...stationStyle,
   code: 'EW28',
   color: ewlGreen,
   label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },

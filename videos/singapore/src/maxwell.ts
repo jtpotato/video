@@ -13,7 +13,7 @@ import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { createMaxwellLayers } from './map.ts';
 import { loadPinStyles } from './pins.ts';
-import { stationStyle, telBrown, theme } from './theme.ts';
+import { telBrown, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
 
@@ -29,7 +29,6 @@ export default defineScene({
         end: 'arrive',
         marker: { pin: pins.pinStyle },
         stop: stationStop({
-          ...stationStyle,
           code: 'TE18',
           color: telBrown,
           label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },

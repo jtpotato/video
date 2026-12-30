@@ -33,7 +33,7 @@ import {
   loadKtxSceneData,
 } from './data/ktx-scene.ts';
 import type { KtxData } from './data/ktx.ts';
-import { basemapOptions, stationStyle, theme, walkAmber } from './theme.ts';
+import { basemapOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departSeoul: 0.15,
@@ -112,10 +112,10 @@ function createCities(ktx: KtxSceneData): { seoul: KtxCity; busan: KtxCity } {
 
 function createTrip(ktx: KtxData): JourneySpec {
   const stops = {
-    seoul: stationStop({ ...stationStyle, label: ktx.stops.seoul.label }),
-    daejeon: stationStop({ ...stationStyle, label: ktx.stops.daejeon.label }),
-    dongdaegu: stationStop({ ...stationStyle, label: ktx.stops.dongdaegu.label }),
-    busan: stationStop({ ...stationStyle, label: ktx.stops.busan.label }),
+    seoul: stationStop({ label: ktx.stops.seoul.label }),
+    daejeon: stationStop({ label: ktx.stops.daejeon.label }),
+    dongdaegu: stationStop({ label: ktx.stops.dongdaegu.label }),
+    busan: stationStop({ label: ktx.stops.busan.label }),
   };
   const routeStyle = {
     color: walkAmber,

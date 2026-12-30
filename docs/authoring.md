@@ -78,7 +78,7 @@ never fetches or awaits anything (see §4).
 | OSM basemap                           | `basemapLayer(data)` — the print theme's `mapVariant`/`mapStyles` drive the palette; `printMapKit().basemapOptions` for frame-less/baked APIs                                                                                                                             | calling `f.osm()` inside a hand-written layer (valid for custom per-frame drawing)                             |
 | World map                             | `worldLayer(world, options)`                                                                                                                                                                                                                                              | hand-drawing `f.geo(countries)` + `f.geo(borders)` (only for custom looks like `map-starter`)                  |
 | Transit line with station badges      | `transitLine({ points, color, stations })` (stations are `StationSpec & { at, label }` with no `name`/`style` bags; labels via unified `drawLabel`)                                                                                                                       | `f.track()` + a `f.station()` loop                                                                             |
-| Train/plane/bus arriving at a station | `arrivalLeg({ ..., marker: { pin }, stop: stationStop({ ...stationStyle, code, label }) })` inside `journeyLayer(...)` (default ease `MOTION_EASE`)                                                                                                                       | `drawArrival()` / `f.arrival()` (legacy imperative one-call)                                                   |
+| Train/plane/bus arriving at a station | `arrivalLeg({ ..., marker: { pin }, stop: stationStop({ code, label }) })` inside `journeyLayer(...)` (default ease `MOTION_EASE`; badge defaults to `printStationStyle`)                                                                                                 | `drawArrival()` / `f.arrival()` (legacy imperative one-call)                                                   |
 | Multi-leg trip with via stops         | `const trip: JourneySpec = { legs, origin }`; `journeyLayer(trip)` + `journeyCamera(trip, options)`; state via `.stateAt(time, markers)` / `.state(frame)`                                                                                                                | hand-written `f.journey()` wrapper or manual `f.track`/`f.train`/`f.station`                                   |
 | Follow camera                         | `journeyCamera(trip, { span, lookAhead, markers })` with `.at(time, viewport, markers?)` / `.stateAt` / `.timing` / `.end`                                                                                                                                                | hand-written `(f) => camera` that re-derives timing                                                            |
 | Baked city basemap                    | `createBakedBasemap(bbox, data, { ...basemapOptions, span, viewport, oversample })` — callable `Draw` with built-in live fallback and credits                                                                                                                             | `bakeOsmBasemap()` + hand-computed `width`/`targetZoom` math + `f.worldImage()`                                |
@@ -202,7 +202,6 @@ marker or pin. `StopLabel = string | PlaceLabel` is accepted in all label slots.
 
 ```ts
 const stop = stationStop({
-  ...stationStyle,
   code: '408',
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
   labelReveal: -0.35,
@@ -212,7 +211,9 @@ const stop = stationStop({
 
 - `stationStop()` hoists `alpha`, `label`, placement/style options, and label timing
   onto the stop, and puts the station badge style (minus `alpha`) and `code` under
-  `stop.station`. `JourneyStop` fields: `symbol?` (`'station' | 'peak' | 'bus' |
+  `stop.station`. Badge fields default to `printStationStyle` (white fill, ink dot,
+  radius 14, ring 4, print code pill) and any passed field overrides them, so no
+  `stationStyle` spread is needed. `JourneyStop` fields: `symbol?` (`'station' | 'peak' | 'bus' |
 'none'`, inferred from `station`/`peak`/`bus`), `station?`, `peak?`, `bus?`,
   `alpha?`, `pulse?` (period seconds or `false`; arrival stops default 1.8 for
   station/bus), `showBeforeArrival?` (default true), `label?`, `labelOffset?`,
@@ -227,10 +228,10 @@ const stop = stationStop({
 
 **Transit lines** (`transitLine({ points, color, stations, ... })`):
 
-- Stations are `TransitLineStation = StationSpec & { at, pulse? }`: spread
-  `stationStyle` (or rely on default `printStationStyle`: white fill, ink dot, radius
-  14, ring 4, print code pill), set `code`, and pass `label` (string or
-  `{ primary, secondary }` plate). There are no `name`/`style` bags.
+- Stations are `TransitLineStation = StationSpec & { at, pulse? }`: rely on the
+  default `printStationStyle` (white fill, ink dot, radius 14, ring 4, print code
+  pill), set `code`, and pass `label` (string or `{ primary, secondary }` plate).
+  Override fields directly; there are no `name`/`style` bags.
 - Per-line defaults: `stationStyle`, `labelStyle`, `labelOffset`, `labelSpace`,
   `labelOptions`; station fields override line fields. `pulse` is a period in seconds
   (`false`/0/undefined off); casing defaults to white at `width + 6`; color
@@ -353,11 +354,11 @@ const trip: JourneySpec = {
       end: 'arrive',
       path: { color, width: 8, casing: { color: '#ffffff', width: 14 }, underlay: 0.2 },
       marker: { kind: 'train', train: { color, cars: 4 } },
-      stop: stationStop({ ...stationStyle, label: { primary: 'Busan', secondary: 'KTX' } }),
-      via: [{ fraction: 0.42, ...stationStop({ ...stationStyle, label: 'Daejeon' }) }],
+      stop: stationStop({ label: { primary: 'Busan', secondary: 'KTX' } }),
+      via: [{ fraction: 0.42, ...stationStop({ label: 'Daejeon' }) }],
     },
   ],
-  origin: stationStop({ ...stationStyle, label: 'Seoul' }),
+  origin: stationStop({ label: 'Seoul' }),
 };
 
 const journey = journeyLayer(trip);

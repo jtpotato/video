@@ -229,25 +229,42 @@ describe('stationStop alpha and label hoisting', () => {
 });
 
 describe('stationStop badge fields', () => {
-  test('keeps alpha and label fields off the station badge', () => {
+  test('defaults the station badge to printStationStyle and keeps alpha and label off it', () => {
     const stop = stationStop({
-      ...printStationStyle,
       alpha: 0.5,
       label: 'Stop',
       labelOffset: [0, -10],
     });
+    expect(stop.station).toEqual(printStationStyle);
     expect(stop.station).not.toHaveProperty('alpha');
     expect(stop.station).not.toHaveProperty('label');
     expect(stop.station).not.toHaveProperty('labelOffset');
   });
+
+  test('overrides default badge fields and keeps code last', () => {
+    const codeStyle = { ...printStationStyle.codeStyle, fontSize: 12 };
+    const stop = stationStop({
+      code: '408',
+      color: '#009530',
+      radius: 20,
+      codeStyle,
+    });
+    expect(stop.station).toEqual({
+      ...printStationStyle,
+      color: '#009530',
+      radius: 20,
+      codeStyle,
+      code: '408',
+    });
+  });
 });
 
 describe('stationStop undefined keys and symbol', () => {
-  test('omits undefined keys and keeps an explicit symbol', () => {
+  test('omits undefined keys, defaults the badge, and keeps an explicit symbol', () => {
     const stop = stationStop({ code: '408' });
-    expect(stop).toEqual({ station: { code: '408' } });
+    expect(stop).toEqual({ station: { ...printStationStyle, code: '408' } });
     expect(Object.keys(stop)).toEqual(['station']);
-    expect(stationStop({ ...printStationStyle, symbol: 'none' }).symbol).toBe('none');
+    expect(stationStop({ symbol: 'none' }).symbol).toBe('none');
   });
 });
 

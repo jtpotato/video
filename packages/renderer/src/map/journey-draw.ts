@@ -55,7 +55,7 @@ export interface ArrivalLegOptions extends Omit<
  * Build a single-leg arrival: a pinned traveller moves along `points` and arrives at
  * a station badge and place label, with the approach path hidden. Equivalent to a
  * `JourneyLeg` with arrival defaults; pass the stop through `stop` (for example
- * `stop: stationStop({ ...stationStyle, code, label })`).
+ * `stop: stationStop({ code, label })`).
  *
  * @param options Arrival path, timing, marker, path, and stop options.
  */

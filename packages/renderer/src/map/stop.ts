@@ -8,6 +8,7 @@ import {
   type LabelConfig,
   type StopLabelTiming,
 } from '../draw/label.ts';
+import { printStationStyle } from '../draw/theme.ts';
 import type { PeakMarkerOptions } from './overlay.ts';
 import { drawPeakMarker } from './overlay.ts';
 import type { LonLat } from './projection.ts';
@@ -68,6 +69,7 @@ export interface JourneyVia extends JourneyStop {
 /**
  * Options for `stationStop()`. Inherited `StationSpec.alpha` is hoisted to `stop.alpha`
  * (overall stop opacity); the station badge gets no `alpha` unless set on `JourneyStop.station`.
+ * Station badge fields default to `printStationStyle` and can be overridden per field.
  */
 export interface StationStopOptions extends StationSpec, StopLabelTiming {
   /** Override the inferred `'station'` symbol. */
@@ -88,7 +90,9 @@ function definedStopFields(fields: [keyof JourneyStop, unknown][]): Partial<Jour
  * Build a `JourneyStop` from a station spec: station badge style (minus `alpha`) and
  * `code` go to `stop.station`, while `alpha`, `label`, placement/style options, and
  * label timing are hoisted onto the stop (the stop owns its single label slot and
- * overall opacity).
+ * overall opacity). Badge fields default to `printStationStyle` (white fill, ink dot,
+ * radius 14, ring 4, print code pill) and any passed station field overrides them, so
+ * scenes can write `stationStop({ code, label })` without spreading `stationStyle`.
  */
 export function stationStop(options: StationStopOptions): JourneyStop {
   const {
@@ -121,7 +125,7 @@ export function stationStop(options: StationStopOptions): JourneyStop {
   ]);
   return {
     ...fields,
-    station: { ...style, ...(code === undefined ? {} : { code }) },
+    station: { ...printStationStyle, ...style, ...(code === undefined ? {} : { code }) },
   };
 }
 

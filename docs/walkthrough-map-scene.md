@@ -194,14 +194,13 @@ import { basemapLayer, type BBox, type Draw, stationStop, transitLine } from '@v
 
 import type { BasemapData } from './data/basemap.ts';
 import type { LineData } from './data/line.ts';
-import { lineColor, stationStyle } from './theme.ts';
+import { lineColor } from './theme.ts';
 
 /** Arrival camera framing. */
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 
 /** ByeollaeByeolgaram (408) stop shared by the arrival leg and any walk scene. */
 export const arrivalStop = stationStop({
-  ...stationStyle,
   code: '408',
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
 });
@@ -226,13 +225,11 @@ export function createMapLayers({ basemap, line }: ArrivalMapData): {
       stations: [
         {
           at: line.origin,
-          ...stationStyle,
           code: '409',
           label: { primary: '불암산', secondary: 'Buramsan' },
         },
         {
           at: line.arrival,
-          ...stationStyle,
           code: '408',
           label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
           alpha: 0.9,
@@ -245,15 +242,15 @@ export function createMapLayers({ basemap, line }: ArrivalMapData): {
 
 Notes:
 
-- `transitLine()` stations are `StationSpec & { at, label }` — spread `stationStyle`,
-  set `code`, and pass `label` (a string or `{ primary, secondary }` frosted plate).
-  There are no `name`/`style` bags. Defaults come from `printStationStyle`; the
-  unified `drawLabel()` auto-places labels above badges in screen pixels unless you
-  pass `labelOffset` (screen pixels by default; `labelSpace: 'map'` opts into
-  map-scaled spacing).
+- `transitLine()` stations are `StationSpec & { at, label }` — set `code` and pass
+  `label` (a string or `{ primary, secondary }` frosted plate). There are no
+  `name`/`style` bags. Badge fields default to `printStationStyle`; override fields
+  directly. The unified `drawLabel()` auto-places labels above badges in screen
+  pixels unless you pass `labelOffset` (screen pixels by default; `labelSpace: 'map'`
+  opts into map-scaled spacing).
 - `stationStop()` builds the shared `JourneyStop` used by `arrivalLeg()`. It hoists
   `alpha`/`label`/`labelOffset`/`labelSpace`/`labelReveal` onto the stop and puts the
-  badge style and `code` under `stop.station`.
+  badge style (defaulting to `printStationStyle`) and `code` under `stop.station`.
 - Both layers expose `.sources` for diagnostics; because the data is attributed, both
   credit themselves when drawn.
 

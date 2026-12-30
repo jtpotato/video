@@ -14,7 +14,7 @@ import {
 
 import { flightTracks } from './data/flight-tracks.ts';
 import { loadPinStyles, type PinStyles } from './pins.ts';
-import { stationStyle, theme, walkAmber } from './theme.ts';
+import { theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departMel: 0.15,
@@ -32,19 +32,16 @@ const legStyle = {
 
 const stops = {
   taipei: stationStop({
-    ...stationStyle,
     label: { primary: 'Taipei', secondary: 'RCTP' },
     labelReveal: -1.4,
     labelFade: 0.7,
   }),
   incheon: stationStop({
-    ...stationStyle,
     label: { primary: 'Incheon', secondary: 'RKSI' },
     labelReveal: -1.2,
     labelFade: 0.7,
   }),
   melbourne: stationStop({
-    ...stationStyle,
     label: { primary: 'Melbourne', secondary: 'YMML' },
     labelOffset: [0, 88],
   }),
