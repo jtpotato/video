@@ -1009,6 +1009,7 @@ function lonLatBounds( locations: readonly LonLat[], padding?: number, ): LonLat
 function lonLatToBounds(bounds: GeoBounds): Bounds
 function cameraForBounds( bounds: GeoBounds, viewport: { width: number; height: number }, padding?: number, )
 function visibleLonSpan( camera: Camera, viewport: { width: number; height: number }, ): number
+function bboxViewportCoverage(bounds: GeoBounds, camera: Camera, viewport: Size): number
 function cameraForSpan( center: LonLat, span: number | readonly [number, number], viewport: { width: number; height: number }, ): Camera
 function geometryBounds(geometry: GeoJSONGeometry): Bounds | null
 function greatCircleDistanceMetres(from: LonLat, to: LonLat): number
@@ -1165,6 +1166,8 @@ interface BakeOsmOptions extends OsmOptions {
   viewport?: Size;
   span?: number | readonly [number, number];
   oversample?: number;
+  edgeFade?: number;
+  background?: string;
   width?: number;
   targetZoom?: number;
 }

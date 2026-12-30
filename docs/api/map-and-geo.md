@@ -218,6 +218,22 @@ function visibleLonSpan( camera: Camera, viewport: { width: number; height: numb
 | `camera`   | `Camera`                            | Camera zoom and position. |
 | `viewport` | `{ width: number; height: number }` | Viewport size in pixels.  |
 
+### `bboxViewportCoverage`
+
+Fraction of the viewport area covered by a geographic bbox (0..1).
+
+Projects the bbox corners to screen space and intersects their axis-aligned bounds with the viewport, so it stays exact for axis-aligned cameras and conservative under rotation. Use it to fade a basemap baked to `bounds` out before its rectangular edge enters the frame instead of showing a hard seam.
+
+```ts
+function bboxViewportCoverage(bounds: GeoBounds, camera: Camera, viewport: Size): number
+```
+
+| Parameter  | Type        | Description                                                                                     |
+| ---------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| `bounds`   | `GeoBounds` | Geographic bounds in degrees as `{ west, south, east, north }` or `[west, south, east, north]`. |
+| `camera`   | `Camera`    | Camera zoom, position, and rotation.                                                            |
+| `viewport` | `Size`      | Viewport size in pixels.                                                                        |
+
 ### `cameraForSpan`
 
 Camera centered on a lon/lat point showing a fixed span.

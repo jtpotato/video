@@ -578,6 +578,37 @@ describe('bakeOsmBasemap validation', () => {
     expect(() =>
       bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { viewport: { width: 0, height: 100 } }),
     ).toThrow(/viewport/);
+    expect(() => bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { edgeFade: 0.6 })).toThrow(/edgeFade/);
+    expect(() => bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, { edgeFade: -0.1 })).toThrow(
+      /edgeFade/,
+    );
+  });
+});
+
+describe('bakeOsmBasemap edge fade and background', () => {
+  test('fills the background and feathers raster edges to transparent', () => {
+    registerHostPlatform();
+    const baked = bakeOsmBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      width: 200,
+      background: '#ff0000',
+      edgeFade: 0.1,
+    });
+    expect(baked).toBeDefined();
+    const { width, height } = baked!.pixelSize;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    ctx.drawImage(baked!.image, 0, 0);
+    const midY = Math.floor(height / 2);
+    const edge = ctx.getImageData(0, midY, 1, 1).data;
+    const feather = ctx.getImageData(Math.round(width * 0.05), midY, 1, 1).data;
+    const center = ctx.getImageData(Math.floor(width / 2), midY, 1, 1).data;
+    expect(edge[3]).toBeLessThan(20);
+    expect(feather[3]).toBeGreaterThan(60);
+    expect(feather[3]).toBeLessThan(200);
+    expect(center[3]).toBe(255);
+    expect(center[0]).toBeGreaterThan(200);
+    expect(center[1]).toBeLessThan(20);
   });
 });
 
@@ -879,6 +910,31 @@ describe('createBakedBasemap fallback and credits', () => {
       console.warn = original;
     }
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('createBakedBasemap background fallback', () => {
+  test('live fallback fills the bbox background before drawing layers', () => {
+    resetCanvasPlatform();
+    const handle = createBakedBasemap([0, 0, 1, 1], ROAD_FIXTURE, {
+      variant: 'light',
+      width: 200,
+      background: '#ff0000',
+      missingPlatform: 'silent',
+    });
+    const { ctx, calls, writes } = createMockCtx();
+    const frame = new Frame(ctx, {
+      width: 100,
+      height: 100,
+      time: 0,
+      camera: { x: 2076, y: 2020, zoom: 1, rotation: 0 },
+    });
+    expect(handle.draw(frame)).toBe(true);
+    expect(writes).toContainEqual({ name: 'fillStyle', value: '#ff0000' });
+    const fillIndex = calls.findIndex((call) => call.name === 'fill');
+    const strokeIndex = calls.findIndex((call) => call.name === 'stroke');
+    expect(fillIndex).toBeGreaterThanOrEqual(0);
+    expect(fillIndex).toBeLessThan(strokeIndex);
   });
 });
 

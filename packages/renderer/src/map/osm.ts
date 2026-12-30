@@ -413,6 +413,17 @@ export interface BakeOsmOptions extends OsmOptions {
   span?: number | readonly [number, number];
   /** Raster pixel density multiplier relative to the target viewport (default 2). */
   oversample?: number;
+  /**
+   * Feather the baked raster's edges to transparent over this fraction of its width and
+   * height (0..0.5, default 0 = hard edge). Softens the raster's rectangular boundary so
+   * a basemap whose extent is visible on screen blends into the layers underneath.
+   */
+  edgeFade?: number;
+  /**
+   * Fill the baked raster with this color before drawing OSM layers (e.g. the theme's
+   * land color). The fill fades with `edgeFade`; the live fallback fills the bbox too.
+   */
+  background?: string;
   /** Explicit raster width in pixels; overrides the span-derived width. */
   width?: number;
   /**
@@ -488,6 +499,60 @@ function resolveRasterWidth(
   return Math.max(1, Math.ceil(worldWidth * targetZoom * oversample));
 }
 
+function resolveEdgeFade(fade: number | undefined): number {
+  if (fade === undefined) {
+    return 0;
+  }
+  if (!Number.isFinite(fade) || fade < 0 || fade > 0.5) {
+    throw new Error('edgeFade must be a number between 0 and 0.5');
+  }
+  return fade;
+}
+
+function edgeFadeGradient(
+  ctx: CanvasRenderingContext2D,
+  size: Size,
+  fade: number,
+  horizontal: boolean,
+): CanvasGradient | undefined {
+  if (typeof ctx.createLinearGradient !== 'function') {
+    return undefined;
+  }
+  const length = horizontal ? size.width : size.height;
+  const gradient = horizontal
+    ? ctx.createLinearGradient(0, 0, length, 0)
+    : ctx.createLinearGradient(0, 0, 0, length);
+  if (!gradient || typeof gradient.addColorStop !== 'function') {
+    return undefined;
+  }
+  const edge = Math.max(1, Math.round(length * fade)) / length;
+  const stop = Math.min(0.5, edge);
+  gradient.addColorStop(0, 'rgba(0,0,0,0)');
+  gradient.addColorStop(stop, 'rgba(0,0,0,1)');
+  gradient.addColorStop(1 - stop, 'rgba(0,0,0,1)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  return gradient;
+}
+
+function applyEdgeFade(surface: OffscreenSurface, size: Size, fade: number): void {
+  if (fade <= 0) {
+    return;
+  }
+  const { ctx } = surface;
+  const horizontal = edgeFadeGradient(ctx, size, fade, true);
+  const vertical = edgeFadeGradient(ctx, size, fade, false);
+  if (!horizontal || !vertical) {
+    return;
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = horizontal;
+  ctx.fillRect(0, 0, size.width, size.height);
+  ctx.fillStyle = vertical;
+  ctx.fillRect(0, 0, size.width, size.height);
+  ctx.restore();
+}
+
 function bakeBounds(bbox: GeoBounds): Bounds {
   const bounds = lonLatToBounds(bbox);
   if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) {
@@ -547,20 +612,51 @@ function drawBakedOsm(draw: BakedOsmDraw): void {
   });
 }
 
+interface BakedPaint {
+  surface: OffscreenSurface;
+  size: Size;
+  geo: GeoJSON;
+  bounds: Bounds;
+  bakeZoom: number;
+  targetZoom: number;
+  options: BakeOsmOptions;
+}
+
+function paintBakedOsm(paint: BakedPaint): void {
+  const { surface, size, geo, bounds, bakeZoom, targetZoom, options } = paint;
+  if (options.background) {
+    surface.ctx.fillStyle = options.background;
+    surface.ctx.fillRect(0, 0, size.width, size.height);
+  }
+  const strokeScale = bakeZoom / targetZoom;
+  const palette = OSM_STYLES[options.variant ?? 'dark'];
+  const baseStyle = cachedOsmFeatureStyle(geo, palette, options, osmOptionsKey(options));
+  drawBakedOsm({
+    surface,
+    size,
+    geo,
+    camera: bakeCamera(bounds, bakeZoom),
+    featureStyle: scaledFeatureStyle(baseStyle, strokeScale),
+    lod: bakeLod(options, strokeScale),
+  });
+  applyEdgeFade(surface, size, resolveEdgeFade(options.edgeFade));
+}
+
 /**
  * Rasterize an OSM basemap once into an offscreen canvas, positioned in world space.
  *
  * Size the raster from the visible map view with `span` and `viewport` (or pass an
  * explicit `width`). Stroke widths and LOD are pre-scaled so the raster matches live
  * `f.osm()` drawing at `targetZoom`; `oversample` increases raster pixel density for
- * crisp downscaling without changing world-space placement.
+ * crisp downscaling without changing world-space placement. Optional `background` fills
+ * the raster before drawing layers and `edgeFade` feathers the raster edges to transparent.
  *
  * Draw the result in world space with `f.worldImage(baked.image, baked.at, baked.size)`.
  * For lazy, memoized baking with missing-platform reporting use `createBakedBasemap()`.
  *
  * @param bbox Geographic bounds as `{ west, south, east, north }` or `[west, south, east, north]`.
  * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layers, styles, viewport/span/oversample, and explicit width/targetZoom.
+ * @param options Palette, layers, styles, sizing, background fill, edge fade, and explicit width/targetZoom.
  * @returns The raster and its world-space placement, or `undefined` without offscreen canvas support.
  *
  * @example
@@ -593,25 +689,16 @@ export function bakeOsmBasemap(
   if (!surface) {
     return undefined;
   }
+  const size: Size = { width: pixelWidth, height: pixelHeight };
   const bakeZoom = pixelWidth / worldWidth;
-  const strokeScale = bakeZoom / targetZoom;
-  const palette = OSM_STYLES[options.variant ?? 'dark'];
-  const baseStyle = cachedOsmFeatureStyle(geo, palette, options, osmOptionsKey(options));
-  drawBakedOsm({
-    surface,
-    size: { width: pixelWidth, height: pixelHeight },
-    geo,
-    camera: bakeCamera(bounds, bakeZoom),
-    featureStyle: scaledFeatureStyle(baseStyle, strokeScale),
-    lod: bakeLod(options, strokeScale),
-  });
+  paintBakedOsm({ surface, size, geo, bounds, bakeZoom, targetZoom, options });
   return {
     image: surface.canvas as CanvasImageSource,
     at: [bounds.minX, bounds.minY],
     size: { width: worldWidth, height: worldHeight },
-    pixelSize: { width: pixelWidth, height: pixelHeight },
+    pixelSize: size,
     targetZoom,
-    oversample: strokeScale,
+    oversample: bakeZoom / targetZoom,
   };
 }
 
@@ -732,6 +819,8 @@ function resolveBakedOptions(options: BakedBasemapOptions): {
       viewport: options.viewport,
       span: options.span,
       oversample: options.oversample,
+      edgeFade: options.edgeFade,
+      background: options.background,
       width: options.width,
       targetZoom: options.targetZoom,
     },
@@ -766,12 +855,32 @@ function drawBakedRaster(
 }
 
 interface BakedDrawContext {
+  bbox: GeoBounds;
+  background?: string;
   data: GeoJSONFeatureCollection;
   live: OsmOptions;
   attribution: BakedBasemapOptions['attribution'];
   fallback: boolean;
   missingPlatform: BakedBasemapOptions['missingPlatform'];
   get: () => BakedOsmBasemap | undefined;
+}
+
+function drawBakedFallback(frame: Frame, context: BakedDrawContext): void {
+  creditBaked(frame, context.data, context.attribution);
+  const alpha = context.live.alpha;
+  const fade = alpha !== undefined && alpha < 1;
+  const live = fade ? { ...context.live, alpha: 1 } : context.live;
+  const draw = (): void => {
+    if (context.background) {
+      frame.worldRect(context.bbox, context.background);
+    }
+    drawOsm(frame, context.data, live);
+  };
+  if (fade) {
+    frame.withAlpha(alpha, draw);
+  } else {
+    draw();
+  }
 }
 
 function drawBakedBasemap(
@@ -786,8 +895,7 @@ function drawBakedBasemap(
     return true;
   }
   if (context.fallback && context.missingPlatform !== 'throw') {
-    creditBaked(frame, context.data, context.attribution);
-    drawOsm(frame, context.data, context.live);
+    drawBakedFallback(frame, context);
     return true;
   }
   return false;
@@ -837,6 +945,8 @@ export function createBakedBasemap(
     return cached;
   };
   const context: BakedDrawContext = {
+    bbox,
+    background: options.background,
     data,
     live,
     attribution: options.attribution,
