@@ -1,30 +1,59 @@
 # Geology and terrain data
 
 `@video/data` fetches, simplifies, and caches the Seoul geologic map and an elevation
-grid, returning both with the upstream credits attached:
+grid, returning both with the upstream credits attached. Both loaders use the same
+lazy, cached pattern as OSM: keep them as functions in a `src/data/` module and resolve
+them through `defineScene()` so no scene module fetches or awaits at import time.
+
+`src/data/geology.ts`:
 
 ```ts
-import { loadGeology, loadTerrain, sampleTerrain, summarizeUnits } from '@video/data';
+import { type BBox, dataFile, loadGeology } from '@video/data';
 
-const geology = await loadGeology([126.6, 37.35, 127.35, 37.85], {
-  cache: new URL('./data/geology.json', import.meta.url),
-  url: '/src/data/geology.json',
-});
-const terrain = await loadTerrain([126.6, 37.35, 127.35, 37.85], {
-  cache: new URL('./data/terrain.json', import.meta.url),
-  url: '/src/data/terrain.json',
-});
+export const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 
+export const loadSeoulGeology = () =>
+  loadGeology(SEOUL_BBOX, { cache: dataFile('geology.json', import.meta.url) });
+```
+
+`src/data/terrain.ts`:
+
+```ts
+import { type BBox, dataFile, loadTerrain } from '@video/data';
+
+const BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
+
+export const loadSeoulTerrain = () =>
+  loadTerrain(BBOX, { cache: dataFile('terrain.json', import.meta.url) });
+```
+
+```ts
+import { defineScene } from '@video/renderer';
+
+import { loadSeoulGeology } from './data/geology.ts';
+
+export default defineScene({
+  name: 'geology',
+  data: { geology: loadSeoulGeology },
+  build: ({ geology }) => createGeologyStory(geology),
+});
+```
+
+`dataFile(name, import.meta.url)` resolves `src/data/<name>` from any module under the
+project's `src/` tree; the browser preview serves it at `/src/data/<name>`, and the dev
+server and static build resolve `defineScene()` entries in Bun so missing caches are
+fetched before bundling. `refresh: true` refetches even when a cache exists. Cache files
+carry a metadata envelope recording request parameters (geology: bbox, simplify
+tolerance, endpoint, spec; terrain: bbox, zoom, size, tile URL, explicit cols/rows); a
+mismatch refetches (or refreshes in the browser), legacy files load with a one-time
+warning, and resolved loads are memoized (`clearCacheMemo()` resets).
+
+Loaded values carry `attribution`:
+
+```ts
 geology.attribution; // [{ text: 'Geology: KIGAM 1:50,000 digital geologic map…', licence: 'CC BY-NC' }]
 terrain.attribution; // [{ text: 'Terrain: Mapzen Terrain Tiles on AWS Open Data…' }]
 ```
-
-Both loaders use the same cache semantics as the OSM loaders: Bun reads/writes the cache
-file and fetches on a miss (`refresh: true` refetches); the browser preview reads the
-served JSON URL. Cache files carry a metadata envelope recording request parameters
-(geology: bbox, simplify tolerance, endpoint, spec; terrain: bbox, zoom, size, tile URL,
-explicit cols/rows); a mismatch refetches, legacy files load with a one-time warning, and
-resolved loads are memoized (`clearCacheMemo()` resets).
 
 ## Geology (KIGAM 1:50,000)
 
@@ -34,12 +63,14 @@ resolved loads are memoized (`clearCacheMemo()` resets).
   which the loader sends automatically.
 - **Licence**: CC BY-NC — credit KIGAM and do not publish monetised without checking the
   non-commercial caveat.
-- **Shape**: `geology.lithology` holds unit polygons with compact properties `{ code, era,
-lithology, rock, sheet, sheetId, symnum }`; `geology.faults` holds lines `{ kind, dip,
-note, sheet }`. Geometry is simplified with Douglas–Peucker at 33 m by default
-  (`simplifyMetres`, `0` disables).
+- **Shape**: `GeologyData` = `{ lithology, faults }`. `lithology` holds unit polygons
+  with compact properties `{ code, era, lithology, rock, sheet, sheetId, symnum }`;
+  `faults` holds lines `{ kind, dip, note, sheet }`. Geometry is simplified with
+  Douglas–Peucker at 33 m by default (`simplifyMetres`, `0` disables).
 - **Granite set**: `GRANITE_UNIT_CODES` (`Jbgr`, `Jsgr`, `Jgbgr`, `Jdgr`, `pgr`, `Jpbgr`,
-  `Jpgr`, `Jdi`, `migr`) and `isGraniteUnit(code)` identify the Jurassic plutons.
+  `Jpgr`, `Jdi`, `migr`) and `isGraniteCode(code)` identify the Jurassic plutons;
+  `isGraniteFeature(feature)` classifies a polygon by its `code`. (`isGraniteUnit` is a
+  deprecated alias of `isGraniteCode`.)
 - **Legend**: `summarizeUnits(geology.lithology)` returns one entry per unit code with
   era/lithology/rock, map sheets, total area in km², and a `granite` flag, sorted by area.
 
@@ -66,52 +97,80 @@ bokeh focus on the active target's projected depth, and the highlighted legend e
 It also stores the resolved `duration`, `markers`, `viewport`, and `attribution` on the
 story so `geologyVideo()` can inherit them.
 
-```ts
-import { kigamCategories, kigamCategory, loadGeology } from '@video/data';
-import { geologyStory, geologyVideo, type GroundLabel, timeline } from '@video/renderer';
+`kigamStoryData(geology)` builds the spreadable preset for KIGAM geology: `data`
+(lithology polygons with credits attached), `categories`, `classify`, and `attribution`.
+Spread it into `geologyStory()` so scenes do not repeat the classifier or credits:
 
-const geology = await loadGeology([126.6, 37.35, 127.35, 37.85], {
-  cache: new URL('./data/geology.json', import.meta.url),
-  url: '/src/data/geology.json',
-});
+```ts
+import {
+  type BBox,
+  dataFile,
+  type GeologyData,
+  isGraniteFeature,
+  type KigamCategory,
+  kigamStoryData,
+  loadGeology,
+} from '@video/data';
+import {
+  defineScene,
+  geologyStory,
+  type GeologyTarget,
+  geologyVideo,
+  type GroundPlaceSpec,
+  type PeakLabelSpec,
+  timeline,
+} from '@video/renderer';
+
+const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 const cues = timeline({ granite: 2, gneiss: 6 });
 
-const labels: GroundLabel[] = [
+const PLACES: readonly GroundPlaceSpec[] = [
   { at: [126.978, 37.566], name: '서울', detail: 'Seoul' },
+];
+
+const PEAKS: readonly PeakLabelSpec[] = [
   {
     at: [126.988, 37.658],
     name: '북한산',
-    detail: 'Bukhansan · 836 m',
-    kind: 'peak',
+    latin: 'Bukhansan',
+    metres: 836,
     group: 'granite',
     primary: true,
   },
 ];
 
-const story = geologyStory({
-  data: geology.lithology,
-  categories: kigamCategories,
-  classify: kigamCategory,
-  markers: cues,
-  duration: 10,
-  targets: [
-    {
-      key: 'granite',
-      at: 'granite',
-      select: 'Jbgr',
-      around: '북한산',
-      radiusKm: 11,
-      pitch: 55,
-      heading: -44,
-    },
-    { key: 'gneiss', at: 'gneiss', select: 'gneiss', pitch: 50, heading: 0 },
-  ],
-  labels,
-  legend: { title: 'Bedrock geology' },
-  attribution: geology,
-});
+type TargetKey = 'granite' | 'gneiss';
 
-export default geologyVideo(story, { name: 'geology' });
+const TARGETS: readonly GeologyTarget<KigamCategory, TargetKey>[] = [
+  {
+    key: 'granite',
+    select: 'Jbgr',
+    around: '북한산',
+    radiusKm: 11,
+    pitch: 55,
+    heading: -44,
+  },
+  { key: 'gneiss', select: 'gneiss', pitch: 50, heading: 0 },
+];
+
+export function createStory(geology: GeologyData) {
+  return geologyStory({
+    ...kigamStoryData(geology),
+    markers: cues,
+    duration: cues.end(3.2),
+    targets: TARGETS,
+    labels: { places: PLACES, peaks: PEAKS },
+    legend: { title: 'Bedrock geology', fade: { at: 0.2, duration: 0.6 } },
+  });
+}
+
+export default defineScene({
+  name: 'geology',
+  data: {
+    geology: () => loadGeology(SEOUL_BBOX, { cache: dataFile('geology.json', import.meta.url) }),
+  },
+  build: ({ geology }) => geologyVideo(createStory(geology), { name: 'geology' }),
+});
 ```
 
 How it fits together:
@@ -123,20 +182,37 @@ How it fits together:
   to the projected ground-depth span of the bounds corners — no metre bands to pick.
 - `f.groundLabels(labels, { active })` projects towns and peaks through `camera3d`, scales
   with depth, and emphasizes the active label group.
-- **Timing and video options**: `geologyVideo(story, { name, theme })` inherits `duration`,
+- **Timing**: target `at` defaults to its `key` marker name; `duration` accepts seconds,
+  a marker name, `[name, tail]`, or `cues.end(3.2)` (default last target start + 3.2 s).
+  Highlight fade timing is `highlightFade: { in, out }` (defaults `0.55` s / `0.5` s),
+  and the legend has a named `fade: { at, duration }` (default `0` / `0.5` s) or
+  `legend: false` to skip it.
+- **Composition**: `background` defaults to `false`, so the story draws over the frame
+  background or layers underneath instead of clearing; pass `theme.background` for a
+  self-contained backdrop. `geology` passes walls, extrusion, alpha, height, stroke,
+  lineWidth, and fallbackColor through to the underlying geology draw.
+- **Video options**: `geologyVideo(story, { name, theme, underlays, overlays, render,
+audio, fps, width, height, duration, markers, attribution })` inherits `duration`,
   `markers`, `viewport` (as width/height), and `attribution` from the story; explicit
-  `duration`, `markers`, or `attribution` options override them. `width`, `height`, and
-  `fps` are supported; width/height must match the story viewport (pass the same
-  `viewport` to `geologyStory()` to render at another size).
+  options override them. The default render stack is `[...underlays, ...story.layers,
+...overlays]` (or `story.layers`, a `[drawMap, drawLabels, drawLegend]` default);
+  passing `render` replaces the whole stack. Width/height must match the story viewport
+  (pass the same `viewport` to `geologyStory()` to render at another size).
 - **Validation and defaults**: target `legend` keys must exist in `categories` (string and
   `{ category }` selectors default to their category; predicate selectors need an
-  explicit `legend`). Every label `group` must match a target `key` (ungrouped labels
-  are allowed). `overview.bounds` defaults to `extent`, then the first target's bounds.
+  explicit `legend`, e.g. `isGraniteFeature` → `'granite'`). Every label `group` must
+  match a target `key` (ungrouped labels are allowed). `overview.bounds` defaults to
+  `extent`, then the first target's bounds. `camera` sets story-level defaults
+  (`pitch`, `heading`, `orbit`, `endPitch`, `padding`) merged under each target.
 - **Labels input**: `labels` accepts either `GroundLabel[]` or compact
-  `{ places: PlaceLabelRow[], peaks: PeakLabelRow[] }` rows (the same rows `placeLabels()`
-  / `peakLabels()` take).
-- **Attribution**: pass a loaded source such as `attribution: geology` to `geologyStory()`
-  or `geologyVideo()` and it is drawn on the video, so scenes do not hardcode credits.
+  `{ places: GroundPlaceSpec[], peaks: PeakLabelSpec[] }` rows (object rows or the tuple
+  shorthand `placeLabels()` / `peakLabels()` also accept). `GroundPlaceSpec` is
+  `{ at, name, detail?, major?, offset? }`; `PeakLabelSpec` is `{ at, name, latin?,
+metres?, detail?, group?, primary?, major?, offset? }`. (`PlaceLabelSpec` and friends
+  are deprecated aliases of the `Ground*` names.)
+- **Attribution**: spreading `kigamStoryData(geology)` passes the KIGAM credits to the
+  story, so the video credits automatically; an explicit `attribution` on `geologyStory()`
+  or `geologyVideo()` overrides them (`false` disables credits).
 - `kigamCategories` / `kigamCategory` / `isGraniteFeature` are built-in `@video/data`
   defaults for KIGAM 1:50,000 lithology. See `videos/south-korea/src/geology.ts` for the
   full scene (four highlighted regions, towns and summits, framed legend).

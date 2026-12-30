@@ -35,28 +35,35 @@ Linux, and Windows.
 ## Usage
 
 ```ts
-import { type Frame, tween, type VideoSpec } from '@video/renderer';
+import { defineScene, timeline, video } from '@video/renderer';
 import { mountPreview } from '@video/renderer/preview';
 
-export const video: VideoSpec = {
+const cues = timeline({ reveal: 1 });
+
+const scene = defineScene({
   name: 'hello',
-  width: 1920,
-  height: 1080,
-  fps: 60,
-  duration: 5,
-  markers: { reveal: 1 },
-  render(frame: Frame) {
-    frame.clear();
-    const scale = tween(frame.time, frame.at('reveal'), 1);
-    frame.circle([960, 540], 50 + 100 * scale, { fill: '#58d5ff' });
-  },
-};
+  data: {},
+  build: () =>
+    video({
+      duration: cues.end(2), // 1920×1080 @ 60fps by default
+      markers: cues,
+      render: [
+        (f) => {
+          f.clear();
+          const scale = f.tween('reveal', 1);
+          f.circle([960, 540], 50 + 100 * scale, { fill: '#58d5ff' });
+        },
+      ],
+    }),
+});
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-mountPreview(canvas, video);
+mountPreview(canvas, scene);
 ```
 
-Render a still, a contact sheet, or an MP4 from a `VideoSpec` file via the CLI:
+A data-free scene can export `video()` directly; `defineScene()` keeps data loaders lazy
+until the host resolves the scene. Render a still, a contact sheet, or an MP4 from a scene
+file via the CLI:
 
 ```bash
 bunx video-renderer src/video.ts --still 2
@@ -65,23 +72,26 @@ bunx video-renderer src/video.ts --out output/hello.mp4
 ```
 
 Or call `renderFrame(video, ctx, time)` / `renderVideo(video, projectDir)` from
-your own code.
+your own code; `cameraAt(video, time)` samples the camera track, and `validateVideo(video)`
+reports static authoring diagnostics.
 
 ## Entrypoints
 
-| Import                      | Contents                                                                                                              |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `@video/renderer`           | Browser-safe core: `VideoSpec`, `Frame`, animation, scenes, camera, shapes, text, themes, map projection and overlays |
-| `@video/renderer/preview`   | `mountPreview`, `mountPreviewScenes` — browser scrubber, frame stepping, markers, audio sync, scene switcher          |
-| `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                     |
-| `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism and blank-frame checks                                     |
-| `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                        |
-| `@video/renderer/dev`       | `Bun.serve` live preview server with generated page + HMR (Bun-only)                                                  |
-| `@video/renderer/build`     | Static preview bundle builder for a video project (Bun-only)                                                          |
-| `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks            |
+| Import                      | Contents                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `@video/renderer`           | Browser-safe core: `defineScene`, `video`, `Frame`, animation, scenes, camera, shapes, text, themes, maps, geology |
+| `@video/renderer/preview`   | `mountPreview`, `mountPreviewScenes` — browser scrubber, frame stepping, markers, audio sync, scene switcher       |
+| `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                  |
+| `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism, diagnostics, label checks, and blank-frame checks      |
+| `@video/renderer/testing`   | `createMockContext`, `captureFrame`, `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, `pinTip` — fixtures |
+| `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                     |
+| `@video/renderer/dev`       | `Bun.serve` live preview server with generated page + HMR (Bun-only)                                               |
+| `@video/renderer/build`     | Static preview bundle builder for a video project (Bun-only)                                                       |
+| `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks         |
 
-Data fetching, caching, and conversion (OSM basemaps/routes, world-atlas maps) live in
-the companion [`@video/data`](../data/README.md) package; `@video/renderer` stays pure drawing.
+Data fetching, caching, and conversion (OSM basemaps/routes, geology, terrain, world-atlas
+maps) live in the companion [`@video/data`](../data/README.md) package; `@video/renderer`
+stays pure drawing and never imports it.
 
 ## Documentation
 

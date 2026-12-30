@@ -5,31 +5,57 @@ access, disk/browser caching, and conversion into renderer-compatible shapes (Ge
 FeatureCollections, lon/lat paths, world-atlas maps, elevation grids). The renderer stays
 pure drawing and never imports this package.
 
-Every cached loader returns its data with an `attribution: Attribution[]` list
-(`{ text, url?, licence? }`) describing the upstream sources, so scenes render credits
-straight from the loaded data.
+Loaders are lazy functions: put them in a project's `src/data/` module and resolve them
+through `defineScene()`, so importing a scene never fetches or awaits anything:
 
-- **OSM** — `loadOsmBasemap()` / `loadOsmRoute()` fetch from Overpass on a cache miss,
-  write the JSON cache, and reuse it (browser previews fetch the served JSON URL).
-  `fetchOsm`, `overpassToGeoJSON`, `routeSegment`, and the `video-data osm` CLI cover
-  manual fetches. Credited to © OpenStreetMap contributors (ODbL 1.0). See
-  [docs/osm.md](../../docs/osm.md).
+```ts
+import { type BBox, dataFile, loadOsmBasemap } from '@video/data';
+
+const BBOX: BBox = [127.05, 37.64, 127.14, 37.71];
+
+export const loadBasemap = () =>
+  loadOsmBasemap(BBOX, {
+    cache: dataFile('basemap.json', import.meta.url),
+    layers: ['ocean', 'green', 'water', 'building', 'road_major', 'road_minor'],
+  });
+```
+
+Every cached loader returns its data with an `attribution: Attribution[]` list
+(`{ text, url?, licence? }`) describing the upstream sources. Drawing helpers in
+`@video/renderer` (`basemapLayer`, `worldLayer`, `transitLine`, `geologyVideo`,
+`createBakedBasemap`, `f.credit`) credit attributed data automatically, so scenes do not
+hardcode a credits list.
+
+- **OSM** — `loadOsmBasemap()` / `loadOsmBasemaps()` and `loadOsmRoute()` /
+  `loadOsmRoutes()` fetch from Overpass on a cache miss, write the JSON cache, and reuse
+  it (browser previews fetch the served JSON URL). `dataFile()` / `dataDir()` resolve
+  `src/data/` cache paths; `fetchOsm`, `fetchOsmRoute`, `overpassToGeoJSON`,
+  `searchOsmRoutes`, `routeSegment`, `joinRoutes`, `routeStops`, and the `video-data osm`
+  CLI cover manual fetches and route derivation. Credited to © OpenStreetMap contributors
+  (ODbL 1.0). See [docs/osm.md](../../docs/osm.md).
 - **Geology** — `loadGeology()` fetches the KIGAM 1:50,000 digital geologic map
   (lithology polygons + fault lines) from the Geo Big Data Open Platform WFS, compacts the
   Korean attributes, simplifies geometry, and caches the result. `GRANITE_UNIT_CODES` /
-  `isGraniteUnit()` mark Seoul's granite plutons and `summarizeUnits()` builds a legend
-  with areas. Credited to KIGAM (CC BY-NC — non-commercial).
+  `isGraniteCode()` mark Seoul's granite plutons, `isGraniteFeature()` classifies a
+  polygon, `summarizeUnits()` builds a legend with areas, and `kigamStoryData()` builds a
+  spreadable preset (data, categories, classifier, credits) for `geologyStory()`. Credited
+  to KIGAM (CC BY-NC — non-commercial).
 - **Terrain** — `loadTerrain()` samples Mapzen/AWS terrarium tiles into a north-first
   elevation grid in metres; `sampleTerrain()` bilinearly samples it. Credited to Mapzen
   Terrain Tiles on AWS Open Data (SRTM / ETOPO1, public domain).
 - **World map** — `loadWorldMap()` decodes the bundled `world-atlas` TopoJSON into
-  `{ countries, borders, land }` ready for `f.geo()`. Credited to Natural Earth (public
-  domain).
-- **Attribution** — every loader attaches an `attribution: Attribution[]` array to its
-  returned data (OSM ODbL, Natural Earth, KIGAM CC BY-NC, terrain tiles), so a video just
-  calls `f.attribution(...data.attribution)` to draw the credit line.
-- **Future sources** (flight tracks) reuse `src/cache.ts`'s `loadCachedJson()` and return
-  the same renderer-compatible shapes with `withAttribution()`.
+  `{ countries, borders, land }` ready for `worldLayer()` or `f.geo()`. Credited to
+  Natural Earth (public domain).
+- **Cache** — all loaders share `src/cache.ts` (`loadCachedJson`, `createCacheEnvelope`,
+  `clearCacheMemo`) with a metadata envelope recording request parameters: a mismatch
+  refetches (or refreshes in the browser), legacy files load with a one-time warning, and
+  resolved loads are memoized.
+- **Bounds and attribution** — `BBox`, `GeoBounds`, `validateGeoBounds()`, `toBBoxTuple()`,
+  `attachAttribution()`, `withAttribution()`, and the `OSM_ATTRIBUTION`,
+  `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`, `TERRAIN_ATTRIBUTION` constants.
+- **Future sources** (flight tracks) reuse `loadCachedJson()` and return the same
+  renderer-compatible shapes with `withAttribution()`.
 
 See [docs/geology-terrain.md](../../docs/geology-terrain.md) for the geology and terrain
-workflow. Generated API reference: [docs/api/data.md](../../docs/api/data.md).
+workflow. Generated API reference: [docs/api/data.md](../../docs/api/data.md) and
+[docs/api/data-geology.md](../../docs/api/data-geology.md).

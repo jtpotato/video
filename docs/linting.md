@@ -67,15 +67,22 @@ and prefer refactoring over `eslint-disable` comments.
 ## Commands
 
 ```bash
-bun run lint            # bun lint + fmt + layout + AGENTS.md checks (runs in bun run ci)
-bun run lint:fix        # bun lint --fix, bun fmt, and regenerate the layout doc
+bun run lint            # lint:code + lint:agents + lint:layout + lint:api in parallel
+bun run lint:code       # bun lint + bun fmt --check (source formatting and rules)
 bun run lint:agents     # AGENTS.md line + token budget checks
 bun run lint:layout     # verify docs/repository-layout.md is up to date
+bun run lint:api        # verify docs/api/ pages match the JSDoc generator output
 bun run docs:layout     # regenerate docs/repository-layout.md
+bun run docs:api        # regenerate docs/api/ pages (including cheatsheets)
+bun run lint:fix        # bun lint --fix, bun fmt, then regenerate layout + API docs
 bun lint --type-aware   # additionally run type-checked lint rules (uses bun check)
 bun lint --changed      # lint only files changed vs. the default branch
 bun lint --staged       # lint staged files (useful in a pre-commit hook)
 ```
+
+`bun run lint:fix` and the `docs:*` regeneration commands are for local authoring;
+when reviewing someone else's change, run the check variants (`lint:layout`,
+`lint:api`) and leave generated docs to the person integrating the change.
 
 ## AGENTS.md budgets
 
@@ -90,8 +97,28 @@ Both run via `bun run lint:agents`, which is part of `bun run lint` and therefor
 
 `scripts/generate-layout.ts` keeps [repository-layout.md](repository-layout.md) in sync with the
 filesystem: it lists files via `git ls-files` and reads optional one-line `@layout` header
-comments from important files for descriptions. `bun run lint:layout` (also part of `bun run lint`)
-fails on drift.
+comments from important files for descriptions. Add or update a `@layout` header when you
+add a source file or change what a file is for; `bun run lint:layout` (also part of
+`bun run lint`) fails on drift.
+
+## API docs generator
+
+`scripts/generate-api-docs.ts` builds [docs/api/](api/index.md) from JSDoc on the
+public exports and `@layout`/file sections, with `scripts/api-docs/parse.ts` and
+`scripts/api-docs/render.ts` doing parsing and rendering:
+
+- Pages are declared in `PAGES` (one per topic: authoring, scene definitions,
+  diagnostics, testing, host preview/scenes/verify, data, data-geology, geology,
+  OSM, and so on); sections map source files to page headings and Frame method groups.
+- `cheatsheet.md` holds the compact authoring signatures; `host-cheatsheet.md` holds
+  host, CLI, and testing signatures (`host: true` on a page routes its signatures there).
+- Every exported symbol in a documented file must have JSDoc with a description;
+  missing descriptions fail the generator. Deprecated aliases and internal helpers still
+  need a description so the reference stays complete.
+- `bun run lint:api` runs the generator with `--check` and fails when a page on disk is
+  stale or missing; `bun run docs:api` rewrites all pages. Never hand-edit `docs/api/*`.
+- Tests in `tests/api-docs.test.ts` guard the page set, size limits, cheatsheet
+  coverage, and the parser; run them after changing exports or the generator.
 
 `bunfmt` options in `bunfig.toml` match the previous format: 100-column width,
 single quotes, semicolons, trailing commas everywhere, and `sortImports = true`.
@@ -101,8 +128,8 @@ of active files (mostly import order and arrow-parameter parentheses).
 ### Gotcha: `bun lint` with a `lint` script
 
 If `package.json` has a `"lint"` script, plain `bun lint` runs that script rather
-than Bun's built-in linter. Inside our `"lint": "bun lint && bun fmt --check"`
-script, `bun lint` invokes the built-in linter (no recursion). Use
+than Bun's built-in linter. Inside our `"lint": "bun run --parallel ..."` script,
+`bun lint` invokes the built-in linter (no recursion). Use
 `bun lint --no-script` to force the built-in linter from any context.
 
 ## Video checks
@@ -116,9 +143,20 @@ identical (within a 4-level rounding tolerance) verification fails with a
 `no-motion-start` error. Tune or disable the check with `startMotionWindow` /
 `startMotionSamples` on `verifyVideo()`.
 
+`verifyVideo()` also runs static authoring diagnostics from `validateVideo()` and
+checks recorded map labels (off-screen, safe-area, and overlap issues). Toggle them
+with `diagnostics: false` / `labels: false`; every issue is a `VerifyIssue`
+extending `Diagnostic`, so it carries a `kind`, `severity`, and formatted message.
+Run `bun run docs:api` and read [docs/api/testing.md](api/testing.md) for
+`createMockContext`, `captureFrame`, `captureScene`, `frameAt`, `sceneCameraAt`,
+`drawnTexts`, and `pinTip` when writing scene fixture tests.
+
 ## Verification
 
 Run `bun run ci` from the repository root. It checks lint, types, tests, preview
 builds, and frame verification in parallel. GitHub CI runs only `bun run ci:renderer`
-(renderer package, scripts, tests, and docs); `videos/` never builds or fetches data
-in CI, so use `bun run ci` locally for video changes.
+(renderer package, data package, scripts, tests, and docs); `videos/` never builds or
+fetches data in CI, so use `bun run ci` locally for video changes. Scene fixture tests
+under `tests/fixtures/` run without network or caches; data-backed integration tests
+skip cleanly when local caches are missing, so fetch them with `bun run verify <project>`
+before relying on those checks.

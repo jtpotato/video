@@ -35,26 +35,39 @@ renderer from a local checkout in an existing project.
 ## Quick start
 
 A video is a default-exported `VideoSpec` in `videos/<name>/src/video.ts` (or another
-scene file in `src/`):
+scene file in `src/`). Data-free scenes can export `video()` directly; scenes that load
+data export `defineScene({ name, data, build })` so importing the module never fetches:
 
 ```ts
-import { video } from '@video/renderer';
+import { defineScene, timeline, video } from '@video/renderer';
 
-export default video({
-  duration: 12, // 1920×1080 @ 60fps by default
-  markers: { title: 0, highlight: 3.5 },
-  theme: { background: '#081122', accent: '#58d5ff' },
-  audio: 'assets/audio.m4a', // optional; omitted renders silently
-  render: [
-    (f) => {
-      f.clear();
-      const p = f.tween('highlight', 1.5);
-      f.circle([960, 540], 80 + 120 * p, { fill: f.theme.accent, alpha: 0.4 });
-    },
-    ['title', (f) => f.text('Hello from video', 960, 540, { size: 64, weight: 700 })],
-  ],
+const cues = timeline({ title: 0, highlight: 3.5 });
+
+export default defineScene({
+  name: 'hello',
+  data: {},
+  build: () =>
+    video({
+      name: 'hello',
+      duration: cues.end(1.5), // 1920×1080 @ 60fps by default
+      markers: cues,
+      theme: { background: '#081122', accent: '#58d5ff' },
+      audio: 'assets/audio.m4a', // optional; omitted renders silently
+      render: [
+        (f) => {
+          f.clear();
+          const p = f.tween('highlight', 1.5);
+          f.circle([960, 540], 80 + 120 * p, { fill: f.theme.accent, alpha: 0.4 });
+        },
+        ['title', (f) => f.text('Hello from video', 960, 540, 64)],
+      ],
+    }),
 });
 ```
+
+For a blank page to a verified scene, follow
+[docs/walkthrough-map-scene.md](docs/walkthrough-map-scene.md); the full checklist and
+common errors are in [docs/authoring.md](docs/authoring.md).
 
 The preview page is generated from the project's scene registry — no `index.html` or
 `src/main.ts` needed. A project's scenes live in `scenes.json` (a map of scene names
@@ -224,7 +237,7 @@ inactive reference projects like `map-starter`.
 | `bun run active`            | List active video projects from `videos.json`                                         |
 | `bun run ci`                | Build, then lint + format check, typecheck, tests, and frame verification in parallel |
 | `bun run ci:renderer`       | Renderer-only build, lint, typecheck, and tests (GitHub CI entry; excludes `videos/`) |
-| `bun run lint` / `lint:fix` | `bun lint` + `bun fmt` (Power-of-10-style rules in `bunfig.toml`)                     |
+| `bun run lint` / `lint:fix` | Code lint + format, AGENTS budgets, layout doc, and API-doc checks in parallel        |
 | `bun run check`             | Fast inner loop: lint + typecheck + tests in parallel                                 |
 | `bun run check:changed`     | Same, but tests only affected files (`bun test --parallel --changed`)                 |
 | `bun run typecheck`         | Single-pass TypeScript 7 check across packages, videos, and tests                     |
@@ -232,6 +245,7 @@ inactive reference projects like `map-starter`.
 | `bun run bench`             | Renderer performance benchmarks with baseline comparison                              |
 | `bun run docs:layout`       | Regenerate `docs/repository-layout.md` from `@layout` headers                         |
 | `bun run docs:api`          | Regenerate the per-area API reference under `docs/api/` from package JSDoc            |
+| `bun run lint:api`          | Verify `docs/api/` matches the generator output without rewriting it                  |
 
 ### Per-project commands
 
@@ -315,56 +329,69 @@ The complete generated API reference — signatures, option fields, defaults, ex
 host helpers, and CLI flags — lives in [docs/api/index.md](docs/api/index.md), split into
 one page per area (plus a signatures-only [cheat sheet](docs/api/cheatsheet.md)).
 
-- **`video()` / `f`** — one import; `video({ duration, render })` fills 1080p60
-  defaults and `f` exposes shapes, text, images, alpha, camera transforms,
-  animation, and map overlays.
-- **Animation** — `f.tween`, `f.stagger`, `f.pulse`, `f.fade`, `f.at` bind
+- **`defineScene()` / `video()` / `f`** — one import; `defineScene({ name, data, build })`
+  keeps loaders lazy and `build()` returns `video({ duration, markers, render })`, which
+  fills 1080p60 defaults. `f` exposes shapes, text, images, credits, alpha, camera
+  transforms, animation, map overlays, and diagnostics (`f.recordTimeUse`, `f.noteLabel`).
+- **Animation** — `f.tween`, `f.stagger`, `f.pulse`, `f.fade`, `f.at`, `f.enter` bind
   `f.time` and accept seconds or timeline marker names; low-level easing and
   animation functions are also exported.
-- **Scenes** — a project holds multiple independent scene videos (each its own
-  `video()` file, listed in `scenes.json`); within a video, `render` composes
-  `[in, out, draw, fade?]` windows, `scene`, `sequence`, and `reveal`.
+- **Scenes** — a project holds multiple independent scene videos (each its own entry
+  file, listed in `scenes.json`); within a video, `render` composes `[in, out, draw, fade?]`
+  windows, `scene(in, out?, draw)` / `scene({ name, in, out, fadeIn, fadeOut, ease }, draw)`,
+  `sequence`, and `reveal`.
 - **Camera** — `[time, value, ease?]` keyframes with partial cameras,
   `[west, south, east, north, padding?]` bboxes, or `{ west, south, east, north, padding? }`
-  bounds, interpolated geometrically. Key times accept seconds or timeline marker names
-  (resolved against `video.markers` by `video()` / `resolveCameraTimedKeys()`; unknown
-  names throw). `journeyCamera()` returns a callable camera with `.at(time, viewport?)`.
+  bounds, interpolated geometrically; key times accept seconds or marker names. Use
+  `cameraAt(video, time)` / `camera3dAt(video, time, options?)` to sample a camera
+  without rendering. `journeyCamera()` returns a callable camera with `.at(time, viewport?)`.
 - **Map** — `f.geo`, `f.osm`, `f.points`, `f.grid`, `f.route`, `f.marker`, `f.callout`,
   `f.placeLabel`, `f.peakMarker`, `f.groundLabels`, `f.screen`, `f.track`, `f.station`,
   `f.train`, `f.arrival` plus Web Mercator projection and screen-pixel stroke widths.
   `f.worldImage()` draws world-space rasters such as baked basemaps (produced by
-  `bakeOsmBasemap()` or the lazy, memoized `createBakedBasemap()` with `span`, `viewport`,
-  and `oversample`). Declarative layers and helpers keep map scenes short: `basemapLayer`,
-  `worldLayer` (fills `land` when present and strokes shared `borders` once),
-  `transitLine` (station `name`/`label` accept a `PlaceLabel` plate), `journeyLayer` +
-  `journeyCamera`, `arrivalLeg`, `placeLabels` / `peakLabels`, `geologyVideo`,
-  `printMapKit`, `cameraForSpan`, `routeStops` (snaps to the nearest point on a path
-  segment). Station, journey-stop, and place-label `labelOffset` values are map-scaled;
-  pass `offsetSpace: 'screen'` (or `labelOptions: { offsetSpace: 'screen' }`) for raw
-  screen pixels.
+  `bakeOsmBasemap()` or the callable, memoized `createBakedBasemap()` with `span`,
+  `viewport`, `oversample`, built-in live `fallback`, and credits). Declarative layers
+  keep map scenes short: `basemapLayer` (never clears; palette from the theme's
+  `mapVariant`/`mapStyles`), `worldLayer` (never clears; fills `land` when present and
+  strokes shared `borders` once), `transitLine` (stations are `StationSpec & { at, label }`
+  with `printStationStyle` by default), `journeyLayer` + `journeyCamera`, `arrivalLeg`,
+  `placeLabels` / `peakLabels`, `printMapKit` (returns `{ theme, stationStyle, pinStyle,
+flightPinStyle, basemapOptions }`), `geologyVideo`, `cameraForSpan`, `routeStops` (snaps
+  to the nearest point on a path segment). Label offsets default to screen pixels; pass
+  `labelSpace: 'map'` / `offsetSpace: 'map'` for map-scaled offsets.
 - **Geology** — `f.geology`, `f.geologyLegend`, `f.bokeh` (auto-focus from bounds), and the
   declarative `geologyStory()` builder: declare targets (`select`, `around`, `pitch`),
-  labels (`GroundLabel[]` or `{ places, peaks }` rows), and legend; it derives bounds,
-  camera keys, highlight fades, and bokeh focus from the data, validates legend keys and
-  label groups, defaults `overview.bounds` to `extent`, and carries resolved
-  duration/markers/viewport/attribution into `geologyVideo()` (which also accepts
-  `width`/`height`/`fps`). Built-in KIGAM categories come from `@video/data`; see
-  [docs/geology-terrain.md](docs/geology-terrain.md).
+  labels (`GroundLabel[]` or `{ places: GroundPlaceSpec[], peaks: PeakLabelSpec[] }` rows),
+  and legend; it derives bounds, camera keys, highlight fades (`highlightFade`), and
+  bokeh focus from the data, validates legend keys and label groups, defaults
+  `overview.bounds` to `extent` and `background` to `false`, and carries resolved
+  duration/markers/viewport/attribution into `geologyVideo()` (which accepts `underlays`,
+  `overlays`, `render`, `width`/`height`/`fps`). `kigamStoryData(geology)` from
+  `@video/data` spreads the KIGAM categories, classifier, data, and credits into the
+  story; see [docs/geology-terrain.md](docs/geology-terrain.md).
 - **Data** — `@video/data` fetches and prepares data in renderer-compatible shapes:
-  `loadOsmBasemap` / `loadOsmRoute`, `loadGeology`, and `loadTerrain` auto-fetch and
-  cache data (gitignored JSON) with attribution, `loadWorldMap()` decodes the bundled
-  world-atlas TopoJSON for `f.geo`, and all loaders share a metadata-validated cache
-  envelope (mismatched params refetch; legacy files load with a one-time warning; resolved
-  loads are memoized). `loadOsmBasemap` accepts simplification options,
-  `persistSimplify`, and coordinate `precision`; `parseOsmRoute()` falls back through
+  `loadOsmBasemap` / `loadOsmBasemaps`, `loadOsmRoute` / `loadOsmRoutes`, `loadGeology`,
+  and `loadTerrain` auto-fetch and cache data (gitignored JSON under `src/data/`, resolved
+  with `dataFile()` / `dataDir()`) with attribution, `loadWorldMap()` decodes the bundled
+  world-atlas TopoJSON for `worldLayer` / `f.geo`, and all loaders share a
+  metadata-validated cache envelope (mismatched params refetch; legacy files load with a
+  one-time warning; resolved loads are memoized). `loadOsmBasemap` accepts simplification
+  options, `persistSimplify`, and coordinate `precision`; route loaders fall back through
   localized name/ref tags for station names. See [docs/osm.md](docs/osm.md) and
   [docs/geology-terrain.md](docs/geology-terrain.md). Drawing stays pure in
   `@video/renderer` (`f.osm`, `f.points`, built-in dark/light styles).
 - **Timeline & audio** — named markers declared in code with `timeline()` (offsets
-  relative to other markers included), jump buttons in the preview, and automatic audio
-  muxing on MP4 export.
+  relative to other markers included; `cues.end(tail)` for durations), jump buttons in
+  the preview, and automatic audio muxing on MP4 export.
+- **Diagnostics & testing** — `validateVideo()` and `f.recordTimeUse()`/`f.noteLabel()`
+  report marker, camera, scene-window, and label issues in `bun run verify`; the
+  `@video/renderer/testing` entry exports `createMockContext`, `captureFrame`,
+  `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, and `pinTip` for fast
+  fixture tests without Skia.
 
-New to the library? Start with [docs/authoring.md](docs/authoring.md) — a blank page to a verified video checklist, common errors, and the helper cheat sheet.
+New to the library? Start with [docs/walkthrough-map-scene.md](docs/walkthrough-map-scene.md)
+for a worked scene, then [docs/authoring.md](docs/authoring.md) for the checklist,
+common errors, and helper cheat sheet.
 
 See [docs/api/index.md](docs/api/index.md) for the complete API reference and [`AGENTS.md`](AGENTS.md)
 for the agent workflow, conventions, and compact cheat sheet.
