@@ -76,6 +76,7 @@ video/
 │   │   │   ├── attribution.ts             # Source attribution constants attached to loaded data
 │   │   │   ├── bounds.ts                  # Geographic bounds normalization shared by data loaders and the CLI
 │   │   │   ├── cache.ts                   # Disk/HTTP JSON cache shared by data loaders
+│   │   │   ├── http.ts                    # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
 │   │   │   ├── index.ts                   # Browser-safe public API: cached OSM, geology, and terrain loaders plus world-atlas maps
 │   │   │   └── world.ts                   # World-atlas TopoJSON loader for renderer-compatible country basemaps
 │   │   ├── README.md
