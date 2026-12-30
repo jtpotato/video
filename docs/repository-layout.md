@@ -9,22 +9,18 @@ video/
 │   │   └── ci.yml
 │   └── dependabot.yml
 ├── demos/                                 # Marketing demo samples, separate from videos/* (see demos.json)
-│   ├── hello/
+│   ├── code-to-video/
 │   │   ├── src/
-│   │   │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│   │   │   └── video.ts                   # Demo: code-to-video — a video that types out its own source and counts its lines
 │   │   └── package.json
-│   └── map-styles/
+│   └── hello/
 │       ├── src/
-│       │   ├── data/
-│       │   │   └── basemap.ts             # Demo dataset: declared OSM basemap for one dense Melbourne street block
-│       │   └── video.ts                   # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
-│       ├── package.json
-│       └── scenes.json
+│       │   └── video.ts                   # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│       └── package.json
 ├── docs/
 │   ├── examples/                          # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
 │   │   ├── datasets.md
-│   │   ├── effects.md
 │   │   ├── layers.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
@@ -35,7 +31,6 @@ video/
 ├── examples/
 │   ├── animatable.ts                      # Example: progress, keys, spring, and mix tracks driven by timeline markers
 │   ├── datasets.ts                        # Example: lazy dataset descriptors with bundled world map provenance
-│   ├── effects.ts                         # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── layers.ts                          # Example: primitive layers, groups, and enter/exit transitions
 │   ├── map-layers.ts                      # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                         # Example: named timeline markers with relative offsets
@@ -126,15 +121,12 @@ video/
 │       │   │   └── video.ts               # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
 │       │   │   ├── attribution.ts         # Source attribution metadata and credit line rendering
-│       │   │   ├── blur.ts                # Downscaled gaussian blur of canvas regions shared by plates and effects
 │       │   │   ├── bokeh.ts               # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts               # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── dots.ts                # Deterministic seeded dot clouds for decorative scatter
-│       │   │   ├── effects.ts             # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── ground-labels.ts       # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts               # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts         # Offscreen-canvas cache for camera layers (static and camera-tracking)
-│       │   │   ├── paint.ts               # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── place-label.ts         # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts               # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── shapes.ts              # Canvas2D shape styles and path helpers
@@ -167,7 +159,7 @@ video/
 │       │   │   ├── audio.ts               # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
 │       │   │   ├── camera.ts              # Camera track and framing helpers (stubs for the Wave 2 motion thread)
 │       │   │   ├── chart.ts               # Declarative chart layers (stubs for the Wave 2 charts thread)
-│       │   │   ├── effects.ts             # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
+│       │   │   ├── effects.ts             # Declarative effect layers (stubs for the Wave 2 effects thread)
 │       │   │   ├── extrude.ts             # Declarative extruded 3D solid layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── globe.ts               # Declarative globe layers (stubs for the Wave 2 3D thread)
 │       │   │   ├── index.ts               # Re-exports every declarative layer family module
@@ -175,7 +167,7 @@ video/
 │       │   │   ├── particles.ts           # Declarative particle layers (stubs for the Wave 2 particles thread)
 │       │   │   ├── primitives.ts          # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── terminator.ts          # Declarative solar terminator layers (stubs for the Wave 2 3D thread)
-│       │   │   ├── transition.ts          # Transition presets for declarative enter and exit timings
+│       │   │   ├── transition.ts          # Transition presets (placeholder for the Wave 2 transitions thread)
 │       │   │   └── typography.ts          # Declarative typography layers (stubs for the Wave 2 typography thread)
 │       │   ├── map/
 │       │   │   ├── geodesic.ts            # Great-circle sampling and distance helpers for lon/lat arcs
