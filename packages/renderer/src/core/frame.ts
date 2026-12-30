@@ -11,6 +11,7 @@ import {
 } from '../draw/attribution.ts';
 import { type BokehOptions, drawBokeh } from '../draw/bokeh.ts';
 import { type DotCloudOptions, drawDotCloud } from '../draw/dots.ts';
+import { drawExtrude, drawPrism, type ExtrudeOptions, type PrismOptions } from '../draw/extrude.ts';
 import {
   drawGroundLabels,
   type GroundLabel,
@@ -32,14 +33,6 @@ import {
 } from '../draw/shapes.ts';
 import { drawText, measureText, resolveTextStyle, type Text } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
-import {
-  drawExtrude,
-  drawPrism,
-  type ExtrudeBuilding,
-  type ExtrudeOptions,
-  type Footprint,
-  type PrismOptions,
-} from '../map/extrude.ts';
 import {
   drawGeoJSON,
   drawGraticule,
@@ -886,12 +879,12 @@ export class Frame {
     return drawJourney(this, normalizeJourneySpec(legOrLegsOrOptions, options));
   }
 
-  prism(footprint: Footprint, options: PrismOptions): void {
-    drawPrism(this, footprint, options);
+  prism(options: PrismOptions): void {
+    drawPrism(this, options);
   }
 
-  extrude(buildings: readonly ExtrudeBuilding[], options: ExtrudeOptions = {}): void {
-    drawExtrude(this, buildings, options);
+  extrude(data: GeoJSON, options: ExtrudeOptions = {}): void {
+    drawExtrude(this, data, options);
   }
 
   geology(data: GeoJSON, options: GeologyOptions): void {
