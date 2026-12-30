@@ -37,23 +37,24 @@ const TYPE_AT = 0.5;
 const LINE_STEP = 0.22;
 const LINE_TAIL = 0.2;
 const TYPE_END = TYPE_AT + LINE_COUNT * LINE_STEP + LINE_TAIL;
-const PLATE_AT = 9.4;
+const PLATE_AT = 9.5;
+const ROUTE_DUR = 2.6;
 const END_AT = Math.max(TYPE_END + 0.8, PLATE_AT + 1.6);
 const DURATION = END_AT + 6.2;
 
 const cues = timeline({
   intro: 0,
   map: 1,
-  push: 4.4,
-  route: 5.6,
+  push: 5.1,
+  route: 6.7,
   plate: PLATE_AT,
   outro: END_AT,
 });
 
 const MARGIN = 72;
 const RULE_Y = 104;
-const EDITOR = { x: MARGIN, y: 132, w: 1000, h: 796 };
-const PREVIEW = { x: 1120, y: 132, w: 728, h: 796 };
+const EDITOR = { x: MARGIN, y: 132, w: 860, h: 796 };
+const PREVIEW = { x: 980, y: 132, w: 868, h: 796 };
 const CAPTION_Y = 964;
 const FOOTER_Y = 996;
 const PROGRESS_Y = 1048;
@@ -68,6 +69,7 @@ const GUTTER_X = EDITOR.x + 48;
 const CODE_X = EDITOR.x + 72;
 const CODE_W = EDITOR.x + EDITOR.w - 16 - CODE_X;
 const CODE_SIZE = Math.min(28, Math.floor(CODE_W / MAX_LEN / 0.61));
+const FOCUS_ALPHA = 0.74;
 
 const ROUTE: [number, number][] = [
   [-0.1276, 51.5072],
@@ -86,9 +88,9 @@ interface StopSpec {
 
 const STOPS: StopSpec[] = [
   { name: 'London', at: ROUTE[0]!, offset: 0, dx: -18, align: 'right' },
-  { name: 'Paris', at: ROUTE[1]!, offset: 1.0, dx: -22, align: 'right' },
-  { name: 'Zurich', at: ROUTE[2]!, offset: 2.2, dx: 20, align: 'left' },
-  { name: 'Rome', at: ROUTE[3]!, offset: 3.2, dx: 20, align: 'left' },
+  { name: 'Paris', at: ROUTE[1]!, offset: 0.7, dx: -22, align: 'right' },
+  { name: 'Zurich', at: ROUTE[2]!, offset: 1.5, dx: 20, align: 'left' },
+  { name: 'Rome', at: ROUTE[3]!, offset: 2.2, dx: 20, align: 'left' },
 ];
 
 function panelCamera(bounds: [number, number, number, number, number]): Camera {
@@ -147,6 +149,9 @@ const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
 function tokenColor(text: string): string {
   if (text.startsWith('//')) {
     return palette.muted;
+  }
+  if (text.startsWith("'") || text.startsWith('"')) {
+    return palette.hot;
   }
   return KEYWORDS.has(text) ? palette.accent : palette.paper;
 }
@@ -248,7 +253,12 @@ function drawCursor(f: Frame, x: number, midY: number, size: number): void {
   f.rect([x + 2, midY - height / 2, 3, height], palette.accent);
 }
 
-function drawTokens(f: Frame, spec: RowSpec, chars: number): number {
+function drawTokens(f: Frame, spec: RowSpec, chars: number, alpha: number): number {
+  f.withAlpha(alpha, () => drawTokenSpans(f, spec, chars));
+  return Math.min(chars, (LINES[spec.index] ?? '').length);
+}
+
+function drawTokenSpans(f: Frame, spec: RowSpec, chars: number): void {
   let shown = 0;
   for (const token of TOKENIZED[spec.index] ?? []) {
     if (shown >= chars) {
@@ -264,7 +274,6 @@ function drawTokens(f: Frame, spec: RowSpec, chars: number): number {
     });
     shown += slice.length;
   }
-  return shown;
 }
 
 function drawActiveLine(f: Frame, row: number): void {
@@ -290,7 +299,7 @@ function drawRow(f: Frame, spec: RowSpec): void {
     baseline: 'middle',
   });
   const chars = Math.ceil((LINES[spec.index] ?? '').length * reveal);
-  const shown = drawTokens(f, spec, chars);
+  const shown = drawTokens(f, spec, chars, active ? 1 : FOCUS_ALPHA);
   if (active) {
     drawCursor(f, CODE_X + shown * spec.charW, midY, spec.size);
   }
@@ -419,7 +428,7 @@ function drawStops(f: Frame): void {
 }
 
 function drawPulse(f: Frame): void {
-  const p = f.tween('route', 3.4);
+  const p = f.tween('route', ROUTE_DUR);
   if (p <= 0 || p >= 1) {
     return;
   }
@@ -453,7 +462,7 @@ function drawEndTitle(f: Frame): void {
   const style = {
     align: 'left' as const,
     font: SERIF,
-    size: 128,
+    size: 152,
     color: palette.paper,
     baseline: 'middle' as const,
   };
@@ -461,7 +470,7 @@ function drawEndTitle(f: Frame): void {
   const arrowW = f.measureText(arrow, style);
   const tailW = f.measureText(tail, style);
   const x = W / 2 - (headW + arrowW + tailW) / 2;
-  f.rect([W / 2 - 48, 352, 96, 4], palette.accent);
+  f.rect([W / 2 - 48, 342, 96, 4], palette.accent);
   f.text(head, x, 470, style);
   f.text(arrow, x + headW, 470, { ...style, color: palette.accent });
   f.text(tail, x + headW + arrowW, 470, style);
@@ -513,7 +522,7 @@ function mapLayers(world: WorldMap): SceneLayer[] {
   return [
     (f) => drawPanel(f, world),
     route(ROUTE, {
-      progress: progress('route', 3.4),
+      progress: progress('route', ROUTE_DUR),
       width: 5,
       color: palette.accent,
       head: true,

@@ -7,7 +7,7 @@ import {
 } from '@video/renderer';
 
 const cues = timeline({
-  map: 1, push: 4.4, route: 5.6, plate: 9.4,
+  map: 1, push: 5.1, route: 6.7, plate: 9.5,
 });
 const ROUTE = [
   [-0.13, 51.51], // London
@@ -29,7 +29,7 @@ export default defineScene({
     render: [
       worldLayer(world, { grid: false }),
       route(ROUTE, {
-        progress: progress('route', 3.4),
+        progress: progress('route', 2.6),
         head: true,
       }),
       marker(ROUTE[0], 'London', {
