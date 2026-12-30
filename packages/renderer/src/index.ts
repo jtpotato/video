@@ -1,16 +1,20 @@
 /** @layout Browser-safe public API re-exporting core, draw, and map */
 
+export * from './core/animatable.ts';
 export * from './core/animation.ts';
 export * from './core/camera.ts';
 export * from './core/camera3d.ts';
 export * from './core/diagnostics.ts';
 export * from './core/frame.ts';
 export * from './core/image.ts';
+export * from './core/interpolate.ts';
+export * from './core/layer.ts';
 export * from './core/platform.ts';
 export * from './core/scene.ts';
 export * from './core/scene-definition.ts';
 export * from './core/timeline.ts';
 export * from './core/video.ts';
+export * from './layers/index.ts';
 export * from './draw/attribution.ts';
 export * from './draw/bokeh.ts';
 export * from './draw/cache.ts';

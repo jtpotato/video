@@ -18,6 +18,7 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
+import { compileLayer, type Layer } from './layer.ts';
 import { type SceneLayer, sequence, validateSceneTimes, walkSceneTree } from './scene.ts';
 import {
   type DurationRef,
@@ -110,6 +111,8 @@ export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera);
   /** Timed 3D camera keys; marker names are checked against `markers` keys. */
   camera3d?: Camera3DTimedKey<MarkerName<M>>[];
+  /** Extra seconds appended after the derived end when `duration` is omitted (default 0.5). */
+  tail?: number;
 };
 
 type ResolvedMarkers<M extends MarkerSource | undefined> = M extends MarkerSource
@@ -154,13 +157,58 @@ function positiveDuration(value: number): number {
   return value;
 }
 
+function layerEnds(render: SceneLayer, markers: MarkerSource): number[] {
+  const ends: number[] = [];
+  walkSceneTree(render, (entry) => {
+    const timing = layerTimingOf(entry.draw);
+    if (timing !== undefined) {
+      const end = timing.end(markers);
+      if (Number.isFinite(end)) {
+        ends.push(end);
+      }
+    }
+  });
+  return ends;
+}
+
+function markerLast(markers: MarkerSource | undefined): number {
+  if (isTimeline(markers)) {
+    return markers.last;
+  }
+  const entries = markerEntries(markers);
+  if (entries.length === 0) {
+    return 0;
+  }
+  return Math.max(...entries.map(([, at]) => at));
+}
+
+function resolveAutoDuration(
+  options: VideoOptions,
+  render: SceneLayer,
+  markers: MarkerSource | undefined,
+  videoName: string,
+): number | undefined {
+  const ends = layerEnds(render, markers ?? {});
+  if (ends.length === 0) {
+    return undefined;
+  }
+  const base = Math.max(markerLast(markers), ...ends);
+  const tail = options.tail ?? 0.5;
+  return positiveDuration(base + tail);
+}
+
 function resolveVideoDuration(
   options: VideoOptions,
+  render: SceneLayer,
   markers: MarkerSource | undefined,
   videoName: string,
 ): number {
   if (options.duration !== undefined) {
     return resolveDuration(options.duration, markers, videoName);
+  }
+  const auto = resolveAutoDuration(options, render, markers, videoName);
+  if (auto !== undefined) {
+    return auto;
   }
   if (isTimeline(markers)) {
     return positiveDuration(markers.end());
@@ -264,12 +312,13 @@ interface VideoResolution<M extends MarkerSource> {
   options: VideoOptions<M>;
   name: string;
   duration: number;
+  render: SceneLayer;
   camera: VideoSpec['camera'];
   camera3d: Camera3DKey[] | undefined;
 }
 
 function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): VideoSpec<M> {
-  const { options, name, duration, camera, camera3d } = resolved;
+  const { options, name, duration, render, camera, camera3d } = resolved;
   const spec = {
     ...options,
     name,
@@ -277,6 +326,7 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
     height: options.height ?? 1080,
     fps: options.fps ?? 60,
     duration,
+    render,
   } as VideoSpec<M>;
   if (camera !== undefined) {
     spec.camera = camera;
@@ -319,7 +369,10 @@ export function video<const M extends MarkerSource | undefined = undefined>(
   const name = options.name ?? 'video';
   const markers = options.markers as MarkerSource | undefined;
   validateMarkers(markers, name);
-  const duration = resolveVideoDuration(options, markers, name);
+  const markerSource = markers ?? {};
+  const render = compileLayer(options.render as Layer, markerSource, name) as SceneLayer;
+  validateSceneTimes(render, markerSource, name);
+  const duration = resolveVideoDuration(options, render, markers, name);
   validateMarkerRange(markers, duration, name);
   const camera = normalizeCamera(
     options.camera as CameraTimedKey[] | ((frame: Frame) => Camera) | undefined,
@@ -331,16 +384,14 @@ export function video<const M extends MarkerSource | undefined = undefined>(
     markers,
     name,
   );
-  const markerSource = markers ?? {};
-  validateSceneTimes(options.render, markerSource, name);
   validateTimedLayers({
-    render: options.render,
+    render,
     camera,
     markers: markerSource,
     duration,
     videoName: name,
   });
-  return buildVideoSpec({ options, name, duration, camera, camera3d });
+  return buildVideoSpec({ options, name, duration, render, camera, camera3d });
 }
 
 function viewportOf(video: VideoSpec, options: CameraAtOptions): Size {
@@ -506,7 +557,8 @@ export function renderFrame(
     record: options.record ?? false,
   });
   frame.clear();
-  const draw = typeof video.render === 'function' ? video.render : sequence(video.render);
+  const render = compileLayer(video.render as Layer, video.markers ?? {}, video.name) as SceneLayer;
+  const draw = typeof render === 'function' ? render : sequence(render);
   try {
     draw(frame);
     drawVideoCredits(frame, video);

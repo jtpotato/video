@@ -2,6 +2,7 @@
 
 import { type Easing, fadeWindow } from './animation.ts';
 import type { Frame } from './frame.ts';
+import type { Layer } from './layer.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
 export type { RelativeTime, TimeRef } from './timeline.ts';
@@ -41,8 +42,8 @@ export type SceneWindow<K extends string = string> =
   | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw]
   | [inAt: TimeRef<K>, outAt: TimeRef<K>, draw: Draw, fade: [fadeIn: number, fadeOut: number]];
 
-/** A continuous layer, a time-windowed scene, or a compact window tuple. */
-export type SceneLayer<K extends string = string> = Scene | Draw | SceneWindow<K> | SceneLayer<K>[];
+/** A declarative layer, a legacy scene/draw/window, or a nested array of layers. */
+export type SceneLayer<K extends string = string> = Layer<K> | SceneLayer<K>[];
 
 /** Symbol key under which `sequence()` exposes its flattened `(Scene | Draw)[]` list. */
 export const SEQUENCE_LAYERS: unique symbol = Symbol('video.sequenceLayers');
@@ -197,7 +198,7 @@ function flatten(layers: SceneLayer[]): (Scene | Draw)[] {
     } else if (typeof layer === 'function' && sequenceLayersOf(layer) !== undefined) {
       result.push(...sequenceLayersOf(layer)!);
     } else {
-      result.push(layer);
+      result.push(layer as Scene | Draw);
     }
   }
   return result;

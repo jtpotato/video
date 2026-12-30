@@ -1,6 +1,7 @@
 /** @layout Authoring diagnostics, video audits, and build-time diagnostic collection */
 
-import { type Scene, sceneTimeRefs, walkSceneTree } from './scene.ts';
+import { compileLayer, type Layer } from './layer.ts';
+import { type Scene, type SceneLayer, sceneTimeRefs, walkSceneTree } from './scene.ts';
 import {
   LAYER_TIMING,
   markerEntries,
@@ -918,6 +919,29 @@ function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
   });
 }
 
+function compiledRender(
+  video: VideoSpec,
+  markers: MarkerSource,
+  diagnostics: Diagnostic[],
+): SceneLayer {
+  try {
+    return compileLayer(video.render as Layer, markers, video.name) as SceneLayer;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const markerError = /marker|time reference|offset|not defined/i.test(message);
+    diagnostics.push({
+      severity: 'error',
+      kind: markerError ? 'unknown-marker' : 'audit-error',
+      video: video.name,
+      message,
+      hint: markerError
+        ? 'Use one of the available marker names or declare it in timeline().'
+        : 'Check the layer timing options.',
+    });
+    return video.render as SceneLayer;
+  }
+}
+
 /**
  * Static authoring checks for a video spec; never renders and never throws for authoring mistakes.
  *
@@ -952,7 +976,11 @@ export function validateVideo(video: VideoSpec, options: ValidateVideoOptions = 
     width: video.width,
     height: video.height,
   };
-  collectTreeChecks(video, markers, context, diagnostics);
+  const compiled = {
+    ...video,
+    render: compiledRender(video, markers, diagnostics),
+  };
+  collectTreeChecks(compiled, markers, context, diagnostics);
   collectAudits(video, context, diagnostics);
   return sortDiagnostics(dedupe(diagnostics));
 }
