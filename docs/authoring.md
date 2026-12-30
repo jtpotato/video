@@ -27,7 +27,6 @@ videos/<name>/
     ├── video.ts          # one scene: export default defineScene(...) or video(...)
     ├── map.ts            # pure layer builders (basemap, tracks, shared stops)
     ├── theme.ts          # static palette and print map kit
-    ├── pins.ts           # lazy avatar pin styles
     └── data/             # lazy loaders + gitignored fetched JSON caches
 ```
 
@@ -83,7 +82,7 @@ never fetches or awaits anything (see §4).
 | Follow camera                         | `journeyCamera(trip, { span, lookAhead, markers })` with `.at(time, viewport, markers?)` / `.stateAt` / `.timing` / `.end`                                                                                                                                                | hand-written `(f) => camera` that re-derives timing                                                            |
 | Baked city basemap                    | `createBakedBasemap(bbox, data, { ...basemapOptions, span, viewport, oversample })` — callable `Draw` with built-in live fallback and credits                                                                                                                             | `bakeOsmBasemap()` + hand-computed `width`/`targetZoom` math + `f.worldImage()`                                |
 | Geology story                         | `geologyVideo(geologyStory({ ...kigamStoryData(geology), targets, labels, legend }), { name, theme })`                                                                                                                                                                    | hand-assembling `f.geology` + `camera3d` keys + `groundLabels` + `geologyLegend`                               |
-| Theme, station, and pin styles        | `printMapKit()` (theme + station + `basemapOptions`, no avatar) and `printPinKit({ avatar })` (pins only); or `printTheme()` / `printStationStyle`                                                                                                                        | copying palette hexes and rebuilding `StationStyle` objects                                                    |
+| Theme, station, and pin styles        | `printMapKit()` (theme + station + `basemapOptions`, no avatar); `loadPrintPinKit(asset, import.meta.url)` for a lazy project avatar (or `printPinKit({ avatar })` for a preloaded image); or `printTheme()` / `printStationStyle`                                        | copying palette hexes and rebuilding `StationStyle` objects                                                    |
 | Credits                               | automatic from drawn data (`frame.credit` sink, `video.attribution` extras / `f.credit()`; `attribution: false` disables)                                                                                                                                                 | hand-listing every loaded object in `video.attribution`; `f.attribution()` only for immediate custom placement |
 | Walk/road route solve                 | top-level `walkPath()` (throws unless `require: false`)                                                                                                                                                                                                                   | — (`f.walkPath()` removed)                                                                                     |
 | Projection                            | `f.screen(lonLat)` geographic, `f.worldToScreen(worldPoint)` world                                                                                                                                                                                                        | — (`f.toScreen()` removed)                                                                                     |
@@ -134,7 +133,7 @@ export default defineScene({
   `describeScene(source)` reports `{ name?, lazy, dataKeys }` without running
   loaders; `isSceneDefinition(value)` checks the shape.
 - **Data modules export `load*` thunks** (`loadBasemap`, `loadLine4`, `loadLines`,
-  `loadKtxSceneData`, `loadPinStyles`). Use `dataFile(name, import.meta.url)` and
+  `loadKtxSceneData`, `loadPrintPinKit('avatar.jpg', import.meta.url)`). Use `dataFile(name, import.meta.url)` and
   `dataDir(import.meta.url)` from `@video/data` to resolve `src/data/` caches.
   Never use top-level `await` in scene or data modules.
 - **Grouped data keys** (`map`, `pins`, `world`, `ktx`, `geology`, `lines`,
@@ -284,9 +283,16 @@ heading, body, label }`, `mapVariant` (default `'dark'`), and `mapStyles` (defau
 `{}`). `createTheme(overrides)` merges partial overrides. Presets and kits:
 
 ```ts
-import { lightPrintPalette, printMapKit, printPinKit, printTheme } from '@video/renderer';
+import {
+  lightPrintPalette,
+  loadPrintPinKit,
+  printMapKit,
+  printPinKit,
+  printTheme,
+} from '@video/renderer';
 
 export const { theme, stationStyle, basemapOptions } = printMapKit();
+// Lazy project avatar -> pins: loadPrintPinKit('avatar.jpg', import.meta.url)
 // Pins only (avatar optional): printPinKit({ avatar }) -> { pinStyle, flightPinStyle }
 // Theme only: printTheme(overrides)
 ```
@@ -513,7 +519,7 @@ Testing rules:
   reusable.
 - **Fixtures are synthetic test data** in `tests/fixtures/<project>.ts`, typed against
   the data modules' loader return interfaces (`BasemapData`, `Line4Data`, `KtxData`,
-  `KtxSceneData`, `SingaporeLines`, `PinStyles`, `GeologyData`). Keep them small and
+  `KtxSceneData`, `SingaporeLines`, `PrintPinStyles`, `GeologyData`). Keep them small and
   assert `describeScene(scene).dataKeys` matches the fixture keys so they cannot
   drift.
 - **Fixture tests run in `ci:renderer`** with no caches or network: `tests/scene-modules.test.ts`

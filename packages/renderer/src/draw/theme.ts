@@ -1,5 +1,6 @@
 /** @layout Default theme, light print preset, and partial theme overrides */
 
+import { loadProjectImage } from '../core/image.ts';
 import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
@@ -184,6 +185,9 @@ export interface PrintMapKit {
   basemapOptions: PrintBasemapOptions;
 }
 
+/** Ground and flight pin styles produced by `printPinKit()` and `loadPrintPinKit()`. */
+export type PrintPinStyles = Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>;
+
 /**
  * Light print theme overrides only (no pins, no avatar, no basemap load).
  *
@@ -198,10 +202,9 @@ export function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides {
   };
 }
 
-function printPinStyles(options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'>): {
-  pinStyle: PinStyle;
-  flightPinStyle: PinStyle;
-} {
+function printPinStyles(
+  options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'>,
+): PrintPinStyles {
   const pinStyle: PinStyle = {
     ...printPinStyle,
     metres: options.pinMetres ?? 160,
@@ -221,8 +224,35 @@ function printPinStyles(options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres'
  */
 export function printPinKit(
   options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {},
-): Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'> {
+): PrintPinStyles {
   return printPinStyles(options);
+}
+
+/** Options for `loadPrintPinKit()`. */
+export interface LoadPrintPinKitOptions extends Pick<PrintMapKitOptions, 'pinMetres' | 'pin'> {
+  /** Label used in the fallback warning when the avatar is absent (default `Avatar image`). */
+  label?: string;
+  /** Called with the load error instead of logging a warning. */
+  onError?: (error: unknown) => void;
+}
+
+/**
+ * Load the project avatar from `assets/` and build the light print ground and
+ * flight pin styles. Missing assets warn and fall back to pin styles without an
+ * avatar.
+ *
+ * @param asset File name inside the project's `assets/` folder.
+ * @param metaUrl The calling module's `import.meta.url`.
+ * @param options Optional warning label, error hook, and pin style overrides.
+ */
+export async function loadPrintPinKit(
+  asset: string,
+  metaUrl: string | URL,
+  options: LoadPrintPinKitOptions = {},
+): Promise<PrintPinStyles> {
+  const { label = 'Avatar image', onError, pinMetres, pin } = options;
+  const avatar = await loadProjectImage(asset, metaUrl, { label, onError });
+  return printPinKit({ avatar, pinMetres, pin });
 }
 
 /**

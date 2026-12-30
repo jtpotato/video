@@ -7,7 +7,7 @@ Theme colors, fonts, type scale, basemap palette, print presets, and the map kit
 
 Back to the [API reference index](index.md) — regenerate with `bun run docs:api`.
 
-Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, and `printMapKit()` (theme, station style, pins, and `basemapOptions`).
+Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, `loadPrintPinKit(asset, import.meta.url)` (lazy project avatar to pin styles), and `printMapKit()` (theme, station style, pins, and `basemapOptions`).
 
 Source: `packages/renderer/src/draw/theme.ts`
 
@@ -203,6 +203,14 @@ Light print map theme plus reusable pin, station, and basemap styles from `print
 | `flightPinStyle` | `PinStyle`            | Screen-sized pin for world/flight maps (no ground metres, 88px).                   |
 | `basemapOptions` | `PrintBasemapOptions` | OSM palette options matching `theme`, for `bakeOsmBasemap` / `createBakedBasemap`. |
 
+### `PrintPinStyles`
+
+Ground and flight pin styles produced by `printPinKit()` and `loadPrintPinKit()`.
+
+```ts
+type PrintPinStyles = Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>
+```
+
 ### `printTheme`
 
 Light print theme overrides only (no pins, no avatar, no basemap load).
@@ -222,12 +230,41 @@ Pin styles only (no theme, no avatar required).
 ```ts
 function printPinKit(
   options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {},
-): Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>
+): PrintPinStyles
 ```
 
 | Parameter | Type                                                         | Description                                                     |
 | --------- | ------------------------------------------------------------ | --------------------------------------------------------------- |
 | `options` | `Pick<PrintMapKitOptions, 'avatar' \| 'pinMetres' \| 'pin'>` | Avatar image, pin size, and extra pin overrides. (default `{}`) |
+
+### `LoadPrintPinKitOptions`
+
+Options for `loadPrintPinKit()`.
+
+Extends `Pick<PrintMapKitOptions, 'pinMetres' | 'pin'>`.
+
+| Field      | Type                       | Description                                                                            |
+| ---------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| `label?`   | `string`                   | Label used in the fallback warning when the avatar is absent (default `Avatar image`). |
+| `onError?` | `(error: unknown) => void` | Called with the load error instead of logging a warning.                               |
+
+### `loadPrintPinKit`
+
+Load the project avatar from `assets/` and build the light print ground and flight pin styles. Missing assets warn and fall back to pin styles without an avatar.
+
+```ts
+function loadPrintPinKit(
+  asset: string,
+  metaUrl: string | URL,
+  options: LoadPrintPinKitOptions = {},
+): Promise<PrintPinStyles>
+```
+
+| Parameter | Type                     | Description                                                                 |
+| --------- | ------------------------ | --------------------------------------------------------------------------- |
+| `asset`   | `string`                 | File name inside the project's `assets/` folder.                            |
+| `metaUrl` | `string \| URL`          | The calling module's `import.meta.url`.                                     |
+| `options` | `LoadPrintPinKitOptions` | Optional warning label, error hook, and pin style overrides. (default `{}`) |
 
 ### `printMapKit`
 

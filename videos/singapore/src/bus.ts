@@ -14,7 +14,6 @@ import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
 import { createWestLayers, pioneerStop } from './map.ts';
-import { loadPinStyles } from './pins.ts';
 import { busAmber, theme } from './theme.ts';
 
 const cues = timeline({ depart: 0.15, arrive: ['depart', 6.4] });
@@ -22,7 +21,7 @@ const busLayers = ['road_major', 'road_minor'];
 
 export default defineScene({
   name: 'singapore-bus',
-  data: { lines: loadLines, basemap: loadWestBasemap, pins: loadPinStyles },
+  data: { lines: loadLines, basemap: loadWestBasemap },
   build: ({ lines, basemap }) => {
     const layers = createWestLayers({ basemap, lines });
     const route = walkPath(basemap, pioneerStation, ntuCampus, { layers: busLayers });

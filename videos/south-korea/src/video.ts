@@ -4,6 +4,7 @@ import {
   arrivalLeg,
   defineScene,
   journeyLayer,
+  loadPrintPinKit,
   lonLatBounds,
   timeline,
   video,
@@ -12,7 +13,6 @@ import {
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { loadPinStyles } from './pins.ts';
 import { theme } from './theme.ts';
 
 const cues = timeline({
@@ -24,7 +24,7 @@ export default defineScene({
   name: 'south-korea',
   data: {
     map: async () => ({ basemap: await loadBasemap(), line4: await loadLine4() }),
-    pins: loadPinStyles,
+    pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
   },
   build: ({ map, pins }) => {
     const layers = createMapLayers(map);

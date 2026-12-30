@@ -187,7 +187,6 @@ video/
 │   │   │   ├── bus.ts                     # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
 │   │   │   ├── map.ts                     # Pure map layer builders and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                 # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
-│   │   │   ├── pins.ts                    # Lazy avatar pin styles for the singapore scenes
 │   │   │   ├── pioneer.ts                 # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
 │   │   │   └── theme.ts                   # Shared light print theme, palette, and station styling for the singapore scenes
 │   │   ├── package.json
@@ -204,7 +203,6 @@ video/
 │   │   │   ├── geology.ts                 # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                     # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │   │   │   ├── map.ts                     # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
-│   │   │   ├── pins.ts                    # Lazy avatar pin styles for south-korea scenes that show a travelling pin
 │   │   │   ├── theme.ts                   # Shared light print theme, palette, and station styling for the south-korea scenes
 │   │   │   ├── video.ts                   # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                    # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak

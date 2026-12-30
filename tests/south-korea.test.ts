@@ -9,9 +9,11 @@ import {
   drawArrival,
   Frame,
   type GeoJSONFeature,
+  loadPrintPinKit,
   type LonLat,
   markerEntries,
   pointAlongRoute,
+  type PrintPinStyles,
   registerCanvasPlatform,
   renderFrame,
   resetCanvasPlatform,
@@ -41,7 +43,6 @@ import geologyScene, {
   SCENE_EXTENT,
 } from '../videos/south-korea/src/geology.ts';
 import ktxScene from '../videos/south-korea/src/ktx.ts';
-import { loadPinStyles } from '../videos/south-korea/src/pins.ts';
 import arrivalScene from '../videos/south-korea/src/video.ts';
 import walkScene from '../videos/south-korea/src/walk.ts';
 import { southKoreaFixtures } from './fixtures/south-korea.ts';
@@ -633,7 +634,7 @@ const hasSouthKoreaCaches = hasVideoCaches('south-korea', CACHE_FILES);
 interface RealData {
   basemap: Awaited<ReturnType<typeof loadBasemap>>;
   line4: Awaited<ReturnType<typeof loadLine4>>;
-  pins: Awaited<ReturnType<typeof loadPinStyles>>;
+  pins: PrintPinStyles;
   geologyData: Awaited<ReturnType<typeof loadGeology>>;
   ktxData: Awaited<ReturnType<typeof loadKtxSceneData>>;
   arrival: VideoSpec;
@@ -648,7 +649,10 @@ function loadRealData(): Promise<RealData> {
   realData ??= (async () => {
     const basemap = await loadBasemap();
     const line4 = await loadLine4();
-    const pins = await loadPinStyles();
+    const pins = await loadPrintPinKit(
+      'joels-notes.jpg',
+      new URL('../videos/south-korea/src/video.ts', import.meta.url),
+    );
     const geologyData = await loadGeology(GEOLOGY_BBOX, {
       cache: new URL('../videos/south-korea/src/data/geology.json', import.meta.url),
     });

@@ -192,7 +192,7 @@ const SECTIONS: SectionSpec[] = [
   {
     title: 'Theme',
     intro:
-      'Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, and `printMapKit()` (theme, station style, pins, and `basemapOptions`).',
+      'Theme colors, font stacks, type scale, and `mapVariant`/`mapStyles` for basemaps. Pass partial overrides via `video({ theme })` or `createTheme()`. Presets and kits: `printTheme()`, `printStationStyle`, `printPinStyle`, `printPinKit({ avatar })`, `loadPrintPinKit(asset, import.meta.url)` (lazy project avatar to pin styles), and `printMapKit()` (theme, station style, pins, and `basemapOptions`).',
     files: ['packages/renderer/src/draw/theme.ts'],
   },
   {

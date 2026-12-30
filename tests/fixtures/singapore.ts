@@ -8,7 +8,7 @@ import {
   OSM_ATTRIBUTION,
   type WithAttribution,
 } from '@video/data';
-import { type GeoJSONFeature, printPinStyle } from '@video/renderer';
+import { type GeoJSONFeature, printPinStyle, type PrintPinStyles } from '@video/renderer';
 
 import type { MaxwellBasemap, WestBasemap } from '../../videos/singapore/src/data/basemap.ts';
 import type { SingaporeLines } from '../../videos/singapore/src/data/lines.ts';
@@ -17,7 +17,6 @@ import {
   ntuCampus,
   pioneerStation,
 } from '../../videos/singapore/src/data/stations.ts';
-import type { PinStyles } from '../../videos/singapore/src/pins.ts';
 
 const OSM_CREDITS: Attribution[] = [{ ...OSM_ATTRIBUTION }];
 
@@ -94,10 +93,10 @@ const westBasemap: WestBasemap = collection([
   polygonFeature('green', [103.684, 1.343, 103.688, 1.347]),
 ]);
 
-const pins: PinStyles = { pinStyle: printPinStyle, flightPinStyle: printPinStyle };
+const pins: PrintPinStyles = { pinStyle: printPinStyle, flightPinStyle: printPinStyle };
 
 export const singaporeFixtures = {
   maxwell: { lines, basemap: maxwellBasemap, pins },
   pioneer: { lines, basemap: westBasemap, pins },
-  bus: { lines, basemap: westBasemap, pins },
+  bus: { lines, basemap: westBasemap },
 };

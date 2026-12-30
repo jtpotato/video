@@ -12,14 +12,13 @@ import {
   type WithAttribution,
   type WorldMap,
 } from '@video/data';
-import { type GeoJSONFeature, printPinStyle } from '@video/renderer';
+import { type GeoJSONFeature, printPinStyle, type PrintPinStyles } from '@video/renderer';
 
 import type { BasemapData } from '../../videos/south-korea/src/data/basemap.ts';
 import type { KtxSceneData } from '../../videos/south-korea/src/data/ktx-scene.ts';
 import type { KtxData } from '../../videos/south-korea/src/data/ktx.ts';
 import type { Line4Data } from '../../videos/south-korea/src/data/line4.ts';
 import type { SouthKoreaMapData } from '../../videos/south-korea/src/map.ts';
-import type { PinStyles } from '../../videos/south-korea/src/pins.ts';
 
 const OSM_CREDITS: Attribution[] = [{ ...OSM_ATTRIBUTION }];
 const KIGAM_CREDITS: Attribution[] = [{ ...KIGAM_ATTRIBUTION }];
@@ -83,7 +82,7 @@ const line4: Line4Data = {
 };
 
 const map: SouthKoreaMapData = { basemap, line4 };
-const pins: PinStyles = { pinStyle: printPinStyle, flightPinStyle: printPinStyle };
+const pins: PrintPinStyles = { pinStyle: printPinStyle, flightPinStyle: printPinStyle };
 const world: WithAttribution<WorldMap> = await loadWorldMap();
 
 const ktxPath: LonLat[] = [

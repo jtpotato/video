@@ -4,6 +4,7 @@ import {
   arrivalLeg,
   defineScene,
   journeyLayer,
+  loadPrintPinKit,
   stationStop,
   timeline,
   video,
@@ -12,14 +13,17 @@ import {
 import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { createMaxwellLayers } from './map.ts';
-import { loadPinStyles } from './pins.ts';
 import { telBrown, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
 
 export default defineScene({
   name: 'singapore-maxwell',
-  data: { lines: loadLines, basemap: loadMaxwellBasemap, pins: loadPinStyles },
+  data: {
+    lines: loadLines,
+    basemap: loadMaxwellBasemap,
+    pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
+  },
   build: ({ lines, basemap, pins }) => {
     const layers = createMaxwellLayers({ basemap, lines });
     const arrival = journeyLayer(

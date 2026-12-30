@@ -709,8 +709,14 @@ interface PrintMapKit {
   flightPinStyle: PinStyle;
   basemapOptions: PrintBasemapOptions;
 }
+type PrintPinStyles = Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>;
 function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides
-function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}, ): Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>
+function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}, ): PrintPinStyles
+interface LoadPrintPinKitOptions extends Pick<PrintMapKitOptions, 'pinMetres' | 'pin'> {
+  label?: string;
+  onError?: (error: unknown) => void;
+}
+function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}, ): Promise<PrintPinStyles>
 function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit
 ```
 

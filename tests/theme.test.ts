@@ -5,6 +5,7 @@ import {
   defaultTheme,
   lightPrintPalette,
   lightPrintTheme,
+  loadPrintPinKit,
   printBasemapStyles,
   printCodeStyle,
   printMapKit,
@@ -107,6 +108,39 @@ describe('printPinKit', () => {
     const withAvatar = printPinKit({ avatar: image });
     expect(withAvatar.pinStyle.image).toBe(image);
     expect(withAvatar.flightPinStyle.image).toBe(image);
+  });
+});
+
+describe('loadPrintPinKit', () => {
+  test('warns with the default label and falls back when the avatar is missing', async () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    let kit;
+    try {
+      kit = await loadPrintPinKit('missing.png', import.meta.url);
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Avatar image not loaded');
+    expect(kit.pinStyle.image).toBeUndefined();
+    expect(kit.flightPinStyle.image).toBeUndefined();
+    expect(kit.pinStyle.metres).toBe(160);
+  });
+
+  test('forwards pin overrides and reports errors through onError', async () => {
+    const errors: unknown[] = [];
+    const kit = await loadPrintPinKit('missing.png', import.meta.url, {
+      label: 'Custom avatar',
+      pinMetres: 100,
+      pin: { size: 64 },
+      onError: (error) => errors.push(error),
+    });
+    expect(errors).toHaveLength(1);
+    expect(kit.pinStyle.metres).toBe(100);
+    expect(kit.pinStyle.size).toBe(64);
+    expect(kit.pinStyle.image).toBeUndefined();
   });
 });
 

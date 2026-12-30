@@ -35,7 +35,6 @@ videos/my-arrival/
     ├── video.ts            # scene definition: lazy data + synchronous build
     ├── map.ts              # pure layer builder (basemap, transit line, shared stop/view)
     ├── theme.ts            # static print map kit
-    ├── pins.ts             # lazy avatar pin styles
     └── data/
         ├── basemap.ts      # loadBasemap(): cached OSM basemap
         └── line.ts         # loadLine(): cached OSM route + derived geometry
@@ -156,28 +155,25 @@ export const lineColor = lightPrintPalette.accent;
 export const { theme, stationStyle, basemapOptions } = printMapKit();
 ```
 
-`src/pins.ts` loads the avatar lazily and builds only the pin styles with
-`printPinKit()`. Keep image loading in a loader so importing `theme.ts`/`pins.ts`
-never touches the filesystem:
+Load the avatar lazily in the scene definition with `loadPrintPinKit()` so
+importing `theme.ts` or the scene never touches the filesystem:
 
 ```ts
-import { loadProjectImage, type PrintMapKit, printPinKit } from '@video/renderer';
+import { defineScene, loadPrintPinKit } from '@video/renderer';
 
-export type PinStyles = Pick<PrintMapKit, 'pinStyle' | 'flightPinStyle'>;
-
-export async function loadPinStyles(): Promise<PinStyles> {
-  const avatar = await loadProjectImage('avatar.jpg', import.meta.url, {
-    label: 'Avatar image',
-  });
-  return printPinKit({ avatar });
-}
+export default defineScene({
+  name: 'my-arrival',
+  data: { map: loadMap, pins: () => loadPrintPinKit('avatar.jpg', import.meta.url) },
+  build: ({ map, pins }) => buildVideo(map, pins),
+});
 ```
 
 Put the image in `videos/my-arrival/assets/avatar.jpg` (the folder is gitignored).
-`loadProjectImage()` resolves `/assets/<name>` in the browser preview and
-`../assets/<name>` headless; when the asset is absent it warns once and returns
-`undefined`, and the pin renders without an avatar. Other split helpers:
-`printTheme()` (theme only), `printStationStyle`, `printPinStyle`.
+`loadPrintPinKit()` composes `loadProjectImage()` and `printPinKit({ avatar })`;
+it resolves `/assets/<name>` in the browser preview and `../assets/<name>`
+headless. When the asset is absent it warns once and returns pin styles without an
+avatar, and the pin renders without one. Other split helpers: `printTheme()`
+(theme only), `printStationStyle`, `printPinStyle`.
 
 ---
 
@@ -265,6 +261,7 @@ import {
   arrivalLeg,
   defineScene,
   journeyLayer,
+  loadPrintPinKit,
   lonLatBounds,
   timeline,
   video,
@@ -273,7 +270,6 @@ import {
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine } from './data/line.ts';
 import { arrivalStop, arrivalView, createMapLayers } from './map.ts';
-import { loadPinStyles } from './pins.ts';
 import { theme } from './theme.ts';
 
 const cues = timeline({
@@ -285,7 +281,7 @@ export default defineScene({
   name: 'my-arrival',
   data: {
     map: async () => ({ basemap: await loadBasemap(), line: await loadLine() }),
-    pins: loadPinStyles,
+    pins: () => loadPrintPinKit('avatar.jpg', import.meta.url),
   },
   build: ({ map, pins }) => {
     const layers = createMapLayers(map);
@@ -411,14 +407,13 @@ data, not a regenerable cache) at `tests/fixtures/my-arrival.ts`:
 
 ```ts
 import type { GeoJSONFeatureCollection } from '@video/data';
-import { printPinStyle } from '@video/renderer';
+import { printPinStyle, type PrintPinStyles } from '@video/renderer';
 
 import type { LineData } from '../../videos/my-arrival/src/data/line.ts';
-import type { PinStyles } from '../../videos/my-arrival/src/pins.ts';
 
 export interface ArrivalFixture {
   map: { basemap: GeoJSONFeatureCollection; line: LineData };
-  pins: PinStyles;
+  pins: PrintPinStyles;
 }
 
 export const arrivalFixture: ArrivalFixture = {

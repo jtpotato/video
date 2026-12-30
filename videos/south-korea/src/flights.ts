@@ -6,6 +6,8 @@ import {
   journeyCamera,
   journeyLayer,
   type JourneySpec,
+  loadPrintPinKit,
+  type PrintPinStyles,
   stationStop,
   timeline,
   video,
@@ -13,7 +15,6 @@ import {
 } from '@video/renderer';
 
 import { flightTracks } from './data/flight-tracks.ts';
-import { loadPinStyles, type PinStyles } from './pins.ts';
 import { theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
@@ -47,7 +48,7 @@ const stops = {
   }),
 };
 
-function createTrip(pins: PinStyles): JourneySpec {
+function createTrip(pins: PrintPinStyles): JourneySpec {
   return {
     legs: [
       {
@@ -75,7 +76,10 @@ function createTrip(pins: PinStyles): JourneySpec {
 
 export default defineScene({
   name: 'south-korea-flights',
-  data: { world: () => loadWorldMap(), pins: loadPinStyles },
+  data: {
+    world: () => loadWorldMap(),
+    pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
+  },
   build: ({ world, pins }) => {
     const trip = createTrip(pins);
     const camera = journeyCamera(trip, {

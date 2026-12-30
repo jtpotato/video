@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { loadImage, loadOptionalImage, loadProjectImage } from '@video/renderer';
+import { loadImage, loadOptionalImage, loadPrintPinKit, loadProjectImage } from '@video/renderer';
 
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -58,6 +58,23 @@ describe('loadOptionalImage', () => {
       writeFileSync(file, Buffer.from(PNG_1X1, 'base64'));
       const image = await loadOptionalImage(pathToFileURL(file));
       expect(image).toBeDefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('loadPrintPinKit', () => {
+  test('loads a project avatar from the adjacent assets folder', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'video-pins-'));
+    try {
+      mkdirSync(join(dir, 'assets'));
+      mkdirSync(join(dir, 'src'));
+      writeFileSync(join(dir, 'assets', 'avatar.png'), Buffer.from(PNG_1X1, 'base64'));
+      const metaUrl = pathToFileURL(join(dir, 'src', 'scene.ts'));
+      const kit = await loadPrintPinKit('avatar.png', metaUrl);
+      expect(kit.pinStyle.image).toBeDefined();
+      expect(kit.flightPinStyle.image).toBe(kit.pinStyle.image);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

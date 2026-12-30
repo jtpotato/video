@@ -1,18 +1,28 @@
 /** @layout Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line */
 
-import { arrivalLeg, defineScene, journeyLayer, timeline, video } from '@video/renderer';
+import {
+  arrivalLeg,
+  defineScene,
+  journeyLayer,
+  loadPrintPinKit,
+  timeline,
+  video,
+} from '@video/renderer';
 
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { createWestLayers, pioneerStop } from './map.ts';
-import { loadPinStyles } from './pins.ts';
 import { theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
 
 export default defineScene({
   name: 'singapore-pioneer',
-  data: { lines: loadLines, basemap: loadWestBasemap, pins: loadPinStyles },
+  data: {
+    lines: loadLines,
+    basemap: loadWestBasemap,
+    pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
+  },
   build: ({ lines, basemap, pins }) => {
     const layers = createWestLayers({ basemap, lines });
     const arrival = journeyLayer(
