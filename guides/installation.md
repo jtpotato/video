@@ -100,5 +100,6 @@ dependency is much less pleasant than modifying a file in your own checkout.
 
 ## Next steps
 
-Once installed, see the [Quick start](../README.md#quick-start) and
-[Commands](../README.md#commands) in the repository README.
+Once installed, see the [Quick start](../README.md#quick-start) and the generated
+[commands reference](../docs/reference/commands.md) and
+[CLI reference](../docs/reference/cli.md).

@@ -5,8 +5,21 @@ access, disk/browser caching, and conversion into renderer-compatible shapes (Ge
 FeatureCollections, lon/lat paths, world-atlas maps, elevation grids). The renderer stays
 pure drawing and never imports this package.
 
-Loaders are lazy functions: put them in a project's `src/data/` module and resolve them
-through `defineScene()`, so importing a scene never fetches or awaits anything:
+Fetching is a CLI step. Declare lazy `datasets(import.meta.url)` descriptors under a
+project's `src/data/` and populate the gitignored caches with the data CLI:
+
+```bash
+bun run data:fetch <project>     # download + adapt declared datasets
+bun run data:status <project>    # cache state, size, source, attribution
+```
+
+The same commands ship as the `video-data` binary (`src/host/cli.ts`). Every flag and
+command is listed in the generated [CLI reference](../../docs/reference/cli.md), and the
+exported API is indexed in the generated [API reference](../../docs/reference/api.md).
+
+Legacy loaders are lazy functions that auto-fetch on a cache miss: put them in a
+project's `src/data/` module and resolve them through `defineScene()`, so importing a
+scene never fetches or awaits anything:
 
 ```ts
 import { type BBox, dataFile, loadOsmBasemap } from '@video/data';

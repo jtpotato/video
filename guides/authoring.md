@@ -5,7 +5,8 @@
 A checklist from a blank project folder to a verified video using the current
 authoring model. For a complete worked example, follow
 [walkthrough-map-scene.md](walkthrough-map-scene.md). For signatures and option
-defaults see the [examples](../examples/) and [`AGENTS.md`](../AGENTS.md).
+defaults see the generated [API reference](../docs/reference/api.md), the
+[examples](../examples/), and the [CLI reference](../docs/reference/cli.md).
 
 ## 1. Create the project
 
@@ -421,9 +422,18 @@ layers …`; pass `require: false` for intentionally optional routes and get
 ## 9. Load data and credit it
 
 `@video/data` owns fetching, caching, validation, and conversion; the renderer never
-imports it. Loaders return data with an `attribution: Attribution[]` array (tagged
-non-enumerably on arrays too) and auto-fetch missing caches under
-`videos/<name>/src/data/`.
+imports it. Declare lazy `datasets(import.meta.url)` descriptors and populate the
+gitignored caches under `videos/<name>/src/data/` with the data CLI:
+
+```bash
+bun run data:fetch <project>   # download + adapt declared datasets
+bun run data:status <project>  # cache state, size, source, attribution
+```
+
+Loaders return data with an `attribution: Attribution[]` array (tagged non-enumerably
+on arrays too). The older `loadOsmBasemap` / `loadOsmRoute` helpers still auto-fetch
+missing caches on demand and remain supported for existing videos; flags for the CLI
+and the API surface for the loaders are in the generated reference.
 
 ```ts
 import { dataDir, dataFile, loadOsmBasemap, loadOsmRoutes } from '@video/data';
@@ -465,8 +475,8 @@ true` bypasses the memo and rewrites the cache). When a stale refetch fails offl
   rounds coordinates written to new caches. Use `simplify` only for basemaps that are
   drawn, not for data that `walkPath()` solves over.
 - Caches under `src/data/` are served at `/src/data/<file>` in the browser preview.
-  Bun hosts (CLI, tests, dev, build) fetch missing caches from Overpass and write
-  them; the dev server can refresh stale caches via a POST.
+  Populate them with `bun run data:fetch <project>`; Bun hosts still fetch a missing
+  cache on demand, and the dev server can refresh stale caches via a POST.
 - Route helpers in `@video/data`: `routeStation(route, nameOrCode)`,
   `routeSegment(route, from, to)` → `{ path, stations }` with a tagged `path`,
   `joinRoutes(segments, { toleranceDeg? })` (default `1e-4`), and route-aware

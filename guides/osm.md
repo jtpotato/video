@@ -5,8 +5,8 @@
 Drawing stays in `@video/renderer` (fixed OSM layer taxonomy and built-in dark/light
 styles); network fetching and caching live in `@video/data`. A new map video is two
 imports and one line to draw. Fetched data is cached as JSON under
-`videos/<name>/src/data/` and gitignored; a fresh clone fetches it automatically on
-first run.
+`videos/<name>/src/data/` and gitignored; populate it with the data CLI
+(`bun run data:fetch <project>`) before rendering.
 
 ## Package split
 
@@ -26,59 +26,50 @@ first run.
   automatically; see [geology-terrain.md](geology-terrain.md) for the geology and
   terrain loaders.
 
-## Auto-fetching cached data (recommended)
+## Declare datasets and fetch with the CLI
 
-Use loader modules under `src/data/` that export lazy functions, then resolve them
-through `defineScene()`. Importing the scene module must never fetch or await data.
+Use dataset descriptors under `src/data/`, then resolve them through `defineScene()`.
+Importing the scene module must never fetch or await data: `datasets(import.meta.url)`
+declares lazy descriptors, and `bun run data:fetch <project>` downloads and adapts
+them into gitignored caches.
 
 `src/data/basemap.ts`:
 
 ```ts
-import {
-  type BBox,
-  dataFile,
-  type GeoJSONFeatureCollection,
-  loadOsmBasemap,
-  type OsmLayer,
-  type WithAttribution,
-} from '@video/data';
+import { datasets } from '@video/data';
 
-const BBOX: BBox = [127.05, 37.64, 127.14, 37.71];
-const LAYERS: readonly OsmLayer[] = [
-  'ocean',
-  'green',
-  'water',
-  'building',
-  'road_major',
-  'road_minor',
-  'road_path',
-];
+const data = datasets(import.meta.url);
 
-export type BasemapData = WithAttribution<GeoJSONFeatureCollection>;
-
-export const loadBasemap = (): Promise<BasemapData> =>
-  loadOsmBasemap(BBOX, {
-    cache: dataFile('basemap.json', import.meta.url),
-    layers: LAYERS,
-    simplify: true,
-  });
+export const loadBasemap = data.osmBasemap({
+  bbox: [127.05, 37.64, 127.14, 37.71],
+  layers: ['ocean', 'green', 'water', 'building', 'road_major', 'road_minor', 'road_path'],
+  simplify: true,
+});
 ```
 
 `src/data/line.ts`:
 
 ```ts
-import { dataDir, dataFile, loadOsmRoute, loadOsmRoutes, routeSegment } from '@video/data';
+import { datasets } from '@video/data';
 
-export const loadLine4 = () =>
-  loadOsmRoute(2718884, { cache: dataFile('route-2718884.json', import.meta.url) });
+const data = datasets(import.meta.url);
 
-// Batch loader: reuses src/data/route-<id>.json for every named relation.
-export const loadLine4Pair = () =>
-  loadOsmRoutes(
-    { jinjeopToSadang: 13938877, buramsanToOido: 2718884 },
-    { dir: dataDir(import.meta.url) },
-  );
+export const loadLine4 = data.osmRoute({ relation: 2718884 });
 ```
+
+Fetch and inspect the caches from the repository root:
+
+```bash
+bun run data:fetch <project>     # download and adapt declared datasets
+bun run data:status <project>    # cache state, size, source, and attribution
+bun run data:adapt <project>     # re-run adapters over existing caches
+bun run data:clean <project>     # remove gitignored cache files
+```
+
+The underlying binary is `video-data` (`packages/data/src/host/cli.ts`); see the
+generated [CLI reference](../docs/reference/cli.md) for every flag. The older
+`loadOsmBasemap()` / `loadOsmRoute()` helpers remain as auto-fetching wrappers for
+existing videos, and `dataFile()` / `dataDir()` resolve custom cache paths.
 
 Use it in a scene definition:
 
@@ -102,11 +93,12 @@ export default defineScene({
 });
 ```
 
-- **Cache paths**: `dataFile(name, import.meta.url)` resolves `src/data/<name>` from
-  any module under the project's `src/` tree; `dataDir(import.meta.url)` returns the
-  `src/data/` URL for batch loaders (`loadOsmBasemaps`, `loadOsmRoutes`). `loadOsmRoute`
-  with `dir` defaults to `route-<relationId>.json`. `url` is only needed for a custom
-  browser location; caches under `src/data/` are served at `/src/data/<file>`.
+- **Cache paths**: dataset descriptors name their cache file under `src/data/`; pass
+  `cache: dataFile('<name>.json', import.meta.url)` to pin one. `dataFile(name,
+import.meta.url)` resolves `src/data/<name>` from any module under the project's
+  `src/` tree; `dataDir(import.meta.url)` returns the `src/data/` URL for batch loaders
+  (`loadOsmBasemaps`, `loadOsmRoutes`). `url` is only needed for a custom browser
+  location; caches under `src/data/` are served at `/src/data/<file>`.
 - **No top-level `await`**: keep loaders as functions. `resolveScene()` (and host
   `importSceneEntry()`/`prefetchScenes()`) runs them at resolve time; tests can
   override `data` with fixtures.
@@ -132,8 +124,10 @@ export default defineScene({
 true` bypasses the memo, refetches, and rewrites the cache, and `clearCacheMemo()`
   clears the memo and one-time legacy warnings.
 - **Bun hosts** (CLI, tests, `dev`, `build`): the cache path is a file path or `file:`
-  URL. Missing caches are fetched from Overpass with retries and written as compact
-  JSON. `refresh: true` refetches even when a cache exists; delete the file to refetch.
+  URL. Renders reuse the caches written by `data:fetch`; if a cache is missing they
+  fall back to fetching from Overpass with retries (pass `offline: true` or set
+  `VIDEO_DATA_OFFLINE=1` to fail instead). `refresh: true` refetches even when a cache
+  exists.
 - **Browser preview**: the dev server and static build resolve scene entries through
   `defineScene()` in Bun, so missing caches are fetched before bundling; the browser
   loader then fetches the cached JSON from the `/src/data/` URL (the dev server serves
@@ -151,54 +145,21 @@ true` bypasses the memo, refetches, and rewrites the cache, and `clearCacheMemo(
   modules (e.g. `basemap.ts`, `line4.ts`, `cache.ts`), not the fetched JSON.
 - **CI**: the GitHub tier (`ci:github`) runs scene fixture tests without caches or
   network; data-backed integration tests skip cleanly when caches are absent
-  (`hasVideoCaches()`). Fetch caches locally with `bun run verify <project>` or the
-  CLI.
+  (`hasVideoCaches()`). Fetch caches locally with `bun run data:fetch <project>`.
 
-## Fetch a basemap manually
+## Fetch raw OSM with the CLI
 
-From the repository root (or any directory, with the path adjusted):
+For a raw basemap or route file outside a project dataset, use the `osm` subcommand:
 
 ```bash
-bun packages/data/src/host/cli.ts osm \
-  --bbox 127.05,37.64,127.14,37.71 \
-  --out videos/<name>/src/data/basemap.json
+video-data osm --bbox 127.05,37.64,127.14,37.71 --out videos/<name>/src/data/basemap.json
 ```
 
-After `bun install`, the CLI is also available as `video-data osm ...` (or
-`bunx video-data osm ...`).
-
-`--bbox` is `west,south,east,north` in degrees (a `BBox`/`GeoBounds` tuple or object
-is also accepted by the loaders). The command writes a compact GeoJSON
-`FeatureCollection` whose features carry `properties.layer`; coordinates are rounded
-to 5 decimals. CLI output is the legacy raw format (no metadata envelope), which the
-cached loaders accept with a one-time warning; wrap output with
-`createCacheEnvelope(kind, params, data)` when writing metadata-aware caches directly.
-Options:
-
-- `--layers green,water,building,road_major,road_minor,road_path,rail` — fetch only
-  some layers.
-- `--endpoint <url>` — use another Overpass interpreter (default
-  `https://overpass-api.de/api/interpreter`).
-- `--route <relationId>` — fetch a transit route instead of a basemap (see below).
-- `--retries <n>` — retry transient Overpass failures (HTTP 429/502/503/504 and
-  network errors) with exponential backoff (default 2 retries, 1s initial delay).
-
-Overpass rate limits (HTTP 429) and timeouts (HTTP 502/503/504) are retried
-automatically; when retries are exhausted, or for query errors, the command reports a
-clear message. Pass `--endpoint <url>` to use another Overpass server.
-
-### Layers
-
-| Layer        | OSM tags                                                                                                      | Dark default                       | Light default (warm paper print)        |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------- |
-| `ocean`      | `natural=coastline` ways assembled into ocean polygons (see below)                                            | fill `#10263a`                     | fill `#d8e4ec`                          |
-| `green`      | `leisure=park/garden/nature_reserve`, `landuse=forest/grass/recreation_ground/meadow`, `natural=wood/scrub`   | fill `#13352d`                     | fill `#dbe7d5`                          |
-| `water`      | `natural=water`, `waterway=riverbank`, `landuse=reservoir`, waterway lines (`river/stream/canal/drain/ditch`) | stroke `#2276a6`, 2.5px, alpha 0.9 | fill `#d8e4ec`, stroke `#a9c6d8`, 2.2px |
-| `building`   | `building=*`                                                                                                  | fill `#1a3048`, alpha 0.8          | fill `#e6e3dc`                          |
-| `road_major` | `highway=motorway/trunk/primary/secondary/tertiary` (+ `_link`)                                               | stroke `#5c7ea3`, 4.5px, alpha 0.9 | stroke `#ffffff`, 5px                   |
-| `road_minor` | `highway=residential/unclassified/service/living_street`                                                      | stroke `#355170`, 2.2px, alpha 0.8 | stroke `#ffffff`, 2.2px, alpha 0.9      |
-| `road_path`  | `highway=footway/path/cycleway/steps/track`                                                                   | stroke `#2a425c`, 1.2px, alpha 0.6 | stroke `#d8d3c8`, 1.2px, alpha 0.9      |
-| `rail`       | `railway=rail/subway/light_rail/tram`                                                                         | stroke `#3f5f82`, 1.6px, alpha 0.7 | stroke `#b0aa9f`, 1.6px, alpha 0.9      |
+`--bbox` is `west,south,east,north` in degrees; the command writes compact GeoJSON
+with `properties.layer` and rounds coordinates to 5 decimals. See the generated
+[CLI reference](../docs/reference/cli.md) for every flag and the generated
+[OSM layer reference](../docs/reference/osm.md) for layers, Overpass queries, and
+default dark/light styles.
 
 Closed ways become `Polygon`, open ways become `LineString`, and multipolygon
 relations become `Polygon`/`MultiPolygon` with holes.
@@ -331,10 +292,10 @@ export const loadLine4 = () =>
   });
 ```
 
-Or fetch manually with the CLI:
+Or fetch the raw route with the data CLI:
 
 ```bash
-bun packages/data/src/host/cli.ts osm \
+video-data osm \
   --route 2718884 \
   --out videos/<name>/src/data/line4.json
 ```
@@ -478,59 +439,6 @@ or `'50m'`. For a custom look, use `f.geo` with the same single-stroke rule: fil
 
 ## Programmatic API
 
-Browser-safe data helpers exported from `@video/data` (and `@video/data/osm`):
-
-- `dataFile(name, metaUrl)` / `dataDir(metaUrl)` — resolve `src/data/` cache paths
-  from a module URL (throws for paths outside `src/data/`).
-- `loadOsmBasemap(bbox, { cache?, dir?, url?, layers?, simplify?, persistSimplify?,
-precision?, refresh?, params?, validate?, validateLegacy?, label?, endpoint?,
-timeoutMs?, retries?, retryDelayMs?, fetchImpl?, sleepImpl? })` → cached
-  `FeatureCollection` + `attribution`. `bbox` is a `BBox`/`GeoBounds`.
-- `loadOsmBasemaps(requests, { dir, refresh?, ...overpass })` — sequential named
-  basemap loads (`request.file` or `<name>.json` under `dir`).
-- `loadOsmRoute(relationId, { cache?, dir?, url?, refresh?, ...overpass })` → cached
-  `OsmRoute` + `attribution` (metadata stores `relationId` and parser spec; station
-  names fall back through localized name/ref tags).
-- `loadOsmRoutes(relations, { dir, refresh?, ...overpass })` — named route loads
-  (`route-<id>.json` under `dir`).
-- `searchOsmRoutes({ bbox, query, routes?, limit?, ...overpass })` → live Overpass
-  route matches.
-- `routeStation(route, name)`, `routeSegment(route, from, to)`,
-  `joinRoutes(segments, { toleranceDeg? })`, `routeStops(routeOrPath, specs)` — route
-  derivation and stop snapping; results carry attribution where applicable.
-- `fetchOsm(bbox, options?)`, `fetchOsmRoute(relationId, options?)`,
-  `overpassToGeoJSON(response, { layers?, bbox? })`, `assembleOceanGeometry(ways,
-bbox)`, `osmBasemapSpec(layers?)`, `parseOsmRoute(response, relationId?)`,
-  `classifyOsmTags(tags)`, `buildOsmQuery(bbox, layers?)`, `buildRouteQuery(id)`,
-  `parseBbox(value)` — pure/fetch functions used by the CLI and unit tests.
-- `loadWorldMap({ resolution? })` → `{ countries, borders, land }` + Natural Earth
-  `attribution`.
-- `OSM_ATTRIBUTION`, `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`,
-  `TERRAIN_ATTRIBUTION` — shared credit constants; `Attribution`,
-  `WithAttribution<T>`, `attachAttribution()` — attribution helpers.
-- `loadCachedJson(kind, options, fetchFresh)`, `createCacheEnvelope(kind, params,
-data)`, `clearCacheMemo()`, `CACHE_FORMAT`, `CACHE_VERSION`, and `CacheOptions` /
-  `CacheMetadata` / `CacheEnvelope` / `CacheParams` — shared metadata-validated,
-  memoized JSON cache for data loaders and tools.
-- `BBox`, `GeoBounds`, `LonLat`, `LonLatBounds`, `validateGeoBounds()`,
-  `toBBoxTuple()`, `lonLatBounds()`, `cameraForBounds()`, `cameraForSpan()` — shared
-  geographic bounds types/helpers (canonical in `@video/renderer`).
-- Geology and terrain loaders live on the [geology and terrain](geology-terrain.md)
-  page: `loadGeology()`, `loadTerrain()`, `sampleTerrain()`, `summarizeUnits()`,
-  `kigamStoryData()`, `GRANITE_UNIT_CODES`, `isGraniteCode()`.
-
-Drawing helpers exported from `@video/renderer`:
-
-- `OSM_LAYERS`, `OSM_STYLES`, `asGeoJSON`, `drawOsm`, `drawPoints`, `simplifyBasemap`.
-- Baking and world rasters: `createBakedBasemap()` (callable, fallback, credits),
-  `bakeOsmBasemap()` (low-level pure export), `WORLD_SIZE`, `f.worldImage()`,
-  `f.worldRect()`, `f.worldToScreen()`.
-- Scene layers: `basemapLayer` (draw a basemap, never clears, optional `alpha` and
-  `attribution`), `worldLayer` (world backdrop; land fill, single-stroked borders,
-  graticule, alpha, never clears), `transitLine` (track + station badges; stations
-  are `StationSpec & { at, label }`), `routeStops` (path-only snapping; route-aware
-  version in `@video/data`), `cameraForSpan` / `visibleLonSpan`.
-- `walkPath(data, from, to, options?)` — solve a walking route over GeoJSON line
-  features; throws when disconnected by default (`require: false` returns
-  `{ connected: false, points: [] }`). `f.walkPath` was removed; use the top-level
-  function.
+Every exported helper and signature is indexed in the generated
+[API reference](../docs/reference/api.md); runnable usage lives in [`examples/`](../examples/)
+and [docs/examples/index.md](../docs/examples/index.md).

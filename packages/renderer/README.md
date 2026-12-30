@@ -77,17 +77,8 @@ reports static authoring diagnostics.
 
 ## Entrypoints
 
-| Import                      | Contents                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `@video/renderer`           | Browser-safe core: `defineScene`, `video`, `Frame`, animation, scenes, camera, shapes, text, themes, maps, geology |
-| `@video/renderer/preview`   | `mountPreview`, `mountPreviewScenes` — browser scrubber, frame stepping, markers, audio sync, scene switcher       |
-| `@video/renderer/render`    | `renderVideo` — headless Skia + ffmpeg MP4 export                                                                  |
-| `@video/renderer/verify`    | `verifyVideo`, `contactSheet`, `sampleTimes` — determinism, diagnostics, label checks, and blank-frame checks      |
-| `@video/renderer/testing`   | `createMockContext`, `captureFrame`, `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, `pinTip` — fixtures |
-| `@video/renderer/cli`       | CLI entrypoint (also available as the `video-renderer` binary)                                                     |
-| `@video/renderer/dev`       | `Bun.serve` live preview server with generated page + HMR (Bun-only)                                               |
-| `@video/renderer/build`     | Static preview bundle builder for a video project (Bun-only)                                                       |
-| `@video/renderer/benchmark` | `runBenchmarks`, `compareReports`, `defaultBenchmarks`, `benchmarkVideo` — renderer performance benchmarks         |
+Public entry points come from the package exports map; every exported symbol and
+signature is indexed in the generated [API reference](../../docs/reference/api.md).
 
 Data fetching, caching, and conversion (OSM basemaps/routes, geology, terrain, world-atlas
 maps) live in the companion [`@video/data`](../data/README.md) package; `@video/renderer`
@@ -95,11 +86,9 @@ stays pure drawing and never imports it.
 
 ## Documentation
 
-- [Installation guide](https://github.com/jtpotato/video/blob/main/guides/installation.md)
-  — prerequisites, cloning the monorepo, and installing `@video/renderer`
-- [Repository README](https://github.com/jtpotato/video#readme) — commands,
-  quick start, and modding guide
-- [Agents Guide / full API](https://github.com/jtpotato/video/blob/main/AGENTS.md)
+- [Generated reference](../../docs/index.md) — API, CLI flags, commands, examples, layout
+- [Installation guide](../../guides/installation.md) — prerequisites and local checkout setup
+- [Guides](../../guides/) — map scenes, authoring, OSM, geology and terrain
 
 ## License
 

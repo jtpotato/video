@@ -53,7 +53,11 @@ modules, not the fetched JSON.
 
 All I/O belongs in `data` loaders, never at module top level. A scene module that
 starts `const basemap = await loadOsmBasemap(...)` fetches on import, which breaks
-fixture tests and makes importing any scene a network operation.
+fixture tests and makes importing any scene a network operation. Declare datasets
+with `datasets(import.meta.url)` descriptors and populate the gitignored caches with
+`bun run data:fetch my-arrival` (see the generated
+[CLI reference](../docs/reference/cli.md)); the loaders below still work as legacy
+auto-fetching helpers.
 
 `src/data/basemap.ts`:
 

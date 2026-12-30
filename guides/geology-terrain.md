@@ -3,9 +3,12 @@
 # Geology and terrain data
 
 `@video/data` fetches, simplifies, and caches the Seoul geologic map and an elevation
-grid, returning both with the upstream credits attached. Both loaders use the same
-lazy, cached pattern as OSM: keep them as functions in a `src/data/` module and resolve
-them through `defineScene()` so no scene module fetches or awaits at import time.
+grid, returning both with the upstream credits attached. Fetch caches with the data CLI
+(`bun run data:fetch <project>`; `bun run data:status <project>` shows cache state and
+credits), or use `datasets(import.meta.url)` descriptors as on the [OSM guide](osm.md).
+The legacy loaders below still auto-fetch on a cache miss: keep them as functions in a
+`src/data/` module and resolve them through `defineScene()` so no scene module fetches
+or awaits at import time.
 
 `src/data/geology.ts`:
 
