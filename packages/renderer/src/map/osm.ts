@@ -765,31 +765,6 @@ function drawBakedRaster(
   }
 }
 
-/**
- * Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport`
- * + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses
- * the same options for raster and live fallback, and credits `data` +
- * `options.attribution` on draw.
- *
- * Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has
- * no offscreen canvas it falls back to live `f.osm()` drawing with identical options
- * (`fallback` defaults true); `missingPlatform` controls warning/throwing.
- *
- * @param bbox Geographic bounds (`BBox` tuple or `{ west, south, east, north }`).
- * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
- * @param options Palette, layers, styles, sizing, fallback, missing-platform, and attribution extras.
- *
- * @example
- * ```ts
- * const city = createBakedBasemap(bbox, data, {
- *   ...printMapKit().basemapOptions,
- *   span: 0.32,
- *   viewport: { width: 1920, height: 1080 },
- * });
- * // in render(frame):
- * city(f);
- * ```
- */
 interface BakedDrawContext {
   data: GeoJSONFeatureCollection;
   live: OsmOptions;
@@ -818,6 +793,31 @@ function drawBakedBasemap(
   return false;
 }
 
+/**
+ * Create a lazily baked, memoized basemap drawable. Sizes the raster from `viewport`
+ * + `span` (or explicit `width`/`targetZoom`), resolves palette options once and uses
+ * the same options for raster and live fallback, and credits `data` +
+ * `options.attribution` on draw.
+ *
+ * Call it as a layer (`render: [city]`) or with `city.draw(frame)`. When the host has
+ * no offscreen canvas it falls back to live `f.osm()` drawing with identical options
+ * (`fallback` defaults true); `missingPlatform` controls warning/throwing.
+ *
+ * @param bbox Geographic bounds (`BBox` tuple or `{ west, south, east, north }`).
+ * @param data OSM FeatureCollection JSON (validated with `asGeoJSON()`).
+ * @param options Palette, layers, styles, sizing, fallback, missing-platform, and attribution extras.
+ *
+ * @example
+ * ```ts
+ * const city = createBakedBasemap(bbox, data, {
+ *   ...printMapKit().basemapOptions,
+ *   span: 0.32,
+ *   viewport: { width: 1920, height: 1080 },
+ * });
+ * // in render(frame):
+ * city(f);
+ * ```
+ */
 export function createBakedBasemap(
   bbox: GeoBounds,
   data: GeoJSONFeatureCollection,

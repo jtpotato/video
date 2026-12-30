@@ -289,5 +289,6 @@ export const LAYER_TIMING: unique symbol = Symbol('video.layerTiming');
 
 /** A draw layer or camera that may expose `LAYER_TIMING` metadata for validation. */
 export interface TimedLayer {
+  /** Timing metadata checked by `video()` and `validateVideo()`; omit when the layer has no fixed end. */
   readonly [LAYER_TIMING]?: LayerTiming;
 }

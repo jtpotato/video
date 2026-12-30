@@ -10,7 +10,11 @@ import type { BBox, GeoBounds } from '@video/renderer';
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
 import { type DecodedPng, decodePng } from './png.ts';
 
-/** @deprecated Use `BBox`. */
+/**
+ * Alias of `BBox` kept for existing imports.
+ *
+ * @deprecated Use `BBox`.
+ */
 export type TerrainBBox = BBox;
 
 /** Geographic elevation grid in metres, row-major with the north edge first. */

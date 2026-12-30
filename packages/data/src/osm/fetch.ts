@@ -30,7 +30,11 @@ import { type BBoxTuple, osmBBox } from '../bounds.ts';
 import { type CacheParams } from '../cache.ts';
 import { assembleOceanGeometry } from './coastline.ts';
 
-/** @deprecated Use `BBox`. */
+/**
+ * Alias of `BBox` kept for existing imports.
+ *
+ * @deprecated Use `BBox`.
+ */
 export type OsmBBox = BBox;
 
 /** Options for Overpass HTTP requests. */

@@ -82,10 +82,22 @@ export interface LonLatBounds {
 /** Any geographic bounds accepted by cameras, geology stories, and data loaders. */
 export type GeoBounds = BBox | (LonLatBounds & { padding?: number });
 
-/** @deprecated Use `BBox`. */
+/**
+ * Alias of `BBox` kept for existing imports.
+ *
+ * @deprecated Use `BBox`.
+ */
 export type LonLatBBox = BBox;
-/** @deprecated Use `GeoBounds`. */
+/**
+ * Alias of `GeoBounds` kept for existing imports.
+ *
+ * @deprecated Use `GeoBounds`.
+ */
 export type LonLatBoundsLike = GeoBounds;
+
+function isBBox(bounds: GeoBounds): bounds is BBox {
+  return Array.isArray(bounds);
+}
 
 /**
  * Normalize geographic bounds from either an object or a `[west, south, east, north]` tuple.
@@ -93,10 +105,6 @@ export type LonLatBoundsLike = GeoBounds;
  *
  * @param bounds Geographic bounds in degrees.
  */
-function isBBox(bounds: GeoBounds): bounds is BBox {
-  return Array.isArray(bounds);
-}
-
 export function toLonLatBounds(bounds: GeoBounds): LonLatBounds {
   if (isBBox(bounds)) {
     const [west, south, east, north] = bounds;

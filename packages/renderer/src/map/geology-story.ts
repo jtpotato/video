@@ -182,11 +182,23 @@ export type GroundPlaceInput = GroundPlaceSpec | GroundPlaceRow;
 /** A peak label row: object spec or tuple shorthand. */
 export type PeakLabelInput<K extends string = string> = PeakLabelSpec<K> | PeakLabelRow<K>;
 
-/** @deprecated Use `GroundPlaceSpec`. */
+/**
+ * Alias of `GroundPlaceSpec`.
+ *
+ * @deprecated Use `GroundPlaceSpec`.
+ */
 export type PlaceLabelSpec = GroundPlaceSpec;
-/** @deprecated Use `GroundPlaceRow`. */
+/**
+ * Alias of `GroundPlaceRow`.
+ *
+ * @deprecated Use `GroundPlaceRow`.
+ */
 export type PlaceLabelRow = GroundPlaceRow;
-/** @deprecated Use `GroundPlaceInput`. */
+/**
+ * Alias of `GroundPlaceInput`.
+ *
+ * @deprecated Use `GroundPlaceInput`.
+ */
 export type PlaceLabelInput = GroundPlaceInput;
 
 /** Labels accepted by `geologyStory()`: `GroundLabel` objects or compact place/peak rows. */
@@ -1071,26 +1083,6 @@ function renderStack<M extends MarkerSource>(
   );
 }
 
-/**
- * Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map,
- * labels, and legend in order (or a custom `render` stack). Duration, markers, viewport
- * size, and attribution are inherited from the story unless overridden here; passing
- * `attribution: false` disables credits. `width`/`height` must match the viewport the
- * story was framed for (set `viewport` on `geologyStory()` to render at a different size).
- *
- * @param story Story returned by `geologyStory()`.
- * @param options Video name, theme, attribution, duration/marker overrides, audio,
- *   underlays/overlays/render composition, width, height, and fps.
- *
- * @example
- * ```ts
- * export default geologyVideo(story, {
- *   name: 'geology',
- *   theme,
- *   overlays: (f) => f.text('Seoul bedrock', 90, 110, 64),
- * });
- * ```
- */
 function resolveVideoDuration<M extends MarkerSource>(
   story: GeologyStory<M>,
   options: GeologyVideoOptions<M>,
@@ -1162,6 +1154,26 @@ function geologyAuditDiagnostics(story: GeologyStory, context: AuditContext): Di
   return diagnostics;
 }
 
+/**
+ * Wrap a geology story in a `VideoSpec`: sets the story's 3D camera and draws the map,
+ * labels, and legend in order (or a custom `render` stack). Duration, markers, viewport
+ * size, and attribution are inherited from the story unless overridden here; passing
+ * `attribution: false` disables credits. `width`/`height` must match the viewport the
+ * story was framed for (set `viewport` on `geologyStory()` to render at a different size).
+ *
+ * @param story Story returned by `geologyStory()`.
+ * @param options Video name, theme, attribution, duration/marker overrides, audio,
+ *   underlays/overlays/render composition, width, height, and fps.
+ *
+ * @example
+ * ```ts
+ * export default geologyVideo(story, {
+ *   name: 'geology',
+ *   theme,
+ *   overlays: (f) => f.text('Seoul bedrock', 90, 110, 64),
+ * });
+ * ```
+ */
 export function geologyVideo<M extends MarkerSource = MarkerSource>(
   story: GeologyStory<M>,
   options: GeologyVideoOptions<M> = {},

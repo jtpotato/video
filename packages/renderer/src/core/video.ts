@@ -260,29 +260,6 @@ function normalizeCamera3d(
     : (camera3d as Camera3DKey[]);
 }
 
-/**
- * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
- *
- * Validates markers, resolves the duration (explicit ref, `timeline.end()`, or the
- * latest marker), normalises camera keys to numeric times, and checks scene windows
- * and timed layers (journeys) against the video duration at construction.
- *
- * @param options Video options; `name`, `width`, `height`, `fps`, and `duration` are optional when markers are given.
- *
- * @example
- * ```ts
- * import { video } from '@video/renderer';
- *
- * export default video({
- *   duration: 12,
- *   markers: { title: 0, highlight: 3.5 },
- *   render: [
- *     (f) => f.clear(),
- *     ['title', (f) => f.text('Hello from video', 960, 540, 64)],
- *   ],
- * });
- * ```
- */
 interface VideoResolution<M extends MarkerSource> {
   options: VideoOptions<M>;
   name: string;
@@ -310,6 +287,31 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
   return spec;
 }
 
+/**
+ * Compact `VideoSpec` factory: 1920×1080 @ 60fps by default.
+ *
+ * Validates markers, resolves the duration (explicit ref, `timeline.end()`, or the
+ * latest marker), normalises camera keys to numeric times, and checks scene windows
+ * and timed layers (journeys) against the video duration at construction.
+ *
+ * @param options Video options; `name`, `width`, `height`, `fps`, and `duration` are optional when markers are given.
+ *
+ * @example
+ * ```ts
+ * import { timeline, video } from '@video/renderer';
+ *
+ * const cues = timeline({ title: 0, highlight: 3.5 });
+ *
+ * export default video({
+ *   duration: cues.end(1.5),
+ *   markers: cues,
+ *   render: [
+ *     (f) => f.clear(),
+ *     ['title', (f) => f.text('Hello from video', 960, 540, 64)],
+ *   ],
+ * });
+ * ```
+ */
 export function video<const M extends MarkerSource | undefined = undefined>(
   options: VideoOptions<ResolvedMarkers<M>> & { markers?: M },
 ): VideoSpec<ResolvedMarkers<M>> {

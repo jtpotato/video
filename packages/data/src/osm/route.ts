@@ -291,6 +291,10 @@ function resolveStopLocation(
   );
 }
 
+function isLonLatPath(route: OsmRoute | readonly LonLat[]): route is readonly LonLat[] {
+  return Array.isArray(route);
+}
+
 /**
  * Route-aware stop snapping: each stop may name a station on the route (with optional
  * `'first'`/`'last'` fallback) or give an explicit `at`. Extra fields (`label`, `korean`,
@@ -300,10 +304,6 @@ function resolveStopLocation(
  * @param route Parsed OSM route (or a bare lon/lat path).
  * @param stops Named stop specs keyed by caller name.
  */
-function isLonLatPath(route: OsmRoute | readonly LonLat[]): route is readonly LonLat[] {
-  return Array.isArray(route);
-}
-
 export function routeStops<const S extends Record<string, RouteStopSpec>>(
   route: OsmRoute | readonly LonLat[],
   stops: S,

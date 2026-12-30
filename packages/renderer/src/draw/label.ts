@@ -60,7 +60,12 @@ export interface LabelDrawOptions extends LabelPlacement {
   alpha?: number;
   /** Map scale used for text/plate sizing and `'map'` offsets (default `frame.mapScale`). */
   scale?: number;
-  /** @internal D5 recording metadata: kind recorded for a string label (default `'marker'`; stations/stops pass `'station'`). */
+  /**
+   * Label kind recorded for a string label (default `'marker'`; stations and stops pass
+   * `'station'`).
+   *
+   * @internal D5 recording metadata.
+   */
   labelKind?: 'station' | 'marker';
 }
 

@@ -20,7 +20,11 @@ export interface PlaceLabel {
 /** Coordinate space of a label offset. `'screen'` = raw screen pixels; `'map'` = multiplied by map scale. */
 export type LabelSpace = 'screen' | 'map';
 
-/** @deprecated Use `LabelSpace`. Kept as a cheap alias for existing imports. */
+/**
+ * Alias of `LabelSpace` kept for existing imports.
+ *
+ * @deprecated Use `LabelSpace`.
+ */
 export type LabelOffsetSpace = LabelSpace;
 
 /** Any label slot: a plain string draws inline stroked text; a `PlaceLabel` draws a frosted plate. */
@@ -55,7 +59,12 @@ export interface PlaceLabelOptions {
   plate?: PlateOptions;
   /** Map-scale override (default derived from the camera zoom). */
   scale?: number;
-  /** @internal D5 recording hook (default true): false suppresses `noteLabel` when `drawLabel` delegates a plate. */
+  /**
+   * Record the plate label via `Frame.noteLabel()` (default true); false suppresses
+   * recording when `drawLabel()` delegates a plate.
+   *
+   * @internal D5 recording hook.
+   */
   recordLabel?: boolean;
 }
 
