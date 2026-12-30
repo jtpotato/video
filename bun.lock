@@ -54,6 +54,14 @@
         "@video/renderer": "workspace:*",
       },
     },
+    "demos/quake-film": {
+      "name": "@video/demo-quake-film",
+      "version": "0.1.0",
+      "dependencies": {
+        "@video/data": "workspace:*",
+        "@video/renderer": "workspace:*",
+      },
+    },
     "demos/quake-pulse": {
       "name": "@video/demo-quake-pulse",
       "version": "0.1.0",
@@ -224,6 +232,8 @@
     "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
 
     "@video/demo-map-styles": ["@video/demo-map-styles@workspace:demos/map-styles"],
+
+    "@video/demo-quake-film": ["@video/demo-quake-film@workspace:demos/quake-film"],
 
     "@video/demo-quake-pulse": ["@video/demo-quake-pulse@workspace:demos/quake-pulse"],
 

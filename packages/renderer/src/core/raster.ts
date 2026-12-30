@@ -87,8 +87,6 @@ export async function loadRaster(source: RasterImage): Promise<LoadedRaster> {
 
 /** @layout Image decoding to RGBA pixels for raster shading */
 
-
-
 export interface RasterPixels {
   width: number;
   height: number;

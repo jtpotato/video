@@ -21,7 +21,7 @@ export interface GibsRasterOptions {
   endpoint?: string;
 }
 
-export const GIBS_ENDPOINT = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
+export const GIBS_WMS_ENDPOINT = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
 
 export const GIBS_ATTRIBUTION: Attribution = {
   text: 'NASA GIBS / NASA EOSDIS (VIIRS Black Marble, Blue Marble)',
@@ -46,7 +46,7 @@ function resolveRaster(options: GibsRasterOptions): ResolvedRaster {
     width,
     height: options.height ?? Math.round(width / 2),
     format: options.format ?? 'image/jpeg',
-    endpoint: options.endpoint ?? GIBS_ENDPOINT,
+    endpoint: options.endpoint ?? GIBS_WMS_ENDPOINT,
   };
 }
 

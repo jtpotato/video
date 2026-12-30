@@ -13,13 +13,21 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── city.ts                  # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
-│   │   │   └── video.ts                     # Demo: city-sun — Midtown Manhattan footprints under a sweeping low sun, shadows, and haze
+│   │   │   ├── color.ts                     # Colour helpers for the city-sun grade
+│   │   │   ├── model.ts                     # City model: OSM footprints, heights, materials, rooftop clutter, roads, skyline, shadow field
+│   │   │   ├── sky.ts                       # Sky, sun, haze, and far-skyline atmosphere for city-sun
+│   │   │   └── video.ts                     # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── code-to-video/
 │   │   ├── src/
 │   │   │   ├── source.ts                    # Demo: code-to-video — the snippet this demo types out as its own source
 │   │   │   └── video.ts                     # Demo: code-to-video — a snippet types itself out beside the frame it renders
+│   │   ├── package.json
+│   │   └── scenes.json
+│   ├── earth-at-night/
+│   │   ├── src/
+│   │   │   └── video.ts                     # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── hello/
@@ -185,6 +193,7 @@ video/
 │   │   │   ├── cache.ts                     # Disk/HTTP JSON cache shared by data loaders
 │   │   │   ├── dataset.ts                   # Callable lazy dataset descriptors with caching, provenance, and attribution
 │   │   │   ├── earthquakes.ts               # USGS earthquake feeds, compact row adaptation, and point helpers
+│   │   │   ├── gibs.ts                      # NASA GIBS equirectangular raster dataset: cached WMS image as a data URL
 │   │   │   ├── http.ts                      # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
 │   │   │   ├── index.ts                     # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
 │   │   │   ├── owid.ts                      # Browser-safe Our World in Data grapher loader: CSV parse, filters, and fetch
@@ -229,8 +238,9 @@ video/
 │       │   │   ├── cache.ts                 # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── chart.ts                 # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
 │       │   │   ├── dots.ts                  # Deterministic seeded dot clouds for decorative scatter
+│       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with limb glow
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
-│       │   │   ├── extrude.ts               # Extruded 3D building and prism solids projected through the perspective camera
+│       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
 │       │   │   ├── globe-raster.ts          # Photoreal orthographic globe: day/night rasters shaded by the live sun
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
@@ -242,6 +252,7 @@ video/
 │       │   │   ├── plate.ts                 # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── raster.ts                # World-space raster imagery: Mercator warp, colour grading, and blend
 │       │   │   ├── shapes.ts                # Canvas2D shape styles and path helpers
+│       │   │   ├── sunfield.ts              # Height-field sun occlusion and shadow raster for extruded 3D scenes
 │       │   │   ├── terminator.ts            # Solar terminator math and globe night-side overlay
 │       │   │   ├── text.ts                  # Text style resolution and Canvas2D text drawing
 │       │   │   ├── theme-presets.ts         # Named map style theme presets and theme interpolation
@@ -272,6 +283,7 @@ video/
 │       │   │   ├── audio.ts                 # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
 │       │   │   ├── camera.ts                # Camera track and framing helpers: cameraTrack, fit, focus, follow
 │       │   │   ├── chart.ts                 # Declarative chart layers: bars, bar race, line/area charts, donut, color scales, choropleth
+│       │   │   ├── earth.ts                 # Declarative textured Earth layer driven by day and night equirectangular rasters
 │       │   │   ├── effects.ts               # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
 │       │   │   ├── extrude.ts               # Declarative extruded 3D building and prism layers over the perspective camera
 │       │   │   ├── globe.ts                 # Declarative orthographic globe layer

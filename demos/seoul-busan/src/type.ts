@@ -176,7 +176,7 @@ function stationNormal(trip: Trip, stop: TripStop): Vec2 {
 
 function drawStation(f: Frame, label: StationLabel): void {
   const { stop, origin, normal } = label;
-  const align = normal[0] >= 0 ? 'left' : 'right';
+  const align: 'left' | 'right' = normal[0] >= 0 ? 'left' : 'right';
   const textX = origin[0] + normal[0] * 60;
   const textY = origin[1] + normal[1] * 60;
   const korean = { ...KOREAN, align };

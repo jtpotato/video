@@ -35,8 +35,8 @@ export interface EarthView {
 }
 
 export interface EarthDrawOptions extends EarthViewOptions {
-  day?: RasterImage;
-  night?: RasterImage;
+  day?: RasterPixels;
+  night?: RasterPixels;
   sun?: EarthSun;
   dayGain?: number;
   nightGain?: number;
@@ -55,8 +55,8 @@ export interface EarthProjection {
 interface EarthScene {
   view: EarthView;
   sun: Vec3;
-  day?: RasterImage;
-  night?: RasterImage;
+  day?: RasterPixels;
+  night?: RasterPixels;
   dayGain: number;
   nightGain: number;
   atmosphere: number;
@@ -165,7 +165,7 @@ function wrap(value: number, max: number): number {
   return ((value % max) + max) % max;
 }
 
-function sampleRaster(raster: RasterImage, lon: number, lat: number, out: Float32Array): void {
+function sampleRaster(raster: RasterPixels, lon: number, lat: number, out: Float32Array): void {
   const fx = ((lon / DEG + 180) / 360) * raster.width;
   const fy = ((90 - lat / DEG) / 180) * raster.height;
   const ix = Math.floor(fx);

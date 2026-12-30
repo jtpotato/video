@@ -10,8 +10,8 @@ import type { LonLat } from '../map/projection.ts';
 const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'name', 'when']);
 
 export interface EarthLayerOptions<K extends string = string> extends LayerTimingOptions<K> {
-  day?: RasterImage;
-  night?: RasterImage;
+  day?: RasterPixels;
+  night?: RasterPixels;
   center?: Animatable<LonLat, K>;
   rotation?: Animatable<number, K>;
   tilt?: Animatable<number, K>;

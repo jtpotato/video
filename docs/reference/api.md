@@ -254,11 +254,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/raster.ts`
 
+- `function clearRasterMemo(): void` — [src](../../packages/renderer/src/core/raster.ts#L126)
 - `const GLOBAL_RASTER_BOUNDS` — [src](../../packages/renderer/src/core/raster.ts#L27)
 - `interface LoadedRaster` — [src](../../packages/renderer/src/core/raster.ts#L17)
 - `async function loadRaster(source: RasterImage): Promise<LoadedRaster>` — [src](../../packages/renderer/src/core/raster.ts#L51)
+- `function loadRasterImage(source: ImageSource): Promise<RasterPixels>` — [src](../../packages/renderer/src/core/raster.ts#L114)
 - `type RasterBounds` — [src](../../packages/renderer/src/core/raster.ts#L7)
 - `interface RasterImage` — [src](../../packages/renderer/src/core/raster.ts#L9)
+- `interface RasterPixels` — [src](../../packages/renderer/src/core/raster.ts#L90)
 
 ### `packages/renderer/src/core/scene-definition.ts`
 
@@ -425,6 +428,18 @@ Entry: `packages/renderer/src/index.ts`
 - `interface DotPlacement` — [src](../../packages/renderer/src/draw/dots.ts#L16)
 - `function drawDotCloud( ctx: CanvasRenderingContext2D, options: DotCloudOptions, defaultColor = '#ffffff'): void` — [src](../../packages/renderer/src/draw/dots.ts#L55)
 - `function mulberry32(seed: number): () => number` — [src](../../packages/renderer/src/draw/dots.ts#L25)
+
+### `packages/renderer/src/draw/earth.ts`
+
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L489)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L37)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L49)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L19)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L14)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L25)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L21)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L134)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L114)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -642,6 +657,11 @@ Entry: `packages/renderer/src/index.ts`
 - `function bars<K extends string = string>(options: BarsOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/chart.ts#L41)
 - `function donut<K extends string = string>(options: DonutOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/chart.ts#L61)
 - `function lineChart<K extends string = string>( options: LineChartOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/chart.ts#L49)
+
+### `packages/renderer/src/layers/earth.ts`
+
+- `function earth<K extends string = string>(options: EarthLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/earth.ts#L56)
+- `interface EarthLayerOptions` — [src](../../packages/renderer/src/layers/earth.ts#L12)
 
 ### `packages/renderer/src/layers/effects.ts`
 
@@ -1335,6 +1355,15 @@ Entry: `packages/data/src/index.ts`
 - `function isGraniteCode(code: string | undefined): boolean` — [src](../../packages/data/src/geology/units.ts#L29)
 - `const isGraniteUnit` — [src](../../packages/data/src/geology/units.ts#L38)
 - `function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]` — [src](../../packages/data/src/geology/units.ts#L137)
+
+### `packages/data/src/gibs.ts`
+
+- `const GIBS_ATTRIBUTION` — [src](../../packages/data/src/gibs.ts#L26)
+- `const GIBS_WMS_ENDPOINT` — [src](../../packages/data/src/gibs.ts#L24)
+- `interface GibsRaster` — [src](../../packages/data/src/gibs.ts#L7)
+- `interface GibsRasterOptions` — [src](../../packages/data/src/gibs.ts#L16)
+- `function gibsRasterSpec( options: GibsRasterOptions, datasetOptions: DatasetOptions = {}): DatasetSpec<GibsRaster>` — [src](../../packages/data/src/gibs.ts#L111)
+- `function gibsRasterUrl(options: GibsRasterOptions): string` — [src](../../packages/data/src/gibs.ts#L53)
 
 ### `packages/data/src/http.ts`
 

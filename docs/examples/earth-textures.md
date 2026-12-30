@@ -20,7 +20,7 @@ import {
   earth,
   type Frame,
   projectEarth,
-  type RasterImage,
+  type RasterPixels,
   resolveEarthView,
   timeline,
   video,
@@ -52,7 +52,7 @@ function shadeNight(lon: number, lat: number): [number, number, number] {
   return [Math.min(255, 8 + glow * 255), Math.min(255, 10 + glow * 190), 34];
 }
 
-function makeRaster(shade: (lon: number, lat: number) => [number, number, number]): RasterImage {
+function makeRaster(shade: (lon: number, lat: number) => [number, number, number]): RasterPixels {
   const data = new Uint8ClampedArray(TEX_W * TEX_H * 4);
   for (let y = 0; y < TEX_H; y++) {
     for (let x = 0; x < TEX_W; x++) {
