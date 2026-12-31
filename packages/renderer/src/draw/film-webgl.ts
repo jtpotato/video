@@ -4,6 +4,7 @@ import { type FilmLook, filmLook } from './film.ts';
 
 export interface FilmGrader {
   grade(source: TexImageSource, seed: number): void;
+  dispose(): void;
 }
 
 interface Target {
@@ -206,8 +207,8 @@ function createTarget(
 function createState(gl: WebGL2RenderingContext, width: number, height: number): GraderState {
   const source = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, source);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.bindVertexArray(gl.createVertexArray());
@@ -356,33 +357,52 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
   draw(state, null, p);
 }
 
+function freeState(state: GraderState): void {
+  const { gl } = state;
+  for (const target of [state.glow, state.mid, state.optics]) {
+    gl.deleteTexture(target.texture);
+    gl.deleteFramebuffer(target.framebuffer);
+  }
+  gl.deleteTexture(state.source);
+  for (const program of Object.values(state.programs)) {
+    gl.deleteProgram(program);
+  }
+}
+
 export function createFilmGrader(
   canvas: HTMLCanvasElement,
   overrides: Partial<FilmLook> = {},
 ): FilmGrader {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+  if (!(canvas.width > 0) || !(canvas.height > 0)) {
+    throw new Error('WebGL film grader needs a non-empty canvas');
+  }
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    preserveDrawingBuffer: true,
+  });
   if (!gl) {
     throw new Error('WebGL film grader needs a WebGL2 context');
   }
   const look = filmLook(overrides);
-  const state = createState(gl, canvas.width, canvas.height);
-  const scale = canvas.height / 1080;
+  let state = createState(gl, canvas.width, canvas.height);
   return {
     grade(source: TexImageSource, seed: number): void {
+      if (canvas.width !== state.width || canvas.height !== state.height) {
+        freeState(state);
+        state = createState(gl, canvas.width, canvas.height);
+      }
+      const weave = weaveOf(look, seed, state.height / 1080);
       gl.bindTexture(gl.TEXTURE_2D, state.source);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA8,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        source as TexImageSource,
-      );
-      const weave = weaveOf(look, seed, scale);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
       drawGlow(state, look, weave);
       drawOptics(state, look, weave);
       drawPixels(state, look, weave, seed);
       gl.flush();
+    },
+    dispose(): void {
+      freeState(state);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
 }
