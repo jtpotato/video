@@ -13,9 +13,10 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── city.ts                  # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
+│   │   │   ├── city.ts                      # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
 │   │   │   ├── color.ts                     # Colour helpers for the city-sun grade
-│   │   │   ├── model.ts                     # City model: OSM footprints, heights, materials, rooftop clutter, roads, skyline, shadow field
-│   │   │   ├── sky.ts                       # Sky, sun, haze, and far-skyline atmosphere for city-sun
+│   │   │   ├── model.ts                     # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
+│   │   │   ├── sky.ts                       # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
 │   │   │   └── video.ts                     # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   │   ├── package.json
 │   │   └── scenes.json

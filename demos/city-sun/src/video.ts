@@ -5,10 +5,8 @@ import {
   createOffscreenSurface,
   defineScene,
   demoKit,
-  drawExtrude,
   easeInOutCubic,
   type Frame,
-  type GeoJSONFeature,
   type LonLat,
   type OffscreenSurface,
   timeline,
@@ -16,6 +14,7 @@ import {
   worldUnitsPerMetre,
 } from '@video/renderer';
 
+import { drawCity, drawGroundShadows } from './city.ts';
 import { rgba } from './color.ts';
 import { city } from './data/city.ts';
 import { type CityModel, type Landmark, prepare } from './model.ts';
@@ -43,6 +42,10 @@ const METRES_LAT = 110574;
 const CENTRE: LonLat = [-73.9855, 40.74825];
 
 const cues = timeline({ intro: 0, plate: 5.6, card: 12.6, outro: 16.4 });
+
+const FILM_LOOK: Record<string, unknown> | undefined = undefined;
+const FILM_LOOK_OPTIONS: Record<string, unknown> =
+  FILM_LOOK === undefined ? {} : { look: FILM_LOOK };
 
 const GOLD = demoKit.palette.accent;
 const CREAM = demoKit.palette.paper;
@@ -103,57 +106,63 @@ function rollAt(time: number): number {
   return 0.75 * Math.sin(time * 0.52 + 0.35) + 0.35 * Math.sin(time * 0.21 + 1.1);
 }
 
-function cityStyle(look: Look) {
-  const pal = look.palette;
-  return {
-    shadows: {
-      azimuth: look.sunHeading,
-      elevation: look.sunElevation,
-      color: pal.shadow,
-      alpha: 0.56,
-      blur: 3,
-    },
-    fog: { color: pal.haze, near: 140, far: 1400, strength: 0.95 },
-    lighting: {
-      sunHeading: look.sunHeading,
-      sunElevation: look.sunElevation,
-      sun: pal.lightSun,
-      sky: pal.lightSky,
-      bounce: pal.haze,
-      ambient: 0.68,
-      bounceAmount: 0.24,
-      sunGain: 1.55,
-      ao: 0.3,
-    },
-    facade: {
-      floorHeight: 3.3,
-      bayWidth: 3.0,
-      glass: '#0f1b2e',
-      lit: '#ffc777',
-      litAlt: '#ff9f52',
-      litAmount: look.lit,
-      seed: 11,
-      pane: [0.12, 0.88, 0.28, 0.82] as const,
-    },
-  };
+const GRAIN_SIZE = 256;
+const GRAIN_TILES = 4;
+const GRAIN_CELL = 1.5;
+const GRAIN_AMOUNT = 0.05;
+const grainTiles: (OffscreenSurface | undefined)[] = [];
+
+function noiseAt(x: number, y: number, seed: number): number {
+  let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-function drawCity(f: Frame, model: CityModel, look: Look, roll: number): void {
-  const shadow = model.field.shadow({ heading: look.sunHeading, elevation: look.sunElevation });
-  drawExtrude(
-    f,
-    { type: 'FeatureCollection', features: model.features as GeoJSONFeature[] },
-    {
-      ...cityStyle(look),
-      roll,
-      height: (feature) => model.heights.get(feature) ?? 12,
-      base: (feature) => model.bases.get(feature) ?? 0,
-      roof: (feature) => model.roofs.get(feature) ?? '#4a4e56',
-      wall: (feature) => model.walls.get(feature) ?? '#b5aa98',
-      lineWidth: 0.8,
-      occlusion: shadow,
-    },
-  );
+function grainTile(index: number): OffscreenSurface | undefined {
+  const hit = grainTiles[index];
+  if (hit !== undefined) {
+    return hit;
+  }
+  const surface = createOffscreenSurface(GRAIN_SIZE, GRAIN_SIZE);
+  if (surface === undefined) {
+    return undefined;
+  }
+  const image = surface.ctx.createImageData(GRAIN_SIZE, GRAIN_SIZE);
+  const data = image.data;
+  const seed = 7 + index * 7919;
+  for (let y = 0; y < GRAIN_SIZE; y++) {
+    for (let x = 0; x < GRAIN_SIZE; x++) {
+      const i = (y * GRAIN_SIZE + x) * 4;
+      const v = Math.round(noiseAt(x, y, seed) * 255);
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+  }
+  surface.ctx.putImageData(image, 0, 0);
+  grainTiles[index] = surface;
+  return surface;
+}
+
+function drawGrainFast(f: Frame): void {
+  const index = Math.floor(f.time * 24) % GRAIN_TILES;
+  const tile = grainTile(index);
+  if (tile === undefined) {
+    return;
+  }
+  const ctx = f.ctx;
+  const pattern = ctx.createPattern(tile.canvas, 'repeat');
+  if (pattern === null) {
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha = GRAIN_AMOUNT;
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.scale(GRAIN_CELL, GRAIN_CELL);
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, f.width / GRAIN_CELL, f.height / GRAIN_CELL);
+  ctx.restore();
 }
 
 function drawScene(f: Frame, model: CityModel, look: Look): void {
@@ -165,13 +174,14 @@ function drawScene(f: Frame, model: CityModel, look: Look): void {
   drawSunDisc(f, look, horizon, roll);
   drawGroundGradient(f, look, horizon, roll);
   drawSkyline(f, model.far, look, roll);
+  drawGroundShadows({ frame: f, model, look, roll });
   drawGreens(f, model.greens, look, roll);
-  drawRoads(f, model.roads, look, roll);
-  drawCity(f, model, look, roll);
+  drawRoads(f, model, look, roll);
+  drawCity({ frame: f, model, look, roll });
   drawHaze(f, look, horizon, roll);
   drawBloom(f, look, horizon, roll);
   f.vignette({ strength: 0.42 });
-  f.grain({ amount: 0.05 });
+  drawGrainFast(f);
 }
 
 interface Sprite {
@@ -226,8 +236,9 @@ function blit(
 }
 
 function drawTitleScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
-  const haze = ctx.createLinearGradient(0, 0, 980, 520);
-  haze.addColorStop(0, rgba('#060a14', 0.55 * alpha));
+  const haze = ctx.createLinearGradient(0, 0, 1100, 0);
+  haze.addColorStop(0, rgba('#060a14', 0.5 * alpha));
+  haze.addColorStop(0.55, rgba('#060a14', 0.24 * alpha));
   haze.addColorStop(1, rgba('#060a14', 0));
   ctx.fillStyle = haze;
   ctx.fillRect(0, 0, 1100, 560);
@@ -338,30 +349,35 @@ function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
       f.line(anchor, [edgeX, edgeY], { stroke: GOLD, width: 2.5 });
     });
     f.circle(anchor, 10, { fill: GOLD, stroke: '#0a0d14', width: 3 });
-    f.plate(box, {
-      radius: 18,
-      blur: 22,
-      tint: '#0a0d15',
-      tintAlpha: 0.82,
-      border: '#3a3340',
-      shadowBlur: 30,
-    });
-    drawLandmarkLabel(f, landmark, box);
+    drawLandmarkBox(f, landmark, box);
   });
 }
 
-function drawLandmarkLabel(
+function drawLandmarkBox(
   f: Frame,
   landmark: Landmark,
   box: [number, number, number, number],
 ): void {
   const [bx, by, boxW, boxH] = box;
-  const corner: [number, number] = [bx, by];
-  const text = spriteFor(`landmark-text|${bx}|${by}`, [bx, by, boxW, boxH], (sctx) =>
-    drawLandmarkText(f, sctx, landmark, corner),
+  const margin = 44;
+  const sprite = spriteFor(
+    `landmark-box|${bx}|${by}`,
+    [bx - margin, by - margin, boxW + margin * 2, boxH + margin * 2],
+    (sctx) => {
+      const proxy = f.child(sctx);
+      proxy.plate(box, {
+        radius: 18,
+        blur: 22,
+        tint: '#0a0d15',
+        tintAlpha: 0.82,
+        border: '#3a3340',
+        shadowBlur: 30,
+      });
+      drawLandmarkText(f, sctx, landmark, [bx, by]);
+    },
   );
-  if (!blit(f.ctx, text, { alpha: 1 })) {
-    drawLandmarkText(f, f.ctx, landmark, corner);
+  if (!blit(f.ctx, sprite, { alpha: 1 })) {
+    drawLandmarkText(f, f.ctx, landmark, [bx, by]);
   }
 }
 
@@ -435,33 +451,6 @@ function drawEndCard(f: Frame, model: CityModel, time: number): void {
   blit(ctx, text, { alpha, dx });
 }
 
-let creditSink: OffscreenSurface | undefined;
-
-function drawCreditsCached(f: Frame): void {
-  f.credit({
-    text: '© OpenStreetMap contributors',
-    url: 'https://www.openstreetmap.org/copyright',
-    licence: 'ODbL',
-  });
-  const key = `credit|${f.width}x${f.height}`;
-  const x = f.width - 900;
-  const y = f.height - 80;
-  const sprite = spriteFor(key, [x, y, 900, 80], (sctx) => {
-    f.child(sctx).drawCredits({ fontSize: 26 });
-  });
-  if (sprite === undefined) {
-    f.drawCredits({ fontSize: 26 });
-    return;
-  }
-  if (creditSink === undefined) {
-    creditSink = createOffscreenSurface(1, 1);
-  }
-  if (creditSink !== undefined) {
-    f.child(creditSink.ctx).drawCredits({ fontSize: 26 });
-  }
-  f.ctx.drawImage(sprite.surface.canvas, sprite.x, sprite.y);
-}
-
 function renderFrame(f: Frame, model: CityModel): void {
   const look = lookAt(f.time);
   drawScene(f, model, look);
@@ -469,21 +458,34 @@ function renderFrame(f: Frame, model: CityModel): void {
   drawTitle(f, 1 - end);
   drawLandmark(f, model.landmark, f.time);
   drawEndCard(f, model, f.time);
-  drawCreditsCached(f);
+  f.credit({
+    text: '© OpenStreetMap contributors',
+    url: 'https://www.openstreetmap.org/copyright',
+    licence: 'ODbL',
+  });
 }
 
 export default defineScene({
   name: 'city-sun',
   data: { city },
   build: ({ city: collection }) => {
-    const model = prepare({ collection, centre: CENTRE });
+    const model = prepare({ collection, centre: CENTRE, viewHeading: -57 });
     return video({
+      ...FILM_LOOK_OPTIONS,
       name: 'city-sun',
       width: WIDTH,
       height: HEIGHT,
       fps: 30,
       markers: cues,
       duration: cues.end(0.6),
+      attribution: {
+        position: 'bottom-right',
+        margin: 40,
+        fontSize: 26,
+        color: MUTED,
+        outlineWidth: 0,
+        showLicence: false,
+      },
       theme: {
         background: '#070a12',
         foreground: CREAM,

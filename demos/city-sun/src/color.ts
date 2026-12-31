@@ -41,3 +41,10 @@ export function hash01(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
   return x - Math.floor(x);
 }
+
+export function hash2(seed: number, row: number, col: number): number {
+  let h = (Math.imul(seed + 1, 374761393) + Math.imul(row + 1, 668265263)) | 0;
+  h = (h + Math.imul(col + 1, 1274126177)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
