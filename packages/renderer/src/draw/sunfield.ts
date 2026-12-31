@@ -34,6 +34,29 @@ interface Grid {
   data: Float32Array;
 }
 
+interface ShadowCache {
+  values: Float32Array;
+  stamps: Uint32Array;
+  generation: number;
+  lastHeading: number;
+  lastElevation: number;
+  lastField: ShadowField | undefined;
+}
+
+interface ShadowState {
+  grid: Grid;
+  cache: ShadowCache;
+  ray: Ray;
+  stamp: number;
+  data: Float32Array;
+}
+
+interface Ray {
+  stepX: number;
+  stepY: number;
+  drop: number;
+}
+
 const DEFAULT_CELL_METRES = 5;
 const MIN_ELEVATION = 0.5;
 
@@ -51,7 +74,7 @@ function ringBounds(ring: Vec2[]): [number, number, number, number] {
   return [minX, minY, maxX, maxY];
 }
 
-function spanAt(row: number, ring: Vec2[], y: number): [number, number] | undefined {
+function spanAt(ring: Vec2[], y: number): [number, number] | undefined {
   let low = Infinity;
   let high = -Infinity;
   for (let i = 0; i < ring.length; i++) {
@@ -64,7 +87,6 @@ function spanAt(row: number, ring: Vec2[], y: number): [number, number] | undefi
     low = Math.min(low, x);
     high = Math.max(high, x);
   }
-  void row;
   return high > low ? [low, high] : undefined;
 }
 
@@ -80,13 +102,12 @@ function fillRow(grid: Grid, row: number, span: [number, number], height: number
 }
 
 function fillRing(grid: Grid, ring: Vec2[], height: number): void {
-  const [minX, minY, , maxY] = ringBounds(ring);
-  void minX;
+  const [, minY, , maxY] = ringBounds(ring);
   const first = Math.max(0, Math.floor((minY - grid.minY) / grid.cell));
   const last = Math.min(grid.height - 1, Math.floor((maxY - grid.minY) / grid.cell));
   for (let row = first; row <= last; row++) {
     const y = grid.minY + (row + 0.5) * grid.cell;
-    const span = spanAt(row, ring, y);
+    const span = spanAt(ring, y);
     if (span !== undefined) {
       fillRow(grid, row, span, height);
     }
@@ -124,20 +145,10 @@ function rasterize(
   return grid;
 }
 
-interface Ray {
-  x: number;
-  y: number;
-  stepX: number;
-  stepY: number;
-  drop: number;
-}
-
-function rayFor(grid: Grid, options: SunShadowOptions): Ray {
+function rayFor(options: SunShadowOptions): Ray {
   const radians = (options.heading * Math.PI) / 180;
   const elevation = (Math.max(MIN_ELEVATION, options.elevation) * Math.PI) / 180;
   return {
-    x: grid.minX,
-    y: grid.minY,
     stepX: Math.sin(radians),
     stepY: -Math.cos(radians),
     drop: Math.tan(elevation),
@@ -169,14 +180,20 @@ function castCell(grid: Grid, ray: Ray, col: number, row: number): number {
   return best;
 }
 
-function shadowFieldFor(grid: Grid, options: SunShadowOptions): ShadowField {
-  const ray = rayFor(grid, options);
-  const data = new Float32Array(grid.width * grid.height);
-  for (let row = 0; row < grid.height; row++) {
-    for (let col = 0; col < grid.width; col++) {
-      data[row * grid.width + col] = castCell(grid, ray, col, row);
-    }
+function shadowValue(state: ShadowState, index: number): number {
+  if (state.cache.stamps[index] === state.stamp) {
+    return state.data[index]!;
   }
+  const col = index % state.grid.width;
+  const row = (index - col) / state.grid.width;
+  const value = castCell(state.grid, state.ray, col, row);
+  state.cache.stamps[index] = state.stamp;
+  state.data[index] = value;
+  return value;
+}
+
+function createField(state: ShadowState): ShadowField {
+  const { grid } = state;
   return {
     shadowed(x: number, y: number, z: number): boolean {
       const col = Math.floor((x - grid.minX) / grid.cell);
@@ -184,8 +201,46 @@ function shadowFieldFor(grid: Grid, options: SunShadowOptions): ShadowField {
       if (col < 0 || row < 0 || col >= grid.width || row >= grid.height) {
         return false;
       }
-      return data[row * grid.width + col]! > z;
+      return shadowValue(state, row * grid.width + col) > z;
     },
+  };
+}
+
+function shadowFor(grid: Grid, cache: ShadowCache, options: SunShadowOptions): ShadowField {
+  if (
+    cache.lastField !== undefined &&
+    cache.lastHeading === options.heading &&
+    cache.lastElevation === options.elevation
+  ) {
+    return cache.lastField;
+  }
+  cache.generation = (cache.generation + 1) >>> 0;
+  if (cache.generation === 0) {
+    cache.stamps.fill(0);
+    cache.generation = 1;
+  }
+  const state: ShadowState = {
+    grid,
+    cache,
+    ray: rayFor(options),
+    stamp: cache.generation,
+    data: cache.values,
+  };
+  const field = createField(state);
+  cache.lastHeading = options.heading;
+  cache.lastElevation = options.elevation;
+  cache.lastField = field;
+  return field;
+}
+
+function makeCache(grid: Grid): ShadowCache {
+  return {
+    values: new Float32Array(grid.width * grid.height),
+    stamps: new Uint32Array(grid.width * grid.height),
+    generation: 0,
+    lastHeading: Number.NaN,
+    lastElevation: Number.NaN,
+    lastField: undefined,
   };
 }
 
@@ -221,5 +276,6 @@ export function buildHeightField(
     bounds,
     cell,
   );
-  return { shadow: (sun) => shadowFieldFor(grid, sun) };
+  const cache = makeCache(grid);
+  return { shadow: (sun) => shadowFor(grid, cache, sun) };
 }
