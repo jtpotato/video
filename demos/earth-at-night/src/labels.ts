@@ -6,15 +6,12 @@ import {
   demoKit,
   type EarthSunClock,
   type EarthViewOptions,
-  easeInOutCubic,
   type Frame,
   type LabelRect,
   layoutPlaceLabels,
-  lerp,
   type LonLat,
   type PlaceLabelCandidate,
   type PlaceLabelPlacement,
-  type PlaceLabelSide,
   projectEarth,
   resolveEarthSun,
   resolveEarthView,
@@ -27,14 +24,19 @@ const CHIP_FILL = 'rgba(11, 11, 14, 0.86)';
 const CHIP_BORDER = 'rgba(255, 224, 170, 0.38)';
 const FADE_IN = 0.45;
 const FADE_OUT = 0.3;
-const GLIDE = 0.36;
-const GLIDE_STEP = 0.04;
+const GLIDE_MIN = 0.75;
+const GLIDE_MAX_SPEED = 900;
+const GLIDE_EASE_PEAK = 1.875;
+const SCAN_STEP = 0.05;
+const BISECT_STEPS = 12;
+const LEADER_INSET = 10;
 const { palette, fonts, type: typeScale } = demoKit;
 
 const LABEL_SIZE = typeScale.label;
 const CHIP_HEIGHT = LABEL_SIZE * 2;
 const CHIP_PAD = LABEL_SIZE * 1.5;
 const LEADER_GAP = 52;
+const SLOT_SHIFT = CHIP_HEIGHT + 14;
 
 const LABEL_PLAN: readonly (readonly [string, number, number])[] = [
   ['Moscow', 7.4, 9.2],
@@ -50,10 +52,10 @@ const LABEL_PLAN: readonly (readonly [string, number, number])[] = [
 const SLOTS = [
   { side: 'right' as const, gap: LEADER_GAP, shift: 0 },
   { side: 'left' as const, gap: LEADER_GAP, shift: 0 },
-  { side: 'right' as const, gap: LEADER_GAP, shift: -CHIP_HEIGHT - 14 },
-  { side: 'right' as const, gap: LEADER_GAP, shift: CHIP_HEIGHT + 14 },
-  { side: 'left' as const, gap: LEADER_GAP, shift: -CHIP_HEIGHT - 14 },
-  { side: 'left' as const, gap: LEADER_GAP, shift: CHIP_HEIGHT + 14 },
+  { side: 'right' as const, gap: LEADER_GAP, shift: -SLOT_SHIFT },
+  { side: 'right' as const, gap: LEADER_GAP, shift: SLOT_SHIFT },
+  { side: 'left' as const, gap: LEADER_GAP, shift: -SLOT_SHIFT },
+  { side: 'left' as const, gap: LEADER_GAP, shift: SLOT_SHIFT },
 ];
 
 const LABEL_STYLE = {
@@ -85,8 +87,24 @@ interface LabelData {
 interface Sample {
   anchor: [number, number];
   rect: LabelRect;
-  side: PlaceLabelSide;
   alpha: number;
+}
+
+interface Glide {
+  label: CityLabel;
+  at: number;
+  before: [number, number];
+  delta: [number, number];
+  duration: number;
+}
+
+interface Change {
+  label: CityLabel;
+  from: number;
+  to: number;
+  before: Sample;
+  after: Sample;
+  time: number;
 }
 
 const widths = new Map<string, number>();
@@ -176,7 +194,6 @@ function sampleOf(placement: PlaceLabelPlacement<LabelData>): Sample | undefined
   return {
     anchor: placement.anchor,
     rect: placement.rect,
-    side: placement.side,
     alpha: data.alpha,
   };
 }
@@ -219,45 +236,126 @@ function sameOffset(a: readonly [number, number], b: readonly [number, number]):
   return Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
 }
 
-function glideFrom(sample: Sample, past: Sample, since: number): [number, number] {
-  const target = offsetOf(sample);
-  const from = offsetOf(past);
-  const progress = easeInOutCubic(clamp01(since / GLIDE));
-  return [lerp(from[0], target[0], progress), lerp(from[1], target[1], progress)];
+function smootherstep(progress: number): number {
+  const u = clamp01(progress);
+  return u * u * u * (u * (u * 6 - 15) + 10);
 }
 
-function glideOffset(
+function glideDuration(delta: readonly [number, number]): number {
+  const distance = Math.hypot(delta[0], delta[1]);
+  return Math.max(GLIDE_MIN, (GLIDE_EASE_PEAK * distance) / GLIDE_MAX_SPEED);
+}
+
+function scanHorizon(f: Frame, list: readonly CityLabel[]): number {
+  let widest = 0;
+  for (const label of list) {
+    widest = Math.max(widest, chipWidth(f, labelText(label.place)));
+  }
+  const span = Math.hypot(widest + LEADER_GAP * 2, SLOT_SHIFT * 2);
+  return Math.max(GLIDE_MIN, (GLIDE_EASE_PEAK * span) / GLIDE_MAX_SPEED);
+}
+
+function refineChange(
   f: Frame,
   list: readonly CityLabel[],
   scene: LabelScene,
-  entry: { label: CityLabel; sample: Sample },
-): [number, number] {
-  const target = offsetOf(entry.sample);
-  const steps = Math.ceil(GLIDE / GLIDE_STEP);
-  for (let step = 1; step <= steps; step++) {
-    const past = placementsAt(f, list, scene, f.time - step * GLIDE_STEP).get(entry.label);
-    if (!past) {
-      break;
+  change: Change,
+): Glide | undefined {
+  const before = offsetOf(change.before);
+  let lo = change.from;
+  let hi = change.to;
+  for (let step = 0; step < BISECT_STEPS; step++) {
+    const mid = (lo + hi) / 2;
+    const sample = placementsAt(f, list, scene, mid).get(change.label);
+    if (sample && sameOffset(offsetOf(sample), before)) {
+      lo = mid;
+    } else {
+      hi = mid;
     }
-    if (sameOffset(offsetOf(past), target)) {
-      continue;
-    }
-    return glideFrom(entry.sample, past, (step - 1) * GLIDE_STEP);
   }
-  return target;
+  const at = (lo + hi) / 2;
+  const after = offsetOf(change.after);
+  const delta: [number, number] = [after[0] - before[0], after[1] - before[1]];
+  const duration = glideDuration(delta);
+  if (at > change.time + duration) {
+    return undefined;
+  }
+  return { label: change.label, at, before, delta, duration };
 }
 
-function drawLeader(f: Frame, { anchor, rect, side }: Sample, alpha: number): void {
-  if (side !== 'left' && side !== 'right') {
-    return;
+function scanGlides(
+  f: Frame,
+  list: readonly CityLabel[],
+  scene: LabelScene,
+  time: number,
+): Glide[] {
+  const horizon = scanHorizon(f, list);
+  const start = placementsAt(f, list, scene, time);
+  const glides: Glide[] = [];
+  let previous = start;
+  let from = time;
+  const last = Math.ceil((time + horizon) / SCAN_STEP) + 1;
+  for (let index = Math.floor(time / SCAN_STEP) + 1; index <= last; index++) {
+    const to = index * SCAN_STEP;
+    const current = placementsAt(f, list, scene, to);
+    for (const label of start.keys()) {
+      const before = previous.get(label);
+      const after = current.get(label);
+      if (!before || !after || sameOffset(offsetOf(before), offsetOf(after))) {
+        continue;
+      }
+      const glide = refineChange(f, list, scene, { label, from, to, before, after, time });
+      if (glide) {
+        glides.push(glide);
+      }
+    }
+    previous = current;
+    from = to;
   }
-  const edgeX = side === 'right' ? rect.x - 10 : rect.x + rect.width + 10;
-  f.line(anchor, [edgeX, rect.y + rect.height / 2], {
+  return glides;
+}
+
+function glidedOffset(
+  sample: Sample,
+  glides: readonly Glide[],
+  label: CityLabel,
+  time: number,
+): [number, number] {
+  const offset = offsetOf(sample);
+  let x = offset[0];
+  let y = offset[1];
+  for (const glide of glides) {
+    if (glide.label !== label) {
+      continue;
+    }
+    const boundary = Math.abs(time - glide.at) < 0.001;
+    if (boundary ? !sameOffset(offset, glide.before) : time >= glide.at) {
+      continue;
+    }
+    const progress = smootherstep((time - glide.at + glide.duration) / glide.duration);
+    x += glide.delta[0] * progress;
+    y += glide.delta[1] * progress;
+  }
+  return [x, y];
+}
+
+function clampSpan(value: number, lo: number, hi: number): number {
+  return Math.min(Math.max(value, lo), hi);
+}
+
+function drawLeader(f: Frame, sample: Sample, rect: LabelRect, alpha: number): void {
+  const centerY = rect.y + rect.height / 2;
+  const endX = clampSpan(
+    sample.anchor[0],
+    rect.x - LEADER_INSET,
+    rect.x + rect.width + LEADER_INSET,
+  );
+  f.line(sample.anchor, [endX, centerY], {
     stroke: palette.accent,
     width: 2,
     alpha: alpha * 0.8,
   });
-  f.circle(anchor, 5, { fill: palette.accent, stroke: palette.ink, width: 2, alpha });
+  f.circle(sample.anchor, 5, { fill: palette.accent, stroke: palette.ink, width: 2, alpha });
 }
 
 export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: LabelScene): void {
@@ -265,19 +363,23 @@ export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: Labe
     return;
   }
   const samples = placementsAt(f, list, scene, f.time);
+  if (samples.size === 0) {
+    return;
+  }
+  const glides = scanGlides(f, list, scene, f.time);
   for (const [label, sample] of samples) {
     if (sample.alpha <= 0.02) {
       continue;
     }
-    const offset = glideOffset(f, list, scene, { label, sample });
+    const offset = glidedOffset(sample, glides, label, f.time);
     const rect: LabelRect = {
       x: sample.anchor[0] + offset[0],
       y: sample.anchor[1] + offset[1],
       width: sample.rect.width,
       height: sample.rect.height,
     };
+    drawLeader(f, sample, rect, sample.alpha);
     drawChip(f, labelText(label.place), rect, { alpha: sample.alpha });
-    drawLeader(f, { ...sample, rect }, sample.alpha);
   }
 }
 
