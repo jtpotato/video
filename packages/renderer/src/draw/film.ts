@@ -74,7 +74,8 @@ export function filmLook(overrides: Partial<FilmLook> = {}): FilmLook {
 }
 
 const MAX_SURFACES = 12;
-const GRAIN_TILE = 1024;
+const GRAIN_TILE = 512;
+const GRAIN_SLOTS = 16;
 const GRAIN_GAIN = 2.6;
 const BLOOM_GAIN = 9;
 const HALATION_GAIN = 7;
@@ -233,13 +234,13 @@ function drawChromatic(
   reset(frame.ctx);
 }
 
-function drawSoftness(frame: Frame, offsetPx: number): void {
+function drawSoftness(frame: Frame, plate: OffscreenSurface, offsetPx: number): void {
   if (!(offsetPx > 0)) {
     return;
   }
   reset(frame.ctx);
   frame.ctx.globalAlpha = 0.5;
-  frame.ctx.drawImage(frame.ctx.canvas, offsetPx, offsetPx);
+  frame.ctx.drawImage(plate.canvas, offsetPx, offsetPx);
   reset(frame.ctx);
 }
 
@@ -352,60 +353,51 @@ function depthMask(depth: DepthField, lens: PhotoLens, focus: number, maxBlur: n
 }
 
 function drawDepthOfField(options: DepthOptions): void {
-  const { frame, scratch, request, scale } = options;
+  const { frame, request, scale } = options;
   const blur = depthBlurOf(request, scale);
   if (!blur || !depthMask(blur.depth, blur.lens, blur.focus, blur.maxBlur)) {
     return;
   }
   const mask = surface('dofmask', blur.depth.cols, blur.depth.rows);
-  if (!mask) {
+  const div = blur.maxBlur > 6 * scale ? 4 : 2;
+  const sw = Math.max(4, Math.ceil(frame.width / div));
+  const sh = Math.max(4, Math.ceil(frame.height / div));
+  const small = surface('dofsmall', sw, sh);
+  if (!mask || !small) {
     return;
   }
-  snapshot(scratch, frame.ctx, frame.size);
-  if (
-    !blurCanvasRegion(
-      scratch.ctx,
-      { sx: 0, sy: 0, sw: frame.width, sh: frame.height },
-      blur.maxBlur,
-    )
-  ) {
-    return;
-  }
-  scratch.ctx.globalCompositeOperation = 'destination-in';
-  scratch.ctx.drawImage(
-    mask.canvas,
-    0,
-    0,
-    blur.depth.cols,
-    blur.depth.rows,
-    0,
-    0,
-    frame.width,
-    frame.height,
-  );
-  reset(scratch.ctx);
+  reset(small.ctx);
+  small.ctx.imageSmoothingEnabled = true;
+  small.ctx.clearRect(0, 0, sw, sh);
+  small.ctx.drawImage(frame.ctx.canvas, 0, 0, frame.width, frame.height, 0, 0, sw, sh);
+  small.ctx.globalCompositeOperation = 'destination-in';
+  small.ctx.drawImage(mask.canvas, 0, 0, blur.depth.cols, blur.depth.rows, 0, 0, sw, sh);
+  reset(small.ctx);
   reset(frame.ctx);
-  frame.ctx.drawImage(scratch.canvas, 0, 0, frame.width, frame.height);
-}
-
-function shutterTaps(length: number): number {
-  return Math.max(2, Math.min(8, Math.ceil(length / 1.5)));
+  frame.ctx.imageSmoothingEnabled = false;
+  frame.ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, frame.width, frame.height);
+  frame.ctx.imageSmoothingEnabled = true;
 }
 
 function drawShutter(frame: Frame, scratch: OffscreenSurface, motion: Vec2): void {
   const length = Math.hypot(motion[0], motion[1]);
-  if (length < 0.35) {
+  const reach = Math.round(length);
+  if (reach < 1) {
     return;
   }
   snapshot(scratch, frame.ctx, frame.size);
   reset(frame.ctx);
   frame.ctx.clearRect(0, 0, frame.width, frame.height);
-  const taps = shutterTaps(length);
+  const taps = Math.max(2, Math.min(6, reach + 1));
+  const ux = motion[0] / length;
+  const uy = motion[1] / length;
   frame.ctx.globalCompositeOperation = 'lighter';
   frame.ctx.globalAlpha = 1 / taps;
   for (let i = 0; i < taps; i++) {
     const t = i / (taps - 1) - 0.5;
-    frame.ctx.drawImage(scratch.canvas, t * motion[0], t * motion[1], frame.width, frame.height);
+    const ox = Math.round(t * reach * ux);
+    const oy = Math.round(t * reach * uy);
+    frame.ctx.drawImage(scratch.canvas, ox, oy);
   }
   reset(frame.ctx);
 }
@@ -455,10 +447,24 @@ function drawGlow(frame: Frame, look: FilmLook): void {
   const target = small.ctx.createImageData(sw, sh);
   paintGlow(source, target, look);
   small.ctx.putImageData(target, 0, 0);
+  compositeGlow(frame, small, sw, sh);
+}
+
+function compositeGlow(frame: Frame, small: OffscreenSurface, sw: number, sh: number): void {
+  const mw = Math.max(4, Math.ceil(frame.width / 2));
+  const mh = Math.max(4, Math.ceil(frame.height / 2));
+  const mid = surface('glowmid', mw, mh);
+  if (!mid) {
+    return;
+  }
+  reset(mid.ctx);
+  mid.ctx.imageSmoothingEnabled = true;
+  mid.ctx.clearRect(0, 0, mw, mh);
+  mid.ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, mw, mh);
   reset(frame.ctx);
   frame.ctx.imageSmoothingEnabled = false;
   frame.ctx.globalCompositeOperation = 'lighter';
-  frame.ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, frame.width, frame.height);
+  frame.ctx.drawImage(mid.canvas, 0, 0, mw, mh, 0, 0, frame.width, frame.height);
   reset(frame.ctx);
   frame.ctx.imageSmoothingEnabled = true;
 }
@@ -475,30 +481,27 @@ function drawContrast(frame: Frame, look: FilmLook): void {
   reset(frame.ctx);
 }
 
-function overlayColour(look: FilmLook): [number, number, number] {
-  const warm = look.printWarmth * 4 + look.toeWarmth * 1.5;
-  const r = warm >= 0 ? 255 : 255 - Math.min(200, -warm * 180);
-  const g = 255 - Math.min(120, Math.abs(warm) * 90);
-  const b = warm >= 0 ? 255 - Math.min(200, warm * 220) : 255;
-  return [r, g, b];
-}
-
 function paintGradeOverlay(image: ImageData, size: Size, look: FilmLook): void {
   const data = image.data;
-  const [cr, cg, cb] = overlayColour(look);
   const halfW = size.width / 2;
   const halfH = size.height / 2;
   const diagonal = halfW * halfW + halfH * halfH;
+  const lift = Math.max(0, look.toeLift);
+  const wr = 1;
+  const wg = Math.max(0, 1 - 0.28 * look.toeWarmth - 0.25 * look.printWarmth);
+  const wb = Math.max(0, 1 - 0.55 * look.toeWarmth - 0.7 * look.printWarmth);
   for (let y = 0; y < size.height; y++) {
     const dy = (y - halfH) * (y - halfH);
     for (let x = 0; x < size.width; x++) {
       const dx = (x - halfW) * (x - halfW);
       const falloff = Math.min(1, (dx + dy) / diagonal);
-      const alpha = Math.max(0, Math.min(1, look.toeLift + look.vignette * falloff * falloff));
+      const vignette = Math.max(0, Math.min(1, look.vignette * falloff * falloff));
+      const alpha = Math.min(1, vignette + lift);
+      const ratio = alpha > 1e-5 ? Math.min(1, lift / alpha) : 0;
       const index = (y * size.width + x) * 4;
-      data[index] = cr;
-      data[index + 1] = cg;
-      data[index + 2] = cb;
+      data[index] = Math.round(255 * wr * ratio);
+      data[index + 1] = Math.round(255 * wg * ratio);
+      data[index + 2] = Math.round(255 * wb * ratio);
       data[index + 3] = Math.round(alpha * 255);
     }
   }
@@ -531,12 +534,12 @@ function gradeOverlay(size: Size, look: FilmLook): OffscreenSurface | undefined 
 }
 
 function drawSpatialGrade(frame: Frame, look: FilmLook): void {
-  if (
-    !(look.vignette > 0) &&
-    !(look.toeLift > 0) &&
-    !(Math.abs(look.printWarmth) > 0) &&
-    !(Math.abs(look.toeWarmth) > 0)
-  ) {
+  const active =
+    look.vignette > 0 ||
+    look.toeLift > 0 ||
+    Math.abs(look.printWarmth) > 0.0001 ||
+    Math.abs(look.toeWarmth) > 0.0001;
+  if (!active) {
     return;
   }
   const overlay = gradeOverlay(frame.size, look);
@@ -562,7 +565,7 @@ interface GrainStyle {
 function paintGrain(image: ImageData, style: GrainStyle): void {
   const { seed, cell, chroma, bias } = style;
   const data = image.data;
-  const state = { value: (seed & 3) * 2654435761 + 17 };
+  const state = { value: ((seed % GRAIN_SLOTS) + 1) * 2654435761 + 17 };
   const columns = Math.ceil(GRAIN_TILE / cell);
   const rows = Math.ceil(GRAIN_TILE / cell);
   const rgb = new Uint8Array(columns * rows * 3);
@@ -587,7 +590,7 @@ function paintGrain(image: ImageData, style: GrainStyle): void {
 }
 
 function grainTile(style: GrainStyle): OffscreenSurface | undefined {
-  const key = `${style.seed & 3}|${style.cell}|${style.chroma}|${Math.round(style.bias)}`;
+  const key = `${style.seed % GRAIN_SLOTS}|${style.cell}|${style.chroma}|${Math.round(style.bias)}`;
   const hit = grainTiles.get(key);
   if (hit) {
     return hit;
@@ -600,7 +603,7 @@ function grainTile(style: GrainStyle): OffscreenSurface | undefined {
   paintGrain(image, style);
   created.ctx.putImageData(image, 0, 0);
   grainTiles.set(key, created);
-  evict(grainTiles, 12);
+  evict(grainTiles, 24);
   return created;
 }
 
@@ -608,7 +611,7 @@ function flickerDelta(look: FilmLook, seed: number): number {
   if (!(look.exposureFlicker > 0.0001)) {
     return 0;
   }
-  return look.exposureFlicker * (noise(seed & 3, 3) * 2 - 1);
+  return look.exposureFlicker * (noise(seed % GRAIN_SLOTS, 3) * 2 - 1);
 }
 
 function drawFlickerFill(frame: Frame, delta: number): void {
@@ -649,6 +652,35 @@ function drawNativeGrain(frame: Frame, look: FilmLook, seed: number, scale: numb
   }
 }
 
+interface PixelGrade {
+  sat: number;
+  grain: number;
+  flicker: number;
+  state: { value: number };
+}
+
+function gradePixel(p: number, grade: PixelGrade): number {
+  const { sat, grain, flicker, state } = grade;
+  let r = p & 255;
+  let g = (p >> 8) & 255;
+  let b = (p >> 16) & 255;
+  const luma = (r * 54 + g * 183 + b * 19) >> 8;
+  r += ((luma - r) * sat) >> 8;
+  g += ((luma - g) * sat) >> 8;
+  b += ((luma - b) * sat) >> 8;
+  r += flicker;
+  g += flicker;
+  b += flicker;
+  if (grain > 0) {
+    state.value = (Math.imul(state.value, 1664525) + 1013904223) | 0;
+    const n = (((state.value >>> 24) - 128) * grain) / 128;
+    r += n;
+    g += n;
+    b += n;
+  }
+  return 0xff000000 | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+}
+
 function drawPixelGrade(frame: Frame, look: FilmLook, seed: number): boolean {
   if (!(look.subtractiveSat > 0.004)) {
     return false;
@@ -662,25 +694,16 @@ function drawPixelGrade(frame: Frame, look: FilmLook, seed: number): boolean {
   const image = frame.ctx.getImageData(0, 0, frame.width, frame.height);
   const pixels = new Uint32Array(image.data.buffer);
   const sat = Math.round(look.subtractiveSat * 256);
-  let state = (seed * 2654435761 + 12345) | 0;
   const grain = look.grain * GRAIN_GAIN * 4;
+  const flicker = flickerDelta(look, seed) * 255;
+  const grade: PixelGrade = {
+    sat,
+    grain,
+    flicker,
+    state: { value: (seed * 2654435761 + 12345) | 0 },
+  };
   for (let i = 0; i < pixels.length; i++) {
-    const p = pixels[i]!;
-    let r = p & 255;
-    let g = (p >> 8) & 255;
-    let b = (p >> 16) & 255;
-    const luma = (r * 54 + g * 183 + b * 19) >> 8;
-    r += ((luma - r) * sat) >> 8;
-    g += ((luma - g) * sat) >> 8;
-    b += ((luma - b) * sat) >> 8;
-    if (grain > 0) {
-      state = (Math.imul(state, 1664525) + 1013904223) | 0;
-      const n = (((state >>> 24) - 128) * grain) / 128;
-      r += n;
-      g += n;
-      b += n;
-    }
-    pixels[i] = 0xff000000 | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    pixels[i] = gradePixel(pixels[i]!, grade);
   }
   frame.ctx.putImageData(image, 0, 0);
   return true;
@@ -710,7 +733,7 @@ function drawLensGroup(options: {
   if (aberration > 0.01) {
     drawChromatic(frame, plate, scratch, aberration);
   }
-  drawSoftness(frame, softOffset(look, scale));
+  drawSoftness(frame, plate, softOffset(look, scale));
 }
 
 export function drawFilmLook(frame: Frame, request: FilmFrame): void {

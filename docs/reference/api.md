@@ -494,7 +494,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L716)
+- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L739)
 - `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L36)
 - `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L72)
 - `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L9)

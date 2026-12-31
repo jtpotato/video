@@ -35,7 +35,7 @@ export function movingScene(look?: Partial<FilmLook>) {
     duration: 2,
     camera: [
       [0, { x: 0, y: 0, zoom: 1.4 }],
-      [2, { x: 160, y: 60, zoom: 1.7 }, (t: number) => t * t],
+      [2, { x: 640, y: 200, zoom: 1.9 }, (t: number) => t * t],
     ],
     ...(look === undefined ? {} : { look }),
     render: [
