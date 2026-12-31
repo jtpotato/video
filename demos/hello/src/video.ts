@@ -2,11 +2,12 @@
 
 import {
   type Camera,
-  demoKit,
+  createOffscreenSurface,
   demoTheme,
   type Easing,
   filmLook,
   type Frame,
+  platformEpoch,
   timeline,
   titleBlock,
   type Vec2,
@@ -26,11 +27,25 @@ const INK = '#07090d';
 const cues = timeline({ intro: 0, orbit: 0.5, outro: 5.6 });
 
 type Rgb = readonly [number, number, number];
+type ColorStop = readonly [number, string];
 
-interface ToneStop {
-  at: number;
+interface Sprite {
+  canvas: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+interface RingLayer {
   rgb: Rgb;
   alpha: number;
+  width: number;
+}
+
+interface RingArc {
+  from: number;
+  to: number;
+  layers: readonly RingLayer[];
+  taper?: boolean;
 }
 
 function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
@@ -55,126 +70,282 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
 
 const GLIDE = cubicBezier(0.42, 0.0, 0.18, 1.0);
 
-function mixRgb(a: Rgb, b: Rgb, k: number): Rgb {
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-}
-
-function sampleTone(stops: readonly ToneStop[], t: number): ToneStop {
-  if (t <= stops[0]!.at) {
-    return stops[0]!;
-  }
-  for (let i = 1; i < stops.length; i++) {
-    const hi = stops[i]!;
-    if (t <= hi.at) {
-      const lo = stops[i - 1]!;
-      const k = (t - lo.at) / (hi.at - lo.at);
-      return { at: t, rgb: mixRgb(lo.rgb, hi.rgb, k), alpha: lo.alpha + (hi.alpha - lo.alpha) * k };
-    }
-  }
-  return stops[stops.length - 1]!;
-}
-
 function css(rgb: Rgb, alpha: number): string {
   const [r, g, b] = [Math.round(rgb[0]), Math.round(rgb[1]), Math.round(rgb[2])];
   return alpha >= 0.999 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
 }
 
-interface Shade {
-  center: Vec2;
-  radius: number;
-  stops: readonly ToneStop[];
-  steps: number;
-}
-
-function radialTone(f: Frame, shade: Shade): void {
-  const { center, radius, stops, steps } = shade;
-  for (let i = 0; i < steps; i++) {
-    const t = 1 - i / steps;
-    f.circle(center, radius * t, { fill: css(sampleTone(stops, t).rgb, 1) });
+function radialPaint(
+  ctx: CanvasRenderingContext2D,
+  inner: number,
+  outer: number,
+  stops: readonly ColorStop[],
+): CanvasGradient {
+  const gradient = ctx.createRadialGradient(0, 0, inner, 0, 0, outer);
+  for (const [offset, color] of stops) {
+    gradient.addColorStop(offset, color);
   }
+  return gradient;
 }
 
-function radialGlow(f: Frame, rgb: Rgb, shade: Shade): void {
-  const { center, radius, stops, steps } = shade;
-  let covered = 0;
-  for (let i = steps; i >= 0; i--) {
-    const t = i / steps;
-    const target = sampleTone(stops, t).alpha;
-    if (target <= covered + 0.002) {
-      continue;
+const SPRITES = new Map<string, Sprite>();
+
+function sprite(
+  key: string,
+  width: number,
+  height: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): Sprite | undefined {
+  const fullKey = `${platformEpoch()}:${key}`;
+  const hit = SPRITES.get(fullKey);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const surface = createOffscreenSurface(Math.ceil(width), Math.ceil(height));
+  if (surface === undefined) {
+    return undefined;
+  }
+  surface.ctx.save();
+  paint(surface.ctx);
+  surface.ctx.restore();
+  const built = {
+    canvas: surface.canvas,
+    width: Math.ceil(width),
+    height: Math.ceil(height),
+  };
+  SPRITES.set(fullKey, built);
+  return built;
+}
+
+function blit(f: Frame, shot: Sprite | undefined, at: Vec2, scale = 1): boolean {
+  if (shot === undefined) {
+    return false;
+  }
+  f.image(shot.canvas, at, {
+    width: shot.width * scale,
+    height: shot.height * scale,
+  });
+  return true;
+}
+
+function backdropSprite(): Sprite | undefined {
+  return sprite('backdrop', W, H, (ctx) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0c131c');
+    bg.addColorStop(0.5, '#0a1018');
+    bg.addColorStop(1, '#05070a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.translate(ORB[0], ORB[1] - 30);
+    ctx.fillStyle = radialPaint(ctx, 0, 900, [
+      [0, 'rgba(52,98,124,0.5)'],
+      [0.5, 'rgba(52,98,124,0.23)'],
+      [1, 'rgba(52,98,124,0)'],
+    ]);
+    ctx.fillRect(-ORB[0], -(ORB[1] - 30), W, H);
+  });
+}
+
+function haloSize(): number {
+  return Math.ceil(ORB_R * 2.7 * 2);
+}
+
+function haloSprite(): Sprite | undefined {
+  const size = haloSize();
+  return sprite('halo', size, size, (ctx) => {
+    ctx.translate(size / 2, size / 2);
+    ctx.fillStyle = radialPaint(ctx, 0, size / 2, [
+      [0, 'rgba(255,140,56,0.2)'],
+      [0.4, 'rgba(255,130,50,0.08)'],
+      [1, 'rgba(255,120,44,0)'],
+    ]);
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+  });
+}
+
+function paintOrbRim(ctx: CanvasRenderingContext2D): void {
+  const span = 1.35;
+  const radius = ORB_R - 8;
+  const segments = 72;
+  for (let i = 0; i < segments; i++) {
+    const a0 = -span + (span * 2 * i) / segments;
+    const a1 = -span + (span * 2 * (i + 1)) / segments;
+    const falloff = Math.cos(((a0 + a1) / 2 / span) * (Math.PI / 2)) ** 2;
+    const layers: readonly RingLayer[] = [
+      { rgb: [120, 206, 248], alpha: 0.07, width: 26 },
+      { rgb: [150, 222, 255], alpha: 0.16, width: 14 },
+      { rgb: [190, 238, 255], alpha: 0.34, width: 6 },
+      { rgb: [220, 246, 255], alpha: 0.55, width: 2.5 },
+    ];
+    for (const layer of layers) {
+      ctx.strokeStyle = css(layer.rgb, layer.alpha * falloff);
+      ctx.lineWidth = layer.width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, a0, a1);
+      ctx.stroke();
     }
-    const alpha = 1 - (1 - target) / (1 - covered);
-    f.circle(center, Math.max(0.02, radius * t), { fill: css(rgb, alpha) });
-    covered = target;
   }
 }
 
-const BACKDROP_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [12, 19, 28], alpha: 1 },
-  { at: 0.5, rgb: [10, 16, 24], alpha: 1 },
-  { at: 1, rgb: [5, 7, 10], alpha: 1 },
+function orbSize(): number {
+  return ORB_R * 2 + 8;
+}
+
+const ORB_BODY_STOPS: readonly ColorStop[] = [
+  [0, '#f7e7c9'],
+  [0.1, '#f7e0b4'],
+  [0.28, '#ffbe62'],
+  [0.5, '#e07c2c'],
+  [0.72, '#8a3d1a'],
+  [0.9, '#3a1a11'],
+  [1, '#170c0b'],
 ];
-const CYCLORAMA_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [52, 98, 124], alpha: 0.5 },
-  { at: 0.5, rgb: [52, 98, 124], alpha: 0.23 },
-  { at: 1, rgb: [52, 98, 124], alpha: 0 },
-];
-const POOL_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 158, 72], alpha: 0.2 },
-  { at: 0.45, rgb: [255, 130, 50], alpha: 0.07 },
-  { at: 1, rgb: [255, 120, 44], alpha: 0 },
-];
-const SHADOW_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [0, 0, 0], alpha: 0.62 },
-  { at: 0.6, rgb: [0, 0, 0], alpha: 0.28 },
-  { at: 1, rgb: [0, 0, 0], alpha: 0 },
-];
-const HALO_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 140, 56], alpha: 0.2 },
-  { at: 0.4, rgb: [255, 130, 50], alpha: 0.08 },
-  { at: 1, rgb: [255, 120, 44], alpha: 0 },
-];
-const ORB_BODY_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 248, 236], alpha: 1 },
-  { at: 0.1, rgb: [255, 228, 180], alpha: 1 },
-  { at: 0.28, rgb: [255, 190, 98], alpha: 1 },
-  { at: 0.5, rgb: [224, 124, 44], alpha: 1 },
-  { at: 0.72, rgb: [138, 61, 26], alpha: 1 },
-  { at: 0.9, rgb: [58, 26, 17], alpha: 1 },
-  { at: 1, rgb: [23, 12, 11], alpha: 1 },
-];
-const BOUNCE_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 138, 58], alpha: 0.34 },
-  { at: 1, rgb: [255, 138, 58], alpha: 0 },
-];
-const SPEC_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 252, 244], alpha: 0.96 },
-  { at: 0.45, rgb: [255, 246, 226], alpha: 0.4 },
-  { at: 1, rgb: [255, 246, 226], alpha: 0 },
-];
-const SAT_HALO_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 196, 120], alpha: 0.5 },
-  { at: 0.4, rgb: [255, 160, 70], alpha: 0.16 },
-  { at: 1, rgb: [255, 150, 60], alpha: 0 },
-];
-const SAT_BODY_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 250, 240], alpha: 1 },
-  { at: 0.3, rgb: [255, 213, 133], alpha: 1 },
-  { at: 0.7, rgb: [221, 124, 44], alpha: 1 },
-  { at: 1, rgb: [92, 38, 15], alpha: 1 },
-];
-const MOTE_WARM_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [255, 206, 150], alpha: 0.5 },
-  { at: 0.35, rgb: [255, 180, 110], alpha: 0.18 },
-  { at: 1, rgb: [255, 160, 90], alpha: 0 },
-];
-const MOTE_COOL_STOPS: readonly ToneStop[] = [
-  { at: 0, rgb: [170, 220, 250], alpha: 0.42 },
-  { at: 0.35, rgb: [120, 180, 220], alpha: 0.15 },
-  { at: 1, rgb: [100, 160, 210], alpha: 0 },
-];
-const RING_GLOW = { stroke: 'rgba(255,196,120,0.16)', width: 10 };
-const RING_CORE = { stroke: 'rgba(255,220,172,0.75)', width: 2.4 };
+
+function paintOrbBody(ctx: CanvasRenderingContext2D, size: number): void {
+  const body = ctx.createRadialGradient(
+    -ORB_R * 0.34,
+    -ORB_R * 0.38,
+    0,
+    -ORB_R * 0.34,
+    -ORB_R * 0.38,
+    ORB_R * 1.42,
+  );
+  for (const [offset, color] of ORB_BODY_STOPS) {
+    body.addColorStop(offset, color);
+  }
+  ctx.fillStyle = body;
+  ctx.fillRect(-size / 2, -size / 2, size, size);
+  ctx.save();
+  ctx.translate(ORB_R * 0.02, ORB_R * 0.62);
+  ctx.fillStyle = radialPaint(ctx, 0, ORB_R * 0.58, [
+    [0, 'rgba(255,138,58,0.34)'],
+    [1, 'rgba(255,138,58,0)'],
+  ]);
+  ctx.fillRect(-ORB_R, -ORB_R, ORB_R * 2, ORB_R * 2);
+  ctx.restore();
+}
+
+function paintOrbSpecular(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.translate(-ORB_R * 0.36, -ORB_R * 0.4);
+  ctx.rotate(-0.5);
+  ctx.scale(1, 0.58);
+  ctx.fillStyle = radialPaint(ctx, 0, 38, [
+    [0, 'rgba(250,240,220,0.55)'],
+    [0.4, 'rgba(250,236,210,0.28)'],
+    [1, 'rgba(250,236,210,0)'],
+  ]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function orbSprite(): Sprite | undefined {
+  const size = orbSize();
+  return sprite('orb', size, size, (ctx) => {
+    ctx.translate(size / 2, size / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, ORB_R, 0, Math.PI * 2);
+    ctx.clip();
+    paintOrbBody(ctx, size);
+    paintOrbRim(ctx);
+    paintOrbSpecular(ctx);
+  });
+}
+
+function satelliteSprite(): Sprite | undefined {
+  return sprite('satellite', 192, 192, (ctx) => {
+    ctx.translate(96, 96);
+    ctx.fillStyle = radialPaint(ctx, 0, 84, [
+      [0, 'rgba(255,186,110,0.32)'],
+      [0.35, 'rgba(255,160,76,0.11)'],
+      [0.7, 'rgba(255,150,60,0.03)'],
+      [1, 'rgba(255,150,60,0)'],
+    ]);
+    ctx.fillRect(-96, -96, 192, 192);
+    ctx.save();
+    ctx.translate(-4, -5);
+    ctx.fillStyle = radialPaint(ctx, 0, 19, [
+      [0, '#fff3dc'],
+      [0.3, '#ffd085'],
+      [0.68, '#d8742a'],
+      [1, '#4a1e0c'],
+    ]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.clip();
+    const rim = ctx.createLinearGradient(14, 0, -8, 0);
+    rim.addColorStop(0, 'rgba(196,240,255,0.72)');
+    rim.addColorStop(0.45, 'rgba(150,220,255,0.24)');
+    rim.addColorStop(1, 'rgba(150,220,255,0)');
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+const FLOOR_W = 1040;
+const FLOOR_H = 420;
+const FLOOR_TOP = 476;
+
+function floorSprite(): Sprite | undefined {
+  return sprite('floor', FLOOR_W, FLOOR_H, (ctx) => {
+    ctx.save();
+    ctx.translate(520, 330);
+    ctx.scale(1, 0.28);
+    ctx.fillStyle = radialPaint(ctx, 0, 430, [
+      [0, 'rgba(255,158,72,0.2)'],
+      [0.45, 'rgba(255,130,50,0.07)'],
+      [1, 'rgba(255,120,44,0)'],
+    ]);
+    ctx.fillRect(-520, -330, 1040, 660);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(520, 300);
+    ctx.scale(1, 0.24);
+    ctx.fillStyle = radialPaint(ctx, 0, 210, [
+      [0, 'rgba(0,0,0,0.5)'],
+      [0.6, 'rgba(0,0,0,0.22)'],
+      [1, 'rgba(0,0,0,0)'],
+    ]);
+    ctx.fillRect(-520, -300, 1040, 600);
+    ctx.restore();
+  });
+}
+
+function moteSprite(cool: boolean): Sprite | undefined {
+  const key = cool ? 'mote-cool' : 'mote-warm';
+  return sprite(key, 96, 96, (ctx) => {
+    ctx.translate(48, 48);
+    ctx.fillStyle = radialPaint(
+      ctx,
+      0,
+      48,
+      cool
+        ? [
+            [0, 'rgba(170,220,250,0.3)'],
+            [0.35, 'rgba(120,180,220,0.09)'],
+            [1, 'rgba(100,160,210,0)'],
+          ]
+        : [
+            [0, 'rgba(255,206,150,0.34)'],
+            [0.35, 'rgba(255,180,110,0.11)'],
+            [1, 'rgba(255,160,90,0)'],
+          ],
+    );
+    ctx.fillRect(-48, -48, 96, 96);
+  });
+}
 
 interface Mote {
   x: number;
@@ -192,12 +363,12 @@ function makeMotes(): Mote[] {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 4294967296;
   };
-  return Array.from({ length: 26 }, (_, i) => {
-    const front = i >= 18;
+  return Array.from({ length: 12 }, (_, i) => {
+    const front = i >= 8;
     return {
       x: next() * W,
       y: next() * H,
-      r: (front ? 2.2 : 1) * (14 + next() * 34),
+      r: (front ? 1.8 : 1) * (10 + next() * 26),
       vx: (next() - 0.5) * 18,
       vy: front ? 24 + next() * 26 : 5 + next() * 14,
       front,
@@ -207,6 +378,17 @@ function makeMotes(): Mote[] {
 }
 
 const MOTES = makeMotes();
+
+const RING_BACK: readonly RingLayer[] = [
+  { rgb: [255, 190, 120], alpha: 0.05, width: 26 },
+  { rgb: [255, 200, 132], alpha: 0.09, width: 12 },
+  { rgb: [212, 176, 130], alpha: 0.42, width: 2.2 },
+];
+const RING_FRONT: readonly RingLayer[] = [
+  { rgb: [255, 196, 124], alpha: 0.08, width: 28 },
+  { rgb: [255, 208, 144], alpha: 0.15, width: 13 },
+  { rgb: [255, 226, 180], alpha: 0.88, width: 2.6 },
+];
 
 function parallax(camera: Camera, factor: number): Camera {
   return {
@@ -218,17 +400,9 @@ function parallax(camera: Camera, factor: number): Camera {
 }
 
 function drawBackdrop(f: Frame): void {
-  const bands = 40;
-  for (let i = 0; i < bands; i++) {
-    const tone = sampleTone(BACKDROP_STOPS, i / (bands - 1));
-    f.rect([0, (H * i) / bands, W, H / bands + 1], { fill: css(tone.rgb, 1) });
+  if (!blit(f, backdropSprite(), [0, 0])) {
+    f.rect([0, 0, W, H], { fill: '#0a1018' });
   }
-  radialGlow(f, [52, 98, 124], {
-    center: [ORB[0], ORB[1] - 30],
-    radius: 900,
-    stops: CYCLORAMA_STOPS,
-    steps: 44,
-  });
 }
 
 function drawMotes(f: Frame, front: boolean): void {
@@ -239,23 +413,21 @@ function drawMotes(f: Frame, front: boolean): void {
     if (m.front !== front) {
       continue;
     }
+    const shot = moteSprite(m.cool);
+    if (shot === undefined) {
+      continue;
+    }
     const x = ((((m.x + t * m.vx + 120) % spanX) + spanX) % spanX) - 120;
     const y = ((((m.y - t * m.vy + 120) % spanY) + spanY) % spanY) - 120;
-    const stops = m.cool ? MOTE_COOL_STOPS : MOTE_WARM_STOPS;
-    const rgb: Rgb = m.cool ? [170, 220, 250] : [255, 196, 140];
-    f.withTransform({ translate: [x, y], scale: m.r }, () => {
-      radialGlow(f, rgb, { center: [0, 0], radius: 1, stops, steps: 8 });
+    f.image(shot.canvas, [x - m.r, y - m.r], {
+      width: m.r * 2,
+      height: m.r * 2,
     });
   }
 }
 
 function drawFloor(f: Frame): void {
-  f.withTransform({ translate: [ORB[0], 776], scale: [1, 0.24] }, () => {
-    radialGlow(f, [0, 0, 0], { center: [0, 0], radius: 210, stops: SHADOW_STOPS, steps: 16 });
-  });
-  f.withTransform({ translate: [ORB[0], 806], scale: [1, 0.28] }, () => {
-    radialGlow(f, [255, 150, 64], { center: [0, 0], radius: 430, stops: POOL_STOPS, steps: 20 });
-  });
+  blit(f, floorSprite(), [ORB[0] - 520, FLOOR_TOP]);
 }
 
 function ringPoint(angle: number): Vec2 {
@@ -266,54 +438,36 @@ function ringPoint(angle: number): Vec2 {
   return [ORB[0] + x * cos - y * sin, ORB[1] + x * sin + y * cos];
 }
 
-function drawRingSpan(f: Frame, from: number, to: number): void {
-  if (to - from <= 0.001) {
-    return;
-  }
-  const steps = Math.max(3, Math.ceil((to - from) * 26));
+function ringPoints(from: number, to: number): Vec2[] {
+  const steps = Math.max(3, Math.ceil((to - from) * 30));
   const points: Vec2[] = [];
   for (let i = 0; i <= steps; i++) {
     points.push(ringPoint(from + ((to - from) * i) / steps));
   }
-  f.polyline(points, RING_GLOW);
-  f.polyline(points, RING_CORE);
+  return points;
 }
 
-function drawRim(f: Frame): void {
-  const segments = 28;
-  const span = 1.35;
-  const radius = ORB_R - 8;
-  for (let i = 0; i < segments; i++) {
-    const a0 = -span + (span * 2 * i) / segments;
-    const a1 = -span + (span * 2 * (i + 1)) / segments;
-    const falloff = Math.cos(((a0 + a1) / 2 / span) * (Math.PI / 2)) ** 2;
-    const p0: Vec2 = [Math.cos(a0) * radius, Math.sin(a0) * radius];
-    const p1: Vec2 = [Math.cos(a1) * radius, Math.sin(a1) * radius];
-    f.line(p0, p1, { stroke: `rgba(120,206,248,${(0.16 * falloff).toFixed(3)})`, width: 30 });
-    f.line(p0, p1, { stroke: `rgba(170,232,255,${(0.34 * falloff).toFixed(3)})`, width: 14 });
-    f.line(p0, p1, { stroke: `rgba(216,246,255,${(0.72 * falloff).toFixed(3)})`, width: 5 });
+function strokeRing(f: Frame, points: Vec2[], layers: readonly RingLayer[], factor: number): void {
+  for (const layer of layers) {
+    f.polyline(points, { stroke: css(layer.rgb, layer.alpha * factor), width: layer.width });
   }
 }
 
-function drawOrbSurface(f: Frame): void {
-  radialTone(f, {
-    center: [-ORB_R * 0.34, -ORB_R * 0.38],
-    radius: ORB_R * 1.42,
-    stops: ORB_BODY_STOPS,
-    steps: 72,
-  });
-  radialGlow(f, [255, 138, 58], {
-    center: [ORB_R * 0.02, ORB_R * 0.62],
-    radius: ORB_R * 0.58,
-    stops: BOUNCE_STOPS,
-    steps: 16,
-  });
-  drawRim(f);
-  f.withTransform(
-    { translate: [-ORB_R * 0.36, -ORB_R * 0.4], rotate: -0.5, scale: [1, 0.58] },
-    () =>
-      radialGlow(f, [255, 252, 244], { center: [0, 0], radius: 38, stops: SPEC_STOPS, steps: 16 }),
-  );
+function drawRingArc(f: Frame, arc: RingArc): void {
+  const { from, to, layers } = arc;
+  if (to - from <= 0.001) {
+    return;
+  }
+  const taper = arc.taper === true ? Math.min(0.32, (to - from) * 0.5) : 0;
+  const solidEnd = to - taper;
+  if (solidEnd > from) {
+    strokeRing(f, ringPoints(from, solidEnd), layers, 1);
+  }
+  for (let i = 0; i < 4 && taper > 0; i++) {
+    const t0 = solidEnd + (taper * i) / 4;
+    const t1 = solidEnd + (taper * (i + 1)) / 4;
+    strokeRing(f, ringPoints(t0, t1), layers, 0.2 + 0.2 * i);
+  }
 }
 
 function drawOrb(f: Frame): void {
@@ -322,14 +476,33 @@ function drawOrb(f: Frame): void {
     return;
   }
   const rise = (1 - alpha) * 26;
-  f.withTransform({ translate: [ORB[0], ORB[1] + rise], scale: 0.94 + 0.06 * alpha, alpha }, () => {
-    radialGlow(f, [255, 140, 56], {
-      center: [0, 0],
-      radius: ORB_R * 2.7,
-      stops: HALO_STOPS,
-      steps: 24,
+  const scale = 0.94 + 0.06 * alpha;
+  const halo = haloSprite();
+  const size = haloSize();
+  const orb = orbSprite();
+  f.withAlpha(alpha, () => {
+    blit(f, halo, [ORB[0] - size / 2, ORB[1] + rise - size / 2]);
+    if (orb === undefined) {
+      f.circle([ORB[0], ORB[1] + rise], ORB_R * scale, '#e07c2c');
+      f.circle([ORB[0] - ORB_R * 0.36 * scale, ORB[1] + rise - ORB_R * 0.4 * scale], 40, '#f7e0b4');
+      return;
+    }
+    const shot = orb.width * scale;
+    f.image(orb.canvas, [ORB[0] - shot / 2, ORB[1] + rise - shot / 2], {
+      width: shot,
+      height: shot,
     });
-    f.withClip({ circle: { center: [0, 0], radius: ORB_R } }, () => drawOrbSurface(f));
+  });
+}
+
+function drawRingShadow(f: Frame, center: Vec2, radius: number, visible: boolean): void {
+  if (!visible) {
+    return;
+  }
+  const points = ringPoints(0, Math.PI).map(([x, y]): Vec2 => [x + 5, y + 9]);
+  f.withClip({ circle: { center, radius } }, () => {
+    f.polyline(points, { stroke: 'rgba(12,6,4,0.28)', width: 14 });
+    f.polyline(points, { stroke: 'rgba(12,6,4,0.5)', width: 6 });
   });
 }
 
@@ -338,23 +511,44 @@ function drawSatellite(f: Frame, angle: number): void {
   if (alpha <= 0) {
     return;
   }
-  f.withTransform({ translate: ringPoint(angle), alpha }, () => {
-    radialGlow(f, [255, 170, 86], { center: [0, 0], radius: 96, stops: SAT_HALO_STOPS, steps: 14 });
-    radialTone(f, { center: [-5, -6], radius: 24, stops: SAT_BODY_STOPS, steps: 24 });
+  const shot = satelliteSprite();
+  const [x, y] = ringPoint(angle);
+  f.withAlpha(alpha, () => {
+    if (!blit(f, shot, [x - 96, y - 96])) {
+      f.circle([x, y], 15, '#ffd085');
+    }
   });
 }
 
 function drawStage(f: Frame): void {
   drawFloor(f);
   const tip = Math.PI + f.tween('orbit', 1.5) * Math.PI * 2;
-  drawRingSpan(f, Math.PI, Math.min(Math.PI * 2, tip));
+  const drawing = tip < Math.PI * 3 - 0.001;
+  drawRingArc(f, {
+    from: Math.PI,
+    to: Math.min(Math.PI * 2, tip),
+    layers: RING_BACK,
+    taper: drawing,
+  });
   const angle = ORBIT_START + f.tween('orbit', 5.4) * Math.PI * 2;
   const behind = Math.sin(angle) < 0;
   if (behind) {
     drawSatellite(f, angle);
   }
   drawOrb(f);
-  drawRingSpan(f, Math.PI * 2, Math.min(Math.PI * 3, tip));
+  const intro = f.tween('intro', 0.9);
+  drawRingShadow(
+    f,
+    [ORB[0], ORB[1] + (1 - intro) * 26],
+    ORB_R * (0.94 + 0.06 * intro),
+    tip > Math.PI * 2 && intro > 0.05,
+  );
+  drawRingArc(f, {
+    from: Math.PI * 2,
+    to: Math.min(Math.PI * 3, tip),
+    layers: RING_FRONT,
+    taper: drawing,
+  });
   if (!behind) {
     drawSatellite(f, angle);
   }
@@ -372,14 +566,6 @@ function drawType(f: Frame): void {
     subtitleSize: 40,
     align: 'left',
     subtitleColor: 'rgba(245,240,230,0.82)',
-    alpha,
-  });
-  f.text('CANVAS2D · KODAK 5219', W - 134, 92, {
-    font: demoKit.fonts.mono,
-    size: 24,
-    color: 'rgba(245,240,230,0.72)',
-    align: 'right',
-    letterSpacing: 2.2,
     alpha,
   });
 }
