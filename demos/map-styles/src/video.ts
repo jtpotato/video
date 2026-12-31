@@ -182,6 +182,20 @@ function pinLabelStyles(look: Look): {
   return { primary, secondary };
 }
 
+function pinLabelPlateOptions(look: Look) {
+  return {
+    radius: 16,
+    blur: 16,
+    tint: look.theme.plate,
+    border: look.theme.plateBorder,
+    tintAlpha: 0.55,
+    shadowColor: 'rgba(28, 36, 48, 0.18)',
+    shadowBlur: 16,
+    shadowOffsetY: 5,
+    sharedBackdrop: false,
+  };
+}
+
 function drawPinLabel(f: Frame, tip: [number, number], height: number, look: Look): void {
   const anchor: [number, number] = [tip[0], tip[1] - height];
   if (anchor[0] < 0 || anchor[0] > f.width || anchor[1] < 0 || anchor[1] > f.height) {
@@ -201,20 +215,15 @@ function drawPinLabel(f: Frame, tip: [number, number], height: number, look: Loo
     width,
     heightBox,
   );
+  f.noteLabel({
+    text: 'Collins Street · Melbourne CBD',
+    kind: 'plate',
+    rect: { x: cx - width / 2, y: cy - heightBox / 2, width, height: heightBox },
+  });
   drawFrostedPlate(
     f,
     [cx - width / 2, cy - heightBox / 2, width, heightBox],
-    {
-      radius: 16,
-      blur: 16,
-      tint: look.theme.plate,
-      border: look.theme.plateBorder,
-      tintAlpha: 0.55,
-      shadowColor: 'rgba(28, 36, 48, 0.18)',
-      shadowBlur: 16,
-      shadowOffsetY: 5,
-      sharedBackdrop: false,
-    },
+    pinLabelPlateOptions(look),
     () => {
       f.text('Collins Street', cx, cy - (secondarySize + gap) / 2, primary);
       f.text('Melbourne CBD', cx, cy + (primarySize + gap) / 2, secondary);
@@ -247,19 +256,16 @@ interface BasemapCache {
 let basemapCache: BasemapCache | undefined;
 let lastBasemapKey = '';
 
-function styleKeyPart(
-  style: { fill?: unknown; stroke?: unknown; lineWidth?: number; width?: number } | undefined,
-): string {
-  if (!style) {
-    return ',,';
-  }
-  return [style.fill ?? '', style.stroke ?? '', style.lineWidth ?? style.width ?? ''].join(',');
+function styleKeyPart(style: Record<string, unknown> | undefined): string {
+  return style ? JSON.stringify(style) : 'null';
 }
 
 function basemapKey(f: Frame, look: Look, pop: number): string {
-  const styles = look.theme.mapStyles;
+  const styles = look.theme.mapStyles as Record<string, Record<string, unknown> | undefined>;
   const camera = f.camera;
   const parts = [
+    f.width,
+    f.height,
     camera.x,
     camera.y,
     camera.zoom,
@@ -374,8 +380,8 @@ function drawScrimStrip(f: Frame, spec: ScrimSpec): void {
 function drawScrims(f: Frame, theme: Theme): void {
   drawScrimStrip(f, {
     slot: 0,
-    y: 540,
-    height: 540,
+    y: f.height / 2,
+    height: f.height / 2,
     color: theme.background,
     topAlpha: 0,
     bottomAlpha: 0.9,

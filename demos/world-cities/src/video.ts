@@ -206,8 +206,8 @@ interface ProjectedLights {
 }
 
 const LIGHT_WIDTH = 4096;
-const LIGHT_MIN_LAT = -62;
-const LIGHT_MAX_LAT = 78;
+const LIGHT_MIN_LAT = -85;
+const LIGHT_MAX_LAT = 85;
 const MAX_LIGHT_SCALE = 1.6;
 const MIN_LEVEL_WIDTH = 512;
 const projectedLights = new WeakMap<object, ProjectedLights>();
@@ -415,8 +415,8 @@ function drawGlow(f: Frame, model: CityModel): void {
   const camera = f.camera;
   const cos = Math.cos(camera.rotation);
   const sin = Math.sin(camera.rotation);
-  const halfWidth = WIDTH / 2;
-  const halfHeight = HEIGHT / 2;
+  const halfWidth = f.width / 2;
+  const halfHeight = f.height / 2;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   model.glows.forEach((field, index) => {
@@ -428,11 +428,11 @@ function drawGlow(f: Frame, model: CityModel): void {
     const dy = field.wy - camera.y;
     const sx = halfWidth + camera.zoom * (dx * cos - dy * sin);
     const radius = field.radius * camera.zoom;
-    if (sx < -radius || sx > WIDTH + radius) {
+    if (sx < -radius || sx > f.width + radius) {
       return;
     }
     const sy = halfHeight + camera.zoom * (dx * sin + dy * cos);
-    if (sy < -radius || sy > HEIGHT + radius) {
+    if (sy < -radius || sy > f.height + radius) {
       return;
     }
     ctx.globalAlpha = appear * field.weight;
