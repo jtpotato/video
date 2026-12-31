@@ -6,8 +6,22 @@ interface CanvasModule {
   loadImage: (source: ImageSource) => Promise<unknown>;
 }
 
+function browserImageUrl(source: ImageSource): string {
+  const href = typeof source === 'string' ? source : source.href;
+  if (!href.startsWith('file://')) {
+    return href;
+  }
+  for (const marker of ['/assets/', '/src/']) {
+    const index = href.lastIndexOf(marker);
+    if (index >= 0) {
+      return href.slice(index);
+    }
+  }
+  return href;
+}
+
 function loadBrowserImage(source: ImageSource): Promise<CanvasImageSource> {
-  const url = typeof source === 'string' ? source : source.href;
+  const url = browserImageUrl(source);
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.decoding = 'async';
