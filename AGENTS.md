@@ -109,7 +109,8 @@ non-zero past `--max-regression <pct>`.
 - **Never commit image assets** (`.gitignore` ignores every `assets/` folder); code falls
   back gracefully when an asset is absent.
 - **Never commit regenerable data** (`videos/*/src/data/*.json`): fetch with the data CLI
-  (`bun run data:fetch <project>`).
+  (`bun run data:fetch <project>`). Fetched caches also live in the shared store at
+  `~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so every worktree sees them.
 - **Benchmark renderer changes when quiet** (`bun run bench --save baseline.json`, then
   `--baseline baseline.json --max-regression 10`).
 - **Engine changes: change the renderer directly** — the API needn't stay stable
@@ -209,9 +210,12 @@ tint, border, shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPale
 Data lives in `@video/data`; **fetching is a CLI step**.
 Declare lazy `datasets(import.meta.url)` descriptors in `defineScene({ data })`, then
 run `bun run data:fetch <project>` (or `video-data fetch <project>`) to download and
-adapt them into gitignored caches. `data:status` / `data:adapt` / `data:clean` inspect,
-re-adapt, or clear caches; flags are in [docs/reference/cli.md](docs/reference/cli.md).
-Renders read cache only; missing-data errors name the command and worktree to copy from.
+adapt them into gitignored caches and the shared store (`~/.cache/video/data`, or
+`VIDEO_DATA_CACHE`). Reads prefer the worktree's `src/data/<file>` override, then the
+store. `data:status` / `data:adapt` / `data:clean` inspect, re-adapt, or clear caches
+(`data:clean --store` clears the shared store); `data:cache --from <checkout>` seeds the
+store. Flags are in [docs/reference/cli.md](docs/reference/cli.md). Renders read cache
+only; missing-data errors name the command to populate the store.
 Legacy loaders (`loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain`,
 `loadWorldMap`, route helpers) still auto-fetch and cache with `attribution`;
 `dataFile`/`dataDir` resolve `src/data/` paths.

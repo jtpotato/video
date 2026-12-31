@@ -119,13 +119,14 @@ Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline pat
 Usage: video-data <command> [project] [scene] [options]
 
 Commands:
-  fetch <project> [scene]    Download and adapt declared datasets into src/data/
-  adapt <project> [scene]    Re-run adapters for every dataset and rewrite caches
-  status <project> [scene]   Show cache state, size, source, and attribution
-  clean <project>            Remove gitignored cache files under src/data/
-  osm --bbox ... --out ...   Fetch a raw OSM basemap or route
+  fetch <project> [scene]     Download and adapt declared datasets into src/data/
+  adapt <project> [scene]     Re-run adapters for every dataset and rewrite caches
+  status <project> [scene]    Show cache state, worktree/store hits, size, source, and attribution
+  clean <project> [--store]   Remove gitignored cache files under src/data/ (or clear the shared store)
+  cache [--from <checkout>]   Seed the shared data cache store from a checkout (default: current worktree)
+  osm --bbox ... --out ...    Fetch a raw OSM basemap or route
 
-Options for fetch/adapt:
+Options:
   --refresh           Refetch every dataset even when a valid cache exists.
   --offline           Use existing caches only; fail on missing or stale datasets.
   --wait              Wait and retry through rate limits (default).
@@ -134,14 +135,17 @@ Options for fetch/adapt:
   --concurrency <n>   Parallel dataset fetches (default 4).
   --timeout <ms>      Per-request timeout in milliseconds.
   --json              Emit one machine-readable JSON event per line.
+  --store             With clean: clear the shared data cache store instead of the worktree.
+  --from <checkout>   With cache: checkout to seed the shared store from (default: current worktree).
 ```
 
 | Invocation | What it does |
 | --- | --- |
 | `video-data fetch <project> [scene]` | Download and adapt declared datasets into src/data/ |
 | `video-data adapt <project> [scene]` | Re-run adapters for every dataset and rewrite caches |
-| `video-data status <project> [scene]` | Show cache state, size, source, and attribution |
-| `video-data clean <project>` | Remove gitignored cache files under src/data/ |
+| `video-data status <project> [scene]` | Show cache state, worktree/store hits, size, source, and attribution |
+| `video-data clean <project> [--store]` | Remove gitignored cache files under src/data/ (or clear the shared store) |
+| `video-data cache [--from <checkout>]` | Seed the shared data cache store from a checkout (default: current worktree) |
 | `video-data osm --bbox ... --out ...` | Fetch a raw OSM basemap or route |
 
 ### Dataset commands — `fetch`, `adapt`, `status`, `clean`
@@ -156,6 +160,8 @@ Options for fetch/adapt:
 | `--concurrency <n>` | Parallel dataset fetches (default 4). |
 | `--timeout <ms>` | Per-request timeout in milliseconds. |
 | `--json` | Emit one machine-readable JSON event per line. |
+| `--store` | With clean: clear the shared data cache store instead of the worktree. |
+| `--from <checkout>` | With cache: checkout to seed the shared store from (default: current worktree). |
 
 ### `osm` — raw basemap or route fetch
 

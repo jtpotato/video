@@ -1,10 +1,18 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { refreshScenes } from '../packages/renderer/src/host/refresh.ts';
+
+const TEST_STORE = mkdtempSync(join(tmpdir(), 'video-scenes-store-'));
+process.env.VIDEO_DATA_CACHE = TEST_STORE;
+
+afterAll(() => {
+  delete process.env.VIDEO_DATA_CACHE;
+  rmSync(TEST_STORE, { recursive: true, force: true });
+});
 import {
   importSceneEntry,
   loadSceneRegistry,

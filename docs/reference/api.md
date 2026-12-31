@@ -361,9 +361,9 @@ Entry: `packages/renderer/src/index.ts`
 - `function defineScene<L extends SceneDataLoaders>( options: SceneDefinitionOptions<L>): SceneDefinition<SceneData<L>>` — [src](../../packages/renderer/src/core/scene-definition.ts#L67)
 - `function describeScene(source: SceneValue | SceneModule):` — [src](../../packages/renderer/src/core/scene-definition.ts#L114)
 - `function isSceneDefinition(value: unknown): value is SceneDefinition<never>` — [src](../../packages/renderer/src/core/scene-definition.ts#L48)
-- `function resolveScene<D extends Record<string, unknown>>( source: SceneDefinition<D>, options?: ResolveSceneOptions<D>): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L349)
-- `function resolveScene( source: SceneValue | SceneModule, options?: ResolveSceneOptions): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L353)
-- `async function resolveScene<D extends Record<string, unknown>>( source: SceneValue | SceneModule | SceneDefinition<D>, options?: ResolveSceneOptions<D>): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L357)
+- `function resolveScene<D extends Record<string, unknown>>( source: SceneDefinition<D>, options?: ResolveSceneOptions<D>): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L317)
+- `function resolveScene( source: SceneValue | SceneModule, options?: ResolveSceneOptions): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L321)
+- `async function resolveScene<D extends Record<string, unknown>>( source: SceneValue | SceneModule | SceneDefinition<D>, options?: ResolveSceneOptions<D>): Promise<VideoSpec>` — [src](../../packages/renderer/src/core/scene-definition.ts#L325)
 - `interface ResolveSceneOptions` — [src](../../packages/renderer/src/core/scene-definition.ts#L37)
 - `type SceneData` — [src](../../packages/renderer/src/core/scene-definition.ts#L10)
 - `type SceneDataLoader` — [src](../../packages/renderer/src/core/scene-definition.ts#L6)
@@ -1242,6 +1242,22 @@ Entry: `packages/renderer/src/index.ts`
 - `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L135)
 - `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L82)
 
+## `@video/renderer/data-store`
+
+Entry: `packages/renderer/src/data-store.ts`
+
+### `packages/renderer/src/data-store.ts`
+
+- `function cacheFilePath(cache: string | URL | undefined): string | undefined` — [src](../../packages/renderer/src/data-store.ts#L120)
+- `function dataCacheFileName(cache: string | URL | undefined): string | undefined` — [src](../../packages/renderer/src/data-store.ts#L134)
+- `function dataCacheReadPaths(cache: string | URL | undefined): string[]` — [src](../../packages/renderer/src/data-store.ts#L156)
+- `function dataCacheWritePaths(cache: string | URL | undefined): string[]` — [src](../../packages/renderer/src/data-store.ts#L177)
+- `function dataStoreDir(): string | undefined` — [src](../../packages/renderer/src/data-store.ts#L68)
+- `function dataStoreFile(name: string): string | undefined` — [src](../../packages/renderer/src/data-store.ts#L81)
+- `function dataStorePathForPathname(pathname: string): string | undefined` — [src](../../packages/renderer/src/data-store.ts#L98)
+- `function writeDataCache(cache: string | URL | undefined, data: string): void` — [src](../../packages/renderer/src/data-store.ts#L203)
+- `function writeFileAtomic(filePath: string, data: string | Uint8Array): void` — [src](../../packages/renderer/src/data-store.ts#L181)
+
 ## `@video/renderer/preview`
 
 Entry: `packages/renderer/src/host/preview.ts`
@@ -1300,21 +1316,21 @@ Entry: `packages/renderer/src/host/web-render.ts`
 
 ### `packages/renderer/src/host/web-render.ts`
 
-- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L206)
-- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L67)
-- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L72)
-- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L494)
-- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L520)
-- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L92)
-- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L143)
-- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L55)
-- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L473)
-- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L18)
-- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L844)
-- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L175)
-- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L161)
-- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L38)
-- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L24)
+- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L207)
+- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L68)
+- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L73)
+- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L496)
+- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L522)
+- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L93)
+- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L144)
+- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L56)
+- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L475)
+- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L19)
+- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L846)
+- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L176)
+- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L162)
+- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L39)
+- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L25)
 
 ## `@video/renderer/verify`
 
@@ -1433,20 +1449,19 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/adapters/hints.ts`
 
-- `function cacheToPath(cache: string | URL | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L29)
-- `function dataFetchHint(options: DataFetchHintOptions = {}): string` — [src](../../packages/data/src/adapters/hints.ts#L148)
-- `interface DataFetchHintOptions` — [src](../../packages/data/src/adapters/hints.ts#L143)
-- `function mainCheckoutDataDir(projectDir: string): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L126)
-- `function projectCommandArg(projectDir: string): string` — [src](../../packages/data/src/adapters/hints.ts#L120)
-- `function projectDirFromCache(cache: string | URL | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L47)
-- `function projectDirFromEntry(entry: string | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L57)
+- `function cacheToPath(cache: string | URL | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L28)
+- `function dataFetchHint(options: DataFetchHintOptions = {}): string` — [src](../../packages/data/src/adapters/hints.ts#L112)
+- `interface DataFetchHintOptions` — [src](../../packages/data/src/adapters/hints.ts#L107)
+- `function projectCommandArg(projectDir: string): string` — [src](../../packages/data/src/adapters/hints.ts#L101)
+- `function projectDirFromCache(cache: string | URL | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L46)
+- `function projectDirFromEntry(entry: string | undefined): string | undefined` — [src](../../packages/data/src/adapters/hints.ts#L56)
 
 ### `packages/data/src/adapters/index.ts`
 
-- `function adapterFor(kind: string): Adapter | undefined` — [src](../../packages/data/src/adapters/index.ts#L36)
-- `const ADAPTERS` — [src](../../packages/data/src/adapters/index.ts#L25)
-- `function listAdapters(): Adapter[]` — [src](../../packages/data/src/adapters/index.ts#L44)
-- `function registerAdapter(adapter: Adapter): void` — [src](../../packages/data/src/adapters/index.ts#L40)
+- `function adapterFor(kind: string): Adapter | undefined` — [src](../../packages/data/src/adapters/index.ts#L35)
+- `const ADAPTERS` — [src](../../packages/data/src/adapters/index.ts#L24)
+- `function listAdapters(): Adapter[]` — [src](../../packages/data/src/adapters/index.ts#L43)
+- `function registerAdapter(adapter: Adapter): void` — [src](../../packages/data/src/adapters/index.ts#L39)
 
 ### `packages/data/src/adapters/rate-limit.ts`
 
@@ -1476,30 +1491,30 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/cache.ts`
 
-- `const CACHE_FORMAT` — [src](../../packages/data/src/cache.ts#L22)
-- `const CACHE_VERSION` — [src](../../packages/data/src/cache.ts#L24)
-- `type CachedFetcher` — [src](../../packages/data/src/cache.ts#L263)
-- `interface CachedLoadResult` — [src](../../packages/data/src/cache.ts#L266)
-- `interface CacheEnvelope` — [src](../../packages/data/src/cache.ts#L70)
-- `interface CacheEnvelopeMeta` — [src](../../packages/data/src/cache.ts#L54)
-- `type CacheErrorCode` — [src](../../packages/data/src/cache.ts#L78)
-- `class CacheLoadError` — [src](../../packages/data/src/cache.ts#L87)
-- `interface CacheMetadata` — [src](../../packages/data/src/cache.ts#L30)
-- `interface CacheOptions` — [src](../../packages/data/src/cache.ts#L173)
-- `type CacheParams` — [src](../../packages/data/src/cache.ts#L27)
-- `interface CacheProgressEvent` — [src](../../packages/data/src/cache.ts#L99)
-- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1310)
-- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1257)
-- `function dataDir(metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L124)
-- `function dataFile(name: string, metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L152)
-- `interface FetchHint` — [src](../../packages/data/src/cache.ts#L253)
-- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1225)
-- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1290)
-- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1193)
-- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1304)
-- `function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string): ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L236)
-- `interface ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L223)
-- `function stableStringify(value: unknown): string` — [src](../../packages/data/src/cache.ts#L618)
+- `const CACHE_FORMAT` — [src](../../packages/data/src/cache.ts#L28)
+- `const CACHE_VERSION` — [src](../../packages/data/src/cache.ts#L30)
+- `type CachedFetcher` — [src](../../packages/data/src/cache.ts#L269)
+- `interface CachedLoadResult` — [src](../../packages/data/src/cache.ts#L272)
+- `interface CacheEnvelope` — [src](../../packages/data/src/cache.ts#L76)
+- `interface CacheEnvelopeMeta` — [src](../../packages/data/src/cache.ts#L60)
+- `type CacheErrorCode` — [src](../../packages/data/src/cache.ts#L84)
+- `class CacheLoadError` — [src](../../packages/data/src/cache.ts#L93)
+- `interface CacheMetadata` — [src](../../packages/data/src/cache.ts#L36)
+- `interface CacheOptions` — [src](../../packages/data/src/cache.ts#L179)
+- `type CacheParams` — [src](../../packages/data/src/cache.ts#L33)
+- `interface CacheProgressEvent` — [src](../../packages/data/src/cache.ts#L105)
+- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1331)
+- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1278)
+- `function dataDir(metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L130)
+- `function dataFile(name: string, metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L158)
+- `interface FetchHint` — [src](../../packages/data/src/cache.ts#L259)
+- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1246)
+- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1311)
+- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1214)
+- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1325)
+- `function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string): ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L242)
+- `interface ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L229)
+- `function stableStringify(value: unknown): string` — [src](../../packages/data/src/cache.ts#L624)
 
 ### `packages/data/src/dataset.ts`
 

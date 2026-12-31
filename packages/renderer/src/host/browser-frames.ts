@@ -10,6 +10,7 @@ import type { Camera } from '../core/camera.ts';
 import type { TextRunRecord } from '../core/canvas-probe.ts';
 import type { LabelRecord, TimeRefUse } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
+import { dataStorePathForPathname } from '../data-store.ts';
 import { browserBundleSource, buildBrowserBundle, sceneBaseDir } from './browser-bundle.ts';
 import {
   type Cdp,
@@ -152,7 +153,8 @@ function staticFile(projectDir: string, sceneBase: string, pathname: string): st
       return file;
     }
   }
-  return undefined;
+  const storeFile = dataStorePathForPathname(pathname);
+  return storeFile && existsSync(storeFile) ? storeFile : undefined;
 }
 
 function staticResponse(projectDir: string, sceneBase: string, pathname: string): Response {

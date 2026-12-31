@@ -52,9 +52,12 @@ bun run demo:cache [demo]     # copy gitignored demo caches from the main checko
 
 **Data fetching is a CLI step.** Scenes declare their datasets with
 `datasets(import.meta.url)` and renders reuse the gitignored caches under
-`videos/<name>/src/data/`. Run `bun run data:fetch <project>` to download and adapt
-them, `data:status` to inspect cache state (size, source, attribution), `data:adapt`
-to re-run adapters, and `data:clean` to clear caches. The same commands are exposed by
+`videos/<name>/src/data/`, which write through to a shared machine store at
+`~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides) so every worktree sees them. Run
+`bun run data:fetch <project>` to download and adapt them, `data:status` to inspect
+cache state (size, source, attribution, worktree/store hits), `data:adapt` to re-run
+adapters, `data:clean` to clear worktree caches (`--store` clears the shared store),
+and `data:cache --from <checkout>` to seed the store. The same commands are exposed by
 the `video-data` binary (`packages/data/src/host/cli.ts`); see the generated
 [CLI reference](docs/reference/cli.md).
 
@@ -120,7 +123,8 @@ single `demos/` project (one `@video/demos` package whose nine scenes live in
 See the generated [repository layout](docs/repository-layout.md) for every file.
 
 Always run `verify` before calling a visual change done. Data caches under
-`videos/*/src/data/` are gitignored and populated by `bun run data:fetch <project>`.
+`videos/*/src/data/` are gitignored and populated by `bun run data:fetch <project>`,
+which writes through to the shared store at `~/.cache/video/data`.
 
 ## Looking at examples
 

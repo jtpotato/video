@@ -7,6 +7,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { dataStorePathForPathname } from '../data-store.ts';
 import { browserBundleSource, buildBrowserBundle, sceneBaseDir } from './browser-bundle.ts';
 import type { ExportRequest, ExportResult } from './browser-export.ts';
 
@@ -267,7 +268,8 @@ function staticFile(projectDir: string, sceneBase: string, pathname: string): st
       return file;
     }
   }
-  return undefined;
+  const storeFile = dataStorePathForPathname(pathname);
+  return storeFile && existsSync(storeFile) ? storeFile : undefined;
 }
 
 function staticResponse(projectDir: string, sceneBase: string, pathname: string): Response {

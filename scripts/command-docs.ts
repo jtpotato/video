@@ -40,7 +40,12 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   },
   { name: 'data:adapt', description: 'Re-run dataset adapters over existing caches' },
   { name: 'data:status', description: 'Show dataset cache state, size, source, and attribution' },
-  { name: 'data:clean', description: 'Remove gitignored dataset caches under src/data/' },
+  {
+    name: 'data:clean',
+    description:
+      'Remove gitignored dataset caches under src/data/ (--store clears the shared store)',
+  },
+  { name: 'data:cache', description: 'Seed the shared data cache store from a checkout' },
   { name: 'dev', description: 'Serve a live browser preview for a project' },
   { name: 'still', description: 'Render one PNG frame per scene' },
   {

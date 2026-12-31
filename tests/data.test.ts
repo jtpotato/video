@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import {
   existsSync,
   mkdirSync,
@@ -28,6 +28,7 @@ import {
   type GeoJSONFeature,
   type GeoJSONFeatureCollection,
   loadBrowserCachedJson,
+  loadCachedJson,
   loadOsmBasemap,
   OSM_ATTRIBUTION,
   paramsHash,
@@ -39,6 +40,14 @@ import { fixture, hasCaches } from '@video/data/testing';
 import { defineScene, resolveScene, video } from '@video/renderer';
 
 import { type DataCliIO, runDataCli } from '../packages/data/src/host/fetch-cli.ts';
+
+const TEST_STORE = mkdtempSync(join(tmpdir(), 'video-data-store-'));
+process.env.VIDEO_DATA_CACHE = TEST_STORE;
+
+afterAll(() => {
+  delete process.env.VIDEO_DATA_CACHE;
+  rmSync(TEST_STORE, { recursive: true, force: true });
+});
 
 const bbox: [number, number, number, number] = [127.08, 37.65, 127.1, 37.67];
 const otherBbox: [number, number, number, number] = [127.2, 37.7, 127.3, 37.8];
@@ -408,7 +417,7 @@ test('offline mode errors with offline-miss naming the cache and command, and re
     expect((error as DatasetError).code).toBe('offline-miss');
     expect((error as DatasetError).message).toContain(basemap.meta.defaultFile as string);
     expect((error as DatasetError).message).toContain('bun run data:fetch');
-    expect((error as DatasetError).message).toContain('another worktree');
+    expect((error as DatasetError).message).toContain('shared across worktrees via the data store');
     const options = { bbox, layers: ['building'] as const };
     await d.osmBasemap({ ...options, fetchImpl: jsonFetch(basemapResponse, counter) })();
     process.env.VIDEO_DATA_OFFLINE = '1';
@@ -714,10 +723,31 @@ function makeProject(dataSpec: string): { root: string; videoPath: string } {
 
 const noSleep = async (): Promise<void> => {};
 
+const cliStores = new Map<string, string>();
+
+function withCliStore<T>(cwd: string | undefined, run: () => Promise<T>): Promise<T> {
+  if (!cwd) {
+    return run();
+  }
+  const store = cliStores.get(cwd) ?? join(cwd, '.shared-store');
+  cliStores.set(cwd, store);
+  const previous = process.env.VIDEO_DATA_CACHE;
+  process.env.VIDEO_DATA_CACHE = store;
+  return run().finally(() => {
+    if (previous === undefined) {
+      delete process.env.VIDEO_DATA_CACHE;
+    } else {
+      process.env.VIDEO_DATA_CACHE = previous;
+    }
+  });
+}
+
 async function runCli(args: string[], io: DataCliIO = {}): Promise<CliResult> {
   const lines: string[] = [];
   const sink = (line: string) => lines.push(line);
-  const code = await runDataCli(args, { ...io, stdout: sink, stderr: sink });
+  const code = await withCliStore(io.cwd, () =>
+    runDataCli(args, { ...io, stdout: sink, stderr: sink }),
+  );
   const events = lines
     .filter((line) => line.startsWith('{'))
     .map((line) => JSON.parse(line) as Event);
@@ -773,6 +803,7 @@ test('fetch writes adapted caches; status lists cached/missing; clean removes ca
     expect(files).toHaveLength(2);
     expectAdaptedEnvelope(join(dataDir, files[0]!));
     rmSync(join(dataDir, files[0]!));
+    rmSync(join(root, '.shared-store', files[0]!));
     writeFileSync(join(dataDir, 'notes.ts'), 'export {};');
     const status = await runCli(['status', root, '--json'], { cwd: root });
     expect(status.code).toBe(0);
@@ -865,7 +896,7 @@ test('--no-wait fails fast on rate limits without sleeping', async () => {
   }
 });
 
-test('missing data errors name the command and the worktree copy hint', async () => {
+test('missing data errors name the command and the shared cache store hint', async () => {
   const { root, videoPath } = makeProject(ALPHA);
   try {
     const result = await runCli(['fetch', root, '--json'], {
@@ -878,14 +909,12 @@ test('missing data errors name the command and the worktree copy hint', async ()
     expect(result.code).toBe(1);
     const cliError = String(datasetEvents(result.events, 'failed')[0]!.error);
     expect(cliError).toContain('bun run data:fetch');
-    expect(cliError).toContain('another worktree');
-    expect(cliError).toContain('gitignored per worktree');
+    expect(cliError).toContain('shared across worktrees via the data store');
     expect(cliError).toContain(root);
     const message = await offlineSceneError(root, videoPath);
     expect(message).toContain('Missing cached data for "quakes"');
     expect(message).toContain('bun run data:fetch');
-    expect(message).toContain('another worktree');
-    expect(message).toContain('gitignored per worktree');
+    expect(message).toContain('shared across worktrees via the data store');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -949,6 +978,79 @@ test('optional dataset failures warn without failing; adapt rewrites existing ca
     expect(
       jsonFiles(join(root, 'src/data')).map((name) => featureCount(join(root, 'src/data', name))),
     ).toEqual([2, 2]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('cache writes through to worktree and store; reads prefer worktree then store', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'video-cache-store-'));
+  const name = `store-${Date.now()}-${Math.random().toString(36).slice(2)}.json`;
+  const cache = pathToFileURL(join(root, 'src/data', name));
+  const worktreeFile = join(root, 'src/data', name);
+  const storeFile = join(TEST_STORE, name);
+  const fresh = async () => ({ version: 1, source: 'fresh' });
+  const refetch = async () => ({ version: 99, source: 'refetched' });
+  try {
+    clearCacheMemo();
+    expect(await loadCachedJson('store test', { cache }, fresh)).toEqual({
+      version: 1,
+      source: 'fresh',
+    });
+    expect(existsSync(worktreeFile)).toBe(true);
+    expect(existsSync(storeFile)).toBe(true);
+    expect(readdirSync(TEST_STORE).filter((file) => file.endsWith('.tmp'))).toEqual([]);
+    rmSync(worktreeFile);
+    clearCacheMemo();
+    let refetched = false;
+    const fromStore = await loadCachedJson('store test', { cache }, async () => {
+      refetched = true;
+      return refetch();
+    });
+    expect(refetched).toBe(false);
+    expect(fromStore).toEqual({ version: 1, source: 'fresh' });
+    writeFileSync(worktreeFile, JSON.stringify({ version: 2, source: 'worktree' }));
+    clearCacheMemo();
+    expect(await loadCachedJson('store test', { cache }, refetch)).toEqual({
+      version: 2,
+      source: 'worktree',
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(storeFile, { force: true });
+  }
+});
+
+test('status seeds and reports worktree/store hits; clean --store clears the shared store', async () => {
+  const { root } = makeProject(ALPHA);
+  try {
+    const fetch = await runCli(['fetch', root, '--json'], {
+      cwd: root,
+      fetchImpl: jsonFetch(overpassResponse),
+      sleepImpl: noSleep,
+    });
+    expect(fetch.code).toBe(0);
+    const name = jsonFiles(join(root, 'src/data'))[0]!;
+    const storeFile = join(root, '.shared-store', name);
+    expect(existsSync(storeFile)).toBe(true);
+    rmSync(storeFile);
+    const seeded = await runCli(['status', root, '--json'], { cwd: root });
+    expect(seeded.code).toBe(0);
+    expect(existsSync(storeFile)).toBe(true);
+    expect(seeded.events).toContainEqual(
+      expect.objectContaining({ event: 'summary', worktreeHits: 1, storeHits: 1 }),
+    );
+    rmSync(join(root, 'src/data', name));
+    const fromStore = await runCli(['status', root, '--json'], { cwd: root });
+    expect(fromStore.events).toContainEqual(
+      expect.objectContaining({ event: 'status', state: 'cached', location: 'store' }),
+    );
+    const clean = await runCli(['clean', root, '--store', '--json'], { cwd: root });
+    expect(clean.code).toBe(0);
+    expect(existsSync(storeFile)).toBe(false);
+    expect(clean.events).toContainEqual(
+      expect.objectContaining({ event: 'summary', removed: expect.any(Number) }),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

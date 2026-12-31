@@ -170,7 +170,7 @@ video/
 │   │   │   ├── adapters/
 │   │   │   │   ├── earthquakes.ts               # Adapter: USGS earthquake feeds to compact time-sorted quake rows
 │   │   │   │   ├── geology.ts                   # Adapter: KIGAM 1:50,000 geology (lithology polygons and fault lines)
-│   │   │   │   ├── hints.ts                     # Actionable data-fetch hints (command, project path, worktree copy location)
+│   │   │   │   ├── hints.ts                     # Actionable data-fetch hints (command, project path, shared cache store)
 │   │   │   │   ├── index.ts                     # Adapter registry: one entry per dataset kind (add a kind here plus one file)
 │   │   │   │   ├── osm-basemap.ts               # Adapter: OSM basemap (Overpass elements to layer-tagged GeoJSON FeatureCollection)
 │   │   │   │   ├── osm-route.ts                 # Adapter: OSM route (Overpass relation to ordered path, stations, and metadata)
@@ -192,7 +192,8 @@ video/
 │   │   │   │   ├── cli-flags.ts                 # CLI command and flag metadata for the data fetch CLI, shared with --help and generated docs
 │   │   │   │   ├── cli.ts                       # CLI entry: video-data fetch/adapt/status/clean declared datasets and raw OSM
 │   │   │   │   ├── fetch-cli.ts                 # Data CLI: fetch/adapt/status/clean declared project datasets with rate-limit waits
-│   │   │   │   └── project.ts                   # Resolve video project scenes and declared dataset descriptors for the data CLI
+│   │   │   │   ├── project.ts                   # Resolve video project scenes and declared dataset descriptors for the data CLI
+│   │   │   │   └── store-seed.ts                # Seed and clear the shared data cache store from worktree caches
 │   │   │   ├── osm/
 │   │   │   │   ├── buildings.ts                 # Building height helpers for OSM basemap features
 │   │   │   │   ├── coastline.ts                 # OSM coastline assembly into renderable ocean polygons clipped to a bbox
@@ -378,6 +379,7 @@ video/
 │       │   │   └── demoKit.ts                   # House style kit: demo palette, type scale, theme, and composed title/label layers
 │       │   ├── testing/
 │       │   │   └── index.ts                     # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
+│       │   ├── data-store.ts                    # Shared data cache store paths, worktree resolution, and atomic writes
 │       │   └── index.ts                         # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md

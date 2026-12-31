@@ -5,8 +5,9 @@
 Drawing stays in `@video/renderer` (fixed OSM layer taxonomy and built-in dark/light
 styles); network fetching and caching live in `@video/data`. A new map video is two
 imports and one line to draw. Fetched data is cached as JSON under
-`videos/<name>/src/data/` and gitignored; populate it with the data CLI
-(`bun run data:fetch <project>`) before rendering.
+`videos/<name>/src/data/` (gitignored) and written through to the shared machine store
+at `~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so every worktree shares one
+cache; populate it with the data CLI (`bun run data:fetch <project>`) before rendering.
 
 ## Package split
 
@@ -64,6 +65,8 @@ bun run data:fetch <project>     # download and adapt declared datasets
 bun run data:status <project>    # cache state, size, source, and attribution
 bun run data:adapt <project>     # re-run adapters over existing caches
 bun run data:clean <project>     # remove gitignored cache files
+bun run data:clean <project> --store  # clear the shared store
+bun run data:cache --from <checkout>  # seed the shared store from a checkout
 ```
 
 The underlying binary is `video-data` (`packages/data/src/host/cli.ts`); see the
@@ -98,7 +101,8 @@ export default defineScene({
 import.meta.url)` resolves `src/data/<name>` from any module under the project's
   `src/` tree; `dataDir(import.meta.url)` returns the `src/data/` URL for batch loaders
   (`loadOsmBasemaps`, `loadOsmRoutes`). `url` is only needed for a custom browser
-  location; caches under `src/data/` are served at `/src/data/<file>`.
+  location; caches under `src/data/` are served at `/src/data/<file>`, falling back to
+  the shared store when the worktree copy is absent.
 - **No top-level `await`**: keep loaders as functions. `resolveScene()` (and host
   `importSceneEntry()`/`prefetchScenes()`) runs them at resolve time; tests can
   override `data` with fixtures.
@@ -130,8 +134,9 @@ true` bypasses the memo, refetches, and rewrites the cache, and `clearCacheMemo(
   exists.
 - **Browser preview**: the dev server and static build resolve scene entries through
   `defineScene()` in Bun, so missing caches are fetched before bundling; the browser
-  loader then fetches the cached JSON from the `/src/data/` URL (the dev server serves
-  project files, and `build` copies `src/data/*.json` into `dist/src/data/`). A cached
+  loader then fetches the cached JSON from the `/src/data/` URL (the dev server and
+  browser hosts serve project files from the worktree or the shared store, and `build`
+  copies both into `dist/src/data/`). A cached
   file that fails metadata or structural validation makes the browser POST the same
   URL; the dev server re-runs the scene loaders in a fresh Bun process, refetches the
   stale cache, and returns the regenerated JSON, so stale caches heal without deleting

@@ -3,9 +3,12 @@
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { dataStoreDir } from '../data-store.ts';
 import { resolvePreviewPage } from './page.ts';
 import { registerHostPlatform } from './platform.ts';
 import { prefetchScenes } from './scenes.ts';
+
+const CACHE_FILE = /\.(json|png|jpe?g|webp)$/i;
 
 function copyAssets(root: string, outdir: string): void {
   const assetsDir = resolve(root, 'assets');
@@ -14,17 +17,34 @@ function copyAssets(root: string, outdir: string): void {
   }
 }
 
+function localCacheNames(dataDir: string): string[] {
+  if (!existsSync(dataDir)) {
+    return [];
+  }
+  return readdirSync(dataDir).filter((name) => !name.endsWith('.ts'));
+}
+
+function storeCacheNames(store: string | undefined): string[] {
+  if (!store || !existsSync(store)) {
+    return [];
+  }
+  return readdirSync(store).filter((name) => CACHE_FILE.test(name));
+}
+
 function copyDataCaches(root: string, outdir: string): void {
   const dataDir = resolve(root, 'src/data');
-  if (!existsSync(dataDir)) {
+  const store = dataStoreDir();
+  const local = localCacheNames(dataDir);
+  const names = new Set([...local, ...storeCacheNames(store)]);
+  if (names.size === 0) {
     return;
   }
   const target = resolve(outdir, 'src/data');
   mkdirSync(target, { recursive: true });
-  for (const name of readdirSync(dataDir)) {
-    if (!name.endsWith('.ts')) {
-      cpSync(resolve(dataDir, name), resolve(target, name));
-    }
+  for (const name of names) {
+    const localFile = resolve(dataDir, name);
+    const source = local.includes(name) ? localFile : resolve(store!, name);
+    cpSync(source, resolve(target, name));
   }
 }
 

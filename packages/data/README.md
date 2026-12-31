@@ -10,8 +10,13 @@ project's `src/data/` and populate the gitignored caches with the data CLI:
 
 ```bash
 bun run data:fetch <project>     # download + adapt declared datasets
-bun run data:status <project>    # cache state, size, source, attribution
+bun run data:status <project>    # cache state, worktree/store hits, size, source, attribution
+bun run data:cache --from <checkout>  # seed the shared store from a checkout
 ```
+
+Fetched caches write through to a shared machine store at `~/.cache/video/data`
+(`VIDEO_DATA_CACHE` overrides), so every worktree sees them; a worktree's
+`src/data/<file>` stays an optional local override.
 
 The same commands ship as the `video-data` binary (`src/host/cli.ts`). Every flag and
 command is listed in the generated [CLI reference](../../docs/reference/cli.md), and the

@@ -1,8 +1,7 @@
-/** @layout Actionable data-fetch hints (command, project path, worktree copy location) */
+/** @layout Actionable data-fetch hints (command, project path, shared cache store) */
 
 interface NodeFs {
   existsSync: (path: string) => boolean;
-  readFileSync: (path: string, encoding: string) => string;
 }
 
 interface ProcessLike {
@@ -16,7 +15,7 @@ function processLike(): ProcessLike | undefined {
 
 function nodeFs(): NodeFs | undefined {
   const fs = processLike()?.getBuiltinModule?.('node:fs') as Partial<NodeFs> | undefined;
-  if (!fs?.existsSync || !fs.readFileSync) {
+  if (!fs?.existsSync) {
     return undefined;
   }
   return fs as NodeFs;
@@ -82,24 +81,6 @@ function findWorktreeRoot(start: string): string | undefined {
   return undefined;
 }
 
-function mainRootOf(worktreeRoot: string): string | undefined {
-  const fs = nodeFs();
-  if (!fs) {
-    return undefined;
-  }
-  try {
-    const match = /gitdir:\s*(.+)/.exec(fs.readFileSync(`${worktreeRoot}/.git`, 'utf8'));
-    const gitdir = match?.[1]?.trim();
-    if (!gitdir) {
-      return undefined;
-    }
-    const main = /^(.*?)\/\.git\/worktrees\/[^/]+\/?$/.exec(normalizePath(gitdir));
-    return main?.[1];
-  } catch {
-    return worktreeRoot;
-  }
-}
-
 function relativeInside(base: string, target: string): string | undefined {
   const root = normalizePath(base);
   const path = normalizePath(target);
@@ -123,23 +104,6 @@ export function projectCommandArg(projectDir: string): string {
   return rel ?? normalizePath(projectDir);
 }
 
-export function mainCheckoutDataDir(projectDir: string): string | undefined {
-  const root = findWorktreeRoot(projectDir);
-  if (!root) {
-    return undefined;
-  }
-  const main = mainRootOf(root);
-  if (!main) {
-    return undefined;
-  }
-  const rel = relativeInside(root, projectDir);
-  if (rel === undefined) {
-    return undefined;
-  }
-  const project = rel === '.' ? main : `${main}/${rel}`;
-  return `${project}/src/data/`;
-}
-
 export interface DataFetchHintOptions {
   cache?: string | URL;
   projectDir?: string;
@@ -148,7 +112,5 @@ export interface DataFetchHintOptions {
 export function dataFetchHint(options: DataFetchHintOptions = {}): string {
   const dir = options.projectDir ?? projectDirFromCache(options.cache);
   const arg = dir ? projectCommandArg(dir) : '<project>';
-  const main = dir ? mainCheckoutDataDir(dir) : undefined;
-  const mainNote = main ? ` (main checkout: ${main})` : '';
-  return `Run: bun run data:fetch ${arg} — or copy it from another worktree; caches are gitignored per worktree${mainNote}.`;
+  return `Run: bun run data:fetch ${arg} — caches are shared across worktrees via the data store; fetch once to populate it.`;
 }

@@ -1,7 +1,8 @@
 /** @layout Inspect and write adapted dataset caches for the data CLI */
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+
+import { dataCacheReadPaths, writeDataCache } from '@video/renderer/data-store';
 
 import { cacheToPath } from '../adapters/hints.ts';
 import { isRecord } from '../adapters/validate.ts';
@@ -19,6 +20,8 @@ export interface CacheInspection {
   bytes?: number;
   reason?: string;
   metadata?: CacheMetadata;
+  location?: 'worktree' | 'store';
+  path?: string;
 }
 
 export function cachePathOf(entry: DatasetManifestEntry): string | undefined {
@@ -70,16 +73,33 @@ function inspectParsed(raw: unknown, meta: DatasetMeta, bytes: number): CacheIns
   return { state: 'cached', bytes };
 }
 
-export function inspectCache(path: string | undefined, meta: DatasetMeta): CacheInspection {
-  if (!path || !existsSync(path)) {
-    return { state: 'missing' };
-  }
+function inspectFile(path: string, meta: DatasetMeta): CacheInspection {
   const bytes = statSync(path).size;
   const { raw, error } = readJsonFile(path);
   if (error !== undefined) {
     return { state: 'stale', bytes, reason: 'invalid JSON' };
   }
   return inspectParsed(raw, meta, bytes);
+}
+
+export function inspectCacheFile(path: string, meta: DatasetMeta): CacheInspection {
+  return inspectFile(path, meta);
+}
+
+export function inspectCache(path: string | undefined, meta: DatasetMeta): CacheInspection {
+  if (!path) {
+    return { state: 'missing' };
+  }
+  const candidates = dataCacheReadPaths(path);
+  for (let index = 0; index < candidates.length; index++) {
+    const candidate = candidates[index]!;
+    if (!existsSync(candidate)) {
+      continue;
+    }
+    const location = index === 0 ? 'worktree' : 'store';
+    return { ...inspectFile(candidate, meta), location, path: candidate };
+  }
+  return { state: 'missing' };
 }
 
 export function writeCache(path: string, meta: DatasetMeta, data: unknown): number {
@@ -91,8 +111,7 @@ export function writeCache(path: string, meta: DatasetMeta, data: unknown): numb
     bytes,
     specVersion: meta.version,
   });
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(envelope));
+  writeDataCache(path, JSON.stringify(envelope));
   return bytes;
 }
 

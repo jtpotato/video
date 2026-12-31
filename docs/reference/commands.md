@@ -36,7 +36,8 @@ straight from `package.json`.
 | `data:fetch` | Download and adapt declared project datasets via the data CLI | `bun packages/data/src/host/cli.ts fetch` |
 | `data:adapt` | Re-run dataset adapters over existing caches | `bun packages/data/src/host/cli.ts adapt` |
 | `data:status` | Show dataset cache state, size, source, and attribution | `bun packages/data/src/host/cli.ts status` |
-| `data:clean` | Remove gitignored dataset caches under src/data/ | `bun packages/data/src/host/cli.ts clean` |
+| `data:clean` | Remove gitignored dataset caches under src/data/ (--store clears the shared store) | `bun packages/data/src/host/cli.ts clean` |
+| `data:cache` | Seed the shared data cache store from a checkout | `bun packages/data/src/host/cli.ts cache` |
 | `dev` | Serve a live browser preview for a project | `bun scripts/run-videos.ts dev` |
 | `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
 | `smoke` | Fast render smoke for named or changed scenes (no sweep, probe, or QA) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |

@@ -38,6 +38,12 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./data-store": {
+      "bun": "./src/data-store.ts",
+      "development": "./src/data-store.ts",
+      "types": "./dist/data-store.d.ts",
+      "default": "./dist/data-store.js"
+    },
     "./preview": {
       "bun": "./src/host/preview.ts",
       "development": "./src/host/preview.ts",

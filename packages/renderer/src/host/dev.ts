@@ -6,6 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { dataStorePathForPathname } from '../data-store.ts';
 import { sceneBaseDir } from './browser-bundle.ts';
 import { resolvePreviewPage } from './page.ts';
 import { registerHostPlatform } from './platform.ts';
@@ -128,7 +129,8 @@ function staticFile(bases: string[], pathname: string): string | undefined {
       return file;
     }
   }
-  return undefined;
+  const storeFile = dataStorePathForPathname(pathname);
+  return storeFile && isFile(storeFile) ? storeFile : undefined;
 }
 
 async function resolveStaticFile(request: Request, pathname: string): Promise<string | undefined> {
