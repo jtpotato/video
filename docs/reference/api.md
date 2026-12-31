@@ -578,10 +578,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/layer-cache.ts`
 
-- `function clearLayerCache(key?: string): void` — [src](../../packages/renderer/src/draw/layer-cache.ts#L313)
-- `function drawCachedLayer( frame: Frame, key: string, options: LayerCacheOptions, draw: (layer: Frame) => void): boolean` — [src](../../packages/renderer/src/draw/layer-cache.ts#L280)
+- `function clearLayerCache(key?: string): void` — [src](../../packages/renderer/src/draw/layer-cache.ts#L342)
+- `function drawCachedLayer( frame: Frame, key: string, options: LayerCacheOptions, draw: (layer: Frame) => void): boolean` — [src](../../packages/renderer/src/draw/layer-cache.ts#L309)
 - `interface LayerCacheOptions` — [src](../../packages/renderer/src/draw/layer-cache.ts#L7)
-- `function layerCacheSize(): number` — [src](../../packages/renderer/src/draw/layer-cache.ts#L321)
+- `interface LayerCachePolicy` — [src](../../packages/renderer/src/draw/layer-cache.ts#L17)
+- `function layerCachePolicyKey(policy: LayerCachePolicy = {}): string` — [src](../../packages/renderer/src/draw/layer-cache.ts#L35)
+- `function layerCacheSize(): number` — [src](../../packages/renderer/src/draw/layer-cache.ts#L350)
+- `function resolveLayerCachePolicy(policy: LayerCachePolicy = {}): Required<LayerCachePolicy>` — [src](../../packages/renderer/src/draw/layer-cache.ts#L25)
 
 ### `packages/renderer/src/draw/paint.ts`
 
@@ -937,13 +940,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/layers.ts`
 
-- `function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L44)
-- `interface BasemapLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L26)
-- `type BasemapSource` — [src](../../packages/renderer/src/map/layers.ts#L21)
-- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L209)
-- `interface WorldLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L76)
-- `interface WorldMapData` — [src](../../packages/renderer/src/map/layers.ts#L68)
-- `type WorldStyleValue` — [src](../../packages/renderer/src/map/layers.ts#L74)
+- `function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L49)
+- `interface BasemapLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L31)
+- `type BasemapSource` — [src](../../packages/renderer/src/map/layers.ts#L26)
+- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L226)
+- `interface WorldLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L81)
+- `interface WorldMapData` — [src](../../packages/renderer/src/map/layers.ts#L73)
+- `type WorldStyleValue` — [src](../../packages/renderer/src/map/layers.ts#L79)
 
 ### `packages/renderer/src/map/osm.ts`
 

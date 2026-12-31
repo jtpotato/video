@@ -14,6 +14,35 @@ export interface LayerCacheOptions {
   maxUpscale?: number;
 }
 
+export interface LayerCachePolicy {
+  track?: boolean;
+  tolerance?: number;
+  zoomTolerance?: number;
+  overscan?: number;
+  maxUpscale?: number;
+}
+
+export function resolveLayerCachePolicy(policy: LayerCachePolicy = {}): Required<LayerCachePolicy> {
+  return {
+    track: policy.track ?? false,
+    tolerance: policy.tolerance ?? 0,
+    zoomTolerance: policy.zoomTolerance ?? 0,
+    overscan: policy.overscan ?? 0.25,
+    maxUpscale: policy.maxUpscale ?? 1.25,
+  };
+}
+
+export function layerCachePolicyKey(policy: LayerCachePolicy = {}): string {
+  const resolved = resolveLayerCachePolicy(policy);
+  return JSON.stringify([
+    resolved.track,
+    resolved.tolerance,
+    resolved.zoomTolerance,
+    resolved.overscan,
+    resolved.maxUpscale,
+  ]);
+}
+
 interface LayerEntry {
   surface?: OffscreenSurface;
   surfaceWidth: number;
