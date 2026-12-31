@@ -108,6 +108,7 @@ video/
 │   │   ├── index.md
 │   │   ├── layers.md
 │   │   ├── legibility.md
+│   │   ├── map-camera.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
 │   │   ├── night-lights.md
@@ -143,6 +144,7 @@ video/
 │   ├── globe.ts                               # Example: rotating orthographic globe with an arc and the solar terminator
 │   ├── layers.ts                              # Example: primitive layers, groups, and enter/exit transitions
 │   ├── legibility.ts                          # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
+│   ├── map-camera.ts                          # Example: perspective map camera with world-anchored labels
 │   ├── map-layers.ts                          # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                             # Example: named timeline markers with relative offsets
 │   ├── night-lights.ts                        # Example: Earth at night with additive city-light sprites and a solar terminator
@@ -249,6 +251,8 @@ video/
 │       │   │   ├── image.ts                   # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── interpolate.ts             # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
 │       │   │   ├── layer.ts                   # Declarative layer descriptors, enter/exit transitions, and layer compiler
+│       │   │   ├── map-camera.ts              # Map plane camera: perspective matrices derived from Camera, lens, and viewport
+│       │   │   ├── matrix.ts                  # Column-major 4x4 matrices: perspective, view/lookAt, and point projection
 │       │   │   ├── photo.ts                   # Photographic camera model: focal/sensor framing, depth of field, shutter
 │       │   │   ├── platform.ts                # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── projector3d.ts             # Internal perspective projection helpers for many points sharing one camera
