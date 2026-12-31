@@ -1,8 +1,10 @@
 /** @layout Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host */
 
+import type { Frame } from '../core/frame.ts';
 import { resolveScene } from '../core/scene-definition.ts';
-import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { filmRequest, renderFrame, type VideoSpec } from '../core/video.ts';
 import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
+import type { FilmLook } from '../draw/film.ts';
 
 export interface ExportRequest {
   segment: number;
@@ -29,12 +31,17 @@ export interface ExportResult {
   times: ExportTimes;
 }
 
+interface GradeState {
+  canvas: HTMLCanvasElement;
+  grader: FilmGrader;
+  look: FilmLook;
+}
+
 interface Runtime {
   video: VideoSpec;
   sceneCanvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  glCanvas?: HTMLCanvasElement;
-  grader?: FilmGrader;
+  grade?: GradeState;
 }
 
 interface SinkState {
@@ -170,7 +177,7 @@ function createRuntime(video: VideoSpec, request: ExportRequest): Runtime {
       { cause: error },
     );
   }
-  return { video, sceneCanvas, ctx, glCanvas, grader };
+  return { video, sceneCanvas, ctx, grade: { canvas: glCanvas, grader, look: video.look } };
 }
 
 async function fontsReady(): Promise<void> {
@@ -203,12 +210,26 @@ async function submitFrame(
   return performance.now() - started;
 }
 
-function frameSource(runtime: Runtime, frameTime: number): CanvasImageSource {
-  if (!runtime.grader || !runtime.glCanvas) {
+function graderFor(grade: GradeState, look: FilmLook): FilmGrader {
+  if (grade.look !== look) {
+    grade.grader.dispose();
+    grade.grader = createFilmGrader(grade.canvas, look);
+    grade.look = look;
+  }
+  return grade.grader;
+}
+
+function frameSource(runtime: Runtime, frameTime: number, frame: Frame): CanvasImageSource {
+  const grade = runtime.grade;
+  if (!grade) {
     return runtime.sceneCanvas;
   }
-  runtime.grader.grade(runtime.sceneCanvas, Math.floor(frameTime * runtime.video.fps + 1e-6));
-  return runtime.glCanvas;
+  const request = filmRequest(runtime.video, frameTime, frame);
+  if (!request) {
+    return runtime.sceneCanvas;
+  }
+  graderFor(grade, request.look).grade(runtime.sceneCanvas, request.seed, request);
+  return grade.canvas;
 }
 
 function frameVideoFrame(
@@ -229,9 +250,9 @@ async function exportFrames(context: ExportContext): Promise<ExportResult> {
   for (let index = 0; index < request.frameCount; index++) {
     const frameTime = request.start + index / request.fps;
     const mark = performance.now();
-    renderFrame(runtime.video, runtime.ctx, frameTime, { look: false });
+    const rendered = renderFrame(runtime.video, runtime.ctx, frameTime, { look: false });
     const afterRender = performance.now();
-    const frame = frameVideoFrame(frameSource(runtime, frameTime), request, index);
+    const frame = frameVideoFrame(frameSource(runtime, frameTime, rendered), request, index);
     const afterGrade = performance.now();
     const wait = await submitFrame(encoder, sink, frame, index % keyInterval === 0);
     const afterEncode = performance.now();
@@ -249,7 +270,7 @@ async function exportFrames(context: ExportContext): Promise<ExportResult> {
   await encoder.flush();
   times.transfer.push(await sink.flush(true));
   encoder.close();
-  runtime.grader?.dispose();
+  runtime.grade?.grader.dispose();
   return { frames: request.frameCount, chunks: sink.chunks, bytes: sink.bytes, times };
 }
 

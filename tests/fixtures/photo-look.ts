@@ -1,4 +1,5 @@
 import {
+  type Camera,
   cameraFocusDistance,
   type FilmLook,
   filmLook,
@@ -37,6 +38,26 @@ export function movingScene(look?: Partial<FilmLook>) {
       [0, { x: 0, y: 0, zoom: 1.4 }],
       [2, { x: 640, y: 200, zoom: 1.9 }, (t: number) => t * t],
     ],
+    ...(look === undefined ? {} : { look }),
+    render: [
+      (f) => f.clear('#0a0c10'),
+      (f) =>
+        f.withCamera(f.camera, () => {
+          for (let i = 0; i < 5; i++) {
+            f.rect([-300 + i * 150, -160, 90, 320], { fill: i % 2 ? '#58d5ff' : '#b8782f' });
+          }
+        }),
+    ],
+  });
+}
+
+export function functionCameraScene(camera: (time: number) => Camera, look?: Partial<FilmLook>) {
+  return video({
+    name: 'function-camera',
+    width: VIEW.width,
+    height: VIEW.height,
+    duration: 2,
+    camera: (f: Frame) => camera(f.time),
     ...(look === undefined ? {} : { look }),
     render: [
       (f) => f.clear('#0a0c10'),

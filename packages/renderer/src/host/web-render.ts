@@ -259,6 +259,7 @@ async function buildBundle(entry: string, projectDir: string): Promise<string> {
     entrypoints: [entryPath],
     outdir: cacheDir,
     target: 'browser',
+    conditions: ['development'],
   });
   if (!result.success) {
     throw new Error(`Browser export bundle failed:\n${result.logs.map(String).join('\n')}`);

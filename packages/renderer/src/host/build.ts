@@ -45,6 +45,7 @@ const result = await Bun.build({
   outdir: outdirPath,
   minify: true,
   target: 'browser',
+  conditions: ['development'],
 });
 
 if (!result.success) {

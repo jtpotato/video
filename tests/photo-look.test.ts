@@ -6,6 +6,7 @@ import {
   drawFilmOptics,
   filmLook,
   filmOpticsNeeded,
+  filmRequest,
   Frame,
   gradeFilmPixelsTo,
   photoCamera3D,
@@ -18,7 +19,7 @@ import {
 } from '@video/renderer';
 
 import { registerHostPlatform } from '../packages/renderer/src/host/platform.ts';
-import { depthScene, movingScene, stillScene } from './fixtures/photo-look.ts';
+import { depthScene, functionCameraScene, movingScene, stillScene } from './fixtures/photo-look.ts';
 
 registerHostPlatform();
 
@@ -174,6 +175,37 @@ describe('film look', () => {
     expect(changedPixels(sharpMove, blurredMove)).toBeGreaterThan(100);
     const stillA = renderBytes(stillScene({ shutterAngle: 180 }), 1.2);
     const stillB = renderBytes(stillScene({ shutterAngle: 0 }), 1.2);
+    expectSameBytes(stillA, stillB);
+  });
+});
+
+function motionLength(motion: [number, number] | undefined): number {
+  return motion === undefined ? 0 : Math.hypot(motion[0], motion[1]);
+}
+
+describe('function camera motion', () => {
+  const pan = (time: number) => ({ x: time * 640, y: time * 120, zoom: 1.4, rotation: 0 });
+  const still = () => ({ x: 0, y: 0, zoom: 1.4, rotation: 0 });
+
+  test('filmRequest samples the camera at time ± half', () => {
+    const canvas = createCanvas(VIEW.width, VIEW.height);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const moving = functionCameraScene(pan, {});
+    const movingFrame = renderFrame(moving, ctx, 1.2, { look: false });
+    expect(motionLength(filmRequest(moving, 1.2, movingFrame)?.motion)).toBeGreaterThan(1);
+    const stillVideo = functionCameraScene(still, {});
+    const stillFrame = renderFrame(stillVideo, ctx, 1.2, { look: false });
+    expect(motionLength(filmRequest(stillVideo, 1.2, stillFrame)?.motion)).toBe(0);
+    expect(filmRequest(stillScene(), 1.2)).toBeUndefined();
+    expect(motionLength(filmRequest(movingScene({}), 1.2)?.motion)).toBeGreaterThan(1);
+  });
+
+  test('shutter blur engages on a function camera that pans', () => {
+    const sharp = renderBytes(functionCameraScene(pan, { shutterAngle: 0 }), 0.05);
+    const blurred = renderBytes(functionCameraScene(pan, { shutterAngle: 180 }), 0.05);
+    expect(changedPixels(sharp, blurred)).toBeGreaterThan(100);
+    const stillA = renderBytes(functionCameraScene(still, { shutterAngle: 180 }), 0.05);
+    const stillB = renderBytes(functionCameraScene(still, { shutterAngle: 0 }), 0.05);
     expectSameBytes(stillA, stillB);
   });
 });
