@@ -105,6 +105,7 @@ video/
 │   │   ├── particles.md
 │   │   ├── photo-look.md
 │   │   ├── places.md
+│   │   ├── qa-rules.md
 │   │   ├── raster.md
 │   │   ├── scene-definition.md
 │   │   ├── style.md
@@ -136,6 +137,7 @@ video/
 │   ├── particles.ts                         # Example: seeded particle bursts and expanding map ripple rings
 │   ├── photo-look.ts                        # Example: photographic camera framing, depth of field, and Kodak 5219 film look
 │   ├── places.ts                            # Example: populated places fixture rendered as population-scaled points over the world map
+│   ├── qa-rules.ts                          # Example: per-frame temporal/contrast rules and pixel QA rules bite on synthetic defects
 │   ├── raster.ts                            # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
 │   ├── scene-definition.ts                  # Example: lazy defineScene with typed data loaders and marker-timed video
 │   ├── style.ts                             # Example: house style title card composed with demoKit
@@ -286,6 +288,7 @@ video/
 │       │   │   ├── preview-render.ts        # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
 │       │   │   ├── preview-styles.ts        # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
 │       │   │   ├── preview.ts               # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
+│       │   │   ├── qa.ts                    # Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes
 │       │   │   ├── refresh.ts               # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
 │       │   │   ├── render-worker.ts         # Child-process worker: renders one frame range and encodes an H.264 segment
 │       │   │   ├── render.ts                # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)

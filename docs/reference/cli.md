@@ -43,7 +43,7 @@ Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--star
 | `--tile <n>` | Contact sheet tile width in pixels (default 480). |
 | `--samples <n>` | Number of evenly spaced contact-sheet samples (default 8; 0 disables). |
 | `--times <a,b,c>` | Explicit contact-sheet sample times in seconds, comma-separated. |
-| `--verify-scale <n>` | Resolution multiplier for `--check` renders (default 1). |
+| `--verify-scale <n>` | Deprecated: ignored; `--check` always renders full resolution. |
 
 ### `init` — scaffold a project
 

@@ -43,5 +43,6 @@ straight from `package.json`.
 | `demo:dev` | Serve a live preview for a demo project | `bun scripts/run-videos.ts dev --demos` |
 | `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
 | `demo:verify` | Check demo frames and write contact sheets | `bun scripts/time.ts demo:verify -- bun scripts/run-videos.ts verify --demos` |
+| `demo:qa` | Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos | `bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts` |
 | `demo:render` | Export every demo scene to MP4 | `bun scripts/run-videos.ts render --demos` |
 | `bench` | Benchmark renderer workloads and compare baselines | `bun packages/renderer/src/host/bench-cli.ts` |

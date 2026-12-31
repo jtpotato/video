@@ -46,7 +46,29 @@ export type DiagnosticKind =
   | 'label-safe-area'
   | 'type-too-small'
   | 'attribution-missing'
+  | 'pop-in'
+  | 'pop-out'
+  | 'jump'
+  | 'teleport'
+  | 'snap'
+  | 'oscillation'
+  | 'fade-cut'
+  | 'contrast-low'
+  | 'frozen-span'
+  | 'flash'
+  | 'shimmer'
+  | 'low-luma'
+  | 'clipped'
+  | 'hold-out-of-range'
+  | 'cut-out-of-range'
   | 'audit-error';
+
+export interface IssueBBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface Diagnostic {
   severity: DiagnosticSeverity;
@@ -55,6 +77,8 @@ export interface Diagnostic {
   video?: string;
   time?: number;
   subject?: string;
+  rule?: string;
+  bbox?: IssueBBox;
   hint?: string;
 }
 
@@ -152,6 +176,14 @@ function formatSeconds(value: number): string {
   return value.toFixed(2).replace(/\.?0+$/, '');
 }
 
+function formatBBox(bbox: IssueBBox): string {
+  const x = Math.round(bbox.x);
+  const y = Math.round(bbox.y);
+  const width = Math.round(bbox.width);
+  const height = Math.round(bbox.height);
+  return `bbox=${x},${y} ${width}x${height}`;
+}
+
 export function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string {
   const meta: string[] = [];
   if (diagnostic.video !== undefined) {
@@ -159,6 +191,9 @@ export function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: st
   }
   if (diagnostic.time !== undefined) {
     meta.push(`t=${formatSeconds(diagnostic.time)}s`);
+  }
+  if (diagnostic.bbox !== undefined) {
+    meta.push(formatBBox(diagnostic.bbox));
   }
   const where = meta.length > 0 ? ` (${meta.join(', ')})` : '';
   const hint = diagnostic.hint ? ` — ${diagnostic.hint}` : '';
@@ -878,11 +913,76 @@ function compiledRender(
   }
 }
 
+function holdDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void {
+  video.holds?.forEach((hold, index) => {
+    const subject = `hold ${index}`;
+    if (!Number.isFinite(hold.start) || !Number.isFinite(hold.end)) {
+      pushIssue(diagnostics, video, {
+        severity: 'error',
+        kind: 'hold-out-of-range',
+        subject,
+        message: `Hold ${index} has a non-finite range (${String(hold.start)}..${String(hold.end)}).`,
+        hint: 'Use finite times or markers: holds: [[start, end]].',
+      });
+      return;
+    }
+    if (hold.end <= hold.start) {
+      pushIssue(diagnostics, video, {
+        severity: 'error',
+        kind: 'hold-out-of-range',
+        subject,
+        time: hold.start,
+        message: `Hold ${index} ends at ${formatSeconds(hold.end)}s before it starts at ${formatSeconds(hold.start)}s.`,
+        hint: 'Swap start/end or use a later end time.',
+      });
+      return;
+    }
+    if (hold.start < 0 || hold.end > video.duration + 1e-6) {
+      pushIssue(diagnostics, video, {
+        severity: 'warning',
+        kind: 'hold-out-of-range',
+        subject,
+        time: hold.start,
+        message: `Hold ${index} (${formatSeconds(hold.start)}s..${formatSeconds(hold.end)}s) extends outside the video duration (${formatSeconds(video.duration)}s).`,
+        hint: 'Keep holds inside 0..duration.',
+      });
+    }
+  });
+}
+
+function cutDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void {
+  video.cuts?.forEach((cut, index) => {
+    const subject = `cut ${index}`;
+    if (!Number.isFinite(cut)) {
+      pushIssue(diagnostics, video, {
+        severity: 'error',
+        kind: 'cut-out-of-range',
+        subject,
+        message: `Cut ${index} time is not finite (${String(cut)}).`,
+        hint: 'Use finite times or markers: cuts: [marker].',
+      });
+      return;
+    }
+    if (cut < 0 || cut > video.duration + 1e-6) {
+      pushIssue(diagnostics, video, {
+        severity: 'warning',
+        kind: 'cut-out-of-range',
+        subject,
+        time: cut,
+        message: `Cut ${index} at ${formatSeconds(cut)}s is outside the video duration (${formatSeconds(video.duration)}s).`,
+        hint: 'Keep cuts inside 0..duration.',
+      });
+    }
+  });
+}
+
 export function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   if (options.includeBuildDiagnostics !== false) {
     diagnostics.push(...buildDiagnostics(video));
   }
+  holdDiagnostics(video, diagnostics);
+  cutDiagnostics(video, diagnostics);
   if (!Number.isFinite(video.duration) || video.duration <= 0) {
     diagnostics.push({
       severity: 'error',

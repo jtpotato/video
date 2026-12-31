@@ -163,7 +163,7 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--verify-scale',
     value: 'n',
-    description: 'Resolution multiplier for `--check` renders (default 1).',
+    description: 'Deprecated: ignored; `--check` always renders full resolution.',
   },
 ];
 

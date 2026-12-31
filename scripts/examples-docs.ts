@@ -12,6 +12,7 @@ const EXAMPLES_DIR = resolve(ROOT, 'examples');
 const VERIFY_OPTIONS = {
   samples: 3,
   scale: 0.25,
+  sweep: false,
   startMotionWindow: 0.5,
   startMotionSamples: 3,
   labels: false,
