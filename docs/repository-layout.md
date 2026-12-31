@@ -98,6 +98,7 @@ video/
 │   │   ├── night-lights.md
 │   │   ├── owid.md
 │   │   ├── particles.md
+│   │   ├── photo-look.md
 │   │   ├── places.md
 │   │   ├── raster.md
 │   │   ├── scene-definition.md
@@ -127,6 +128,7 @@ video/
 │   ├── night-lights.ts                      # Example: Earth at night with additive city-light sprites and a solar terminator
 │   ├── owid.ts                              # Example: Our World in Data CSV fixture filtered and drawn as population bars
 │   ├── particles.ts                         # Example: seeded particle bursts and expanding map ripple rings
+│   ├── photo-look.ts                        # Example: photographic camera framing, depth of field, and Kodak 5219 film look
 │   ├── places.ts                            # Example: populated places fixture rendered as population-scaled points over the world map
 │   ├── raster.ts                            # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
 │   ├── scene-definition.ts                  # Example: lazy defineScene with typed data loaders and marker-timed video
@@ -223,6 +225,7 @@ video/
 │       │   │   ├── image.ts                 # Host-agnostic image loading for browser preview and headless Skia
 │       │   │   ├── interpolate.ts           # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
 │       │   │   ├── layer.ts                 # Declarative layer descriptors, enter/exit transitions, and layer compiler
+│       │   │   ├── photo.ts                 # Photographic camera model: focal/sensor framing, depth of field, shutter
 │       │   │   ├── platform.ts              # Host-registered Path2D and offscreen canvas factories
 │       │   │   ├── projector3d.ts           # Internal perspective projection helpers for many points sharing one camera
 │       │   │   ├── raster.ts                # Geo-referenced raster image decoding and pixel access
@@ -240,6 +243,7 @@ video/
 │       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
+│       │   │   ├── film.ts                  # Film-stock pass: optics, depth of field, shutter, bloom, halation, grade, grain
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)

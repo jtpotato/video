@@ -242,6 +242,23 @@ Entry: `packages/renderer/src/index.ts`
 - `type TransitionType` — [src](../../packages/renderer/src/core/layer.ts#L27)
 - `function withTransition<K extends string = string>( draw: Draw, timing: LayerTimingOptions<K>): Draw` — [src](../../packages/renderer/src/core/layer.ts#L518)
 
+### `packages/renderer/src/core/photo.ts`
+
+- `function cameraFocusDistance(camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/photo.ts#L158)
+- `function circleOfConfusion( lens: PhotoLens, depthMetres: number, focusMetres: number, maxBlur: number): number` — [src](../../packages/renderer/src/core/photo.ts#L162)
+- `const DEFAULT_FOCAL_MM` — [src](../../packages/renderer/src/core/photo.ts#L36)
+- `const DEFAULT_SENSOR_HEIGHT_MM` — [src](../../packages/renderer/src/core/photo.ts#L37)
+- `const DEFAULT_STOP` — [src](../../packages/renderer/src/core/photo.ts#L38)
+- `interface DepthField` — [src](../../packages/renderer/src/core/photo.ts#L141)
+- `interface PhotoCamera` — [src](../../packages/renderer/src/core/photo.ts#L16)
+- `function photoCamera3D(photo: PhotoCamera, viewport: Size): Camera3D` — [src](../../packages/renderer/src/core/photo.ts#L91)
+- `interface PhotoCameraSpec` — [src](../../packages/renderer/src/core/photo.ts#L7)
+- `function photoDepthField( camera: Camera3D, viewport: Size, cols = 48, rows = 27): DepthField` — [src](../../packages/renderer/src/core/photo.ts#L147)
+- `function photograph(spec: PhotoCameraSpec): PhotoCamera` — [src](../../packages/renderer/src/core/photo.ts#L60)
+- `interface PhotoLens` — [src](../../packages/renderer/src/core/photo.ts#L28)
+- `function photoMapCamera( photo: PhotoCamera, viewport: Size, framing: PhotoMapFraming = {}): Camera` — [src](../../packages/renderer/src/core/photo.ts#L123)
+- `interface PhotoMapFraming` — [src](../../packages/renderer/src/core/photo.ts#L117)
+
 ### `packages/renderer/src/core/platform.ts`
 
 - `interface CanvasPlatform` — [src](../../packages/renderer/src/core/platform.ts#L8)
@@ -329,18 +346,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L504)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L383)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L364)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L40)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L492)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L452)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L36)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L496)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L500)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L298)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L61)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L46)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L618)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L399)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L380)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L47)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L606)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L563)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L43)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L610)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L614)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L313)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L69)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L53)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -478,6 +495,13 @@ Entry: `packages/renderer/src/index.ts`
 - `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L16)
 - `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L392)
 - `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L80)
+
+### `packages/renderer/src/draw/film.ts`
+
+- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L739)
+- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L36)
+- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L72)
+- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L9)
 
 ### `packages/renderer/src/draw/globe.ts`
 

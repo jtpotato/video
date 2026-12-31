@@ -1,6 +1,7 @@
 /** @layout VideoSpec, video() factory, and renderFrame entry point */
 
 import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../draw/attribution.ts';
+import { drawFilmLook, type FilmFrame, type FilmLook, filmLook } from '../draw/film.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import {
   type Camera,
@@ -9,16 +10,22 @@ import {
   type CameraTimedKey,
   resolveCameraTimedKeys,
   type Size,
+  type Vec2,
+  worldToScreen,
 } from './camera.ts';
 import {
   type Camera3D,
   type Camera3DKey,
   camera3DKeyframes,
   type Camera3DTimedKey,
+  project3D,
   resolveCamera3DTimedKeys,
+  type Vec3,
 } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
 import { compileLayer, type Layer } from './layer.ts';
+import { cameraFocusDistance, photoDepthField } from './photo.ts';
+import { cameraBasis } from './projector3d.ts';
 import { type SceneLayer, sequence, validateSceneTimes, walkSceneTree } from './scene.ts';
 import {
   type DurationRef,
@@ -55,12 +62,13 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   attribution?: AttributionItem | readonly AttributionItem[] | false;
   camera?: CameraKey[] | ((frame: Frame) => Camera);
   camera3d?: Camera3DKey[];
+  look?: FilmLook;
   render: SceneLayer;
 }
 
 export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   VideoSpec<M>,
-  'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d'
+  'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d' | 'look'
 > & {
   name?: string;
   width?: number;
@@ -70,6 +78,7 @@ export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   markers?: M;
   camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera);
   camera3d?: Camera3DTimedKey<MarkerName<M>>[];
+  look?: Partial<FilmLook>;
   tail?: number;
 };
 
@@ -273,10 +282,11 @@ interface VideoResolution<M extends MarkerSource> {
   render: SceneLayer;
   camera: VideoSpec['camera'];
   camera3d: Camera3DKey[] | undefined;
+  look: FilmLook | undefined;
 }
 
 function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): VideoSpec<M> {
-  const { options, name, duration, render, camera, camera3d } = resolved;
+  const { options, name, duration, render, camera, camera3d, look } = resolved;
   const spec = {
     ...options,
     name,
@@ -291,6 +301,11 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
   }
   if (camera3d !== undefined) {
     spec.camera3d = camera3d;
+  }
+  if (look !== undefined) {
+    spec.look = look;
+  } else {
+    delete spec.look;
   }
   return spec;
 }
@@ -324,7 +339,8 @@ export function video<const M extends MarkerSource | undefined = undefined>(
     duration,
     videoName: name,
   });
-  return buildVideoSpec({ options, name, duration, render, camera, camera3d });
+  const look = options.look === undefined ? undefined : filmLook(options.look);
+  return buildVideoSpec({ options, name, duration, render, camera, camera3d, look });
 }
 
 function viewportOf(video: VideoSpec, options: CameraAtOptions): Size {
@@ -432,6 +448,101 @@ function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame
   return frame;
 }
 
+function averageMotion(from: Vec2[], to: Vec2[]): Vec2 | undefined {
+  let dx = 0;
+  let dy = 0;
+  for (let i = 0; i < from.length; i++) {
+    dx += to[i]![0] - from[i]![0];
+    dy += to[i]![1] - from[i]![1];
+  }
+  const motion: Vec2 = [dx / Math.max(1, from.length), dy / Math.max(1, from.length)];
+  return Number.isFinite(motion[0]) && Number.isFinite(motion[1]) ? motion : undefined;
+}
+
+function mapProbe(camera: Camera, viewport: Size): Vec2[] {
+  const halfWidth = viewport.width / 2 / Math.max(1e-6, camera.zoom);
+  const halfHeight = viewport.height / 2 / Math.max(1e-6, camera.zoom);
+  const corners: Vec2[] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  return [
+    [camera.x, camera.y],
+    ...corners.map(([sx, sy]) => [camera.x + sx! * halfWidth, camera.y + sy! * halfHeight] as Vec2),
+  ];
+}
+
+function mapMotion(video: VideoSpec, time: number, half: number, frame: Frame): Vec2 | undefined {
+  const viewport = frame.size;
+  const before = cameraAt(video, time - half, { viewport, frame });
+  const after = cameraAt(video, time + half, { viewport, frame });
+  if (!before || !after) {
+    return undefined;
+  }
+  const probes = mapProbe(before, viewport);
+  return averageMotion(
+    probes.map((point) => worldToScreen(point, before, viewport)),
+    probes.map((point) => worldToScreen(point, after, viewport)),
+  );
+}
+
+function sceneProbe(camera: Camera3D, viewport: Size): Vec3[] {
+  const basis = cameraBasis(camera, viewport);
+  const halfWidth = (viewport.width / 2) * (basis.distance / basis.focal);
+  const halfHeight = (viewport.height / 2) * (basis.distance / basis.focal);
+  return [
+    basis.target,
+    basis.target.map((value, i) => value + basis.right[i]! * halfWidth) as Vec3,
+    basis.target.map((value, i) => value - basis.right[i]! * halfWidth) as Vec3,
+    basis.target.map((value, i) => value + basis.up[i]! * halfHeight) as Vec3,
+    basis.target.map((value, i) => value - basis.up[i]! * halfHeight) as Vec3,
+  ];
+}
+
+function sceneMotion(video: VideoSpec, time: number, half: number, frame: Frame): Vec2 | undefined {
+  const viewport = frame.size;
+  const before = camera3dAt(video, time - half, { viewport, frame });
+  const after = camera3dAt(video, time + half, { viewport, frame });
+  if (!before || !after) {
+    return undefined;
+  }
+  const probes = sceneProbe(before, viewport);
+  const project = (camera: Camera3D) =>
+    probes.map((point) => {
+      const p = project3D(point, camera, viewport);
+      return [p.x, p.y] as Vec2;
+    });
+  return averageMotion(project(before), project(after));
+}
+
+function filmRequest(video: VideoSpec, time: number, frame: Frame): FilmFrame {
+  const look = video.look!;
+  const half = Math.max(0, look.shutterAngle) / 360 / video.fps / 2;
+  const seed = Math.floor(time * video.fps + 1e-6);
+  if (video.camera3d !== undefined) {
+    const camera = camera3dAt(video, time, { viewport: frame.size, frame });
+    if (!camera) {
+      return { look, seed, fps: video.fps };
+    }
+    return {
+      look,
+      seed,
+      fps: video.fps,
+      depth: photoDepthField(camera, frame.size),
+      targetDepth: cameraFocusDistance(camera, frame.size),
+      motion: half > 0 ? sceneMotion(video, time, half, frame) : undefined,
+    };
+  }
+  return {
+    look,
+    seed,
+    fps: video.fps,
+    motion: half > 0 ? mapMotion(video, time, half, frame) : undefined,
+  };
+}
+
 function manualAttribution(video: VideoSpec): readonly AttributionItem[] {
   if (video.attribution === undefined || video.attribution === false) {
     return [];
@@ -467,6 +578,9 @@ export function renderFrame(
   try {
     draw(frame);
     drawVideoCredits(frame, video);
+    if (video.look !== undefined) {
+      drawFilmLook(frame, filmRequest(video, time, frame));
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to render "${video.name}" at t=${time.toFixed(3)}s: ${message}`, {
