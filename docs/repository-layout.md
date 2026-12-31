@@ -396,10 +396,10 @@ video/
 │   │   │   │   ├── lines.ts                   # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
 │   │   │   │   └── stations.ts                # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── bus.ts                         # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
-│   │   │   ├── map.ts                         # Pure map layer builders and shared stops for the singapore scenes
+│   │   │   ├── map.ts                         # Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                     # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                     # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
-│   │   │   └── theme.ts                       # Shared light print theme, palette, and station styling for the singapore scenes
+│   │   │   └── theme.ts                       # Shared light print theme, palette, film stock, lens, and station styling
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── south-korea/
