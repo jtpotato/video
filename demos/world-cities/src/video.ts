@@ -17,12 +17,14 @@ import {
   demoKit,
   demoTheme,
   easeInOutQuad,
+  easeOutQuad,
   filmLook,
   fitBounds,
   Frame,
   type Frame as FrameType,
   layoutPlaceLabels,
   lerpCamera,
+  linear,
   lonLatToBounds,
   lonLatToWorld,
   type OffscreenSurface,
@@ -129,6 +131,15 @@ const CREDIT_OPTIONS = {
   color: '#9aa4b5',
   alpha: 0.85,
 } as const;
+const TITLE_FADE = 0.6;
+const SUBTITLE_X = 96;
+const SUBTITLE_Y = 250;
+const SUBTITLE_SIZE = 34;
+const SUBTITLE_PREFIX = 'NASA Black Marble night lights · ';
+const SUBTITLE_SUFFIX = ' cities, scaled by population';
+const SUBTITLE_COUNT_START = 0.35;
+const SUBTITLE_COUNT_END = cues.stats - 0.05;
+const REGION_START_LEAD = 0.7;
 
 interface GlowField {
   wx: number;
@@ -286,7 +297,7 @@ const PUSH_START = 3.4;
 const HOLD_GAIN = 0.12;
 
 function cameraAtTime(time: number): Camera {
-  const world = worldRig(WORLD_ZOOM * (0.97 + 0.06 * easeInOutQuad(clamp01(time / cues.asia))));
+  const world = worldRig(WORLD_ZOOM * (0.95 + 0.09 * clamp01(time / cues.asia)));
   const hold = clamp01((time - cues.labels) / (cues.outro - cues.labels));
   const asia = rig(ASIA_TARGET, ASIA_ZOOM * (0.99 + HOLD_GAIN * hold));
   const push = easeInOutQuad(clamp01((time - PUSH_START) / (cues.labels - PUSH_START)));
@@ -622,11 +633,30 @@ function drawScrim(f: Frame): void {
 const TITLE_REGION = { x: 80, y: 80, width: 1120, height: 230 };
 let titleSprite: CanvasImageSource | null | undefined;
 
-function buildTitleSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
+interface SubtitleMetrics {
+  prefix: number;
+  slot: number;
+}
+
+let subtitleMetrics: SubtitleMetrics | undefined;
+const SUBTITLE_STYLE = { size: SUBTITLE_SIZE, color: SUBTITLE, align: 'left' } as const;
+
+function subtitleMetricsFor(f: Frame): SubtitleMetrics {
+  if (subtitleMetrics === undefined) {
+    subtitleMetrics = {
+      prefix: f.measureText(SUBTITLE_PREFIX, { size: SUBTITLE_SIZE }),
+      slot: f.measureText('0,000', { size: SUBTITLE_SIZE }),
+    };
+  }
+  return subtitleMetrics;
+}
+
+function buildTitleSprite(f: Frame): CanvasImageSource | undefined {
   const surface = createOffscreenSurface(TITLE_REGION.width, TITLE_REGION.height);
   if (!surface) {
     return undefined;
   }
+  const metrics = subtitleMetricsFor(f);
   const child = f.child(surface.ctx, f.camera, f.size);
   child.ctx.translate(-TITLE_REGION.x, -TITLE_REGION.y);
   titleBlock(child, 'Where the world lives', undefined, {
@@ -636,28 +666,45 @@ function buildTitleSprite(f: Frame, model: CityModel): CanvasImageSource | undef
     color: PAPER,
     ruleColor: GOLD,
   });
+  child.text(SUBTITLE_PREFIX, SUBTITLE_X, SUBTITLE_Y, SUBTITLE_STYLE);
   child.text(
-    `NASA Black Marble night lights · ${model.count.toLocaleString('en-US')} cities, scaled by population`,
-    96,
-    250,
-    { size: 34, color: SUBTITLE, align: 'left' },
+    SUBTITLE_SUFFIX,
+    SUBTITLE_X + metrics.prefix + metrics.slot,
+    SUBTITLE_Y,
+    SUBTITLE_STYLE,
   );
   return surface.canvas;
 }
 
+function subtitleCount(time: number, count: number): number {
+  const progress = clamp01(
+    (time - SUBTITLE_COUNT_START) / (SUBTITLE_COUNT_END - SUBTITLE_COUNT_START),
+  );
+  return Math.round(count * progress);
+}
+
+function drawSubtitleCount(f: Frame, model: CityModel): void {
+  const metrics = subtitleMetricsFor(f);
+  const label = subtitleCount(f.time, model.count).toLocaleString('en-US');
+  const countRight = SUBTITLE_X + metrics.prefix + metrics.slot;
+  const countX = countRight - f.measureText(label, { size: SUBTITLE_SIZE });
+  f.text(label, countX, SUBTITLE_Y, SUBTITLE_STYLE);
+}
+
 function drawTitle(f: Frame, model: CityModel): void {
-  const alpha = f.tween(0.15, 0.9) * (1 - f.tween(cues.outro, 0.4));
+  const alpha = f.tween(0, TITLE_FADE) * (1 - f.tween(cues.outro, 0.4));
   if (alpha <= 0.001) {
     return;
   }
   if (titleSprite === undefined) {
-    titleSprite = buildTitleSprite(f, model) ?? null;
+    titleSprite = buildTitleSprite(f) ?? null;
   }
-  if (!titleSprite) {
-    return;
-  }
+  const sprite = titleSprite;
   f.withAlpha(alpha, () => {
-    f.ctx.drawImage(titleSprite!, TITLE_REGION.x, TITLE_REGION.y);
+    if (sprite) {
+      f.ctx.drawImage(sprite, TITLE_REGION.x, TITLE_REGION.y);
+    }
+    drawSubtitleCount(f, model);
   });
 }
 
@@ -698,8 +745,8 @@ function drawWorldStats(f: Frame, model: CityModel): void {
   if (alpha <= 0) {
     return;
   }
-  const cities = Math.round(model.count * f.tween(cues.stats, 1));
-  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.25, 1.25);
+  const cities = Math.round(model.count * f.tween(cues.stats, 1.5, linear));
+  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.1, 1.5, linear);
   drawStatPlate(f, {
     label: 'URBAN POPULATION MAPPED',
     big: `${billions.toFixed(2)} billion`,
@@ -709,13 +756,16 @@ function drawWorldStats(f: Frame, model: CityModel): void {
 }
 
 function drawRegionStats(f: Frame, model: CityModel): void {
-  const start = cues.labels + 0.15;
-  const alpha = f.tween(start, 0.5) * (1 - f.tween(cues.outro, 0.4));
+  const start = cues.labels - REGION_START_LEAD;
+  const alpha = f.tween(start, 0.4) * (1 - f.tween(cues.outro, 0.4));
   if (alpha <= 0) {
     return;
   }
-  const cities = Math.round(model.region.count * f.tween(start, 1.2));
-  const millions = (model.region.population / 1e6) * f.tween(start + 0.2, 1.4);
+  const cities = Math.round(model.region.count * f.tween(start, 1.5, linear));
+  const millionsStart = start + 0.05;
+  const millionsEnd = cues.outro - 0.15;
+  const millions =
+    (model.region.population / 1e6) * f.tween(millionsStart, millionsEnd - millionsStart, linear);
   drawStatPlate(f, {
     label: 'ASIA IN VIEW',
     big: `${Math.round(millions).toLocaleString('en-US')} million`,
@@ -927,7 +977,15 @@ function drawHero(f: Frame, model: CityModel): void {
 }
 
 const END_REGION = { x: 160, y: 410, width: 1600, height: 260 };
+const END_SUBTITLE_PREFIX = 'in ';
+const END_SUBTITLE_SUFFIX = ' cities, mapped from orbit';
+const END_SUBTITLE_SIZE = 42;
+const END_SUBTITLE_Y = HEIGHT / 2 + 110;
+const END_COUNT_START = cues.outro + 0.45;
+const END_COUNT_END = END - 0.3;
+const END_SUBTITLE_STYLE = { size: END_SUBTITLE_SIZE, color: SUBTITLE, align: 'left' } as const;
 let endSprite: CanvasImageSource | null | undefined;
+let endSubtitleMetrics: SubtitleMetrics | undefined;
 
 function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
   const surface = createOffscreenSurface(END_REGION.width, END_REGION.height);
@@ -942,17 +1000,38 @@ function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefin
     color: PAPER,
     align: 'center',
   });
-  child.text(
-    `in ${model.count.toLocaleString('en-US')} cities, mapped from orbit`,
-    WIDTH / 2,
-    HEIGHT / 2 + 110,
-    {
-      size: 42,
-      color: SUBTITLE,
-      align: 'center',
-    },
-  );
   return surface.canvas;
+}
+
+function endSubtitleMetricsFor(f: Frame): SubtitleMetrics {
+  if (endSubtitleMetrics === undefined) {
+    endSubtitleMetrics = {
+      prefix: f.measureText(END_SUBTITLE_PREFIX, { size: END_SUBTITLE_SIZE }),
+      slot: f.measureText('0,000', { size: END_SUBTITLE_SIZE }),
+    };
+  }
+  return endSubtitleMetrics;
+}
+
+function endCityCount(time: number, count: number): number {
+  const progress = clamp01((time - END_COUNT_START) / (END_COUNT_END - END_COUNT_START));
+  return Math.round(count * easeOutQuad(progress));
+}
+
+function drawEndSubtitle(f: Frame, model: CityModel): void {
+  const metrics = endSubtitleMetricsFor(f);
+  const suffix = f.measureText(END_SUBTITLE_SUFFIX, { size: END_SUBTITLE_SIZE });
+  const left = WIDTH / 2 - (metrics.prefix + metrics.slot + suffix) / 2;
+  const countRight = left + metrics.prefix + metrics.slot;
+  const label = endCityCount(f.time, model.count).toLocaleString('en-US');
+  f.text(END_SUBTITLE_PREFIX, left, END_SUBTITLE_Y, END_SUBTITLE_STYLE);
+  f.text(
+    label,
+    countRight - f.measureText(label, { size: END_SUBTITLE_SIZE }),
+    END_SUBTITLE_Y,
+    END_SUBTITLE_STYLE,
+  );
+  f.text(END_SUBTITLE_SUFFIX, countRight, END_SUBTITLE_Y, END_SUBTITLE_STYLE);
 }
 
 function drawEndCard(f: Frame, model: CityModel): void {
@@ -960,18 +1039,19 @@ function drawEndCard(f: Frame, model: CityModel): void {
   if (dim > 0) {
     f.rect([0, 0, WIDTH, HEIGHT], { fill: '#02040a', alpha: 0.55 * dim });
   }
-  const alpha = f.tween(cues.outro + 0.45, 0.6);
+  const alpha = f.tween(cues.outro + 0.45, 0.5);
   if (alpha <= 0) {
     return;
   }
   if (endSprite === undefined) {
     endSprite = buildEndSprite(f, model) ?? null;
   }
-  if (!endSprite) {
-    return;
-  }
+  const sprite = endSprite;
   f.withAlpha(alpha, () => {
-    f.ctx.drawImage(endSprite!, END_REGION.x, END_REGION.y);
+    if (sprite) {
+      f.ctx.drawImage(sprite, END_REGION.x, END_REGION.y);
+    }
+    drawEndSubtitle(f, model);
   });
 }
 
