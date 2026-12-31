@@ -509,6 +509,11 @@ Entry: `packages/renderer/src/index.ts`
 - `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L392)
 - `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L80)
 
+### `packages/renderer/src/draw/film-webgl.ts`
+
+- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L359)
+- `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L5)
+
 ### `packages/renderer/src/draw/film.ts`
 
 - `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L667)

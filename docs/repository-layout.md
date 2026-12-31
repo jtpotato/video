@@ -250,6 +250,7 @@ video/
 │       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
+│       │   │   ├── film-webgl.ts            # Browser WebGL2 film-stock grade: glow, weave, vignette, distortion, CA, grain
 │       │   │   ├── film.ts                  # Film-stock pass: optics, depth of field, shutter, bloom, halation, grade, grain
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
