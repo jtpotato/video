@@ -8,46 +8,46 @@ video/
 │   ├── workflows/
 │   │   └── ci.yml
 │   └── dependabot.yml
-├── demos/                                   # Marketing demo samples, separate from videos/* (see demos.json)
+├── demos/                                     # Marketing demo samples, separate from videos/* (see demos.json)
 │   ├── city-sun/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── city.ts                  # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
-│   │   │   ├── city.ts                      # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
-│   │   │   ├── color.ts                     # Colour helpers for the city-sun grade
-│   │   │   ├── model.ts                     # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
-│   │   │   ├── sky.ts                       # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
-│   │   │   └── video.ts                     # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
+│   │   │   │   └── city.ts                    # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
+│   │   │   ├── city.ts                        # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
+│   │   │   ├── color.ts                       # Colour helpers for the city-sun grade
+│   │   │   ├── model.ts                       # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
+│   │   │   ├── sky.ts                         # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
+│   │   │   └── video.ts                       # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── code-to-video/
 │   │   ├── src/
-│   │   │   ├── editor.ts                    # Demo: code-to-video — tokenized editor pane, masthead, captions, and progress
-│   │   │   ├── endcard.ts                   # Demo: code-to-video — outro scrim, title, self-typing render command, and credits
-│   │   │   ├── map.ts                       # Demo: code-to-video — lit basemap, route, city stops, arrival pulse, and map title
-│   │   │   ├── paint.ts                     # Demo: code-to-video — cached gradient and panel surfaces drawn as direct blits
-│   │   │   ├── source.ts                    # Demo: code-to-video — the snippet this demo types out as its own source
-│   │   │   ├── stage.ts                     # Demo: code-to-video — stage geometry, photographic framing, and lighting
-│   │   │   ├── timeline.ts                  # Demo: code-to-video — cues, typing pace, and outro timing
-│   │   │   └── video.ts                     # Demo: code-to-video — a snippet types itself out beside the frame it renders
+│   │   │   ├── editor.ts                      # Demo: code-to-video — tokenized editor pane, masthead, captions, and progress
+│   │   │   ├── endcard.ts                     # Demo: code-to-video — outro scrim, title, self-typing render command, and credits
+│   │   │   ├── map.ts                         # Demo: code-to-video — lit basemap, route, city stops, arrival pulse, and map title
+│   │   │   ├── paint.ts                       # Demo: code-to-video — cached gradient and panel surfaces drawn as direct blits
+│   │   │   ├── source.ts                      # Demo: code-to-video — the snippet this demo types out as its own source
+│   │   │   ├── stage.ts                       # Demo: code-to-video — stage geometry, photographic framing, and lighting
+│   │   │   ├── timeline.ts                    # Demo: code-to-video — cues, typing pace, and outro timing
+│   │   │   └── video.ts                       # Demo: code-to-video — a snippet types itself out beside the frame it renders
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── earth-at-night/
 │   │   ├── src/
-│   │   │   ├── camera.ts                    # Photographic push camera for earth-at-night: a long lens closing on the lit hemisphere
-│   │   │   ├── labels.ts                    # De-collided night-city chips and leaders for earth-at-night
-│   │   │   └── video.ts                     # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
+│   │   │   ├── camera.ts                      # Photographic push camera for earth-at-night: a long lens closing on the lit hemisphere
+│   │   │   ├── labels.ts                      # De-collided night-city chips and leaders for earth-at-night
+│   │   │   └── video.ts                       # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── hello/
 │   │   ├── src/
-│   │   │   └── video.ts                     # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
+│   │   │   └── video.ts                       # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
 │   │   └── package.json
 │   ├── map-styles/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── basemap.ts               # Demo dataset: declared OSM basemap for one dense Melbourne street block
-│   │   │   └── video.ts                     # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
+│   │   │   │   └── basemap.ts                 # Demo dataset: declared OSM basemap for one dense Melbourne street block
+│   │   │   └── video.ts                       # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── quake-film/
@@ -55,44 +55,44 @@ video/
 │   │   │   └── fetch-earth.sh
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-film demo
-│   │   │   ├── film.ts                      # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
-│   │   │   ├── overlay.ts                   # Quake glow cores, great-circle ripple fronts, and a quiet starfield
-│   │   │   ├── quakes.ts                    # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
-│   │   │   ├── type.ts                      # Quake film typography: title block, running date, largest-quake ledger, callout, end card
-│   │   │   └── video.ts                     # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
+│   │   │   │   └── quakes.ts                  # Declared USGS earthquake dataset for the quake-film demo
+│   │   │   ├── film.ts                        # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
+│   │   │   ├── overlay.ts                     # Quake glow cores, great-circle ripple fronts, and a quiet starfield
+│   │   │   ├── quakes.ts                      # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
+│   │   │   ├── type.ts                        # Quake film typography: title block, running date, largest-quake ledger, callout, end card
+│   │   │   └── video.ts                       # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── quake-pulse/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-pulse demo
-│   │   │   └── video.ts                     # Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet
+│   │   │   │   └── quakes.ts                  # Declared USGS earthquake dataset for the quake-pulse demo
+│   │   │   └── video.ts                       # Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── seoul-busan/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   └── route.ts                 # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
-│   │   │   ├── camera.ts                    # Seoul–Busan camera: 90 mm lens framing where focus distance sets the zoom, cubic-bezier moved
-│   │   │   ├── ease.ts                      # Seoul–Busan easing: the cubic-bezier camera curve and a clamped ramp shared by camera and type
-│   │   │   ├── theme.ts                     # Seoul–Busan demo palette, type stack, and editorial theme
-│   │   │   ├── trip.ts                      # Seoul–Busan journey: KTX path, stop fractions, and progress timing
-│   │   │   ├── type.ts                      # Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale
-│   │   │   └── video.ts                     # Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route
+│   │   │   │   └── route.ts                   # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
+│   │   │   ├── camera.ts                      # Seoul–Busan camera: 90 mm lens framing where focus distance sets the zoom, cubic-bezier moved
+│   │   │   ├── ease.ts                        # Seoul–Busan easing: the cubic-bezier camera curve and a clamped ramp shared by camera and type
+│   │   │   ├── theme.ts                       # Seoul–Busan demo palette, type stack, and editorial theme
+│   │   │   ├── trip.ts                        # Seoul–Busan journey: KTX path, stop fractions, and progress timing
+│   │   │   ├── type.ts                        # Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale
+│   │   │   └── video.ts                       # Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route
 │   │   ├── package.json
 │   │   └── scenes.json
 │   └── world-cities/
 │       ├── scripts/
-│       │   └── fetch-night-lights.ts        # Fetches the NASA Black Marble VIIRS night-lights mosaic into the demo data cache
+│       │   └── fetch-night-lights.ts          # Fetches the NASA Black Marble VIIRS night-lights mosaic into the demo data cache
 │       ├── src/
 │       │   ├── data/
-│       │   │   └── night-lights.ts          # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
-│       │   ├── plates.ts                    # Demo helper: cached dark glass plate sprites for world-cities callouts
-│       │   └── video.ts                     # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
+│       │   │   └── night-lights.ts            # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
+│       │   ├── plates.ts                      # Demo helper: cached dark glass plate sprites for world-cities callouts
+│       │   └── video.ts                       # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
 │       └── package.json
 ├── docs/
-│   ├── examples/                            # Generated example pages from examples/ (do not edit by hand)
+│   ├── examples/                              # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
 │   │   ├── camera.md
 │   │   ├── charts.md
@@ -121,107 +121,107 @@ video/
 │   │   ├── style.md
 │   │   ├── theme-presets.md
 │   │   └── typography.md
-│   ├── reference/                           # Generated reference: commands, CLI, API, and OSM layers (do not edit by hand)
+│   ├── reference/                             # Generated reference: commands, CLI, API, and OSM layers (do not edit by hand)
 │   │   ├── api.md
 │   │   ├── cli.md
 │   │   ├── commands.md
 │   │   └── osm.md
-│   ├── index.md                             # Generated docs home linking every reference page (do not edit by hand)
-│   └── repository-layout.md                 # Generated file tree with descriptions from @layout comments (do not edit by hand)
+│   ├── index.md                               # Generated docs home linking every reference page (do not edit by hand)
+│   └── repository-layout.md                   # Generated file tree with descriptions from @layout comments (do not edit by hand)
 ├── examples/
-│   ├── animatable.ts                        # Example: progress, keys, spring, and mix tracks driven by timeline markers
-│   ├── camera.ts                            # Example: cameraTrack, fit, focus, and follow camera helpers
-│   ├── charts.ts                            # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
-│   ├── color-mix.ts                         # Example: mixColor() parses hex, rgb()/rgba(), hsl() and named colours
-│   ├── datasets.ts                          # Example: lazy dataset descriptors with bundled world map provenance
-│   ├── earth-textures.ts                    # Example: textured Earth shading from day and night equirectangular rasters
-│   ├── earthquakes.ts                       # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
-│   ├── effects.ts                           # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
-│   ├── extrude.ts                           # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
-│   ├── film-text.ts                         # Example: filmLook({ text: 'clean' }) composites type over the film grade
-│   ├── film-webgl.ts                        # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
-│   ├── globe.ts                             # Example: rotating orthographic globe with an arc and the solar terminator
-│   ├── layers.ts                            # Example: primitive layers, groups, and enter/exit transitions
-│   ├── legibility.ts                        # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
-│   ├── map-layers.ts                        # Example: world map, route, markers, and callout over bundled world-atlas data
-│   ├── markers.ts                           # Example: named timeline markers with relative offsets
-│   ├── night-lights.ts                      # Example: Earth at night with additive city-light sprites and a solar terminator
-│   ├── owid.ts                              # Example: Our World in Data CSV fixture filtered and drawn as population bars
-│   ├── particles.ts                         # Example: seeded particle bursts and expanding map ripple rings
-│   ├── photo-look.ts                        # Example: photographic camera framing, depth of field, and Kodak 5219 film look
-│   ├── places.ts                            # Example: populated places fixture rendered as population-scaled points over the world map
-│   ├── qa-rules.ts                          # Example: per-frame temporal/contrast rules and pixel QA rules bite on synthetic defects
-│   ├── raster.ts                            # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
-│   ├── scene-definition.ts                  # Example: lazy defineScene with typed data loaders and marker-timed video
-│   ├── style.ts                             # Example: house style title card composed with demoKit
-│   ├── theme-presets.ts                     # Example: mapStylePresets palettes and mixTheme interpolation
-│   └── typography.ts                        # Example: titleCard, counter, and kineticTitle typography layers
+│   ├── animatable.ts                          # Example: progress, keys, spring, and mix tracks driven by timeline markers
+│   ├── camera.ts                              # Example: cameraTrack, fit, focus, and follow camera helpers
+│   ├── charts.ts                              # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
+│   ├── color-mix.ts                           # Example: mixColor() parses hex, rgb()/rgba(), hsl() and named colours
+│   ├── datasets.ts                            # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── earth-textures.ts                      # Example: textured Earth shading from day and night equirectangular rasters
+│   ├── earthquakes.ts                         # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
+│   ├── effects.ts                             # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
+│   ├── extrude.ts                             # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
+│   ├── film-text.ts                           # Example: filmLook({ text: 'clean' }) composites type over the film grade
+│   ├── film-webgl.ts                          # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
+│   ├── globe.ts                               # Example: rotating orthographic globe with an arc and the solar terminator
+│   ├── layers.ts                              # Example: primitive layers, groups, and enter/exit transitions
+│   ├── legibility.ts                          # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
+│   ├── map-layers.ts                          # Example: world map, route, markers, and callout over bundled world-atlas data
+│   ├── markers.ts                             # Example: named timeline markers with relative offsets
+│   ├── night-lights.ts                        # Example: Earth at night with additive city-light sprites and a solar terminator
+│   ├── owid.ts                                # Example: Our World in Data CSV fixture filtered and drawn as population bars
+│   ├── particles.ts                           # Example: seeded particle bursts and expanding map ripple rings
+│   ├── photo-look.ts                          # Example: photographic camera framing, depth of field, and Kodak 5219 film look
+│   ├── places.ts                              # Example: populated places fixture rendered as population-scaled points over the world map
+│   ├── qa-rules.ts                            # Example: per-frame temporal/contrast rules and pixel QA rules bite on synthetic defects
+│   ├── raster.ts                              # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
+│   ├── scene-definition.ts                    # Example: lazy defineScene with typed data loaders and marker-timed video
+│   ├── style.ts                               # Example: house style title card composed with demoKit
+│   ├── theme-presets.ts                       # Example: mapStylePresets palettes and mixTheme interpolation
+│   └── typography.ts                          # Example: titleCard, counter, and kineticTitle typography layers
 ├── guides/
-│   ├── authoring.md                         # Authoring checklist, errors, and helper reference
-│   ├── geology-terrain.md                   # Geology and terrain data loaders and rendering
-│   ├── installation.md                      # Installation guide: prerequisites, clone/template, local checkout
-│   ├── linting.md                           # Linting, formatting, generated docs, and verification workflow
-│   ├── osm.md                               # OSM basemaps, routes, caching, and layer reference
-│   ├── rendering-engine-research.md         # Rendering engine research notes and alternative backends
-│   └── walkthrough-map-scene.md             # Worked walkthrough: build a map scene from scratch
+│   ├── authoring.md                           # Authoring checklist, errors, and helper reference
+│   ├── geology-terrain.md                     # Geology and terrain data loaders and rendering
+│   ├── installation.md                        # Installation guide: prerequisites, clone/template, local checkout
+│   ├── linting.md                             # Linting, formatting, generated docs, and verification workflow
+│   ├── osm.md                                 # OSM basemaps, routes, caching, and layer reference
+│   ├── rendering-engine-research.md           # Rendering engine research notes and alternative backends
+│   └── walkthrough-map-scene.md               # Worked walkthrough: build a map scene from scratch
 ├── packages/
 │   ├── data/
 │   │   ├── src/
 │   │   │   ├── adapters/
-│   │   │   │   ├── earthquakes.ts           # Adapter: USGS earthquake feeds to compact time-sorted quake rows
-│   │   │   │   ├── geology.ts               # Adapter: KIGAM 1:50,000 geology (lithology polygons and fault lines)
-│   │   │   │   ├── hints.ts                 # Actionable data-fetch hints (command, project path, worktree copy location)
-│   │   │   │   ├── index.ts                 # Adapter registry: one entry per dataset kind (add a kind here plus one file)
-│   │   │   │   ├── osm-basemap.ts           # Adapter: OSM basemap (Overpass elements to layer-tagged GeoJSON FeatureCollection)
-│   │   │   │   ├── osm-route.ts             # Adapter: OSM route (Overpass relation to ordered path, stations, and metadata)
-│   │   │   │   ├── owid.ts                  # Adapter: Our World in Data grapher CSV to typed rows
-│   │   │   │   ├── places.ts                # Adapter: Natural Earth populated places (normalized city records)
-│   │   │   │   ├── rate-limit.ts            # Rate-limit aware fetch wrapper: visible waits on 429/503/504/Retry-After or fail fast
-│   │   │   │   ├── terrain.ts               # Adapter: terrain height grid from Mapzen/AWS terrarium tiles
-│   │   │   │   ├── types.ts                 # Adapter registry types: one adapter per dataset kind, shared by CLI and descriptors
-│   │   │   │   └── validate.ts              # Structural validators shared by dataset descriptors and adapters
+│   │   │   │   ├── earthquakes.ts             # Adapter: USGS earthquake feeds to compact time-sorted quake rows
+│   │   │   │   ├── geology.ts                 # Adapter: KIGAM 1:50,000 geology (lithology polygons and fault lines)
+│   │   │   │   ├── hints.ts                   # Actionable data-fetch hints (command, project path, worktree copy location)
+│   │   │   │   ├── index.ts                   # Adapter registry: one entry per dataset kind (add a kind here plus one file)
+│   │   │   │   ├── osm-basemap.ts             # Adapter: OSM basemap (Overpass elements to layer-tagged GeoJSON FeatureCollection)
+│   │   │   │   ├── osm-route.ts               # Adapter: OSM route (Overpass relation to ordered path, stations, and metadata)
+│   │   │   │   ├── owid.ts                    # Adapter: Our World in Data grapher CSV to typed rows
+│   │   │   │   ├── places.ts                  # Adapter: Natural Earth populated places (normalized city records)
+│   │   │   │   ├── rate-limit.ts              # Rate-limit aware fetch wrapper: visible waits on 429/503/504/Retry-After or fail fast
+│   │   │   │   ├── terrain.ts                 # Adapter: terrain height grid from Mapzen/AWS terrarium tiles
+│   │   │   │   ├── types.ts                   # Adapter registry types: one adapter per dataset kind, shared by CLI and descriptors
+│   │   │   │   └── validate.ts                # Structural validators shared by dataset descriptors and adapters
 │   │   │   ├── geology/
-│   │   │   │   ├── categories.ts            # Built-in KIGAM rock categories, palette, and feature classifier
-│   │   │   │   ├── fetch.ts                 # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
-│   │   │   │   ├── index.ts                 # Browser-safe public API: KIGAM geology fetch, cached loader, granite set, unit summaries
-│   │   │   │   ├── load.ts                  # Cached KIGAM geology loader with attribution (legacy wrapper over datasets)
-│   │   │   │   ├── story-data.ts            # Spreadable KIGAM geology story preset (data, categories, classifier, attribution)
-│   │   │   │   └── units.ts                 # Granite unit set and legend aggregation for KIGAM geology data
+│   │   │   │   ├── categories.ts              # Built-in KIGAM rock categories, palette, and feature classifier
+│   │   │   │   ├── fetch.ts                   # KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
+│   │   │   │   ├── index.ts                   # Browser-safe public API: KIGAM geology fetch, cached loader, granite set, unit summaries
+│   │   │   │   ├── load.ts                    # Cached KIGAM geology loader with attribution (legacy wrapper over datasets)
+│   │   │   │   ├── story-data.ts              # Spreadable KIGAM geology story preset (data, categories, classifier, attribution)
+│   │   │   │   └── units.ts                   # Granite unit set and legend aggregation for KIGAM geology data
 │   │   │   ├── host/
-│   │   │   │   ├── cache-state.ts           # Inspect and write adapted dataset caches for the data CLI
-│   │   │   │   ├── cli-flags.ts             # CLI command and flag metadata for the data fetch CLI, shared with --help and generated docs
-│   │   │   │   ├── cli.ts                   # CLI entry: video-data fetch/adapt/status/clean declared datasets and raw OSM
-│   │   │   │   ├── fetch-cli.ts             # Data CLI: fetch/adapt/status/clean declared project datasets with rate-limit waits
-│   │   │   │   └── project.ts               # Resolve video project scenes and declared dataset descriptors for the data CLI
+│   │   │   │   ├── cache-state.ts             # Inspect and write adapted dataset caches for the data CLI
+│   │   │   │   ├── cli-flags.ts               # CLI command and flag metadata for the data fetch CLI, shared with --help and generated docs
+│   │   │   │   ├── cli.ts                     # CLI entry: video-data fetch/adapt/status/clean declared datasets and raw OSM
+│   │   │   │   ├── fetch-cli.ts               # Data CLI: fetch/adapt/status/clean declared project datasets with rate-limit waits
+│   │   │   │   └── project.ts                 # Resolve video project scenes and declared dataset descriptors for the data CLI
 │   │   │   ├── osm/
-│   │   │   │   ├── buildings.ts             # Building height helpers for OSM basemap features
-│   │   │   │   ├── coastline.ts             # OSM coastline assembly into renderable ocean polygons clipped to a bbox
-│   │   │   │   ├── fetch.ts                 # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
-│   │   │   │   ├── index.ts                 # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
-│   │   │   │   ├── load.ts                  # Auto-fetching cached OSM basemap and route loaders (legacy wrappers over datasets)
-│   │   │   │   └── route.ts                 # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
+│   │   │   │   ├── buildings.ts               # Building height helpers for OSM basemap features
+│   │   │   │   ├── coastline.ts               # OSM coastline assembly into renderable ocean polygons clipped to a bbox
+│   │   │   │   ├── fetch.ts                   # Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
+│   │   │   │   ├── index.ts                   # Public OSM data API: Overpass fetch, GeoJSON conversion, and cached loaders
+│   │   │   │   ├── load.ts                    # Auto-fetching cached OSM basemap and route loaders (legacy wrappers over datasets)
+│   │   │   │   └── route.ts                   # OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
 │   │   │   ├── raster/
-│   │   │   │   ├── adapter.ts               # Adapter: stitch NASA GIBS WMTS tiles into one encoded geo-raster
-│   │   │   │   ├── gibs.ts                  # NASA GIBS EPSG:4326 layer registry, WMTS URLs, and tile grid math
-│   │   │   │   └── index.ts                 # Raster imagery datasets: NASA GIBS WMTS tiles stitched into encoded geo-rasters
+│   │   │   │   ├── adapter.ts                 # Adapter: stitch NASA GIBS WMTS tiles into one encoded geo-raster
+│   │   │   │   ├── gibs.ts                    # NASA GIBS EPSG:4326 layer registry, WMTS URLs, and tile grid math
+│   │   │   │   └── index.ts                   # Raster imagery datasets: NASA GIBS WMTS tiles stitched into encoded geo-rasters
 │   │   │   ├── terrain/
-│   │   │   │   ├── fetch.ts                 # Terrain height grid from Mapzen/AWS terrarium tiles
-│   │   │   │   ├── grid.ts                  # Terrain grid sampling helper
-│   │   │   │   ├── index.ts                 # Browser-safe public API: terrarium terrain fetch, cached loader, grid sampling
-│   │   │   │   ├── load.ts                  # Cached terrain loader with attribution (legacy wrapper over datasets)
-│   │   │   │   └── png.ts                   # Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
-│   │   │   ├── attribution.ts               # Source attribution constants attached to loaded data
-│   │   │   ├── bounds.ts                    # Geographic bounds normalization shared by data loaders and the CLI
-│   │   │   ├── cache.ts                     # Disk/HTTP JSON cache shared by data loaders
-│   │   │   ├── dataset.ts                   # Callable lazy dataset descriptors with caching, provenance, and attribution
-│   │   │   ├── earthquakes.ts               # USGS earthquake feeds, compact row adaptation, and point helpers
-│   │   │   ├── gibs.ts                      # NASA GIBS equirectangular raster dataset: cached WMS image as a data URL
-│   │   │   ├── http.ts                      # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
-│   │   │   ├── index.ts                     # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
-│   │   │   ├── owid.ts                      # Browser-safe Our World in Data grapher loader: CSV parse, filters, and fetch
-│   │   │   ├── places.ts                    # Natural Earth populated places: normalized city records, fetch, filter, and helpers
-│   │   │   ├── testing.ts                   # Test helpers for dataset fixtures and cache presence checks
-│   │   │   └── world.ts                     # World-atlas TopoJSON loader for renderer-compatible country basemaps
+│   │   │   │   ├── fetch.ts                   # Terrain height grid from Mapzen/AWS terrarium tiles
+│   │   │   │   ├── grid.ts                    # Terrain grid sampling helper
+│   │   │   │   ├── index.ts                   # Browser-safe public API: terrarium terrain fetch, cached loader, grid sampling
+│   │   │   │   ├── load.ts                    # Cached terrain loader with attribution (legacy wrapper over datasets)
+│   │   │   │   └── png.ts                     # Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
+│   │   │   ├── attribution.ts                 # Source attribution constants attached to loaded data
+│   │   │   ├── bounds.ts                      # Geographic bounds normalization shared by data loaders and the CLI
+│   │   │   ├── cache.ts                       # Disk/HTTP JSON cache shared by data loaders
+│   │   │   ├── dataset.ts                     # Callable lazy dataset descriptors with caching, provenance, and attribution
+│   │   │   ├── earthquakes.ts                 # USGS earthquake feeds, compact row adaptation, and point helpers
+│   │   │   ├── gibs.ts                        # NASA GIBS equirectangular raster dataset: cached WMS image as a data URL
+│   │   │   ├── http.ts                        # Browser-safe HTTP retries, timeouts, conditional requests, and per-host concurrency
+│   │   │   ├── index.ts                       # Browser-safe public API: datasets, cached OSM/geology/terrain loaders, and world-atlas maps
+│   │   │   ├── owid.ts                        # Browser-safe Our World in Data grapher loader: CSV parse, filters, and fetch
+│   │   │   ├── places.ts                      # Natural Earth populated places: normalized city records, fetch, filter, and helpers
+│   │   │   ├── testing.ts                     # Test helpers for dataset fixtures and cache presence checks
+│   │   │   └── world.ts                       # World-atlas TopoJSON loader for renderer-compatible country basemaps
 │   │   ├── README.md
 │   │   ├── package.json
 │   │   └── tsconfig.build.json
@@ -237,192 +237,196 @@ video/
 │       │   └── OFL-NotoSansMono.txt
 │       ├── src/
 │       │   ├── core/
-│       │   │   ├── animatable.ts            # Declarative animatable values: progress, keys, spring, and mix tracks
-│       │   │   ├── animation.ts             # Easing functions, tweens, fades, staggers, pulses, and vector helpers
-│       │   │   ├── camera.ts                # Camera type, keyframe interpolation, and world/screen transforms
-│       │   │   ├── camera3d.ts              # Perspective 3D camera, keyframe interpolation, and projection
-│       │   │   ├── color-names.ts           # CSS named colour table for colour parsing
-│       │   │   ├── diagnostics.ts           # Authoring diagnostics, video audits, and build-time diagnostic collection
-│       │   │   ├── frame.ts                 # Frame: compact Canvas2D drawing surface bound to time
-│       │   │   ├── image.ts                 # Host-agnostic image loading for browser preview and headless Skia
-│       │   │   ├── interpolate.ts           # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
-│       │   │   ├── layer.ts                 # Declarative layer descriptors, enter/exit transitions, and layer compiler
-│       │   │   ├── photo.ts                 # Photographic camera model: focal/sensor framing, depth of field, shutter
-│       │   │   ├── platform.ts              # Host-registered Path2D and offscreen canvas factories
-│       │   │   ├── projector3d.ts           # Internal perspective projection helpers for many points sharing one camera
-│       │   │   ├── raster.ts                # Geo-referenced raster image decoding and pixel access
-│       │   │   ├── scene-definition.ts      # Lazy scene definitions: defineScene(), resolveScene(), and scene module description
-│       │   │   ├── scene.ts                 # Scene windows, sequence composition, reveal helpers, and scene-tree walking
-│       │   │   ├── timeline.ts              # Code-declared timeline markers and relative-time resolution
-│       │   │   └── video.ts                 # VideoSpec, video() factory, and renderFrame entry point
+│       │   │   ├── animatable.ts              # Declarative animatable values: progress, keys, spring, and mix tracks
+│       │   │   ├── animation.ts               # Easing functions, tweens, fades, staggers, pulses, and vector helpers
+│       │   │   ├── camera.ts                  # Camera type, keyframe interpolation, and world/screen transforms
+│       │   │   ├── camera3d.ts                # Perspective 3D camera, keyframe interpolation, and projection
+│       │   │   ├── canvas-probe.ts            # Canvas2D draw-call probe: records text runs, clips, and non-finite arguments
+│       │   │   ├── color-names.ts             # CSS named colour table for colour parsing
+│       │   │   ├── color.ts                   # CSS colour parsing and WCAG luminance helpers shared by QA and canvas probes
+│       │   │   ├── diagnostics.ts             # Authoring diagnostics, video audits, and build-time diagnostic collection
+│       │   │   ├── frame.ts                   # Frame: compact Canvas2D drawing surface bound to time
+│       │   │   ├── image.ts                   # Host-agnostic image loading for browser preview and headless Skia
+│       │   │   ├── interpolate.ts             # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
+│       │   │   ├── layer.ts                   # Declarative layer descriptors, enter/exit transitions, and layer compiler
+│       │   │   ├── photo.ts                   # Photographic camera model: focal/sensor framing, depth of field, shutter
+│       │   │   ├── platform.ts                # Host-registered Path2D and offscreen canvas factories
+│       │   │   ├── projector3d.ts             # Internal perspective projection helpers for many points sharing one camera
+│       │   │   ├── raster.ts                  # Geo-referenced raster image decoding and pixel access
+│       │   │   ├── scene-definition.ts        # Lazy scene definitions: defineScene(), resolveScene(), and scene module description
+│       │   │   ├── scene.ts                   # Scene windows, sequence composition, reveal helpers, and scene-tree walking
+│       │   │   ├── timeline.ts                # Code-declared timeline markers and relative-time resolution
+│       │   │   └── video.ts                   # VideoSpec, video() factory, and renderFrame entry point
 │       │   ├── draw/
-│       │   │   ├── attribution.ts           # Source attribution metadata and credit line rendering
-│       │   │   ├── blur.ts                  # Downscaled gaussian blur of canvas regions shared by plates and effects
-│       │   │   ├── bokeh.ts                 # Fast depth-of-field bokeh compositing for the 3D camera
-│       │   │   ├── cache.ts                 # Cached gradients, patterns, and Path2D geometry
-│       │   │   ├── chart.ts                 # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
-│       │   │   ├── contrast.ts              # Dark-theme contrast floors and colour legibility helpers
-│       │   │   ├── dots.ts                  # Deterministic seeded dot clouds for decorative scatter
-│       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
-│       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
-│       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
-│       │   │   ├── film-webgl.ts            # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
-│       │   │   ├── film.ts                  # Film-stock pass: optics, depth of field, shutter, glow, weave, grade, grain
-│       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
-│       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
-│       │   │   ├── label-layout.ts          # Priority-ordered place-label layout with plate collision avoidance
-│       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)
-│       │   │   ├── layer-cache.ts           # Offscreen-canvas cache for camera layers (static and camera-tracking)
-│       │   │   ├── paint.ts                 # Paint values: solid colors and linear/radial gradients for shapes and text
-│       │   │   ├── particles.ts             # Seeded particle fields and expanding map ripple rings
-│       │   │   ├── place-label.ts           # Frosted-plate stacked place labels
-│       │   │   ├── plate.ts                 # Frosted-glass plate backdrop for labels and callouts
-│       │   │   ├── raster.ts                # World-space raster imagery: Mercator warp, colour grading, and blend
-│       │   │   ├── shapes.ts                # Canvas2D shape styles and path helpers
-│       │   │   ├── sunfield.ts              # Height-field sun occlusion and shadow raster for extruded 3D scenes
-│       │   │   ├── terminator.ts            # Solar terminator math and globe night-side overlay
-│       │   │   ├── text-fit.ts              # Shrink-then-truncate text fitting for plate and label panels
-│       │   │   ├── text-layer.ts            # Text overlay routing: scene context mirrors state, glyphs draw to a transparent layer
-│       │   │   ├── text.ts                  # Text style resolution and Canvas2D text drawing
-│       │   │   ├── theme-presets.ts         # Named map style theme presets and theme interpolation
-│       │   │   └── theme.ts                 # Default theme, light print preset, and partial theme overrides
+│       │   │   ├── attribution.ts             # Source attribution metadata and credit line rendering
+│       │   │   ├── blur.ts                    # Downscaled gaussian blur of canvas regions shared by plates and effects
+│       │   │   ├── bokeh.ts                   # Fast depth-of-field bokeh compositing for the 3D camera
+│       │   │   ├── cache.ts                   # Cached gradients, patterns, and Path2D geometry
+│       │   │   ├── chart.ts                   # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
+│       │   │   ├── contrast.ts                # Dark-theme contrast floors and colour legibility helpers
+│       │   │   ├── dots.ts                    # Deterministic seeded dot clouds for decorative scatter
+│       │   │   ├── earth.ts                   # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
+│       │   │   ├── effects.ts                 # Frame effects: gradients, glow, vignette, grain, backdrop, masks
+│       │   │   ├── extrude.ts                 # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
+│       │   │   ├── film-webgl.ts              # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
+│       │   │   ├── film.ts                    # Film-stock pass: optics, depth of field, shutter, glow, weave, grade, grain
+│       │   │   ├── globe.ts                   # Orthographic globe projection, great-circle arcs, and sphere rendering
+│       │   │   ├── ground-labels.ts           # Ground-anchored 3D labels for towns and peaks
+│       │   │   ├── label-layout.ts            # Priority-ordered place-label layout with plate collision avoidance
+│       │   │   ├── label.ts                   # Unified symbol label placement and drawing (strings and frosted plates)
+│       │   │   ├── layer-cache.ts             # Offscreen-canvas cache for camera layers (static and camera-tracking)
+│       │   │   ├── paint.ts                   # Paint values: solid colors and linear/radial gradients for shapes and text
+│       │   │   ├── particles.ts               # Seeded particle fields and expanding map ripple rings
+│       │   │   ├── place-label.ts             # Frosted-plate stacked place labels
+│       │   │   ├── plate.ts                   # Frosted-glass plate backdrop for labels and callouts
+│       │   │   ├── raster.ts                  # World-space raster imagery: Mercator warp, colour grading, and blend
+│       │   │   ├── shapes.ts                  # Canvas2D shape styles and path helpers
+│       │   │   ├── sunfield.ts                # Height-field sun occlusion and shadow raster for extruded 3D scenes
+│       │   │   ├── terminator.ts              # Solar terminator math and globe night-side overlay
+│       │   │   ├── text-fit.ts                # Shrink-then-truncate text fitting for plate and label panels
+│       │   │   ├── text-layer.ts              # Text overlay routing: scene context mirrors state, glyphs draw to a transparent layer
+│       │   │   ├── text.ts                    # Text style resolution and Canvas2D text drawing
+│       │   │   ├── theme-presets.ts           # Named map style theme presets and theme interpolation
+│       │   │   └── theme.ts                   # Default theme, light print preset, and partial theme overrides
 │       │   ├── host/
-│       │   │   ├── bench-cli.ts             # CLI wrapper for renderer benchmarks and baseline comparison
-│       │   │   ├── benchmark-cases.ts       # Synthetic benchmark workloads
-│       │   │   ├── benchmark.ts             # Benchmark runner, statistics, and baseline reports
-│       │   │   ├── browser-export.ts        # Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host
-│       │   │   ├── build.ts                 # Build a video's preview page into a static dist bundle
-│       │   │   ├── cli-flags.ts             # CLI flag metadata shared by the host scripts and the generated API reference
-│       │   │   ├── cli.ts                   # CLI entry point: still PNG, checks, contact sheets, and MP4 export
-│       │   │   ├── dev.ts                   # Live Bun preview server with generated page, HMR, and static assets
-│       │   │   ├── font-env.ts              # Skip system font enumeration at startup unless explicitly enabled
-│       │   │   ├── fonts.ts                 # Bundled display and text font registration for the headless Skia host
-│       │   │   ├── grade-worker.ts          # Child-process grader: applies the film look to raw frames and encodes an H.264 segment
-│       │   │   ├── init.ts                  # New-project scaffolder: package, scene registry, starter scene, videos.json
-│       │   │   ├── page.ts                  # Generate the default browser preview page for a video project
-│       │   │   ├── platform.ts              # Headless Skia platform registration for Path2D and offscreen canvases
-│       │   │   ├── preview-actions.ts       # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
-│       │   │   ├── preview-render.ts        # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
-│       │   │   ├── preview-styles.ts        # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
-│       │   │   ├── preview.ts               # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
-│       │   │   ├── qa.ts                    # Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes
-│       │   │   ├── refresh.ts               # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
-│       │   │   ├── render-worker.ts         # Child-process worker: renders one frame range and encodes an H.264 segment
-│       │   │   ├── render.ts                # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
-│       │   │   ├── scenes.ts                # Load a video project's scene registry (scenes.json) for preview and CLI hosts
-│       │   │   ├── verify.ts                # Frame verification and labeled contact-sheet generation
-│       │   │   └── web-render.ts            # Browser export host: headless Chrome runs the scene, WebGL grade, and WebCodecs H.264, ffmpeg muxes
+│       │   │   ├── bench-cli.ts               # CLI wrapper for renderer benchmarks and baseline comparison
+│       │   │   ├── benchmark-cases.ts         # Synthetic benchmark workloads
+│       │   │   ├── benchmark.ts               # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── browser-export.ts          # Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host
+│       │   │   ├── browser-frames-runtime.ts  # Browser frame runtime: Canvas2D scene, WebGL film grade, and pixel transport to the host
+│       │   │   ├── browser-frames.ts          # Browser frame host: headless Chrome renders scenes through the WebGL grade and posts pixels back
+│       │   │   ├── build.ts                   # Build a video's preview page into a static dist bundle
+│       │   │   ├── cli-flags.ts               # CLI flag metadata shared by the host scripts and the generated API reference
+│       │   │   ├── cli.ts                     # CLI entry point: still PNG, checks, contact sheets, and MP4 export
+│       │   │   ├── dev.ts                     # Live Bun preview server with generated page, HMR, and static assets
+│       │   │   ├── font-env.ts                # Skip system font enumeration at startup unless explicitly enabled
+│       │   │   ├── fonts.ts                   # Bundled display and text font registration for the headless Skia host
+│       │   │   ├── grade-worker.ts            # Child-process grader: applies the film look to raw frames and encodes an H.264 segment
+│       │   │   ├── init.ts                    # New-project scaffolder: package, scene registry, starter scene, videos.json
+│       │   │   ├── page.ts                    # Generate the default browser preview page for a video project
+│       │   │   ├── platform.ts                # Headless Skia platform registration for Path2D and offscreen canvases
+│       │   │   ├── preview-actions.ts         # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
+│       │   │   ├── preview-render.ts          # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
+│       │   │   ├── preview-styles.ts          # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
+│       │   │   ├── preview.ts                 # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
+│       │   │   ├── qa.ts                      # Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes
+│       │   │   ├── refresh.ts                 # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
+│       │   │   ├── render-worker.ts           # Child-process worker: renders one frame range and encodes an H.264 segment
+│       │   │   ├── render.ts                  # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
+│       │   │   ├── scenes.ts                  # Load a video project's scene registry (scenes.json) for preview and CLI hosts
+│       │   │   ├── verify.ts                  # Frame verification and labeled contact-sheet generation
+│       │   │   └── web-render.ts              # Browser export host: headless Chrome runs the scene, WebGL grade, and WebCodecs H.264, ffmpeg muxes
 │       │   ├── layers/
-│       │   │   ├── audio.ts                 # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
-│       │   │   ├── camera.ts                # Camera track and framing helpers: cameraTrack, fit, focus, follow
-│       │   │   ├── chart.ts                 # Declarative chart layers: bars, bar race, line/area charts, donut, color scales, choropleth
-│       │   │   ├── earth.ts                 # Declarative photoreal Earth layer driven by day and night equirectangular rasters
-│       │   │   ├── effects.ts               # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
-│       │   │   ├── extrude.ts               # Declarative extruded 3D building and prism layers over the perspective camera
-│       │   │   ├── globe.ts                 # Declarative orthographic globe layer
-│       │   │   ├── index.ts                 # Re-exports every declarative layer family module
-│       │   │   ├── map.ts                   # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
-│       │   │   ├── particles.ts             # Declarative particle fields and map ripple layers
-│       │   │   ├── primitives.ts            # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
-│       │   │   ├── raster.ts                # Declarative raster imagery layer: world-space equirectangular imagery
-│       │   │   ├── terminator.ts            # Declarative solar terminator layer
-│       │   │   ├── transition.ts            # Transition presets for declarative enter and exit timings
-│       │   │   └── typography.ts            # Declarative typography layers: title cards, counters, and kinetic titles
+│       │   │   ├── audio.ts                   # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
+│       │   │   ├── camera.ts                  # Camera track and framing helpers: cameraTrack, fit, focus, follow
+│       │   │   ├── chart.ts                   # Declarative chart layers: bars, bar race, line/area charts, donut, color scales, choropleth
+│       │   │   ├── earth.ts                   # Declarative photoreal Earth layer driven by day and night equirectangular rasters
+│       │   │   ├── effects.ts                 # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
+│       │   │   ├── extrude.ts                 # Declarative extruded 3D building and prism layers over the perspective camera
+│       │   │   ├── globe.ts                   # Declarative orthographic globe layer
+│       │   │   ├── index.ts                   # Re-exports every declarative layer family module
+│       │   │   ├── map.ts                     # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
+│       │   │   ├── particles.ts               # Declarative particle fields and map ripple layers
+│       │   │   ├── primitives.ts              # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
+│       │   │   ├── raster.ts                  # Declarative raster imagery layer: world-space equirectangular imagery
+│       │   │   ├── terminator.ts              # Declarative solar terminator layer
+│       │   │   ├── transition.ts              # Transition presets for declarative enter and exit timings
+│       │   │   └── typography.ts              # Declarative typography layers: title cards, counters, and kinetic titles
 │       │   ├── map/
-│       │   │   ├── geodesic.ts              # Great-circle sampling and distance helpers for lon/lat arcs
-│       │   │   ├── geojson.ts               # GeoJSON and graticule rendering in world coordinates
-│       │   │   ├── geology-story.ts         # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
-│       │   │   ├── geology.ts               # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
-│       │   │   ├── geometry-cache.ts        # Cached world/screen projections, arc lengths, and tie geometry
-│       │   │   ├── journey-audit.ts         # Static journey audit: leg timing, empty paths, via fractions, stop label reveal
-│       │   │   ├── journey-camera.ts        # Journey follow-camera: span callbacks, default path fit, and static state
-│       │   │   ├── journey-draw.ts          # Journey drawing: leg paths, travellers, stops, vias, and arrival legs
-│       │   │   ├── journey-spec.ts          # Journey spec, timing, and state resolution (pure, no drawing)
-│       │   │   ├── journey.ts               # Journey facade: spec, follow-camera, drawing, and timed draw layer
-│       │   │   ├── layers.ts                # Declarative basemap and world-map scene layers
-│       │   │   ├── osm.ts                   # OSM layer styles, basemap drawing, and screen-space point lists
-│       │   │   ├── overlay.ts               # Routes, markers, and callouts in lon/lat or screen space
-│       │   │   ├── path.ts                  # Arc-length sampling and trimming helpers for projected polylines
-│       │   │   ├── pathfind.ts              # GeoJSON path graph construction and shortest-path solving
-│       │   │   ├── projection.ts            # Web Mercator projection, bounds, and camera fitting
-│       │   │   ├── simplify.ts              # GeoJSON basemap simplification (Douglas-Peucker) and building filtering
-│       │   │   ├── spatial-index.ts         # Uniform-grid spatial index for culling GeoJSON features
-│       │   │   ├── stop.ts                  # Journey stop model: symbols, labels, station stops, and stop draw helpers
-│       │   │   ├── terrain.ts               # Terrain hillshade rasterisation and world-space terrain layer
-│       │   │   └── transit.ts               # Rail tracks, stations, and animated trains along lon/lat paths
+│       │   │   ├── geodesic.ts                # Great-circle sampling and distance helpers for lon/lat arcs
+│       │   │   ├── geojson.ts                 # GeoJSON and graticule rendering in world coordinates
+│       │   │   ├── geology-story.ts           # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
+│       │   │   ├── geology.ts                 # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
+│       │   │   ├── geometry-cache.ts          # Cached world/screen projections, arc lengths, and tie geometry
+│       │   │   ├── journey-audit.ts           # Static journey audit: leg timing, empty paths, via fractions, stop label reveal
+│       │   │   ├── journey-camera.ts          # Journey follow-camera: span callbacks, default path fit, and static state
+│       │   │   ├── journey-draw.ts            # Journey drawing: leg paths, travellers, stops, vias, and arrival legs
+│       │   │   ├── journey-spec.ts            # Journey spec, timing, and state resolution (pure, no drawing)
+│       │   │   ├── journey.ts                 # Journey facade: spec, follow-camera, drawing, and timed draw layer
+│       │   │   ├── layers.ts                  # Declarative basemap and world-map scene layers
+│       │   │   ├── osm.ts                     # OSM layer styles, basemap drawing, and screen-space point lists
+│       │   │   ├── overlay.ts                 # Routes, markers, and callouts in lon/lat or screen space
+│       │   │   ├── path.ts                    # Arc-length sampling and trimming helpers for projected polylines
+│       │   │   ├── pathfind.ts                # GeoJSON path graph construction and shortest-path solving
+│       │   │   ├── projection.ts              # Web Mercator projection, bounds, and camera fitting
+│       │   │   ├── simplify.ts                # GeoJSON basemap simplification (Douglas-Peucker) and building filtering
+│       │   │   ├── spatial-index.ts           # Uniform-grid spatial index for culling GeoJSON features
+│       │   │   ├── stop.ts                    # Journey stop model: symbols, labels, station stops, and stop draw helpers
+│       │   │   ├── terrain.ts                 # Terrain hillshade rasterisation and world-space terrain layer
+│       │   │   └── transit.ts                 # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   ├── presets/
-│       │   │   └── demoKit.ts               # House style kit: demo palette, type scale, theme, and composed title/label layers
+│       │   │   └── demoKit.ts                 # House style kit: demo palette, type scale, theme, and composed title/label layers
 │       │   ├── testing/
-│       │   │   └── index.ts                 # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
-│       │   └── index.ts                     # Browser-safe public API re-exporting core, draw, and map
+│       │   │   └── index.ts                   # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
+│       │   └── index.ts                       # Browser-safe public API re-exporting core, draw, and map
 │       ├── LICENSE
 │       ├── README.md
-│       ├── package.json                     # Exports, bin, build scripts, and dependencies
-│       └── tsconfig.build.json              # Emits dist ESM + .d.ts for Node/bundlers
+│       ├── package.json                       # Exports, bin, build scripts, and dependencies
+│       └── tsconfig.build.json                # Emits dist ESM + .d.ts for Node/bundlers
 ├── scripts/
-│   ├── api-docs.ts                          # Extracts the public API surface from package export maps and source declarations
-│   ├── bench-ktx-zoom.ts                    # Repeatable benchmark for ktx city-zoom frame time
-│   ├── bench-scenes.ts                      # Repeatable benchmark for the active video scenes
+│   ├── api-docs.ts                            # Extracts the public API surface from package export maps and source declarations
+│   ├── bench-ktx-zoom.ts                      # Repeatable benchmark for ktx city-zoom frame time
+│   ├── bench-scenes.ts                        # Repeatable benchmark for the active video scenes
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
-│   ├── command-docs.ts                      # Descriptions for root package.json scripts, checked against package.json
-│   ├── demo-cache.ts                        # Copies gitignored demo data caches from the main checkout into this worktree
-│   ├── docs.ts                              # Generates docs/ from source metadata, package exports, and runnable examples
-│   ├── examples-docs.ts                     # Generates docs/examples pages from runnable integration examples
-│   ├── generate-layout.ts                   # Generates the repository layout doc from optional @layout header comments
-│   ├── run-videos.ts                        # Runs root video scripts against active projects or explicit targets
-│   └── time.ts                              # Timed command runner: prints wall time for a script command.
+│   ├── command-docs.ts                        # Descriptions for root package.json scripts, checked against package.json
+│   ├── demo-cache.ts                          # Copies gitignored demo data caches from the main checkout into this worktree
+│   ├── docs.ts                                # Generates docs/ from source metadata, package exports, and runnable examples
+│   ├── examples-docs.ts                       # Generates docs/examples pages from runnable integration examples
+│   ├── generate-layout.ts                     # Generates the repository layout doc from optional @layout header comments
+│   ├── run-videos.ts                          # Runs root video scripts against active projects or explicit targets
+│   └── time.ts                                # Timed command runner: prints wall time for a script command.
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
-│   │   │   └── video.ts                     # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: guides/walkthrough-map-scene.md)
-│   │   └── package.json                     # Reference video scripts and dependencies
+│   │   │   └── video.ts                       # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: guides/walkthrough-map-scene.md)
+│   │   └── package.json                       # Reference video scripts and dependencies
 │   ├── singapore/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   ├── basemap.ts               # Lazy OSM basemap loaders: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
-│   │   │   │   ├── lines.ts                 # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
-│   │   │   │   └── stations.ts              # OSM station and campus coordinates for the singapore scenes
-│   │   │   ├── bus.ts                       # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
-│   │   │   ├── map.ts                       # Pure map layer builders and shared stops for the singapore scenes
-│   │   │   ├── maxwell.ts                   # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
-│   │   │   ├── pioneer.ts                   # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
-│   │   │   └── theme.ts                     # Shared light print theme, palette, and station styling for the singapore scenes
+│   │   │   │   ├── basemap.ts                 # Lazy OSM basemap loaders: downtown core (Maxwell) and west Singapore (Pioneer/NTU)
+│   │   │   │   ├── lines.ts                   # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
+│   │   │   │   └── stations.ts                # OSM station and campus coordinates for the singapore scenes
+│   │   │   ├── bus.ts                         # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
+│   │   │   ├── map.ts                         # Pure map layer builders and shared stops for the singapore scenes
+│   │   │   ├── maxwell.ts                     # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
+│   │   │   ├── pioneer.ts                     # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
+│   │   │   └── theme.ts                       # Shared light print theme, palette, and station styling for the singapore scenes
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── south-korea/
 │   │   ├── src/
 │   │   │   ├── data/
-│   │   │   │   ├── basemap.ts               # Lazy cached OSM basemap loader for the south-korea scenes
-│   │   │   │   ├── flight-tracks.ts         # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
-│   │   │   │   ├── ktx-scene.ts             # Lazy KTX scene data loader: route, world, city/region basemaps, and optional terrain
-│   │   │   │   ├── ktx.ts                   # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
-│   │   │   │   └── line4.ts                 # Lazy OSM route loader for Line 4 alignment, stations, and credits
-│   │   │   ├── flights.ts                   # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
-│   │   │   ├── geology.ts                   # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
-│   │   │   ├── ktx.ts                       # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
-│   │   │   ├── map.ts                       # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
-│   │   │   ├── theme.ts                     # Shared light print theme, palette, and station styling for the south-korea scenes
-│   │   │   ├── video.ts                     # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
-│   │   │   └── walk.ts                      # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
+│   │   │   │   ├── basemap.ts                 # Lazy cached OSM basemap loader for the south-korea scenes
+│   │   │   │   ├── flight-tracks.ts           # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
+│   │   │   │   ├── ktx-scene.ts               # Lazy KTX scene data loader: route, world, city/region basemaps, and optional terrain
+│   │   │   │   ├── ktx.ts                     # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
+│   │   │   │   └── line4.ts                   # Lazy OSM route loader for Line 4 alignment, stations, and credits
+│   │   │   ├── flights.ts                     # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
+│   │   │   ├── geology.ts                     # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
+│   │   │   ├── ktx.ts                         # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
+│   │   │   ├── map.ts                         # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
+│   │   │   ├── theme.ts                       # Shared light print theme, palette, and station styling for the south-korea scenes
+│   │   │   ├── video.ts                       # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
+│   │   │   └── walk.ts                        # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json
-│   │   └── scenes.json                      # Scene registry: named video entries and the default preview scene
-│   ├── genshin-visions/                     # LEGACY, FROZEN Motion Canvas project — do not extend
-│   └── genshin-visions-port/                # Motion Canvas genshin-visions ported to @video/renderer (gauge)
-├── .bun-version                             # Pinned Bun version for CI and local setup
+│   │   └── scenes.json                        # Scene registry: named video entries and the default preview scene
+│   ├── genshin-visions/                       # LEGACY, FROZEN Motion Canvas project — do not extend
+│   └── genshin-visions-port/                  # Motion Canvas genshin-visions ported to @video/renderer (gauge)
+├── .bun-version                               # Pinned Bun version for CI and local setup
 ├── .gitignore
-├── AGENTS.md                                # Agent guide: workflow, conventions, and compact API cheat sheet
+├── AGENTS.md                                  # Agent guide: workflow, conventions, and compact API cheat sheet
 ├── LICENSE
-├── README.md                                # Project overview, quick start, and rendering diagram
-├── bun.lock                                 # Locked dependency versions
+├── README.md                                  # Project overview, quick start, and rendering diagram
+├── bun.lock                                   # Locked dependency versions
 ├── bunfig.toml
-├── demos.json                               # Active demo projects included in root demo:* scripts
-├── package.json                             # Workspaces, scripts, and devDependencies
-├── tests/                                   # bun test suite (unit + Skia smoke checks)
-├── tsconfig.base.json                       # Shared strict TS options (including the "bun" condition)
-├── tsconfig.json                            # Single root typecheck across active packages, videos, demos, and tests
-├── tsconfig.renderer.json                   # GitHub-tier typecheck (excludes videos)
-└── videos.json                              # Active video projects included in root scripts and ci:local
+├── demos.json                                 # Active demo projects included in root demo:* scripts
+├── package.json                               # Workspaces, scripts, and devDependencies
+├── tests/                                     # bun test suite (unit + Skia smoke checks)
+├── tsconfig.base.json                         # Shared strict TS options (including the "bun" condition)
+├── tsconfig.json                              # Single root typecheck across active packages, videos, demos, and tests
+├── tsconfig.renderer.json                     # GitHub-tier typecheck (excludes videos)
+└── videos.json                                # Active video projects included in root scripts and ci:local
 ```
 
 ## Keeping this in sync

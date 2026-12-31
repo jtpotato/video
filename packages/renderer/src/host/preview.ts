@@ -1,9 +1,12 @@
 /** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
 
 import { type Diagnostic, validateVideo } from '../core/diagnostics.ts';
+import type { Frame } from '../core/frame.ts';
 import { resolveScene, type SceneValue } from '../core/scene-definition.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
-import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
+import { filmRequest, renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
+import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
+import type { FilmLook } from '../draw/film.ts';
 import { createPreviewActions } from './preview-actions.ts';
 import { PREVIEW_STYLES } from './preview-styles.ts';
 
@@ -146,9 +149,25 @@ interface Clock {
   togglePlay: () => void;
 }
 
+interface GradeState {
+  canvas: HTMLCanvasElement;
+  grader: FilmGrader;
+  look: FilmLook;
+}
+
+interface PreviewRenderer {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  scene: HTMLCanvasElement;
+  sceneCtx: CanvasRenderingContext2D;
+  grade?: GradeState;
+  draw(time: number): void;
+  dispose(): void;
+}
+
 interface PlaybackParams {
   video: VideoSpec;
-  ctx: CanvasRenderingContext2D;
+  renderer: PreviewRenderer;
   scrub: HTMLInputElement;
   readout: HTMLSpanElement;
   fpsReadout: HTMLSpanElement;
@@ -166,6 +185,91 @@ function prepareCanvas(canvas: HTMLCanvasElement, video: VideoSpec): CanvasRende
     throw new Error('Could not acquire 2D canvas context');
   }
   return ctx;
+}
+
+function createGradeState(width: number, height: number, look: FilmLook): GradeState {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    return { canvas, grader: createFilmGrader(canvas, look), look };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Preview needs a GPU-backed WebGL2 context for the film look: ${reason}`, {
+      cause: error,
+    });
+  }
+}
+
+function graderFor(grade: GradeState, look: FilmLook): FilmGrader {
+  if (grade.look === look) {
+    return grade.grader;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = grade.canvas.width;
+  canvas.height = grade.canvas.height;
+  const grader = createFilmGrader(canvas, look);
+  grade.grader.dispose();
+  grade.canvas = canvas;
+  grade.grader = grader;
+  grade.look = look;
+  return grader;
+}
+
+function gradeSource(
+  renderer: PreviewRenderer,
+  video: VideoSpec,
+  time: number,
+  frame: Frame,
+): CanvasImageSource {
+  const grade = renderer.grade;
+  if (!grade) {
+    return renderer.scene;
+  }
+  const request = filmRequest(video, time, frame);
+  if (!request) {
+    return renderer.scene;
+  }
+  const grader = graderFor(grade, request.look);
+  grader.grade(
+    renderer.scene,
+    request.seed,
+    request,
+    frame.typeOverlay?.canvas as TexImageSource | undefined,
+  );
+  return grade.canvas;
+}
+
+function createPreviewRenderer(canvas: HTMLCanvasElement, video: VideoSpec): PreviewRenderer {
+  const ctx = prepareCanvas(canvas, video);
+  const scene = document.createElement('canvas');
+  scene.width = video.width;
+  scene.height = video.height;
+  const sceneCtx = scene.getContext('2d');
+  if (!sceneCtx) {
+    throw new Error('Could not acquire 2D scene canvas context');
+  }
+  const grade =
+    video.look === undefined ? undefined : createGradeState(video.width, video.height, video.look);
+  const renderer: PreviewRenderer = {
+    canvas,
+    ctx,
+    scene,
+    sceneCtx,
+    grade,
+    draw(time) {
+      const frame = renderFrame(video, sceneCtx, time, { look: false });
+      const source = gradeSource(renderer, video, time, frame);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(source, 0, 0);
+    },
+    dispose() {
+      grade?.grader.dispose();
+    },
+  };
+  return renderer;
 }
 
 function createButton(label: string, onClick: () => void, hint?: string): HTMLButtonElement {
@@ -273,9 +377,9 @@ function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void 
 }
 
 function drawPlaybackFrame(params: PlaybackParams, clock: Clock, meter: FpsMeter): void {
-  const { video, ctx, scrub, readout, fpsReadout } = params;
+  const { video, renderer, scrub, readout, fpsReadout } = params;
   const started = performance.now();
-  renderFrame(video, ctx, clock.time);
+  renderer.draw(clock.time);
   if (clock.playing) {
     const sample = meter.record(started, performance.now() - started);
     if (sample) {
@@ -472,6 +576,7 @@ interface TeardownParts {
   audio?: HTMLAudioElement;
   controls: HTMLElement[];
   destroyActions: () => void;
+  disposeRenderer: () => void;
 }
 
 function createTeardown(parts: TeardownParts): () => void {
@@ -482,6 +587,7 @@ function createTeardown(parts: TeardownParts): () => void {
     parts.scrub.removeEventListener('input', parts.onScrub);
     parts.audio?.pause();
     parts.destroyActions();
+    parts.disposeRenderer();
     for (const element of parts.controls) {
       element.remove();
     }
@@ -514,13 +620,20 @@ function mountPreviewControls(
   canvas: HTMLCanvasElement,
   video: VideoSpec,
   options: PreviewOptions,
-  ctx: CanvasRenderingContext2D,
+  renderer: PreviewRenderer,
 ): MountedControls {
   const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
   const scrub = createScrubber(video);
   const readout = createReadout();
   const fpsReadout = createFpsReadout();
-  const { clock, playButton } = createPlayback({ video, ctx, scrub, readout, fpsReadout, audio });
+  const { clock, playButton } = createPlayback({
+    video,
+    renderer,
+    scrub,
+    readout,
+    fpsReadout,
+    audio,
+  });
   const transport = createTransportButtons(video, clock);
   const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
   scrub.addEventListener('input', onScrub);
@@ -629,8 +742,8 @@ export function mountPreview(
 ): PreviewHandle {
   injectFontFaces();
   injectPreviewStyles();
-  const ctx = prepareCanvas(canvas, video);
-  const mounted = mountPreviewControls(canvas, video, options, ctx);
+  const renderer = createPreviewRenderer(canvas, video);
+  const mounted = mountPreviewControls(canvas, video, options, renderer);
   mountDiagnosticsPanel(canvas, video, options, mounted);
   const { clock } = mounted;
   const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
@@ -647,6 +760,7 @@ export function mountPreview(
     audio: mounted.audio,
     controls: mounted.controls,
     destroyActions: mounted.destroyActions,
+    disposeRenderer: () => renderer.dispose(),
   });
   return { destroy };
 }

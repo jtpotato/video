@@ -1131,18 +1131,18 @@ Entry: `packages/renderer/src/host/preview.ts`
 
 ### `packages/renderer/src/host/preview.ts`
 
-- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L80)
-- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L45)
+- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L83)
+- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L48)
   - `record(now: number, drawMs: number): FpsSample | undefined`
   - `reset(): void`
-- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L38)
-- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L625)
-- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L816)
-- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L18)
-- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L10)
-- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L22)
-- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L32)
-- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L28)
+- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L41)
+- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L738)
+- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L930)
+- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L21)
+- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L13)
+- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L25)
+- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L35)
+- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L31)
 
 ## `@video/renderer/render`
 
@@ -1184,8 +1184,14 @@ Entry: `packages/renderer/src/host/web-render.ts`
 ### `packages/renderer/src/host/web-render.ts`
 
 - `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L205)
+- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L66)
+- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L71)
+- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L493)
+- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L519)
+- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L91)
 - `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L142)
 - `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L54)
+- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L472)
 - `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L17)
 - `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L842)
 - `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L174)
@@ -1199,19 +1205,22 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L2011)
-- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L69)
-- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L631)
-- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L633)
-- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L38)
-- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L83)
-- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L44)
-- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L56)
-- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L48)
-- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L75)
-- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L77)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1925)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L2028)
+- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1705)
+- `async function contactSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: ContactSheetOptions = {}): Promise<` — [src](../../packages/renderer/src/host/verify.ts#L1722)
+- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L71)
+- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L207)
+- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L209)
+- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L40)
+- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L85)
+- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L46)
+- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L58)
+- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L50)
+- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L77)
+- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L79)
+- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1481)
+- `async function verifyVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: VerifyOptions = {}): Promise<VerifyReport>` — [src](../../packages/renderer/src/host/verify.ts#L1593)
+- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1744)
+- `async function verifyWithSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: VerifySheetOptions = {}): Promise<VerifySheetResult>` — [src](../../packages/renderer/src/host/verify.ts#L1762)
 
 ## `@video/renderer/qa`
 
@@ -1219,17 +1228,18 @@ Entry: `packages/renderer/src/host/qa.ts`
 
 ### `packages/renderer/src/host/qa.ts`
 
-- `function linearChannel(value: number): number` — [src](../../packages/renderer/src/host/qa.ts#L39)
-- `function parseCssColor(value: string): RgbaColor | undefined` — [src](../../packages/renderer/src/host/qa.ts#L119)
-- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L186)
-- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L194)
-- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L230)
-- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L208)
-- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L177)
-- `function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport` — [src](../../packages/renderer/src/host/qa.ts#L1365)
-- `interface RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L18)
-- `function srgbLuminance(r: number, g: number, b: number): number` — [src](../../packages/renderer/src/host/qa.ts#L43)
-- `function wcagContrast(a: number, b: number): number` — [src](../../packages/renderer/src/host/qa.ts#L47)
+- `export linearChannel` — [src](../../packages/renderer/src/host/qa.ts#L24)
+- `export parseCssColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
+- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L87)
+- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L95)
+- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L131)
+- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L109)
+- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L78)
+- `function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport` — [src](../../packages/renderer/src/host/qa.ts#L1270)
+- `async function qaVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: QaOptions = {}): Promise<QaReport>` — [src](../../packages/renderer/src/host/qa.ts#L1278)
+- `export RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
+- `export srgbLuminance` — [src](../../packages/renderer/src/host/qa.ts#L24)
+- `export wcagContrast` — [src](../../packages/renderer/src/host/qa.ts#L24)
 
 ## `@video/renderer/cli`
 
