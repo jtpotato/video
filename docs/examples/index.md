@@ -18,7 +18,7 @@ example, then run `bun run docs`.
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
 | [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
 | [Ungraded type over a graded frame](film-text.md) | filmLook() defaults to text: 'clean', drawing f.text and other frame-API type to a transparent overlay that composites after the film grade, so type stays crisp and unlit while scene pixels keep grain, bloom, vignette, and optics; pass text: 'graded' to run type through the film stock instead. |
-| [WebGL film grade](film-webgl.md) | createFilmGrader() runs the Kodak 5219 look on WebGL2 with a thin-lens CoC bokeh gather and per-pixel shutter integration; optics stay within a 2.5 mean channel difference of the CPU grade, grain is statistically equivalent, and hosts without WebGL2 fall back to drawFilmLook(). Metric depth fields use the physical lens model; Camera3D depth fields fall back to a scale-invariant relative CoC when the map world scale puts the lens far beyond its physical range. |
+| [WebGL film grade](film-webgl.md) | createFilmGrader() runs the Kodak 5219 look on WebGL2 with a thin-lens CoC bokeh gather and per-pixel shutter integration; the browser checks cover grade, bokeh, near/far bleed, shutter smear, flicker, and no-op looks. Metric depth fields use the physical lens model; Camera3D depth fields fall back to a scale-invariant relative CoC when the map world scale puts the lens far beyond its physical range. |
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [Dark slate legibility](legibility.md) | Contrast floor for dark basemaps, priority-ordered place labels, and shrink-then-truncate caption text. |
@@ -30,7 +30,6 @@ example, then run `bun run docs`.
 | [Particles and ripples](particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Photographic camera and film look](photo-look.md) | photograph() derives FOV from focal length and sensor, photoMapCamera() and photoCamera3D() frame the subject, and filmLook() grades the finished frame. |
 | [Populated places](places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
-| [QA rules that bite](qa-rules.md) | Proves pop, jump, teleport, snap, oscillation, fade-cut, contrast, frozen spans, flash, shimmer, low luma, clipping, and holds/cuts declarations. |
 | [Satellite imagery](raster.md) | datasets().raster() caches NASA GIBS tiles; earth() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors. |
 | [Lazy scene definitions](scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [House style kit](style.md) | demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, accent rule, label plate. |

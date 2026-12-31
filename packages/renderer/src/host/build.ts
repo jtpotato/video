@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 
 import { dataStoreDir } from '../data-store.ts';
 import { resolvePreviewPage } from './page.ts';
-import { registerHostPlatform } from './platform.ts';
 import { prefetchScenes } from './scenes.ts';
 
 const CACHE_FILE = /\.(json|png|jpe?g|webp)$/i;
@@ -56,7 +55,6 @@ if (!outdir) {
 }
 
 const root = process.cwd();
-registerHostPlatform();
 await prefetchScenes(root);
 const { htmlPath } = resolvePreviewPage(root);
 const outdirPath = resolve(root, outdir);

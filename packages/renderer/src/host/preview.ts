@@ -260,7 +260,7 @@ function createPreviewRenderer(canvas: HTMLCanvasElement, video: VideoSpec): Pre
     sceneCtx,
     grade,
     draw(time) {
-      const frame = renderFrame(video, sceneCtx, time, { look: false });
+      const frame = renderFrame(video, sceneCtx, time);
       const source = gradeSource(renderer, video, time, frame);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;

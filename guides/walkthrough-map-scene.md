@@ -362,7 +362,7 @@ project:
    camera keys (unknown markers, order, range, finiteness), scene windows, timed
    layers, journey/geology audits, and build-time diagnostics captured by
    `resolveScene()`.
-2. **One recorded render pass** through headless Skia — time-ref uses inside draw
+2. **One recorded render pass** through the browser host — time-ref uses inside draw
    callbacks (`tween-out-of-range`), resolved camera finiteness, label checks
    (`label-offscreen`, `label-clipped`, `label-safe-area`, `label-overlap` for
    plate/station pairs), and attribution checks (`attribution-missing` when a layer

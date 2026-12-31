@@ -229,9 +229,9 @@ function createGpu(canvas: HTMLCanvasElement): CityGpu {
 
 let gpu: CityGpu | undefined;
 
-function ensureGpu(): CityGpu | undefined {
+function ensureGpu(): CityGpu {
   if (typeof document === 'undefined') {
-    return undefined;
+    throw new Error('city-sun needs a browser with WebGL2 for the 3D city');
   }
   gpu ??= createGpu(document.createElement('canvas'));
   if (gpu.gl.isContextLost()) {
@@ -379,19 +379,16 @@ function composite(frame: Frame, canvas: HTMLCanvasElement): void {
   ctx.restore();
 }
 
-export function drawCity3d(input: CityRenderInput): boolean {
+export function drawCity3d(input: CityRenderInput): void {
   const { frame, model, look, roll } = input;
   const state = ensureGpu();
-  if (state === undefined) {
-    return false;
-  }
   resize(state, frame.width, frame.height);
   if (state.model !== model) {
     uploadGeometry(state, model);
   }
   const geometry = state.geometry;
   if (geometry === undefined) {
-    return false;
+    throw new Error('city-sun: city geometry failed to upload to WebGL2');
   }
   const camera = cityCamera({
     camera: frame.camera3d,
@@ -405,5 +402,4 @@ export function drawCity3d(input: CityRenderInput): boolean {
   renderShadow(state, light);
   renderMain(state, { camera, light, sun, look });
   composite(frame, state.canvas);
-  return true;
 }

@@ -4,7 +4,7 @@
 
 Deterministic Canvas2D video rendering with camera tracking, timeline-driven
 animation, and Web Mercator / GeoJSON map overlays. The same `VideoSpec` renders
-in a browser preview and in headless Skia + ffmpeg exports.
+in the browser preview and in headless-Chrome + WebCodecs / ffmpeg exports.
 
 Part of [jtpotato/video](https://github.com/jtpotato/video). **If you want to
 customise the renderer itself, clone the repository and edit the source** — the
@@ -28,9 +28,9 @@ TypeScript sources directly; Node and bundlers use the compiled ESM and `.d.ts`
 files in `dist/`, so build them once in the checkout (`bun install` at the repo
 root does this via `postinstall`, or run `bun run build` in `packages/renderer`).
 
-Requires Bun 1.5+ or Node 20+. `ffmpeg` (with `libx264` and `aac`) is needed only
-for MP4 export; `@napi-rs/canvas` provides prebuilt Skia binaries for macOS,
-Linux, and Windows.
+Requires Bun 1.5+ or Node 20+. `ffmpeg` (with `libx264` and `aac`) and a Chrome or
+Chromium binary (set `VIDEO_CHROME` if it is not in a standard location) are needed for
+stills, verification, and export.
 
 ## Usage
 

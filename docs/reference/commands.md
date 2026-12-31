@@ -26,7 +26,7 @@ straight from `package.json`.
 | `lint:renderer` | GitHub-tier lint: code, agents, and docs | `bun run --parallel lint:code:renderer lint:agents lint:docs lint:shaders` |
 | `lint:code:renderer` | Code lint and format check for renderer-tier paths | `bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml` |
 | `typecheck:renderer` | Typecheck renderer and data without videos | `tsc --noEmit -p tsconfig.renderer.json` |
-| `test:renderer` | Run fixture tests (no Skia or video caches) | `bun test --parallel tests` |
+| `test:renderer` | Run fixture tests (mock context, no video caches) | `bun test --parallel tests` |
 | `check` | Parallel lint, typecheck, and tests | `bun scripts/time.ts check -- bun run --parallel lint typecheck test` |
 | `check:changed` | Fast check limited to changed files | `bun run --parallel lint typecheck test:changed` |
 | `help` | Print repo scripts, workflow commands, CLI --help paths, and references | `bun scripts/help.ts` |

@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 /** @layout CLI entry point: still PNG, checks, contact sheets, and MP4 export */
-import './font-env.ts';
-
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -10,9 +8,7 @@ import { markerEntries } from '../core/timeline.ts';
 import type { VideoSpec } from '../core/video.ts';
 import { type BrowserFrameHost, openBrowserFrames } from './browser-frames.ts';
 import { VIDEO_CLI_USAGE } from './cli-flags.ts';
-import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
-import { registerHostPlatform } from './platform.ts';
 import {
   type GifOptions,
   renderGif,
@@ -433,6 +429,7 @@ async function runGif(context: SceneContext): Promise<void> {
     duration: args.options.duration,
     fps: args.gifFps,
     scale: args.options.scale,
+    entry: context.entry,
     ...(args.progress ? { onProgress: progressPrinter } : {}),
   };
   await renderGif(video, projectDir, options);
@@ -550,8 +547,6 @@ async function runSerial(
   args: Args,
   multi: boolean,
 ): Promise<SceneVerifyResult[]> {
-  registerBundledFonts();
-  registerHostPlatform();
   const results: SceneVerifyResult[] = [];
   for (const scene of scenes) {
     await runScene(scene, args, multi, results);

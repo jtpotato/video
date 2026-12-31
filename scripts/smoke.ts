@@ -10,8 +10,6 @@ import {
   openBrowserFrames,
 } from '../packages/renderer/src/host/browser-frames.ts';
 import { SMOKE_CLI_USAGE } from '../packages/renderer/src/host/cli-flags.ts';
-import { registerBundledFonts } from '../packages/renderer/src/host/fonts.ts';
-import { registerHostPlatform } from '../packages/renderer/src/host/platform.ts';
 import { importSceneEntry } from '../packages/renderer/src/host/scenes.ts';
 import {
   resolveActiveDemoScenes,
@@ -355,8 +353,6 @@ async function main(argv: string[]): Promise<number> {
     console.log('Smoke: no scene changes; run the cheap gates only');
     return 0;
   }
-  registerBundledFonts();
-  registerHostPlatform();
   if (args.audit) {
     return runAudit(ROOT, scenes);
   }

@@ -1,7 +1,7 @@
 /** @layout Geo-referenced raster image decoding and pixel access */
 
 import type { Attribution } from '../draw/attribution.ts';
-import { type ImageSource, loadImage } from './image.ts';
+import { type ImageSource, loadImage, loadImagePixels } from './image.ts';
 import { createOffscreenSurface } from './platform.ts';
 
 export type RasterBounds = readonly [west: number, south: number, east: number, north: number];
@@ -100,15 +100,7 @@ function sourceKey(source: ImageSource): string {
 }
 
 async function decodeRaster(source: ImageSource): Promise<RasterPixels> {
-  const image = await loadImage(source);
-  const { width, height } = image as { width: number; height: number };
-  const surface = createOffscreenSurface(width, height);
-  if (!surface) {
-    throw new Error('Raster decoding needs an offscreen canvas; register a canvas platform first');
-  }
-  surface.ctx.drawImage(image, 0, 0);
-  const pixels = surface.ctx.getImageData(0, 0, width, height);
-  return { width, height, data: pixels.data };
+  return loadImagePixels(source);
 }
 
 export function loadRasterImage(source: ImageSource): Promise<RasterPixels> {

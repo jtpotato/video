@@ -225,11 +225,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/image.ts`
 
-- `type ImageSource` — [src](../../packages/renderer/src/core/image.ts#L3)
-- `async function loadImage(source: ImageSource): Promise<CanvasImageSource>` — [src](../../packages/renderer/src/core/image.ts#L40)
-- `async function loadOptionalImage( source: ImageSource, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L60)
-- `async function loadProjectImage( name: string, metaUrl: string | URL, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L52)
-- `interface OptionalImageOptions` — [src](../../packages/renderer/src/core/image.ts#L47)
+- `type ImageSource` — [src](../../packages/renderer/src/core/image.ts#L5)
+- `async function loadImage(source: ImageSource): Promise<CanvasImageSource>` — [src](../../packages/renderer/src/core/image.ts#L55)
+- `async function loadImagePixels(source: ImageSource): Promise<ImagePixels>` — [src](../../packages/renderer/src/core/image.ts#L36)
+- `async function loadOptionalImage( source: ImageSource, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L76)
+- `async function loadProjectImage( name: string, metaUrl: string | URL, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L68)
+- `interface OptionalImageOptions` — [src](../../packages/renderer/src/core/image.ts#L63)
 
 ### `packages/renderer/src/core/interpolate.ts`
 
@@ -336,21 +337,23 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/platform.ts`
 
-- `interface CanvasPlatform` — [src](../../packages/renderer/src/core/platform.ts#L8)
-- `function createOffscreenSurface( width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/core/platform.ts#L63)
-- `function createPath2D(): Path2D | undefined` — [src](../../packages/renderer/src/core/platform.ts#L36)
+- `interface CanvasPlatform` — [src](../../packages/renderer/src/core/platform.ts#L14)
+- `function createOffscreenSurface( width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/core/platform.ts#L74)
+- `function createPath2D(): Path2D | undefined` — [src](../../packages/renderer/src/core/platform.ts#L43)
+- `interface ImagePixels` — [src](../../packages/renderer/src/core/platform.ts#L8)
 - `interface OffscreenSurface` — [src](../../packages/renderer/src/core/platform.ts#L3)
-- `function platformEpoch(): number` — [src](../../packages/renderer/src/core/platform.ts#L16)
-- `function registerCanvasPlatform(platform: CanvasPlatform): void` — [src](../../packages/renderer/src/core/platform.ts#L20)
-- `function resetCanvasPlatform(): void` — [src](../../packages/renderer/src/core/platform.ts#L25)
+- `function platformEpoch(): number` — [src](../../packages/renderer/src/core/platform.ts#L23)
+- `function platformImageDecoder(): CanvasPlatform['decodeImage']` — [src](../../packages/renderer/src/core/platform.ts#L70)
+- `function registerCanvasPlatform(platform: CanvasPlatform): void` — [src](../../packages/renderer/src/core/platform.ts#L27)
+- `function resetCanvasPlatform(): void` — [src](../../packages/renderer/src/core/platform.ts#L32)
 
 ### `packages/renderer/src/core/raster.ts`
 
-- `function clearRasterMemo(): void` — [src](../../packages/renderer/src/core/raster.ts#L126)
+- `function clearRasterMemo(): void` — [src](../../packages/renderer/src/core/raster.ts#L118)
 - `const GLOBAL_RASTER_BOUNDS` — [src](../../packages/renderer/src/core/raster.ts#L27)
 - `interface LoadedRaster` — [src](../../packages/renderer/src/core/raster.ts#L17)
 - `async function loadRaster(source: RasterImage): Promise<LoadedRaster>` — [src](../../packages/renderer/src/core/raster.ts#L51)
-- `function loadRasterImage(source: ImageSource): Promise<RasterPixels>` — [src](../../packages/renderer/src/core/raster.ts#L114)
+- `function loadRasterImage(source: ImageSource): Promise<RasterPixels>` — [src](../../packages/renderer/src/core/raster.ts#L106)
 - `type RasterBounds` — [src](../../packages/renderer/src/core/raster.ts#L7)
 - `interface RasterImage` — [src](../../packages/renderer/src/core/raster.ts#L9)
 - `interface RasterPixels` — [src](../../packages/renderer/src/core/raster.ts#L90)
@@ -421,22 +424,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L935)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L531)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L512)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L72)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L800)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L923)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L83)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L78)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L893)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L863)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L65)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L927)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L931)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L443)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L103)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L85)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L903)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L523)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L504)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L64)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L792)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L891)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L75)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L70)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L848)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L58)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L895)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L899)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L435)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L95)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L77)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -568,19 +570,19 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1654)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L78)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L94)
-- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L56)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L54)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L48)
-- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L55)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L64)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L370)
-- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L397)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L349)
-- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L401)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L252)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L74)
+- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L36)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L34)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L28)
+- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L35)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L44)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L38)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L132)
+- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L159)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L111)
+- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L163)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -622,18 +624,11 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function compositeTextOverlay(frame: Frame): void` — [src](../../packages/renderer/src/draw/film.ts#L1120)
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L1136)
-- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L300)
-- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L45)
-- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L83)
-- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L17)
-- `function filmOpticsNeeded(request: FilmFrame, scale: number): boolean` — [src](../../packages/renderer/src/draw/film.ts#L296)
-- `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L15)
-- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L1107)
-- `function gradeFilmPixelsTo(options: GradePixelsOptions): void` — [src](../../packages/renderer/src/draw/film.ts#L1086)
-- `interface GradePixelsOptions` — [src](../../packages/renderer/src/draw/film.ts#L1078)
-- `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L1116)
+- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L37)
+- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L75)
+- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L9)
+- `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L7)
+- `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L95)
 
 ### `packages/renderer/src/draw/globe.ts`
 
@@ -1283,32 +1278,12 @@ Entry: `packages/renderer/src/host/render.ts`
 
 ### `packages/renderer/src/host/render.ts`
 
-- `function autoWorkerCount(cpus: number = availableParallelism(), stages = 1): number` — [src](../../packages/renderer/src/host/render.ts#L109)
-- `function buildConcatArgs(plan: OutputPlan, listPath: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L219)
-- `function buildConcatList(paths: string[]): string` — [src](../../packages/renderer/src/host/render.ts#L150)
-- `function buildFFmpegArgs(plan: OutputPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L198)
-- `function buildGifArgs(plan: GifPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L451)
-- `function buildSegmentArgs(plan: EncodePlan, out: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L215)
-- `interface EncodePlan` — [src](../../packages/renderer/src/host/render.ts#L46)
-- `interface FrameChunk` — [src](../../packages/renderer/src/host/render.ts#L41)
-- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L389)
-- `interface GifPlan` — [src](../../packages/renderer/src/host/render.ts#L407)
-- `interface GifTiming` — [src](../../packages/renderer/src/host/render.ts#L400)
-- `const MIN_PARALLEL_FRAMES` — [src](../../packages/renderer/src/host/render.ts#L87)
-- `interface OutputPlan` — [src](../../packages/renderer/src/host/render.ts#L55)
-- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L522)
-- `interface RenderJob` — [src](../../packages/renderer/src/host/render.ts#L60)
-- `interface RenderOptions` — [src](../../packages/renderer/src/host/render.ts#L25)
-- `interface RenderProgress` — [src](../../packages/renderer/src/host/render.ts#L20)
-- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L547)
-- `function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming` — [src](../../packages/renderer/src/host/render.ts#L439)
-- `function resolveWorkerCount(requested: number, frameCount: number): number` — [src](../../packages/renderer/src/host/render.ts#L116)
-- `function shouldRenderParallel( plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>): boolean` — [src](../../packages/renderer/src/host/render.ts#L144)
-- `function spawnFFmpeg(ffmpeg: string, args: string[])` — [src](../../packages/renderer/src/host/render.ts#L327)
-- `function spawnGrader(job: RenderJob)` — [src](../../packages/renderer/src/host/render.ts#L382)
-- `function splitFrames(frameCount: number, workers: number): FrameChunk[]` — [src](../../packages/renderer/src/host/render.ts#L124)
-- `async function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; progressEvery?: number; look?: boolean; }): Promise<void>` — [src](../../packages/renderer/src/host/render.ts#L338)
-- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L561)
+- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L144)
+- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L303)
+- `interface RenderOptions` — [src](../../packages/renderer/src/host/render.ts#L18)
+- `interface RenderProgress` — [src](../../packages/renderer/src/host/render.ts#L13)
+- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L108)
+- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L316)
 
 ## `@video/renderer/web-render`
 
@@ -1316,21 +1291,21 @@ Entry: `packages/renderer/src/host/web-render.ts`
 
 ### `packages/renderer/src/host/web-render.ts`
 
-- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L207)
-- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L68)
-- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L73)
-- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L496)
-- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L522)
-- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L93)
-- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L144)
-- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L56)
-- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L475)
-- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L19)
-- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L846)
-- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L176)
-- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L162)
-- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L39)
-- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L25)
+- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L205)
+- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L66)
+- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L71)
+- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L494)
+- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L520)
+- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L91)
+- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L142)
+- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L54)
+- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L473)
+- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L17)
+- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L844)
+- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L174)
+- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L160)
+- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L37)
+- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L23)
 
 ## `@video/renderer/verify`
 
@@ -1338,22 +1313,19 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1705)
-- `async function contactSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: ContactSheetOptions = {}): Promise<` — [src](../../packages/renderer/src/host/verify.ts#L1722)
-- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L71)
-- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L207)
-- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L209)
-- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L40)
-- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L85)
-- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L46)
-- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L58)
-- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L50)
-- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L77)
-- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L79)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1481)
-- `async function verifyVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: VerifyOptions = {}): Promise<VerifyReport>` — [src](../../packages/renderer/src/host/verify.ts#L1593)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1744)
-- `async function verifyWithSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: VerifySheetOptions = {}): Promise<VerifySheetResult>` — [src](../../packages/renderer/src/host/verify.ts#L1762)
+- `async function contactSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: ContactSheetOptions = {}): Promise<` — [src](../../packages/renderer/src/host/verify.ts#L1484)
+- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L59)
+- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L188)
+- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L190)
+- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L28)
+- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L73)
+- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L34)
+- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L46)
+- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L38)
+- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L65)
+- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L67)
+- `async function verifyVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: VerifyOptions = {}): Promise<VerifyReport>` — [src](../../packages/renderer/src/host/verify.ts#L1407)
+- `async function verifyWithSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: VerifySheetOptions = {}): Promise<VerifySheetResult>` — [src](../../packages/renderer/src/host/verify.ts#L1495)
 
 ## `@video/renderer/qa`
 
@@ -1361,18 +1333,17 @@ Entry: `packages/renderer/src/host/qa.ts`
 
 ### `packages/renderer/src/host/qa.ts`
 
-- `export linearChannel` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export parseCssColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L87)
-- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L95)
-- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L131)
-- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L109)
-- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L78)
-- `function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport` — [src](../../packages/renderer/src/host/qa.ts#L1270)
-- `async function qaVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: QaOptions = {}): Promise<QaReport>` — [src](../../packages/renderer/src/host/qa.ts#L1278)
-- `export RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export srgbLuminance` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export wcagContrast` — [src](../../packages/renderer/src/host/qa.ts#L24)
+- `export linearChannel` — [src](../../packages/renderer/src/host/qa.ts#L20)
+- `export parseCssColor` — [src](../../packages/renderer/src/host/qa.ts#L20)
+- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L81)
+- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L89)
+- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L125)
+- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L103)
+- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L72)
+- `async function qaVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: QaOptions = {}): Promise<QaReport>` — [src](../../packages/renderer/src/host/qa.ts#L1228)
+- `export RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L20)
+- `export srgbLuminance` — [src](../../packages/renderer/src/host/qa.ts#L20)
+- `export wcagContrast` — [src](../../packages/renderer/src/host/qa.ts#L20)
 
 ## `@video/renderer/cli`
 
@@ -1403,23 +1374,22 @@ Entry: `packages/renderer/src/host/benchmark.ts`
 
 ### `packages/renderer/src/host/benchmark.ts`
 
-- `interface BenchLockOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L17)
-- `interface BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L93)
-- `interface BenchmarkOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L99)
-- `interface BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L125)
-- `interface BenchmarkResult` — [src](../../packages/renderer/src/host/benchmark.ts#L116)
-- `interface BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L106)
-- `function benchmarkVideo(video: VideoSpec): BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L271)
-- `function compareReports( current: BenchmarkReport, baseline: BenchmarkReport): ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L279)
-- `interface ComparisonEntry` — [src](../../packages/renderer/src/host/benchmark.ts#L132)
-- `interface ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L140)
-- `function defaultBenchmarks(): BenchmarkCase[]` — [src](../../packages/renderer/src/host/benchmark.ts#L275)
-- `function formatComparison(comparison: ComparisonReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L341)
-- `function formatReport(report: BenchmarkReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L322)
-- `interface ResolvedOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L147)
-- `function runBenchmarks( cases: BenchmarkCase[], options: BenchmarkOptions = {}): BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L256)
-- `function summarize(values: number[]): BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L167)
-- `async function withBenchLock<T>( fn: () => Promise<T> | T, options: BenchLockOptions = {}): Promise<T>` — [src](../../packages/renderer/src/host/benchmark.ts#L62)
+- `interface BenchLockOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L11)
+- `interface BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L87)
+- `interface BenchmarkOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L95)
+- `interface BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L121)
+- `interface BenchmarkResult` — [src](../../packages/renderer/src/host/benchmark.ts#L112)
+- `interface BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L102)
+- `function benchmarkVideo(entry: string, projectDir: string, video: VideoSpec): BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L262)
+- `function compareReports( current: BenchmarkReport, baseline: BenchmarkReport): ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L266)
+- `interface ComparisonEntry` — [src](../../packages/renderer/src/host/benchmark.ts#L128)
+- `interface ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L136)
+- `function formatComparison(comparison: ComparisonReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L328)
+- `function formatReport(report: BenchmarkReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L309)
+- `interface ResolvedOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L143)
+- `async function runBenchmarks( cases: BenchmarkCase[], options: BenchmarkOptions = {}): Promise<BenchmarkReport>` — [src](../../packages/renderer/src/host/benchmark.ts#L245)
+- `function summarize(values: number[]): BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L163)
+- `async function withBenchLock<T>( fn: () => Promise<T> | T, options: BenchLockOptions = {}): Promise<T>` — [src](../../packages/renderer/src/host/benchmark.ts#L56)
 
 ## `@video/renderer/testing`
 
@@ -1746,9 +1716,9 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/raster/adapter.ts`
 
-- `const gibsRasterAdapter` — [src](../../packages/data/src/raster/adapter.ts#L181)
-- `interface RasterData` — [src](../../packages/data/src/raster/adapter.ts#L20)
-- `function rasterRequest(params: CacheParams): RasterRequest` — [src](../../packages/data/src/raster/adapter.ts#L51)
+- `const gibsRasterAdapter` — [src](../../packages/data/src/raster/adapter.ts#L197)
+- `interface RasterData` — [src](../../packages/data/src/raster/adapter.ts#L21)
+- `function rasterRequest(params: CacheParams): RasterRequest` — [src](../../packages/data/src/raster/adapter.ts#L41)
 
 ### `packages/data/src/raster/gibs.ts`
 

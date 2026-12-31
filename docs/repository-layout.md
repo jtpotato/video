@@ -23,9 +23,9 @@ video/
 │   │       ├── city-geometry.ts                 # City-sun 3D geometry: origin-relative meshes, perspective camera, sun light matrix, world-space window grid
 │   │       ├── city-gl.ts                       # City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite
 │   │       ├── city-shader.ts                   # City-sun WebGL2 shader sources: generated GLSL files for the shadow and perspective passes
-│   │       ├── city.ts                          # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
 │   │       ├── color.ts                         # Colour helpers for the city-sun grade
 │   │       ├── model.ts                         # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
+│   │       ├── shadows.ts                       # Ground shadow hulls cast by city-sun buildings onto the ground plane
 │   │       ├── sky.ts                           # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
 │   │       └── video.ts                         # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   ├── code-to-video/
@@ -113,7 +113,6 @@ video/
 │   │   ├── particles.md
 │   │   ├── photo-look.md
 │   │   ├── places.md
-│   │   ├── qa-rules.md
 │   │   ├── raster.md
 │   │   ├── scene-definition.md
 │   │   ├── style.md
@@ -150,7 +149,6 @@ video/
 │   ├── particles.ts                             # Example: seeded particle bursts and expanding map ripple rings
 │   ├── photo-look.ts                            # Example: photographic camera framing, depth of field, and Kodak 5219 film look
 │   ├── places.ts                                # Example: populated places fixture rendered as population-scaled points over the world map
-│   ├── qa-rules.ts                              # Example: per-frame temporal/contrast rules and pixel QA rules bite on synthetic defects
 │   ├── raster.ts                                # Example: NASA GIBS satellite imagery as a photoreal globe and a true-colour map
 │   ├── scene-definition.ts                      # Example: lazy defineScene with typed data loaders and marker-timed video
 │   ├── style.ts                                 # Example: house style title card composed with demoKit
@@ -204,7 +202,8 @@ video/
 │   │   │   ├── raster/
 │   │   │   │   ├── adapter.ts                   # Adapter: stitch NASA GIBS WMTS tiles into one encoded geo-raster
 │   │   │   │   ├── gibs.ts                      # NASA GIBS EPSG:4326 layer registry, WMTS URLs, and tile grid math
-│   │   │   │   └── index.ts                     # Raster imagery datasets: NASA GIBS WMTS tiles stitched into encoded geo-rasters
+│   │   │   │   ├── index.ts                     # Raster imagery datasets: NASA GIBS WMTS tiles stitched into encoded geo-rasters
+│   │   │   │   └── png.ts                       # Minimal 8-bit PNG decode/encode for GIBS tile stitching without native canvas deps
 │   │   │   ├── terrain/
 │   │   │   │   ├── fetch.ts                     # Terrain height grid from Mapzen/AWS terrarium tiles
 │   │   │   │   ├── grid.ts                      # Terrain grid sampling helper
@@ -247,7 +246,7 @@ video/
 │       │   │   ├── color.ts                     # CSS colour parsing and WCAG luminance helpers shared by QA and canvas probes
 │       │   │   ├── diagnostics.ts               # Authoring diagnostics, video audits, and build-time diagnostic collection
 │       │   │   ├── frame.ts                     # Frame: compact Canvas2D drawing surface bound to time
-│       │   │   ├── image.ts                     # Host-agnostic image loading for browser preview and headless Skia
+│       │   │   ├── image.ts                     # Browser image loading plus host-registered headless decoding for scene resolution
 │       │   │   ├── interpolate.ts               # Value interpolation for numbers, colors, vectors, rects, cameras, and plain objects
 │       │   │   ├── layer.ts                     # Declarative layer descriptors, enter/exit transitions, and layer compiler
 │       │   │   ├── map-camera.ts                # Map plane camera: perspective matrices derived from Camera, lens, and viewport
@@ -284,11 +283,11 @@ video/
 │       │   │   ├── contrast.ts                  # Dark-theme contrast floors and colour legibility helpers
 │       │   │   ├── dots.ts                      # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── earth-webgl.ts               # GPU Earth: perspective ray-sphere WebGL2 globe with twilight lighting, atmosphere, and a JS shader mirror
-│       │   │   ├── earth.ts                     # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
+│       │   │   ├── earth.ts                     # Textured perspective Earth: view/sun helpers and the WebGL2 globe dispatch
 │       │   │   ├── effects.ts                   # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts                   # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
 │       │   │   ├── film-webgl.ts                # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
-│       │   │   ├── film.ts                      # Film-stock pass: optics, depth of field, shutter, glow, weave, grade, grain
+│       │   │   ├── film.ts                      # Film-look parameters and the cached clean-type overlay surface
 │       │   │   ├── globe.ts                     # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts             # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label-layout.ts              # Priority-ordered place-label layout with plate collision avoidance
@@ -309,8 +308,7 @@ video/
 │       │   │   └── theme.ts                     # Default theme, light print preset, and partial theme overrides
 │       │   ├── host/
 │       │   │   ├── bench-cli.ts                 # CLI wrapper for renderer benchmarks and baseline comparison
-│       │   │   ├── benchmark-cases.ts           # Synthetic benchmark workloads
-│       │   │   ├── benchmark.ts                 # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── benchmark.ts                 # Benchmark runner, statistics, and baseline reports measured through the browser host
 │       │   │   ├── browser-bundle.ts            # Per-entry browser bundle cache shared by the export and frame hosts
 │       │   │   ├── browser-export.ts            # Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host
 │       │   │   ├── browser-frames-runtime.ts    # Browser frame runtime: Canvas2D scene, WebGL film grade, and pixel transport to the host
@@ -319,12 +317,9 @@ video/
 │       │   │   ├── cli-flags.ts                 # CLI flag metadata shared by the host scripts and the generated API reference
 │       │   │   ├── cli.ts                       # CLI entry point: still PNG, checks, contact sheets, and MP4 export
 │       │   │   ├── dev.ts                       # Live Bun preview server with generated page, HMR, and static assets
-│       │   │   ├── font-env.ts                  # Skip system font enumeration at startup unless explicitly enabled
-│       │   │   ├── fonts.ts                     # Bundled display and text font registration for the headless Skia host
-│       │   │   ├── grade-worker.ts              # Child-process grader: applies the film look to raw frames and encodes an H.264 segment
+│       │   │   ├── image.ts                     # Headless image decoding via Bun.Image and PNG pixels for Bun-side scene resolution
 │       │   │   ├── init.ts                      # New-project scaffolder: package, scene registry, starter scene, videos.json
 │       │   │   ├── page.ts                      # Generate the default browser preview page for a video project
-│       │   │   ├── platform.ts                  # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview-actions.ts           # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
 │       │   │   ├── preview-open.ts              # Dev preview endpoint that opens the active scene's entry file in VS Code
 │       │   │   ├── preview-render.ts            # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
@@ -332,8 +327,7 @@ video/
 │       │   │   ├── preview.ts                   # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
 │       │   │   ├── qa.ts                        # Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes
 │       │   │   ├── refresh.ts                   # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
-│       │   │   ├── render-worker.ts             # Child-process worker: renders one frame range and encodes an H.264 segment
-│       │   │   ├── render.ts                    # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
+│       │   │   ├── render.ts                    # Browser-host video and GIF export entry points
 │       │   │   ├── scenes.ts                    # Load a video project's scene registry (scenes.json) for preview and CLI hosts
 │       │   │   ├── verify.ts                    # Frame verification and labeled contact-sheet generation
 │       │   │   └── web-render.ts                # Browser export host: headless Chrome runs the scene, WebGL grade, and WebCodecs H.264, ffmpeg muxes
@@ -387,8 +381,6 @@ video/
 │       └── tsconfig.build.json                  # Emits dist ESM + .d.ts for Node/bundlers
 ├── scripts/
 │   ├── api-docs.ts                              # Extracts the public API surface from package export maps and source declarations
-│   ├── bench-ktx-zoom.ts                        # Repeatable benchmark for ktx city-zoom frame time
-│   ├── bench-scenes.ts                          # Repeatable benchmark for the active video scenes
 │   ├── bench-suite.ts                           # Representative heavy-scene bench suite: city-sun, earth-at-night, quake-film, map-styles
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
@@ -454,7 +446,7 @@ video/
 ├── bun.lock                                     # Locked dependency versions
 ├── bunfig.toml
 ├── package.json                                 # Workspaces, scripts, and devDependencies
-├── tests/                                       # bun test suite (unit + Skia smoke checks)
+├── tests/                                       # bun test suite (mock-context unit checks)
 ├── tsconfig.base.json                           # Shared strict TS options (including the "bun" condition)
 ├── tsconfig.json                                # Single root typecheck across active packages, videos, demos, and tests
 ├── tsconfig.renderer.json                       # GitHub-tier typecheck (excludes videos)

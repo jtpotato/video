@@ -161,7 +161,7 @@ The root checks come in two deliberate tiers:
 
 - **GitHub tier — `bun run ci:github`**: what `.github/workflows/ci.yml` runs. It
   builds the renderer and data packages and checks lint, types, and the fixture tests
-  under `tests/`. It never builds or renders `videos/`, needs no Skia video renders,
+  under `tests/`. It never builds or renders `videos/`, needs no browser renders,
   and never fetches data or needs gitignored caches, so it stays cheap on GitHub.
 - **Local/agent tier — `bun run ci:local`**: the full check to run locally before
   reporting. It builds previews and checks lint, types, tests, and frame verification

@@ -1,12 +1,8 @@
 /** @layout Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes */
 
-import './font-env.ts';
-
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
 import {
   linearChannel,
@@ -22,10 +18,8 @@ import {
 import { formatDiagnostic, type IssueBBox } from '../core/diagnostics.ts';
 
 export { linearChannel, parseCssColor, type RgbaColor, srgbLuminance, wcagContrast };
-import { renderFrame, type VideoSpec } from '../core/video.ts';
+import type { VideoSpec } from '../core/video.ts';
 import { type BrowserFrameHost, openBrowserFrames } from './browser-frames.ts';
-import { registerBundledFonts } from './fonts.ts';
-import { registerHostPlatform } from './platform.ts';
 import { importSceneEntry, loadSceneRegistry } from './scenes.ts';
 import type { VerifyIssue } from './verify.ts';
 
@@ -1186,14 +1180,6 @@ function frozenIssues(spans: readonly QaSpan[], video: VideoSpec, issues: Verify
   }
 }
 
-interface AnalysisSurface {
-  full: Canvas;
-  ctx: CanvasRenderingContext2D;
-  small: Canvas;
-  smallCtx: CanvasRenderingContext2D;
-  size: FrameSize;
-}
-
 function analysisSize(video: VideoSpec): FrameSize {
   const scale = Math.min(1, QA.analysisWidth / video.width);
   return {
@@ -1202,40 +1188,12 @@ function analysisSize(video: VideoSpec): FrameSize {
   };
 }
 
-function createAnalysisSurface(video: VideoSpec): AnalysisSurface {
-  const full = createCanvas(video.width, video.height);
-  const ctx = full.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const size = analysisSize(video);
-  const small = createCanvas(size.width, size.height);
-  const smallCtx = small.getContext('2d') as unknown as CanvasRenderingContext2D;
-  return { full, ctx, small, smallCtx, size };
-}
-
 function sampleFrames(from: number, to: number, stride: number): number[] {
   const frames: number[] = [];
   for (let frame = from; frame < to; frame += stride) {
     frames.push(frame);
   }
   return frames;
-}
-
-function collectSamples(video: VideoSpec, frames: readonly number[]): FrameSample[] {
-  const surface = createAnalysisSurface(video);
-  const samples: FrameSample[] = [];
-  for (const frame of frames) {
-    const time = frame / video.fps;
-    renderFrame(video, surface.ctx, time);
-    surface.smallCtx.clearRect(0, 0, surface.size.width, surface.size.height);
-    surface.smallCtx.drawImage(
-      surface.full as unknown as CanvasImageSource,
-      0,
-      0,
-      surface.size.width,
-      surface.size.height,
-    );
-    samples.push({ frame, ...scanSample(surface.small.data(), surface.size, time) });
-  }
-  return samples;
 }
 
 function perFrameMetrics(
@@ -1265,14 +1223,6 @@ function qaRange(video: VideoSpec, options: QaOptions): { from: number; to: numb
 
 function qaStride(options: QaOptions): number {
   return Math.max(1, Math.floor(options.sampleEvery ?? 1));
-}
-
-export function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport {
-  registerBundledFonts();
-  registerHostPlatform();
-  const { from, to } = qaRange(video, options);
-  const samples = collectSamples(video, sampleFrames(from, to, qaStride(options)));
-  return analyzeQaSamples(video, options, samples);
 }
 
 export async function qaVideoOnHost(
@@ -1454,8 +1404,6 @@ async function main(): Promise<number> {
   if (entries.length === 0) {
     throw new Error('No scenes matched; pass a demo name or entry path');
   }
-  registerBundledFonts();
-  registerHostPlatform();
   const scenes: { scene: string; report: QaReport }[] = [];
   for (const entry of entries) {
     const video = await importSceneEntry(entry.path);

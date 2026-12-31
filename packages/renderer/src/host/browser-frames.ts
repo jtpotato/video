@@ -1,7 +1,5 @@
 /** @layout Browser frame host: headless Chrome renders scenes through the WebGL grade and posts pixels back */
 
-import './font-env.ts';
-
 import { existsSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +39,16 @@ export interface StillRequest {
   time: number;
 }
 
+export interface SheetRequest {
+  times: number[];
+  labels: string[];
+  tileWidth: number;
+  tileHeight: number;
+  columns: number;
+  gutter: number;
+  labelHeight: number;
+}
+
 export interface FrameProbeMeta {
   time: number;
   width: number;
@@ -70,6 +78,7 @@ export interface FrameRuntimeInfo {
 export interface BrowserFrameHost {
   probe(request: FrameProbeRequest): Promise<FrameProbeResult>;
   still(time: number): Promise<Uint8Array>;
+  sheet(request: SheetRequest): Promise<Uint8Array>;
   close(): Promise<void>;
 }
 
@@ -389,6 +398,10 @@ export async function openBrowserFrames(
     },
     async still(time) {
       const transfer = await callPage(session, 'still', { time });
+      return transfer.pixels;
+    },
+    async sheet(request) {
+      const transfer = await callPage(session, 'sheet', request);
       return transfer.pixels;
     },
     close,

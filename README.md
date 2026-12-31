@@ -17,7 +17,7 @@ flowchart LR
   Spec["videos/&lt;name&gt;/src/video.ts<br/>video({ duration, markers, render })"]
   Core["@video/renderer<br/>renderFrame(video, ctx, time)"]
   Browser["Browser preview<br/>&lt;canvas&gt; · play / scrub / audio"]
-  CLI["CLI · Skia<br/>still · check · contact sheet · MP4"]
+  CLI["CLI · browser host<br/>still · check · contact sheet · MP4"]
 
   Spec --> Core
   Core --> Browser
@@ -152,8 +152,8 @@ project, point a `file:` dependency at your local checkout.
 - Video-specific code stays in `videos/<name>/src/`.
 - Capabilities two or more videos need belong in `packages/renderer/src/` or
   `packages/data/src/`, exercised by an `examples/` scene and tests.
-- The renderer core must stay browser-safe (no Node or `@napi-rs/canvas` imports outside
-  `src/host/`) and deterministic (no `Math.random()` at render time).
+- The renderer core must stay browser-safe (no Node imports outside `src/host/`) and
+  deterministic (no `Math.random()` at render time).
 
 ## Contributing
 
