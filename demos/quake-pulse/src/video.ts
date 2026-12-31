@@ -80,12 +80,10 @@ const PLATE_OFFSET: Vec2 = [(PLATE_W - WIDTH) / 2, (PLATE_H - HEIGHT) / 2];
 const DRIFT_FROM: Vec2 = [PLATE_W - WIDTH, PLATE_H - HEIGHT];
 const DRIFT_TO: Vec2 = [8, 12];
 const DRIFT_SPAN = END;
-const TOP_REGION = { x: 0, y: 0, width: WIDTH, height: 300 };
 const COUNTER_REGION = { x: 1000, y: 140, width: 920, height: 940 };
 const COUNTER_AVOID = { x: 1230, y: 596 };
 const CARD_W = 404;
 const CARD_H = 146;
-const CARD_PAD = 26;
 const CARD_STAGGER = 0.35;
 const CARD_ENTER = 0.55;
 const BEAT_PERIOD = 1.9;
@@ -120,13 +118,6 @@ interface GlowSprite {
 }
 
 interface CalloutBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-interface Region {
   x: number;
   y: number;
   width: number;
@@ -332,15 +323,6 @@ let plateReady = false;
 let plateFailed = false;
 let bakedCount = 0;
 let cacheLayout: QuakeLayout | undefined;
-let topChrome: OffscreenSurface | undefined;
-let counterChrome: OffscreenSurface | undefined;
-let chromeTried = false;
-let endCard: OffscreenSurface | undefined;
-let endCardReady = false;
-let endCardFailed = false;
-let endNumberRight = WIDTH / 2;
-const cardSurfaces: (OffscreenSurface | undefined)[] = [];
-const cardFailed: boolean[] = [];
 const placeFits = new Map<string, ReturnType<typeof fitText>>();
 
 function syncLayout(layout: QuakeLayout): void {
@@ -351,11 +333,6 @@ function syncLayout(layout: QuakeLayout): void {
   plateReady = false;
   plateFailed = false;
   bakedCount = 0;
-  chromeTried = false;
-  endCardReady = false;
-  endCardFailed = false;
-  cardSurfaces.length = 0;
-  cardFailed.length = 0;
 }
 
 function drawBasemap(layer: Frame, world: WorldMapData): void {
@@ -714,59 +691,17 @@ function drawCounterChromeContent(f: Frame): void {
   kicker(f, 'EARTHQUAKES RECORDED · M4.5+', { x, y: 732, align: 'right', color: CAPTION });
 }
 
-function bakeRegion(
-  f: Frame,
-  surface: OffscreenSurface,
-  region: Region,
-  draw: (layer: Frame) => void,
-): void {
-  const ctx = surface.ctx;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, region.width, region.height);
-  ctx.setTransform(1, 0, 0, 1, -region.x, -region.y);
-  draw(f.child(ctx, f.camera, f.size));
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-}
-
-function ensureChrome(f: Frame): void {
-  if (chromeTried) {
-    return;
-  }
-  chromeTried = true;
-  if (!topChrome) {
-    topChrome = createOffscreenSurface(TOP_REGION.width, TOP_REGION.height);
-  }
-  if (!counterChrome) {
-    counterChrome = createOffscreenSurface(COUNTER_REGION.width, COUNTER_REGION.height);
-  }
-  if (topChrome) {
-    bakeRegion(f, topChrome, TOP_REGION, drawTopChromeContent);
-  }
-  if (counterChrome) {
-    bakeRegion(f, counterChrome, COUNTER_REGION, drawCounterChromeContent);
-  }
-}
-
 function uiFade(f: Frame): number {
   return 1 - f.tween(cues.outro - 0.35, 0.45, easeInCubic);
 }
 
 function drawChrome(f: Frame, layout: QuakeLayout): void {
   syncLayout(layout);
-  ensureChrome(f);
   const alpha = f.tween(cues.intro, 0.9) * uiFade(f);
   if (alpha <= 0) {
     return;
   }
-  f.withAlpha(alpha, () => {
-    if (topChrome) {
-      f.ctx.drawImage(topChrome.canvas, 0, 0);
-    } else {
-      drawTopChromeContent(f);
-    }
-  });
+  f.withAlpha(alpha, () => drawTopChromeContent(f));
 }
 
 function punchWeight(age: number): number {
@@ -828,16 +763,8 @@ function drawCounterDate(f: Frame, layout: QuakeLayout): void {
   });
 }
 
-function blitAlpha(f: Frame, surface: OffscreenSurface, region: Region, alpha: number): void {
-  f.ctx.save();
-  f.ctx.globalAlpha *= alpha;
-  f.ctx.drawImage(surface.canvas, region.x, region.y);
-  f.ctx.restore();
-}
-
 function drawCounter(f: Frame, layout: QuakeLayout): void {
   syncLayout(layout);
-  ensureChrome(f);
   const alpha = f.tween(cues.quakes, 0.7) * uiFade(f);
   if (alpha <= 0) {
     return;
@@ -845,11 +772,7 @@ function drawCounter(f: Frame, layout: QuakeLayout): void {
   const seen = displayedCount(layout, f.time);
   const punch = recentPunch(f, layout.pulses);
   f.withAlpha(alpha, () => {
-    if (counterChrome) {
-      f.ctx.drawImage(counterChrome.canvas, COUNTER_REGION.x, COUNTER_REGION.y);
-    } else {
-      drawCounterChromeContent(f);
-    }
+    drawCounterChromeContent(f);
     drawCounterNumber(f, seen, punch);
     drawCounterDate(f, layout);
   });
@@ -934,31 +857,6 @@ function drawCardFace(f: Frame, pulse: QuakePulse, index: number): void {
   });
 }
 
-function bakeCard(f: Frame, pulse: QuakePulse, index: number): OffscreenSurface | undefined {
-  const surface = createOffscreenSurface(CARD_W + CARD_PAD * 2, CARD_H + CARD_PAD * 2);
-  if (!surface) {
-    return undefined;
-  }
-  const ctx = surface.ctx;
-  ctx.clearRect(0, 0, CARD_W + CARD_PAD * 2, CARD_H + CARD_PAD * 2);
-  ctx.translate(CARD_PAD, CARD_PAD);
-  drawCardFace(f.child(ctx, f.camera, f.size), pulse, index);
-  return surface;
-}
-
-function cardSurface(f: Frame, pulse: QuakePulse, index: number): OffscreenSurface | undefined {
-  if (cardSurfaces[index] || cardFailed[index]) {
-    return cardSurfaces[index];
-  }
-  const surface = bakeCard(f, pulse, index);
-  if (surface) {
-    cardSurfaces[index] = surface;
-  } else {
-    cardFailed[index] = true;
-  }
-  return surface;
-}
-
 function drawCallout(f: Frame, pulse: QuakePulse, index: number, offset: Vec2): void {
   const enter = f.tween(cues.top + index * CARD_STAGGER, CARD_ENTER, easeOutCubic);
   const alpha = enter * uiFade(f);
@@ -969,7 +867,6 @@ function drawCallout(f: Frame, pulse: QuakePulse, index: number, offset: Vec2): 
   const box = calloutBox(at);
   box.y = Math.round(box.y + (1 - enter) * 12);
   const anchor = boxAnchor(at, box);
-  const surface = cardSurface(f, pulse, index);
   f.withAlpha(alpha, () => {
     const ring = 26 + pulse.row.mag * 3 + Math.sin(f.time * 2.4 + index) * 2.5;
     f.circle(at, ring, { stroke: PAPER, lineWidth: 1.6, alpha: 0.85 });
@@ -977,10 +874,6 @@ function drawCallout(f: Frame, pulse: QuakePulse, index: number, offset: Vec2): 
     f.circle(at, 24 + beat * 88, { stroke: PAPER, lineWidth: 1.4, alpha: (1 - beat) ** 2 * 0.5 });
     f.line(at, anchor, { stroke: 'rgba(245, 240, 230, 0.55)', lineWidth: 1.4 });
     f.circle(at, 3.5, { fill: PAPER, alpha: 0.9 });
-    if (surface) {
-      f.ctx.drawImage(surface.canvas, box.x - CARD_PAD, box.y - CARD_PAD);
-      return;
-    }
     f.ctx.save();
     f.ctx.translate(box.x, box.y);
     drawCardFace(f, pulse, index);
@@ -1029,29 +922,6 @@ function drawEndCardStatic(f: Frame, layout: QuakeLayout): number {
   return left + numW;
 }
 
-function ensureEndCard(f: Frame, layout: QuakeLayout): boolean {
-  if (endCardReady && endCard) {
-    return true;
-  }
-  if (endCardFailed) {
-    return false;
-  }
-  if (!endCard) {
-    endCard = createOffscreenSurface(WIDTH, HEIGHT);
-  }
-  if (!endCard) {
-    endCardFailed = true;
-    return false;
-  }
-  const ctx = endCard.ctx;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  endNumberRight = drawEndCardStatic(f.child(ctx, f.camera, f.size), layout);
-  endCardReady = true;
-  return true;
-}
-
 function drawEndCard(f: Frame, layout: QuakeLayout): void {
   syncLayout(layout);
   const start = cues.outro;
@@ -1061,14 +931,8 @@ function drawEndCard(f: Frame, layout: QuakeLayout): void {
   }
   const seen = rolledCount(layout, f.time);
   const alpha = fadeIn * END_VEIL;
-  if (ensureEndCard(f, layout)) {
-    blitAlpha(f, endCard!, { x: 0, y: 0, width: WIDTH, height: HEIGHT }, alpha);
-  } else {
-    f.withAlpha(alpha, () => {
-      endNumberRight = drawEndCardStatic(f, layout);
-    });
-  }
   f.withAlpha(alpha, () => {
+    const endNumberRight = drawEndCardStatic(f, layout);
     f.text(String(seen), endNumberRight, 600, {
       font: DISPLAY,
       size: 150,

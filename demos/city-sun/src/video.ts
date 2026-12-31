@@ -186,9 +186,8 @@ function drawTitleScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
   ctx.fillRect(0, 0, 1100, 560);
 }
 
-function drawTitleText(f: Frame, ctx: CanvasRenderingContext2D): void {
-  const proxy = f.child(ctx);
-  proxy.text('MIDTOWN MANHATTAN', 96, 132, {
+function drawTitleText(f: Frame): void {
+  f.text('MIDTOWN MANHATTAN', 96, 132, {
     font: demoKit.fonts.mono,
     size: 30,
     weight: 700,
@@ -196,13 +195,13 @@ function drawTitleText(f: Frame, ctx: CanvasRenderingContext2D): void {
     color: GOLD,
     align: 'left',
   });
-  proxy.text('CITY SUN', 92, 268, {
+  f.text('CITY SUN', 92, 268, {
     font: demoKit.fonts.display,
     size: 140,
     color: CREAM,
     align: 'left',
   });
-  proxy.text('One square kilometre, one setting sun', 96, 328, {
+  f.text('One square kilometre, one setting sun', 96, 328, {
     font: demoKit.fonts.sans,
     size: 32,
     color: MUTED,
@@ -214,19 +213,13 @@ function drawTitle(f: Frame, alpha: number): void {
   if (alpha <= 0) {
     return;
   }
-  const ctx = f.ctx;
   const scrim = spriteFor('title-scrim', [0, 0, 1100, 560], (sctx) => drawTitleScrim(sctx, 1));
-  const text = spriteFor('title-text', [60, 70, 700, 290], (sctx) => drawTitleText(f, sctx));
-  if (scrim === undefined || text === undefined) {
-    drawTitleScrim(ctx, alpha);
-    const previous = ctx.globalAlpha;
-    ctx.globalAlpha = previous * alpha;
-    drawTitleText(f, ctx);
-    ctx.globalAlpha = previous;
-    return;
+  if (scrim === undefined) {
+    drawTitleScrim(f.ctx, alpha);
+  } else {
+    blit(f.ctx, scrim, { alpha });
   }
-  blit(ctx, scrim, { alpha });
-  blit(ctx, text, { alpha });
+  f.withAlpha(alpha, () => drawTitleText(f));
 }
 
 function platePoint(f: Frame, landmark: Landmark): [number, number] | undefined {
@@ -237,15 +230,9 @@ function platePoint(f: Frame, landmark: Landmark): [number, number] | undefined 
   return [top.x, Math.max(150, top.y)];
 }
 
-function drawLandmarkText(
-  f: Frame,
-  ctx: CanvasRenderingContext2D,
-  landmark: Landmark,
-  corner: [number, number],
-): void {
+function drawLandmarkText(f: Frame, landmark: Landmark, corner: [number, number]): void {
   const [bx, by] = corner;
-  const proxy = f.child(ctx);
-  proxy.text('LANDMARK', bx + 36, by + 58, {
+  f.text('LANDMARK', bx + 36, by + 58, {
     font: demoKit.fonts.mono,
     size: 28,
     weight: 700,
@@ -253,13 +240,13 @@ function drawLandmarkText(
     color: GOLD,
     align: 'left',
   });
-  proxy.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
+  f.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
     font: demoKit.fonts.display,
     size: 92,
     color: CREAM,
     align: 'left',
   });
-  proxy.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
+  f.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
     font: demoKit.fonts.sans,
     size: 30,
     color: MUTED,
@@ -306,8 +293,7 @@ function drawLandmarkBox(
     `landmark-box|${bx}|${by}`,
     [bx - margin, by - margin, boxW + margin * 2, boxH + margin * 2],
     (sctx) => {
-      const proxy = f.child(sctx);
-      proxy.plate(box, {
+      f.child(sctx).plate(box, {
         radius: 18,
         blur: 22,
         tint: '#0a0d15',
@@ -315,12 +301,10 @@ function drawLandmarkBox(
         border: '#3a3340',
         shadowBlur: 30,
       });
-      drawLandmarkText(f, sctx, landmark, [bx, by]);
     },
   );
-  if (!blit(f.ctx, sprite, { alpha: 1 })) {
-    drawLandmarkText(f, f.ctx, landmark, [bx, by]);
-  }
+  blit(f.ctx, sprite, { alpha: 1 });
+  drawLandmarkText(f, landmark, [bx, by]);
 }
 
 function drawScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
@@ -332,16 +316,10 @@ function drawScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
   ctx.fillRect(0, 0, 1220, HEIGHT);
 }
 
-function drawEndCardText(
-  f: Frame,
-  ctx: CanvasRenderingContext2D,
-  model: CityModel,
-  x: number,
-): void {
-  const proxy = f.child(ctx);
+function drawEndCardText(f: Frame, model: CityModel, x: number): void {
   const { height, floors } = model.landmark;
   const sub = `${Math.round(height)} m · ${floors} floors at the top`;
-  proxy.text('ONE SQUARE KILOMETRE', x + 6, 388, {
+  f.text('ONE SQUARE KILOMETRE', x + 6, 388, {
     font: demoKit.fonts.mono,
     size: 30,
     weight: 700,
@@ -349,19 +327,19 @@ function drawEndCardText(
     color: GOLD,
     align: 'left',
   });
-  proxy.text(`${model.count} buildings`, x, 534, {
+  f.text(`${model.count} buildings`, x, 534, {
     font: demoKit.fonts.display,
     size: 120,
     color: CREAM,
     align: 'left',
   });
-  proxy.text('one sun', x, 664, {
+  f.text('one sun', x, 664, {
     font: demoKit.fonts.display,
     size: 120,
     color: GOLD,
     align: 'left',
   });
-  proxy.text(sub, x + 6, 748, {
+  f.text(sub, x + 6, 748, {
     font: demoKit.fonts.sans,
     size: 34,
     color: MUTED,
@@ -374,23 +352,14 @@ function drawEndCard(f: Frame, model: CityModel, time: number): void {
   if (alpha <= 0) {
     return;
   }
-  const ctx = f.ctx;
   const scrim = spriteFor('end-scrim', [0, 0, 1220, HEIGHT], (sctx) => drawScrim(sctx, 1));
-  const text = spriteFor('end-text', [80, 370, 1000, 430], (sctx) =>
-    drawEndCardText(f, sctx, model, 90),
-  );
-  if (scrim === undefined || text === undefined) {
-    drawScrim(ctx, alpha);
-    const x = 90 - 42 * (1 - alpha);
-    const previous = ctx.globalAlpha;
-    ctx.globalAlpha = previous * alpha;
-    drawEndCardText(f, ctx, model, x);
-    ctx.globalAlpha = previous;
-    return;
+  if (scrim === undefined) {
+    drawScrim(f.ctx, alpha);
+  } else {
+    blit(f.ctx, scrim, { alpha });
   }
   const dx = Math.round(-42 * (1 - alpha));
-  blit(ctx, scrim, { alpha });
-  blit(ctx, text, { alpha, dx });
+  f.withAlpha(alpha, () => drawEndCardText(f, model, 90 + dx));
 }
 
 function renderFrame(f: Frame, model: CityModel): void {

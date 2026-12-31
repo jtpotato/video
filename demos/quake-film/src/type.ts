@@ -218,29 +218,29 @@ function paintCalloutPlate(layer: Frame): void {
   layer.ctx.restore();
 }
 
-function paintCalloutText(layer: Frame, beat: Beat): void {
-  layer.text(`M ${beat.row.mag.toFixed(1)}`, CALLOUT_PAD + 36, CALLOUT_PAD + 108, {
+function drawCalloutText(f: Frame, beat: Beat, x: number, y: number): void {
+  f.text(`M ${beat.row.mag.toFixed(1)}`, x + 36, y + 108, {
     font: SERIF,
     size: 108,
     color: PAPER,
     align: 'left',
   });
-  layer.text(beat.row.place, CALLOUT_PAD + 40, CALLOUT_PAD + 162, {
+  f.text(beat.row.place, x + 40, y + 162, {
     font: SANS,
     size: 30,
     color: PAPER,
     align: 'left',
   });
   kicker(
-    layer,
+    f,
     `${compactDate(beat.row.time)}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
-    [CALLOUT_PAD + 40, CALLOUT_PAD + 198],
+    [x + 40, y + 198],
     { color: MUTED },
   );
 }
 
-function calloutSurface(f: Frame, beat: Beat): OffscreenSurface | undefined {
-  const key = `${platformEpoch()}|${beat.row.time}|${beat.row.mag}|${beat.row.place}|${beat.row.depthKm}`;
+function calloutSurface(f: Frame): OffscreenSurface | undefined {
+  const key = `${platformEpoch()}`;
   if (calloutCache && calloutCache.key === key) {
     return calloutCache.surface;
   }
@@ -251,18 +251,13 @@ function calloutSurface(f: Frame, beat: Beat): OffscreenSurface | undefined {
   if (!surface) {
     return undefined;
   }
-  const layer = f.child(surface.ctx, f.camera, { width, height });
-  paintCalloutPlate(layer);
-  paintCalloutText(layer, beat);
+  paintCalloutPlate(f.child(surface.ctx, f.camera, { width, height }));
   calloutCache = { key, surface };
   return surface;
 }
 
 function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): void {
-  const surface = calloutSurface(f, beat);
-  if (!surface) {
-    return;
-  }
+  const surface = calloutSurface(f);
   const { x, y, h } = CALLOUT_PLATE;
   const anchor: [number, number] = [x - 30, y + h / 2];
   f.ctx.save();
@@ -272,9 +267,13 @@ function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): voi
   f.ctx.moveTo(at[0], at[1]);
   f.ctx.lineTo(anchor[0], anchor[1]);
   f.ctx.stroke();
-  f.ctx.globalAlpha *= alpha;
-  f.ctx.drawImage(surface.canvas, x - CALLOUT_PAD, y - CALLOUT_PAD);
   f.ctx.restore();
+  f.withAlpha(alpha, () => {
+    if (surface) {
+      f.ctx.drawImage(surface.canvas, x - CALLOUT_PAD, y - CALLOUT_PAD);
+    }
+    drawCalloutText(f, beat, x, y);
+  });
 }
 
 export function drawHighlight(f: Frame, shot: Shot): void {

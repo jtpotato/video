@@ -630,9 +630,6 @@ function drawScrim(f: Frame): void {
   f.ctx.restore();
 }
 
-const TITLE_REGION = { x: 80, y: 80, width: 1120, height: 230 };
-let titleSprite: CanvasImageSource | null | undefined;
-
 interface SubtitleMetrics {
   prefix: number;
   slot: number;
@@ -649,31 +646,6 @@ function subtitleMetricsFor(f: Frame): SubtitleMetrics {
     };
   }
   return subtitleMetrics;
-}
-
-function buildTitleSprite(f: Frame): CanvasImageSource | undefined {
-  const surface = createOffscreenSurface(TITLE_REGION.width, TITLE_REGION.height);
-  if (!surface) {
-    return undefined;
-  }
-  const metrics = subtitleMetricsFor(f);
-  const child = f.child(surface.ctx, f.camera, f.size);
-  child.ctx.translate(-TITLE_REGION.x, -TITLE_REGION.y);
-  titleBlock(child, 'Where the world lives', undefined, {
-    x: 96,
-    y: 214,
-    titleSize: 112,
-    color: PAPER,
-    ruleColor: GOLD,
-  });
-  child.text(SUBTITLE_PREFIX, SUBTITLE_X, SUBTITLE_Y, SUBTITLE_STYLE);
-  child.text(
-    SUBTITLE_SUFFIX,
-    SUBTITLE_X + metrics.prefix + metrics.slot,
-    SUBTITLE_Y,
-    SUBTITLE_STYLE,
-  );
-  return surface.canvas;
 }
 
 function subtitleCount(time: number, count: number): number {
@@ -696,14 +668,17 @@ function drawTitle(f: Frame, model: CityModel): void {
   if (alpha <= 0.001) {
     return;
   }
-  if (titleSprite === undefined) {
-    titleSprite = buildTitleSprite(f) ?? null;
-  }
-  const sprite = titleSprite;
+  const metrics = subtitleMetricsFor(f);
   f.withAlpha(alpha, () => {
-    if (sprite) {
-      f.ctx.drawImage(sprite, TITLE_REGION.x, TITLE_REGION.y);
-    }
+    titleBlock(f, 'Where the world lives', undefined, {
+      x: 96,
+      y: 214,
+      titleSize: 112,
+      color: PAPER,
+      ruleColor: GOLD,
+    });
+    f.text(SUBTITLE_PREFIX, SUBTITLE_X, SUBTITLE_Y, SUBTITLE_STYLE);
+    f.text(SUBTITLE_SUFFIX, SUBTITLE_X + metrics.prefix + metrics.slot, SUBTITLE_Y, SUBTITLE_STYLE);
     drawSubtitleCount(f, model);
   });
 }
@@ -976,7 +951,6 @@ function drawHero(f: Frame, model: CityModel): void {
   });
 }
 
-const END_REGION = { x: 160, y: 410, width: 1600, height: 260 };
 const END_SUBTITLE_PREFIX = 'in ';
 const END_SUBTITLE_SUFFIX = ' cities, mapped from orbit';
 const END_SUBTITLE_SIZE = 42;
@@ -984,24 +958,7 @@ const END_SUBTITLE_Y = HEIGHT / 2 + 110;
 const END_COUNT_START = cues.outro + 0.45;
 const END_COUNT_END = END - 0.3;
 const END_SUBTITLE_STYLE = { size: END_SUBTITLE_SIZE, color: SUBTITLE, align: 'left' } as const;
-let endSprite: CanvasImageSource | null | undefined;
 let endSubtitleMetrics: SubtitleMetrics | undefined;
-
-function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
-  const surface = createOffscreenSurface(END_REGION.width, END_REGION.height);
-  if (!surface) {
-    return undefined;
-  }
-  const child = f.child(surface.ctx, f.camera, f.size);
-  child.ctx.translate(-END_REGION.x, -END_REGION.y);
-  child.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 4, {
-    font: demoKit.fonts.display,
-    size: 140,
-    color: PAPER,
-    align: 'center',
-  });
-  return surface.canvas;
-}
 
 function endSubtitleMetricsFor(f: Frame): SubtitleMetrics {
   if (endSubtitleMetrics === undefined) {
@@ -1043,14 +1000,13 @@ function drawEndCard(f: Frame, model: CityModel): void {
   if (alpha <= 0) {
     return;
   }
-  if (endSprite === undefined) {
-    endSprite = buildEndSprite(f, model) ?? null;
-  }
-  const sprite = endSprite;
   f.withAlpha(alpha, () => {
-    if (sprite) {
-      f.ctx.drawImage(sprite, END_REGION.x, END_REGION.y);
-    }
+    f.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 4, {
+      font: demoKit.fonts.display,
+      size: 140,
+      color: PAPER,
+      align: 'center',
+    });
     drawEndSubtitle(f, model);
   });
 }
