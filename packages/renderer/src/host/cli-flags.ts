@@ -165,6 +165,15 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     value: 'n',
     description: 'Deprecated: ignored; `--check` always renders full resolution.',
   },
+  {
+    flag: '--no-sweep',
+    description: 'With --check, skip the full-frame temporal/contrast sweep (sampled frames only).',
+  },
+  {
+    flag: '--sweep-samples',
+    description:
+      'With --check, run the temporal/contrast sweep on the sampled frames only (fast, less thorough).',
+  },
 ];
 
 export const INIT_CLI_FLAGS: readonly CliFlag[] = [

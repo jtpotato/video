@@ -19,7 +19,7 @@ import {
 import type { Frame } from '../core/frame.ts';
 import { walkSceneTree } from '../core/scene.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
-import { cameraAt, renderFrame, type VideoSpec } from '../core/video.ts';
+import { cameraAt, type HoldSpan, renderFrame, type VideoSpec } from '../core/video.ts';
 import {
   type AttributedSource,
   type AttributionItem,
@@ -53,7 +53,7 @@ export interface VerifyOptions extends SampleOptions {
   startMotionSamples?: number;
   diagnostics?: boolean;
   labels?: boolean;
-  sweep?: boolean;
+  sweep?: boolean | 'samples';
   from?: number;
   to?: number;
   temporal?: boolean;
@@ -1175,6 +1175,18 @@ function evaluateSweepTemporal(
   evaluateTemporal(temporalCtx, snapshots);
 }
 
+function sweepFrameNumbers(video: VideoSpec, options: VerifyOptions): number[] {
+  if (options.sweep !== 'samples') {
+    const range = sweepRange(video, options);
+    return Array.from({ length: range.to - range.from }, (_, index) => range.from + index);
+  }
+  const total = Math.max(1, Math.round(video.duration * video.fps));
+  const frames = sampleTimes(video, options).map((time) =>
+    Math.max(0, Math.min(total - 1, Math.round(time * video.fps))),
+  );
+  return [...new Set(frames)].sort((a, b) => a - b);
+}
+
 function sweepFrames(video: VideoSpec, options: VerifyOptions, ctx: ContrastContext): number {
   const width = video.width;
   const height = video.height;
@@ -1192,8 +1204,7 @@ function sweepFrames(video: VideoSpec, options: VerifyOptions, ctx: ContrastCont
     width,
     height,
   };
-  const range = sweepRange(video, options);
-  for (let frame = range.from; frame < range.to; frame++) {
+  for (const frame of sweepFrameNumbers(video, options)) {
     if (!sweepFrameAt(state, frame)) {
       break;
     }
@@ -1726,33 +1737,58 @@ function sampleFrameData(
   return scratch.canvas.data();
 }
 
-function motionIssues(video: VideoSpec, options: MotionOptions, issues: VerifyIssue[]): void {
-  const windowFrames = options.rendered
-    .filter((entry) => entry.time <= options.window + 1e-6)
-    .map((entry) => entry.time);
-  const samples = startMotionTimes(video, options.window, options.samples);
-  const times = [...new Set([...windowFrames, ...samples])].sort((a, b) => a - b);
-  const scratchCanvas = createCanvas(video.width, video.height);
-  const scratch = {
-    canvas: scratchCanvas,
-    ctx: scratchCanvas.getContext('2d') as unknown as CanvasRenderingContext2D,
-  };
+function startWindowHeld(holds: readonly HoldSpan[] | undefined, end: number): boolean {
+  return holds?.some((hold) => hold.start <= 0 && hold.end >= end - 1e-6) ?? false;
+}
+
+interface MotionScratch {
+  canvas: Canvas;
+  ctx: CanvasRenderingContext2D;
+}
+
+interface MotionScan {
+  video: VideoSpec;
+  times: readonly number[];
+  rendered: readonly RenderedFrame[];
+  scratch: MotionScratch;
+  issues: VerifyIssue[];
+}
+
+function framesMoved(scan: MotionScan): boolean | undefined {
   let previous: Buffer | undefined;
   let moved = false;
-  for (const time of times) {
+  for (const time of scan.times) {
     let data: Buffer | undefined;
     try {
-      data = sampleFrameData(video, time, options.rendered, scratch);
+      data = sampleFrameData(scan.video, time, scan.rendered, scan.scratch);
     } catch (error) {
-      issues.push(renderIssue(time, error));
-      return;
+      scan.issues.push(renderIssue(time, error));
+      return undefined;
     }
     if (previous && data && !framesMatch(previous, data)) {
       moved = true;
     }
     previous = data;
   }
-  if (!moved) {
+  return moved;
+}
+
+function motionIssues(video: VideoSpec, options: MotionOptions, issues: VerifyIssue[]): void {
+  const windowFrames = options.rendered
+    .filter((entry) => entry.time <= options.window + 1e-6)
+    .map((entry) => entry.time);
+  const samples = startMotionTimes(video, options.window, options.samples);
+  const times = [...new Set([...windowFrames, ...samples])].sort((a, b) => a - b);
+  if (startWindowHeld(video.holds, times.at(-1) ?? options.window)) {
+    return;
+  }
+  const scratchCanvas = createCanvas(video.width, video.height);
+  const scratch = {
+    canvas: scratchCanvas,
+    ctx: scratchCanvas.getContext('2d') as unknown as CanvasRenderingContext2D,
+  };
+  const moved = framesMoved({ video, times, rendered: options.rendered, scratch, issues });
+  if (moved === false) {
     issues.push({
       severity: 'error',
       time: 0,

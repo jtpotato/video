@@ -60,6 +60,7 @@ export default video({
   width: 960,
   height: 540,
   markers: cues,
+  holds: ['intro'],
   duration: cues.end(0.4),
   render: [
     (f) => f.clear('#0b0b0e'),

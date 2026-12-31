@@ -1189,7 +1189,7 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1963)
+- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1999)
 - `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L63)
 - `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L624)
 - `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L626)
@@ -1200,8 +1200,8 @@ Entry: `packages/renderer/src/host/verify.ts`
 - `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L42)
 - `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L69)
 - `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L71)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1877)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1980)
+- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1913)
+- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L2016)
 
 ## `@video/renderer/qa`
 
