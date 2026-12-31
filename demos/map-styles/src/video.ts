@@ -8,12 +8,10 @@ import {
   createOffscreenSurface,
   createTheme,
   defineScene,
-  drawFrostedPlate,
   easeOutBack,
   easeOutCubic,
   filmLook,
   type Frame,
-  LABEL_GAP,
   type LonLat,
   lonLatToWorld,
   type MapStylePresetName,
@@ -23,7 +21,6 @@ import {
   type OffscreenSurface,
   type OsmLayer,
   relativeLuminance,
-  resolveTextStyle,
   smoothstep,
   type Theme,
   timeline,
@@ -41,6 +38,20 @@ const CARD_INK = 9;
 const CARD_MUTED = 7.5;
 const CARD_RADIUS = 18;
 const CARD_BLEED = '#ffffff';
+const MAP_LENS = { focal: 12, sensorHeight: 24, stop: 4 };
+const STREET_REF_ZOOM = 24000;
+const PIN_REF_ZOOM = 24000;
+const HUD_REF_ZOOM = 33200;
+const PIN_HEIGHT = 118;
+const CARD_COUNTER_SIZE = 34;
+const CARD_TITLE_SIZE = 176;
+const CARD_TAGLINE_SIZE = 42;
+const CARD_HEIGHT = 334;
+const CARD_LEFT = 64;
+const CARD_BOTTOM = 1030;
+const PALETTE_SIZE = 34;
+const PALETTE_RIGHT = 1850;
+const PALETTE_BOTTOM = 1040;
 
 const cues = timeline({
   print: 0,
@@ -172,13 +183,14 @@ function drawCard(
   f: Frame,
   rect: [number, number, number, number],
   card: CardPalette,
-  alpha: number,
+  style: { alpha: number; scale?: number },
 ): void {
-  f.roundedRect(rect, CARD_RADIUS, {
+  const scale = style.scale ?? 1;
+  f.roundedRect(rect, CARD_RADIUS * scale, {
     fill: card.tint,
     stroke: card.border,
-    lineWidth: 1.5,
-    alpha: alpha * CARD_ALPHA,
+    lineWidth: 1.5 * scale,
+    alpha: style.alpha * CARD_ALPHA,
   });
 }
 
@@ -232,96 +244,40 @@ function lookAt(time: number): Look {
   };
 }
 
-function clampLabelCentre(
-  f: Frame,
-  centre: [number, number],
-  width: number,
-  height: number,
-): [number, number] {
-  const { safe } = f;
-  const clamp = (value: number, lo: number, hi: number) =>
-    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, value));
-  return [
-    clamp(centre[0], safe.left + width / 2, f.width - safe.right - width / 2),
-    clamp(centre[1], safe.top + height / 2, f.height - safe.bottom - height / 2),
-  ];
-}
-
-function pinLabelStyles(card: CardPalette): {
-  primary: ReturnType<typeof resolveTextStyle>;
-  secondary: ReturnType<typeof resolveTextStyle>;
-} {
-  const primary = resolveTextStyle({
-    fontSize: 44,
-    weight: 700,
-    font: SANS,
-    color: card.ink,
-    strokeColor: card.tint,
-    strokeWidth: 4,
-  });
-  const secondary = resolveTextStyle({
-    fontSize: 28,
-    weight: 500,
-    font: SANS,
-    color: card.muted,
-    letterSpacing: 2.6,
-    strokeColor: card.tint,
-    strokeWidth: 3,
-  });
-  return { primary, secondary };
-}
-
-function pinLabelPlateOptions(card: CardPalette) {
+function pinLabelOptions(card: CardPalette) {
   return {
-    radius: 16,
-    blur: 16,
-    tint: card.tint,
-    border: card.border,
-    tintAlpha: CARD_ALPHA,
-    shadowColor: 'rgba(28, 36, 48, 0.18)',
-    shadowBlur: 16,
-    shadowOffsetY: 5,
-    sharedBackdrop: false,
+    primaryStyle: {
+      fontSize: 44,
+      weight: 700,
+      fontFamily: SANS,
+      color: card.ink,
+      strokeColor: card.tint,
+      strokeWidth: 4,
+    },
+    secondaryStyle: {
+      fontSize: 28,
+      weight: 500,
+      fontFamily: SANS,
+      color: card.muted,
+      letterSpacing: 2.6,
+      strokeColor: card.tint,
+      strokeWidth: 3,
+    },
+    gap: 6,
+    paddingX: 26,
+    paddingY: 16,
+    plate: {
+      blur: 16,
+      tint: card.tint,
+      tintAlpha: CARD_ALPHA,
+      border: card.border,
+      shadowColor: 'rgba(28, 36, 48, 0.18)',
+    },
   };
 }
 
-function drawPinLabel(f: Frame, tip: [number, number], height: number, look: Look): void {
-  const anchor: [number, number] = [tip[0], tip[1] - height];
-  if (anchor[0] < 0 || anchor[0] > f.width || anchor[1] < 0 || anchor[1] > f.height) {
-    return;
-  }
-  const card = cardForLook(look);
-  const { primary, secondary } = pinLabelStyles(card);
-  const gap = 6;
-  const primarySize = 44;
-  const secondarySize = 28;
-  const width =
-    Math.max(f.measureText('Collins Street', primary), f.measureText('Melbourne CBD', secondary)) +
-    52;
-  const heightBox = primarySize + gap + secondarySize + 32;
-  const [cx, cy] = clampLabelCentre(
-    f,
-    [anchor[0], anchor[1] - LABEL_GAP - heightBox / 2],
-    width,
-    heightBox,
-  );
-  f.noteLabel({
-    text: 'Collins Street · Melbourne CBD',
-    kind: 'plate',
-    rect: { x: cx - width / 2, y: cy - heightBox / 2, width, height: heightBox },
-  });
-  drawFrostedPlate(
-    f,
-    [cx - width / 2, cy - heightBox / 2, width, heightBox],
-    pinLabelPlateOptions(card),
-    () => {
-      f.text('Collins Street', cx, cy - (secondarySize + gap) / 2, primary);
-      f.text('Melbourne CBD', cx, cy + (primarySize + gap) / 2, secondary);
-    },
-  );
-}
-
-const STREET_LABEL_SIZE = 24;
+const STREET_LABEL_SIZE = 26;
+const STREET_LABEL_CARD_PAD = 12;
 
 interface CrossStreet {
   text: string;
@@ -331,12 +287,12 @@ interface CrossStreet {
 
 const CROSS_STREETS: CrossStreet[] = [
   { text: 'King Street', at: [144.95668, -37.81842], offset: 178 },
-  { text: 'William Street', at: [144.95909, -37.81759], offset: -218 },
+  { text: 'William Street', at: [144.95909, -37.81759], offset: -238 },
   { text: 'Queen Street', at: [144.96157, -37.81686], offset: 212 },
 ];
 
 const STREET_NAMES: [number, number][] = [
-  [144.9592, -26],
+  [144.9592, -46],
   [144.9624, 24],
 ];
 
@@ -351,6 +307,40 @@ function pointAlongStreet(lon: number): LonLat {
   }
   return STREET[STREET.length - 1]!;
 }
+
+interface WorldLabelAnchor {
+  text: string;
+  world: [number, number];
+  angle: number;
+}
+
+const STREET_START = lonLatToWorld(STREET[0]!);
+const STREET_END = lonLatToWorld(STREET[STREET.length - 1]!);
+const STREET_ANGLE = Math.atan2(STREET_END[1] - STREET_START[1], STREET_END[0] - STREET_START[0]);
+const STREET_NORMAL: [number, number] = [-Math.sin(STREET_ANGLE), Math.cos(STREET_ANGLE)];
+const CROSS_ANGLE = STREET_ANGLE + Math.PI / 2;
+const CROSS_NORMAL: [number, number] = [-Math.sin(CROSS_ANGLE), Math.cos(CROSS_ANGLE)];
+
+function offsetWorld(point: LonLat, normal: [number, number], offset: number): [number, number] {
+  const world = lonLatToWorld(point);
+  return [
+    world[0] + (normal[0] * offset) / STREET_REF_ZOOM,
+    world[1] + (normal[1] * offset) / STREET_REF_ZOOM,
+  ];
+}
+
+const STREET_LABELS: WorldLabelAnchor[] = [
+  ...STREET_NAMES.map(([lon, offset]) => ({
+    text: 'Collins Street',
+    world: offsetWorld(pointAlongStreet(lon), STREET_NORMAL, offset),
+    angle: STREET_ANGLE,
+  })),
+  ...CROSS_STREETS.map((cross) => ({
+    text: cross.text,
+    world: offsetWorld(cross.at, CROSS_NORMAL, cross.offset),
+    angle: CROSS_ANGLE,
+  })),
+];
 
 function lightDetailWeight(look: Look): number {
   const weightFor = (i: number) => (i === 0 || i === 3 ? 1 : 0);
@@ -373,54 +363,46 @@ interface StreetLabelStyle {
   baseline: 'middle';
 }
 
-function streetLabelStyle(card: CardPalette): StreetLabelStyle {
+function streetLabelStyle(card: CardPalette, factor: number): StreetLabelStyle {
   return {
     font: SANS,
-    size: STREET_LABEL_SIZE,
+    size: STREET_LABEL_SIZE * factor,
     weight: 600,
-    letterSpacing: 1.6,
+    letterSpacing: 1.6 * factor,
     color: card.ink,
     strokeColor: card.tint,
-    strokeWidth: 3,
+    strokeWidth: 3 * factor,
     align: 'center',
     baseline: 'middle',
   };
 }
 
-interface RotatedLabel {
-  text: string;
-  at: [number, number];
-  angle: number;
+function rotatedExtents(width: number, height: number, angle: number): [number, number] {
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  return [cos * (width / 2) + sin * (height / 2), sin * (width / 2) + cos * (height / 2)];
 }
 
-function drawRotatedLabel(
-  f: Frame,
-  label: RotatedLabel,
-  style: StreetLabelStyle,
-  card: CardPalette,
-): void {
-  const [x, y] = label.at;
-  if (x < -120 || x > f.width + 120 || y < -60 || y > f.height + 60) {
+interface StreetPaint {
+  style: StreetLabelStyle;
+  card: CardPalette;
+  factor: number;
+}
+
+function drawStreetLabel(f: Frame, label: WorldLabelAnchor, paint: StreetPaint): void {
+  const { style, card, factor } = paint;
+  const at = f.worldToScreen(label.world);
+  const width = f.measureText(label.text, style) + STREET_LABEL_CARD_PAD * 2 * factor;
+  const height = (STREET_LABEL_SIZE + 16) * factor;
+  const [ex, ey] = rotatedExtents(width, height, label.angle);
+  if (at[0] - ex < 0 || at[0] + ex > f.width || at[1] - ey < 0 || at[1] + ey > f.height) {
     return;
   }
-  const width = f.measureText(label.text, style);
-  const height = STREET_LABEL_SIZE + 16;
+  const [x, y] = at;
   f.withTransform({ rotate: label.angle, origin: [x, y] }, () => {
-    drawCard(f, [x - width / 2 - 12, y - height / 2, width + 24, height], card, 1);
+    drawCard(f, [x - width / 2, y - height / 2, width, height], card, { alpha: 1, scale: factor });
     f.text(label.text, x, y, style);
   });
-}
-
-function offsetPoint(
-  at: [number, number],
-  normal: [number, number],
-  distance: number,
-): [number, number] {
-  return [at[0] + normal[0] * distance, at[1] + normal[1] * distance];
-}
-
-function streetNormal(angle: number): [number, number] {
-  return [-Math.sin(angle), Math.cos(angle)];
 }
 
 function drawStreetNames(f: Frame, look: Look, pop: number): void {
@@ -429,38 +411,31 @@ function drawStreetNames(f: Frame, look: Look, pop: number): void {
     return;
   }
   const card = cardForLook(look);
-  const style = streetLabelStyle(card);
-  const start = f.screen(STREET[0]!);
-  const end = f.screen(STREET[STREET.length - 1]!);
-  const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
-  const normal = streetNormal(angle);
-  const crossAngle = angle + Math.PI / 2;
-  const crossNormal = streetNormal(crossAngle);
+  const factor = f.mapLabelScale(0, STREET_REF_ZOOM);
+  const paint: StreetPaint = { style: streetLabelStyle(card, factor), card, factor };
   f.withAlpha(alpha * 0.78, () => {
-    for (const [lon, offset] of STREET_NAMES) {
-      const at = offsetPoint(f.screen(pointAlongStreet(lon)), normal, offset);
-      drawRotatedLabel(f, { text: 'Collins Street', at, angle }, style, card);
-    }
-    for (const cross of CROSS_STREETS) {
-      const at = offsetPoint(f.screen(cross.at), crossNormal, cross.offset);
-      drawRotatedLabel(f, { text: cross.text, at, angle: crossAngle }, style, card);
+    for (const label of STREET_LABELS) {
+      drawStreetLabel(f, label, paint);
     }
   });
 }
 
 function drawPin(f: Frame, look: Look): void {
   const drop = 0.86 + 0.14 * easeOutBack(clamp01(look.local / 0.65));
-  const height = 78 * drop;
-  const tip = f.pin(PIN, {
+  const card = cardForLook(look);
+  f.pin(PIN, {
     location: PIN,
-    size: height,
+    size: PIN_HEIGHT * drop,
+    mode: 'world',
+    referenceZoom: PIN_REF_ZOOM,
     color: look.theme.accent,
     ring: look.theme.background,
     ringWidth: 5,
     pulse: (look.local % 1.7) / 1.7,
     shadow: { color: 'rgba(0, 0, 0, 0.35)', blur: 18, offsetY: 7 },
+    label: { primary: 'Collins Street', secondary: 'Melbourne CBD' },
+    labelOptions: pinLabelOptions(card),
   });
-  drawPinLabel(f, tip, height, look);
 }
 
 const SHADOW_OFFSET = 6;
@@ -721,7 +696,7 @@ function drawSlug(f: Frame, look: Look): void {
   const style = slugStyle(card);
   const width = f.measureText(SLUG_TEXT, style);
   f.rect([96, 54, 64, 5], { fill: look.theme.accent });
-  drawCard(f, [72, 74, width + 48, 52], card, 1);
+  drawCard(f, [72, 74, width + 48, 52], card, { alpha: 1 });
   f.text(SLUG_TEXT, 96, 100, style);
 }
 
@@ -744,7 +719,7 @@ function drawCredit(f: Frame, look: Look): void {
   const style = creditStyle(card);
   const width = f.measureText(CREDIT_TEXT, style);
   const right = 1824;
-  drawCard(f, [right - width - 26, 62, width + 52, 52], card, 1);
+  drawCard(f, [right - width - 26, 62, width + 52, 52], card, { alpha: 1 });
   f.text(CREDIT_TEXT, right, 88, style);
 }
 
@@ -758,15 +733,15 @@ function swatchPalette(palette: Theme): [string, string | undefined][] {
   ];
 }
 
-function paletteLabelStyle(card: CardPalette) {
+function paletteLabelStyle(card: CardPalette, factor: number) {
   return {
     font: MONO,
-    size: 32,
+    size: PALETTE_SIZE * factor,
     weight: 500,
-    letterSpacing: 3,
+    letterSpacing: 3 * factor,
     color: card.muted,
     strokeColor: card.tint,
-    strokeWidth: 3,
+    strokeWidth: 3 * factor,
     align: 'right' as const,
     baseline: 'middle' as const,
   };
@@ -778,17 +753,28 @@ function drawSwatchRow(f: Frame, look: Look, alpha: number): void {
   }
   const palette = PALETTES[look.index]!;
   const card = CARD_PALETTES[look.index]!;
-  const right = 1824;
-  const cy = 1012;
-  const textX = right - 5 * 38 - 14;
-  const style = paletteLabelStyle(card);
+  const factor = f.mapLabelScale(0, HUD_REF_ZOOM);
+  const style = paletteLabelStyle(card, factor);
   const width = f.measureText('PALETTE', style);
-  drawCard(f, [textX - width - 26, cy - 28, width + 256, 56], card, plateOpacity(alpha));
+  const cardWidth = width + 256 * factor;
+  const cardHeight = 56 * factor;
+  const cardX = PALETTE_RIGHT - cardWidth;
+  const cardY = PALETTE_BOTTOM - cardHeight;
+  const cy = cardY + 28 * factor;
+  const textX = PALETTE_RIGHT - 230 * factor;
+  drawCard(f, [cardX, cardY, cardWidth, cardHeight], card, {
+    alpha: plateOpacity(alpha),
+    scale: factor,
+  });
   f.withAlpha(alpha, () => {
     f.text('PALETTE', textX, cy, style);
     swatchPalette(palette).forEach(([fill, stroke], i) => {
-      const cx = right - (4 - i) * 38 - 14;
-      f.circle([cx, cy], 14, { fill, stroke: stroke ?? palette.border, lineWidth: 2 });
+      const cx = PALETTE_RIGHT - 40 * factor - (4 - i) * 38 * factor;
+      f.circle([cx, cy], 14 * factor, {
+        fill,
+        stroke: stroke ?? palette.border,
+        lineWidth: 2 * factor,
+      });
     });
   });
 }
@@ -799,53 +785,60 @@ function swatchOpacity(local: number): number {
   return enter * exit;
 }
 
-function chapterStyles(card: CardPalette) {
+function chapterStyles(card: CardPalette, factor: number) {
   return {
     counter: {
       font: MONO,
-      size: 28,
+      size: CARD_COUNTER_SIZE * factor,
       weight: 500,
-      letterSpacing: 4,
+      letterSpacing: 4 * factor,
       color: card.ink,
       strokeColor: card.tint,
-      strokeWidth: 3,
+      strokeWidth: 3 * factor,
       align: 'left' as const,
       baseline: 'alphabetic' as const,
     },
     title: {
       font: DISPLAY,
-      size: 176,
+      size: CARD_TITLE_SIZE * factor,
       color: card.ink,
       strokeColor: card.tint,
-      strokeWidth: 4,
+      strokeWidth: 4 * factor,
       align: 'left' as const,
       baseline: 'alphabetic' as const,
     },
     tagline: {
       font: SANS,
-      size: 40,
+      size: CARD_TAGLINE_SIZE * factor,
       weight: 500,
       color: card.muted,
       strokeColor: card.tint,
-      strokeWidth: 3,
+      strokeWidth: 3 * factor,
       align: 'left' as const,
       baseline: 'alphabetic' as const,
     },
   };
 }
 
-function chapterCardRect(
+function chapterLayout(
   f: Frame,
   entry: LookEntry,
   label: string,
-  styles: ReturnType<typeof chapterStyles>,
-): [number, number, number, number] {
+  factor: number,
+): {
+  styles: ReturnType<typeof chapterStyles>;
+  rect: [number, number, number, number];
+} {
+  const card = CARD_PALETTES[LOOKS.indexOf(entry)]!;
+  const styles = chapterStyles(card, factor);
+  const height = CARD_HEIGHT * factor;
+  const top = CARD_BOTTOM - height;
   const right = Math.max(
-    96 + f.measureText(label, styles.counter),
-    92 + f.measureText(entry.name, styles.title),
-    98 + f.measureText(entry.tagline, styles.tagline),
+    CARD_LEFT + 32 * factor + f.measureText(label, styles.counter),
+    CARD_LEFT + 28 * factor + f.measureText(entry.name, styles.title),
+    CARD_LEFT + 34 * factor + f.measureText(entry.tagline, styles.tagline),
   );
-  return [64, 696, right + 34 - 64, 334];
+  return { styles, rect: [CARD_LEFT, top, right + 34 * factor - CARD_LEFT, height] };
 }
 
 function drawChapter(f: Frame, look: Look, fadeOut: number): void {
@@ -858,13 +851,15 @@ function drawChapter(f: Frame, look: Look, fadeOut: number): void {
   }
   const card = CARD_PALETTES[look.index]!;
   const label = `0${look.index + 1} / 05`;
-  const styles = chapterStyles(card);
-  const rise = (1 - enter) * 26;
-  drawCard(f, chapterCardRect(f, entry, label, styles), card, plateOpacity(alpha));
+  const factor = f.mapLabelScale(0, HUD_REF_ZOOM);
+  const { styles, rect } = chapterLayout(f, entry, label, factor);
+  const rise = (1 - enter) * 26 * factor;
+  drawCard(f, rect, card, { alpha: plateOpacity(alpha), scale: factor });
+  const top = rect[1];
   f.withAlpha(alpha, () => {
-    f.text(label, 96, 738 + rise, styles.counter);
-    f.text(entry.name, 92, 906 + rise, styles.title);
-    f.text(entry.tagline, 98, 986 + rise, styles.tagline);
+    f.text(label, CARD_LEFT + 32 * factor, top + 42 * factor + rise, styles.counter);
+    f.text(entry.name, CARD_LEFT + 28 * factor, top + 210 * factor + rise, styles.title);
+    f.text(entry.tagline, CARD_LEFT + 34 * factor, top + 290 * factor + rise, styles.tagline);
   });
 }
 
@@ -938,7 +933,7 @@ export default defineScene({
       markers: cues,
       theme: mapStylePresets.print,
       attribution: false,
-      look: filmLook({ bloomThreshold: 1.15, halationThreshold: 1.05 }),
+      look: filmLook({ bloomThreshold: 1.15, halationThreshold: 1.05, lens: MAP_LENS }),
       camera: [
         [0, focus([144.9597, -37.81768], 24000)],
         ['midnight', focus([144.96015, -37.81752], 26800)],
