@@ -32,25 +32,32 @@ interface GradeContext {
   image: ImageData;
   frameBytes: number;
   stdin: NodeJS.WritableStream;
+  pending?: Promise<unknown>;
   job: RenderJob;
 }
 
+function writeFrame(context: GradeContext, pixels: Uint8Array): void {
+  if (!context.stdin.write(pixels)) {
+    context.pending = once(context.stdin, 'drain');
+  }
+}
+
 async function gradeFrame(context: GradeContext, bytes: Uint8Array, index: number): Promise<void> {
-  const { video, canvas, ctx, image, job, stdin } = context;
+  const { video, canvas, ctx, image, job } = context;
+  if (context.pending) {
+    await context.pending;
+    context.pending = undefined;
+  }
   image.data.set(bytes);
   ctx.putImageData(image, 0, 0);
   const request = prepareFilmFrame(video, ctx, job.start + index / job.fps);
   if (!request) {
-    if (!stdin.write(bytes)) {
-      await once(stdin, 'drain');
-    }
+    writeFrame(context, bytes);
     return;
   }
   const graded = canvas.data();
   gradeFilmPixels(request, graded as unknown as Uint8ClampedArray, job.width, job.height);
-  if (!stdin.write(graded)) {
-    await once(stdin, 'drain');
-  }
+  writeFrame(context, graded);
 }
 
 async function pumpFrames(context: GradeContext, stdin: NodeJS.ReadableStream): Promise<void> {
@@ -92,6 +99,9 @@ async function runJob(job: RenderJob): Promise<void> {
   };
   try {
     await pumpFrames(context, process.stdin);
+    if (context.pending) {
+      await context.pending;
+    }
     child.stdin.end();
     await finished;
   } catch (error) {
