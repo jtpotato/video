@@ -12,10 +12,13 @@ import {
 
 import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
-import { createMaxwellLayers } from './map.ts';
-import { telBrown, theme } from './theme.ts';
+import { cameraAtBounds, createMaxwellLayers, plateFor } from './map.ts';
+import { attribution, codeStyle, look, softInk, telBrown, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
+const START = cameraAtBounds({ west: 103.834, south: 1.273, east: 103.862, north: 1.298 }, 0.05);
+const LAND = cameraAtBounds({ west: 103.837, south: 1.2735, east: 103.858, north: 1.2875 }, 0.1);
+const plate = plateFor([START, LAND]);
 
 export default defineScene({
   name: 'singapore-maxwell',
@@ -25,7 +28,7 @@ export default defineScene({
     pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
   },
   build: ({ lines, basemap, pins }) => {
-    const layers = createMaxwellLayers({ basemap, lines });
+    const layers = createMaxwellLayers({ basemap, lines, plate });
     const arrival = journeyLayer(
       arrivalLeg({
         points: lines.telApproach,
@@ -35,9 +38,13 @@ export default defineScene({
         stop: stationStop({
           code: 'TE18',
           color: telBrown,
+          codeStyle,
+          mode: 'world',
+          referenceZoom: START.zoom,
           label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
           labelOffset: [0, -150],
           labelSpace: 'map',
+          labelOptions: { secondaryStyle: { fontSize: 24, color: softInk } },
         }),
       }),
     );
@@ -46,9 +53,11 @@ export default defineScene({
       duration: cues.end(0.8),
       markers: cues,
       theme,
+      attribution,
+      look,
       camera: [
-        [0, [103.834, 1.273, 103.862, 1.298, 0.05]],
-        ['arrive', [103.837, 1.2735, 103.858, 1.2875, 0.1]],
+        [0, START],
+        ['arrive', LAND],
       ],
       render: [layers.basemap, layers.nsl, layers.tel, arrival],
     });

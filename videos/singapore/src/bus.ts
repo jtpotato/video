@@ -13,18 +13,22 @@ import {
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
-import { createWestLayers, pioneerStop } from './map.ts';
-import { busAmber, theme } from './theme.ts';
+import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
+import { attribution, busAmber, look, theme } from './theme.ts';
 
 const cues = timeline({ depart: 0.15, arrive: ['depart', 6.4] });
 const busLayers = ['road_major', 'road_minor'];
+const ROUTE_PAD = 0.24;
+const ARRIVE_PAD = 0.16;
 
 export default defineScene({
   name: 'singapore-bus',
   data: { lines: loadLines, basemap: loadWestBasemap },
   build: ({ lines, basemap }) => {
-    const layers = createWestLayers({ basemap, lines });
     const route = walkPath(basemap, pioneerStation, ntuCampus, { layers: busLayers });
+    const START = cameraAtBounds(lonLatBounds(route.points), ROUTE_PAD);
+    const LAND = cameraAtBounds(lonLatBounds(route.points), ARRIVE_PAD);
+    const layers = createWestLayers({ basemap, lines, plate: plateFor([START, LAND]) });
     const trip: JourneySpec = {
       legs: [
         {
@@ -40,7 +44,7 @@ export default defineScene({
           },
         },
       ],
-      origin: pioneerStop,
+      origin: pioneerStop(START.zoom),
     };
     const busJourney = journeyLayer(trip);
     return video({
@@ -48,7 +52,12 @@ export default defineScene({
       duration: cues.end(0.8),
       markers: cues,
       theme,
-      camera: [[0, lonLatBounds(route.points, 0.24)]],
+      attribution,
+      look,
+      camera: [
+        [0, START],
+        ['arrive', LAND],
+      ],
       render: [layers.basemap, layers.ewl, busJourney],
     });
   },

@@ -1,35 +1,115 @@
-/** @layout Pure map layer builders and shared stops for the singapore scenes */
+/** @layout Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes */
 
-import { basemapLayer, type Draw, stationStop, transitLine } from '@video/renderer';
+import {
+  type Camera,
+  cameraForBounds,
+  createBakedBasemap,
+  type Draw,
+  type LonLat,
+  type LonLatBounds,
+  screenToWorld,
+  type Size,
+  stationStop,
+  transitLine,
+  worldToLonLat,
+} from '@video/renderer';
 
 import type { MaxwellBasemap, WestBasemap } from './data/basemap.ts';
 import type { SingaporeLines } from './data/lines.ts';
-import { ewlGreen, nslRed, telBrown, theme } from './theme.ts';
+import {
+  basemapOptions,
+  codeStyle,
+  ewlGreen,
+  nslRed,
+  softInk,
+  stationStyle,
+  telBrown,
+  theme,
+} from './theme.ts';
 
-const lineLabelStyle = { fontSize: 20, color: theme.muted, strokeWidth: 4 };
+const VIEWPORT: Size = { width: 1920, height: 1080 };
+const PLATE_MARGIN = 0.03;
+const lineLabelStyle = { fontSize: 24, color: theme.foreground, strokeWidth: 4 };
+const stopLabelOptions = { secondaryStyle: { fontSize: 24, color: softInk } };
+const stationOverride = { ...stationStyle, codeStyle };
+const CORNERS: readonly [number, number][] = [
+  [0, 0],
+  [VIEWPORT.width, 0],
+  [VIEWPORT.width, VIEWPORT.height],
+  [0, VIEWPORT.height],
+];
 
-/** Pioneer MRT (EW28) stop shared by the pioneer and bus scenes. */
-export const pioneerStop = stationStop({
-  code: 'EW28',
-  color: ewlGreen,
-  label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
-  labelOffset: [0, -150],
-  labelSpace: 'map',
-});
+export interface PlateSpec {
+  bounds: LonLatBounds;
+  zoom: number;
+}
 
-/** Build the downtown basemap plus North-South and Thomson-East Coast line layers. */
+export function cameraAtBounds(bounds: LonLatBounds, padding: number): Camera {
+  return cameraForBounds(bounds, VIEWPORT, padding);
+}
+
+export function plateFor(cameras: readonly Camera[]): PlateSpec {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  let zoom = 0;
+  for (const camera of cameras) {
+    zoom = Math.max(zoom, camera.zoom);
+    for (const corner of CORNERS) {
+      const [lon, lat]: LonLat = worldToLonLat(screenToWorld(corner, camera, VIEWPORT));
+      west = Math.min(west, lon);
+      south = Math.min(south, lat);
+      east = Math.max(east, lon);
+      north = Math.max(north, lat);
+    }
+  }
+  const padX = (east - west) * PLATE_MARGIN;
+  const padY = (north - south) * PLATE_MARGIN;
+  return {
+    bounds: { west: west - padX, south: south - padY, east: east + padX, north: north + padY },
+    zoom,
+  };
+}
+
+export function pioneerStop(referenceZoom: number): ReturnType<typeof stationStop> {
+  return stationStop({
+    code: 'EW28',
+    color: ewlGreen,
+    codeStyle,
+    mode: 'world',
+    referenceZoom,
+    label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
+    labelOffset: [0, -150],
+    labelSpace: 'map',
+    labelOptions: stopLabelOptions,
+  });
+}
+
+function basemapPlate(basemap: MaxwellBasemap | WestBasemap, plate: PlateSpec): Draw {
+  return createBakedBasemap(plate.bounds, basemap, {
+    ...basemapOptions,
+    targetZoom: plate.zoom,
+    oversample: 1.5,
+    missingPlatform: 'silent',
+  });
+}
+
 export function createMaxwellLayers({
   basemap,
   lines,
+  plate,
 }: {
   basemap: MaxwellBasemap;
   lines: SingaporeLines;
+  plate: PlateSpec;
 }): { basemap: Draw; nsl: Draw; tel: Draw } {
   return {
-    basemap: basemapLayer(basemap),
+    basemap: basemapPlate(basemap, plate),
     nsl: transitLine({
       points: lines.nslPath,
       color: nslRed,
+      stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [
         { at: lines.cityHall, label: 'City Hall', code: 'NS25' },
@@ -39,6 +119,7 @@ export function createMaxwellLayers({
     tel: transitLine({
       points: lines.telPath,
       color: telBrown,
+      stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [
         { at: lines.shentonWay, label: 'Shenton Way', code: 'TE19' },
@@ -48,19 +129,21 @@ export function createMaxwellLayers({
   };
 }
 
-/** Build the west Singapore basemap plus the East-West line layer. */
 export function createWestLayers({
   basemap,
   lines,
+  plate,
 }: {
   basemap: WestBasemap;
   lines: SingaporeLines;
+  plate: PlateSpec;
 }): { basemap: Draw; ewl: Draw } {
   return {
-    basemap: basemapLayer(basemap),
+    basemap: basemapPlate(basemap, plate),
     ewl: transitLine({
       points: lines.ewlPath,
       color: ewlGreen,
+      stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [{ at: lines.boonLay, label: 'Boon Lay', code: 'EW27' }],
     }),

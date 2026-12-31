@@ -11,10 +11,13 @@ import {
 
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
-import { createWestLayers, pioneerStop } from './map.ts';
-import { theme } from './theme.ts';
+import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
+import { attribution, look, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
+const START = cameraAtBounds({ west: 103.69, south: 1.331, east: 103.712, north: 1.346 }, 0.06);
+const LAND = cameraAtBounds({ west: 103.6915, south: 1.333, east: 103.7075, north: 1.342 }, 0.12);
+const plate = plateFor([START, LAND]);
 
 export default defineScene({
   name: 'singapore-pioneer',
@@ -24,7 +27,7 @@ export default defineScene({
     pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
   },
   build: ({ lines, basemap, pins }) => {
-    const layers = createWestLayers({ basemap, lines });
+    const layers = createWestLayers({ basemap, lines, plate });
     const arrival = journeyLayer(
       arrivalLeg({
         points: lines.pioneerApproach,
@@ -32,7 +35,7 @@ export default defineScene({
         end: 'arrive',
         from: 0.3,
         marker: { pin: pins.pinStyle },
-        stop: pioneerStop,
+        stop: pioneerStop(START.zoom),
       }),
     );
     return video({
@@ -40,9 +43,11 @@ export default defineScene({
       duration: cues.end(0.8),
       markers: cues,
       theme,
+      attribution,
+      look,
       camera: [
-        [0, [103.69, 1.331, 103.712, 1.346, 0.06]],
-        ['arrive', [103.6915, 1.333, 103.7075, 1.342, 0.12]],
+        [0, START],
+        ['arrive', LAND],
       ],
       render: [layers.basemap, layers.ewl, arrival],
     });
