@@ -4,6 +4,7 @@ import {
   basemapLayer,
   type Camera,
   clamp01,
+  contrastRatio,
   createOffscreenSurface,
   createTheme,
   defineScene,
@@ -17,6 +18,7 @@ import {
   lonLatToWorld,
   type MapStylePresetName,
   mapStylePresets,
+  mixColor,
   mixTheme,
   type OffscreenSurface,
   type OsmLayer,
@@ -31,6 +33,10 @@ import { basemap, type BasemapData } from './data/basemap.ts';
 
 const STAGE = 3.6;
 const FADE = 0.62;
+const CHAPTER_IN = 0.24;
+const SWATCH_FADE = 0.3;
+const MUTED_CONTRAST = 5.2;
+const TAGLINE_CONTRAST = 6;
 
 const cues = timeline({
   print: 0,
@@ -77,6 +83,23 @@ const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
 function focus(center: LonLat, zoom: number): Partial<Camera> {
   const [x, y] = lonLatToWorld(center);
   return { x, y, zoom, rotation: 0 };
+}
+
+function readable(color: string, theme: Theme, ratio: number): string {
+  if (contrastRatio(color, theme.background) >= ratio) {
+    return color;
+  }
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 18; step += 1) {
+    const mid = (low + high) / 2;
+    if (contrastRatio(mixColor(color, theme.foreground, mid), theme.background) >= ratio) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+  return mixColor(color, theme.foreground, high);
 }
 
 function fade(color: string, alpha: number): string {
@@ -178,7 +201,12 @@ function pinLabelStyles(look: Look): {
       color: look.theme.muted,
       letterSpacing: 2.6,
     }),
-    ...resolveTextStyle({ fontSize: 28, weight: 500, font: SANS, color: look.theme.muted }),
+    ...resolveTextStyle({
+      fontSize: 28,
+      weight: 500,
+      font: SANS,
+      color: readable(look.theme.muted, look.theme, MUTED_CONTRAST),
+    }),
   };
   return { primary, secondary };
 }
@@ -597,7 +625,7 @@ function drawScrims(f: Frame, theme: Theme): void {
     y: 0,
     height: 190,
     color: theme.background,
-    topAlpha: 0.5,
+    topAlpha: 0.6,
     bottomAlpha: 0,
   });
 }
@@ -612,7 +640,6 @@ function drawSlug(f: Frame, theme: Theme): void {
     color: theme.foreground,
     align: 'left',
     baseline: 'middle',
-    alpha: 0.92,
   });
 }
 
@@ -622,12 +649,11 @@ function drawCredit(f: Frame, theme: Theme): void {
     size: 24,
     weight: 500,
     letterSpacing: 1.5,
-    color: theme.muted,
+    color: readable(theme.muted, theme, MUTED_CONTRAST),
     align: 'right',
     baseline: 'middle',
     strokeColor: theme.background,
     strokeWidth: 4,
-    alpha: 0.95,
   });
 }
 
@@ -647,10 +673,10 @@ function drawSwatchRow(f: Frame, palette: Theme, alpha: number): void {
   f.withAlpha(alpha, () => {
     f.text('PALETTE', right - 5 * 38 - 14, cy, {
       font: MONO,
-      size: 26,
+      size: 32,
       weight: 500,
       letterSpacing: 3,
-      color: palette.muted,
+      color: palette.foreground,
       align: 'right',
       baseline: 'middle',
     });
@@ -661,9 +687,15 @@ function drawSwatchRow(f: Frame, palette: Theme, alpha: number): void {
   });
 }
 
+function swatchOpacity(local: number): number {
+  const enter = smoothstep(clamp01(local / SWATCH_FADE));
+  const exit = 1 - smoothstep(clamp01((local - (STAGE - SWATCH_FADE)) / SWATCH_FADE));
+  return enter * exit;
+}
+
 function drawChapter(f: Frame, look: Look, fadeOut: number): void {
   const entry = LOOKS[look.index]!;
-  const enter = smoothstep(clamp01((look.local + FADE) / FADE));
+  const enter = smoothstep(clamp01(look.local / CHAPTER_IN));
   const exit = 1 - smoothstep(clamp01((look.local - (STAGE - FADE)) / (FADE * 0.7)));
   const alpha = enter * exit * fadeOut;
   if (alpha <= 0.001) {
@@ -678,7 +710,7 @@ function drawChapter(f: Frame, look: Look, fadeOut: number): void {
       size: 28,
       weight: 500,
       letterSpacing: 4,
-      color: theme.accent,
+      color: theme.foreground,
       align: 'left',
       baseline: 'alphabetic',
     });
@@ -693,7 +725,7 @@ function drawChapter(f: Frame, look: Look, fadeOut: number): void {
       font: SANS,
       size: 40,
       weight: 500,
-      color: theme.muted,
+      color: readable(theme.muted, theme, TAGLINE_CONTRAST),
       align: 'left',
       baseline: 'alphabetic',
     });
@@ -789,7 +821,7 @@ export default defineScene({
           drawSlug(f, look.theme);
           drawCredit(f, look.theme);
           drawChapter(f, look, endFade);
-          drawSwatchRow(f, PALETTES[look.index]!, endFade * smoothstep(clamp01(look.local / 0.6)));
+          drawSwatchRow(f, PALETTES[look.index]!, endFade * swatchOpacity(look.local));
           drawEndCard(f, f.time);
         },
       ],
