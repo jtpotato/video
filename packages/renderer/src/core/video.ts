@@ -14,6 +14,7 @@ import {
   type CameraKey,
   cameraKeyframes,
   type CameraTimedKey,
+  identityCamera,
   resolveCameraTimedKeys,
   type Size,
   type Vec2,
@@ -24,6 +25,7 @@ import {
   type Camera3DKey,
   camera3DKeyframes,
   type Camera3DTimedKey,
+  identityCamera3D,
   project3D,
   resolveCamera3DTimedKeys,
   type Vec3,
@@ -589,10 +591,33 @@ function mapProbe(camera: Camera, viewport: Size): Vec2[] {
   ];
 }
 
-function mapMotion(video: VideoSpec, time: number, half: number, frame: Frame): Vec2 | undefined {
-  const viewport = frame.size;
-  const before = cameraAt(video, time - half, { viewport, frame });
-  const after = cameraAt(video, time + half, { viewport, frame });
+function frameAtTime(frame: Frame | undefined, time: number): Frame | undefined {
+  if (frame === undefined) {
+    return undefined;
+  }
+  const view = Object.create(frame) as Frame;
+  Object.defineProperties(view, {
+    time: { value: time, enumerable: true },
+    camera: { value: { ...identityCamera }, writable: true, enumerable: true },
+    camera3d: { value: { ...identityCamera3D }, writable: true, enumerable: true },
+    timeUses: { value: [], enumerable: true },
+    labels: { value: [], enumerable: true },
+  });
+  return view;
+}
+
+interface MotionSample {
+  video: VideoSpec;
+  time: number;
+  half: number;
+  viewport: Size;
+  frame?: Frame;
+}
+
+function mapMotion(sample: MotionSample): Vec2 | undefined {
+  const { video, time, half, viewport, frame } = sample;
+  const before = cameraAt(video, time - half, { viewport, frame: frameAtTime(frame, time - half) });
+  const after = cameraAt(video, time + half, { viewport, frame: frameAtTime(frame, time + half) });
   if (!before || !after) {
     return undefined;
   }
@@ -616,10 +641,16 @@ function sceneProbe(camera: Camera3D, viewport: Size): Vec3[] {
   ];
 }
 
-function sceneMotion(video: VideoSpec, time: number, half: number, frame: Frame): Vec2 | undefined {
-  const viewport = frame.size;
-  const before = camera3dAt(video, time - half, { viewport, frame });
-  const after = camera3dAt(video, time + half, { viewport, frame });
+function sceneMotion(sample: MotionSample): Vec2 | undefined {
+  const { video, time, half, viewport, frame } = sample;
+  const before = camera3dAt(video, time - half, {
+    viewport,
+    frame: frameAtTime(frame, time - half),
+  });
+  const after = camera3dAt(video, time + half, {
+    viewport,
+    frame: frameAtTime(frame, time + half),
+  });
   if (!before || !after) {
     return undefined;
   }
@@ -632,12 +663,34 @@ function sceneMotion(video: VideoSpec, time: number, half: number, frame: Frame)
   return averageMotion(project(before), project(after));
 }
 
-function filmRequest(video: VideoSpec, time: number, frame: Frame): FilmFrame {
-  const look = video.look!;
+function assertFrameForFunctionCamera(
+  video: VideoSpec,
+  time: number,
+  frame: Frame | undefined,
+): void {
+  if (frame !== undefined) {
+    return;
+  }
+  const functionCamera =
+    typeof video.camera === 'function' || typeof (video.camera3d as unknown) === 'function';
+  if (functionCamera) {
+    throw new Error(
+      `filmRequest("${video.name}") needs the rendered frame to sample a function camera at t=${time}s`,
+    );
+  }
+}
+
+export function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined {
+  const look = video.look;
+  if (look === undefined) {
+    return undefined;
+  }
+  assertFrameForFunctionCamera(video, time, frame);
+  const viewport = frame?.size ?? { width: video.width, height: video.height };
   const half = Math.max(0, look.shutterAngle) / 360 / video.fps / 2;
   const seed = Math.floor(time * video.fps + 1e-6);
   if (video.camera3d !== undefined) {
-    const camera = camera3dAt(video, time, { viewport: frame.size, frame });
+    const camera = camera3dAt(video, time, { viewport, frame: frameAtTime(frame, time) });
     if (!camera) {
       return { look, seed, fps: video.fps };
     }
@@ -645,16 +698,16 @@ function filmRequest(video: VideoSpec, time: number, frame: Frame): FilmFrame {
       look,
       seed,
       fps: video.fps,
-      depth: photoDepthField(camera, frame.size),
-      targetDepth: cameraFocusDistance(camera, frame.size),
-      motion: half > 0 ? sceneMotion(video, time, half, frame) : undefined,
+      depth: photoDepthField(camera, viewport),
+      targetDepth: cameraFocusDistance(camera, viewport),
+      motion: half > 0 ? sceneMotion({ video, time, half, viewport, frame }) : undefined,
     };
   }
   return {
     look,
     seed,
     fps: video.fps,
-    motion: half > 0 ? mapMotion(video, time, half, frame) : undefined,
+    motion: half > 0 ? mapMotion({ video, time, half, viewport, frame }) : undefined,
   };
 }
 
@@ -677,8 +730,12 @@ function drawVideoCredits(frame: Frame, video: VideoSpec): void {
 
 function finishFrame(frame: Frame, video: VideoSpec, time: number, showLook: boolean): void {
   drawVideoCredits(frame, video);
-  if (showLook && video.look !== undefined) {
-    drawFilmLook(frame, filmRequest(video, time, frame));
+  if (!showLook) {
+    return;
+  }
+  const request = filmRequest(video, time, frame);
+  if (request !== undefined) {
+    drawFilmLook(frame, request);
   }
 }
 
@@ -719,6 +776,9 @@ export function prepareFilmFrame(
   }
   const frame = createRenderFrame(video, { ctx, time, creditsEnabled: false, record: false });
   const request = filmRequest(video, time, frame);
+  if (request === undefined) {
+    return undefined;
+  }
   drawFilmOptics(frame, request);
   return request;
 }
