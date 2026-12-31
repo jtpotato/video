@@ -6,12 +6,13 @@ import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { sceneBaseDir } from './browser-bundle.ts';
 import { resolvePreviewPage } from './page.ts';
 import { registerHostPlatform } from './platform.ts';
 import { createPreviewOpenServer, OPEN_ROUTE } from './preview-open.ts';
 import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
-import { loadSceneRegistry, prefetchScenes } from './scenes.ts';
+import { loadSceneRegistry, prefetchScenes, type SceneRegistry } from './scenes.ts';
 
 function flagValue(args: string[], flag: string): string | undefined {
   const index = args.indexOf(flag);
@@ -87,19 +88,62 @@ function hostCliPath(): string {
 const previewRenders = createPreviewRenderServer({ root, cliPath: hostCliPath() });
 const previewOpen = createPreviewOpenServer({ root });
 
-async function resolveStaticFile(pathname: string): Promise<string | undefined> {
-  const file = resolve(root, `.${pathname}`);
-  if (!file.startsWith(root + sep)) {
+let cachedRegistry: SceneRegistry | undefined;
+
+function registry(): SceneRegistry {
+  cachedRegistry ??= loadSceneRegistry(root);
+  return cachedRegistry;
+}
+
+function sceneQuery(url: string | null): string | undefined {
+  if (!url) {
     return undefined;
   }
-  while (!isFile(file)) {
+  try {
+    return new URL(url).searchParams.get('scene') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sceneBases(request: Request): string[] {
+  const scenes = registry();
+  const requested =
+    sceneQuery(request.url) ??
+    sceneQuery(request.headers.get('referer')) ??
+    scene ??
+    scenes.defaultScene;
+  const match = scenes.scenes.find((entry) => entry.name === requested);
+  if (!match) {
+    return [root];
+  }
+  const base = sceneBaseDir(root, resolve(root, match.entry));
+  return base === root ? [root] : [base, root];
+}
+
+function staticFile(bases: string[], pathname: string): string | undefined {
+  for (const base of bases) {
+    const file = resolve(base, `.${pathname}`);
+    if (file.startsWith(base + sep) && isFile(file)) {
+      return file;
+    }
+  }
+  return undefined;
+}
+
+async function resolveStaticFile(request: Request, pathname: string): Promise<string | undefined> {
+  const bases = sceneBases(request);
+  while (true) {
+    const file = staticFile(bases, pathname);
+    if (file !== undefined) {
+      return file;
+    }
     if (!pathname.endsWith('.json') || (prefetch && !prefetching)) {
       return undefined;
     }
     startPrefetch();
     await Bun.sleep(25);
   }
-  return file;
 }
 
 let refreshing: Promise<boolean> | undefined;
@@ -119,9 +163,9 @@ function refreshData(): Promise<boolean> {
   return refreshing;
 }
 
-async function refreshStaticJson(pathname: string): Promise<Response> {
-  const file = resolve(root, `.${pathname}`);
-  if (!file.startsWith(root + sep) || !isFile(file)) {
+async function refreshStaticJson(request: Request, pathname: string): Promise<Response> {
+  const file = staticFile(sceneBases(request), pathname);
+  if (!file) {
     return new Response('Not found', { status: 404 });
   }
   if (!(await refreshData())) {
@@ -145,9 +189,9 @@ async function staticRoute(request: Request, pathname: string): Promise<Response
     return serveFont(pathname);
   }
   if (request.method === 'POST' && pathname.endsWith('.json')) {
-    return refreshStaticJson(pathname);
+    return refreshStaticJson(request, pathname);
   }
-  const file = await resolveStaticFile(pathname);
+  const file = await resolveStaticFile(request, pathname);
   return file ? new Response(Bun.file(file)) : new Response('Not found', { status: 404 });
 }
 
