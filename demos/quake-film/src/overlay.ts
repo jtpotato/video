@@ -6,6 +6,7 @@ import {
   type GlobeView,
   type LonLat,
   type OffscreenSurface,
+  platformEpoch,
   projectGlobe,
   type Vec2,
 } from '@video/renderer';
@@ -16,8 +17,8 @@ const DEG = Math.PI / 180;
 const RING_STEPS = 60;
 const GLOW_SIZE = 64;
 const STAR_COUNT = 260;
-const STAR_BUCKETS = 24;
-const STAR_STEP = 0.02;
+const STAR_BUCKETS = 41;
+const STAR_STEP = 0.01;
 const SETTLED_FADE = 1.6;
 const DOT_TONE: Rgb = [255, 232, 196];
 
@@ -33,8 +34,7 @@ interface Star {
 }
 
 interface StarField {
-  width: number;
-  height: number;
+  key: string;
   stars: Star[];
 }
 
@@ -189,7 +189,7 @@ function drawFresh(f: Frame, view: GlobeView, beat: Beat, spot: BeatSpot): void 
   const alive = 1 - Math.min(1, Math.max(0, (age - beat.life) / SETTLED_FADE));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  drawGlow(ctx, [x, y], { radius: beat.size * 4.2 + 3, alpha: settle * (0.35 + 0.65 * alive) });
+  drawGlow(ctx, [x, y], { radius: beat.size * 4.2 + 3, alpha: settle * alive });
   ctx.restore();
   ctx.fillStyle = rgba(DOT_TONE, 0.55 + 0.45 * settle);
   ctx.beginPath();
@@ -199,18 +199,27 @@ function drawFresh(f: Frame, view: GlobeView, beat: Beat, spot: BeatSpot): void 
   drawEcho(ctx, view, beat, age);
 }
 
-function drawSettled(ctx: CanvasRenderingContext2D, dots: readonly number[]): void {
+function drawHalos(ctx: CanvasRenderingContext2D, halos: readonly number[]): void {
+  if (halos.length === 0) {
+    return;
+  }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255, 150, 70, 0.075)';
   ctx.beginPath();
-  for (let i = 0; i < dots.length; i += 3) {
-    const radius = dots[i + 2]! * 2.6;
-    ctx.moveTo(dots[i]! + radius, dots[i + 1]!);
-    ctx.arc(dots[i]!, dots[i + 1]!, radius, 0, Math.PI * 2);
+  for (let i = 0; i < halos.length; i += 3) {
+    const radius = halos[i + 2]! * 2.6;
+    ctx.moveTo(halos[i]! + radius, halos[i + 1]!);
+    ctx.arc(halos[i]!, halos[i + 1]!, radius, 0, Math.PI * 2);
   }
   ctx.fill();
   ctx.restore();
+}
+
+function drawSettled(ctx: CanvasRenderingContext2D, dots: readonly number[]): void {
+  if (dots.length === 0) {
+    return;
+  }
   ctx.fillStyle = rgba(DOT_TONE, 1);
   ctx.beginPath();
   for (let i = 0; i < dots.length; i += 3) {
@@ -223,6 +232,7 @@ function drawSettled(ctx: CanvasRenderingContext2D, dots: readonly number[]): vo
 
 export function drawBeats(f: Frame, view: GlobeView, beats: readonly Beat[]): void {
   const now = f.time;
+  const halos: number[] = [];
   const settled: number[] = [];
   for (const beat of beats) {
     const age = now - beat.born;
@@ -233,15 +243,15 @@ export function drawBeats(f: Frame, view: GlobeView, beats: readonly Beat[]): vo
     if (z <= 0.03) {
       continue;
     }
+    halos.push(x, y, beat.size);
     if (age > beat.life + SETTLED_FADE) {
       settled.push(x, y, beat.size);
       continue;
     }
     drawFresh(f, view, beat, { age, x, y });
   }
-  if (settled.length > 0) {
-    drawSettled(f.ctx, settled);
-  }
+  drawHalos(f.ctx, halos);
+  drawSettled(f.ctx, settled);
 }
 
 function seeded(seed: number): () => number {
@@ -253,7 +263,8 @@ function seeded(seed: number): () => number {
 }
 
 function starsFor(width: number, height: number): Star[] {
-  if (starField && starField.width === width && starField.height === height) {
+  const key = `${platformEpoch()}|${width}x${height}`;
+  if (starField && starField.key === key) {
     return starField.stars;
   }
   const next = seeded(20261230);
@@ -268,7 +279,7 @@ function starsFor(width: number, height: number): Star[] {
       rate: 0.6 + next() * 1.2,
     });
   }
-  starField = { width, height, stars };
+  starField = { key, stars };
   return stars;
 }
 
@@ -278,10 +289,10 @@ export function drawStars(f: Frame, alpha: number): void {
   for (const star of starsFor(f.width, f.height)) {
     const twinkle = 0.75 + 0.25 * Math.sin(f.time * star.rate + star.phase);
     const level = Math.min(
-      STAR_BUCKETS,
-      Math.max(1, Math.ceil((alpha * star.bright * twinkle) / STAR_STEP)),
+      STAR_BUCKETS - 1,
+      Math.max(0, Math.floor((alpha * star.bright * twinkle) / STAR_STEP)),
     );
-    buckets[level - 1]!.push(star);
+    buckets[level]!.push(star);
   }
   ctx.save();
   for (let i = 0; i < STAR_BUCKETS; i++) {
@@ -289,7 +300,7 @@ export function drawStars(f: Frame, alpha: number): void {
     if (bucket.length === 0) {
       continue;
     }
-    ctx.fillStyle = `rgba(236, 226, 208, ${((i + 1) * STAR_STEP).toFixed(3)})`;
+    ctx.fillStyle = `rgba(236, 226, 208, ${((i + 0.5) * STAR_STEP).toFixed(3)})`;
     ctx.beginPath();
     for (const star of bucket) {
       ctx.moveTo(star.x + star.size, star.y);

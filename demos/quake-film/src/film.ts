@@ -2,7 +2,6 @@
 
 import {
   clamp01,
-  easeInOutCubic,
   type Frame,
   type GlobeView,
   lerp,
@@ -25,13 +24,17 @@ export const MARGIN = 96;
 const RADIUS_OPEN = 450;
 const RADIUS_SWEEP = 470;
 const RADIUS_OUTRO = 474;
-const SWING = 2.6;
+const RADIUS_END = 480;
+const SWING = 3.0;
+const DRIFT_LON = 141;
+const DRIFT_LAT = 32.5;
 
 export const SERIF = '"Instrument Serif", "Noto Sans", serif';
 export const MONO = '"Noto Sans Mono", monospace';
 export const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
 
 export const PAPER = '#f5f0e6';
+export const LEAD = '#cfc9bd';
 export const AMBER = '#ffb703';
 export const HOT = '#ff6a3d';
 export const MUTED = '#9a9da6';
@@ -50,25 +53,39 @@ export interface Shot {
   seen: number;
 }
 
+function tailProgress(t: number): number {
+  return clamp01((t - cues.top - SWING) / (END - cues.top - SWING));
+}
+
 function centreFor(t: number): LonLat {
   if (t <= cues.top) {
     const k = smoothstep(clamp01(t / cues.top));
     return [lerp(118, 246, k), lerp(6, 2, k)];
   }
-  const m = easeInOutCubic(clamp01((t - cues.top) / SWING));
-  return [lerp(246, 147.6, m), lerp(2, 30, m)];
+  if (t <= cues.top + SWING) {
+    const m = smoothstep(clamp01((t - cues.top) / SWING));
+    return [lerp(246, 147.6, m), lerp(2, 30, m)];
+  }
+  const tail = tailProgress(t);
+  return [lerp(147.6, DRIFT_LON, tail), lerp(30, DRIFT_LAT, tail)];
 }
 
 export function radiusAt(t: number): number {
   if (t <= cues.top) {
     return lerp(RADIUS_OPEN, RADIUS_SWEEP, smoothstep(clamp01(t / cues.top)));
   }
-  return lerp(RADIUS_SWEEP, RADIUS_OUTRO, easeInOutCubic(clamp01((t - cues.top) / SWING)));
+  if (t <= cues.top + SWING) {
+    return lerp(RADIUS_SWEEP, RADIUS_OUTRO, smoothstep(clamp01((t - cues.top) / SWING)));
+  }
+  return lerp(RADIUS_OUTRO, RADIUS_END, tailProgress(t));
 }
 
 function sunOffset(t: number): number {
   const k = clamp01((t - cues.sweep) / (cues.top - cues.sweep));
-  return t <= cues.top ? lerp(34, 25, k) : lerp(25, 28, clamp01((t - cues.top) / 2.6));
+  if (t <= cues.top) {
+    return lerp(34, 25, k);
+  }
+  return lerp(25, 28, smoothstep(clamp01((t - cues.top) / SWING)));
 }
 
 function seenAt(reel: QuakeReel, t: number): number {

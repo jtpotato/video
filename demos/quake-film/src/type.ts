@@ -3,9 +3,11 @@
 import {
   createOffscreenSurface,
   easeOutCubic,
+  type FittedText,
   fitText,
   type Frame,
   type OffscreenSurface,
+  platformEpoch,
   projectGlobe,
 } from '@video/renderer';
 
@@ -13,6 +15,7 @@ import {
   AMBER,
   cues,
   H,
+  LEAD,
   MARGIN,
   MONO,
   MONTHS,
@@ -27,13 +30,13 @@ import {
 import type { Beat } from './quakes.ts';
 
 const LABEL_SPACING = 2.6;
-const LEAD = '#cfc9bd';
 const PLACE_WIDTH = 390;
 const PLACE_FLOOR = 24;
 const CALLOUT_PLATE = { x: 1224, y: 290, w: 600, h: 222 };
 const CALLOUT_PAD = 40;
 
 let calloutCache: { key: string; surface: OffscreenSurface } | undefined;
+const placeCache = new Map<string, FittedText>();
 
 function dayLabel(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
@@ -131,6 +134,21 @@ export function drawClock(f: Frame, shot: Shot): void {
   f.rect([MARGIN + 4, 1028, 540 * progress, 2], { fill: AMBER });
 }
 
+function fittedPlace(f: Frame, place: string): FittedText {
+  const key = `${platformEpoch()}|${place}`;
+  const cached = placeCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const fitted = fitText(f, place, {
+    style: { font: SANS, size: 25, color: MUTED },
+    maxWidth: PLACE_WIDTH,
+    minSize: PLACE_FLOOR,
+  });
+  placeCache.set(key, fitted);
+  return fitted;
+}
+
 function ledgerRow(f: Frame, beat: Beat, index: number, right: number): void {
   const alpha = f.tween(beat.born, 0.5, easeOutCubic);
   if (alpha <= 0) {
@@ -151,11 +169,7 @@ function ledgerRow(f: Frame, beat: Beat, index: number, right: number): void {
       align: 'right',
       letterSpacing: 1.4,
     });
-    const place = fitText(f, row.place, {
-      style: { font: SANS, size: 25, color: MUTED },
-      maxWidth: PLACE_WIDTH,
-      minSize: PLACE_FLOOR,
-    });
+    const place = fittedPlace(f, row.place);
     f.text(place.text, x, y + 36, { ...place.style, align: 'right' });
     f.rect([right - 430, y + 56, 430, 1], { fill: 'rgba(245,240,230,0.14)' });
   });
@@ -197,7 +211,7 @@ function paintCalloutPlate(layer: Frame): void {
   layer.ctx.shadowBlur = 18;
   layer.ctx.shadowOffsetY = 6;
   layer.roundedRect([CALLOUT_PAD, CALLOUT_PAD, w, h], 20, {
-    fill: 'rgba(10, 11, 16, 0.8)',
+    fill: 'rgba(10, 11, 16, 0.88)',
     stroke: 'rgba(245, 240, 230, 0.18)',
     width: 1,
   });
@@ -217,23 +231,16 @@ function paintCalloutText(layer: Frame, beat: Beat): void {
     color: PAPER,
     align: 'left',
   });
-  layer.text(
+  kicker(
+    layer,
     `${compactDate(beat.row.time)}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
-    CALLOUT_PAD + 40,
-    CALLOUT_PAD + 198,
-    {
-      font: MONO,
-      size: 26,
-      weight: 500,
-      color: MUTED,
-      letterSpacing: LABEL_SPACING,
-      align: 'left',
-    },
+    [CALLOUT_PAD + 40, CALLOUT_PAD + 198],
+    { color: MUTED },
   );
 }
 
 function calloutSurface(f: Frame, beat: Beat): OffscreenSurface | undefined {
-  const key = `${beat.row.time}|${beat.row.mag}|${beat.row.place}|${beat.row.depthKm}`;
+  const key = `${platformEpoch()}|${beat.row.time}|${beat.row.mag}|${beat.row.place}|${beat.row.depthKm}`;
   if (calloutCache && calloutCache.key === key) {
     return calloutCache.surface;
   }
@@ -252,6 +259,10 @@ function calloutSurface(f: Frame, beat: Beat): OffscreenSurface | undefined {
 }
 
 function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): void {
+  const surface = calloutSurface(f, beat);
+  if (!surface) {
+    return;
+  }
   const { x, y, h } = CALLOUT_PLATE;
   const anchor: [number, number] = [x - 30, y + h / 2];
   f.ctx.save();
@@ -261,12 +272,6 @@ function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): voi
   f.ctx.moveTo(at[0], at[1]);
   f.ctx.lineTo(anchor[0], anchor[1]);
   f.ctx.stroke();
-  f.ctx.restore();
-  const surface = calloutSurface(f, beat);
-  if (!surface) {
-    return;
-  }
-  f.ctx.save();
   f.ctx.globalAlpha *= alpha;
   f.ctx.drawImage(surface.canvas, x - CALLOUT_PAD, y - CALLOUT_PAD);
   f.ctx.restore();
@@ -290,15 +295,25 @@ export function drawHighlight(f: Frame, shot: Shot): void {
   callout(f, beat, [x, y], alpha);
 }
 
+function biggestBeat(beats: readonly Beat[]): Beat | undefined {
+  return beats.reduce<Beat | undefined>(
+    (best, beat) => (best === undefined || beat.row.mag > best.row.mag ? beat : best),
+    undefined,
+  );
+}
+
 function endLines(shot: Shot): [string, string] {
-  const { top } = shot.reel;
-  const biggest = top[0]!.row;
-  const place = biggest.place.charAt(0).toLowerCase() + biggest.place.slice(1);
-  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+  const { top, beats } = shot.reel;
+  const biggest = top[0] ?? biggestBeat(beats);
+  if (!biggest) {
+    return ['', ''];
+  }
+  const place = biggest.row.place.charAt(0).toLowerCase() + biggest.row.place.slice(1);
+  const words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
   const count = words[top.length] ?? String(top.length);
   return [
     `${count} of them reached magnitude 6 or greater.`,
-    `The largest, M ${biggest.mag.toFixed(1)}, struck ${place} on ${longDate(biggest.time)}.`,
+    `The largest, M ${biggest.row.mag.toFixed(1)}, struck ${place} on ${longDate(biggest.row.time)}.`,
   ];
 }
 
@@ -310,10 +325,10 @@ export function drawOutro(f: Frame, shot: Shot): void {
   f.withAlpha(a, () => {
     const display = { font: SERIF, size: 172, color: PAPER, align: 'center' as const };
     f.text(`${shot.reel.beats.length} earthquakes`, W / 2, 520 + lift, display);
-    f.text('in thirty days.', W / 2, 668 + lift, display);
+    f.text('in thirty days.', W / 2, 704 + lift, display);
     const margin = { font: SANS, size: 35, color: MUTED, align: 'center' as const };
-    f.text(lineOne, W / 2, 790, margin);
-    f.text(lineTwo, W / 2, 838, margin);
+    f.text(lineOne, W / 2, 826, margin);
+    f.text(lineTwo, W / 2, 874, margin);
     f.text(
       'USGS Earthquake Hazards Program  ·  NASA Blue Marble  ·  VIIRS Black Marble',
       W / 2,
