@@ -1,11 +1,17 @@
 /** @layout Maps git changes or target names to scenes for change-scoped verification */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, dirname, extname, relative, resolve } from 'node:path';
 
 import { loadSceneRegistry } from '../packages/renderer/src/host/scenes.ts';
-import { loadVideoProjects, type ProjectDir } from './run-videos.ts';
+import {
+  type DemoScene,
+  demosDir,
+  loadDemoScenes,
+  loadVideoProjects,
+  type ProjectDir,
+} from './run-videos.ts';
 
 export interface SceneTarget {
   project: string;
@@ -18,6 +24,7 @@ export interface SceneTarget {
 export interface ProjectTarget {
   name: string;
   kind: ProjectDir;
+  scenes?: string[];
 }
 
 export interface ChangedScope {
@@ -31,6 +38,8 @@ export interface ChangedScope {
 export interface ExplicitTargetOptions {
   demosOnly?: boolean;
 }
+
+export const REPRESENTATIVE_DEMOS = ['city-sun', 'earth-at-night', 'quake-film', 'map-styles'];
 
 const IGNORED_PREFIXES = ['docs/', 'guides/', 'examples/', 'tests/', '.github/'];
 const IGNORED_FILES = new Set(['README.md', 'AGENTS.md', '.gitignore', 'LICENSE']);
@@ -82,16 +91,23 @@ function changedFiles(root: string, base?: string): string[] {
   return [...new Set(files)].sort();
 }
 
-function projectFromFile(file: string): ProjectTarget | undefined {
+function projectFromFile(
+  root: string,
+  file: string,
+  demos: Map<string, DemoScene>,
+): ProjectTarget | undefined {
   const parts = file.split('/');
-  if (parts.length < 3 || (parts[0] !== 'demos' && parts[0] !== 'videos')) {
+  if (parts.length < 3) {
     return undefined;
   }
-  return { kind: parts[0], name: parts[1]! };
-}
-
-function projectExists(root: string, target: ProjectTarget): boolean {
-  return existsSync(resolve(root, target.kind, target.name, 'package.json'));
+  const [dir, name] = parts;
+  if (dir === 'demos' && name && demos.has(name)) {
+    return { kind: 'demos', name: 'demos', scenes: [name] };
+  }
+  if (dir === 'videos' && name && existsSync(resolve(root, 'videos', name, 'package.json'))) {
+    return { kind: 'videos', name };
+  }
+  return undefined;
 }
 
 function isIgnoredFile(file: string): boolean {
@@ -99,38 +115,69 @@ function isIgnoredFile(file: string): boolean {
 }
 
 export function readRepresentativeDemos(root: string): string[] {
-  const path = resolve(root, 'demos.json');
-  const parsed = JSON.parse(readFileSync(path, 'utf8')) as { representative?: unknown };
-  if (
-    !Array.isArray(parsed.representative) ||
-    parsed.representative.length === 0 ||
-    parsed.representative.some((name) => typeof name !== 'string' || name.length === 0)
-  ) {
-    throw new Error(`${path} must contain a non-empty "representative" array of demo names`);
+  const demos = loadDemoScenes(root);
+  for (const name of REPRESENTATIVE_DEMOS) {
+    if (!demos.has(name)) {
+      throw new Error(`Representative demo "${name}" is missing from demos/scenes.json`);
+    }
   }
-  return parsed.representative as string[];
+  return [...REPRESENTATIVE_DEMOS];
+}
+
+function mergeTargets(projects: Map<string, ProjectTarget>, target: ProjectTarget): void {
+  const key = `${target.kind}/${target.name}`;
+  const existing = projects.get(key);
+  if (!existing) {
+    projects.set(key, target);
+    return;
+  }
+  if (existing.kind === 'demos' && target.kind === 'demos') {
+    existing.scenes = [...new Set([...(existing.scenes ?? []), ...(target.scenes ?? [])])].sort();
+  }
 }
 
 function classifyFiles(
   root: string,
   files: readonly string[],
 ): { library: boolean; projects: ProjectTarget[] } {
+  const demos = loadDemoScenes(root);
   const projects = new Map<string, ProjectTarget>();
   let library = false;
   for (const file of files) {
-    const target = projectFromFile(file);
-    if (target && projectExists(root, target)) {
-      projects.set(`${target.kind}/${target.name}`, target);
-    } else if (!target && !isIgnoredFile(file)) {
+    const target = projectFromFile(root, file, demos);
+    if (target) {
+      mergeTargets(projects, target);
+    } else if (!isIgnoredFile(file)) {
       library = true;
     }
   }
   if (library) {
-    for (const name of readRepresentativeDemos(root)) {
-      projects.set(`demos/${name}`, { kind: 'demos', name });
-    }
+    mergeTargets(projects, {
+      kind: 'demos',
+      name: 'demos',
+      scenes: readRepresentativeDemos(root),
+    });
   }
   return { library, projects: [...projects.values()] };
+}
+
+function demoSceneTargets(root: string, names: readonly string[] | undefined): SceneTarget[] {
+  const dir = demosDir(root);
+  const demos = loadDemoScenes(root);
+  const wanted = names ?? [...demos.keys()];
+  return wanted.map((name) => {
+    const scene = demos.get(name);
+    if (!scene) {
+      throw new Error(`Unknown demo scene "${name}" (available: ${[...demos.keys()].join(', ')})`);
+    }
+    return {
+      project: 'demos',
+      kind: 'demos' as const,
+      scene: name,
+      entry: scene.path,
+      projectDir: dir,
+    };
+  });
 }
 
 export function sceneTargetsForProjects(
@@ -139,6 +186,10 @@ export function sceneTargetsForProjects(
 ): SceneTarget[] {
   const scenes: SceneTarget[] = [];
   for (const project of projects) {
+    if (project.kind === 'demos') {
+      scenes.push(...demoSceneTargets(root, project.scenes));
+      continue;
+    }
     const projectDir = resolve(root, project.kind, project.name);
     const registry = loadSceneRegistry(projectDir);
     for (const scene of registry.scenes) {
@@ -171,11 +222,11 @@ function projectTargetForName(
   name: string,
   options: ExplicitTargetOptions,
 ): ProjectTarget {
-  const demos = loadVideoProjects(root, 'demos');
-  const videos = loadVideoProjects(root, 'videos');
+  const demos = loadDemoScenes(root);
   if (demos.has(name)) {
-    return { kind: 'demos', name };
+    return { kind: 'demos', name: 'demos', scenes: [name] };
   }
+  const videos = loadVideoProjects(root, 'videos');
   if (!options.demosOnly && videos.has(name)) {
     return { kind: 'videos', name };
   }
@@ -206,12 +257,16 @@ function sceneTargetForPath(root: string, name: string): SceneTarget {
   const projectDir = findProjectDir(entry);
   const rel = relative(root, projectDir).split('\\').join('/');
   const parts = rel.split('/');
-  if (parts.length < 2 || (parts[0] !== 'demos' && parts[0] !== 'videos')) {
-    throw new Error(`Scene entry "${name}" must live under demos/<name>/ or videos/<name>/`);
+  if (parts[0] === 'demos' && parts.length === 1) {
+    const scene = sceneNameForEntry(entry, projectDir);
+    return { project: 'demos', kind: 'demos', scene, entry, projectDir };
+  }
+  if (parts.length < 2 || parts[0] !== 'videos') {
+    throw new Error(`Scene entry "${name}" must live under demos/ or videos/<name>/`);
   }
   return {
     project: parts[1]!,
-    kind: parts[0],
+    kind: 'videos',
     scene: sceneNameForEntry(entry, projectDir),
     entry,
     projectDir,
@@ -236,26 +291,13 @@ export function resolveExplicitScenes(
 }
 
 export function resolveAllScenes(root: string): SceneTarget[] {
-  const demos = [...loadVideoProjects(root, 'demos').keys()].map((name) => ({
-    kind: 'demos' as const,
-    name,
-  }));
   const videos = [...loadVideoProjects(root, 'videos').keys()].map((name) => ({
     kind: 'videos' as const,
     name,
   }));
-  return sceneTargetsForProjects(root, [...demos, ...videos]);
+  return sceneTargetsForProjects(root, [{ kind: 'demos', name: 'demos' }, ...videos]);
 }
 
 export function resolveActiveDemoScenes(root: string): SceneTarget[] {
-  const parsed = JSON.parse(readFileSync(resolve(root, 'demos.json'), 'utf8')) as {
-    active?: unknown;
-  };
-  const active = Array.isArray(parsed.active)
-    ? parsed.active.filter((name): name is string => typeof name === 'string')
-    : [];
-  return sceneTargetsForProjects(
-    root,
-    active.map((name) => ({ kind: 'demos' as const, name })),
-  );
+  return demoSceneTargets(root, undefined);
 }

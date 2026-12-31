@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 
 export interface BrowserBundleRequest {
   cache: string;
@@ -18,6 +18,15 @@ export function browserBundleSource(params: {
   install: string;
 }): string {
   return `import { ${params.install} } from ${JSON.stringify(params.runtime)};\nimport scene from ${JSON.stringify(params.entry)};\n${params.install}(scene);\n`;
+}
+
+export function sceneBaseDir(projectDir: string, entry: string): string {
+  const rel = relative(projectDir, resolve(entry)).split(sep).join('/');
+  const marker = rel.indexOf('/src/');
+  if (marker <= 0) {
+    return resolve(projectDir);
+  }
+  return resolve(projectDir, rel.slice(0, marker));
 }
 
 export function bundleCacheDir(projectDir: string, cache: string, entry: string): string {

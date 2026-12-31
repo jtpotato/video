@@ -10,7 +10,7 @@ import type { Camera } from '../core/camera.ts';
 import type { TextRunRecord } from '../core/canvas-probe.ts';
 import type { LabelRecord, TimeRefUse } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
-import { browserBundleSource, buildBrowserBundle } from './browser-bundle.ts';
+import { browserBundleSource, buildBrowserBundle, sceneBaseDir } from './browser-bundle.ts';
 import {
   type Cdp,
   type ChromeHost,
@@ -145,12 +145,22 @@ function buildBundle(entry: string, projectDir: string): Promise<string> {
   });
 }
 
-function staticResponse(projectDir: string, pathname: string): Response {
+function staticFile(projectDir: string, sceneBase: string, pathname: string): string | undefined {
+  for (const base of [sceneBase, projectDir]) {
+    const file = resolve(base, `.${pathname}`);
+    if (file.startsWith(base + sep) && existsSync(file)) {
+      return file;
+    }
+  }
+  return undefined;
+}
+
+function staticResponse(projectDir: string, sceneBase: string, pathname: string): Response {
   if (!pathname.startsWith('/src/') && !pathname.startsWith('/assets/')) {
     return new Response('Not found', { status: 404 });
   }
-  const file = resolve(projectDir, `.${pathname}`);
-  if (!file.startsWith(projectDir + sep) || !existsSync(file)) {
+  const file = staticFile(projectDir, sceneBase, pathname);
+  if (!file) {
     return new Response('Not found', { status: 404 });
   }
   return new Response(Bun.file(file));
@@ -201,7 +211,11 @@ function deliver(server: FrameServer, request: Request, url: URL): Promise<Respo
   });
 }
 
-function startServer(params: { projectDir: string; bundle: string }): FrameServer {
+function startServer(params: {
+  projectDir: string;
+  sceneBase: string;
+  bundle: string;
+}): FrameServer {
   const server: FrameServer = { url: '', pending: new Map(), stop() {} };
   const instance = Bun.serve({
     hostname: '127.0.0.1',
@@ -220,7 +234,7 @@ function startServer(params: { projectDir: string; bundle: string }): FrameServe
       if (url.pathname.startsWith('/fonts/')) {
         return fontResponse(url.pathname);
       }
-      return staticResponse(params.projectDir, url.pathname);
+      return staticResponse(params.projectDir, params.sceneBase, url.pathname);
     },
   });
   server.url = `http://localhost:${instance.port}`;
@@ -336,7 +350,8 @@ async function openSession(entry: string, projectDir: string): Promise<FrameSess
   if (hostResult.status === 'rejected') {
     throw new Error('Browser frame session failed to start', { cause: hostResult.reason });
   }
-  const server = startServer({ projectDir, bundle: bundleResult.value });
+  const sceneBase = sceneBaseDir(projectDir, entry);
+  const server = startServer({ projectDir, sceneBase, bundle: bundleResult.value });
   try {
     const sessionId = await openPage(hostResult.value.cdp, `${server.url}/`);
     return { chrome: hostResult.value, server, sessionId, nextToken: 1 };

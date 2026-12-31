@@ -8,99 +8,85 @@ video/
 │   ├── workflows/
 │   │   └── ci.yml
 │   └── dependabot.yml
-├── demos/                                       # Marketing demo samples, separate from videos/* (see demos.json)
+├── demos/                                       # Single @video/demos project: marketing demo scenes in demos/scenes.json
 │   ├── city-sun/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── city.ts                      # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
-│   │   │   ├── shaders/
-│   │   │   │   ├── city-shadow.frag.glsl
-│   │   │   │   ├── city-shadow.vert.glsl
-│   │   │   │   ├── city.frag.glsl
-│   │   │   │   ├── city.vert.glsl
-│   │   │   │   ├── contracts.ts                 # City-sun GLSL stage interfaces, checked against .glsl declarations by lint:shaders
-│   │   │   │   └── sources.generated.ts
-│   │   │   ├── city-geometry.ts                 # City-sun 3D geometry: origin-relative meshes, perspective camera, sun light matrix, world-space window grid
-│   │   │   ├── city-gl.ts                       # City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite
-│   │   │   ├── city-shader.ts                   # City-sun WebGL2 shader sources: generated GLSL files for the shadow and perspective passes
-│   │   │   ├── city.ts                          # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
-│   │   │   ├── color.ts                         # Colour helpers for the city-sun grade
-│   │   │   ├── model.ts                         # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
-│   │   │   ├── sky.ts                           # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
-│   │   │   └── video.ts                         # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── city.ts                      # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
+│   │       ├── shaders/
+│   │       │   ├── city-shadow.frag.glsl
+│   │       │   ├── city-shadow.vert.glsl
+│   │       │   ├── city.frag.glsl
+│   │       │   ├── city.vert.glsl
+│   │       │   ├── contracts.ts                 # City-sun GLSL stage interfaces, checked against .glsl declarations by lint:shaders
+│   │       │   └── sources.generated.ts
+│   │       ├── city-geometry.ts                 # City-sun 3D geometry: origin-relative meshes, perspective camera, sun light matrix, world-space window grid
+│   │       ├── city-gl.ts                       # City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite
+│   │       ├── city-shader.ts                   # City-sun WebGL2 shader sources: generated GLSL files for the shadow and perspective passes
+│   │       ├── city.ts                          # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
+│   │       ├── color.ts                         # Colour helpers for the city-sun grade
+│   │       ├── model.ts                         # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
+│   │       ├── sky.ts                           # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
+│   │       └── video.ts                         # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   ├── code-to-video/
-│   │   ├── src/
-│   │   │   ├── editor.ts                        # Demo: code-to-video — tokenized editor pane, masthead, captions, and progress
-│   │   │   ├── endcard.ts                       # Demo: code-to-video — outro scrim, title, self-typing render command, and credits
-│   │   │   ├── map.ts                           # Demo: code-to-video — lit basemap, route, city stops, arrival pulse, and map title
-│   │   │   ├── paint.ts                         # Demo: code-to-video — cached gradient and panel surfaces drawn as direct blits
-│   │   │   ├── source.ts                        # Demo: code-to-video — the snippet this demo types out as its own source
-│   │   │   ├── stage.ts                         # Demo: code-to-video — stage geometry, photographic framing, and lighting
-│   │   │   ├── timeline.ts                      # Demo: code-to-video — cues, typing pace, and outro timing
-│   │   │   └── video.ts                         # Demo: code-to-video — a snippet types itself out beside the frame it renders
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── editor.ts                        # Demo: code-to-video — tokenized editor pane, masthead, captions, and progress
+│   │       ├── endcard.ts                       # Demo: code-to-video — outro scrim, title, self-typing render command, and credits
+│   │       ├── map.ts                           # Demo: code-to-video — lit basemap, route, city stops, arrival pulse, and map title
+│   │       ├── paint.ts                         # Demo: code-to-video — cached gradient and panel surfaces drawn as direct blits
+│   │       ├── source.ts                        # Demo: code-to-video — the snippet this demo types out as its own source
+│   │       ├── stage.ts                         # Demo: code-to-video — stage geometry, photographic framing, and lighting
+│   │       ├── timeline.ts                      # Demo: code-to-video — cues, typing pace, and outro timing
+│   │       └── video.ts                         # Demo: code-to-video — a snippet types itself out beside the frame it renders
 │   ├── earth-at-night/
-│   │   ├── src/
-│   │   │   ├── camera.ts                        # Constant-FOV dolly camera for earth-at-night: fixed lens pushing in on the lit hemisphere
-│   │   │   ├── labels.ts                        # De-collided night-city chips and leaders for earth-at-night
-│   │   │   └── video.ts                         # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── camera.ts                        # Constant-FOV dolly camera for earth-at-night: fixed lens pushing in on the lit hemisphere
+│   │       ├── labels.ts                        # De-collided night-city chips and leaders for earth-at-night
+│   │       └── video.ts                         # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
 │   ├── hello/
-│   │   ├── src/
-│   │   │   └── video.ts                         # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
-│   │   └── package.json
+│   │   └── src/
+│   │       └── video.ts                         # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
 │   ├── map-styles/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── basemap.ts                   # Demo dataset: declared OSM basemap for one dense Melbourne street block
-│   │   │   └── video.ts                         # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── basemap.ts                   # Demo dataset: declared OSM basemap for one dense Melbourne street block
+│   │       └── video.ts                         # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
 │   ├── quake-film/
 │   │   ├── scripts/
 │   │   │   └── fetch-earth.sh
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── quakes.ts                    # Declared USGS earthquake dataset for the quake-film demo
-│   │   │   ├── film.ts                          # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
-│   │   │   ├── overlay.ts                       # Quake glow cores, great-circle ripple fronts, and a quiet starfield
-│   │   │   ├── quakes.ts                        # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
-│   │   │   ├── type.ts                          # Quake film typography: title block, running date, largest-quake ledger, callout, end card
-│   │   │   └── video.ts                         # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── quakes.ts                    # Declared USGS earthquake dataset for the quake-film demo
+│   │       ├── film.ts                          # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
+│   │       ├── overlay.ts                       # Quake glow cores, great-circle ripple fronts, and a quiet starfield
+│   │       ├── quakes.ts                        # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
+│   │       ├── type.ts                          # Quake film typography: title block, running date, largest-quake ledger, callout, end card
+│   │       └── video.ts                         # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
 │   ├── quake-pulse/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── quakes.ts                    # Declared USGS earthquake dataset for the quake-pulse demo
-│   │   │   └── video.ts                         # Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet
-│   │   ├── package.json
-│   │   └── scenes.json
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── quakes.ts                    # Declared USGS earthquake dataset for the quake-pulse demo
+│   │       └── video.ts                         # Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet
 │   ├── seoul-busan/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   └── route.ts                     # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
-│   │   │   ├── camera.ts                        # Seoul–Busan camera: 90 mm lens framing where focus distance sets the zoom, cubic-bezier moved
-│   │   │   ├── ease.ts                          # Seoul–Busan easing: the cubic-bezier camera curve and a clamped ramp shared by camera and type
-│   │   │   ├── theme.ts                         # Seoul–Busan demo palette, type stack, and editorial theme
-│   │   │   ├── trip.ts                          # Seoul–Busan journey: KTX path, stop fractions, and progress timing
-│   │   │   ├── type.ts                          # Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale
-│   │   │   └── video.ts                         # Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route
-│   │   ├── package.json
-│   │   └── scenes.json
-│   └── world-cities/
-│       ├── scripts/
-│       │   └── fetch-night-lights.ts            # Fetches the NASA Black Marble VIIRS night-lights mosaic into the demo data cache
-│       ├── src/
-│       │   ├── data/
-│       │   │   └── night-lights.ts              # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
-│       │   ├── plates.ts                        # Demo helper: cached dark glass plate sprites for world-cities callouts
-│       │   └── video.ts                         # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
-│       └── package.json
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── route.ts                     # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
+│   │       ├── camera.ts                        # Seoul–Busan camera: 90 mm lens framing where focus distance sets the zoom, cubic-bezier moved
+│   │       ├── ease.ts                          # Seoul–Busan easing: the cubic-bezier camera curve and a clamped ramp shared by camera and type
+│   │       ├── theme.ts                         # Seoul–Busan demo palette, type stack, and editorial theme
+│   │       ├── trip.ts                          # Seoul–Busan journey: KTX path, stop fractions, and progress timing
+│   │       ├── type.ts                          # Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale
+│   │       └── video.ts                         # Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route
+│   ├── world-cities/
+│   │   ├── scripts/
+│   │   │   └── fetch-night-lights.ts            # Fetches the NASA Black Marble VIIRS night-lights mosaic into the demo data cache
+│   │   └── src/
+│   │       ├── data/
+│   │       │   └── night-lights.ts              # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
+│   │       ├── plates.ts                        # Demo helper: cached dark glass plate sprites for world-cities callouts
+│   │       └── video.ts                         # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
+│   ├── package.json
+│   └── scenes.json                              # Scene registry for the nine demos served by one preview server
 ├── docs/
 │   ├── examples/                                # Generated example pages from examples/ (do not edit by hand)
 │   │   ├── animatable.md
@@ -465,7 +451,6 @@ video/
 ├── README.md                                    # Project overview, quick start, and rendering diagram
 ├── bun.lock                                     # Locked dependency versions
 ├── bunfig.toml
-├── demos.json                                   # Active demo projects included in root demo:* scripts
 ├── package.json                                 # Workspaces, scripts, and devDependencies
 ├── tests/                                       # bun test suite (unit + Skia smoke checks)
 ├── tsconfig.base.json                           # Shared strict TS options (including the "bun" condition)

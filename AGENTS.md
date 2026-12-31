@@ -80,7 +80,7 @@ preview with a scene switcher. Direct CLI (from a video directory):
 Default loop: `bun run verify [target...] [--changed [base]]` = cheap gates
 (`bun run check`: lint incl. docs, typecheck, tests) + fast render smoke on the scenes
 affected by `git diff` vs base (project files → that project's scenes; `packages/`,
-`scripts/`, root configs → representative demos in `demos.json`). Smoke renders 5
+`scripts/`, root configs → representative demo scenes). Smoke renders 5
 full-res sampled frames per scene through the browser host and asserts each renders
 without error, finite size, non-blank (`bun run smoke <target>`, `bun run demo:smoke
 <name>`, `--all`, `--list`). Legacy probe/sweep/label rules are opt-in via `--audit`

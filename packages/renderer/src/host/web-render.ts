@@ -7,7 +7,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { browserBundleSource, buildBrowserBundle } from './browser-bundle.ts';
+import { browserBundleSource, buildBrowserBundle, sceneBaseDir } from './browser-bundle.ts';
 import type { ExportRequest, ExportResult } from './browser-export.ts';
 
 interface WebProgress {
@@ -260,12 +260,22 @@ function buildBundle(entry: string, projectDir: string): Promise<string> {
   });
 }
 
-function staticResponse(projectDir: string, pathname: string): Response {
+function staticFile(projectDir: string, sceneBase: string, pathname: string): string | undefined {
+  for (const base of [sceneBase, projectDir]) {
+    const file = resolve(base, `.${pathname}`);
+    if (file.startsWith(base + sep) && existsSync(file)) {
+      return file;
+    }
+  }
+  return undefined;
+}
+
+function staticResponse(projectDir: string, sceneBase: string, pathname: string): Response {
   if (!pathname.startsWith('/src/') && !pathname.startsWith('/assets/')) {
     return new Response('Not found', { status: 404 });
   }
-  const file = resolve(projectDir, `.${pathname}`);
-  if (!file.startsWith(projectDir + sep) || !existsSync(file)) {
+  const file = staticFile(projectDir, sceneBase, pathname);
+  if (!file) {
     return new Response('Not found', { status: 404 });
   }
   return new Response(Bun.file(file));
@@ -302,6 +312,7 @@ function handleExportPost(
 
 function startServer(params: {
   projectDir: string;
+  sceneBase: string;
   bundle: string;
   html: string;
   pages: number;
@@ -330,7 +341,7 @@ function startServer(params: {
       if (url.pathname.startsWith('/fonts/')) {
         return fontResponse(url.pathname);
       }
-      return staticResponse(params.projectDir, url.pathname);
+      return staticResponse(params.projectDir, params.sceneBase, url.pathname);
     },
   });
   server.url = `http://localhost:${instance.port}`;
@@ -716,6 +727,7 @@ async function startPages(params: {
   let report = () => {};
   const server = startServer({
     projectDir: params.options.projectDir,
+    sceneBase: sceneBaseDir(params.options.projectDir, params.options.entry),
     bundle: params.bundle,
     html: exportPageHtml(),
     pages: params.pages,

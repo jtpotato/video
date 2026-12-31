@@ -40,11 +40,7 @@ export async function loadProjectImage(
   metaUrl: string | URL,
   options: OptionalImageOptions = {},
 ): Promise<CanvasImageSource | undefined> {
-  const source =
-    typeof document !== 'undefined'
-      ? new URL(`/assets/${name}`, document.baseURI).href
-      : new URL(`../assets/${name}`, metaUrl);
-  return loadOptionalImage(source, options);
+  return loadOptionalImage(new URL(`../assets/${name}`, metaUrl), options);
 }
 
 export async function loadOptionalImage(

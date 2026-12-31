@@ -1,4 +1,0 @@
-{
-  "default": "seoul-busan",
-  "scenes": { "seoul-busan": "src/video.ts" }
-}

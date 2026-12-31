@@ -2,7 +2,7 @@
 
 import './font-env.ts';
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1371,19 +1371,18 @@ function parseQaArgs(argv: string[]): QaCliArgs {
 }
 
 const QA_USAGE =
-  'Usage: bun packages/renderer/src/host/qa.ts [demo|entry...] [--from s] [--to s] [--full] [--json]\n' +
-  '       With no targets, runs every active demo in demos.json.\n' +
+  'Usage: bun packages/renderer/src/host/qa.ts [demo-scene|entry...] [--from s] [--to s] [--full] [--json]\n' +
+  '       With no targets, runs every demo scene in demos/scenes.json.\n' +
   '       Default samples every 4th frame (~8 fps); --full checks every frame for flash/shimmer accuracy.';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
+const DEMOS_DIR = resolve(REPO_ROOT, 'demos');
 
 function activeDemos(): string[] {
-  const path = resolve(REPO_ROOT, 'demos.json');
-  if (!existsSync(path)) {
+  if (!existsSync(resolve(DEMOS_DIR, 'scenes.json'))) {
     return [];
   }
-  const parsed = JSON.parse(readFileSync(path, 'utf8')) as { active?: string[] };
-  return parsed.active ?? [];
+  return loadSceneRegistry(DEMOS_DIR).scenes.map((scene) => scene.name);
 }
 
 interface QaEntry {
@@ -1393,13 +1392,13 @@ interface QaEntry {
 }
 
 function demoEntries(name: string): QaEntry[] {
-  const dir = resolve(REPO_ROOT, 'demos', name);
-  const registry = loadSceneRegistry(dir);
-  return registry.scenes.map((scene) => ({
-    scene: scene.name,
-    path: resolve(dir, scene.entry),
-    projectDir: dir,
-  }));
+  const registry = loadSceneRegistry(DEMOS_DIR);
+  const scene = registry.scenes.find((item) => item.name === name);
+  if (!scene) {
+    const available = registry.scenes.map((item) => item.name).join(', ');
+    throw new Error(`Unknown demo scene "${name}" (available: ${available})`);
+  }
+  return [{ scene: scene.name, path: resolve(DEMOS_DIR, scene.entry), projectDir: DEMOS_DIR }];
 }
 
 function projectDirFor(entryPath: string): string {

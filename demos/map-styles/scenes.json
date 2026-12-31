@@ -1,4 +1,0 @@
-{
-  "default": "map-styles",
-  "scenes": { "map-styles": "src/video.ts" }
-}

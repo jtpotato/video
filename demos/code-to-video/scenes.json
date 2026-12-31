@@ -1,6 +1,0 @@
-{
-  "default": "code-to-video",
-  "scenes": {
-    "code-to-video": "src/video.ts"
-  }
-}

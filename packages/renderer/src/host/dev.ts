@@ -11,7 +11,7 @@ import { registerHostPlatform } from './platform.ts';
 import { createPreviewOpenServer, OPEN_ROUTE } from './preview-open.ts';
 import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
-import { prefetchScenes } from './scenes.ts';
+import { loadSceneRegistry, prefetchScenes } from './scenes.ts';
 
 function flagValue(args: string[], flag: string): string | undefined {
   const index = args.indexOf(flag);
@@ -22,8 +22,21 @@ function positionalArg(args: string[], flags: string[]): string | undefined {
   return args.find((arg, index) => !arg.startsWith('--') && !flags.includes(args[index - 1] ?? ''));
 }
 
+function resolveInitialScene(root: string, requested: string | undefined): string | undefined {
+  if (requested === undefined) {
+    return undefined;
+  }
+  const registry = loadSceneRegistry(root);
+  const match = registry.scenes.find((scene) => scene.name === requested);
+  if (!match) {
+    const available = registry.scenes.map((scene) => scene.name).join(', ');
+    throw new Error(`Unknown scene "${requested}" (available: ${available})`);
+  }
+  return match.name;
+}
+
 const args = process.argv.slice(2);
-const portText = flagValue(args, '--port') ?? positionalArg(args, ['--port']) ?? '5174';
+const portText = flagValue(args, '--port') ?? positionalArg(args, ['--port', '--scene']) ?? '5174';
 const port = Number(portText);
 if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error(`Invalid port: ${portText ?? '(missing)'}`);
@@ -31,6 +44,7 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
 
 registerHostPlatform();
 const root = process.cwd();
+const scene = resolveInitialScene(root, flagValue(args, '--scene'));
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
 const { htmlPath } = resolvePreviewPage(root);
 const { default: page } = await import(pathToFileURL(htmlPath).href);
@@ -155,4 +169,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-console.log(`Preview ready at http://localhost:${server.port}`);
+const query = scene === undefined ? '' : `/?scene=${encodeURIComponent(scene)}`;
+console.log(`Preview ready at http://localhost:${server.port}${query}`);

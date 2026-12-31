@@ -3,20 +3,15 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadSceneRegistry } from '../packages/renderer/src/host/scenes.ts';
+import { loadDemoScenes } from './run-videos.ts';
 import { readRepresentativeDemos } from './verify-scope.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MIN_FPS = 60;
 
 function suiteEntries(): string[] {
-  return readRepresentativeDemos(ROOT).map((name) => {
-    const dir = resolve(ROOT, 'demos', name);
-    const registry = loadSceneRegistry(dir);
-    const scene =
-      registry.scenes.find((item) => item.name === registry.defaultScene) ?? registry.scenes[0]!;
-    return resolve(dir, scene.entry);
-  });
+  const demos = loadDemoScenes(ROOT);
+  return readRepresentativeDemos(ROOT).map((name) => demos.get(name)!.path);
 }
 
 function suiteArgs(entries: readonly string[]): string[] {

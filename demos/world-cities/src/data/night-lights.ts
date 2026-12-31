@@ -22,9 +22,6 @@ function imageSize(image: CanvasImageSource): { width: number; height: number } 
 }
 
 function cachedSource(): string | URL {
-  if (typeof document !== 'undefined') {
-    return new URL('/src/data/black-marble.png', document.baseURI).href;
-  }
   return new URL('./black-marble.png', import.meta.url);
 }
 

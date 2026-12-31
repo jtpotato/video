@@ -15,72 +15,8 @@
         "typescript": "7.1.2",
       },
     },
-    "demos/city-sun": {
-      "name": "@video/demo-city-sun",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/code-to-video": {
-      "name": "@video/demo-code-to-video",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/earth-at-night": {
-      "name": "@video/demo-earth-at-night",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/hello": {
-      "name": "@video/demo-hello",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/map-styles": {
-      "name": "@video/demo-map-styles",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/quake-film": {
-      "name": "@video/demo-quake-film",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/quake-pulse": {
-      "name": "@video/demo-quake-pulse",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/seoul-busan": {
-      "name": "@video/demo-seoul-busan",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/data": "workspace:*",
-        "@video/renderer": "workspace:*",
-      },
-    },
-    "demos/world-cities": {
-      "name": "@video/demo-world-cities",
+    "demos": {
+      "name": "@video/demos",
       "version": "0.1.0",
       "dependencies": {
         "@video/data": "workspace:*",
@@ -226,23 +162,7 @@
 
     "@video/data": ["@video/data@workspace:packages/data"],
 
-    "@video/demo-city-sun": ["@video/demo-city-sun@workspace:demos/city-sun"],
-
-    "@video/demo-code-to-video": ["@video/demo-code-to-video@workspace:demos/code-to-video"],
-
-    "@video/demo-earth-at-night": ["@video/demo-earth-at-night@workspace:demos/earth-at-night"],
-
-    "@video/demo-hello": ["@video/demo-hello@workspace:demos/hello"],
-
-    "@video/demo-map-styles": ["@video/demo-map-styles@workspace:demos/map-styles"],
-
-    "@video/demo-quake-film": ["@video/demo-quake-film@workspace:demos/quake-film"],
-
-    "@video/demo-quake-pulse": ["@video/demo-quake-pulse@workspace:demos/quake-pulse"],
-
-    "@video/demo-seoul-busan": ["@video/demo-seoul-busan@workspace:demos/seoul-busan"],
-
-    "@video/demo-world-cities": ["@video/demo-world-cities@workspace:demos/world-cities"],
+    "@video/demos": ["@video/demos@workspace:demos"],
 
     "@video/genshin-visions-port": ["@video/genshin-visions-port@workspace:videos/genshin-visions-port"],
 

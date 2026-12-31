@@ -37,6 +37,26 @@ a `defineScene()` definition (when it loads data) or a plain `video()` spec
 (data-free). `videos/*/src/data/*.json` and `assets/` are gitignored; commit the
 loader modules, not the fetched data.
 
+### The demos project
+
+The nine marketing demos are scenes of one `@video/demos` project (`demos/package.json`
+plus `demos/scenes.json`), not separate projects. Each demo keeps its code, data cache,
+and assets in `demos/<name>/src/` (or `demos/<name>/assets/`), while the project
+directory for output, preview, and rendering is `demos/`:
+
+```bash
+bun run demo:dev [scene]     # one preview server, all nine scenes in the switcher
+bun run demo:still hello     # demos/output/still-*.png
+bun run demo:verify [scene]  # checks + contact sheets under demos/output/
+bun run demo:cache [demo]    # copy gitignored caches from the main checkout
+```
+
+Scene names match their `scenes.json` keys; the CLI accepts those names directly
+(`bun packages/renderer/src/host/cli.ts quake-film --still 6` from `demos/`). The browser
+host serves each scene's `/src/` and `/assets/` from its own demo folder, so
+`datasets(import.meta.url)` caches, `loadOptionalImage`, and
+`new URL('../assets/...', import.meta.url)` keep working under the shared project root.
+
 ## 2. Minimal scene
 
 A data-free scene is a plain `video()` spec:
@@ -592,8 +612,8 @@ prefix? })` formats `[severity] kind (video, t=…s): message — hint`.
     against the base ref (`--changed [base]`, default upstream → `origin/main` →
     `main` → `HEAD~1`): a demo/video project file selects that project's scenes,
     library/config files (`packages/`, `scripts/`, root configs) select the
-    representative demos in `demos.json` (`city-sun`, `earth-at-night`,
-    `quake-film`, `map-styles`), and docs/tests/examples select none. `--list`
+    representative demo scenes (`city-sun`, `earth-at-night`, `quake-film`,
+    `map-styles`), and docs/tests/examples select none. `--list`
     prints resolved scene entries; `--list --projects` prints project names for
     `data:fetch`.
   - `bun run verify [args]` runs the cheap gates (`bun run check`: lint including

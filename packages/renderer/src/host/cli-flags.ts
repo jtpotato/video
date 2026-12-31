@@ -23,7 +23,7 @@ export const SMOKE_CLI_USAGE = [
   'Usage: bun scripts/smoke.ts [target...] [--changed [base]] [--all] [--demos] [--samples n] [--audit] [--list] [--help]',
   '       bun scripts/smoke.ts --changed [base] --projects',
   '       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).',
-  '       Library changes (packages/, scripts/, configs) smoke the representative demos in demos.json.',
+  '       Library changes (packages/, scripts/, configs) smoke the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).',
   '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet); QA stays demo:qa.',
 ].join('\n');
 
@@ -260,7 +260,7 @@ export const SMOKE_CLI_FLAGS: readonly CliFlag[] = [
     flag: '--changed',
     value: '[base]',
     description:
-      'Resolve affected scenes from `git diff` against `base` (default: upstream, origin/main, main, then HEAD~1); library changes select the representative demos in demos.json.',
+      'Resolve affected scenes from `git diff` against `base` (default: upstream, origin/main, main, then HEAD~1); library changes select the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).',
   },
   {
     flag: '--base',
@@ -275,7 +275,7 @@ export const SMOKE_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--demos',
     description:
-      'Target demos/<name> projects only; with no targets, smoke every active demo in demos.json.',
+      'Target demo scenes only; with no targets, smoke every scene in demos/scenes.json.',
   },
   {
     flag: '--samples',
