@@ -25,6 +25,8 @@ const EDGE_SOFT = 0.5 * RENDER_SCALE;
 const SLOT_STEP = 64;
 const MAX_SLOTS = 4;
 const MAX_LUTS = 8;
+const DAY_EDGE = -0.1;
+const NIGHT_EDGE = 0.06;
 
 export interface EarthSunClock {
   at: string;
@@ -99,7 +101,6 @@ interface EarthGrid {
 
 interface PackedTex {
   tex: Uint32Array;
-  glow: Uint8Array;
   w: number;
   h: number;
   stride: number;
@@ -108,7 +109,6 @@ interface PackedTex {
 
 interface TexView {
   tex: Uint32Array;
-  glow: Uint8Array;
   lut: Float32Array;
   w: number;
   h2: number;
@@ -118,19 +118,11 @@ interface TexView {
   sy: number;
 }
 
-interface Limb {
-  r: Float32Array;
-  g: Float32Array;
-  b: Float32Array;
-}
-
 interface Cell {
-  row: number;
-  rowOffset: number;
-  bloomRow: number;
+  ro: number;
+  br: number;
   gi: number;
   start: number;
-  end: number;
   off: number;
   fx: number;
   sfx: number;
@@ -138,6 +130,12 @@ interface Cell {
   sfy: number;
   cs: number;
   scs: number;
+  lr: number;
+  lg: number;
+  lb: number;
+  slr: number;
+  slg: number;
+  slb: number;
 }
 
 interface Span {
@@ -165,8 +163,8 @@ interface EarthSlot {
   emitter: Float32Array;
   temp: Float32Array;
   blurred: Float32Array;
-  limb: Limb;
-  zeroLimb: Limb;
+  rowStart: Int32Array;
+  rowEnd: Int32Array;
   bloomW: number;
   bloomH: number;
 }
@@ -196,8 +194,6 @@ interface EarthScene extends EarthGeom {
   grid: EarthGrid;
   cell: Cell;
   span: Span;
-  limb: Limb;
-  zeroLimb: Limb;
   day?: TexView;
   night?: TexView;
   emitter: Float32Array;
@@ -206,8 +202,22 @@ interface EarthScene extends EarthGeom {
   bloomW: number;
   bloomH: number;
   bloomGain: number;
+  bloomRow: BloomRow;
   gridW: number;
   gridH: number;
+  plan: CellPlan;
+  dayRange: Range;
+  nightRange: Range;
+}
+
+interface CellPlan {
+  gi: number;
+  start: number;
+  len: number;
+  cs0: number;
+  scs: number;
+  day: boolean;
+  night: boolean;
 }
 
 interface SceneParts {
@@ -219,6 +229,11 @@ interface SceneParts {
   rw: number;
   rh: number;
   halo: number;
+}
+
+interface Range {
+  a: number;
+  b: number;
 }
 
 const slots = new Map<string, EarthSlot>();
@@ -344,12 +359,12 @@ function packRow(raster: RasterPixels, row: number, dest: PackedTex, night: bool
       }
     }
     const inv = 1 / ((sx1 - sx0) * (sy1 - sy0));
-    dest.tex[out + x] =
-      (r * inv + 0.5) | 0 | (((g * inv + 0.5) | 0) << 8) | (((b * inv + 0.5) | 0) << 16);
+    let texel = (r * inv + 0.5) | 0 | (((g * inv + 0.5) | 0) << 8) | (((b * inv + 0.5) | 0) << 16);
     if (night) {
       const glow = Math.max(0, peak / 765 - GLOW_FLOOR) * GLOW_SCALE;
-      dest.glow[out + x] = Math.min(255, (glow * 255 + 0.5) | 0);
+      texel |= Math.min(255, (glow * 255 + 0.5) | 0) << 24;
     }
+    dest.tex[out + x] = texel;
   }
 }
 
@@ -360,9 +375,7 @@ function packWrap(dest: PackedTex): void {
   for (let y = 0; y < dest.h; y++) {
     const row = y * dest.stride;
     for (let x = dest.w; x < dest.stride; x++) {
-      const from = row + (x - dest.w);
-      dest.tex[row + x] = dest.tex[from]!;
-      dest.glow[row + x] = dest.glow[from]!;
+      dest.tex[row + x] = dest.tex[row + (x - dest.w)]!;
     }
   }
 }
@@ -376,10 +389,8 @@ function packRaster(raster: RasterPixels, night: boolean): PackedTex {
   const w = Math.min(TEX_WIDTH, raster.width);
   const h = Math.max(1, Math.round((raster.height * w) / raster.width));
   const stride = nextPow2(w);
-  const size = stride * h;
   const packed: PackedTex = {
-    tex: new Uint32Array(size),
-    glow: new Uint8Array(size),
+    tex: new Uint32Array(stride * h),
     w,
     h,
     stride,
@@ -405,11 +416,11 @@ function lightingLuts(dayGain: number, nightGain: number, exposure: number): Ear
     const c = -1 + (2 * i) / LUT_SIZE;
     const shade = 0.04 + 0.96 * Math.pow(Math.max(0, c), 0.62);
     const warm = 1 - smooth(0, 0.3, c);
-    const gain = shade * smooth(-0.1, 0.12, c) * dayGain * exposure;
+    const gain = shade * smooth(DAY_EDGE, 0.12, c) * dayGain * exposure;
     day[i * 4] = gain * (1 + 0.1 * warm);
     day[i * 4 + 1] = gain * (1 - 0.2 * warm) * INV256;
     day[i * 4 + 2] = gain * (1 - 0.46 * warm);
-    const nightAt = (1 - smooth(-0.2, 0.06, c)) * nightGain * exposure;
+    const nightAt = (1 - smooth(-0.2, NIGHT_EDGE, c)) * nightGain * exposure;
     night[i * 4] = nightAt;
     night[i * 4 + 1] = nightAt * INV256;
     night[i * 4 + 2] = nightAt;
@@ -470,8 +481,8 @@ function makeSlot(capW: number, capH: number): EarthSlot | undefined {
     emitter: new Float32Array(bloomSize),
     temp: new Float32Array(bloomSize),
     blurred: new Float32Array(bloomSize),
-    limb: { r: new Float32Array(capW), g: new Float32Array(capW), b: new Float32Array(capW) },
-    zeroLimb: { r: new Float32Array(capW), g: new Float32Array(capW), b: new Float32Array(capW) },
+    rowStart: new Int32Array(capH),
+    rowEnd: new Int32Array(capH),
     bloomW,
     bloomH,
   };
@@ -607,32 +618,6 @@ function cellIndex(col: number): number {
   return ((col + CELL / 2) * INV_CELL) | 0;
 }
 
-function fillLimb(scene: EarthScene): void {
-  const { grid, limb, span } = scene;
-  const gi0 = cellIndex(span.c0);
-  const gi1 = cellIndex(span.c1 - 1);
-  for (let gi = gi0; gi <= gi1; gi++) {
-    const cellStart = gi * CELL - CELL / 2;
-    const start = Math.max(span.c0, cellStart);
-    const end = Math.min(span.c1, cellStart + CELL);
-    const off = start - cellStart;
-    let lr = grid.lrA[gi]! + grid.lrS[gi]! * off;
-    let lg = grid.lgA[gi]! + grid.lgS[gi]! * off;
-    let lb = grid.lbA[gi]! + grid.lbS[gi]! * off;
-    const slr = grid.lrS[gi]!;
-    const slg = grid.lgS[gi]!;
-    const slb = grid.lbS[gi]!;
-    for (let col = start; col < end; col++) {
-      limb.r[col] = lr;
-      limb.g[col] = lg;
-      limb.b[col] = lb;
-      lr += slr;
-      lg += slg;
-      lb += slb;
-    }
-  }
-}
-
 function lutIndex(cosSun: number): number {
   const index = ((cosSun + 1) * LUT_HALF + 0.5) | 0;
   if (index < 0) {
@@ -645,81 +630,224 @@ function clampByte(value: number): number {
   return value > 255 ? 255 : value | 0;
 }
 
-function loadCell(scene: EarthScene, view: TexView): void {
+function loadCell(scene: EarthScene, view: TexView, col: number): void {
   const cell = scene.cell;
   const grid = scene.grid;
   const gi = cell.gi;
-  const off = cell.off;
+  const off = cell.off + (col - cell.start);
   const fx = (grid.fxA[gi]! + grid.fxS[gi]! * off) * view.sx;
   cell.fx = fx - Math.floor(fx / view.w) * view.w;
   cell.fy = (grid.fyA[gi]! + grid.fyS[gi]! * off) * view.sy;
+  cell.cs = grid.csA[gi]! + grid.csS[gi]! * off;
   cell.sfx = grid.fxS[gi]! * view.sx;
   cell.sfy = grid.fyS[gi]! * view.sy;
-  cell.cs = grid.csA[gi]! + grid.csS[gi]! * off;
   cell.scs = grid.csS[gi]!;
 }
 
-function shadeSegment(scene: EarthScene, view: TexView, limb: Limb): void {
+function loadLimb(scene: EarthScene, col: number): void {
   const cell = scene.cell;
-  const { rowOffset: ro, bloomRow } = cell;
-  let { fx, fy, cs } = cell;
-  const { tex, glow: gw, lut, mask, stride, h2 } = view;
-  const { r: lr, g: lg, b: lb } = limb;
-  const { out, emitter: em } = scene;
-  for (let col = cell.start; col < cell.end; col++) {
-    const k = lutIndex(cs) * 4;
-    const ix = fx | 0;
-    const tx = fx - ix;
-    const ix0 = ix & mask;
-    const ix1 = (ix + 1) & mask;
+  const grid = scene.grid;
+  const gi = cell.gi;
+  const off = cell.off + (col - cell.start);
+  cell.lr = grid.lrA[gi]! + grid.lrS[gi]! * off;
+  cell.lg = grid.lgA[gi]! + grid.lgS[gi]! * off;
+  cell.lb = grid.lbA[gi]! + grid.lbS[gi]! * off;
+  cell.slr = grid.lrS[gi]!;
+  cell.slg = grid.lgS[gi]!;
+  cell.slb = grid.lbS[gi]!;
+}
+
+function zeroLimb(scene: EarthScene): void {
+  const cell = scene.cell;
+  cell.lr = 0;
+  cell.lg = 0;
+  cell.lb = 0;
+  cell.slr = 0;
+  cell.slg = 0;
+  cell.slb = 0;
+}
+
+function blue(v: number): number {
+  return (v >>> 16) & 255;
+}
+
+function shadeDay(scene: EarthScene, view: TexView, start: number, end: number): void {
+  const { ro, sfx, sfy, scs, slr, slg, slb } = scene.cell;
+  let { fx, fy, cs, lr, lg, lb } = scene.cell;
+  const { tex, lut, mask, stride, h2 } = view;
+  const { out } = scene;
+  for (
+    let col = start;
+    col < end;
+    col++, fx += sfx, fy += sfy, cs += scs, lr += slr, lg += slg, lb += slb
+  ) {
+    const k = lutIndex(cs) * 4,
+      ix = fx | 0,
+      tx = fx - ix;
+    const ix0 = ix & mask,
+      ix1 = (ix + 1) & mask;
     const iy = fy < 0 ? 0 : fy >= h2 ? h2 : fy | 0;
     const r0 = iy * stride;
-    const r1 = r0 + stride;
-    const a = tex[r0 + ix0]! & 0xffffff;
-    const b = tex[r0 + ix1]! & 0xffffff;
-    const c = tex[r1 + ix0]! & 0xffffff;
-    const d = tex[r1 + ix1]! & 0xffffff;
-    const u = (1 - tx) * (1 - fy + iy);
-    const v = tx * (1 - fy + iy);
-    const s = (1 - tx) * (fy - iy);
-    const t = tx * (fy - iy);
-    const p = out[ro + col]!;
+    const a = tex[r0 + ix0]!,
+      b = tex[r0 + ix1]!;
+    const c = tex[r0 + stride + ix0]!,
+      d = tex[r0 + stride + ix1]!;
+    const u = (1 - tx) * (1 - fy + iy),
+      v = tx * (1 - fy + iy);
+    const s = (1 - tx) * (fy - iy),
+      t = tx * (fy - iy);
     const sr = (a & 255) * u + (b & 255) * v + (c & 255) * s + (d & 255) * t;
     const sg = (a & 0xff00) * u + (b & 0xff00) * v + (c & 0xff00) * s + (d & 0xff00) * t;
-    const sb = (a >>> 16) * u + (b >>> 16) * v + (c >>> 16) * s + (d >>> 16) * t;
-    const gl = gw[r0 + ix0]! * u + gw[r0 + ix1]! * v + gw[r1 + ix0]! * s + gw[r1 + ix1]! * t;
-    const cr = (p & 255) + lr[col]! + sr * lut[k]!;
-    const cg = ((p >> 8) & 255) + lg[col]! + sg * lut[k + 1]!;
-    const cb = ((p >> 16) & 255) + lb[col]! + sb * lut[k + 2]!;
-    out[ro + col] = 0xff000000 | clampByte(cr) | (clampByte(cg) << 8) | (clampByte(cb) << 16);
-    em[bloomRow + (col >> 1)] = Math.max(em[bloomRow + (col >> 1)]!, gl * lut[k + 3]!);
-    fx += cell.sfx;
-    fy += cell.sfy;
-    cs += cell.scs;
+    const sb = blue(a) * u + blue(b) * v + blue(c) * s + blue(d) * t;
+    out[ro + col] =
+      0xff000000 |
+      clampByte(lr + sr * lut[k]!) |
+      (clampByte(lg + sg * lut[k + 1]!) << 8) |
+      (clampByte(lb + sb * lut[k + 2]!) << 16);
   }
 }
 
-function drawCell(scene: EarthScene, gi: number): void {
-  const cell = scene.cell;
-  const cellStart = gi * CELL - CELL / 2;
-  cell.gi = gi;
-  cell.start = Math.max(scene.span.c0, cellStart);
-  cell.end = Math.min(scene.span.c1, cellStart + CELL);
-  cell.off = cell.start - cellStart;
-  const slope = scene.grid.csS[gi]!;
-  const cs = scene.grid.csA[gi]! + slope * cell.off;
-  const csEnd = cs + slope * (cell.end - cell.start - 1);
-  const day = scene.day;
-  const night = scene.night;
-  const dayOn = day !== undefined && Math.max(cs, csEnd) > -0.1;
-  const nightOn = night !== undefined && Math.min(cs, csEnd) < 0.06;
-  if (dayOn) {
-    loadCell(scene, day);
-    shadeSegment(scene, day, scene.limb);
+function shadeNight(scene: EarthScene, view: TexView, start: number, end: number): void {
+  const { ro, br, sfx, sfy, scs, slr, slg, slb } = scene.cell;
+  let { fx, fy, cs, lr, lg, lb } = scene.cell;
+  const { tex, lut, mask, stride, h2 } = view;
+  const { out, emitter: em } = scene;
+  for (
+    let col = start;
+    col < end;
+    col++, fx += sfx, fy += sfy, cs += scs, lr += slr, lg += slg, lb += slb
+  ) {
+    const k = lutIndex(cs) * 4,
+      ix = fx | 0,
+      tx = fx - ix;
+    const ix0 = ix & mask,
+      ix1 = (ix + 1) & mask;
+    const iy = fy < 0 ? 0 : fy >= h2 ? h2 : fy | 0;
+    const r0 = iy * stride;
+    const a = tex[r0 + ix0]!,
+      b = tex[r0 + ix1]!;
+    const c = tex[r0 + stride + ix0]!,
+      d = tex[r0 + stride + ix1]!;
+    const u = (1 - tx) * (1 - fy + iy),
+      v = tx * (1 - fy + iy);
+    const s = (1 - tx) * (fy - iy),
+      t = tx * (fy - iy);
+    const p = out[ro + col]!;
+    const sr = (a & 255) * u + (b & 255) * v + (c & 255) * s + (d & 255) * t;
+    const sg = (a & 0xff00) * u + (b & 0xff00) * v + (c & 0xff00) * s + (d & 0xff00) * t;
+    const sb = blue(a) * u + blue(b) * v + blue(c) * s + blue(d) * t;
+    const gl = (a >>> 24) * u + (b >>> 24) * v + (c >>> 24) * s + (d >>> 24) * t;
+    out[ro + col] =
+      0xff000000 |
+      clampByte((p & 255) + lr + sr * lut[k]!) |
+      (clampByte(((p >> 8) & 255) + lg + sg * lut[k + 1]!) << 8) |
+      (clampByte(((p >> 16) & 255) + lb + sb * lut[k + 2]!) << 16);
+    em[br + (col >> 1)] = Math.max(em[br + (col >> 1)]!, gl * lut[k + 3]!);
   }
-  if (nightOn) {
-    loadCell(scene, night);
-    shadeSegment(scene, night, dayOn ? scene.zeroLimb : scene.limb);
+}
+
+function edgeSpan(out: Range, plan: CellPlan, above: boolean, edge: number): void {
+  const { cs0, scs, len } = plan;
+  if (scs === 0) {
+    out.a = 0;
+    out.b = (above ? cs0 > edge : cs0 < edge) ? len : 0;
+    return;
+  }
+  const x = scs > 0 ? (edge - cs0) / scs : (cs0 - edge) / -scs;
+  if (above === scs > 0) {
+    out.a = Math.min(len, Math.max(0, Math.floor(x)));
+    out.b = len;
+    return;
+  }
+  out.a = 0;
+  out.b = Math.min(len, Math.max(0, Math.ceil(x) + 1));
+}
+
+function planCell(scene: EarthScene, gi: number): boolean {
+  const plan = scene.plan;
+  const cellStart = gi * CELL - CELL / 2;
+  const start = Math.max(scene.span.c0, cellStart);
+  const end = Math.min(scene.span.c1, cellStart + CELL);
+  const len = end - start;
+  if (len <= 0) {
+    return false;
+  }
+  const off = start - cellStart;
+  const cs0 = scene.grid.csA[gi]! + scene.grid.csS[gi]! * off;
+  const scs = scene.grid.csS[gi]!;
+  const csEnd = cs0 + scs * (len - 1);
+  plan.gi = gi;
+  plan.start = start;
+  plan.len = len;
+  plan.cs0 = cs0;
+  plan.scs = scs;
+  plan.day = scene.day !== undefined && Math.max(cs0, csEnd) > DAY_EDGE;
+  plan.night = scene.night !== undefined && Math.min(cs0, csEnd) < NIGHT_EDGE;
+  return true;
+}
+
+function shadeDayPlan(scene: EarthScene): void {
+  const plan = scene.plan;
+  const range = scene.dayRange;
+  edgeSpan(range, plan, true, DAY_EDGE);
+  if (range.b <= range.a) {
+    return;
+  }
+  const view = scene.day!;
+  const from = plan.start + range.a;
+  loadCell(scene, view, from);
+  loadLimb(scene, from);
+  shadeDay(scene, view, from, plan.start + range.b);
+}
+
+function shadeNightPiece(scene: EarthScene, from: number, to: number, limb: boolean): void {
+  if (to <= from) {
+    return;
+  }
+  const view = scene.night!;
+  loadCell(scene, view, from);
+  if (limb) {
+    loadLimb(scene, from);
+  } else {
+    zeroLimb(scene);
+  }
+  shadeNight(scene, view, from, to);
+}
+
+function shadeNightPlan(scene: EarthScene): void {
+  const plan = scene.plan;
+  const nr = scene.nightRange;
+  if (plan.day) {
+    edgeSpan(nr, plan, false, NIGHT_EDGE);
+  } else {
+    nr.a = 0;
+    nr.b = plan.len;
+  }
+  const dr = scene.dayRange;
+  const overlapA = plan.day ? Math.max(nr.a, dr.a) : 0;
+  const overlapB = plan.day ? Math.min(nr.b, dr.b) : 0;
+  const start = plan.start;
+  shadeNightPiece(scene, start + nr.a, start + Math.min(nr.b, overlapA), true);
+  shadeNightPiece(scene, start + overlapA, start + overlapB, false);
+  shadeNightPiece(scene, start + Math.max(nr.a, overlapB), start + nr.b, true);
+}
+
+function shadeCell(scene: EarthScene, gi: number): void {
+  if (!planCell(scene, gi)) {
+    return;
+  }
+  const plan = scene.plan;
+  const cell = scene.cell;
+  cell.gi = plan.gi;
+  cell.start = plan.start;
+  cell.off = plan.start - (plan.gi * CELL - CELL / 2);
+  scene.dayRange.a = 0;
+  scene.dayRange.b = 0;
+  if (plan.day) {
+    shadeDayPlan(scene);
+  }
+  if (plan.night) {
+    shadeNightPlan(scene);
   }
 }
 
@@ -728,7 +856,7 @@ function drawCells(scene: EarthScene): void {
   const gi0 = cellIndex(span.c0);
   const gi1 = cellIndex(span.c1 - 1);
   for (let gi = gi0; gi <= gi1; gi++) {
-    drawCell(scene, gi);
+    shadeCell(scene, gi);
   }
 }
 
@@ -812,12 +940,10 @@ function renderRow(scene: EarthScene, row: number): void {
     return;
   }
   const span = scene.span;
-  scene.cell.row = row;
-  scene.cell.rowOffset = row * scene.stride;
-  scene.cell.bloomRow = (row >> 1) * scene.bloomW;
+  scene.cell.ro = row * scene.stride;
+  scene.cell.br = (row >> 1) * scene.bloomW;
   if (span.c1 > span.c0) {
     prepRow(scene, row, cellIndex(span.c0), cellIndex(span.c1 - 1));
-    fillLimb(scene);
     drawCells(scene);
     patchRim(scene);
   }
@@ -848,42 +974,98 @@ function blurH(source: Float32Array, target: Float32Array, w: number, h: number)
   }
 }
 
+let blurSums = new Float32Array(1024);
+
 function blurV(source: Float32Array, target: Float32Array, w: number, h: number): void {
   const inv = 1 / (BLOOM_RADIUS * 2 + 1);
+  if (blurSums.length < w) {
+    blurSums = new Float32Array(w * 2);
+  }
+  const sums = blurSums;
   for (let x = 0; x < w; x++) {
-    let sum = 0;
-    for (let k = -BLOOM_RADIUS; k <= BLOOM_RADIUS; k++) {
-      sum += source[clampIndex(k, h) * w + x]!;
+    sums[x] = 0;
+  }
+  for (let k = -BLOOM_RADIUS; k <= BLOOM_RADIUS; k++) {
+    const row = clampIndex(k, h) * w;
+    for (let x = 0; x < w; x++) {
+      sums[x]! += source[row + x]!;
     }
-    for (let y = 0; y < h; y++) {
-      target[y * w + x] = sum * inv;
-      const add = clampIndex(y + BLOOM_RADIUS + 1, h) * w + x;
-      const sub = clampIndex(y - BLOOM_RADIUS, h) * w + x;
-      sum += source[add]! - source[sub]!;
+  }
+  for (let y = 0; y < h; y++) {
+    const outRow = y * w;
+    for (let x = 0; x < w; x++) {
+      target[outRow + x] = sums[x]! * inv;
+    }
+    const addRow = clampIndex(y + BLOOM_RADIUS + 1, h) * w;
+    const subRow = clampIndex(y - BLOOM_RADIUS, h) * w;
+    for (let x = 0; x < w; x++) {
+      sums[x]! += source[addRow + x]! - source[subRow + x]!;
     }
   }
 }
 
-function applyBloom(scene: EarthScene): void {
-  const { out, stride, rw, rh, bloomW, blurred } = scene;
+function addBloom(p: number, r: number, g: number, b: number): number {
+  return (
+    (p & 0xff000000) |
+    clampByte((p & 255) + r) |
+    (clampByte(((p >> 8) & 255) + g) << 8) |
+    (clampByte(((p >> 16) & 255) + b) << 16)
+  );
+}
+
+interface BloomRow {
+  r: Float32Array;
+  g: Float32Array;
+  b: Float32Array;
+}
+
+function bloomWeights(scene: EarthScene, slot: EarthSlot, er: number, row: BloomRow): void {
+  const base = er * slot.bloomW;
+  const { blurred } = slot;
   const gain = scene.bloomGain;
-  for (let row = 0; row < rh; row++) {
-    const bloomRow = (row >> 1) * bloomW;
-    const rowOffset = row * stride;
-    for (let col = 0; col < rw; col++) {
-      const glow = blurred[bloomRow + (col >> 1)]! * gain;
-      if (glow <= 0.002) {
-        continue;
-      }
-      const o = rowOffset + col;
-      const p = out[o]!;
-      if (p >>> 24 === 0) {
-        continue;
-      }
-      const r = (p & 255) + glow * 255;
-      const g = ((p >> 8) & 255) + glow * 158;
-      const b = ((p >> 16) & 255) + glow * 76;
-      out[o] = (p & 0xff000000) | clampByte(r) | (clampByte(g) << 8) | (clampByte(b) << 16);
+  for (let ec = 0; ec < slot.bloomW; ec++) {
+    const glow = blurred[base + ec]! * gain;
+    const on = glow > 0.002 ? glow : 0;
+    row.r[ec] = on * 255;
+    row.g[ec] = on * 158;
+    row.b[ec] = on * 76;
+  }
+}
+
+function bloomPixels(scene: EarthScene, slot: EarthSlot, rr: number, row: BloomRow): void {
+  const { out, stride } = scene;
+  const ro = rr * stride;
+  const end = slot.rowEnd[rr]!;
+  const { r, g, b } = row;
+  for (let cc = slot.rowStart[rr]!; cc < end; cc++) {
+    const ec = cc >> 1;
+    const add = r[ec]!;
+    if (add === 0) {
+      continue;
+    }
+    out[ro + cc] = addBloom(out[ro + cc]!, add, g[ec]!, b[ec]!);
+  }
+}
+
+function makeBloomRow(width: number): BloomRow {
+  return {
+    r: new Float32Array(width),
+    g: new Float32Array(width),
+    b: new Float32Array(width),
+  };
+}
+
+function applyBloom(scene: EarthScene, slot: EarthSlot): void {
+  const row = scene.bloomRow;
+  for (let er = 0; er < slot.bloomH; er++) {
+    const rr = er * 2;
+    if (rr >= scene.rh) {
+      return;
+    }
+    bloomWeights(scene, slot, er, row);
+    bloomPixels(scene, slot, rr, row);
+    if (rr + 1 < scene.rh) {
+      bloomPixels(scene, slot, rr + 1, row);
     }
   }
 }
@@ -912,7 +1094,6 @@ function makeView(
   }
   return {
     tex: packed.tex,
-    glow: packed.glow,
     lut,
     w: packed.w,
     h2: Math.max(0, packed.h - 2),
@@ -952,12 +1133,10 @@ function makeGeom(view: EarthView, box: Box, halo: number): EarthGeom {
 
 function blankCell(): Cell {
   return {
-    row: 0,
-    rowOffset: 0,
-    bloomRow: 0,
+    ro: 0,
+    br: 0,
     gi: 0,
     start: 0,
-    end: 0,
     off: 0,
     fx: 0,
     sfx: 0,
@@ -965,6 +1144,12 @@ function blankCell(): Cell {
     sfy: 0,
     cs: 0,
     scs: 0,
+    lr: 0,
+    lg: 0,
+    lb: 0,
+    slr: 0,
+    slg: 0,
+    slb: 0,
   };
 }
 
@@ -972,17 +1157,20 @@ function blankSpan(): Span {
   return { row: 0, dy: 0, h0: 0, h1: 0, c0: 0, c1: 0, i0: 0, i1: 0 };
 }
 
+function sceneLuts(options: EarthDrawOptions): EarthLuts {
+  return lightingLuts(
+    fallback(options.dayGain, 1),
+    fallback(options.nightGain, 1),
+    fallback(options.exposure, 1),
+  );
+}
+
 function createScene(parts: SceneParts): EarthScene {
   const { frame, options, view, box, slot, rw, rh, halo } = parts;
   const dayTex = options.day ? packRaster(options.day, false) : undefined;
   const nightTex = options.night ? packRaster(options.night, true) : undefined;
   const grid = gridSize(dayTex, nightTex);
-  const luts = lightingLuts(
-    fallback(options.dayGain, 1),
-    fallback(options.nightGain, 1),
-    fallback(options.exposure, 1),
-  );
-  const bloom = fallback(options.bloom, 0);
+  const luts = sceneLuts(options);
   return {
     frame,
     view,
@@ -997,31 +1185,35 @@ function createScene(parts: SceneParts): EarthScene {
     grid: slot.grid,
     cell: blankCell(),
     span: blankSpan(),
-    limb: slot.limb,
-    zeroLimb: slot.zeroLimb,
     day: makeView(dayTex, luts.day, grid.w, grid.h),
     night: makeView(nightTex, luts.night, grid.w, grid.h),
-    emitter: options.night && bloom > 0 ? slot.emitter : EMPTY,
+    emitter: options.night && fallback(options.bloom, 0) > 0 ? slot.emitter : EMPTY,
     temp: slot.temp,
     blurred: slot.blurred,
     bloomW: slot.bloomW,
     bloomH: slot.bloomH,
-    bloomGain: bloom,
+    bloomGain: fallback(options.bloom, 0),
+    bloomRow: makeBloomRow(slot.bloomW),
     gridW: grid.w,
     gridH: grid.h,
+    plan: { gi: 0, start: 0, len: 0, cs0: 0, scs: 0, day: false, night: false },
+    dayRange: { a: 0, b: 0 },
+    nightRange: { a: 0, b: 0 },
   };
 }
 
-function renderEarth(scene: EarthScene): void {
+function renderEarth(scene: EarthScene, slot: EarthSlot): void {
   for (let row = 0; row < scene.rh; row++) {
     renderRow(scene, row);
+    slot.rowStart[row] = scene.span.c0;
+    slot.rowEnd[row] = scene.span.c1;
   }
 }
 
 function finishBloom(scene: EarthScene, slot: EarthSlot): void {
   blurH(slot.emitter, slot.temp, slot.bloomW, slot.bloomH);
   blurV(slot.temp, slot.blurred, slot.bloomW, slot.bloomH);
-  applyBloom(scene);
+  applyBloom(scene, slot);
 }
 
 function composite(scene: EarthScene, slot: EarthSlot): void {
@@ -1066,7 +1258,7 @@ export function drawEarth(frame: Frame, options: EarthDrawOptions): void {
   }
   slot.out.fill(0, 0, rh * slot.stride);
   fillGrid(scene);
-  renderEarth(scene);
+  renderEarth(scene, slot);
   if (bloomOn) {
     finishBloom(scene, slot);
   }

@@ -186,26 +186,34 @@ function onScreen(f: Frame, x: number, y: number, margin: number): boolean {
   return x >= margin && x <= f.width - margin && y >= margin && y <= f.height - margin;
 }
 
-const GLOW_SPRITE_SIZE = 64;
-let glowSprite: CanvasImageSource | undefined;
+const GLOW_STEP = 4;
+const MAX_GLOW_SPRITES = 48;
+const glowSprites = new Map<number, CanvasImageSource>();
 
-function glowLayer(): CanvasImageSource | undefined {
-  if (glowSprite) {
-    return glowSprite;
+function glowSprite(diameter: number): CanvasImageSource | undefined {
+  const hit = glowSprites.get(diameter);
+  if (hit) {
+    return hit;
   }
-  const surface = createOffscreenSurface(GLOW_SPRITE_SIZE, GLOW_SPRITE_SIZE);
+  const surface = createOffscreenSurface(diameter, diameter);
   if (!surface) {
     return undefined;
   }
-  const half = GLOW_SPRITE_SIZE / 2;
+  const half = diameter / 2;
   const gradient = surface.ctx.createRadialGradient(half, half, 0, half, half, half);
   gradient.addColorStop(0, 'rgba(255, 199, 130, 0.2)');
   gradient.addColorStop(0.4, 'rgba(255, 163, 86, 0.09)');
   gradient.addColorStop(1, 'rgba(255, 140, 60, 0)');
   surface.ctx.fillStyle = gradient;
-  surface.ctx.fillRect(0, 0, GLOW_SPRITE_SIZE, GLOW_SPRITE_SIZE);
-  glowSprite = surface.canvas;
-  return glowSprite;
+  surface.ctx.fillRect(0, 0, diameter, diameter);
+  glowSprites.set(diameter, surface.canvas);
+  if (glowSprites.size > MAX_GLOW_SPRITES) {
+    const oldest = glowSprites.keys().next().value;
+    if (oldest !== undefined) {
+      glowSprites.delete(oldest);
+    }
+  }
+  return surface.canvas;
 }
 
 function drawPlaceGlow(f: Frame, view: EarthView, place: Place, zoom: number): void {
@@ -221,11 +229,12 @@ function drawPlaceGlow(f: Frame, view: EarthView, place: Place, zoom: number): v
     return;
   }
   const radius = (2.2 + Math.sqrt(place.population) * 0.0038) * zoom;
-  const sprite = glowLayer();
+  const diameter = Math.max(GLOW_STEP, Math.round((radius * 2) / GLOW_STEP) * GLOW_STEP);
+  const sprite = glowSprite(diameter);
   if (!sprite) {
     return;
   }
-  f.ctx.drawImage(sprite, point.x - radius, point.y - radius, radius * 2, radius * 2);
+  f.ctx.drawImage(sprite, Math.round(point.x - diameter / 2), Math.round(point.y - diameter / 2));
 }
 
 function drawCityGlow(f: Frame, places: readonly Place[]): void {

@@ -2,8 +2,10 @@
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { ShapeStyle } from '../draw/shapes.ts';
-import type { TextStyle } from '../draw/text.ts';
+import { createOffscreenSurface, platformEpoch } from '../core/platform.ts';
+import { blurCanvasRegion } from '../draw/blur.ts';
+import { roundedRectPath, type ShapeStyle } from '../draw/shapes.ts';
+import { drawText, type TextStyle } from '../draw/text.ts';
 import type { Theme } from '../draw/theme.ts';
 
 export const demoKit = {
@@ -199,6 +201,255 @@ function labelPlateStyle(options: LabelPlateOptions): TextStyle {
   };
 }
 
+interface PlateSprite {
+  canvas: CanvasImageSource;
+  margin: number;
+  pixels: number;
+}
+
+const PLATE_SPRITES = new Map<string, PlateSprite>();
+const MAX_PLATE_SPRITES = 64;
+const MAX_PLATE_PIXELS = 8_000_000;
+const PLATE_SHADOW_BLUR = 18;
+const PLATE_SHADOW_OFFSET_Y = 6;
+const PLATE_SHADOW_COLOR = 'rgba(0, 0, 0, 0.35)';
+let plateSpritePixels = 0;
+let plateSpriteEpoch = -1;
+
+interface PlateBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+function paintPlateShadow(ctx: CanvasRenderingContext2D, box: PlateBox, margin: number): void {
+  const rect = { x: margin, y: margin, width: box.width, height: box.height };
+  ctx.save();
+  ctx.shadowColor = PLATE_SHADOW_COLOR;
+  ctx.shadowBlur = PLATE_SHADOW_BLUR;
+  ctx.shadowOffsetY = PLATE_SHADOW_OFFSET_Y;
+  ctx.fillStyle = '#000000';
+  roundedRectPath(ctx, rect, box.radius);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.globalCompositeOperation = 'destination-out';
+  roundedRectPath(ctx, rect, box.radius);
+  ctx.fill();
+  ctx.restore();
+}
+
+function paintPlateChrome(
+  ctx: CanvasRenderingContext2D,
+  box: PlateBox,
+  margin: number,
+  options: LabelPlateOptions,
+): void {
+  const tint = options.tint ?? demoKit.palette.ink;
+  const border = options.border ?? 'rgba(245, 240, 230, 0.22)';
+  ctx.save();
+  roundedRectPath(ctx, { x: margin, y: margin, width: box.width, height: box.height }, box.radius);
+  ctx.clip();
+  ctx.globalAlpha = 0.84;
+  ctx.fillStyle = tint;
+  ctx.fillRect(margin, margin, box.width, box.height);
+  ctx.restore();
+  ctx.save();
+  roundedRectPath(
+    ctx,
+    {
+      x: margin + 0.5,
+      y: margin + 0.5,
+      width: box.width - 1,
+      height: box.height - 1,
+    },
+    Math.max(0, box.radius - 0.5),
+  );
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function plateSpriteKey(
+  text: string,
+  style: TextStyle,
+  box: PlateBox,
+  options: LabelPlateOptions,
+): string {
+  return [
+    text,
+    style.fontFamily ?? '',
+    style.fontSize ?? '',
+    style.fontWeight ?? '',
+    style.color ?? '',
+    style.letterSpacing ?? '',
+    box.width.toFixed(2),
+    box.height,
+    box.radius,
+    options.tint ?? '',
+    options.border ?? '',
+  ].join('\u0000');
+}
+
+interface PlateJob {
+  key: string;
+  text: string;
+  style: TextStyle;
+  box: PlateBox;
+  options: LabelPlateOptions;
+}
+
+function buildPlateSprite(job: PlateJob): PlateSprite | undefined {
+  const { box, options } = job;
+  const margin = Math.ceil(PLATE_SHADOW_BLUR * 2 + Math.abs(PLATE_SHADOW_OFFSET_Y)) + 2;
+  const width = Math.ceil(box.width) + margin * 2;
+  const height = Math.ceil(box.height) + margin * 2;
+  if (width > 2048 || height > 2048) {
+    return undefined;
+  }
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  const ctx = surface.ctx;
+  paintPlateShadow(ctx, box, margin);
+  paintPlateChrome(ctx, box, margin, options);
+  drawText(ctx, job.text, [margin + box.width / 2, margin + box.height / 2], {
+    ...job.style,
+    align: 'center',
+    alpha: undefined,
+  });
+  const sprite: PlateSprite = { canvas: surface.canvas, margin, pixels: width * height };
+  storePlateSprite(job.key, sprite);
+  return sprite;
+}
+
+function storePlateSprite(key: string, sprite: PlateSprite): void {
+  while (
+    PLATE_SPRITES.size >= MAX_PLATE_SPRITES ||
+    plateSpritePixels + sprite.pixels > MAX_PLATE_PIXELS
+  ) {
+    const oldest = PLATE_SPRITES.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    plateSpritePixels -= PLATE_SPRITES.get(oldest)!.pixels;
+    PLATE_SPRITES.delete(oldest);
+  }
+  PLATE_SPRITES.set(key, sprite);
+  plateSpritePixels += sprite.pixels;
+}
+
+function plateSprite(
+  text: string,
+  style: TextStyle,
+  box: PlateBox,
+  options: LabelPlateOptions,
+): PlateSprite | undefined {
+  if (platformEpoch() !== plateSpriteEpoch) {
+    PLATE_SPRITES.clear();
+    plateSpritePixels = 0;
+    plateSpriteEpoch = platformEpoch();
+  }
+  const key = plateSpriteKey(text, style, box, options);
+  const hit = PLATE_SPRITES.get(key);
+  if (hit) {
+    return hit;
+  }
+  return buildPlateSprite({ key, text, style, box, options });
+}
+
+function canvasPlate(frame: Frame): boolean {
+  const ctx = frame.ctx;
+  if (typeof ctx.drawImage !== 'function' || typeof ctx.clip !== 'function') {
+    return false;
+  }
+  const source = ctx.canvas as unknown;
+  return typeof source === 'object' && source !== null;
+}
+
+function blurPlateBackdrop(frame: Frame, box: PlateBox): void {
+  const { ctx } = frame;
+  const pad = Math.ceil(16 * 2);
+  const sx = Math.max(0, Math.floor(box.x - pad));
+  const sy = Math.max(0, Math.floor(box.y - pad));
+  const ex = Math.min(frame.width, Math.ceil(box.x + box.width + pad));
+  const ey = Math.min(frame.height, Math.ceil(box.y + box.height + pad));
+  ctx.save();
+  roundedRectPath(ctx, box, box.radius);
+  ctx.clip();
+  blurCanvasRegion(ctx, { sx, sy, sw: ex - sx, sh: ey - sy }, 16);
+  ctx.restore();
+}
+
+interface PlateSpec {
+  style: TextStyle;
+  align: 'left' | 'center' | 'right';
+}
+
+function plateGeometry(f: Frame, text: string, at: Vec2, spec: PlateSpec): PlateBox {
+  const size = spec.style.fontSize ?? demoKit.type.label;
+  const width = f.measureText(text, { ...spec.style, align: 'left' });
+  const plateWidth = width + size * 1.5;
+  const plateHeight = size * 2;
+  return {
+    x: at[0] - alignOffset(spec.align, plateWidth),
+    y: at[1] - plateHeight / 2,
+    width: plateWidth,
+    height: plateHeight,
+    radius: plateHeight / 2,
+  };
+}
+
+function blitPlateSprite(
+  f: Frame,
+  sprite: PlateSprite,
+  box: PlateBox,
+  alpha: number | undefined,
+): void {
+  const { ctx } = f;
+  ctx.save();
+  if (alpha !== undefined) {
+    ctx.globalAlpha *= alpha;
+  }
+  ctx.drawImage(
+    sprite.canvas,
+    Math.round(box.x - sprite.margin),
+    Math.round(box.y - sprite.margin),
+  );
+  ctx.restore();
+}
+
+interface FallbackPlate {
+  f: Frame;
+  text: string;
+  at: Vec2;
+  box: PlateBox;
+  style: TextStyle;
+  options: LabelPlateOptions;
+}
+
+function fallbackPlate(job: FallbackPlate): void {
+  const { f, box, options } = job;
+  f.plate(
+    box,
+    {
+      radius: box.radius,
+      tint: options.tint ?? demoKit.palette.ink,
+      tintAlpha: 0.84,
+      border: options.border ?? 'rgba(245, 240, 230, 0.22)',
+      alpha: options.alpha,
+    },
+    () => {
+      f.text(job.text, box.x + box.width / 2, job.at[1], { ...job.style, align: 'center' });
+    },
+  );
+}
+
 export function labelPlate(
   f: Frame,
   text: string,
@@ -206,22 +457,12 @@ export function labelPlate(
   options: LabelPlateOptions = {},
 ): void {
   const style = labelPlateStyle(options);
-  const size = style.fontSize ?? demoKit.type.label;
-  const width = f.measureText(text, { ...style, align: 'left' });
-  const plateWidth = width + size * 1.5;
-  const plateHeight = size * 2;
-  const x = at[0] - alignOffset(options.align ?? 'left', plateWidth);
-  f.plate(
-    { x, y: at[1] - plateHeight / 2, width: plateWidth, height: plateHeight },
-    {
-      radius: plateHeight / 2,
-      tint: options.tint ?? demoKit.palette.ink,
-      tintAlpha: 0.84,
-      border: options.border ?? 'rgba(245, 240, 230, 0.22)',
-      alpha: options.alpha,
-    },
-    () => {
-      f.text(text, x + plateWidth / 2, at[1], { ...style, align: 'center' });
-    },
-  );
+  const box = plateGeometry(f, text, at, { style, align: options.align ?? 'left' });
+  const sprite = canvasPlate(f) ? plateSprite(text, style, box, options) : undefined;
+  if (!sprite) {
+    fallbackPlate({ f, text, at, box, style, options });
+    return;
+  }
+  blurPlateBackdrop(f, box);
+  blitPlateSprite(f, sprite, box, options.alpha);
 }
