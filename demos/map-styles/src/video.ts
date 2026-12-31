@@ -278,6 +278,7 @@ function pinLabelOptions(card: CardPalette) {
 
 const STREET_LABEL_SIZE = 26;
 const STREET_LABEL_CARD_PAD = 12;
+const STREET_EDGE_FADE = 140;
 
 interface CrossStreet {
   text: string;
@@ -389,35 +390,49 @@ interface StreetPaint {
   factor: number;
 }
 
-function drawStreetLabel(f: Frame, label: WorldLabelAnchor, paint: StreetPaint): void {
+function streetEdgeAlpha(f: Frame, at: [number, number], ex: number, ey: number): number {
+  const margin = Math.min(at[0] - ex, f.width - at[0] - ex, at[1] - ey, f.height - at[1] - ey);
+  return clamp01(margin / STREET_EDGE_FADE);
+}
+
+function drawStreetLabel(
+  f: Frame,
+  label: WorldLabelAnchor,
+  paint: StreetPaint,
+  alpha: number,
+): void {
   const { style, card, factor } = paint;
   const at = f.worldToScreen(label.world);
   const width = f.measureText(label.text, style) + STREET_LABEL_CARD_PAD * 2 * factor;
   const height = (STREET_LABEL_SIZE + 16) * factor;
   const [ex, ey] = rotatedExtents(width, height, label.angle);
-  if (at[0] - ex < 0 || at[0] + ex > f.width || at[1] - ey < 0 || at[1] + ey > f.height) {
+  const edge = streetEdgeAlpha(f, at, ex, ey);
+  if (edge <= 0.001) {
     return;
   }
   const [x, y] = at;
-  f.withTransform({ rotate: label.angle, origin: [x, y] }, () => {
-    drawCard(f, [x - width / 2, y - height / 2, width, height], card, { alpha: 1, scale: factor });
-    f.text(label.text, x, y, style);
+  f.withAlpha(alpha * edge, () => {
+    f.withTransform({ rotate: label.angle, origin: [x, y] }, () => {
+      drawCard(f, [x - width / 2, y - height / 2, width, height], card, {
+        alpha: 1,
+        scale: factor,
+      });
+      f.text(label.text, x, y, style);
+    });
   });
 }
 
 function drawStreetNames(f: Frame, look: Look, pop: number): void {
-  const alpha = lightDetailWeight(look) * pop;
+  const alpha = lightDetailWeight(look) * pop * 0.78;
   if (alpha <= 0.001) {
     return;
   }
   const card = cardForLook(look);
   const factor = f.mapLabelScale(0, STREET_REF_ZOOM);
   const paint: StreetPaint = { style: streetLabelStyle(card, factor), card, factor };
-  f.withAlpha(alpha * 0.78, () => {
-    for (const label of STREET_LABELS) {
-      drawStreetLabel(f, label, paint);
-    }
-  });
+  for (const label of STREET_LABELS) {
+    drawStreetLabel(f, label, paint, alpha);
+  }
 }
 
 function drawPin(f: Frame, look: Look): void {
