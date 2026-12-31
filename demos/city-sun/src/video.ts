@@ -179,9 +179,9 @@ function blit(
 
 function drawTitleScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
   const haze = ctx.createLinearGradient(0, 0, 1100, 0);
-  haze.addColorStop(0, rgba('#060a14', 0.5 * alpha));
-  haze.addColorStop(0.55, rgba('#060a14', 0.24 * alpha));
-  haze.addColorStop(1, rgba('#060a14', 0));
+  haze.addColorStop(0, rgba('#04060c', 0.92 * alpha));
+  haze.addColorStop(0.55, rgba('#04060c', 0.78 * alpha));
+  haze.addColorStop(1, rgba('#04060c', 0));
   ctx.fillStyle = haze;
   ctx.fillRect(0, 0, 1100, 560);
 }
@@ -254,15 +254,20 @@ function drawLandmarkText(f: Frame, landmark: Landmark, corner: [number, number]
   });
 }
 
+function sideFade(anchorX: number, width: number): number {
+  const gap = Math.abs(anchorX - width * 0.52);
+  return clamp01((gap - 24) / 80);
+}
+
 function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
   const appear = clamp01((time - (cues.plate - 0.4)) / 0.6);
   const leave = clamp01((cues.card - time) / 0.35);
-  const alpha = Math.min(appear, leave);
-  if (alpha <= 0) {
-    return;
-  }
   const anchor = platePoint(f, landmark);
   if (anchor === undefined) {
+    return;
+  }
+  const alpha = Math.min(appear, leave) * sideFade(anchor[0], f.width);
+  if (alpha <= 0) {
     return;
   }
   const boxW = 480;
