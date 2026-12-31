@@ -48,6 +48,7 @@ export * from './draw/text.ts';
 export * from './draw/text-fit.ts';
 export * from './draw/theme.ts';
 export * from './draw/theme-presets.ts';
+export * from './design/index.ts';
 export * from './map/geodesic.ts';
 export * from './map/geojson.ts';
 export * from './map/geology.ts';

@@ -13,12 +13,14 @@ import {
   walkPath,
 } from '@video/renderer';
 
-import { lensCameraForBounds, printLook } from './camera.ts';
+import { lensCameraForBounds } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
+import { design } from './design.ts';
+import { blueTick, surveyGrid } from './devices.ts';
 import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
+import { creditOptions, stopLabelOptions, walkAmber } from './theme.ts';
 
 const cues = timeline({
   walkStart: 0.15,
@@ -78,14 +80,15 @@ export default defineScene({
       name: 'south-korea-walk',
       duration,
       markers: cues,
-      theme,
-      look: printLook(),
+      design,
       attribution: creditOptions,
       camera: keys,
       render: [
         layers.basemap,
+        surveyGrid(),
         layers.line4,
         layers.stations,
+        blueTick(),
         journeyLayer(createWalkTrip(walk.points, pins)),
       ],
     });

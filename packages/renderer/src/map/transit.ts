@@ -360,23 +360,35 @@ function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale
   });
 }
 
+function resolveStationOptions(frame: Frame, options: StationOptions): StationOptions {
+  const design = frame.design;
+  const base = design?.components.station ?? printStationStyle;
+  const codeBase = design?.components.code ?? printStationStyle.codeStyle;
+  return {
+    ...base,
+    ...options,
+    codeStyle: { ...codeBase, ...base.codeStyle, ...options.codeStyle },
+  };
+}
+
 export function drawStation(frame: Frame, options: StationOptions): Vec2 {
-  const camera = options.camera ?? frame.camera;
-  const at = locationToScreen(options.location, frame, camera);
-  const color = options.color ?? frame.theme.accent;
-  const world = isWorldLabel(options);
-  const scale = world ? frame.mapLabelScale(0, options.referenceZoom, camera) : mapScale(camera);
-  const radius = (options.radius ?? 13) * scale;
-  const draw: StationDraw = { at, radius, color, options, scale };
-  frame.withAlpha(options.alpha ?? 1, () => {
-    if (options.pulse !== undefined) {
-      drawStationPulse(frame, draw, options.pulse);
+  const resolved = resolveStationOptions(frame, options);
+  const camera = resolved.camera ?? frame.camera;
+  const at = locationToScreen(resolved.location, frame, camera);
+  const color = resolved.color ?? frame.theme.accent;
+  const world = isWorldLabel(resolved);
+  const scale = world ? frame.mapLabelScale(0, resolved.referenceZoom, camera) : mapScale(camera);
+  const radius = (resolved.radius ?? 13) * scale;
+  const draw: StationDraw = { at, radius, color, options: resolved, scale };
+  frame.withAlpha(resolved.alpha ?? 1, () => {
+    if (resolved.pulse !== undefined) {
+      drawStationPulse(frame, draw, resolved.pulse);
     }
     drawStationCore(frame, draw);
-    if (options.code) {
+    if (resolved.code) {
       drawCodeBadge(frame, draw);
     }
-    drawStationLabel(frame, options, at, scale);
+    drawStationLabel(frame, resolved, at, scale);
   });
   return at;
 }
@@ -757,16 +769,20 @@ function stationBadgeFields(station: TransitLineStation): StationBadge {
 }
 
 function resolveLineStationBadge(
+  frame: Frame,
   line: TransitLineOptions,
   station: TransitLineStation,
 ): StationBadge {
   const base = line.stationStyle ?? {};
   const stationBadge = stationBadgeFields(station);
+  const design = frame.design;
+  const stationBase = design?.components.station ?? printStationStyle;
+  const codeBase = design?.components.code ?? printStationStyle.codeStyle;
   return {
-    ...printStationStyle,
+    ...stationBase,
     ...base,
     ...stationBadge,
-    codeStyle: mergeCodeStyle(printStationStyle.codeStyle, base.codeStyle, stationBadge.codeStyle),
+    codeStyle: mergeCodeStyle(codeBase, base.codeStyle, stationBadge.codeStyle),
   };
 }
 
@@ -817,7 +833,7 @@ function lineStationPulse(frame: Frame, pulse: TransitLineStation['pulse']): num
 }
 
 function drawLineStation(ctx: LineStationContext, station: TransitLineStation): void {
-  const badge = resolveLineStationBadge(ctx.line, station);
+  const badge = resolveLineStationBadge(ctx.frame, ctx.line, station);
   const label = resolveLineStationLabel(ctx.line, station);
   const color = station.color ?? ctx.line.stationStyle?.color ?? ctx.color;
   const alpha = (station.alpha ?? ctx.line.stationStyle?.alpha ?? 0.95) * (ctx.line.alpha ?? 1);

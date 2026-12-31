@@ -1,5 +1,6 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
+import type { DesignSystem } from '../design/types.ts';
 import {
   type AttributedSource,
   type Attribution,
@@ -237,6 +238,7 @@ export interface FrameOptions {
   height: number;
   time: number;
   theme?: ThemeOverrides;
+  design?: DesignSystem;
   camera?: Camera;
   camera3d?: Camera3D;
   lens?: PhotoLens;
@@ -313,6 +315,7 @@ export class Frame {
   readonly height: number;
   readonly time: number;
   readonly theme: Theme;
+  readonly design?: DesignSystem;
   readonly markers: MarkerSource;
   camera: Camera;
   camera3d: Camera3D;
@@ -336,6 +339,7 @@ export class Frame {
     this.height = options.height;
     this.time = options.time;
     this.theme = options.theme ? createTheme(options.theme) : defaultTheme;
+    this.design = options.design;
     this.markers = options.markers ?? {};
     this.camera = options.camera ?? { ...identityCamera };
     this.camera3d = options.camera3d ?? { ...identityCamera3D };
@@ -365,6 +369,7 @@ export class Frame {
       height: size?.height ?? this.height,
       time: this.time,
       theme: this.theme,
+      design: this.design,
       camera,
       camera3d: this.camera3d,
       lens: this.lens,

@@ -1,0 +1,200 @@
+/** @layout South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes */
+
+import { cubicBezier, defineDesignSystem, easeInCubic, easeOutCubic } from '@video/renderer';
+
+const PAPER = '#e6e1d4';
+const INK = '#0a0d12';
+const MUTED = '#4a5563';
+const LINE4 = '#00A5DE';
+const AMBER = '#d98a2b';
+const WATER = '#cfdde8';
+const BORDER = '#bcb6a8';
+const GRID = '#d7d2c5';
+const CARD = '#f2eee3';
+const CARD_BORDER = 'rgba(10, 13, 18, 0.14)';
+const KOREAN = '"Noto Sans KR", sans-serif';
+const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
+const MONO = '"Noto Sans Mono", monospace';
+
+export const design = defineDesignSystem({
+  name: 'south-korea-rail-field-guide',
+  colour: {
+    primitive: {
+      paper: PAPER,
+      ink: INK,
+      muted: MUTED,
+      line4: LINE4,
+      amber: AMBER,
+      water: WATER,
+      border: BORDER,
+      grid: GRID,
+      card: CARD,
+      building: '#dcd6c8',
+      roadPath: '#c4beb0',
+      roadMajor: '#f3efe4',
+      roadMinor: '#e4dfd2',
+      rail: '#8c8a82',
+      credit: '#1c2430',
+    },
+    role: {
+      canvas: PAPER,
+      ink: INK,
+      muted: MUTED,
+      accent: LINE4,
+      emphasis: AMBER,
+      context: '#6f7680',
+      alert: AMBER,
+      route: AMBER,
+      highlight: LINE4,
+      line: { line4: LINE4, amber: AMBER, bus: AMBER },
+      land: PAPER,
+      water: WATER,
+      border: BORDER,
+      grid: GRID,
+      plate: CARD,
+      plateBorder: CARD_BORDER,
+      credit: '#1c2430',
+    },
+  },
+  map: {
+    variant: 'light',
+    flavour: 'print',
+    styles: {
+      building: { fill: '#dcd6c8' },
+      road_path: { stroke: '#c4beb0' },
+      road_major: { stroke: '#f3efe4', lineWidth: 5, alpha: 1 },
+      road_minor: { stroke: '#e4dfd2', lineWidth: 2.2, alpha: 0.9 },
+      rail: { stroke: '#8c8a82' },
+    },
+  },
+  type: {
+    family: { display: KOREAN, text: SANS, korean: KOREAN, mono: MONO },
+    role: {
+      display: { fontSize: 72, weight: 800, fontFamily: KOREAN, color: INK, letterSpacing: -1 },
+      title: { fontSize: 84, weight: 800, fontFamily: KOREAN, color: INK, letterSpacing: -1 },
+      eyebrow: { fontSize: 24, weight: 500, fontFamily: MONO, color: MUTED, letterSpacing: 4 },
+      caption: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
+      labelPrimary: { fontSize: 44, weight: 800, fontFamily: KOREAN, color: INK },
+      labelSecondary: {
+        fontSize: 24,
+        weight: 500,
+        fontFamily: MONO,
+        color: MUTED,
+        letterSpacing: 1.5,
+      },
+      code: { fontSize: 24, weight: 700, fontFamily: MONO, color: INK },
+      credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: '#1c2430' },
+    },
+  },
+  space: { base: 8, margin: 56, gutter: 16, platePadding: [20, 12], ruleHeight: 1.5 },
+  components: {
+    label: {
+      primaryStyle: { fontSize: 44, weight: 800, fontFamily: KOREAN, color: INK },
+      secondaryStyle: {
+        fontSize: 24,
+        weight: 500,
+        fontFamily: MONO,
+        color: MUTED,
+        letterSpacing: 1.5,
+      },
+      paddingX: 20,
+      paddingY: 12,
+      gap: 4,
+      plate: {
+        radius: 4,
+        blur: 0,
+        tint: CARD,
+        tintAlpha: 1,
+        border: CARD_BORDER,
+        borderWidth: 1,
+        shadowBlur: 0,
+        shadowOffsetY: 0,
+      },
+    },
+    plate: {
+      radius: 4,
+      blur: 0,
+      tint: CARD,
+      tintAlpha: 1,
+      border: CARD_BORDER,
+      borderWidth: 1,
+      shadowBlur: 0,
+      shadowOffsetY: 0,
+    },
+    station: { radius: 14, color: LINE4, fill: '#ffffff', dotColor: INK, ringWidth: 4 },
+    code: {
+      fill: '#ffffff',
+      stroke: BORDER,
+      lineWidth: 1.5,
+      color: INK,
+      fontSize: 24,
+      fontWeight: 700,
+      fontFamily: MONO,
+    },
+    pin: {
+      color: AMBER,
+      ring: '#ffffff',
+      ringWidth: 5,
+      glow: false,
+      shadow: { color: 'rgba(10, 13, 18, 0.22)', blur: 16, offsetY: 5 },
+    },
+    track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    marker: { tickColor: LINE4, surveyGridAlpha: 0.35 },
+  },
+  motion: {
+    ease: {
+      camera: cubicBezier(0.62, 0.02, 0.24, 1),
+      enter: easeOutCubic,
+      exit: easeInCubic,
+      reveal: easeOutCubic,
+    },
+    duration: { fade: 0.55, reveal: 0.6, arrival: 6.4, camera: 6.4 },
+    camera: {
+      lens: { focal: 90, sensorHeight: 24, stop: 4 },
+      tilt: 0.4,
+      move: 'lens',
+      ease: cubicBezier(0.62, 0.02, 0.24, 1),
+    },
+  },
+  grade: {
+    look: {
+      bloomThreshold: 1.15,
+      bloomIntensity: 0.012,
+      halationThreshold: 1.05,
+      halationIntensity: 0.024,
+      halationSpread: 0.28,
+      diffusion: 0.02,
+      vignette: 0.13,
+      grain: 0.02,
+      toeLift: 0.012,
+      printWarmth: 0.09,
+      toeWarmth: 0.14,
+      logContrast: 1.04,
+      shutterAngle: 180,
+    },
+    lens: { focal: 90, sensorHeight: 24, stop: 4 },
+  },
+  chart: {
+    categorical: [LINE4, AMBER, '#8c8a82', INK],
+    sequential: [GRID, '#8ccbe0', LINE4],
+    diverging: [LINE4, AMBER],
+    context: BORDER,
+    emphasis: LINE4,
+  },
+  signature: [
+    {
+      name: 'hangul-first stacked label',
+      description: 'Hangul 44/800 over mono transliteration 24/500 on a flat off-white card',
+    },
+    {
+      name: 'blue tick rule',
+      description: 'Line 4 blue tick marking the label edge and section rules',
+    },
+    { name: 'survey grid', description: 'faint measured grid over the print paper' },
+    {
+      name: 'amber route with white casing',
+      description: 'walk, rail and flight routes in amber over white',
+    },
+    { name: 'timetable readout', description: 'mono depart/arrive readout for rail scenes' },
+  ],
+});

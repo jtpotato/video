@@ -181,13 +181,33 @@ function creditText(entries: Attribution[], options: AttributionOptions): string
   return entries.map((entry) => formatEntry(entry, showLicence)).join(separator);
 }
 
+function creditRole(frame: Frame): TextStyle {
+  return frame.design?.type.role.credit ?? {};
+}
+
+function creditDefaults(frame: Frame): {
+  fontSize: number;
+  fontFamily: string;
+  fontWeight: number;
+  color: string;
+} {
+  const credit = creditRole(frame);
+  return {
+    fontSize: credit.fontSize ?? ATTRIBUTION_FONT_SIZE,
+    fontFamily: credit.fontFamily ?? frame.theme.fontSans,
+    fontWeight: credit.weight ?? 500,
+    color: credit.color ?? frame.theme.muted,
+  };
+}
+
 function creditStyle(frame: Frame, options: AttributionOptions): TextStyle {
   const outlineWidth = options.outlineWidth ?? 2;
+  const defaults = creditDefaults(frame);
   const style: TextStyle = {
-    fontSize: options.fontSize ?? ATTRIBUTION_FONT_SIZE,
-    fontFamily: frame.theme.fontSans,
-    fontWeight: 500,
-    color: options.color ?? frame.theme.muted,
+    fontSize: options.fontSize ?? defaults.fontSize,
+    fontFamily: defaults.fontFamily,
+    fontWeight: defaults.fontWeight,
+    color: options.color ?? defaults.color,
     alpha: options.alpha ?? 0.9,
   };
   if (outlineWidth > 0) {

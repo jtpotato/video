@@ -50,15 +50,24 @@ function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): bool
   return blurCanvasRegion(frame.ctx, region, blur);
 }
 
+function plateDesign(frame: Frame): PlateOptions {
+  return frame.design?.components.plate ?? {};
+}
+
+function pick<T>(value: T | undefined, designed: T | undefined, fallback: T): T {
+  return value ?? designed ?? fallback;
+}
+
 function drawPlateBackdrop(frame: Frame, geometry: PlateGeometry, options: PlateOptions): void {
   const { ctx } = frame;
   const { x, y, width, height, radius } = geometry;
-  const tint = options.tint ?? frame.theme.plate;
-  const tintAlpha = options.tintAlpha ?? 0.55;
+  const designed = plateDesign(frame);
+  const tint = pick(options.tint, designed.tint, frame.theme.plate);
+  const tintAlpha = pick(options.tintAlpha, designed.tintAlpha, 0.55);
   ctx.save();
   roundedRectPath(ctx, { x, y, width, height }, radius);
   ctx.clip();
-  const blurred = blurBackdrop(frame, geometry, options.blur ?? 16);
+  const blurred = blurBackdrop(frame, geometry, pick(options.blur, designed.blur, 16));
   ctx.globalAlpha *= blurred ? tintAlpha : Math.min(1, tintAlpha + 0.22);
   ctx.fillStyle = tint;
   ctx.fillRect(x, y, width, height);
@@ -67,8 +76,9 @@ function drawPlateBackdrop(frame: Frame, geometry: PlateGeometry, options: Plate
 
 function drawPlateBorder(frame: Frame, geometry: PlateGeometry, options: PlateOptions): void {
   const { ctx } = frame;
-  const borderWidth = options.borderWidth ?? 1;
-  const border = options.border ?? frame.theme.plateBorder;
+  const designed = plateDesign(frame);
+  const borderWidth = pick(options.borderWidth, designed.borderWidth, 1);
+  const border = pick(options.border, designed.border, frame.theme.plateBorder);
   if (borderWidth <= 0 || border === 'transparent') {
     return;
   }
@@ -188,14 +198,15 @@ function drawDirectShadow(
 }
 
 function drawPlateShadow(frame: Frame, geometry: PlateGeometry, options: PlateOptions): void {
-  const shadowBlur = options.shadowBlur ?? 18;
+  const designed = plateDesign(frame);
+  const shadowBlur = pick(options.shadowBlur, designed.shadowBlur, 18);
   if (shadowBlur <= 0) {
     return;
   }
   const shadow = {
     blur: shadowBlur,
-    offsetY: options.shadowOffsetY ?? 6,
-    color: options.shadowColor ?? 'rgba(0, 0, 0, 0.35)',
+    offsetY: pick(options.shadowOffsetY, designed.shadowOffsetY, 6),
+    color: pick(options.shadowColor, designed.shadowColor, 'rgba(0, 0, 0, 0.35)'),
   };
   if (!hasCanvasSource(frame.ctx)) {
     drawDirectShadow(frame, geometry, options, shadow);
@@ -230,7 +241,14 @@ export function drawPlate(
   if (width <= 0 || height <= 0) {
     return;
   }
-  const geometry: PlateGeometry = { x, y, width, height, radius: options.radius ?? 14 };
+  const designed = plateDesign(frame);
+  const geometry: PlateGeometry = {
+    x,
+    y,
+    width,
+    height,
+    radius: pick(options.radius, designed.radius, 14),
+  };
   ctx.save();
   if (options.alpha !== undefined) {
     ctx.globalAlpha *= options.alpha;

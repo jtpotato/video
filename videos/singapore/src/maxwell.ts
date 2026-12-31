@@ -12,10 +12,12 @@ import {
 
 import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
+import { design } from './design.ts';
+import { lineStrip } from './devices.ts';
 import { cameraAtBounds, createMaxwellLayers, plateFor } from './map.ts';
-import { attribution, codeStyle, look, telBrown, theme } from './theme.ts';
+import { attribution, codeStyle, telBrown } from './theme.ts';
 
-const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
+const cues = timeline({ approach: 0.15, arrive: ['approach', design.motion.duration.arrival] });
 const START = cameraAtBounds({ west: 103.834, south: 1.273, east: 103.862, north: 1.298 }, 0.05);
 const LAND = cameraAtBounds({ west: 103.837, south: 1.2735, east: 103.858, north: 1.2875 }, 0.1);
 const plate = plateFor([START, LAND]);
@@ -44,7 +46,7 @@ export default defineScene({
           label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
           labelOffset: [0, -150],
           labelSpace: 'map',
-          labelOptions: { secondaryStyle: { fontSize: 24, color: theme.foreground } },
+          labelOptions: design.components.label,
         }),
       }),
     );
@@ -52,14 +54,13 @@ export default defineScene({
       name: 'singapore-maxwell',
       duration: cues.end(0.8),
       markers: cues,
-      theme,
+      design,
       attribution,
-      look,
       camera: [
-        [0, START],
+        [0, START, design.motion.ease.camera],
         ['arrive', LAND],
       ],
-      render: [layers.basemap, layers.nsl, layers.tel, arrival],
+      render: [layers.basemap, layers.nsl, layers.tel, lineStrip(['nsl', 'tel']), arrival],
     });
   },
 });

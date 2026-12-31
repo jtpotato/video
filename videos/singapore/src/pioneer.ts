@@ -11,10 +11,12 @@ import {
 
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
+import { design } from './design.ts';
+import { lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
-import { attribution, look, theme } from './theme.ts';
+import { attribution } from './theme.ts';
 
-const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
+const cues = timeline({ approach: 0.15, arrive: ['approach', design.motion.duration.arrival] });
 const START = cameraAtBounds({ west: 103.69, south: 1.331, east: 103.712, north: 1.346 }, 0.06);
 const LAND = cameraAtBounds({ west: 103.6915, south: 1.333, east: 103.7075, north: 1.342 }, 0.12);
 const plate = plateFor([START, LAND]);
@@ -42,14 +44,13 @@ export default defineScene({
       name: 'singapore-pioneer',
       duration: cues.end(0.8),
       markers: cues,
-      theme,
+      design,
       attribution,
-      look,
       camera: [
-        [0, START],
+        [0, START, design.motion.ease.camera],
         ['arrive', LAND],
       ],
-      render: [layers.basemap, layers.ewl, arrival],
+      render: [layers.basemap, layers.ewl, lineStrip(['ewl']), arrival],
     });
   },
 });

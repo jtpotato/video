@@ -16,20 +16,13 @@ import {
 
 import type { MaxwellBasemap, WestBasemap } from './data/basemap.ts';
 import type { SingaporeLines } from './data/lines.ts';
-import {
-  basemapOptions,
-  codeStyle,
-  ewlGreen,
-  nslRed,
-  stationStyle,
-  telBrown,
-  theme,
-} from './theme.ts';
+import { design } from './design.ts';
+import { basemapOptions, codeStyle, ewlGreen, nslRed, stationStyle, telBrown } from './theme.ts';
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
 const PLATE_MARGIN = 0.03;
-const lineLabelStyle = { fontSize: 24, color: theme.foreground, strokeWidth: 4 };
-const stopLabelOptions = { secondaryStyle: { fontSize: 24, color: theme.foreground } };
+const lineLabelStyle = { fontSize: 24, color: design.colour.role.ink, strokeWidth: 4 };
+const stopLabelOptions = design.components.label;
 const stationOverride = { ...stationStyle, codeStyle };
 const CORNERS: readonly [number, number][] = [
   [0, 0],
@@ -108,6 +101,8 @@ export function createMaxwellLayers({
     nsl: transitLine({
       points: lines.nslPath,
       color: nslRed,
+      width: design.components.track.width,
+      casing: design.components.track.casing,
       stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [
@@ -118,6 +113,8 @@ export function createMaxwellLayers({
     tel: transitLine({
       points: lines.telPath,
       color: telBrown,
+      width: design.components.track.width,
+      casing: design.components.track.casing,
       stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [
@@ -142,6 +139,8 @@ export function createWestLayers({
     ewl: transitLine({
       points: lines.ewlPath,
       color: ewlGreen,
+      width: design.components.track.width,
+      casing: design.components.track.casing,
       stationStyle: stationOverride,
       labelStyle: lineLabelStyle,
       stations: [{ at: lines.boonLay, label: 'Boon Lay', code: 'EW27' }],

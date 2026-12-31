@@ -1,0 +1,159 @@
+/** @layout Built-in neutral print design system matching the legacy printMapKit values */
+
+import { easeInCubic, easeInOutCubic, easeOutCubic } from '../core/animation.ts';
+import {
+  printBasemapStyles,
+  printCodeStyle,
+  printPinStyle,
+  printStationStyle,
+} from '../draw/theme.ts';
+import { defineDesignSystem } from './define.ts';
+import type { DesignSystem } from './types.ts';
+
+const PAPER = '#f4f2ec';
+const INK = '#1c2430';
+const MUTED = '#6f7680';
+const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
+const MONO = '"Noto Sans Mono", monospace';
+const KOREAN = '"Noto Sans KR", sans-serif';
+
+export const printDesign: DesignSystem = defineDesignSystem({
+  name: 'print',
+  colour: {
+    primitive: {
+      paper: PAPER,
+      ink: INK,
+      muted: MUTED,
+      accent: '#00A4E3',
+      amber: '#d98a2b',
+      water: '#d8e4ec',
+      border: '#c9c4b8',
+      grid: '#e2ded4',
+      plate: '#ffffff',
+    },
+    role: {
+      canvas: PAPER,
+      ink: INK,
+      muted: MUTED,
+      accent: '#00A4E3',
+      emphasis: '#d98a2b',
+      context: MUTED,
+      alert: '#d98a2b',
+      route: '#d98a2b',
+      highlight: '#00A4E3',
+      line: { accent: '#00A4E3', route: '#d98a2b' },
+      land: PAPER,
+      water: '#d8e4ec',
+      border: '#c9c4b8',
+      grid: '#e2ded4',
+      plate: '#ffffff',
+      plateBorder: 'rgba(28, 36, 48, 0.14)',
+      credit: INK,
+    },
+  },
+  map: { variant: 'light', flavour: 'print', styles: printBasemapStyles },
+  type: {
+    family: { display: SANS, text: SANS, korean: KOREAN, mono: MONO },
+    role: {
+      display: { fontSize: 56, weight: 800, fontFamily: SANS, color: INK },
+      title: { fontSize: 84, weight: 800, fontFamily: SANS, color: INK },
+      eyebrow: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
+      caption: { fontSize: 36, weight: 500, fontFamily: SANS, color: MUTED },
+      labelPrimary: { fontSize: 40, weight: 800, fontFamily: KOREAN, color: INK },
+      labelSecondary: {
+        fontSize: 22,
+        weight: 500,
+        fontFamily: SANS,
+        color: MUTED,
+        letterSpacing: 2.6,
+      },
+      code: { fontSize: 20, weight: 600, fontFamily: MONO, color: INK },
+      credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: INK },
+    },
+  },
+  space: { base: 8, margin: 56, gutter: 16, platePadding: [26, 16], ruleHeight: 1 },
+  components: {
+    label: {
+      primaryStyle: { fontSize: 40, weight: 800, fontFamily: KOREAN, color: INK },
+      secondaryStyle: {
+        fontSize: 22,
+        weight: 500,
+        fontFamily: SANS,
+        color: MUTED,
+        letterSpacing: 2.6,
+      },
+      paddingX: 26,
+      paddingY: 16,
+      gap: 6,
+      plate: {
+        radius: 16,
+        shadowColor: 'rgba(28, 36, 48, 0.18)',
+        shadowBlur: 16,
+        shadowOffsetY: 5,
+      },
+    },
+    plate: {
+      radius: 16,
+      blur: 16,
+      tint: '#ffffff',
+      tintAlpha: 0.55,
+      border: 'rgba(28, 36, 48, 0.14)',
+      borderWidth: 1,
+      shadowColor: 'rgba(0, 0, 0, 0.35)',
+      shadowBlur: 18,
+      shadowOffsetY: 6,
+    },
+    station: printStationStyle,
+    code: printCodeStyle,
+    pin: printPinStyle,
+    track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    marker: { pinMetres: 160, flightPinSize: 88 },
+  },
+  motion: {
+    ease: {
+      camera: easeInOutCubic,
+      enter: easeOutCubic,
+      exit: easeInCubic,
+      reveal: easeOutCubic,
+    },
+    duration: { fade: 0.5, reveal: 0.6, arrival: 6.4, camera: 6.4 },
+    camera: {
+      lens: { focal: 90, sensorHeight: 24, stop: 4 },
+      tilt: 0.4,
+      move: 'lens',
+      ease: easeInOutCubic,
+    },
+  },
+  grade: {
+    look: {
+      bloomThreshold: 1.15,
+      bloomIntensity: 0.016,
+      halationThreshold: 1.05,
+      halationIntensity: 0.024,
+      halationSpread: 0.28,
+      diffusion: 0.02,
+      vignette: 0.13,
+      grain: 0.02,
+      toeLift: 0.012,
+      printWarmth: 0.09,
+      toeWarmth: 0.14,
+      logContrast: 1.04,
+      shutterAngle: 180,
+    },
+    lens: { focal: 90, sensorHeight: 24, stop: 4 },
+  },
+  chart: {
+    categorical: ['#00A4E3', '#d98a2b', '#1c2430', '#6f7680'],
+    sequential: ['#e2ded4', '#a9cfe0', '#00A4E3'],
+    diverging: ['#00A4E3', '#d98a2b'],
+    context: '#c9c4b8',
+    emphasis: '#00A4E3',
+  },
+  signature: [
+    {
+      name: 'frosted label plate',
+      description: 'blurred translucent card behind stacked place labels',
+    },
+    { name: 'accent pin', description: 'amber teardrop pin with white ring on the print map' },
+  ],
+});

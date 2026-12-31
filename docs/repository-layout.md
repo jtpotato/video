@@ -94,6 +94,7 @@ video/
 │   │   ├── charts.md
 │   │   ├── color-mix.md
 │   │   ├── datasets.md
+│   │   ├── design-system.md
 │   │   ├── earth-textures.md
 │   │   ├── earth-webgl.md
 │   │   ├── earthquakes.md
@@ -131,6 +132,7 @@ video/
 │   ├── charts.ts                                # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
 │   ├── color-mix.ts                             # Example: mixColor() parses hex, rgb()/rgba(), hsl() and named colours
 │   ├── datasets.ts                              # Example: lazy dataset descriptors with bundled world map provenance
+│   ├── design-system.ts                         # Example: a project design system deriving theme, map, label, station, and film look
 │   ├── earth-textures.ts                        # Example: textured Earth shading from day and night equirectangular rasters
 │   ├── earth-webgl.ts                           # Example: GPU ray-sphere Earth with a perspective camera, twilight, atmosphere, and shader parity check
 │   ├── earthquakes.ts                           # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
@@ -251,6 +253,11 @@ video/
 │       │   │   ├── scene.ts                     # Scene windows, sequence composition, reveal helpers, and scene-tree walking
 │       │   │   ├── timeline.ts                  # Code-declared timeline markers and relative-time resolution
 │       │   │   └── video.ts                     # VideoSpec, video() factory, and renderFrame entry point
+│       │   ├── design/
+│       │   │   ├── define.ts                    # Design-system validation and derivation of theme, map, components, labels, and film look
+│       │   │   ├── index.ts                     # Design-system layer: tokens, validation, kit derivation, and the built-in print system
+│       │   │   ├── print.ts                     # Built-in neutral print design system matching the legacy printMapKit values
+│       │   │   └── types.ts                     # Design-system tokens: colour roles, map flavour, type roles, space, components, motion, grade, chart, signature
 │       │   ├── draw/
 │       │   │   ├── shaders/
 │       │   │   │   ├── contract.ts              # Typed shader interface contracts checked against .glsl declarations by lint:shaders
@@ -399,10 +406,12 @@ video/
 │   │   │   │   ├── lines.ts                     # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
 │   │   │   │   └── stations.ts                  # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── bus.ts                           # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
+│   │   │   ├── design.ts                        # Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills
+│   │   │   ├── devices.ts                       # Singapore signature devices: frosted line-pill strip and mono code chips
 │   │   │   ├── map.ts                           # Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                       # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                       # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
-│   │   │   └── theme.ts                         # Shared light print theme, palette, film stock, lens, and station styling
+│   │   │   └── theme.ts                         # Singapore theme, kit, line tokens, look, credit, and code style derived from the design system
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── south-korea/
@@ -413,7 +422,9 @@ video/
 │   │   │   │   ├── ktx-scene.ts                 # Lazy KTX scene data loader: route, world, and city/region basemaps
 │   │   │   │   ├── ktx.ts                       # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
 │   │   │   │   └── line4.ts                     # Lazy OSM route loader for Line 4 alignment, stations, and credits
-│   │   │   ├── camera.ts                        # Photographic lens camera and film look for the south-korea print scenes
+│   │   │   ├── camera.ts                        # Photographic lens camera and film look derived from the south-korea design system
+│   │   │   ├── design.ts                        # South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes
+│   │   │   ├── devices.ts                       # South-korea signature devices: survey grid and Line 4 blue tick rule
 │   │   │   ├── flights.ts                       # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │   │   │   ├── geology-labels.ts                # Screen-space geology labels: place names, peak markers, and highlighted peak plates
 │   │   │   ├── geology-layer.ts                 # Batched flat geology map layer: cached fills, holes, and target boundary outlines
@@ -422,7 +433,7 @@ video/
 │   │   │   ├── labels.ts                        # Edge-aware fade windows and fading stop labels for the south-korea scenes
 │   │   │   ├── map.ts                           # Shared basemap plate, Line 4 track, station labels, and arrival framing
 │   │   │   ├── plate.ts                         # Cached world-space plates, view-union bounds, and screen-space blits
-│   │   │   ├── theme.ts                         # Shared light print theme, palette, film stock, lens, and station styling
+│   │   │   ├── theme.ts                         # South-korea theme, kit, credit, code, and label options derived from the design system
 │   │   │   ├── video.ts                         # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                          # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
 │   │   ├── package.json

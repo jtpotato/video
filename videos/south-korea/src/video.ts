@@ -11,12 +11,14 @@ import {
   video,
 } from '@video/renderer';
 
-import { lensCameraForBounds, printLook } from './camera.ts';
+import { lensCameraForBounds } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
+import { design } from './design.ts';
+import { blueTick, surveyGrid } from './devices.ts';
 import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { creditOptions, theme } from './theme.ts';
+import { creditOptions } from './theme.ts';
 
 const cues = timeline({
   trainApproach: 0.15,
@@ -51,11 +53,17 @@ export default defineScene({
       name: 'south-korea',
       duration,
       markers: cues,
-      theme,
-      look: printLook(),
+      design,
       attribution: creditOptions,
       camera: keys,
-      render: [layers.basemap, layers.line4, layers.stations, journeyLayer(arrival)],
+      render: [
+        layers.basemap,
+        surveyGrid(),
+        layers.line4,
+        layers.stations,
+        blueTick(),
+        journeyLayer(arrival),
+      ],
     });
   },
 });

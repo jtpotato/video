@@ -69,6 +69,25 @@ function mergeStyle(base: TextStyle, override: TextStyle | undefined): TextStyle
   return { ...base, ...resolveTextStyle(override) };
 }
 
+function defaultLabelStyles(frame: Frame): { primary: TextStyle; secondary: TextStyle } {
+  const designed = frame.design?.components.label;
+  return {
+    primary: designed?.primaryStyle ?? {
+      fontSize: 40,
+      weight: 800,
+      fontFamily: '"Noto Sans KR", sans-serif',
+      color: frame.theme.foreground,
+    },
+    secondary: designed?.secondaryStyle ?? {
+      fontSize: 22,
+      weight: 500,
+      fontFamily: frame.theme.fontSans,
+      color: frame.theme.muted,
+      letterSpacing: 2.6,
+    },
+  };
+}
+
 function labelStyles(
   frame: Frame,
   options: PlaceLabelOptions,
@@ -77,25 +96,9 @@ function labelStyles(
   primary: TextStyle;
   secondary: TextStyle;
 } {
-  const primary = mergeStyle(
-    {
-      fontSize: 40,
-      weight: 800,
-      fontFamily: '"Noto Sans KR", sans-serif',
-      color: frame.theme.foreground,
-    },
-    options.primaryStyle,
-  );
-  const secondary = mergeStyle(
-    {
-      fontSize: 22,
-      weight: 500,
-      fontFamily: frame.theme.fontSans,
-      color: frame.theme.muted,
-      letterSpacing: 2.6,
-    },
-    options.secondaryStyle,
-  );
+  const defaults = defaultLabelStyles(frame);
+  const primary = mergeStyle(defaults.primary, options.primaryStyle);
+  const secondary = mergeStyle(defaults.secondary, options.secondaryStyle);
   return { primary: scaleStyle(primary, scale), secondary: scaleStyle(secondary, scale) };
 }
 
@@ -109,15 +112,25 @@ function hasSecondary(label: PlaceLabel): label is PlaceLabel & { secondary: str
   return label.secondary !== undefined && label.secondary.length > 0;
 }
 
+function labelMetric(
+  value: number | undefined,
+  designed: number | undefined,
+  fallback: number,
+  scale: number,
+): number {
+  return (value ?? designed ?? fallback) * scale;
+}
+
 function labelSize(
   frame: Frame,
   label: PlaceLabel,
   layout: LabelLayout,
 ): { width: number; height: number; gap: number } {
   const { styles, options, scale } = layout;
-  const gap = (options.gap ?? 6) * scale;
-  const padX = (options.paddingX ?? 26) * scale;
-  const padY = (options.paddingY ?? 16) * scale;
+  const designed = frame.design?.components.label;
+  const gap = labelMetric(options.gap, designed?.gap, 6, scale);
+  const padX = labelMetric(options.paddingX, designed?.paddingX, 26, scale);
+  const padY = labelMetric(options.paddingY, designed?.paddingY, 16, scale);
   const primarySize = styles.primary.fontSize ?? 40 * scale;
   const secondarySize = styles.secondary.fontSize ?? 22 * scale;
   const primaryWidth = frame.measureText(label.primary, styles.primary);
@@ -168,12 +181,13 @@ interface PlateDraw {
   gap: number;
 }
 
-function plateOptions(options: PlaceLabelOptions, scale: number): PlateOptions {
+function plateOptions(options: PlaceLabelOptions, scale: number, frame: Frame): PlateOptions {
   return {
     radius: 16 * scale,
     shadowColor: 'rgba(28, 36, 48, 0.18)',
     shadowBlur: 16 * scale,
     shadowOffsetY: 5 * scale,
+    ...frame.design?.components.label.plate,
     ...options.plate,
   };
 }
@@ -224,8 +238,10 @@ export function drawPlaceLabel(
   const alpha = options.alpha ?? 1;
   const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };
   frame.withAlpha(alpha, () => {
-    frame.plate([rect.x, rect.y, rect.width, rect.height], plateOptions(options, scale), () =>
-      drawPlateContent(draw),
+    frame.plate(
+      [rect.x, rect.y, rect.width, rect.height],
+      plateOptions(options, scale, frame),
+      () => drawPlateContent(draw),
     );
   });
   if (alpha > 0 && options.recordLabel !== false) {

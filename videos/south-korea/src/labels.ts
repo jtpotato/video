@@ -18,6 +18,7 @@ import {
 } from '@video/renderer';
 
 import { VIEWPORT } from './camera.ts';
+import { design } from './design.ts';
 
 export interface LabelWindow {
   inAt: number;
@@ -39,7 +40,7 @@ export interface FadedStation {
 }
 
 const EXIT_MARGIN = 18;
-const FADE_OUT = 0.55;
+const FADE_OUT = design.motion.duration.fade;
 const EDGE_MARGIN = 150;
 const SAMPLE_STEP = 1 / 60;
 

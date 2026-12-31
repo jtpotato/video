@@ -4,6 +4,7 @@ import { type BBox, type Camera, type Draw, stationStop, transitLine } from '@vi
 
 import type { BasemapData } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
+import { design } from './design.ts';
 import { drawFadedStations, exitTime, fadeWindow } from './labels.ts';
 import { createBasemapPlate, maxZoom } from './plate.ts';
 import { codeStyle, line4Blue, stopLabelOptions } from './theme.ts';
@@ -14,6 +15,7 @@ export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 /** ByeollaeByeolgaram (408) stop shared by the arrival and walk scenes. */
 export const byeollaeStop = stationStop({
   code: '408',
+  color: line4Blue,
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
   labelOptions: stopLabelOptions,
   codeStyle,
@@ -49,8 +51,8 @@ export function createMapLayers(
     line4: transitLine({
       points: line4.line4Full,
       color: line4Blue,
-      width: 12,
-      casing: { color: '#ffffff', width: 18 },
+      width: design.components.track.width,
+      casing: design.components.track.casing,
     }),
     stations: (frame) => {
       drawFadedStations(frame, [{ stop: buramsan, at: line4.buramsanStation, window }]);

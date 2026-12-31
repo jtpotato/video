@@ -8,7 +8,6 @@ import {
   type LabelConfig,
   type StopLabelTiming,
 } from '../draw/label.ts';
-import { printStationStyle } from '../draw/theme.ts';
 import type { PeakMarkerOptions } from './overlay.ts';
 import { drawPeakMarker } from './overlay.ts';
 import type { LonLat } from './projection.ts';
@@ -84,7 +83,7 @@ export function stationStop(options: StationStopOptions): JourneyStop {
   ]);
   return {
     ...fields,
-    station: { ...printStationStyle, ...style, ...(code === undefined ? {} : { code }) },
+    station: { ...style, ...(code === undefined ? {} : { code }) },
   };
 }
 

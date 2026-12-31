@@ -25,6 +25,34 @@ export const smoothstep: Easing = (t) => t * t * (3 - 2 * t);
 export const MOTION_EASE: Easing = easeInOutCubic;
 export const FADE_EASE: Easing = easeOutCubic;
 
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sampleX = (t: number): number => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t: number): number => ((ay * t + by) * t + cy) * t;
+  return (x) => {
+    let low = 0;
+    let high = 1;
+    let t = x;
+    for (let i = 0; i < 14; i += 1) {
+      if (Math.abs(sampleX(t) - x) < 1e-4) {
+        break;
+      }
+      if (sampleX(t) < x) {
+        low = t;
+      } else {
+        high = t;
+      }
+      t = (low + high) / 2;
+    }
+    return sampleY(t);
+  };
+}
+
 export function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
