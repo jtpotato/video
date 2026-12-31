@@ -1339,25 +1339,6 @@ Entry: `packages/renderer/src/host/verify.ts`
 - `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1744)
 - `async function verifyWithSheetOnHost( video: VideoSpec, host: BrowserFrameHost, projectDir: string, options: VerifySheetOptions = {}): Promise<VerifySheetResult>` — [src](../../packages/renderer/src/host/verify.ts#L1762)
 
-## `@video/renderer/qa`
-
-Entry: `packages/renderer/src/host/qa.ts`
-
-### `packages/renderer/src/host/qa.ts`
-
-- `export linearChannel` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export parseCssColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L87)
-- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L95)
-- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L131)
-- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L109)
-- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L78)
-- `function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport` — [src](../../packages/renderer/src/host/qa.ts#L1270)
-- `async function qaVideoOnHost( video: VideoSpec, host: BrowserFrameHost, options: QaOptions = {}): Promise<QaReport>` — [src](../../packages/renderer/src/host/qa.ts#L1278)
-- `export RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export srgbLuminance` — [src](../../packages/renderer/src/host/qa.ts#L24)
-- `export wcagContrast` — [src](../../packages/renderer/src/host/qa.ts#L24)
-
 ## `@video/renderer/cli`
 
 Entry: `packages/renderer/src/host/cli.ts`

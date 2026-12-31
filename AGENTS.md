@@ -84,7 +84,7 @@ affected by `git diff` vs base (project files → that project's scenes; `packag
 full-res sampled frames per scene through the browser host and asserts each renders
 without error, finite size, non-blank (`bun run smoke <target>`, `bun run demo:smoke
 <name>`, `--all`, `--list`). Legacy probe/sweep/label rules are opt-in via `--audit`
-(writes contact sheets); pixel QA stays `bun run demo:qa`. Before main moves run
+(writes contact sheets). Before main moves run
 `bun run bench:suite` (city-sun, earth-at-night, quake-film, map-styles browser export,
 
 > =60 fps). CI runs cheap gates only (no browser). `--still <seconds>` inspects one

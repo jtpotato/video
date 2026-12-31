@@ -45,7 +45,7 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'still', description: 'Render one PNG frame per scene' },
   {
     name: 'smoke',
-    description: 'Fast render smoke for named or changed scenes (no sweep, probe, or QA)',
+    description: 'Fast render smoke for named or changed scenes (no sweep or probe)',
   },
   {
     name: 'verify',
@@ -70,10 +70,6 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   {
     name: 'demo:verify',
     description: 'Fast render smoke for demo scenes (--audit runs legacy verify rules)',
-  },
-  {
-    name: 'demo:qa',
-    description: 'Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demo scenes',
   },
   { name: 'demo:render', description: 'Export every demo scene to MP4' },
   { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },

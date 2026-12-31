@@ -30,7 +30,6 @@ example, then run `bun run docs`.
 | [Particles and ripples](particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
 | [Photographic camera and film look](photo-look.md) | photograph() derives FOV from focal length and sensor, photoMapCamera() and photoCamera3D() frame the subject, and filmLook() grades the finished frame. |
 | [Populated places](places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
-| [QA rules that bite](qa-rules.md) | Proves pop, jump, teleport, snap, oscillation, fade-cut, contrast, frozen spans, flash, shimmer, low luma, clipping, and holds/cuts declarations. |
 | [Satellite imagery](raster.md) | datasets().raster() caches NASA GIBS tiles; earth() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors. |
 | [Lazy scene definitions](scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
 | [House style kit](style.md) | demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, accent rule, label plate. |

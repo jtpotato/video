@@ -53,7 +53,6 @@
     "demo:cache": "bun scripts/demo-cache.ts",
     "demo:smoke": "bun scripts/time.ts demo:smoke -- bun scripts/smoke.ts --demos",
     "demo:verify": "bun scripts/time.ts demo:verify -- bun scripts/smoke.ts --demos",
-    "demo:qa": "bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts",
     "demo:render": "bun scripts/run-videos.ts render --demos",
     "bench": "bun packages/renderer/src/host/bench-cli.ts",
     "bench:suite": "bun scripts/time.ts bench:suite -- bun scripts/bench-suite.ts"

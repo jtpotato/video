@@ -1,4 +1,4 @@
-/** @layout CSS colour parsing and WCAG luminance helpers shared by QA and canvas probes */
+/** @layout CSS colour parsing and WCAG luminance helpers shared by contrast helpers and canvas probes */
 
 export interface RgbaColor {
   r: number;

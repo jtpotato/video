@@ -621,9 +621,8 @@ prefix? })` formats `[severity] kind (video, t=…s): message — hint`.
   - `bun run demo:smoke <name...>` and `bun run demo:verify <name...>` smoke named
     demos (no names = all active demos). `bun run bench:suite` benchmarks the
     representative heavy demos' browser export pipeline and enforces the 60 fps
-    floor; run it before main moves. `bun run demo:qa` remains the separate
-    pixel-domain QA command, and `.github/workflows/verify.yml` runs cheap gates
-    only (no browser).
+    floor; run it before main moves. `.github/workflows/verify.yml` runs cheap
+    gates only (no browser).
   - **Legacy audit** (`bun run smoke <target> -- --audit`, or
     `bun run demo:verify <name> -- --audit`) runs the legacy verify rules
     (`verifyWithSheet` / `verifyVideo`): `validateVideo()` once, sampled frames
