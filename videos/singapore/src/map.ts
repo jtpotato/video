@@ -21,7 +21,6 @@ import {
   codeStyle,
   ewlGreen,
   nslRed,
-  softInk,
   stationStyle,
   telBrown,
   theme,
@@ -30,7 +29,7 @@ import {
 const VIEWPORT: Size = { width: 1920, height: 1080 };
 const PLATE_MARGIN = 0.03;
 const lineLabelStyle = { fontSize: 24, color: theme.foreground, strokeWidth: 4 };
-const stopLabelOptions = { secondaryStyle: { fontSize: 24, color: softInk } };
+const stopLabelOptions = { secondaryStyle: { fontSize: 24, color: theme.foreground } };
 const stationOverride = { ...stationStyle, codeStyle };
 const CORNERS: readonly [number, number][] = [
   [0, 0],
