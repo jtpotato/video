@@ -40,6 +40,10 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'verify', description: 'Check sampled frames and write a contact sheet' },
   { name: 'render', description: 'Export every scene to MP4' },
   { name: 'demo:list', description: 'List demo projects from demos.json' },
+  {
+    name: 'demo:cache',
+    description: 'Copy gitignored demo caches from the main checkout into this worktree',
+  },
   { name: 'demo:dev', description: 'Serve a live preview for a demo project' },
   { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
   { name: 'demo:verify', description: 'Check demo frames and write contact sheets' },
