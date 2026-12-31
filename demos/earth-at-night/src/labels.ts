@@ -5,7 +5,9 @@ import {
   clamp01,
   demoKit,
   type EarthSunClock,
+  type EarthView,
   type EarthViewOptions,
+  easeInOutCubic,
   type Frame,
   type LabelRect,
   layoutPlaceLabels,
@@ -30,6 +32,13 @@ const GLIDE_EASE_PEAK = 1.875;
 const SCAN_STEP = 0.05;
 const BISECT_STEPS = 12;
 const LEADER_INSET = 10;
+const PRESENCE_FADE_IN = 0.3;
+const PRESENCE_FADE_OUT = 0.6;
+const LIMB_FADE_LO = 0.88;
+const LIMB_FADE_HI = 0.99;
+const INSET_FADE = 40;
+const SUN_GATE = -0.04;
+const SUN_FADE = 0.08;
 const { palette, fonts, type: typeScale } = demoKit;
 
 const LABEL_SIZE = typeScale.label;
@@ -135,13 +144,53 @@ function cityList(places: readonly Place[]): CityLabel[] {
   return list;
 }
 
-function onBoard(f: Frame, point: { x: number; y: number; visible: boolean }): boolean {
+function limbFade(point: { x: number; y: number }, view: EarthView): number {
+  const silhouette = view.focal / Math.sqrt(view.distance * view.distance - 1);
+  const rho = Math.hypot(point.x - view.position[0], point.y - view.position[1]);
   return (
-    point.visible &&
-    point.x >= INSET.left &&
-    point.x <= f.width - INSET.right &&
-    point.y >= INSET.top &&
-    point.y <= f.height - INSET.bottom
+    1 - smootherstep(clamp01((rho / silhouette - LIMB_FADE_LO) / (LIMB_FADE_HI - LIMB_FADE_LO)))
+  );
+}
+
+function insetFade(f: Frame, point: { x: number; y: number }): number {
+  const margin = Math.min(
+    point.x - INSET.left,
+    f.width - INSET.right - point.x,
+    point.y - INSET.top,
+    f.height - INSET.bottom - point.y,
+  );
+  return clamp01(margin / INSET_FADE);
+}
+
+function sunFade(facing: number): number {
+  return clamp01((SUN_GATE + SUN_FADE - facing) / SUN_FADE);
+}
+
+function presenceFactors(
+  f: Frame,
+  list: readonly CityLabel[],
+  scene: LabelScene,
+  labels: readonly CityLabel[],
+): Map<CityLabel, number> {
+  const steps = Math.ceil(PRESENCE_FADE_OUT / SCAN_STEP);
+  const up = new Map(labels.map((label) => [label, 1]));
+  const down = new Map(labels.map((label) => [label, 1]));
+  for (let step = 1; step <= steps; step++) {
+    const elapsedIn = clamp01(((step - 1) * SCAN_STEP) / PRESENCE_FADE_IN);
+    const elapsedOut = clamp01(((step - 1) * SCAN_STEP) / PRESENCE_FADE_OUT);
+    const before = placementsAt(f, list, scene, f.time - step * SCAN_STEP);
+    const after = placementsAt(f, list, scene, f.time + step * SCAN_STEP);
+    for (const label of labels) {
+      if (up.get(label) === 1 && !before.has(label)) {
+        up.set(label, elapsedIn);
+      }
+      if (down.get(label) === 1 && !after.has(label)) {
+        down.set(label, elapsedOut);
+      }
+    }
+  }
+  return new Map(
+    labels.map((label) => [label, easeInOutCubic(Math.min(up.get(label)!, down.get(label)!))]),
   );
 }
 
@@ -161,18 +210,14 @@ function candidateFor(
   scene: LabelScene,
   time: number,
 ): PlaceLabelCandidate<LabelData> | undefined {
-  const alpha = alphaAt(time, label);
-  if (alpha <= 0.01) {
-    return undefined;
-  }
   const timed = atTime(f, time);
   const view = resolveEarthView(timed, scene.view(timed));
   const at: LonLat = [label.place.lon, label.place.lat];
-  if (sunFacing(at, view, resolveEarthSun(scene.sun, timed, view)) > -0.04) {
-    return undefined;
-  }
+  const facing = sunFacing(at, view, resolveEarthSun(scene.sun, timed, view));
   const point = projectEarth(at, view);
-  if (!onBoard(f, point)) {
+  const alpha =
+    alphaAt(time, label) * limbFade(point, view) * insetFade(f, point) * sunFade(facing);
+  if (alpha <= 0.01) {
     return undefined;
   }
   const text = labelText(label.place);
@@ -367,8 +412,10 @@ export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: Labe
     return;
   }
   const glides = scanGlides(f, list, scene, f.time);
+  const presence = presenceFactors(f, list, scene, [...samples.keys()]);
   for (const [label, sample] of samples) {
-    if (sample.alpha <= 0.02) {
+    const alpha = sample.alpha * (presence.get(label) ?? 1);
+    if (alpha <= 0.02) {
       continue;
     }
     const offset = glidedOffset(sample, glides, label, f.time);
@@ -378,8 +425,8 @@ export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: Labe
       width: sample.rect.width,
       height: sample.rect.height,
     };
-    drawLeader(f, sample, rect, sample.alpha);
-    drawChip(f, labelText(label.place), rect, { alpha: sample.alpha });
+    drawLeader(f, sample, rect, alpha);
+    drawChip(f, labelText(label.place), rect, { alpha });
   }
 }
 
