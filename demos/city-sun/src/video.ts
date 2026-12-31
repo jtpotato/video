@@ -15,6 +15,7 @@ import {
   worldUnitsPerMetre,
 } from '@video/renderer';
 
+import { drawCity3d } from './city-gl.ts';
 import { drawCity, drawGroundShadows } from './city.ts';
 import { rgba } from './color.ts';
 import { city } from './data/city.ts';
@@ -117,7 +118,9 @@ function drawScene(f: Frame, model: CityModel, look: Look): void {
   drawGroundShadows({ frame: f, model, look, roll });
   drawGreens(f, model.greens, look, roll);
   drawRoads(f, model, look, roll);
-  drawCity({ frame: f, model, look, roll });
+  if (!drawCity3d({ frame: f, model, look, roll })) {
+    drawCity({ frame: f, model, look, roll });
+  }
   drawHaze(f, look, horizon, roll);
   drawBloom(f, look, horizon, roll);
   f.vignette({ strength: 0.42 });

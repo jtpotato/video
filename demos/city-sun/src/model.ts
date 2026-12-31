@@ -27,6 +27,7 @@ interface Material {
   pane: readonly [number, number, number, number];
   walls: string[];
   glass: string[];
+  roughness: number;
 }
 
 const MATERIALS: Record<MaterialType, Material> = {
@@ -36,6 +37,7 @@ const MATERIALS: Record<MaterialType, Material> = {
     pane: [0.18, 0.82, 0.3, 0.8],
     walls: ['#e2cdaa', '#d4bf9b', '#c6ae8a', '#b89f7e'],
     glass: ['#0f1b2e', '#142238', '#19283a', '#1e2d3e'],
+    roughness: 0.82,
   },
   office: {
     floors: 3.6,
@@ -43,6 +45,7 @@ const MATERIALS: Record<MaterialType, Material> = {
     pane: [0.1, 0.9, 0.32, 0.84],
     walls: ['#c9c0ad', '#b4b1ab', '#d6c9b2', '#969da6'],
     glass: ['#101d30', '#16253a', '#1b2b3e', '#213042'],
+    roughness: 0.45,
   },
   glass: {
     floors: 3.9,
@@ -50,6 +53,7 @@ const MATERIALS: Record<MaterialType, Material> = {
     pane: [0.06, 0.94, 0.36, 0.9],
     walls: ['#8fa0b5', '#7e92aa', '#9facbc', '#6b8299'],
     glass: ['#182a41', '#1d3048', '#22364e', '#152638'],
+    roughness: 0.14,
   },
   brick: {
     floors: 3.2,
@@ -57,6 +61,7 @@ const MATERIALS: Record<MaterialType, Material> = {
     pane: [0.2, 0.8, 0.32, 0.78],
     walls: ['#b5805f', '#a06c4e', '#c08a67', '#8c5a40'],
     glass: ['#101a2a', '#152234', '#1a2736'],
+    roughness: 0.9,
   },
 };
 
@@ -105,6 +110,8 @@ export interface Building {
   glass: Rgb;
   roof: Rgb;
   litRatio: number;
+  material: MaterialType;
+  roughness: number;
   pattern: Uint8Array;
   clutter: ClutterBox[];
 }
@@ -303,6 +310,8 @@ function buildingLook(
     glass: pickColor(material.glass, seed * 2.71 + 0.4),
     roof,
     litRatio: ratio,
+    material: type,
+    roughness: material.roughness,
     pattern: litPattern(seed, ratio),
   };
 }
