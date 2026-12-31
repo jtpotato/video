@@ -23,6 +23,8 @@ import {
   INIT_CLI_USAGE,
   SMOKE_CLI_FLAGS,
   SMOKE_CLI_USAGE,
+  SPECIMEN_CLI_FLAGS,
+  SPECIMEN_CLI_USAGE,
   VIDEO_CLI_FLAGS,
   VIDEO_CLI_USAGE,
 } from '../packages/renderer/src/host/cli-flags.ts';
@@ -134,6 +136,7 @@ function renderCli(): string {
       BENCH_CLI_USAGE,
       BENCH_CLI_FLAGS,
     ),
+    ...cliSection('`specimen` — component specimens', SPECIMEN_CLI_USAGE, SPECIMEN_CLI_FLAGS),
     ...cliSection('`dev` — preview server', undefined, DEV_CLI_FLAGS),
     ...cliSection('`build` — static preview bundle', undefined, BUILD_CLI_FLAGS),
   ];

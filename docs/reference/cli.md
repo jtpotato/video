@@ -103,6 +103,20 @@ Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline pat
 | `--scale <n>` | Canvas and Frame size multiplier (default 1). |
 | `--json` | Print the report and comparison as JSON. |
 
+### `specimen` — component specimens
+
+```text
+Usage: bun run specimen <component...> [--design <name>] [--out <dir>] [--scale <n>] [--list]
+```
+
+| Option | Description |
+| --- | --- |
+| `--design <name>` | Design system: `default`, `print`, or a project design from `videos/<name>/src/design.ts` (for example `singapore`, `south-korea`). |
+| `--out <dir>` | Output directory for specimen PNGs (default `demos/output/specimens`). |
+| `--scale <n>` | Resolution multiplier for the specimen sheet (default 1). |
+| `--list` | Print available component names and design systems, then exit. |
+| `--help` | Print usage and exit (also `-h`). |
+
 ### `dev` — preview server
 
 | Option | Description |

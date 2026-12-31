@@ -45,6 +45,7 @@
     "data:cache": "bun packages/data/src/host/cli.ts cache",
     "dev": "bun scripts/run-videos.ts dev",
     "still": "bun scripts/run-videos.ts still",
+    "specimen": "bun scripts/specimen.ts",
     "smoke": "bun scripts/time.ts smoke -- bun scripts/smoke.ts",
     "verify": "bun scripts/time.ts verify -- bun scripts/verify.ts",
     "render": "bun scripts/run-videos.ts render",
