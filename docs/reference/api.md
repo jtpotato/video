@@ -535,7 +535,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film-webgl.ts`
 
-- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L1178)
+- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L1164)
 - `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L152)
 - `type FilmGradeRequest` — [src](../../packages/renderer/src/draw/film-webgl.ts#L148)
 

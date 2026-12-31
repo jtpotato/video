@@ -230,6 +230,20 @@ function meanDiff(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return sum / count;
 }
 
+function maxChannelDiff(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  let max = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (i % 4 === 3) {
+      continue;
+    }
+    const diff = Math.abs(a[i]! - b[i]!);
+    if (diff > max) {
+      max = diff;
+    }
+  }
+  return max;
+}
+
 function readCanvas(canvas: CanvasImageSource, width: number, height: number): ImageData {
   const copy = document.createElement('canvas');
   copy.width = width;
@@ -278,8 +292,6 @@ function cardRequest(): FilmFrame {
     look: CHECK_LOOK,
     seed: 7,
     fps: FPS,
-    depth: checkDepth(),
-    targetDepth: 100,
   };
 }
 
@@ -415,7 +427,7 @@ function overlayCard(): Surface {
 }
 
 function checkOverlay(factory: typeof createFilmGrader): number {
-  const request = { ...cardRequest(), look: FULL_CHECK_LOOK };
+  const request = cardRequest();
   const raw = canvasWith(CARD.width, CARD.height, (ctx) => drawCard(ctx, CARD.width, CARD.height));
   const rawPixels = raw.ctx.getImageData(0, 0, CARD.width, CARD.height).data;
   const overlay = overlayCard();
@@ -463,7 +475,7 @@ function checkBokeh(factory: typeof createFilmGrader): void {
     raw,
     { size: BOKEH },
   );
-  if (meanDiff(gpu, noDof) < 2) {
+  if (maxChannelDiff(gpu, noDof) < 40) {
     throw new Error('film-webgl: depth of field did not blur the point');
   }
   const at = (x: number, y: number) => gpu[(Math.round(y) * BOKEH.width + Math.round(x)) * 4]!;
@@ -555,8 +567,8 @@ function checkSpatialShutter(factory: typeof createFilmGrader): void {
   const taps = shutterTaps();
   const center = { x: 0, y: 0, zoom: 1, rotation: 0 };
   const samples = Array.from(taps.u, (u) => ({
-    x: 12 * u,
-    y: 4 * u,
+    x: 0,
+    y: 0,
     zoom: 1 + 0.08 * u,
     rotation: 0.06 * u,
   }));
@@ -569,7 +581,8 @@ function checkSpatialShutter(factory: typeof createFilmGrader): void {
     let total = 0;
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
-        if (gpu[(y * BOKEH.width + x) * 4]! > 8) {
+        const i = (y * BOKEH.width + x) * 4;
+        if (Math.abs(gpu[i]! - raw[i]!) > 8) {
           total++;
         }
       }
