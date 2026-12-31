@@ -23,7 +23,13 @@ const VIEWPORT: Size = { width: 1920, height: 1080 };
 const PLATE_MARGIN = 0.03;
 const lineLabelStyle = { fontSize: 24, color: design.colour.role.ink, strokeWidth: 4 };
 const stopLabelOptions = design.components.label;
-const stationOverride = { ...stationStyle, codeStyle };
+const stationOverride = {
+  radius: stationStyle.radius,
+  fill: stationStyle.fill,
+  dotColor: stationStyle.dotColor,
+  ringWidth: stationStyle.ringWidth,
+  codeStyle,
+};
 const CORNERS: readonly [number, number][] = [
   [0, 0],
   [VIEWPORT.width, 0],

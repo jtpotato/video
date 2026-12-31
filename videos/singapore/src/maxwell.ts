@@ -36,7 +36,7 @@ export default defineScene({
         points: lines.telApproach,
         start: 'approach',
         end: 'arrive',
-        marker: { pin: pins.pinStyle },
+        marker: { pin: { ...pins.pinStyle, color: telBrown } },
         stop: stationStop({
           code: 'TE18',
           color: telBrown,

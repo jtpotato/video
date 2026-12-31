@@ -194,6 +194,10 @@ export interface StationCodeStyle {
   fontSize?: number;
   fontWeight?: number | string;
   fontFamily?: string;
+  paddingX?: number;
+  minWidth?: number;
+  heightRatio?: number;
+  radius?: number;
 }
 
 interface ResolvedCodeBadge {
@@ -206,6 +210,34 @@ interface ResolvedCodeBadge {
   stroke?: string;
   lineWidth: number;
   color: string;
+  radius: number;
+}
+
+interface CodeGeometry {
+  fontSize: number;
+  fontWeight: number | string;
+  fontFamily: string;
+  width: number;
+  height: number;
+}
+
+function codeGeometry(frame: Frame, options: StationOptions, scale: number): CodeGeometry {
+  const style = options.codeStyle ?? {};
+  const fontSize = (style.fontSize ?? 20) * scale;
+  const fontWeight = style.fontWeight ?? 700;
+  const fontFamily = style.fontFamily ?? frame.theme.fontMono;
+  const width = Math.max(
+    (style.minWidth ?? 56) * scale,
+    frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) +
+      (style.paddingX ?? 26) * scale,
+  );
+  return {
+    fontSize,
+    fontWeight,
+    fontFamily,
+    width,
+    height: Math.round(fontSize * (style.heightRatio ?? 1.7)),
+  };
 }
 
 function resolveCodeBadge(
@@ -215,22 +247,13 @@ function resolveCodeBadge(
   scale: number,
 ): ResolvedCodeBadge {
   const style = options.codeStyle ?? {};
-  const fontSize = (style.fontSize ?? 20) * scale;
-  const fontWeight = style.fontWeight ?? 700;
-  const fontFamily = style.fontFamily ?? frame.theme.fontMono;
   return {
-    fontSize,
-    fontWeight,
-    fontFamily,
-    width: Math.max(
-      56 * scale,
-      frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) + 26 * scale,
-    ),
-    height: Math.round(fontSize * 1.7),
+    ...codeGeometry(frame, options, scale),
     fill: style.fill ?? color,
     stroke: style.stroke,
     lineWidth: (style.lineWidth ?? 1.5) * scale,
     color: style.color ?? frame.theme.background,
+    radius: (style.radius ?? 9) * scale,
   };
 }
 
@@ -242,7 +265,7 @@ function drawCodeBadge(frame: Frame, draw: StationDraw): void {
   const cy = y - radius * 0.7 - badge.height / 2;
   frame.roundedRect(
     [cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height],
-    9 * scale,
+    badge.radius,
     {
       fill: badge.fill,
       ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),

@@ -188,8 +188,8 @@ function creditRole(frame: Frame): TextStyle {
 function creditDefaults(frame: Frame): {
   fontSize: number;
   fontFamily: string;
-  fontWeight: number;
-  color: string;
+  fontWeight: number | string;
+  color: TextStyle['color'];
 } {
   const credit = creditRole(frame);
   return {

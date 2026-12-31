@@ -22,6 +22,7 @@ const DTL = '#0055a5';
 const CCL = '#f99d1c';
 const NEL = '#7c1a8c';
 const EXIT = '#f7c948';
+const CODE_INK = '#3c444f';
 const SANS = '"Noto Sans", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
 
@@ -48,6 +49,7 @@ export const design = defineDesignSystem({
       building: '#e3e6e1',
       road: '#ffffff',
       credit: '#3a424e',
+      codeInk: CODE_INK,
     },
     role: {
       canvas: CANVAS,
@@ -143,11 +145,15 @@ export const design = defineDesignSystem({
     code: {
       fill: '#ffffff',
       stroke: BORDER,
-      lineWidth: 1.5,
-      color: INK,
-      fontSize: 24,
-      fontWeight: 700,
+      lineWidth: 1.2,
+      color: CODE_INK,
+      fontSize: 21,
+      fontWeight: 500,
       fontFamily: MONO,
+      paddingX: 10,
+      minWidth: 0,
+      heightRatio: 1.5,
+      radius: 8,
     },
     pin: {
       color: NSL,

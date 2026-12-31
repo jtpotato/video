@@ -14,7 +14,7 @@ import { loadLines } from './data/lines.ts';
 import { design } from './design.ts';
 import { lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
-import { attribution } from './theme.ts';
+import { attribution, ewlGreen } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', design.motion.duration.arrival] });
 const START = cameraAtBounds({ west: 103.69, south: 1.331, east: 103.712, north: 1.346 }, 0.06);
@@ -36,7 +36,7 @@ export default defineScene({
         start: 'approach',
         end: 'arrive',
         from: 0.3,
-        marker: { pin: pins.pinStyle },
+        marker: { pin: { ...pins.pinStyle, color: ewlGreen } },
         stop: pioneerStop(START.zoom),
       }),
     );
