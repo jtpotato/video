@@ -6,8 +6,7 @@
 video/
 ├── .github/
 │   ├── workflows/
-│   │   ├── ci.yml
-│   │   └── verify.yml
+│   │   └── ci.yml
 │   └── dependabot.yml
 ├── demos/                                       # Marketing demo samples, separate from videos/* (see demos.json)
 │   ├── city-sun/
