@@ -4,9 +4,9 @@ import './font-env.ts';
 
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { dirname, resolve } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,7 @@ import { type Canvas, createCanvas } from '@napi-rs/canvas';
 import { renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
+import { renderWebVideo, type WebRenderStats } from './web-render.ts';
 
 export interface RenderProgress {
   rendered: number;
@@ -34,6 +35,7 @@ export interface RenderOptions {
   workers?: number;
   entry?: string;
   onProgress?: (progress: RenderProgress) => void;
+  onStats?: (stats: WebRenderStats) => void;
 }
 
 export interface FrameChunk {
@@ -64,12 +66,15 @@ export interface RenderJob extends EncodePlan {
 
 interface RenderPlan extends OutputPlan {
   video: VideoSpec;
+  projectDir: string;
   start: number;
   frameCount: number;
   scale: number;
   workers: number;
+  pageWorkers?: number;
   entry?: string;
   onProgress?: (progress: RenderProgress) => void;
+  onStats?: (stats: WebRenderStats) => void;
 }
 
 interface FrameRange {
@@ -77,12 +82,6 @@ interface FrameRange {
   fps: number;
   start: number;
   frameCount: number;
-}
-
-interface WorkerTask {
-  proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
-  stderr: string;
-  done: Promise<void>;
 }
 
 export const MIN_PARALLEL_FRAMES = 48;
@@ -252,6 +251,7 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
   const workers = resolveWorkerCount(requested, frameCount);
   return {
     video,
+    projectDir,
     fps,
     start,
     frameCount,
@@ -264,9 +264,44 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
     preset: options.preset ?? 'fast',
     scale,
     workers,
+    pageWorkers: options.workers,
     entry: options.entry ? resolve(projectDir, options.entry) : undefined,
     onProgress: options.onProgress,
+    onStats: options.onStats,
   };
+}
+
+async function renderBrowser(plan: RenderPlan): Promise<void> {
+  if (!plan.entry) {
+    throw new Error(
+      'Browser export needs the scene entry path (pass options.entry or run the CLI)',
+    );
+  }
+  if (plan.preset !== 'fast') {
+    console.warn(
+      `--preset ${plan.preset} is ignored by the browser host (hardware H.264 rate control)`,
+    );
+  }
+  console.log(`Rendering ${plan.frameCount} frames in the browser host`);
+  const stats = await renderWebVideo({
+    entry: plan.entry,
+    projectDir: plan.projectDir,
+    out: plan.out,
+    width: plan.width,
+    height: plan.height,
+    fps: plan.fps,
+    start: plan.start,
+    frameCount: plan.frameCount,
+    audioPath: plan.audioPath,
+    ffmpeg: plan.ffmpeg,
+    workers: plan.pageWorkers,
+    crf: plan.crf,
+    onProgress: plan.onProgress,
+    onStats: plan.onStats,
+  });
+  console.log(
+    `Wrote ${plan.out} (${plan.frameCount} frames @ ${plan.fps}fps, ${stats.pages} browser pages)`,
+  );
 }
 
 type PipedChild = ChildProcessByStdio<Writable, null, Readable>;
@@ -349,205 +384,6 @@ export function spawnGrader(job: RenderJob) {
     stdio: ['pipe', 'ignore', 'pipe'],
   });
   return watchChild(child, 'Grade worker');
-}
-
-function workerScriptPath(): string {
-  const tsPath = fileURLToPath(new URL('./render-worker.ts', import.meta.url));
-  if (existsSync(tsPath)) {
-    return tsPath;
-  }
-  return fileURLToPath(new URL('./render-worker.js', import.meta.url));
-}
-
-function parseProgressLine(line: string): number | undefined {
-  const match = /^progress (\d+) (\d+)$/.exec(line);
-  return match ? Number(match[1]) : undefined;
-}
-
-async function readLines(
-  stream: ReadableStream<Uint8Array>,
-  onLine: (line: string) => void,
-): Promise<void> {
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        if (line.trim()) {
-          onLine(line.trim());
-        }
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      onLine(buffer.trim());
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function buildJob(params: {
-  plan: RenderPlan;
-  entry: string;
-  chunk: FrameChunk;
-  out: string;
-}): RenderJob {
-  const { plan, entry, chunk, out } = params;
-  return {
-    entry,
-    out,
-    start: plan.start + chunk.startFrame / plan.fps,
-    frameCount: chunk.frameCount,
-    width: plan.width,
-    height: plan.height,
-    fps: plan.fps,
-    crf: plan.crf,
-    preset: plan.preset,
-    ffmpeg: plan.ffmpeg,
-  };
-}
-
-async function finishWorker(params: {
-  proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
-  task: WorkerTask;
-  stdoutDone: Promise<void>;
-  stderrDone: Promise<void>;
-  index: number;
-}): Promise<void> {
-  const { proc, task, stdoutDone, stderrDone, index } = params;
-  const [code] = await Promise.all([proc.exited, stdoutDone, stderrDone]);
-  if (code !== 0) {
-    throw new Error(`Render worker ${index + 1} failed (exit ${code}): ${task.stderr.trim()}`);
-  }
-}
-
-function startWorker(params: {
-  job: RenderJob;
-  index: number;
-  onProgress: (index: number, rendered: number) => void;
-}): WorkerTask {
-  const { job, index, onProgress } = params;
-  const proc = Bun.spawn([process.execPath, workerScriptPath(), JSON.stringify(job)], {
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const task: WorkerTask = { proc, stderr: '', done: Promise.resolve() };
-  const stdoutDone = readLines(proc.stdout, (line) => {
-    const rendered = parseProgressLine(line);
-    if (rendered !== undefined) {
-      onProgress(index, rendered);
-    }
-  });
-  const stderrDone = readLines(proc.stderr, (line) => {
-    task.stderr += `${line}\n`;
-  });
-  task.done = finishWorker({ proc, task, stdoutDone, stderrDone, index });
-  return task;
-}
-
-function createWorkerProgress(
-  plan: RenderPlan,
-  workers: number,
-): (index: number, rendered: number) => void {
-  const progress = new Array<number>(workers).fill(0);
-  const reportEvery = Math.max(1, Math.round(plan.fps * 2));
-  let reported = 0;
-  let lastTotal = 0;
-  return (index, rendered) => {
-    progress[index] = rendered;
-    const total = progress.reduce((sum, value) => sum + value, 0);
-    if (total === lastTotal) {
-      return;
-    }
-    lastTotal = total;
-    plan.onProgress?.({ rendered: total, total: plan.frameCount });
-    if (!plan.onProgress && total >= reported + reportEvery) {
-      reported = total;
-      console.log(`Rendered ${total}/${plan.frameCount} frames (${workers} workers)`);
-    }
-  };
-}
-
-async function runWorkers(params: {
-  plan: RenderPlan;
-  entry: string;
-  chunks: FrameChunk[];
-  segmentPaths: string[];
-}): Promise<void> {
-  const { plan, entry, chunks, segmentPaths } = params;
-  const onProgress = createWorkerProgress(plan, chunks.length);
-  const tasks = chunks.map((chunk, index) =>
-    startWorker({
-      job: buildJob({ plan, entry, chunk, out: segmentPaths[index]! }),
-      index,
-      onProgress,
-    }),
-  );
-  try {
-    await Promise.all(tasks.map((task) => task.done));
-  } catch (error) {
-    for (const task of tasks) {
-      task.proc.kill();
-    }
-    await Promise.allSettled(tasks.map((task) => task.done));
-    throw error;
-  }
-}
-
-async function renderParallel(plan: RenderPlan): Promise<void> {
-  const entry = plan.entry;
-  if (!entry) {
-    throw new Error('Parallel render requires a video entry path');
-  }
-  const chunks = splitFrames(plan.frameCount, plan.workers);
-  const tempDir = mkdtempSync(join(tmpdir(), 'video-render-'));
-  try {
-    console.log(`Rendering ${plan.frameCount} frames with ${chunks.length} workers`);
-    const segmentPaths = chunks.map((_, index) => join(tempDir, `segment-${index}.mp4`));
-    await runWorkers({ plan, entry, chunks, segmentPaths });
-    const listPath = join(tempDir, 'segments.txt');
-    writeFileSync(listPath, buildConcatList(segmentPaths));
-    const { child, finished } = spawnFFmpeg(plan.ffmpeg, buildConcatArgs(plan, listPath));
-    child.stdin.end();
-    await finished;
-  } finally {
-    rmSync(tempDir, { recursive: true, force: true });
-  }
-}
-
-function reportSingleProgress(plan: RenderPlan, rendered: number, total: number): void {
-  if (plan.onProgress) {
-    plan.onProgress({ rendered, total });
-    return;
-  }
-  console.log(`Rendered ${rendered}/${total} frames`);
-}
-
-async function renderSingle(plan: RenderPlan): Promise<void> {
-  const { child, finished } = spawnFFmpeg(plan.ffmpeg, buildFFmpegArgs(plan));
-  const canvas = createCanvas(plan.width, plan.height);
-  // Skia's 2D context implements the Canvas2D API used by Frame.
-  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const progressEvery = plan.onProgress ? Math.max(1, Math.round(plan.fps / 4)) : undefined;
-  await streamFrames({
-    range: { video: plan.video, fps: plan.fps, start: plan.start, frameCount: plan.frameCount },
-    canvas,
-    ctx,
-    stdin: child.stdin,
-    progressEvery,
-    onProgress: (rendered, total) => reportSingleProgress(plan, rendered, total),
-  });
-  await finished;
 }
 
 export interface GifOptions {
@@ -718,12 +554,7 @@ export async function renderVideo(
   const plan = buildPlan(video, projectDir, options);
   mkdirSync(dirname(plan.out), { recursive: true });
   plan.onProgress?.({ rendered: 0, total: plan.frameCount });
-  if (shouldRenderParallel(plan)) {
-    await renderParallel(plan);
-  } else {
-    await renderSingle(plan);
-  }
-  console.log(`Wrote ${plan.out} (${plan.frameCount} frames @ ${plan.fps}fps)`);
+  await renderBrowser(plan);
   return plan.out;
 }
 

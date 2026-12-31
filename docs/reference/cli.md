@@ -25,8 +25,8 @@ Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--star
 | `--fps <n>` | Override frames per second. |
 | `--scale <n>` | Resolution multiplier, e.g. `0.5` for a quick draft (default 1). |
 | `--crf <n>` | H.264 CRF quality, lower is better (default 18). |
-| `--preset <name>` | x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). `veryfast` encodes ~30% faster with slightly smaller files and lower fidelity; `fast` is the quality default. |
-| `--workers <n>` | Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process. |
+| `--preset <name>` | Legacy x264 preset; the browser host uses hardware H.264 rate control and ignores it (non-default values warn). |
+| `--workers <n>` | Headless Chrome pages rendering in parallel during browser export (default auto: 2 pages; 0 = auto, 1 = single page). |
 | `--audio <path>` | Override audio file (relative to the project directory or absolute). |
 | `--progress` | Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines. |
 | `--still <seconds>` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects). |

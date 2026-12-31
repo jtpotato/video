@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** @layout CLI wrapper for renderer benchmarks and baseline comparison */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -20,6 +20,7 @@ import {
 import { BENCH_CLI_USAGE } from './cli-flags.ts';
 import { renderVideo } from './render.ts';
 import { importSceneEntry } from './scenes.ts';
+import type { WebRenderStats } from './web-render.ts';
 
 interface BenchArgs {
   options: BenchmarkOptions;
@@ -112,30 +113,71 @@ function loadBaseline(path: string): BenchmarkReport {
   return data as BenchmarkReport;
 }
 
-async function loadVideo(entry: string): Promise<{ entryPath: string; video: VideoSpec }> {
+function findProjectDir(entryPath: string): string {
+  let dir = dirname(entryPath);
+  while (true) {
+    if (existsSync(resolve(dir, 'package.json'))) {
+      return dir;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return dirname(entryPath);
+    }
+    dir = parent;
+  }
+}
+
+async function loadVideo(
+  entry: string,
+): Promise<{ entryPath: string; video: VideoSpec; projectDir: string }> {
   const entryPath = resolve(entry);
-  return { entryPath, video: await importSceneEntry(entryPath, { context: entryPath }) };
+  return {
+    entryPath,
+    projectDir: findProjectDir(entryPath),
+    video: await importSceneEntry(entryPath, { context: entryPath }),
+  };
 }
 
 const PIPELINE_FRAMES = 180;
 
-async function measurePipeline(entryPath: string, video: VideoSpec): Promise<string> {
+function formatWebStats(name: string, stats: WebRenderStats): string {
+  const phases = (['render', 'grade', 'encode', 'wait', 'transfer'] as const)
+    .map((key) => `${key} ${stats.phases[key].median.toFixed(2)}`)
+    .join(' · ');
+  const loopFps = 1000 / stats.msPerFrame;
+  const startup = stats.launchMs + stats.buildMs + stats.pageReadyMs;
+  return [
+    `web:${name}  pages ${stats.pages} · loop+scene-load ${stats.msPerFrame.toFixed(2)}ms/frame ${loopFps.toFixed(0)}fps · startup ${startup.toFixed(0)}ms (launch ${stats.launchMs.toFixed(0)} build ${stats.buildMs.toFixed(0)} pages ${stats.pageReadyMs.toFixed(0)}) · mux ${stats.muxMs.toFixed(0)}ms`,
+    `web:${name}  phases median ms ${phases} (grade+encode async land in wait) · ${(stats.bytes / 1e6).toFixed(1)}MB h264`,
+  ].join('\n');
+}
+
+async function measurePipeline(
+  entryPath: string,
+  video: VideoSpec,
+  projectDir: string,
+): Promise<string> {
   const out = join(tmpdir(), `video-bench-${process.pid}.mp4`);
   const duration = Math.min(video.duration, PIPELINE_FRAMES / video.fps);
   const frames = Math.round(duration * video.fps);
+  let web: WebRenderStats | undefined;
   const started = performance.now();
   try {
-    await renderVideo(video, process.cwd(), {
+    await renderVideo(video, projectDir, {
       entry: entryPath,
       out,
       duration,
       onProgress: () => {},
+      onStats: (stats) => {
+        web = stats;
+      },
     });
   } finally {
     rmSync(out, { force: true });
   }
   const ms = performance.now() - started;
-  return `pipeline:${video.name}  ${(ms / frames).toFixed(2)}ms/frame ${(1000 / (ms / frames)).toFixed(0)}fps (${frames} exported frames)`;
+  const line = `pipeline:${video.name}  ${(ms / frames).toFixed(2)}ms/frame ${(1000 / (ms / frames)).toFixed(0)}fps (${frames} exported frames)`;
+  return web ? `${line}\n${formatWebStats(video.name, web)}` : line;
 }
 
 function selectCases(all: BenchmarkCase[], filter?: string[]): BenchmarkCase[] {
@@ -157,7 +199,7 @@ function saveReport(report: BenchmarkReport, path: string): void {
 
 const args = parseArgs(process.argv.slice(2));
 const available = defaultBenchmarks();
-let videoCase: { entryPath: string; video: VideoSpec } | undefined;
+let videoCase: { entryPath: string; video: VideoSpec; projectDir: string } | undefined;
 if (args.video) {
   videoCase = await loadVideo(args.video);
   available.push(benchmarkVideo(videoCase.video));
@@ -167,7 +209,7 @@ const measure = async (): Promise<{ report: BenchmarkReport; pipeline?: string }
   const report = runBenchmarks(cases, args.options);
   const pipeline =
     videoCase && videoCase.video.look !== undefined && !args.json
-      ? await measurePipeline(videoCase.entryPath, videoCase.video)
+      ? await measurePipeline(videoCase.entryPath, videoCase.video, videoCase.projectDir)
       : undefined;
   return { report, pipeline };
 };

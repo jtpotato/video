@@ -50,6 +50,12 @@
       "types": "./dist/host/render.d.ts",
       "default": "./dist/host/render.js"
     },
+    "./web-render": {
+      "bun": "./src/host/web-render.ts",
+      "development": "./src/host/web-render.ts",
+      "types": "./dist/host/web-render.d.ts",
+      "default": "./dist/host/web-render.js"
+    },
     "./verify": {
       "bun": "./src/host/verify.ts",
       "development": "./src/host/verify.ts",
