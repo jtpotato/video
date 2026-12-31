@@ -346,18 +346,19 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L618)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L399)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L380)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L47)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L606)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L563)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L43)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L610)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L614)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L313)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L69)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L53)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L643)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L406)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L387)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L54)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L631)
+- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L604)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L577)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L49)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L635)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L639)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L320)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L76)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L60)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -498,10 +499,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L739)
-- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L36)
-- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L72)
-- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L9)
+- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L667)
+- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L421)
+- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L35)
+- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L71)
+- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L8)
+- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L631)
 
 ### `packages/renderer/src/draw/globe.ts`
 
@@ -1091,31 +1094,32 @@ Entry: `packages/renderer/src/host/render.ts`
 
 ### `packages/renderer/src/host/render.ts`
 
-- `function autoWorkerCount(cpus: number = availableParallelism()): number` — [src](../../packages/renderer/src/host/render.ts#L110)
-- `function buildConcatArgs(plan: OutputPlan, listPath: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L217)
-- `function buildConcatList(paths: string[]): string` — [src](../../packages/renderer/src/host/render.ts#L148)
-- `function buildFFmpegArgs(plan: OutputPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L196)
-- `function buildGifArgs(plan: GifPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L591)
-- `function buildSegmentArgs(plan: EncodePlan, out: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L213)
+- `function autoWorkerCount(cpus: number = availableParallelism(), stages = 1): number` — [src](../../packages/renderer/src/host/render.ts#L110)
+- `function buildConcatArgs(plan: OutputPlan, listPath: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L220)
+- `function buildConcatList(paths: string[]): string` — [src](../../packages/renderer/src/host/render.ts#L151)
+- `function buildFFmpegArgs(plan: OutputPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L199)
+- `function buildGifArgs(plan: GifPlan): string[]` — [src](../../packages/renderer/src/host/render.ts#L615)
+- `function buildSegmentArgs(plan: EncodePlan, out: string): string[]` — [src](../../packages/renderer/src/host/render.ts#L216)
 - `interface EncodePlan` — [src](../../packages/renderer/src/host/render.ts#L44)
 - `interface FrameChunk` — [src](../../packages/renderer/src/host/render.ts#L39)
-- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L529)
-- `interface GifPlan` — [src](../../packages/renderer/src/host/render.ts#L547)
-- `interface GifTiming` — [src](../../packages/renderer/src/host/render.ts#L540)
+- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L553)
+- `interface GifPlan` — [src](../../packages/renderer/src/host/render.ts#L571)
+- `interface GifTiming` — [src](../../packages/renderer/src/host/render.ts#L564)
 - `const MIN_PARALLEL_FRAMES` — [src](../../packages/renderer/src/host/render.ts#L88)
 - `interface OutputPlan` — [src](../../packages/renderer/src/host/render.ts#L53)
-- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L662)
+- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L686)
 - `interface RenderJob` — [src](../../packages/renderer/src/host/render.ts#L58)
 - `interface RenderOptions` — [src](../../packages/renderer/src/host/render.ts#L24)
 - `interface RenderProgress` — [src](../../packages/renderer/src/host/render.ts#L19)
-- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L687)
-- `function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming` — [src](../../packages/renderer/src/host/render.ts#L579)
-- `function resolveWorkerCount(requested: number, frameCount: number): number` — [src](../../packages/renderer/src/host/render.ts#L114)
-- `function shouldRenderParallel( plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>): boolean` — [src](../../packages/renderer/src/host/render.ts#L142)
-- `function spawnFFmpeg(ffmpeg: string, args: string[])` — [src](../../packages/renderer/src/host/render.ts#L267)
-- `function splitFrames(frameCount: number, workers: number): FrameChunk[]` — [src](../../packages/renderer/src/host/render.ts#L122)
-- `async function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; progressEvery?: number; }): Promise<void>` — [src](../../packages/renderer/src/host/render.ts#L295)
-- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L706)
+- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L711)
+- `function resolveGifTiming(video: VideoSpec, options: GifOptions = {}): GifTiming` — [src](../../packages/renderer/src/host/render.ts#L603)
+- `function resolveWorkerCount(requested: number, frameCount: number): number` — [src](../../packages/renderer/src/host/render.ts#L117)
+- `function shouldRenderParallel( plan: Pick<RenderPlan, 'workers' | 'frameCount' | 'entry'>): boolean` — [src](../../packages/renderer/src/host/render.ts#L145)
+- `function spawnFFmpeg(ffmpeg: string, args: string[])` — [src](../../packages/renderer/src/host/render.ts#L292)
+- `function spawnGrader(job: RenderJob)` — [src](../../packages/renderer/src/host/render.ts#L347)
+- `function splitFrames(frameCount: number, workers: number): FrameChunk[]` — [src](../../packages/renderer/src/host/render.ts#L125)
+- `async function streamFrames(params: { range: FrameRange; canvas: Canvas; ctx: CanvasRenderingContext2D; stdin: Writable; onProgress?: (rendered: number, total: number) => void; progressEvery?: number; look?: boolean; }): Promise<void>` — [src](../../packages/renderer/src/host/render.ts#L303)
+- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L730)
 
 ## `@video/renderer/verify`
 

@@ -7,7 +7,13 @@ import { createCanvas } from '@napi-rs/canvas';
 import { type VideoSpec } from '../core/video.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
-import { buildSegmentArgs, type RenderJob, spawnFFmpeg, streamFrames } from './render.ts';
+import {
+  buildSegmentArgs,
+  type RenderJob,
+  spawnFFmpeg,
+  spawnGrader,
+  streamFrames,
+} from './render.ts';
 import { importSceneEntry } from './scenes.ts';
 
 function parseJob(argv: string[]): RenderJob {
@@ -26,7 +32,10 @@ async function runJob(job: RenderJob): Promise<void> {
   registerBundledFonts();
   registerHostPlatform();
   const video = await loadVideo(job.entry);
-  const { child, finished } = spawnFFmpeg(job.ffmpeg, buildSegmentArgs(job, job.out));
+  const deferred = video.look !== undefined;
+  const { child, finished } = deferred
+    ? spawnGrader(job)
+    : spawnFFmpeg(job.ffmpeg, buildSegmentArgs(job, job.out));
   const canvas = createCanvas(job.width, job.height);
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   try {
@@ -37,6 +46,7 @@ async function runJob(job: RenderJob): Promise<void> {
       stdin: child.stdin,
       progressEvery: Math.max(1, Math.round(job.fps / 4)),
       onProgress: (rendered, total) => console.log(`progress ${rendered} ${total}`),
+      look: !deferred,
     });
     await finished;
   } catch (error) {

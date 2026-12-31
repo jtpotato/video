@@ -4,7 +4,6 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { circleOfConfusion, type DepthField, type PhotoLens } from '../core/photo.ts';
 import { createOffscreenSurface, type OffscreenSurface, platformEpoch } from '../core/platform.ts';
-import { blurCanvasRegion } from './blur.ts';
 
 export interface FilmLook {
   bloomThreshold: number;
@@ -50,19 +49,19 @@ const KODAK_5219_2383: FilmLook = {
   halationIntensity: 0.032,
   halationSpread: 0.28,
   diffusion: 0.04,
-  chromaticAberration: 0,
+  chromaticAberration: 0.2,
   vignette: 0.12,
   grain: 0.02,
   grainSize: 1.8,
   grainChroma: 0.28,
   mtfSoftness: 0.45,
-  cornerSoftness: 0,
-  distortion: 0,
+  cornerSoftness: 0.35,
+  distortion: -0.005,
   toeLift: 0.018,
   toeWarmth: 0.16,
-  subtractiveSat: 0,
+  subtractiveSat: 0.2,
   printWarmth: 0.1,
-  gateWeave: 0,
+  gateWeave: 0.2,
   exposureFlicker: 0.004,
   logContrast: 1.07,
   shutterAngle: 180,
@@ -74,13 +73,10 @@ export function filmLook(overrides: Partial<FilmLook> = {}): FilmLook {
 }
 
 const MAX_SURFACES = 12;
-const GRAIN_TILE = 512;
-const GRAIN_SLOTS = 16;
+const MAX_TABLES = 4;
 const GRAIN_GAIN = 2.6;
 const BLOOM_GAIN = 9;
 const HALATION_GAIN = 7;
-const BARREL_COLUMNS = 8;
-const BARREL_ROWS = 5;
 const GLOW_DIVISOR = 8;
 
 interface Size {
@@ -88,10 +84,13 @@ interface Size {
   height: number;
 }
 
+const CLAMP_TABLE = Uint8Array.from({ length: 1536 }, (_, i) =>
+  Math.max(0, Math.min(255, i - 512)),
+);
+
 const surfaceCache = new Map<string, OffscreenSurface>();
-const grainTiles = new Map<string, OffscreenSurface>();
+const tablesCache = new Map<string, GradeTables>();
 const gradeOverlays = new Map<string, OffscreenSurface>();
-const radialMasks = new Map<string, OffscreenSurface>();
 
 function surface(slot: string, width: number, height: number): OffscreenSurface | undefined {
   const w = Math.max(1, Math.ceil(width));
@@ -148,140 +147,9 @@ function noise(seed: number, salt: number): number {
   return (h >>> 0) / 4294967295;
 }
 
-function barrelSample(u: number, v: number, k1: number): Vec2 {
-  const factor = 1 + k1 * (u * u + v * v);
-  return [u * factor, v * factor];
-}
-
-interface WarpOptions {
-  frame: Frame;
-  plate: OffscreenSurface;
-  k1: number;
-  offset: Vec2;
-}
-
-function drawWarpTile(options: WarpOptions, i: number, j: number): void {
-  const { frame, plate, k1, offset } = options;
-  const { width, height } = frame;
-  const nx0 = (i / BARREL_COLUMNS) * 2 - 1;
-  const nx1 = ((i + 1) / BARREL_COLUMNS) * 2 - 1;
-  const ny0 = (j / BARREL_ROWS) * 2 - 1;
-  const ny1 = ((j + 1) / BARREL_ROWS) * 2 - 1;
-  const [sx0, sy0] = barrelSample(nx0, ny0, k1);
-  const [sx1, sy1] = barrelSample(nx1, ny1, k1);
-  frame.ctx.drawImage(
-    plate.canvas,
-    ((sx0 + 1) / 2) * width,
-    ((sy0 + 1) / 2) * height,
-    ((sx1 - sx0) / 2) * width,
-    ((sy1 - sy0) / 2) * height,
-    ((nx0 + 1) / 2) * width + offset[0],
-    ((ny0 + 1) / 2) * height + offset[1],
-    ((nx1 - nx0) / 2) * width,
-    ((ny1 - ny0) / 2) * height,
-  );
-}
-
-function drawWarp(options: WarpOptions): void {
-  reset(options.frame.ctx);
-  options.frame.ctx.fillStyle = '#000000';
-  options.frame.ctx.fillRect(0, 0, options.frame.width, options.frame.height);
-  for (let j = 0; j < BARREL_ROWS; j++) {
-    for (let i = 0; i < BARREL_COLUMNS; i++) {
-      drawWarpTile(options, i, j);
-    }
-  }
-}
-
-interface ColorChannel {
-  tint: string;
-  offset: number;
-}
-
-const CHANNELS: readonly ColorChannel[] = [
-  { tint: '#ff0000', offset: 1 },
-  { tint: '#00ff00', offset: 0.5 },
-  { tint: '#0000ff', offset: 0 },
-];
-
-function drawChromatic(
-  frame: Frame,
-  plate: OffscreenSurface,
-  scratch: OffscreenSurface,
-  px: number,
-): void {
-  if (!(px > 0.01)) {
-    return;
-  }
-  const { width, height } = frame;
-  snapshot(plate, frame.ctx, frame.size);
-  reset(frame.ctx);
-  frame.ctx.clearRect(0, 0, width, height);
-  const shift = px / (Math.hypot(width, height) / 2);
-  frame.ctx.globalCompositeOperation = 'lighter';
-  for (const channel of CHANNELS) {
-    const factor = 1 + shift * channel.offset;
-    const w = width * factor;
-    const h = height * factor;
-    reset(scratch.ctx);
-    scratch.ctx.clearRect(0, 0, width, height);
-    scratch.ctx.drawImage(plate.canvas, (width - w) / 2, (height - h) / 2, w, h);
-    scratch.ctx.globalCompositeOperation = 'multiply';
-    scratch.ctx.fillStyle = channel.tint;
-    scratch.ctx.fillRect(0, 0, width, height);
-    frame.ctx.drawImage(scratch.canvas, 0, 0, width, height);
-  }
-  reset(frame.ctx);
-}
-
-function drawSoftness(frame: Frame, plate: OffscreenSurface, offsetPx: number): void {
-  if (!(offsetPx > 0)) {
-    return;
-  }
-  reset(frame.ctx);
-  frame.ctx.globalAlpha = 0.5;
-  frame.ctx.drawImage(plate.canvas, offsetPx, offsetPx);
-  reset(frame.ctx);
-}
-
-function radialMask(size: Size, inner: number): OffscreenSurface | undefined {
-  const key = `${platformEpoch()}:${size.width}x${size.height}:${inner}`;
-  const hit = radialMasks.get(key);
-  if (hit) {
-    return hit;
-  }
-  const created = createOffscreenSurface(size.width, size.height);
-  if (!created) {
-    return undefined;
-  }
-  const ctx = created.ctx;
-  const cx = size.width / 2;
-  const cy = size.height / 2;
-  const radius = Math.hypot(cx, cy);
-  const gradient = ctx.createRadialGradient(cx, cy, radius * inner, cx, cy, radius);
-  gradient.addColorStop(0, 'rgba(255,255,255,0)');
-  gradient.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size.width, size.height);
-  radialMasks.set(key, created);
-  evict(radialMasks, 4);
-  return created;
-}
-
-function drawCornerSoftness(frame: Frame, scratch: OffscreenSurface, px: number): void {
-  const mask = radialMask(frame.size, 0.55);
-  if (!mask) {
-    return;
-  }
-  snapshot(scratch, frame.ctx, frame.size);
-  if (!blurCanvasRegion(scratch.ctx, { sx: 0, sy: 0, sw: frame.width, sh: frame.height }, px)) {
-    return;
-  }
-  scratch.ctx.globalCompositeOperation = 'destination-in';
-  scratch.ctx.drawImage(mask.canvas, 0, 0, frame.width, frame.height);
-  reset(scratch.ctx);
-  reset(frame.ctx);
-  frame.ctx.drawImage(scratch.canvas, 0, 0, frame.width, frame.height);
+function softOffset(look: FilmLook, scale: number): number {
+  const requested = look.mtfSoftness * scale;
+  return requested > 0.05 ? Math.max(1, Math.round(requested)) : 0;
 }
 
 interface DepthOptions {
@@ -550,193 +418,7 @@ function drawSpatialGrade(frame: Frame, look: FilmLook): void {
   frame.ctx.drawImage(overlay.canvas, 0, 0, frame.width, frame.height);
 }
 
-function fastNoise(state: { value: number }): number {
-  state.value = (Math.imul(state.value, 1664525) + 1013904223) | 0;
-  return state.value >>> 8;
-}
-
-interface GrainStyle {
-  seed: number;
-  cell: number;
-  chroma: number;
-  bias: number;
-}
-
-function paintGrain(image: ImageData, style: GrainStyle): void {
-  const { seed, cell, chroma, bias } = style;
-  const data = image.data;
-  const state = { value: ((seed % GRAIN_SLOTS) + 1) * 2654435761 + 17 };
-  const columns = Math.ceil(GRAIN_TILE / cell);
-  const rows = Math.ceil(GRAIN_TILE / cell);
-  const rgb = new Uint8Array(columns * rows * 3);
-  for (let i = 0; i < columns * rows; i++) {
-    const base = fastNoise(state) & 255;
-    const delta = ((fastNoise(state) & 255) - 128) * chroma * 2;
-    rgb[i * 3] = Math.max(0, Math.min(255, base + delta + bias));
-    rgb[i * 3 + 1] = Math.max(0, Math.min(255, base - delta * 0.5 + bias));
-    rgb[i * 3 + 2] = Math.max(0, Math.min(255, base + bias));
-  }
-  for (let y = 0; y < GRAIN_TILE; y++) {
-    const row = Math.floor(y / cell) * columns;
-    for (let x = 0; x < GRAIN_TILE; x++) {
-      const cellIndex = (row + Math.floor(x / cell)) * 3;
-      const index = (y * GRAIN_TILE + x) * 4;
-      data[index] = rgb[cellIndex]!;
-      data[index + 1] = rgb[cellIndex + 1]!;
-      data[index + 2] = rgb[cellIndex + 2]!;
-      data[index + 3] = 255;
-    }
-  }
-}
-
-function grainTile(style: GrainStyle): OffscreenSurface | undefined {
-  const key = `${style.seed % GRAIN_SLOTS}|${style.cell}|${style.chroma}|${Math.round(style.bias)}`;
-  const hit = grainTiles.get(key);
-  if (hit) {
-    return hit;
-  }
-  const created = createOffscreenSurface(GRAIN_TILE, GRAIN_TILE);
-  if (!created || typeof created.ctx.createImageData !== 'function') {
-    return undefined;
-  }
-  const image = created.ctx.createImageData(GRAIN_TILE, GRAIN_TILE);
-  paintGrain(image, style);
-  created.ctx.putImageData(image, 0, 0);
-  grainTiles.set(key, created);
-  evict(grainTiles, 24);
-  return created;
-}
-
-function flickerDelta(look: FilmLook, seed: number): number {
-  if (!(look.exposureFlicker > 0.0001)) {
-    return 0;
-  }
-  return look.exposureFlicker * (noise(seed % GRAIN_SLOTS, 3) * 2 - 1);
-}
-
-function drawFlickerFill(frame: Frame, delta: number): void {
-  reset(frame.ctx);
-  frame.ctx.globalCompositeOperation = delta > 0 ? 'lighter' : 'source-over';
-  frame.ctx.globalAlpha = Math.min(1, Math.abs(delta));
-  frame.ctx.fillStyle = delta > 0 ? '#ffffff' : '#000000';
-  frame.ctx.fillRect(0, 0, frame.width, frame.height);
-  reset(frame.ctx);
-}
-
-function blitGrain(frame: Frame, tile: OffscreenSurface, alpha: number): void {
-  reset(frame.ctx);
-  frame.ctx.globalCompositeOperation = 'overlay';
-  frame.ctx.globalAlpha = alpha;
-  for (let y = 0; y < frame.height; y += GRAIN_TILE) {
-    for (let x = 0; x < frame.width; x += GRAIN_TILE) {
-      frame.ctx.drawImage(tile.canvas, x, y);
-    }
-  }
-  reset(frame.ctx);
-}
-
-function drawNativeGrain(frame: Frame, look: FilmLook, seed: number, scale: number): void {
-  const delta = flickerDelta(look, seed);
-  if (!(look.grain > 0.0005)) {
-    if (delta !== 0) {
-      drawFlickerFill(frame, delta);
-    }
-    return;
-  }
-  const cell = Math.max(1, Math.round(look.grainSize * scale));
-  const alpha = Math.min(1, look.grain * GRAIN_GAIN);
-  const bias = delta === 0 ? 0 : Math.max(-60, Math.min(60, (delta / alpha) * 128));
-  const tile = grainTile({ seed, cell, chroma: Math.max(0, Math.min(1, look.grainChroma)), bias });
-  if (tile) {
-    blitGrain(frame, tile, alpha);
-  }
-}
-
-interface PixelGrade {
-  sat: number;
-  grain: number;
-  flicker: number;
-  state: { value: number };
-}
-
-function gradePixel(p: number, grade: PixelGrade): number {
-  const { sat, grain, flicker, state } = grade;
-  let r = p & 255;
-  let g = (p >> 8) & 255;
-  let b = (p >> 16) & 255;
-  const luma = (r * 54 + g * 183 + b * 19) >> 8;
-  r += ((luma - r) * sat) >> 8;
-  g += ((luma - g) * sat) >> 8;
-  b += ((luma - b) * sat) >> 8;
-  r += flicker;
-  g += flicker;
-  b += flicker;
-  if (grain > 0) {
-    state.value = (Math.imul(state.value, 1664525) + 1013904223) | 0;
-    const n = (((state.value >>> 24) - 128) * grain) / 128;
-    r += n;
-    g += n;
-    b += n;
-  }
-  return 0xff000000 | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
-}
-
-function drawPixelGrade(frame: Frame, look: FilmLook, seed: number): boolean {
-  if (!(look.subtractiveSat > 0.004)) {
-    return false;
-  }
-  if (
-    typeof frame.ctx.getImageData !== 'function' ||
-    typeof frame.ctx.putImageData !== 'function'
-  ) {
-    return false;
-  }
-  const image = frame.ctx.getImageData(0, 0, frame.width, frame.height);
-  const pixels = new Uint32Array(image.data.buffer);
-  const sat = Math.round(look.subtractiveSat * 256);
-  const grain = look.grain * GRAIN_GAIN * 4;
-  const flicker = flickerDelta(look, seed) * 255;
-  const grade: PixelGrade = {
-    sat,
-    grain,
-    flicker,
-    state: { value: (seed * 2654435761 + 12345) | 0 },
-  };
-  for (let i = 0; i < pixels.length; i++) {
-    pixels[i] = gradePixel(pixels[i]!, grade);
-  }
-  frame.ctx.putImageData(image, 0, 0);
-  return true;
-}
-
-function softOffset(look: FilmLook, scale: number): number {
-  const requested = look.mtfSoftness * scale;
-  return requested > 0.05 ? Math.max(1, Math.round(requested)) : 0;
-}
-
-function drawLensGroup(options: {
-  frame: Frame;
-  plate: OffscreenSurface;
-  scratch: OffscreenSurface;
-  look: FilmLook;
-  weave: Vec2;
-  scale: number;
-}): void {
-  const { frame, plate, scratch, look, weave, scale } = options;
-  const aberration = look.chromaticAberration * scale;
-  if (Math.abs(look.distortion) > 1e-6) {
-    drawWarp({ frame, plate, k1: look.distortion, offset: weave });
-  } else if (Math.abs(weave[0]) > 0.01 || Math.abs(weave[1]) > 0.01) {
-    reset(frame.ctx);
-    frame.ctx.drawImage(plate.canvas, weave[0], weave[1], frame.width, frame.height);
-  }
-  if (aberration > 0.01) {
-    drawChromatic(frame, plate, scratch, aberration);
-  }
-  drawSoftness(frame, plate, softOffset(look, scale));
-}
-
-export function drawFilmLook(frame: Frame, request: FilmFrame): void {
+export function drawFilmOptics(frame: Frame, request: FilmFrame): void {
   const { width, height } = frame;
   const scale = height / 1080;
   const look = request.look;
@@ -751,9 +433,9 @@ export function drawFilmLook(frame: Frame, request: FilmFrame): void {
     (noise(request.seed, 1) * 2 - 1) * look.gateWeave * scale,
     (noise(request.seed, 2) * 2 - 1) * look.gateWeave * scale,
   ];
-  drawLensGroup({ frame, plate, scratch, look, weave, scale });
-  if (look.cornerSoftness * scale > 0.01) {
-    drawCornerSoftness(frame, scratch, look.cornerSoftness * scale * 2);
+  if (Math.abs(weave[0]) > 0.01 || Math.abs(weave[1]) > 0.01) {
+    reset(frame.ctx);
+    frame.ctx.drawImage(plate.canvas, weave[0], weave[1], width, height);
   }
   drawDepthOfField({ frame, scratch, request, scale });
   if (request.motion) {
@@ -762,7 +444,233 @@ export function drawFilmLook(frame: Frame, request: FilmFrame): void {
   drawGlow(frame, look);
   drawContrast(frame, look);
   drawSpatialGrade(frame, look);
-  if (!drawPixelGrade(frame, look, request.seed)) {
-    drawNativeGrain(frame, look, request.seed, scale);
+}
+
+interface GradeTables {
+  width: number;
+  height: number;
+  map?: Int32Array;
+  copy?: Uint32Array;
+  blend?: Uint8Array;
+  shiftR?: Int16Array;
+  shiftB?: Int16Array;
+}
+
+function barrelIndex(x: number, y: number, size: Size, k1: number): number {
+  const u = (x / size.width) * 2 - 1;
+  const v = (y / size.height) * 2 - 1;
+  const factor = 1 + k1 * (u * u + v * v);
+  const sx = Math.max(0, Math.min(size.width - 1, Math.floor(((u * factor + 1) / 2) * size.width)));
+  const sy = Math.max(
+    0,
+    Math.min(size.height - 1, Math.floor(((v * factor + 1) / 2) * size.height)),
+  );
+  return sy * size.width + sx;
+}
+
+function buildMap(size: Size, k1: number): Int32Array {
+  const map = new Int32Array(size.width * size.height);
+  for (let y = 0; y < size.height; y++) {
+    for (let x = 0; x < size.width; x++) {
+      map[y * size.width + x] = barrelIndex(x, y, size, k1);
+    }
   }
+  return map;
+}
+
+interface Geometry {
+  map?: Int32Array;
+  blend?: Uint8Array;
+  shiftR?: Int16Array;
+  shiftB?: Int16Array;
+}
+
+function cornerWeight(r2: number): number {
+  return r2 > 0.3 ? Math.round(Math.min(1, (r2 - 0.3) * 2.4) * 255) : 0;
+}
+
+function buildBlend(size: Size, look: FilmLook, scale: number): Uint8Array | undefined {
+  const soft = softOffset(look, scale) > 0 ? 128 : 0;
+  const corner = look.cornerSoftness * scale > 0.01;
+  if (!corner && soft === 0) {
+    return undefined;
+  }
+  const halfDiag = Math.hypot(size.width / 2, size.height / 2);
+  const blend = new Uint8Array(size.width * size.height);
+  for (let y = 0; y < size.height; y++) {
+    const dy = (y - size.height / 2) / halfDiag;
+    for (let x = 0; x < size.width; x++) {
+      const dx = (x - size.width / 2) / halfDiag;
+      const edge = corner ? cornerWeight(dx * dx + dy * dy) : 0;
+      blend[y * size.width + x] = edge > soft ? edge : soft;
+    }
+  }
+  return blend;
+}
+
+function buildChromatic(size: Size, look: FilmLook, scale: number): Geometry {
+  if (!(look.chromaticAberration * scale > 0.01)) {
+    return {};
+  }
+  const halfDiag = Math.hypot(size.width / 2, size.height / 2);
+  const shiftR = new Int16Array(size.width);
+  const shiftB = new Int16Array(size.width);
+  for (let x = 0; x < size.width; x++) {
+    const u = (x - size.width / 2) / halfDiag;
+    const shift = Math.round(look.chromaticAberration * scale * u * 256);
+    shiftR[x] = shift;
+    shiftB[x] = -shift;
+  }
+  return { shiftR, shiftB };
+}
+
+function buildGeometry(size: Size, look: FilmLook, scale: number): Geometry {
+  const map = Math.abs(look.distortion) > 1e-6 ? buildMap(size, look.distortion) : undefined;
+  return { map, blend: buildBlend(size, look, scale), ...buildChromatic(size, look, scale) };
+}
+
+function tableKey(size: Size, look: FilmLook, scale: number): string {
+  return (
+    [
+      platformEpoch(),
+      size.width,
+      size.height,
+      look.distortion,
+      look.chromaticAberration,
+      look.cornerSoftness,
+      look.mtfSoftness,
+    ].join('|') + `|${scale}`
+  );
+}
+
+function gradeTables(size: Size, look: FilmLook, scale: number): GradeTables | undefined {
+  const key = tableKey(size, look, scale);
+  const hit = tablesCache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const geometry = buildGeometry(size, look, scale);
+  const tables: GradeTables = {
+    width: size.width,
+    height: size.height,
+    map: geometry.map,
+    blend: geometry.blend,
+    shiftR: geometry.shiftR,
+    shiftB: geometry.shiftB,
+  };
+  if (tables.map) {
+    tables.copy = new Uint32Array(size.width * size.height);
+  }
+  tablesCache.set(key, tables);
+  evict(tablesCache, MAX_TABLES);
+  return tables;
+}
+
+interface LoopConfig {
+  src: Uint32Array;
+  dst: Uint32Array;
+  map?: Int32Array;
+  blend?: Uint8Array;
+  shiftR?: Int16Array;
+  shiftB?: Int16Array;
+  sat: number;
+  grain: number;
+  chroma: number;
+  flicker: number;
+  width: number;
+  height: number;
+}
+
+function flickerDelta(look: FilmLook, seed: number): number {
+  if (!(look.exposureFlicker > 0.0001)) {
+    return 0;
+  }
+  return look.exposureFlicker * (noise(seed, 3) * 2 - 1);
+}
+
+function gradeLoop(config: LoopConfig, state: { rand: number }): void {
+  const { src, dst, width, height, blend, shiftR, shiftB, map, sat, grain, chroma, flicker } =
+    config;
+  const last = src.length - 1;
+  let rand = state.rand;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const index = row + x;
+      const source = map ? map[index]! : index;
+      const p = src[source]!;
+      const q = src[source < last ? source + 1 : last]!;
+      let r = p & 255;
+      let g = (p >> 8) & 255;
+      let b = (p >> 16) & 255;
+      const w = blend ? blend[index]! : 0;
+      r += (((q & 255) - r) * w) >> 8;
+      g += ((((q >> 8) & 255) - g) * w) >> 8;
+      b += ((((q >> 16) & 255) - b) * w) >> 8;
+      const sr = shiftR ? shiftR[x]! : 0,
+        sb = shiftB ? shiftB[x]! : 0;
+      r += (((q & 255) - r) * sr) >> 8;
+      b += ((((q >> 16) & 255) - b) * sb) >> 8;
+      const luma = (r * 54 + g * 183 + b * 19) >> 8;
+      r += ((luma - r) * sat) >> 8;
+      g += ((luma - g) * sat) >> 8;
+      b += ((luma - b) * sat) >> 8;
+      rand = (Math.imul(rand, 1664525) + 1013904223) | 0;
+      const n = (((rand >>> 24) - 128) * grain) >> 15;
+      const c = ((((rand >>> 16) & 255) - 128) * chroma) >> 15;
+      r += n + c + flicker;
+      g += n - (c >> 1) + flicker;
+      b += n - c + flicker;
+      const high = (CLAMP_TABLE[b + 512]! << 16) | (CLAMP_TABLE[g + 512]! << 8);
+      dst[index] = 0xff000000 | high | CLAMP_TABLE[r + 512]!;
+    }
+  }
+  state.rand = rand;
+}
+
+export function gradeFilmPixels(
+  request: FilmFrame,
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+): void {
+  const look = request.look;
+  const tables = gradeTables({ width, height }, look, height / 1080);
+  if (!tables || data.byteOffset % 4 !== 0 || data.length < width * height * 4) {
+    return;
+  }
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+  const source = tables.copy;
+  if (source) {
+    source.set(pixels);
+  }
+  const levels = look.grain * GRAIN_GAIN * 128;
+  gradeLoop(
+    {
+      src: source ?? pixels,
+      dst: pixels,
+      map: tables.map,
+      blend: tables.blend,
+      shiftR: tables.shiftR,
+      shiftB: tables.shiftB,
+      sat: look.subtractiveSat > 0.004 ? Math.round(look.subtractiveSat * 256) : 0,
+      grain: Math.round(levels * 256),
+      chroma: Math.round(levels * Math.max(0, look.grainChroma) * 256),
+      flicker: Math.round(flickerDelta(look, request.seed) * 255),
+      width,
+      height,
+    },
+    { rand: (request.seed * 2654435761 + 12345) | 0 },
+  );
+}
+
+export function drawFilmLook(frame: Frame, request: FilmFrame): void {
+  drawFilmOptics(frame, request);
+  const ctx = frame.ctx;
+  if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    return;
+  }
+  const image = ctx.getImageData(0, 0, frame.width, frame.height);
+  gradeFilmPixels(request, image.data, frame.width, frame.height);
+  ctx.putImageData(image, 0, 0);
 }
