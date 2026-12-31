@@ -62,18 +62,21 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/core/camera.ts`
 
 - `function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size): void` — [src](../../packages/renderer/src/core/camera.ts#L47)
+- `function applyCameraOrigin( ctx: CanvasRenderingContext2D, camera: Camera, viewport: Size, origin: Vec2): void` — [src](../../packages/renderer/src/core/camera.ts#L82)
 - `interface Bounds` — [src](../../packages/renderer/src/core/camera.ts#L12)
 - `interface Camera` — [src](../../packages/renderer/src/core/camera.ts#L19)
-- `type CameraKey` — [src](../../packages/renderer/src/core/camera.ts#L83)
-- `type CameraKeyframe` — [src](../../packages/renderer/src/core/camera.ts#L81)
-- `function cameraKeyframes( time: number, frames: CameraKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }): Camera` — [src](../../packages/renderer/src/core/camera.ts#L136)
-- `type CameraTimedKey` — [src](../../packages/renderer/src/core/camera.ts#L85)
-- `type CameraValue` — [src](../../packages/renderer/src/core/camera.ts#L79)
-- `function fitBounds(bounds: Bounds, viewport: Size, padding = 0.1): Camera` — [src](../../packages/renderer/src/core/camera.ts#L160)
+- `type CameraKey` — [src](../../packages/renderer/src/core/camera.ts#L130)
+- `type CameraKeyframe` — [src](../../packages/renderer/src/core/camera.ts#L128)
+- `function cameraKeyframes( time: number, frames: CameraKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }): Camera` — [src](../../packages/renderer/src/core/camera.ts#L183)
+- `function cameraNeedsPrecision(camera: Camera, bounds: Bounds | null = null): boolean` — [src](../../packages/renderer/src/core/camera.ts#L71)
+- `function cameraOrigin(camera: Camera): Vec2` — [src](../../packages/renderer/src/core/camera.ts#L76)
+- `type CameraTimedKey` — [src](../../packages/renderer/src/core/camera.ts#L132)
+- `type CameraValue` — [src](../../packages/renderer/src/core/camera.ts#L126)
+- `function fitBounds(bounds: Bounds, viewport: Size, padding = 0.1): Camera` — [src](../../packages/renderer/src/core/camera.ts#L207)
 - `const identityCamera` — [src](../../packages/renderer/src/core/camera.ts#L26)
-- `function lerpCamera(a: Camera, b: Camera, t: number): Camera` — [src](../../packages/renderer/src/core/camera.ts#L66)
-- `function mapScale(camera: Camera): number` — [src](../../packages/renderer/src/core/camera.ts#L61)
-- `function resolveCameraTimedKeys<K extends string = string>( keys: readonly CameraTimedKey<K>[], markers: MarkerSource = {}, context?: string): CameraKey[]` — [src](../../packages/renderer/src/core/camera.ts#L89)
+- `function lerpCamera(a: Camera, b: Camera, t: number): Camera` — [src](../../packages/renderer/src/core/camera.ts#L113)
+- `function mapScale(camera: Camera): number` — [src](../../packages/renderer/src/core/camera.ts#L108)
+- `function resolveCameraTimedKeys<K extends string = string>( keys: readonly CameraTimedKey<K>[], markers: MarkerSource = {}, context?: string): CameraKey[]` — [src](../../packages/renderer/src/core/camera.ts#L136)
 - `function screenToWorld(point: Vec2, camera: Camera, viewport: Size): Vec2` — [src](../../packages/renderer/src/core/camera.ts#L39)
 - `interface Size` — [src](../../packages/renderer/src/core/camera.ts#L8)
 - `type Vec2` — [src](../../packages/renderer/src/core/camera.ts#L7)
@@ -127,9 +130,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L176)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L162)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L281)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L177)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L163)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L282)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -148,6 +151,7 @@ Entry: `packages/renderer/src/index.ts`
   - `glow(options: GlowOptions, draw: (frame: Frame) => void): void`
   - `mask(options: MaskOptions, draw: (frame: Frame) => void): void`
   - `withCamera(camera: Camera, draw: () => void): void`
+  - `withCameraOrigin(camera: Camera, origin: Vec2, draw: () => void): void`
   - `worldToScreen(point: Vec2, camera: Camera = this.camera): Vec2`
   - `worldRect(bounds: GeoBounds, style: Shape = {}): void`
   - `withCamera3d(camera: Camera3D, draw: () => void): void`
@@ -205,10 +209,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L220)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L216)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L145)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L168)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L221)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L217)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L146)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L169)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -853,15 +857,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geojson.ts`
 
-- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1552)
-- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1726)
+- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1633)
+- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1830)
 - `type GeoJSON` — [src](../../packages/renderer/src/map/geojson.ts#L41)
 - `interface GeoJSONFeature` — [src](../../packages/renderer/src/map/geojson.ts#L29)
 - `interface GeoJSONFeatureCollection` — [src](../../packages/renderer/src/map/geojson.ts#L36)
 - `type GeoJSONGeometry` — [src](../../packages/renderer/src/map/geojson.ts#L20)
 - `interface GeoJSONLod` — [src](../../packages/renderer/src/map/geojson.ts#L43)
 - `interface GeoJSONStyle` — [src](../../packages/renderer/src/map/geojson.ts#L49)
-- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1582)
+- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1652)
 - `type Position` — [src](../../packages/renderer/src/map/geojson.ts#L19)
 
 ### `packages/renderer/src/map/geology-story.ts`
