@@ -1,7 +1,12 @@
 /** @layout GeoJSON and graticule rendering in world coordinates */
 
 import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
-import { screenToWorld } from '../core/camera.ts';
+import {
+  applyCameraOrigin,
+  cameraNeedsPrecision,
+  cameraOrigin,
+  screenToWorld,
+} from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createPath2D } from '../core/platform.ts';
 import { isAttributed } from '../draw/attribution.ts';
@@ -137,6 +142,7 @@ interface CompiledPlan {
   featureStyle?: FeatureStyle;
   features: PlannedFeature[];
   items: PlannedItem[];
+  bounds: Bounds | null;
   vertices: number;
   index: SpatialIndex;
   marginPx: number;
@@ -154,6 +160,7 @@ interface GroupDraw {
   zoom: number;
   hasFill: boolean;
   hasStroke: boolean;
+  origin: Vec2;
 }
 
 interface StyleState {
@@ -758,15 +765,18 @@ function compilePlan(
   const items = buildItems(features);
   let marginPx = 0;
   let vertices = 0;
+  let bounds: Bounds | null = null;
   for (const feature of features) {
     marginPx = Math.max(marginPx, styleMarginPx(feature.style));
     vertices += feature.geometry.vertices;
+    bounds = mergeBounds(bounds, feature.geometry.bounds);
   }
   return {
     baseKey,
     featureStyle,
     features,
     items,
+    bounds,
     vertices,
     index: spatialIndexFor(items),
     marginPx,
@@ -843,6 +853,7 @@ function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureSty
   return plan;
 }
 
+const WORLD_ORIGIN: Vec2 = [0, 0];
 const VISIBLE_PLAN_LIMIT = 8;
 const PATH_CACHE_LIMIT = 24;
 const SNAP_MIN_VERTICES = 1024;
@@ -1113,17 +1124,23 @@ function selectItems(
   return candidates.filter((index) => passesLod(plan, plan.items[index]!, zoom, lod));
 }
 
-function buildVisiblePlan(plan: CompiledPlan, indices: number[], bucket: number): VisiblePlan {
+function buildVisiblePlan(
+  plan: CompiledPlan,
+  indices: number[],
+  bucket: number,
+  originKey: string,
+): VisiblePlan {
   const groups: StyleGroup[] = [];
   let current: StyleGroup | undefined;
   let currentKey: string | undefined;
   let sig: string[] = [];
+  const suffix = originKey === '' ? `|${bucket}` : `|${bucket}|${originKey}`;
   for (const index of indices) {
     const item = plan.items[index]!;
     const feature = plan.features[item.feature]!;
     if (!current || currentKey !== feature.key) {
       if (current) {
-        current.signature = `${sig.join(',')}|${bucket}`;
+        current.signature = `${sig.join(',')}${suffix}`;
       }
       current = createGroup(feature, '');
       currentKey = feature.key;
@@ -1136,7 +1153,7 @@ function buildVisiblePlan(plan: CompiledPlan, indices: number[], bucket: number)
     }
   }
   if (current) {
-    current.signature = `${sig.join(',')}|${bucket}`;
+    current.signature = `${sig.join(',')}${suffix}`;
   }
   return finalizeGroups(groups);
 }
@@ -1159,21 +1176,27 @@ function indicesHash(indices: number[]): number {
   return hash >>> 0;
 }
 
+interface VisibleSelection {
+  zoom: number;
+  lod: GeoJSONLod | undefined;
+  originKey: string;
+}
+
 function resolveVisiblePlan(
   plan: CompiledPlan,
   indices: number[],
-  zoom: number,
-  lod: GeoJSONLod | undefined,
+  selection: VisibleSelection,
 ): VisiblePlan {
+  const { zoom, lod, originKey } = selection;
   const bucket = zoomBucket(zoom);
-  const key = `${plan.styleSignature}|${bucket}|${lod ? zoom : ''}|${lodKey(lod)}|${indices.length}:${indicesHash(indices)}`;
+  const key = `${plan.styleSignature}|${bucket}|${lod ? zoom : ''}|${lodKey(lod)}|${indices.length}:${indicesHash(indices)}|${originKey}`;
   const hit = plan.visible.get(key);
   if (hit) {
     plan.visible.delete(key);
     plan.visible.set(key, hit);
     return hit;
   }
-  const visible = buildVisiblePlan(plan, indices, bucket);
+  const visible = buildVisiblePlan(plan, indices, bucket, originKey);
   plan.visible.set(key, visible);
   if (plan.visible.size > VISIBLE_PLAN_LIMIT) {
     const oldest = plan.visible.keys().next().value;
@@ -1243,19 +1266,38 @@ function traceUnit(sink: PathSink, unit: PathUnit, normalize: boolean): void {
   tracePolygons(sink, unit.polygons, normalize);
 }
 
-function traceGroupPath(group: StyleGroup, fill: boolean): Path2D | undefined {
+function offsetSink(sink: PathSink, origin: Vec2): PathSink {
+  if (origin[0] === 0 && origin[1] === 0) {
+    return sink;
+  }
+  const [ox, oy] = origin;
+  return {
+    moveTo(x, y) {
+      sink.moveTo(x - ox, y - oy);
+    },
+    lineTo(x, y) {
+      sink.lineTo(x - ox, y - oy);
+    },
+    closePath() {
+      sink.closePath();
+    },
+  };
+}
+
+function traceGroupPath(group: StyleGroup, fill: boolean, origin: Vec2): Path2D | undefined {
   const path = createPath2D();
   if (!path) {
     return undefined;
   }
+  const sink = offsetSink(path, origin);
   for (const unit of group.units) {
     if (unit.kind !== 'path') {
       continue;
     }
     if (fill) {
-      tracePolygons(path, unit.polygons, true);
+      tracePolygons(sink, unit.polygons, true);
     } else {
-      traceUnit(path, unit, false);
+      traceUnit(sink, unit, false);
     }
   }
   return path;
@@ -1271,15 +1313,15 @@ function trimPathCache(paths: Map<string, BatchedPaths>): void {
   }
 }
 
-function cachedBatchedPaths(plan: CompiledPlan, group: StyleGroup): BatchedPaths {
+function cachedBatchedPaths(plan: CompiledPlan, group: StyleGroup, origin: Vec2): BatchedPaths {
   const hit = plan.paths.get(group.signature);
   if (hit) {
     plan.paths.delete(group.signature);
     plan.paths.set(group.signature, hit);
     return hit;
   }
-  const fill = group.hasFill ? traceGroupPath(group, true) : undefined;
-  const stroke = group.hasStroke ? traceGroupPath(group, false) : undefined;
+  const fill = group.hasFill ? traceGroupPath(group, true, origin) : undefined;
+  const stroke = group.hasStroke ? traceGroupPath(group, false, origin) : undefined;
   const ok = (!group.hasFill || Boolean(fill)) && (!group.hasStroke || Boolean(stroke));
   const built: BatchedPaths = { fill, stroke, ok };
   plan.paths.set(group.signature, built);
@@ -1287,23 +1329,24 @@ function cachedBatchedPaths(plan: CompiledPlan, group: StyleGroup): BatchedPaths
   return built;
 }
 
-function traceUnitPath(unit: PathUnit, fill: boolean): Path2D | undefined {
+function traceUnitPath(unit: PathUnit, fill: boolean, origin: Vec2): Path2D | undefined {
   const path = createPath2D();
   if (!path) {
     return undefined;
   }
+  const sink = offsetSink(path, origin);
   if (fill) {
-    tracePolygons(path, unit.polygons, false);
+    tracePolygons(sink, unit.polygons, false);
   } else {
-    traceUnit(path, unit, false);
+    traceUnit(sink, unit, false);
   }
   return path;
 }
 
-function buildUnitPath(unit: PathUnit, group: StyleGroup): UnitPaths {
+function buildUnitPath(unit: PathUnit, group: StyleGroup, origin: Vec2): UnitPaths {
   const paths: UnitPaths = {};
   if (group.hasFill && unit.polygons.length > 0) {
-    paths.fill = traceUnitPath(unit, true);
+    paths.fill = traceUnitPath(unit, true, origin);
   }
   if (!group.hasStroke || (unit.lines.length === 0 && unit.polygons.length === 0)) {
     return paths;
@@ -1312,21 +1355,23 @@ function buildUnitPath(unit: PathUnit, group: StyleGroup): UnitPaths {
     paths.stroke = paths.fill;
     return paths;
   }
-  paths.stroke = traceUnitPath(unit, false);
+  paths.stroke = traceUnitPath(unit, false, origin);
   return paths;
 }
 
-function buildUnitPaths(group: StyleGroup): UnitPaths[] | undefined {
+function buildUnitPaths(group: StyleGroup, origin: Vec2): UnitPaths[] | undefined {
   if (!createPath2D()) {
     return undefined;
   }
-  return group.units.map((unit) => (unit.kind === 'path' ? buildUnitPath(unit, group) : {}));
+  return group.units.map((unit) =>
+    unit.kind === 'path' ? buildUnitPath(unit, group, origin) : {},
+  );
 }
 
-function ensurePaths(plan: CompiledPlan, group: StyleGroup): boolean {
+function ensurePaths(plan: CompiledPlan, group: StyleGroup, origin: Vec2): boolean {
   if (group.batched) {
     if (!group.pathsBuilt) {
-      const paths = cachedBatchedPaths(plan, group);
+      const paths = cachedBatchedPaths(plan, group, origin);
       group.fillPath = paths.fill;
       group.strokePath = paths.stroke;
       group.pathsBuilt = paths.ok;
@@ -1334,14 +1379,20 @@ function ensurePaths(plan: CompiledPlan, group: StyleGroup): boolean {
     return group.pathsBuilt;
   }
   if (!group.unitPaths) {
-    group.unitPaths = buildUnitPaths(group);
+    group.unitPaths = buildUnitPaths(group, origin);
   }
   return group.unitPaths !== undefined;
 }
 
 function drawPoint(state: GroupDraw, at: Vec2): void {
   state.ctx.beginPath();
-  state.ctx.arc(at[0], at[1], (state.radius ?? 6) / state.zoom, 0, Math.PI * 2);
+  state.ctx.arc(
+    at[0] - state.origin[0],
+    at[1] - state.origin[1],
+    (state.radius ?? 6) / state.zoom,
+    0,
+    Math.PI * 2,
+  );
   if (state.hasFill) {
     state.ctx.fill();
   }
@@ -1361,14 +1412,15 @@ function drawBatchedPaths(state: GroupDraw, group: StyleGroup): void {
 
 function traceBatched(state: GroupDraw, group: StyleGroup, fill: boolean): void {
   state.ctx.beginPath();
+  const sink = offsetSink(state.ctx, state.origin);
   for (const unit of group.units) {
     if (unit.kind !== 'path') {
       continue;
     }
     if (fill) {
-      tracePolygons(state.ctx, unit.polygons, true);
+      tracePolygons(sink, unit.polygons, true);
     } else {
-      traceUnit(state.ctx, unit, false);
+      traceUnit(sink, unit, false);
     }
   }
 }
@@ -1388,7 +1440,7 @@ function drawBatchedGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGrou
   if (!state.hasFill && !state.hasStroke) {
     return;
   }
-  if (ensurePaths(plan, group)) {
+  if (ensurePaths(plan, group, state.origin)) {
     drawBatchedPaths(state, group);
     return;
   }
@@ -1398,20 +1450,21 @@ function drawBatchedGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGrou
 function drawUnitFallback(state: GroupDraw, unit: PathUnit): void {
   const hasPolygons = unit.polygons.length > 0;
   const hasLines = unit.lines.length > 0;
+  const sink = offsetSink(state.ctx, state.origin);
   if (state.hasFill && hasPolygons) {
     state.ctx.beginPath();
-    tracePolygons(state.ctx, unit.polygons, false);
+    tracePolygons(sink, unit.polygons, false);
     state.ctx.fill('evenodd');
   }
   if (state.hasStroke && (hasLines || hasPolygons)) {
     state.ctx.beginPath();
-    traceUnit(state.ctx, unit, false);
+    traceUnit(sink, unit, false);
     state.ctx.stroke();
   }
 }
 
 function drawUnits(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): void {
-  const paths = ensurePaths(plan, group) ? group.unitPaths : undefined;
+  const paths = ensurePaths(plan, group, state.origin) ? group.unitPaths : undefined;
   group.units.forEach((unit, index) => {
     if (unit.kind === 'point') {
       drawPoint(state, unit.at);
@@ -1549,34 +1602,106 @@ function drawGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): voi
   }
 }
 
+interface CameraRebase {
+  origin: Vec2;
+  originKey: string;
+}
+
+function rebaseFor(camera: Camera, bounds: Bounds | null): CameraRebase | undefined {
+  if (!cameraNeedsPrecision(camera, bounds)) {
+    return undefined;
+  }
+  const origin = cameraOrigin(camera);
+  return { origin, originKey: `${origin[0]},${origin[1]}` };
+}
+
+function selectedBounds(plan: CompiledPlan, indices: number[]): Bounds | null {
+  let bounds: Bounds | null = null;
+  for (const index of indices) {
+    bounds = mergeBounds(bounds, plan.items[index]!.bounds);
+  }
+  return bounds;
+}
+
+function geoRebase(
+  camera: Camera,
+  plan: CompiledPlan,
+  indices: number[],
+): CameraRebase | undefined {
+  if (!cameraNeedsPrecision(camera, plan.bounds)) {
+    return undefined;
+  }
+  return rebaseFor(camera, selectedBounds(plan, indices));
+}
+
+function drawWithCamera(
+  frame: Frame,
+  camera: Camera,
+  rebase: CameraRebase | undefined,
+  draw: () => void,
+): void {
+  if (!rebase) {
+    frame.withCamera(camera, draw);
+    return;
+  }
+  const previous = frame.camera;
+  const { ctx } = frame;
+  ctx.save();
+  frame.camera = camera;
+  try {
+    applyCameraOrigin(ctx, camera, frame.size, rebase.origin);
+    draw();
+  } finally {
+    frame.camera = previous;
+    ctx.restore();
+  }
+}
+
+interface GeoDrawContext {
+  plan: CompiledPlan;
+  radius: number | undefined;
+  lod: GeoJSONLod | undefined;
+  zoom: number;
+  indices: number[];
+  rebase: CameraRebase | undefined;
+}
+
+function drawGeoPlan(frame: Frame, context: GeoDrawContext): void {
+  const { plan, radius, lod, zoom, indices, rebase } = context;
+  const origin = rebase === undefined ? WORLD_ORIGIN : rebase.origin;
+  const originKey = rebase === undefined ? '' : rebase.originKey;
+  const visible = resolveVisiblePlan(plan, indices, { zoom, lod, originKey });
+  const styleState = createStyleState(frame.ctx);
+  const drawState: GroupDraw = {
+    ctx: frame.ctx,
+    radius,
+    zoom,
+    hasFill: false,
+    hasStroke: false,
+    origin,
+  };
+  for (const group of visible.groups) {
+    applyGroupStyle(styleState, group, zoom);
+    drawGroup(plan, drawState, group);
+  }
+}
+
 export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void {
   if (isAttributed(data)) {
     frame.credit(data);
   }
-  const draw = () => {
-    const { camera: _camera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
-    const baseStyle = toShapeStyle(rest);
-    const plan = getPlan(data, baseStyle, featureStyle);
-    const zoom = frame.camera.zoom;
-    const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
-    const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
-    const bounds = visibleBounds(plan, frame, { camera: frame.camera, margin, cull });
-    const indices = selectItems(plan, bounds, zoom, lod);
-    const visible = resolveVisiblePlan(plan, indices, zoom, lod);
-    const styleState = createStyleState(frame.ctx);
-    const drawState: GroupDraw = {
-      ctx: frame.ctx,
-      radius,
-      zoom,
-      hasFill: false,
-      hasStroke: false,
-    };
-    for (const group of visible.groups) {
-      applyGroupStyle(styleState, group, zoom);
-      drawGroup(plan, drawState, group);
-    }
-  };
-  frame.withCamera(style.camera ?? frame.camera, draw);
+  const { camera: styleCamera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
+  const camera = styleCamera ?? frame.camera;
+  const plan = getPlan(data, toShapeStyle(rest), featureStyle);
+  const zoom = camera.zoom;
+  const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
+  const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
+  const bounds = visibleBounds(plan, frame, { camera, margin, cull });
+  const indices = selectItems(plan, bounds, zoom, lod);
+  const rebase = geoRebase(camera, plan, indices);
+  const context: GeoDrawContext = { plan, radius, lod, zoom, indices, rebase };
+  const draw = () => drawGeoPlan(frame, context);
+  drawWithCamera(frame, camera, rebase, draw);
 }
 
 export interface GraticuleOptions {
@@ -1625,36 +1750,65 @@ function screenBounds(frame: Frame, camera: Camera): Bounds {
   };
 }
 
-function drawGridLines(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
-  const style: ShapeStyle = {
+function gridLineStyle(grid: GraticuleGrid): ShapeStyle {
+  return {
     stroke: grid.stroke,
     lineWidth: grid.lineWidth / grid.camera.zoom,
     alpha: grid.alpha,
   };
-  frame.withCamera(grid.camera, () => {
-    const { ctx } = frame;
-    ctx.save();
-    applyShapeStyle(ctx, style);
-    for (let lon = -180; lon <= 180; lon += grid.step) {
-      const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
-      if (x >= bounds.minX && x <= bounds.maxX) {
-        ctx.beginPath();
-        ctx.moveTo(x, bounds.minY);
-        ctx.lineTo(x, bounds.maxY);
-        ctx.stroke();
-      }
+}
+
+function drawGraticuleVertical(
+  ctx: CanvasRenderingContext2D,
+  grid: GraticuleGrid,
+  bounds: Bounds,
+  origin: Vec2,
+): void {
+  const y0 = bounds.minY - origin[1];
+  const y1 = bounds.maxY - origin[1];
+  for (let lon = -180; lon <= 180; lon += grid.step) {
+    const x = lonLatToWorld([lon, 0] satisfies LonLat)[0];
+    if (x >= bounds.minX && x <= bounds.maxX) {
+      ctx.beginPath();
+      ctx.moveTo(x - origin[0], y0);
+      ctx.lineTo(x - origin[0], y1);
+      ctx.stroke();
     }
-    for (let lat = -75; lat <= 75; lat += grid.step) {
-      const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
-      if (y >= bounds.minY && y <= bounds.maxY) {
-        ctx.beginPath();
-        ctx.moveTo(bounds.minX, y);
-        ctx.lineTo(bounds.maxX, y);
-        ctx.stroke();
-      }
+  }
+}
+
+function drawGraticuleHorizontal(
+  ctx: CanvasRenderingContext2D,
+  grid: GraticuleGrid,
+  bounds: Bounds,
+  origin: Vec2,
+): void {
+  const x0 = bounds.minX - origin[0];
+  const x1 = bounds.maxX - origin[0];
+  for (let lat = -75; lat <= 75; lat += grid.step) {
+    const y = lonLatToWorld([0, lat] satisfies LonLat)[1];
+    if (y >= bounds.minY && y <= bounds.maxY) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y - origin[1]);
+      ctx.lineTo(x1, y - origin[1]);
+      ctx.stroke();
     }
-    ctx.restore();
-  });
+  }
+}
+
+function drawGridPath(frame: Frame, grid: GraticuleGrid, bounds: Bounds, origin: Vec2): void {
+  const { ctx } = frame;
+  ctx.save();
+  applyShapeStyle(ctx, gridLineStyle(grid));
+  drawGraticuleVertical(ctx, grid, bounds, origin);
+  drawGraticuleHorizontal(ctx, grid, bounds, origin);
+  ctx.restore();
+}
+
+function drawGridLines(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
+  const rebase = rebaseFor(grid.camera, bounds);
+  const origin = rebase === undefined ? WORLD_ORIGIN : rebase.origin;
+  drawWithCamera(frame, grid.camera, rebase, () => drawGridPath(frame, grid, bounds, origin));
 }
 
 function hemisphere(value: number, negative: string, positive: string): string {

@@ -53,6 +53,53 @@ export function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewp
   ctx.translate(-camera.x, -camera.y);
 }
 
+const PRECISION_COORD_LIMIT = 2 ** 21;
+const ORIGIN_CELL_PIXELS = 2 ** 16;
+
+function boundsReach(bounds: Bounds | null): number {
+  if (!bounds) {
+    return 0;
+  }
+  return Math.max(
+    Math.abs(bounds.minX),
+    Math.abs(bounds.maxX),
+    Math.abs(bounds.minY),
+    Math.abs(bounds.maxY),
+  );
+}
+
+export function cameraNeedsPrecision(camera: Camera, bounds: Bounds | null = null): boolean {
+  const reach = Math.max(Math.abs(camera.x), Math.abs(camera.y), boundsReach(bounds));
+  return reach * Math.abs(camera.zoom) > PRECISION_COORD_LIMIT;
+}
+
+export function cameraOrigin(camera: Camera): Vec2 {
+  const octave = Math.floor(Math.log2(Math.max(Math.abs(camera.zoom), 1e-6)));
+  const cell = ORIGIN_CELL_PIXELS / 2 ** octave;
+  return [Math.floor(camera.x / cell) * cell, Math.floor(camera.y / cell) * cell];
+}
+
+export function applyCameraOrigin(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  viewport: Size,
+  origin: Vec2,
+): void {
+  const cos = Math.cos(camera.rotation);
+  const sin = Math.sin(camera.rotation);
+  const zoom = camera.zoom;
+  const dx = origin[0] - camera.x;
+  const dy = origin[1] - camera.y;
+  ctx.transform(
+    zoom * cos,
+    zoom * sin,
+    -zoom * sin,
+    zoom * cos,
+    viewport.width / 2 + zoom * (dx * cos - dy * sin),
+    viewport.height / 2 + zoom * (dx * sin + dy * cos),
+  );
+}
+
 const MAP_SCALE_REFERENCE_ZOOM = 480;
 const MAP_SCALE_EXPONENT = 0.35;
 const MAP_SCALE_MIN = 0.62;
