@@ -15,6 +15,7 @@ example, then run `bun run docs`.
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
 | [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
+| [WebGL film grade](film-webgl.md) | createFilmGrader() runs the Kodak 5219 look on WebGL2 with depth of field and shutter blur; optics stay within a 2.5 mean channel difference of the CPU grade, grain is statistically equivalent, and hosts without WebGL2 fall back to drawFilmLook(). |
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [Dark slate legibility](legibility.md) | Contrast floor for dark basemaps, priority-ordered place labels, and shrink-then-truncate caption text. |
