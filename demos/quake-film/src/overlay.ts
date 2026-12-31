@@ -16,8 +16,29 @@ const DEG = Math.PI / 180;
 const RING_STEPS = 60;
 const GLOW_SIZE = 64;
 const STAR_COUNT = 260;
+const STAR_BUCKETS = 24;
+const STAR_STEP = 0.02;
+const SETTLED_FADE = 1.6;
+const DOT_TONE: Rgb = [255, 232, 196];
 
 let glowSprite: OffscreenSurface | undefined;
+
+interface Star {
+  x: number;
+  y: number;
+  size: number;
+  bright: number;
+  phase: number;
+  rate: number;
+}
+
+interface StarField {
+  width: number;
+  height: number;
+  stars: Star[];
+}
+
+let starField: StarField | undefined;
 
 function getGlowSprite(): OffscreenSurface | undefined {
   if (glowSprite) {
@@ -108,29 +129,6 @@ function ringAlpha(age: number, life: number): number {
   return Math.max(0, (1 - k) * (1 - k) * 0.82 * Math.min(1, age / 0.07));
 }
 
-function drawBeat(f: Frame, view: GlobeView, beat: Beat, now: number): void {
-  const age = now - beat.born;
-  if (age < 0) {
-    return;
-  }
-  const [x, y, z] = projectGlobe([beat.row.lon, beat.row.lat], view);
-  if (z <= 0.03) {
-    return;
-  }
-  const { ctx } = f;
-  const settle = Math.min(1, age / 0.18);
-  const alive = 1 - Math.min(1, Math.max(0, (age - beat.life) / 1.6));
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(ctx, [x, y], { radius: beat.size * 4.2 + 3, alpha: settle * (0.35 + 0.65 * alive) });
-  ctx.restore();
-  ctx.fillStyle = rgba([255, 232, 196], 0.55 + 0.45 * settle);
-  ctx.beginPath();
-  ctx.arc(x, y, beat.size * settle, 0, Math.PI * 2);
-  ctx.fill();
-  drawBeatRings(ctx, view, beat, age);
-}
-
 function drawBeatRings(
   ctx: CanvasRenderingContext2D,
   view: GlobeView,
@@ -178,10 +176,71 @@ function drawEcho(ctx: CanvasRenderingContext2D, view: GlobeView, beat: Beat, ag
   ctx.restore();
 }
 
+interface BeatSpot {
+  age: number;
+  x: number;
+  y: number;
+}
+
+function drawFresh(f: Frame, view: GlobeView, beat: Beat, spot: BeatSpot): void {
+  const { age, x, y } = spot;
+  const { ctx } = f;
+  const settle = Math.min(1, age / 0.18);
+  const alive = 1 - Math.min(1, Math.max(0, (age - beat.life) / SETTLED_FADE));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, [x, y], { radius: beat.size * 4.2 + 3, alpha: settle * (0.35 + 0.65 * alive) });
+  ctx.restore();
+  ctx.fillStyle = rgba(DOT_TONE, 0.55 + 0.45 * settle);
+  ctx.beginPath();
+  ctx.arc(x, y, beat.size * settle, 0, Math.PI * 2);
+  ctx.fill();
+  drawBeatRings(ctx, view, beat, age);
+  drawEcho(ctx, view, beat, age);
+}
+
+function drawSettled(ctx: CanvasRenderingContext2D, dots: readonly number[]): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(255, 150, 70, 0.075)';
+  ctx.beginPath();
+  for (let i = 0; i < dots.length; i += 3) {
+    const radius = dots[i + 2]! * 2.6;
+    ctx.moveTo(dots[i]! + radius, dots[i + 1]!);
+    ctx.arc(dots[i]!, dots[i + 1]!, radius, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = rgba(DOT_TONE, 1);
+  ctx.beginPath();
+  for (let i = 0; i < dots.length; i += 3) {
+    const radius = dots[i + 2]!;
+    ctx.moveTo(dots[i]! + radius, dots[i + 1]!);
+    ctx.arc(dots[i]!, dots[i + 1]!, radius, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
 export function drawBeats(f: Frame, view: GlobeView, beats: readonly Beat[]): void {
+  const now = f.time;
+  const settled: number[] = [];
   for (const beat of beats) {
-    drawBeat(f, view, beat, f.time);
-    drawEcho(f.ctx, view, beat, f.time - beat.born);
+    const age = now - beat.born;
+    if (age < 0) {
+      continue;
+    }
+    const [x, y, z] = projectGlobe([beat.row.lon, beat.row.lat], view);
+    if (z <= 0.03) {
+      continue;
+    }
+    if (age > beat.life + SETTLED_FADE) {
+      settled.push(x, y, beat.size);
+      continue;
+    }
+    drawFresh(f, view, beat, { age, x, y });
+  }
+  if (settled.length > 0) {
+    drawSettled(f.ctx, settled);
   }
 }
 
@@ -193,19 +252,49 @@ function seeded(seed: number): () => number {
   };
 }
 
+function starsFor(width: number, height: number): Star[] {
+  if (starField && starField.width === width && starField.height === height) {
+    return starField.stars;
+  }
+  const next = seeded(20261230);
+  const stars: Star[] = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    stars.push({
+      x: next() * width,
+      y: next() * height,
+      size: 0.45 + next() ** 3 * 1.5,
+      bright: 0.06 + next() ** 2.2 * 0.34,
+      phase: next() * 6.28,
+      rate: 0.6 + next() * 1.2,
+    });
+  }
+  starField = { width, height, stars };
+  return stars;
+}
+
 export function drawStars(f: Frame, alpha: number): void {
   const { ctx } = f;
-  const next = seeded(20261230);
+  const buckets: Star[][] = Array.from({ length: STAR_BUCKETS }, () => []);
+  for (const star of starsFor(f.width, f.height)) {
+    const twinkle = 0.75 + 0.25 * Math.sin(f.time * star.rate + star.phase);
+    const level = Math.min(
+      STAR_BUCKETS,
+      Math.max(1, Math.ceil((alpha * star.bright * twinkle) / STAR_STEP)),
+    );
+    buckets[level - 1]!.push(star);
+  }
   ctx.save();
-  for (let i = 0; i < STAR_COUNT; i++) {
-    const x = next() * f.width;
-    const y = next() * f.height;
-    const size = 0.45 + next() ** 3 * 1.5;
-    const bright = 0.06 + next() ** 2.2 * 0.34;
-    const twinkle = 0.75 + 0.25 * Math.sin(f.time * (0.6 + next() * 1.2) + next() * 6.28);
-    ctx.fillStyle = `rgba(236, 226, 208, ${(alpha * bright * twinkle).toFixed(3)})`;
+  for (let i = 0; i < STAR_BUCKETS; i++) {
+    const bucket = buckets[i]!;
+    if (bucket.length === 0) {
+      continue;
+    }
+    ctx.fillStyle = `rgba(236, 226, 208, ${((i + 1) * STAR_STEP).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(x, y, size, 0, Math.PI * 2);
+    for (const star of bucket) {
+      ctx.moveTo(star.x + star.size, star.y);
+      ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    }
     ctx.fill();
   }
   ctx.restore();

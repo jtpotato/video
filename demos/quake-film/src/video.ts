@@ -4,6 +4,7 @@ import {
   defineScene,
   earth,
   easeOutCubic,
+  filmLook,
   type Frame,
   type Layer,
   loadRasterImage,
@@ -12,7 +13,7 @@ import {
 } from '@video/renderer';
 
 import { quakes } from './data/quakes.ts';
-import { cues, CX, CY, END, FPS, H, INK, RADIUS, ROLL, shotAt, viewOf, W } from './film.ts';
+import { cues, CX, CY, END, FPS, H, INK, radiusAt, ROLL, shotAt, viewOf, W } from './film.ts';
 import { drawBeats, drawStars } from './overlay.ts';
 import { buildReel, type QuakeReel } from './quakes.ts';
 import { drawClock, drawHighlight, drawLedger, drawOutro, drawTitle } from './type.ts';
@@ -44,7 +45,7 @@ function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer
       day: textures?.day,
       night: textures?.night,
       center: (f: Frame) => [shot(f).lon, shot(f).lat],
-      radius: RADIUS,
+      radius: (f: Frame) => radiusAt(f.time),
       x: CX,
       y: CY,
       tilt: ROLL,
@@ -58,15 +59,11 @@ function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer
         drawBeats(f, viewOf(f, shot(f)), reel.beats);
       }
     },
-    [cues.intro, cues.sweep - 0.15, (f: Frame) => drawTitle(f, shot(f)), [0.3, 0.5]],
+    [cues.intro, cues.sweep - 0.6, (f: Frame) => drawTitle(f, shot(f)), [0.3, 0.5]],
     [cues.sweep + 0.12, cues.outro + 0.1, (f: Frame) => drawClock(f, shot(f)), [0.45, 0.4]],
     [cues.sweep, cues.top + 0.65, (f: Frame) => drawLedger(f, shot(f)), [0.4, 0.4]],
     [cues.top + 1.2, cues.outro, (f: Frame) => drawHighlight(f, shot(f)), [0.3, 0.35]],
     [cues.outro + 0.1, END, (f: Frame) => drawOutro(f, shot(f)), [0.5, 0]],
-    (f: Frame) => {
-      f.vignette({ strength: 0.42 });
-      f.grain({ amount: 0.05, fps: 24 });
-    },
   ];
 }
 
@@ -82,6 +79,7 @@ export default defineScene({
       markers: cues,
       duration: END,
       theme: { background: INK, foreground: '#f5f0e6', accent: '#ffb703' },
+      look: filmLook(),
       render: filmLayers(buildReel(rows, cues.sweep, cues.top), textures),
     }),
 });
