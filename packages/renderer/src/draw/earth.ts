@@ -165,6 +165,7 @@ interface EarthSlot {
   blurred: Float32Array;
   rowStart: Int32Array;
   rowEnd: Int32Array;
+  bloomRow: BloomRow;
   bloomW: number;
   bloomH: number;
 }
@@ -483,6 +484,7 @@ function makeSlot(capW: number, capH: number): EarthSlot | undefined {
     blurred: new Float32Array(bloomSize),
     rowStart: new Int32Array(capH),
     rowEnd: new Int32Array(capH),
+    bloomRow: makeBloomRow(bloomW),
     bloomW,
     bloomH,
   };
@@ -935,9 +937,9 @@ function renderRing(scene: EarthScene): void {
   renderRingSpan(scene, span.c1, span.h1);
 }
 
-function renderRow(scene: EarthScene, row: number): void {
+function renderRow(scene: EarthScene, row: number): boolean {
   if (!rowSpan(scene, row)) {
-    return;
+    return false;
   }
   const span = scene.span;
   scene.cell.ro = row * scene.stride;
@@ -948,6 +950,7 @@ function renderRow(scene: EarthScene, row: number): void {
     patchRim(scene);
   }
   renderRing(scene);
+  return true;
 }
 
 function clampIndex(value: number, max: number): number {
@@ -1193,7 +1196,7 @@ function createScene(parts: SceneParts): EarthScene {
     bloomW: slot.bloomW,
     bloomH: slot.bloomH,
     bloomGain: fallback(options.bloom, 0),
-    bloomRow: makeBloomRow(slot.bloomW),
+    bloomRow: slot.bloomRow,
     gridW: grid.w,
     gridH: grid.h,
     plan: { gi: 0, start: 0, len: 0, cs0: 0, scs: 0, day: false, night: false },
@@ -1204,9 +1207,13 @@ function createScene(parts: SceneParts): EarthScene {
 
 function renderEarth(scene: EarthScene, slot: EarthSlot): void {
   for (let row = 0; row < scene.rh; row++) {
-    renderRow(scene, row);
-    slot.rowStart[row] = scene.span.c0;
-    slot.rowEnd[row] = scene.span.c1;
+    if (renderRow(scene, row)) {
+      slot.rowStart[row] = scene.span.h0;
+      slot.rowEnd[row] = scene.span.h1;
+    } else {
+      slot.rowStart[row] = 0;
+      slot.rowEnd[row] = 0;
+    }
   }
 }
 

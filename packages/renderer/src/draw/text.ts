@@ -1,7 +1,6 @@
 /** @layout Text style resolution and Canvas2D text drawing */
 
 import type { Vec2 } from '../core/camera.ts';
-import { createOffscreenSurface, platformEpoch } from '../core/platform.ts';
 import { type Paint, resolvePaint } from './paint.ts';
 
 export interface TextStyle {
@@ -57,8 +56,6 @@ const fontStrings = new Map<string, string>();
 export function clearMeasureCache(): void {
   measureCaches = new WeakMap();
   fontStrings.clear();
-  textSprites.clear();
-  textSpritePixels = 0;
 }
 
 function cacheFor(ctx: CanvasRenderingContext2D): Map<string, number> {
@@ -453,234 +450,6 @@ function drawTextLines(
   }
 }
 
-interface TextSprite {
-  canvas: CanvasImageSource;
-  left: number;
-  top: number;
-  pixels: number;
-}
-
-const textSprites = new Map<string, TextSprite>();
-const MAX_TEXT_SPRITES = 96;
-const MAX_TEXT_PIXELS = 12_000_000;
-let textSpritePixels = 0;
-let textSpriteEpoch = -1;
-
-function cacheableColor(color: Paint | undefined): boolean {
-  return color === undefined || typeof color === 'string';
-}
-
-function identityTransform(ctx: CanvasRenderingContext2D): boolean {
-  const reader = (
-    ctx as unknown as { getTransform?: () => { a: number; b: number; c: number; d: number } }
-  ).getTransform;
-  if (typeof reader !== 'function') {
-    return false;
-  }
-  const matrix = reader.call(ctx) as { a: number; b: number; c: number; d: number } | undefined;
-  if (!matrix) {
-    return false;
-  }
-  return matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1;
-}
-
-function cacheableContext(ctx: CanvasRenderingContext2D): boolean {
-  if (!('letterSpacing' in ctx)) {
-    return false;
-  }
-  if (typeof ctx.drawImage !== 'function') {
-    return false;
-  }
-  const source = ctx.canvas as unknown;
-  return typeof source === 'object' && source !== null;
-}
-
-function canCacheText(ctx: CanvasRenderingContext2D, flat: FlatText): boolean {
-  if (!cacheableContext(ctx) || !identityTransform(ctx)) {
-    return false;
-  }
-  if (!cacheableColor(flat.color) || !cacheableColor(flat.strokeColor)) {
-    return false;
-  }
-  return flat.reveal === undefined || flat.reveal >= 1;
-}
-
-function optionalText(value: string | number | undefined): string {
-  return value === undefined ? '' : String(value);
-}
-
-function paintKey(value: Paint | undefined): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function wordSpacingKey(value: number | string | undefined): string {
-  return value === undefined ? '0px' : cssLength(value);
-}
-
-function spriteKey(text: string, flat: FlatText, at: Vec2): string {
-  return [
-    text,
-    flat.font,
-    flat.letterSpacing,
-    wordSpacingKey(flat.wordSpacing),
-    optionalText(flat.fontVariationSettings),
-    optionalText(flat.fontFeatureSettings),
-    optionalText(flat.textRendering),
-    optionalText(flat.lang),
-    paintKey(flat.color),
-    flat.align,
-    flat.baseline,
-    optionalText(flat.maxWidth),
-    flat.lineHeight,
-    flat.fontSize,
-    paintKey(flat.strokeColor),
-    optionalText(flat.strokeWidth),
-    at[0],
-    at[1],
-  ].join('\u0000');
-}
-
-interface SpriteBox {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-function widestLine(ctx: CanvasRenderingContext2D, lines: string[], flat: FlatText): number {
-  let widest = 0;
-  for (const line of lines) {
-    const width = measureText(ctx, line, {
-      fontFamily: flat.font,
-      fontSize: flat.fontSize,
-      color: flat.color,
-      letterSpacing: flat.letterSpacing,
-    });
-    if (width > widest) {
-      widest = width;
-    }
-  }
-  return widest;
-}
-
-function alignLeft(flat: FlatText, at: Vec2, widest: number): number {
-  if (flat.align === 'center') {
-    return at[0] - widest / 2;
-  }
-  if (flat.align === 'right' || flat.align === 'end') {
-    return at[0] - widest;
-  }
-  return at[0];
-}
-
-function baselineExtent(flat: FlatText, size: number): { up: number; down: number } {
-  if (flat.baseline === 'middle') {
-    return { up: size * 0.8, down: size * 0.8 };
-  }
-  if (flat.baseline === 'top' || flat.baseline === 'hanging') {
-    return { up: 0, down: size * 1.3 };
-  }
-  if (flat.baseline === 'bottom' || flat.baseline === 'ideographic') {
-    return { up: size * 1.3, down: 0 };
-  }
-  return { up: size * 1.05, down: size * 0.35 };
-}
-
-function textBox(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  at: Vec2,
-  flat: FlatText,
-): SpriteBox | undefined {
-  const lines = layoutLines(ctx, text, flat, flat.letterSpacing);
-  if (lines.length === 0) {
-    return undefined;
-  }
-  const widest = widestLine(ctx, lines, flat);
-  const size = flat.fontSize;
-  const step = size * flat.lineHeight;
-  const first = at[1] - ((lines.length - 1) * step) / 2;
-  const last = first + (lines.length - 1) * step;
-  const extent = baselineExtent(flat, size);
-  const minX = alignLeft(flat, at, widest);
-  const pad = Math.max(4, size * 0.2) + (flat.strokeWidth ?? 0) / 2;
-  const left = Math.floor(minX - pad);
-  const top = Math.floor(first - extent.up - pad);
-  const width = Math.ceil(minX + widest + pad) - left;
-  const height = Math.ceil(last + extent.down + pad) - top;
-  if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
-    return undefined;
-  }
-  return { left, top, width, height };
-}
-
-function drawRawText(ctx: CanvasRenderingContext2D, text: string, at: Vec2, flat: FlatText): void {
-  ctx.save();
-  const nativeSpacing = applyFlatStyle(ctx, flat);
-  const lines = layoutLines(ctx, text, flat, nativeSpacing ? 0 : flat.letterSpacing);
-  drawTextLines(ctx, lines, at, flat);
-  ctx.restore();
-}
-
-function storeTextSprite(key: string, sprite: TextSprite): void {
-  if (platformEpoch() !== textSpriteEpoch) {
-    textSprites.clear();
-    textSpritePixels = 0;
-    textSpriteEpoch = platformEpoch();
-  }
-  while (
-    textSprites.size >= MAX_TEXT_SPRITES ||
-    textSpritePixels + sprite.pixels > MAX_TEXT_PIXELS
-  ) {
-    const oldest = textSprites.keys().next().value;
-    if (oldest === undefined) {
-      break;
-    }
-    textSpritePixels -= textSprites.get(oldest)!.pixels;
-    textSprites.delete(oldest);
-  }
-  textSprites.set(key, sprite);
-  textSpritePixels += sprite.pixels;
-}
-
-function textSpriteFor(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  at: Vec2,
-  flat: FlatText,
-): TextSprite | undefined {
-  const key = spriteKey(text, flat, at);
-  if (platformEpoch() !== textSpriteEpoch) {
-    textSprites.clear();
-    textSpritePixels = 0;
-    textSpriteEpoch = platformEpoch();
-  }
-  const hit = textSprites.get(key);
-  if (hit) {
-    return hit;
-  }
-  const box = textBox(ctx, text, at, flat);
-  if (!box) {
-    return undefined;
-  }
-  const surface = createOffscreenSurface(box.width, box.height);
-  if (!surface) {
-    return undefined;
-  }
-  drawRawText(surface.ctx, text, [at[0] - box.left, at[1] - box.top], {
-    ...flat,
-    alpha: undefined,
-  });
-  const sprite: TextSprite = {
-    canvas: surface.canvas,
-    left: box.left,
-    top: box.top,
-    pixels: box.width * box.height,
-  };
-  storeTextSprite(key, sprite);
-  return sprite;
-}
-
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -691,18 +460,6 @@ export function drawText(
   const visible = revealedText(text, flat.reveal);
   if (visible === '') {
     return;
-  }
-  if (canCacheText(ctx, flat)) {
-    const sprite = textSpriteFor(ctx, visible, at, flat);
-    if (sprite) {
-      ctx.save();
-      if (flat.alpha !== undefined) {
-        ctx.globalAlpha *= flat.alpha;
-      }
-      ctx.drawImage(sprite.canvas, sprite.left, sprite.top);
-      ctx.restore();
-      return;
-    }
   }
   ctx.save();
   if (flat.alpha !== undefined) {

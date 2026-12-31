@@ -4,6 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, platformEpoch } from '../core/platform.ts';
 import { blurCanvasRegion } from '../draw/blur.ts';
+import type { Paint } from '../draw/paint.ts';
 import { roundedRectPath, type ShapeStyle } from '../draw/shapes.ts';
 import { drawText, type TextStyle } from '../draw/text.ts';
 import type { Theme } from '../draw/theme.ts';
@@ -274,6 +275,20 @@ function paintPlateChrome(
   ctx.restore();
 }
 
+function paintKey(value: Paint | undefined): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function firstDefined(
+  first: string | number | undefined,
+  second: string | number | undefined,
+): string {
+  if (first !== undefined) {
+    return String(first);
+  }
+  return second === undefined ? '' : String(second);
+}
+
 function plateSpriteKey(
   text: string,
   style: TextStyle,
@@ -282,11 +297,11 @@ function plateSpriteKey(
 ): string {
   return [
     text,
-    style.fontFamily ?? '',
-    style.fontSize ?? '',
-    style.fontWeight ?? '',
-    style.color ?? '',
-    style.letterSpacing ?? '',
+    firstDefined(style.font, style.fontFamily),
+    firstDefined(style.size, style.fontSize),
+    firstDefined(style.weight, style.fontWeight),
+    paintKey(style.color),
+    firstDefined(style.letterSpacing, undefined),
     box.width.toFixed(2),
     box.height,
     box.radius,
