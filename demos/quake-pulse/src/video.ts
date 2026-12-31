@@ -5,9 +5,11 @@ import {
   cameraForBounds,
   clamp01,
   createOffscreenSurface,
+  darkMapPalette,
   defineScene,
   demoKit,
   demoTheme,
+  fitText,
   type Frame,
   mixColor,
   type OffscreenSurface,
@@ -28,7 +30,7 @@ const cues = timeline({
   outro: ['top', 3.6],
 });
 
-const END = cues.end(3.2);
+const END = cues.end(1.8);
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const MARGIN = 72;
@@ -37,8 +39,9 @@ const RING_DELAY = 0.3;
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const INK = '#07080b';
-const LAND = '#0f1117';
-const COAST = 'rgba(255, 170, 70, 0.34)';
+const MAP = darkMapPalette({ water: INK, land: '#14161c', coast: '#3b4759' });
+const LAND = MAP.land;
+const COAST = MAP.coast;
 const BORDERS = 'rgba(245, 240, 230, 0.08)';
 const GRID = 'rgba(245, 240, 230, 0.055)';
 const PAPER = demoKit.palette.paper;
@@ -292,7 +295,7 @@ interface KickerOptions {
 function kicker(f: Frame, text: string, at: KickerOptions): void {
   f.text(text, at.x, at.y, {
     font: MONO,
-    size: 25,
+    size: 28,
     weight: 500,
     color: MUTED,
     align: at.align ?? 'left',
@@ -410,7 +413,7 @@ function legendRadius(mag: number): number {
 }
 
 function drawLegend(f: Frame): void {
-  const style = { font: MONO, size: 24, letterSpacing: 1, color: MUTED, align: 'left' as const };
+  const style = { font: MONO, size: 28, letterSpacing: 1, color: MUTED, align: 'left' as const };
   const values = [5, 6, 7];
   const widths = values.map(
     (mag) => legendRadius(mag) * 2 + 12 + f.measureText(String(mag), style) + 30,
@@ -482,6 +485,19 @@ function boxAnchor(at: Vec2, box: CalloutBox): Vec2 {
   ];
 }
 
+const placeFits = new Map<string, ReturnType<typeof fitText>>();
+
+function fittedPlace(f: Frame, place: string): ReturnType<typeof fitText> {
+  const key = shortPlace(place);
+  const cached = placeFits.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const fitted = fitText(f, key, { style: { font: SANS, size: 28 }, maxWidth: 340 });
+  placeFits.set(key, fitted);
+  return fitted;
+}
+
 function calloutText(f: Frame, row: EarthquakeRow, index: number, box: CalloutBox): void {
   f.text(String(index + 1).padStart(2, '0'), box.x + 26, box.y + 46, {
     font: MONO,
@@ -498,13 +514,12 @@ function calloutText(f: Frame, row: EarthquakeRow, index: number, box: CalloutBo
     align: 'left',
     baseline: 'alphabetic',
   });
-  f.text(shortPlace(row.place), box.x + 26, box.y + 88, {
-    font: SANS,
-    size: 28,
+  const fitted = fittedPlace(f, row.place);
+  f.text(fitted.text, box.x + 26, box.y + 88, {
+    ...fitted.style,
     color: PAPER,
     align: 'left',
     baseline: 'alphabetic',
-    maxWidth: 340,
   });
   f.text(
     `${dateLabel(timeMs(row))} · ${Math.round(row.depthKm)} km deep`,
@@ -626,7 +641,7 @@ function drawEndCard(f: Frame, layout: QuakeLayout): void {
 function mapLayer(world: WorldMapData): (f: Frame) => void {
   return worldLayer(world, {
     grid: { step: 30, stroke: GRID, lineWidth: 1, alpha: 1, labels: false },
-    land: { fill: LAND, stroke: COAST, lineWidth: 1.1 },
+    land: { fill: LAND, stroke: COAST, lineWidth: 1.2 },
     borders: { stroke: BORDERS, lineWidth: 0.8 },
   });
 }

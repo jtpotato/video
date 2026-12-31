@@ -186,8 +186,9 @@ function placeCandidate<T>(
   if (!anchorVisible(candidate.at, context.frame, context.inset)) {
     return undefined;
   }
-  const measured = context.frame.measureText(candidate.text, context.style) + context.paddingX * 2;
-  const width = candidate.width ?? measured;
+  const width =
+    candidate.width ??
+    context.frame.measureText(candidate.text, context.style) + context.paddingX * 2;
   const fit = findSlot(context, candidate, width, candidate.height ?? context.height);
   if (fit === undefined) {
     return undefined;

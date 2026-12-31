@@ -11,13 +11,18 @@ import {
 import {
   clamp01,
   createOffscreenSurface,
+  darkMapPalette,
   defineScene,
   demoKit,
   demoTheme,
   drawFrostedPlate,
   type Frame,
+  layoutPlaceLabels,
   lonLatToWorld,
   type OffscreenSurface,
+  type PlaceLabelCandidate,
+  type PlaceLabelPlacement,
+  type PlaceLabelSlot,
   timeline,
   titleBlock,
   type Vec2,
@@ -53,6 +58,7 @@ const LABEL_HEIGHT = 60;
 const LABEL_PAD = 18;
 const LABEL_GAP = 14;
 const ASIA_VIEW: [number, number, number, number, number] = [88, 2, 142, 44, 0.08];
+const FALLBACK_MAP = darkMapPalette({ water: INK, land: '#0b1524', coast: '#31517a' });
 
 const cues = timeline({
   night: 0,
@@ -100,9 +106,7 @@ interface PlateBox {
   height: number;
 }
 
-interface CityLabel {
-  at: Vec2;
-  box: PlateBox;
+interface CityLabelData {
   name: string;
   pop: string;
   nameWidth: number;
@@ -123,8 +127,18 @@ interface ViewRect {
 }
 
 const STAT_ZONE: PlateBox = { x: 64, y: 740, width: 700, height: 280 };
-const TITLE_ZONE: PlateBox = { x: 40, y: 30, width: 1040, height: 320 };
+const TITLE_ZONE: PlateBox = { x: 40, y: 30, width: 1140, height: 320 };
+const HERO_CARD: PlateBox = { x: 1404, y: 404, width: 452, height: 236 };
 const HERO_ZONE: PlateBox = { x: 1380, y: 380, width: 496, height: 280 };
+const LABEL_ZONES: readonly PlateBox[] = [TITLE_ZONE, STAT_ZONE, HERO_ZONE];
+const LABEL_SLOTS: readonly PlaceLabelSlot[] = [
+  { side: 'right', gap: 26, shift: -20 },
+  { side: 'right', gap: 26, shift: 46 },
+  { side: 'left', gap: 26, shift: -20 },
+  { side: 'left', gap: 26, shift: 46 },
+  { side: 'top', gap: 84 },
+  { side: 'bottom', gap: 36 },
+];
 
 function regionStats(places: readonly Place[]): RegionStats {
   const inView = places
@@ -588,35 +602,6 @@ function drawRegionStats(f: Frame, model: CityModel): void {
   });
 }
 
-function intersects(a: PlateBox, b: PlateBox): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-}
-
-function onBoard(box: PlateBox): boolean {
-  return (
-    box.x >= 64 &&
-    box.x + box.width <= WIDTH - 64 &&
-    box.y >= 48 &&
-    box.y + box.height <= HEIGHT - 96
-  );
-}
-
-const LABEL_ZONES: readonly PlateBox[] = [TITLE_ZONE, STAT_ZONE, HERO_ZONE];
-
-interface LabelSlot {
-  placed: PlateBox[];
-  avoid: Vec2 | undefined;
-}
-
-function coversPoint(box: PlateBox, point: Vec2, margin: number): boolean {
-  return (
-    point[0] > box.x - margin &&
-    point[0] < box.x + box.width + margin &&
-    point[1] > box.y - margin &&
-    point[1] < box.y + box.height + margin
-  );
-}
-
 interface LabelMetrics {
   pop: string;
   nameWidth: number;
@@ -641,42 +626,6 @@ function metricsFor(f: Frame, place: Place): LabelMetrics {
   return metrics;
 }
 
-function labelBoxAllowed(box: PlateBox, slot: LabelSlot): boolean {
-  if (!onBoard(box)) {
-    return false;
-  }
-  if (LABEL_ZONES.some((zone) => intersects(box, zone))) {
-    return false;
-  }
-  if (slot.avoid !== undefined && coversPoint(box, slot.avoid, 22)) {
-    return false;
-  }
-  return !slot.placed.some((other) => intersects(box, other));
-}
-
-function placeLabel(f: Frame, place: Place, slot: LabelSlot): CityLabel | undefined {
-  const at = f.screen(placeLocation(place));
-  const metrics = metricsFor(f, place);
-  const { pop, nameWidth, width } = metrics;
-  const candidates: [number, number][] = [
-    [at[0] + 26, at[1] - 50],
-    [at[0] + 26, at[1] + 16],
-    [at[0] - 26 - width, at[1] - 50],
-    [at[0] - 26 - width, at[1] + 16],
-    [at[0] - width / 2, at[1] - 84],
-    [at[0] - width / 2, at[1] + 36],
-  ];
-  for (const origin of candidates) {
-    const box: PlateBox = { x: origin[0], y: origin[1], width, height: LABEL_HEIGHT };
-    if (!labelBoxAllowed(box, slot)) {
-      continue;
-    }
-    slot.placed.push(box);
-    return { at, box, name: place.name, pop, nameWidth };
-  }
-  return undefined;
-}
-
 function plateEdge(box: PlateBox, at: Vec2): Vec2 {
   return [
     Math.max(box.x, Math.min(box.x + box.width, at[0])),
@@ -684,14 +633,28 @@ function plateEdge(box: PlateBox, at: Vec2): Vec2 {
   ];
 }
 
-function drawCityLabel(f: Frame, label: CityLabel): void {
-  const { at, box, name, pop, nameWidth } = label;
-  const midY = box.y + LABEL_HEIGHT / 2;
-  f.line(at, plateEdge(box, at), { stroke: '#ffd28a', width: 1.8, alpha: 0.6 });
-  f.circle(at, 5, { fill: GOLD, stroke: '#070a12', width: 2 });
+function cityCandidates(f: Frame, model: CityModel): PlaceLabelCandidate<CityLabelData>[] {
+  return model.labelled.map((place) => {
+    const metrics = metricsFor(f, place);
+    return {
+      text: place.name,
+      at: f.screen(placeLocation(place)),
+      priority: place.population,
+      width: metrics.width,
+      data: { name: place.name, pop: metrics.pop, nameWidth: metrics.nameWidth },
+    };
+  });
+}
+
+function drawCityLabel(f: Frame, placement: PlaceLabelPlacement<CityLabelData>): void {
+  const { rect, anchor } = placement;
+  const { name, pop, nameWidth } = placement.candidate.data!;
+  const midY = rect.y + LABEL_HEIGHT / 2;
+  f.line(anchor, plateEdge(rect, anchor), { stroke: '#ffd28a', width: 1.8, alpha: 0.6 });
+  f.circle(anchor, 5, { fill: GOLD, stroke: '#070a12', width: 2 });
   drawFrostedPlate(
     f,
-    [box.x, box.y, box.width, box.height],
+    [rect.x, rect.y, rect.width, rect.height],
     {
       radius: 14,
       tint: '#060910',
@@ -700,14 +663,14 @@ function drawCityLabel(f: Frame, label: CityLabel): void {
       shadowBlur: 20,
     },
     () => {
-      f.text(name, box.x + LABEL_PAD, midY, {
+      f.text(name, rect.x + LABEL_PAD, midY, {
         font: demoKit.fonts.display,
         size: LABEL_NAME_SIZE,
         color: PAPER,
         align: 'left',
         baseline: 'middle',
       });
-      f.text(pop, box.x + LABEL_PAD + nameWidth + LABEL_GAP, midY + 1, {
+      f.text(pop, rect.x + LABEL_PAD + nameWidth + LABEL_GAP, midY + 1, {
         font: demoKit.fonts.mono,
         size: LABEL_POP_SIZE,
         color: GOLD,
@@ -718,29 +681,44 @@ function drawCityLabel(f: Frame, label: CityLabel): void {
   );
 }
 
+function segmentBox(a: Vec2, b: Vec2, margin: number): PlateBox {
+  return {
+    x: Math.min(a[0], b[0]) - margin,
+    y: Math.min(a[1], b[1]) - margin,
+    width: Math.abs(a[0] - b[0]) + margin * 2,
+    height: Math.abs(a[1] - b[1]) + margin * 2,
+  };
+}
+
+function cityLabelAvoid(f: Frame, model: CityModel): PlateBox[] {
+  const hero = model.region.hero;
+  if (hero === undefined) {
+    return [...LABEL_ZONES];
+  }
+  const at = f.screen(placeLocation(hero));
+  return [
+    ...LABEL_ZONES,
+    { x: at[0] - 22, y: at[1] - 22, width: 44, height: 44 },
+    segmentBox(at, plateEdge(HERO_CARD, at), 18),
+  ];
+}
+
 function drawLabels(f: Frame, model: CityModel): void {
   const alpha = f.tween(cues.labels, 0.8) * (1 - f.tween(cues.outro, 0.4));
   if (alpha <= 0) {
     return;
   }
-  const hero = model.region.hero;
-  const slot: LabelSlot = {
-    placed: [],
-    avoid: hero === undefined ? undefined : f.screen(placeLocation(hero)),
-  };
-  const labels: CityLabel[] = [];
-  for (const place of model.labelled) {
-    if (labels.length >= LABEL_LIMIT) {
-      break;
-    }
-    const label = placeLabel(f, place, slot);
-    if (label) {
-      labels.push(label);
-    }
-  }
+  const placements = layoutPlaceLabels(f, cityCandidates(f, model), {
+    height: LABEL_HEIGHT,
+    gap: 14,
+    slots: LABEL_SLOTS,
+    inset: { left: 64, top: 48, right: 64, bottom: 96 },
+    avoid: cityLabelAvoid(f, model),
+    limit: LABEL_LIMIT,
+  });
   f.withAlpha(alpha, () => {
-    for (const label of labels) {
-      drawCityLabel(f, label);
+    for (const placement of placements) {
+      drawCityLabel(f, placement);
     }
   });
 }
@@ -781,7 +759,7 @@ function drawHero(f: Frame, model: CityModel): void {
     return;
   }
   const at = f.screen(placeLocation(hero));
-  const box: PlateBox = { x: 1404, y: 404, width: 452, height: 236 };
+  const box = HERO_CARD;
   const pulse = clamp01((f.time - cues.hero) / 1.1);
   if (pulse > 0 && pulse < 1) {
     f.circle(at, 16 + pulse * 48, { stroke: GOLD, width: 2, alpha: (1 - pulse) * 0.8 * alpha });
@@ -877,8 +855,8 @@ function baseLayer({ world, lights }: SceneSources) {
   }
   return worldLayer(world, {
     grid: false,
-    land: { fill: '#0b1524' },
-    borders: { stroke: '#31517a', width: 1, alpha: 0.6 },
+    land: { fill: FALLBACK_MAP.land },
+    borders: { stroke: FALLBACK_MAP.coast, width: 1, alpha: 0.6 },
   });
 }
 
