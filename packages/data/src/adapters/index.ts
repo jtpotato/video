@@ -16,7 +16,6 @@ export type { RateLimitedFetchOptions, RateLimitWaitEvent } from './rate-limit.t
 export {
   cacheToPath,
   dataFetchHint,
-  mainCheckoutDataDir,
   projectCommandArg,
   projectDirFromCache,
   projectDirFromEntry,

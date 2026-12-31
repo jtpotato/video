@@ -4,6 +4,7 @@ import { existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import type { Attribution } from '@video/renderer';
+import { dataCacheReadPaths } from '@video/renderer/data-store';
 
 import { dataFetchHint } from '../adapters/hints.ts';
 import { adapterFor } from '../adapters/index.ts';
@@ -15,10 +16,17 @@ import {
   type CacheInspection,
   cachePathOf,
   inspectCache,
+  inspectCacheFile,
   writeCache,
 } from './cache-state.ts';
 import { DATA_CLI_USAGE } from './cli-flags.ts';
 import { type DeclaredDataset, loadProjectDatasets, resolveProjectTarget } from './project.ts';
+import {
+  clearStore,
+  findWorktreeRoot,
+  seedStoreFromCheckout,
+  seedStoreFromWorktree,
+} from './store-seed.ts';
 
 export interface DataCliFlags {
   refresh: boolean;
@@ -26,8 +34,10 @@ export interface DataCliFlags {
   wait: boolean;
   adapt: boolean;
   json: boolean;
+  store: boolean;
   concurrency: number;
   timeoutMs?: number;
+  from?: string;
 }
 
 export interface DataCliIO {
@@ -40,7 +50,7 @@ export interface DataCliIO {
 }
 
 export interface ParsedDataArgs {
-  command: 'fetch' | 'adapt' | 'status' | 'clean';
+  command: 'fetch' | 'adapt' | 'status' | 'clean' | 'cache';
   project?: string;
   scene?: string;
   flags: DataCliFlags;
@@ -84,6 +94,13 @@ export type DataCliEvent =
     }
   | { event: 'removed'; path: string }
   | {
+      event: 'cache';
+      from: string;
+      store: string | undefined;
+      copied: number;
+      skipped: number;
+    }
+  | {
       event: 'summary';
       cached?: number;
       fetched?: number;
@@ -92,6 +109,12 @@ export type DataCliEvent =
       missing?: number;
       stale?: number;
       removed?: number;
+      worktreeHits?: number;
+      worktreeBytes?: number;
+      storeHits?: number;
+      storeBytes?: number;
+      store?: string | undefined;
+      seeded?: number;
       exitCode?: number;
     };
 
@@ -125,7 +148,7 @@ const BOOLEAN_FLAGS: Record<string, keyof DataCliFlags> = {
   '--json': 'json',
 };
 
-const VALUE_FLAGS = new Set(['--concurrency', '--timeout']);
+const VALUE_FLAGS = new Set(['--concurrency', '--timeout', '--from']);
 
 const DEFAULT_CONCURRENCY = 4;
 
@@ -136,6 +159,7 @@ function defaultFlags(): DataCliFlags {
     wait: true,
     adapt: false,
     json: false,
+    store: false,
     concurrency: DEFAULT_CONCURRENCY,
   };
 }
@@ -148,7 +172,14 @@ function positiveNumber(value: string, flag: string): number {
   return parsed;
 }
 
-function applyValueFlag(flags: DataCliFlags, flag: string, value: string): void {
+function applyValueFlag(flags: DataCliFlags, flag: string, value: string, command: string): void {
+  if (flag === '--from') {
+    if (command !== 'cache') {
+      throw new Error(`Unknown flag: ${flag}`);
+    }
+    flags.from = value;
+    return;
+  }
   if (flag === '--concurrency') {
     const parsed = positiveNumber(value, flag);
     if (!Number.isInteger(parsed)) {
@@ -164,19 +195,30 @@ function isFetchCommand(command: string): boolean {
   return command === 'fetch' || command === 'adapt';
 }
 
-function applyBooleanFlag(flags: DataCliFlags, flag: string, command: string): void {
+function specialBooleanFlag(flags: DataCliFlags, flag: string, command: string): boolean {
+  if (flag === '--store') {
+    if (command !== 'clean') {
+      throw new Error(`Unknown flag: ${flag}`);
+    }
+    flags.store = true;
+    return true;
+  }
   if (flag === '--no-wait') {
     if (!isFetchCommand(command)) {
       throw new Error(`Unknown flag: ${flag}`);
     }
     flags.wait = false;
+    return true;
+  }
+  return false;
+}
+
+function applyBooleanFlag(flags: DataCliFlags, flag: string, command: string): void {
+  if (specialBooleanFlag(flags, flag, command)) {
     return;
   }
   const key = BOOLEAN_FLAGS[flag];
-  if (!key) {
-    throw new Error(`Unknown flag: ${flag}`);
-  }
-  if (!isFetchCommand(command) && key !== 'json') {
+  if (!key || (!isFetchCommand(command) && key !== 'json')) {
     throw new Error(`Unknown flag: ${flag}`);
   }
   if (key === 'wait') {
@@ -214,11 +256,11 @@ interface ParseState {
 function applyToken(token: string, argv: string[], state: ParseState): void {
   const { flag, inline } = splitFlag(token);
   if (VALUE_FLAGS.has(flag)) {
-    if (!isFetchCommand(state.command)) {
+    if (!isFetchCommand(state.command) && !(flag === '--from' && state.command === 'cache')) {
       throw new Error(`Unknown flag: ${flag}`);
     }
     const [value, next] = flagValue(argv, state.index, flag, inline);
-    applyValueFlag(state.flags, flag, value);
+    applyValueFlag(state.flags, flag, value, state.command);
     state.index = next;
     return;
   }
@@ -540,15 +582,20 @@ interface StatusCounts {
   cached: number;
   missing: number;
   stale: number;
+  worktreeHits: number;
+  worktreeBytes: number;
+  storeHits: number;
+  storeBytes: number;
 }
 
 function statusLine(declared: DeclaredDataset, state: string, inspection: CacheInspection): string {
   const entry = declared.entry;
+  const where = inspection.path ?? cachePathOf(entry) ?? 'bundled';
   return [
     state.padEnd(7),
     declared.key,
     entry.kind,
-    cachePathOf(entry) ?? 'bundled',
+    `${inspection.location ?? 'missing'}:${where}`,
     `${inspection.bytes ?? 0}B`,
     `source=${entry.source}`,
     `licence=${licenceOf(entry.attribution)}`,
@@ -566,6 +613,35 @@ function countStatus(counts: StatusCounts, state: CacheInspection['state']): voi
   }
 }
 
+function inspectLocation(file: string | undefined, meta: DatasetMeta): CacheInspection | undefined {
+  if (!file || !existsSync(file)) {
+    return undefined;
+  }
+  return inspectCacheFile(file, meta);
+}
+
+function countLocations(
+  counts: StatusCounts,
+  cachePath: string | undefined,
+  meta: DatasetMeta,
+): void {
+  const paths = dataCacheReadPaths(cachePath ?? '');
+  const worktree = inspectLocation(paths[0], meta);
+  const store = inspectLocation(paths[1], meta);
+  if (worktree) {
+    counts.worktreeBytes += worktree.bytes ?? 0;
+    if (worktree.state === 'cached') {
+      counts.worktreeHits++;
+    }
+  }
+  if (store) {
+    counts.storeBytes += store.bytes ?? 0;
+    if (store.state === 'cached') {
+      counts.storeHits++;
+    }
+  }
+}
+
 function emitStatus(emit: Emitter, declared: DeclaredDataset, inspection: CacheInspection): void {
   const entry = declared.entry;
   const stateLabel =
@@ -579,6 +655,8 @@ function emitStatus(emit: Emitter, declared: DeclaredDataset, inspection: CacheI
     kind: entry.kind,
     state: inspection.state,
     cache: cachePathOf(entry),
+    ...(inspection.location ? { location: inspection.location } : {}),
+    ...(inspection.path ? { path: inspection.path } : {}),
     bytes: inspection.bytes,
     source: entry.source,
     licence: licenceOf(entry.attribution),
@@ -592,12 +670,30 @@ function emitStatus(emit: Emitter, declared: DeclaredDataset, inspection: CacheI
   }
 }
 
-async function runStatus(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
-  const full = fullIO(io);
-  const emit = makeEmitter(full, args.flags.json);
-  const target = resolveProjectTarget(full.cwd, args.project, args.scene);
-  const project = target.project;
-  const loaded = await loadProjectDatasets(project.root, target.scene, full.cwd);
+function statusSummaryLine(counts: StatusCounts, store: string | undefined): string {
+  return (
+    `summary: ${counts.cached} cached, ${counts.missing} missing, ${counts.stale} stale` +
+    ` (worktree ${counts.worktreeHits} hit / ${counts.worktreeBytes}B,` +
+    ` store ${counts.storeHits} hit / ${counts.storeBytes}B at ${store ?? '(unresolved)'})`
+  );
+}
+
+function emptyStatusCounts(): StatusCounts {
+  return {
+    cached: 0,
+    missing: 0,
+    stale: 0,
+    worktreeHits: 0,
+    worktreeBytes: 0,
+    storeHits: 0,
+    storeBytes: 0,
+  };
+}
+
+function emitProjectHeader(
+  emit: Emitter,
+  loaded: Awaited<ReturnType<typeof loadProjectDatasets>>,
+): void {
   emit.event({
     event: 'project',
     project: loaded.rel,
@@ -609,16 +705,42 @@ async function runStatus(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
       `project: ${loaded.rel} (${loaded.scenes.length} scene(s), ${loaded.datasets.length} dataset(s))`,
     );
   }
-  const counts: StatusCounts = { cached: 0, missing: 0, stale: 0 };
+}
+
+function finishStatus(
+  emit: Emitter,
+  counts: StatusCounts,
+  seeded: { copied: number; store: string | undefined },
+): void {
+  emit.event({
+    event: 'summary',
+    ...counts,
+    store: seeded.store,
+    seeded: seeded.copied,
+    exitCode: 0,
+  });
+  if (!emit.json) {
+    emit.out(statusSummaryLine(counts, seeded.store));
+  }
+}
+
+async function runStatus(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
+  const full = fullIO(io);
+  const emit = makeEmitter(full, args.flags.json);
+  const target = resolveProjectTarget(full.cwd, args.project, args.scene);
+  const project = target.project;
+  const loaded = await loadProjectDatasets(project.root, target.scene, full.cwd);
+  const seeded = seedStoreFromWorktree(project.root);
+  emitProjectHeader(emit, loaded);
+  const counts = emptyStatusCounts();
   for (const declared of loaded.datasets) {
-    const inspection = inspectCache(cachePathOf(declared.entry), declared.dataset.meta);
+    const cachePath = cachePathOf(declared.entry);
+    const inspection = inspectCache(cachePath, declared.dataset.meta);
     countStatus(counts, inspection.state);
+    countLocations(counts, cachePath, declared.dataset.meta);
     emitStatus(emit, declared, inspection);
   }
-  emit.event({ event: 'summary', ...counts, exitCode: 0 });
-  if (!emit.json) {
-    emit.out(`summary: ${counts.cached} cached, ${counts.missing} missing, ${counts.stale} stale`);
-  }
+  finishStatus(emit, counts, seeded);
   return 0;
 }
 
@@ -635,23 +757,78 @@ function cacheFiles(root: string): string[] {
     .sort();
 }
 
-async function runClean(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
-  const full = fullIO(io);
-  const emit = makeEmitter(full, args.flags.json);
+function emitRemoved(emit: Emitter, label: string): void {
+  emit.event({ event: 'removed', path: label });
+  if (!emit.json) {
+    emit.out(`removed ${label}`);
+  }
+}
+
+async function runCleanStore(emit: Emitter): Promise<number> {
+  const result = clearStore();
+  for (const file of result.removed) {
+    emitRemoved(emit, file);
+  }
+  emit.event({
+    event: 'summary',
+    removed: result.removed.length,
+    store: result.store,
+    exitCode: 0,
+  });
+  if (!emit.json && result.removed.length === 0) {
+    emit.out(`no cache files in shared store ${result.store ?? '(unresolved)'}`);
+  }
+  return 0;
+}
+
+async function runCleanWorktree(
+  args: ParsedDataArgs,
+  full: Required<DataCliIO>,
+  emit: Emitter,
+): Promise<number> {
   const target = resolveProjectTarget(full.cwd, args.project);
   const project = target.project;
   const files = cacheFiles(project.root);
   for (const file of files) {
     unlinkSync(file);
-    const rel = relative(project.root, file).replaceAll('\\', '/');
-    emit.event({ event: 'removed', path: rel });
-    if (!emit.json) {
-      emit.out(`removed ${rel}`);
-    }
+    emitRemoved(emit, relative(project.root, file).replaceAll('\\', '/'));
   }
   emit.event({ event: 'summary', removed: files.length, exitCode: 0 });
   if (!emit.json && files.length === 0) {
     emit.out(`no cache files under ${project.root}/src/data`);
+  }
+  return 0;
+}
+
+async function runClean(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
+  const full = fullIO(io);
+  const emit = makeEmitter(full, args.flags.json);
+  if (args.flags.store) {
+    return runCleanStore(emit);
+  }
+  return runCleanWorktree(args, full, emit);
+}
+
+async function runCache(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
+  const full = fullIO(io);
+  const emit = makeEmitter(full, args.flags.json);
+  const fromArg = args.flags.from;
+  const from = fromArg ? resolve(full.cwd, fromArg) : (findWorktreeRoot(full.cwd) ?? full.cwd);
+  if (!existsSync(from)) {
+    throw new Error(`Cache seed checkout not found: ${from}`);
+  }
+  const result = seedStoreFromCheckout(from);
+  emit.event({
+    event: 'cache',
+    from,
+    store: result.store,
+    copied: result.copied,
+    skipped: result.skipped,
+  });
+  if (!emit.json) {
+    emit.out(
+      `seeded shared data store ${result.store ?? '(unresolved)'} from ${from}: ${result.copied} copied, ${result.skipped} already present`,
+    );
   }
   return 0;
 }
@@ -662,7 +839,13 @@ function hasHelp(argv: string[]): boolean {
 
 function commandOf(argv: string[]): ParsedDataArgs['command'] | undefined {
   const command = argv[0];
-  if (command === 'fetch' || command === 'adapt' || command === 'status' || command === 'clean') {
+  if (
+    command === 'fetch' ||
+    command === 'adapt' ||
+    command === 'status' ||
+    command === 'clean' ||
+    command === 'cache'
+  ) {
     return command;
   }
   return undefined;
@@ -671,6 +854,9 @@ function commandOf(argv: string[]): ParsedDataArgs['command'] | undefined {
 function runParsed(args: ParsedDataArgs, io: DataCliIO): Promise<number> {
   if (args.command === 'fetch' || args.command === 'adapt') {
     return runFetch(args, io);
+  }
+  if (args.command === 'cache') {
+    return runCache(args, io);
   }
   return args.command === 'status' ? runStatus(args, io) : runClean(args, io);
 }

@@ -143,7 +143,6 @@ const DATA_ERROR_CODES = new Set([
 
 interface NodeFsLike {
   existsSync: (path: string) => boolean;
-  readFileSync: (path: string, encoding: string) => string;
 }
 
 interface ProcessLike {
@@ -157,7 +156,7 @@ function processLike(): ProcessLike | undefined {
 
 function fsLike(): NodeFsLike | undefined {
   const fs = processLike()?.getBuiltinModule?.('node:fs') as Partial<NodeFsLike> | undefined;
-  if (!fs?.existsSync || !fs.readFileSync) {
+  if (!fs?.existsSync) {
     return undefined;
   }
   return fs as NodeFsLike;
@@ -196,22 +195,6 @@ function findGitRoot(start: string): string | undefined {
   return undefined;
 }
 
-function mainRootOf(root: string): string | undefined {
-  const fs = fsLike();
-  if (!fs) {
-    return undefined;
-  }
-  try {
-    const text = fs.readFileSync(`${root}/.git`, 'utf8');
-    const match = /gitdir:\s*(.+)/.exec(text);
-    const gitdir = match?.[1]?.trim();
-    const main = gitdir ? /^(.*?)\/\.git\/worktrees\/[^/]+\/?$/.exec(normalizePath(gitdir)) : null;
-    return main?.[1];
-  } catch {
-    return root;
-  }
-}
-
 function relativeInside(base: string, target: string): string | undefined {
   const root = normalizePath(base);
   const path = normalizePath(target);
@@ -237,24 +220,9 @@ function projectArgFor(projectDir: string): string {
   return rel ?? normalizePath(projectDir);
 }
 
-function mainDataDirFor(projectDir: string): string | undefined {
-  const root = findGitRoot(projectDir);
-  if (!root) {
-    return undefined;
-  }
-  const main = mainRootOf(root);
-  const rel = relativeInside(root, projectDir);
-  if (!main || rel === undefined) {
-    return undefined;
-  }
-  return `${rel === '.' ? main : `${main}/${rel}`}/src/data/`;
-}
-
 function dataFetchHint(projectDir: string | undefined): string {
   const arg = projectDir ? projectArgFor(projectDir) : '<project>';
-  const main = projectDir ? mainDataDirFor(projectDir) : undefined;
-  const mainNote = main ? ` (main checkout: ${main})` : '';
-  return `Run: bun run data:fetch ${arg} — or copy it from another worktree; caches are gitignored per worktree${mainNote}.`;
+  return `Run: bun run data:fetch ${arg} — caches are shared across worktrees via the data store; fetch once to populate it.`;
 }
 
 function dataError(error: unknown): (Error & { code: string }) | undefined {

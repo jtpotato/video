@@ -443,7 +443,9 @@ layers …`; pass `require: false` for intentionally optional routes and get
 
 `@video/data` owns fetching, caching, validation, and conversion; the renderer never
 imports it. Declare lazy `datasets(import.meta.url)` descriptors and populate the
-gitignored caches under `videos/<name>/src/data/` with the data CLI:
+gitignored caches under `videos/<name>/src/data/` with the data CLI; writes also go to
+the shared machine store at `~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so
+every worktree sees them:
 
 ```bash
 bun run data:fetch <project>   # download + adapt declared datasets
@@ -494,9 +496,10 @@ true` bypasses the memo and rewrites the cache). When a stale refetch fails offl
   a later unsimplified request refetches. `precision` (0–10, default 5, 0 disables)
   rounds coordinates written to new caches. Use `simplify` only for basemaps that are
   drawn, not for data that `walkPath()` solves over.
-- Caches under `src/data/` are served at `/src/data/<file>` in the browser preview.
-  Populate them with `bun run data:fetch <project>`; Bun hosts still fetch a missing
-  cache on demand, and the dev server can refresh stale caches via a POST.
+- Caches under `src/data/` are served at `/src/data/<file>` in the browser preview,
+  falling back to the shared store (`~/.cache/video/data`). Populate them with
+  `bun run data:fetch <project>`; Bun hosts still fetch a missing cache on demand, and
+  the dev server can refresh stale caches via a POST.
 - Route helpers in `@video/data`: `routeStation(route, nameOrCode)`,
   `routeSegment(route, from, to)` → `{ path, stations }` with a tagged `path`,
   `joinRoutes(segments, { toleranceDeg? })` (default `1e-4`), and route-aware

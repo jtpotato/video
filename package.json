@@ -42,6 +42,7 @@
     "data:adapt": "bun packages/data/src/host/cli.ts adapt",
     "data:status": "bun packages/data/src/host/cli.ts status",
     "data:clean": "bun packages/data/src/host/cli.ts clean",
+    "data:cache": "bun packages/data/src/host/cli.ts cache",
     "dev": "bun scripts/run-videos.ts dev",
     "still": "bun scripts/run-videos.ts still",
     "smoke": "bun scripts/time.ts smoke -- bun scripts/smoke.ts",

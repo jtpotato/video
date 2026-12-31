@@ -141,7 +141,7 @@ export async function runOsmCli(argv: string[]): Promise<void> {
   }
 }
 
-const DATA_COMMANDS = new Set(['fetch', 'adapt', 'status', 'clean']);
+const DATA_COMMANDS = new Set(['fetch', 'adapt', 'status', 'clean', 'cache']);
 
 export async function runCli(argv: string[]): Promise<void> {
   const command = argv[0];

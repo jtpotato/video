@@ -40,8 +40,9 @@ const WORKFLOW: readonly WorkflowEntry[] = [
   },
   { scripts: ['demo:cache'], usage: 'bun run demo:cache <name>' },
   {
-    scripts: ['data:fetch', 'data:status'],
-    usage: 'bun run data:fetch <project>  |  bun run data:status <project>',
+    scripts: ['data:fetch', 'data:status', 'data:cache'],
+    usage:
+      'bun run data:fetch <project>  |  bun run data:status <project>  |  bun run data:cache --from <checkout>',
   },
 ];
 

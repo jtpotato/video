@@ -26,12 +26,17 @@ export const DATA_CLI_COMMANDS: readonly CliCommand[] = [
   {
     command: 'status',
     args: '<project> [scene]',
-    description: 'Show cache state, size, source, and attribution',
+    description: 'Show cache state, worktree/store hits, size, source, and attribution',
   },
   {
     command: 'clean',
-    args: '<project>',
-    description: 'Remove gitignored cache files under src/data/',
+    args: '<project> [--store]',
+    description: 'Remove gitignored cache files under src/data/ (or clear the shared store)',
+  },
+  {
+    command: 'cache',
+    args: '[--from <checkout>]',
+    description: 'Seed the shared data cache store from a checkout (default: current worktree)',
   },
   {
     command: 'osm',
@@ -112,6 +117,15 @@ export const DATA_CLI_FLAGS: readonly CliFlag[] = [
     flag: '--json',
     description: 'Emit one machine-readable JSON event per line.',
   },
+  {
+    flag: '--store',
+    description: 'With clean: clear the shared data cache store instead of the worktree.',
+  },
+  {
+    flag: '--from',
+    value: 'checkout',
+    description: 'With cache: checkout to seed the shared store from (default: current worktree).',
+  },
 ];
 
 function pad(text: string, width: number): string {
@@ -141,6 +155,6 @@ export const DATA_CLI_USAGE = [
   'Commands:',
   ...commandLines(DATA_CLI_COMMANDS),
   '',
-  'Options for fetch/adapt:',
+  'Options:',
   ...flagLines(DATA_CLI_FLAGS),
 ].join('\n');

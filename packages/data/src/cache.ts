@@ -18,6 +18,12 @@
  * failure absorption, and stale-cache fallback when refetching fails.
  */
 
+import {
+  dataCacheReadPaths,
+  dataCacheWritePaths,
+  writeDataCache,
+} from '@video/renderer/data-store';
+
 /** Format marker stored in metadata-aware cache files. */
 export const CACHE_FORMAT = 'video-data-cache';
 /** Metadata schema version stored in metadata-aware cache files. */
@@ -669,19 +675,22 @@ async function readBunCache(
   kind: string,
   cache: string | URL,
 ): Promise<unknown> {
-  const file = runtime.file(cache);
-  if (!(await file.exists())) {
-    return undefined;
+  for (const candidate of dataCacheReadPaths(cache)) {
+    const file = runtime.file(candidate);
+    if (!(await file.exists())) {
+      continue;
+    }
+    const text = await file.text();
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new CacheLoadError(
+        `Cached ${kind} data at ${candidate} is not valid JSON: ${errorMessage(error)}. Delete the file to refetch it.`,
+        { code: 'invalid-cache', cause: error },
+      );
+    }
   }
-  const text = await file.text();
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new CacheLoadError(
-      `Cached ${kind} data at ${cacheLabel(cache)} is not valid JSON: ${errorMessage(error)}. Delete the file to refetch it.`,
-      { code: 'invalid-cache', cause: error },
-    );
-  }
+  return undefined;
 }
 
 function projectDataUrl(cache: string | URL): string | undefined {
@@ -993,13 +1002,25 @@ async function writeCached<T>(
   data: T,
 ): Promise<CacheMetadata | undefined> {
   if (options.params === undefined) {
-    await runtime.write(options.cache, JSON.stringify(data));
+    await writeCacheText(runtime, options.cache, JSON.stringify(data));
     return undefined;
   }
   const extra = envelopeMetaFor(options, data);
   const payload = createCacheEnvelope(kind, options.params, data, extra);
-  await runtime.write(options.cache, JSON.stringify(payload));
+  await writeCacheText(runtime, options.cache, JSON.stringify(payload));
   return payload.cache;
+}
+
+async function writeCacheText(
+  runtime: BunRuntime,
+  cache: string | URL,
+  text: string,
+): Promise<void> {
+  if (dataCacheWritePaths(cache).length === 0) {
+    await runtime.write(cache, text);
+    return;
+  }
+  writeDataCache(cache, text);
 }
 
 function envelopeMetaFor(options: CacheOptions, data: unknown): CacheEnvelopeMeta | undefined {
