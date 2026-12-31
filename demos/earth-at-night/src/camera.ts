@@ -6,8 +6,8 @@ import {
   type Frame,
   lerp,
   type LonLat,
-  type PhotoCamera,
   photograph,
+  type PhotoLens,
   type Vec3,
 } from '@video/renderer';
 
@@ -34,13 +34,34 @@ export interface PushShot {
   x: number;
   y: number;
   distance: number;
-  focal: number;
-  lens: PhotoCamera;
   radius: number;
+}
+
+export const PUSH_LENS: PhotoLens = {
+  focal: PUSH_FOCAL,
+  sensorHeight: SENSOR_HEIGHT,
+  stop: STOP,
+  focus: END_DISTANCE - 1,
+};
+
+interface Phases {
+  drift: number;
+  orbit: number;
+  push: number;
+  held: number;
 }
 
 function ease(time: number, from: number, to: number): number {
   return easeInOutCubic(clamp01((time - from) / (to - from)));
+}
+
+function phasesAt(time: number, cues: EarthCues): Phases {
+  return {
+    drift: ease(time, cues.intro, cues.orbit),
+    orbit: ease(time, cues.orbit, cues.push),
+    push: ease(time, cues.push, cues.card),
+    held: clamp01((time - cues.card) / (cues.end - cues.card)),
+  };
 }
 
 function unitVector([lon, lat]: LonLat): Vec3 {
@@ -49,48 +70,38 @@ function unitVector([lon, lat]: LonLat): Vec3 {
   return [Math.cos(phi) * Math.sin(lambda), Math.sin(phi), Math.cos(phi) * Math.cos(lambda)];
 }
 
-function aim(cues: EarthCues, time: number): { center: LonLat; held: number } {
-  const drift = ease(time, cues.intro, cues.orbit);
-  const orbit = ease(time, cues.orbit, cues.push);
-  const push = ease(time, cues.push, cues.card);
-  const held = clamp01((time - cues.card) / (cues.end - cues.card));
+function aim(phases: Phases): LonLat {
+  const { drift, orbit, push, held } = phases;
   const lon = lerp(lerp(lerp(26, 46, drift), 118, orbit), 127, push) + held * 3.4;
   const lat = lerp(lerp(lerp(12, 16, drift), 26, orbit), 31, push) + held * 1.1;
-  return { center: [lon, lat], held };
+  return [lon, lat];
 }
 
-function focalAt(cues: EarthCues, time: number): number {
-  const drift = ease(time, cues.intro, cues.orbit);
-  const orbit = ease(time, cues.orbit, cues.push);
-  const push = ease(time, cues.push, cues.card);
-  return lerp(lerp(lerp(START_FOCAL, ORBIT_FOCAL, drift), ORBIT_FOCAL, orbit), PUSH_FOCAL, push);
+function focalOf(phases: Phases): number {
+  return lerp(lerp(START_FOCAL, ORBIT_FOCAL, phases.drift), PUSH_FOCAL, phases.push);
 }
 
 function shotAt(f: Frame, cues: EarthCues): PushShot {
-  const { center } = aim(cues, f.time);
-  const push = ease(f.time, cues.push, cues.card);
-  const distance = lerp(START_DISTANCE, END_DISTANCE, push);
-  const focal = focalAt(cues, f.time);
-  const dir = unitVector(center);
-  const eye: Vec3 = [dir[0] * distance, dir[1] * distance, dir[2] * distance];
+  const phases = phasesAt(f.time, cues);
+  const center = aim(phases);
+  const distance = lerp(START_DISTANCE, END_DISTANCE, phases.push);
+  const direction = unitVector(center);
+  const eye: Vec3 = [direction[0] * distance, direction[1] * distance, direction[2] * distance];
   const lens = photograph({
     eye,
-    target: dir,
-    focal,
+    target: direction,
+    focal: focalOf(phases),
     sensorHeight: SENSOR_HEIGHT,
     stop: STOP,
     focus: distance - 1,
   });
   const radius = (f.height * lens.focal) / (lens.sensorHeight * distance);
-  const framing = ease(f.time, cues.push, cues.card);
   return {
     center,
-    tilt: lerp(18, 8, framing),
-    x: lerp(1084, 1128, framing),
-    y: lerp(545, 558, framing),
+    tilt: lerp(18, 8, phases.push),
+    x: lerp(1084, 1128, phases.push),
+    y: lerp(545, 558, phases.push),
     distance,
-    focal,
-    lens,
     radius,
   };
 }

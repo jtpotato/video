@@ -23,7 +23,7 @@ import {
   video,
 } from '@video/renderer';
 
-import { pushShot } from './camera.ts';
+import { PUSH_LENS, pushShot } from './camera.ts';
 import { createCityLabels, drawChip, tagRect } from './labels.ts';
 
 const WIDTH = 1920;
@@ -79,7 +79,7 @@ const CREDIT_STYLE = {
   showLicence: false,
 };
 
-const LOOK = filmLook();
+const LOOK = filmLook({ lens: PUSH_LENS });
 
 interface Star {
   x: number;
@@ -290,7 +290,7 @@ function drawEndCard(f: Frame, placeCount: number): void {
 const BADGE = 'EARTH AT NIGHT · 2026';
 
 function drawBadge(f: Frame): void {
-  const alpha = 0.85 * f.tween(cues.title, 0.7);
+  const alpha = 0.85 * f.tween(cues.title, 0.7) * (1 - f.tween(cues.card, 0.5));
   if (alpha <= 0.005) {
     return;
   }

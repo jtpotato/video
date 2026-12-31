@@ -11,6 +11,7 @@ import {
   layoutPlaceLabels,
   type LonLat,
   type PlaceLabelCandidate,
+  type PlaceLabelPlacement,
   projectEarth,
   resolveEarthSun,
   resolveEarthView,
@@ -18,9 +19,10 @@ import {
 } from '@video/renderer';
 
 const MAX_CITY_LABELS = 4;
-const CHIP_FILL = 'rgba(9, 11, 18, 0.86)';
+const CHIP_FILL = 'rgba(11, 11, 14, 0.86)';
 const CHIP_BORDER = 'rgba(255, 224, 170, 0.38)';
-const LEADER = 'rgba(255, 224, 170, 0.55)';
+const FADE_IN = 0.45;
+const FADE_OUT = 0.3;
 const { palette, fonts, type: typeScale } = demoKit;
 
 const LABEL_SIZE = typeScale.label;
@@ -28,25 +30,15 @@ const CHIP_HEIGHT = LABEL_SIZE * 2;
 const CHIP_PAD = LABEL_SIZE * 1.5;
 const LEADER_GAP = 52;
 
-const LABEL_PLAN: readonly (readonly [string, number])[] = [
-  ['Cairo', 7.4],
-  ['Istanbul', 7.4],
-  ['Moscow', 7.4],
-  ['Tehran', 7.4],
-  ['Karachi', 7.6],
-  ['Delhi', 8.4],
-  ['Mumbai', 8.4],
-  ['Kolkata', 8.4],
-  ['Bangkok', 8.8],
-  ['Beijing', 9.6],
-  ['Shanghai', 9.6],
-  ['Guangzhou', 9.6],
-  ['Hong Kong', 9.6],
-  ['Taipei', 10.0],
-  ['Manila', 10.0],
-  ['Seoul', 10.8],
-  ['Osaka', 10.8],
-  ['Tokyo', 10.8],
+const LABEL_PLAN: readonly (readonly [string, number, number])[] = [
+  ['Moscow', 7.4, 9.2],
+  ['Tehran', 7.5, 9.2],
+  ['Karachi', 7.6, 11.0],
+  ['Delhi', 7.7, 13.7],
+  ['Mumbai', 9.2, 13.7],
+  ['Kolkata', 9.35, 11.0],
+  ['Tokyo', 10.85, 13.7],
+  ['Shanghai', 10.95, 13.7],
 ];
 
 const SLOTS = [
@@ -70,6 +62,7 @@ const INSET = { left: 180, right: 220, top: 150, bottom: 190 };
 export interface CityLabel {
   place: Place;
   from: number;
+  until: number;
 }
 
 export interface LabelScene {
@@ -101,10 +94,10 @@ function labelText(place: Place): string {
 function cityList(places: readonly Place[]): CityLabel[] {
   const byName = new Map(places.map((place) => [place.name, place]));
   const list: CityLabel[] = [];
-  for (const [name, from] of LABEL_PLAN) {
+  for (const [name, from, until] of LABEL_PLAN) {
     const place = byName.get(name);
     if (place) {
-      list.push({ place, from });
+      list.push({ place, from, until });
     }
   }
   return list;
@@ -116,7 +109,7 @@ function candidateFor(
   scene: LabelScene,
   view: EarthView,
 ): PlaceLabelCandidate<LabelData> | undefined {
-  const alpha = f.tween(label.from, 0.6) * (1 - f.tween(scene.cues.card - 0.5, 0.55));
+  const alpha = f.tween(label.from, FADE_IN) * (1 - f.tween(label.until - FADE_OUT, FADE_OUT));
   if (alpha <= 0.01) {
     return undefined;
   }
@@ -142,13 +135,18 @@ function candidateFor(
   };
 }
 
-function drawLeader(f: Frame, anchor: [number, number], rect: LabelRect, side: string): void {
+function drawLeader(f: Frame, placement: PlaceLabelPlacement<LabelData>, alpha: number): void {
+  const { anchor, rect, side } = placement;
   if (side !== 'left' && side !== 'right') {
     return;
   }
   const edgeX = side === 'right' ? rect.x - 10 : rect.x + rect.width + 10;
-  f.line(anchor, [edgeX, rect.y + rect.height / 2], { stroke: LEADER, width: 2 });
-  f.circle(anchor, 5, { fill: palette.accent, stroke: '#1a1206', width: 2 });
+  f.line(anchor, [edgeX, rect.y + rect.height / 2], {
+    stroke: palette.accent,
+    width: 2,
+    alpha: alpha * 0.8,
+  });
+  f.circle(anchor, 5, { fill: palette.accent, stroke: palette.ink, width: 2, alpha });
 }
 
 export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: LabelScene): void {
@@ -171,8 +169,12 @@ export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: Labe
     limit: MAX_CITY_LABELS,
   });
   for (const placement of placements) {
-    drawChip(f, placement.text, placement.rect, { alpha: placement.candidate.data?.alpha ?? 1 });
-    drawLeader(f, placement.anchor, placement.rect, placement.side);
+    const alpha = placement.candidate.data?.alpha ?? 1;
+    if (alpha <= 0.02) {
+      continue;
+    }
+    drawChip(f, placement.text, placement.rect, { alpha });
+    drawLeader(f, placement, alpha);
   }
 }
 
