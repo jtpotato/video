@@ -2,6 +2,7 @@
 
 import {
   clamp01,
+  createOffscreenSurface,
   defineScene,
   demoKit,
   drawExtrude,
@@ -9,21 +10,26 @@ import {
   type Frame,
   type GeoJSONFeature,
   type LonLat,
+  type OffscreenSurface,
   timeline,
   video,
   worldUnitsPerMetre,
 } from '@video/renderer';
 
-import { mixHex, rgba } from './color.ts';
+import { rgba } from './color.ts';
 import { city } from './data/city.ts';
-import { type CityModel, type Landmark, prepare, type Road } from './model.ts';
+import { type CityModel, type Landmark, prepare } from './model.ts';
 import {
   drawBloom,
-  drawGround,
+  drawClouds,
+  drawGreens,
+  drawGroundGradient,
   drawHaze,
-  drawHorizonBand,
-  drawSky,
+  drawRoads,
+  drawSkyGlow,
+  drawSkyGradient,
   drawSkyline,
+  drawSunDisc,
   horizonAt,
   type Look,
   lookAt,
@@ -97,91 +103,6 @@ function rollAt(time: number): number {
   return 0.75 * Math.sin(time * 0.52 + 0.35) + 0.35 * Math.sin(time * 0.21 + 1.1);
 }
 
-function traceRoad(f: Frame, road: Road): void {
-  const { ctx } = f;
-  ctx.beginPath();
-  let open = false;
-  for (const point of road.points) {
-    const p = f.screen3d(point);
-    if (!p.visible) {
-      open = false;
-      continue;
-    }
-    if (open) {
-      ctx.lineTo(p.x, p.y);
-    } else {
-      ctx.moveTo(p.x, p.y);
-      open = true;
-    }
-  }
-}
-
-function roadWidth(f: Frame, road: Road): number {
-  const mid = road.points[Math.floor(road.points.length / 2)]!;
-  const a = f.screen3d(mid);
-  const b = f.screen3d(moveMetres(mid, 90, 20));
-  if (!a.visible || !b.visible) {
-    return 0;
-  }
-  const pxPerMetre = Math.hypot(b.x - a.x, b.y - a.y) / 20;
-  return Math.min(80, (road.major ? 21 : 11) * pxPerMetre);
-}
-
-function drawRoad(f: Frame, road: Road, look: Look, width: number): void {
-  const { ctx } = f;
-  const pal = look.palette;
-  const asphalt = mixHex(pal.ground, '#141a26', 0.32);
-  traceRoad(f, road);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = width;
-  ctx.strokeStyle = mixHex(asphalt, pal.haze, 0.28);
-  ctx.globalAlpha = road.major ? 0.94 : 0.86;
-  ctx.stroke();
-  if (road.major && width > 7) {
-    ctx.setLineDash([width * 1.3, width * 2.6]);
-    ctx.lineWidth = Math.max(1, width * 0.06);
-    ctx.strokeStyle = rgba(mixHex(pal.haze, '#fff1c8', 0.55), 0.5);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawGreens(f: Frame, model: CityModel, look: Look): void {
-  const { ctx } = f;
-  const green = mixHex(mixHex(look.palette.ground, '#3c523e', 0.72), look.palette.haze, 0.12);
-  for (const ring of model.greens) {
-    ctx.beginPath();
-    let open = false;
-    for (const point of ring) {
-      const p = f.screen3d(point);
-      if (!p.visible) {
-        open = false;
-        continue;
-      }
-      if (open) {
-        ctx.lineTo(p.x, p.y);
-      } else {
-        ctx.moveTo(p.x, p.y);
-        open = true;
-      }
-    }
-    ctx.closePath();
-    ctx.fillStyle = rgba(green, 0.85);
-    ctx.fill();
-  }
-}
-
-function drawRoads(f: Frame, roads: Road[], look: Look): void {
-  for (const road of roads) {
-    const width = roadWidth(f, road);
-    if (width >= 1.2) {
-      drawRoad(f, road, look, width);
-    }
-  }
-}
-
 function cityStyle(look: Look) {
   const pal = look.palette;
   return {
@@ -217,13 +138,14 @@ function cityStyle(look: Look) {
   };
 }
 
-function drawCity(f: Frame, model: CityModel, look: Look): void {
+function drawCity(f: Frame, model: CityModel, look: Look, roll: number): void {
   const shadow = model.field.shadow({ heading: look.sunHeading, elevation: look.sunElevation });
   drawExtrude(
     f,
     { type: 'FeatureCollection', features: model.features as GeoJSONFeature[] },
     {
       ...cityStyle(look),
+      roll,
       height: (feature) => model.heights.get(feature) ?? 12,
       base: (feature) => model.bases.get(feature) ?? 0,
       roof: (feature) => model.roofs.get(feature) ?? '#4a4e56',
@@ -236,57 +158,122 @@ function drawCity(f: Frame, model: CityModel, look: Look): void {
 
 function drawScene(f: Frame, model: CityModel, look: Look): void {
   const horizon = horizonAt(f);
-  const { ctx } = f;
   const roll = (rollAt(f.time) * Math.PI) / 180;
-  ctx.save();
-  ctx.translate(f.width / 2, f.height / 2);
-  ctx.rotate(roll);
-  ctx.translate(-f.width / 2, -f.height / 2);
-  drawSky(f, look, horizon);
-  drawGround(f, look, horizon);
-  drawHorizonBand(f, look, horizon);
-  drawSkyline(f, model.far, look);
-  drawGreens(f, model, look);
-  drawRoads(f, model.roads, look);
-  drawCity(f, model, look);
-  drawHaze(f, look, horizon);
-  drawBloom(f, look, horizon);
-  ctx.restore();
+  drawSkyGradient(f, look, horizon, roll);
+  drawSkyGlow(f, look, horizon, roll);
+  drawClouds(f, look, horizon, roll);
+  drawSunDisc(f, look, horizon, roll);
+  drawGroundGradient(f, look, horizon, roll);
+  drawSkyline(f, model.far, look, roll);
+  drawGreens(f, model.greens, look, roll);
+  drawRoads(f, model.roads, look, roll);
+  drawCity(f, model, look, roll);
+  drawHaze(f, look, horizon, roll);
+  drawBloom(f, look, horizon, roll);
   f.vignette({ strength: 0.42 });
   f.grain({ amount: 0.05 });
+}
+
+interface Sprite {
+  surface: OffscreenSurface;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const sprites = new Map<string, Sprite | undefined>();
+
+function spriteFor(
+  key: string,
+  box: [number, number, number, number],
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): Sprite | undefined {
+  if (sprites.has(key)) {
+    return sprites.get(key);
+  }
+  const [x, y, width, height] = box;
+  const surface = createOffscreenSurface(Math.ceil(width), Math.ceil(height));
+  if (surface === undefined) {
+    sprites.set(key, undefined);
+    return undefined;
+  }
+  surface.ctx.translate(-x, -y);
+  paint(surface.ctx);
+  const sprite: Sprite = { surface, x, y, width, height };
+  sprites.set(key, sprite);
+  return sprite;
+}
+
+interface BlitOptions {
+  alpha: number;
+  dx?: number;
+}
+
+function blit(
+  ctx: CanvasRenderingContext2D,
+  sprite: Sprite | undefined,
+  options: BlitOptions,
+): boolean {
+  if (sprite === undefined) {
+    return false;
+  }
+  const previous = ctx.globalAlpha;
+  ctx.globalAlpha = previous * options.alpha;
+  ctx.drawImage(sprite.surface.canvas, sprite.x + (options.dx ?? 0), sprite.y);
+  ctx.globalAlpha = previous;
+  return true;
+}
+
+function drawTitleScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
+  const haze = ctx.createLinearGradient(0, 0, 980, 520);
+  haze.addColorStop(0, rgba('#060a14', 0.55 * alpha));
+  haze.addColorStop(1, rgba('#060a14', 0));
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, 1100, 560);
+}
+
+function drawTitleText(f: Frame, ctx: CanvasRenderingContext2D): void {
+  const proxy = f.child(ctx);
+  proxy.text('MIDTOWN MANHATTAN', 96, 132, {
+    font: demoKit.fonts.mono,
+    size: 30,
+    weight: 700,
+    letterSpacing: 7,
+    color: GOLD,
+    align: 'left',
+  });
+  proxy.text('CITY SUN', 92, 268, {
+    font: demoKit.fonts.display,
+    size: 140,
+    color: CREAM,
+    align: 'left',
+  });
+  proxy.text('One square kilometre, one setting sun', 96, 328, {
+    font: demoKit.fonts.sans,
+    size: 32,
+    color: MUTED,
+    align: 'left',
+  });
 }
 
 function drawTitle(f: Frame, alpha: number): void {
   if (alpha <= 0) {
     return;
   }
-  const haze = f.ctx.createLinearGradient(0, 0, 980, 520);
-  haze.addColorStop(0, rgba('#060a14', 0.55 * alpha));
-  haze.addColorStop(1, rgba('#060a14', 0));
-  f.ctx.fillStyle = haze;
-  f.ctx.fillRect(0, 0, 1100, 560);
-  f.withAlpha(alpha, () => {
-    f.text('MIDTOWN MANHATTAN', 96, 132, {
-      font: demoKit.fonts.mono,
-      size: 30,
-      weight: 700,
-      letterSpacing: 7,
-      color: GOLD,
-      align: 'left',
-    });
-    f.text('CITY SUN', 92, 268, {
-      font: demoKit.fonts.display,
-      size: 140,
-      color: CREAM,
-      align: 'left',
-    });
-    f.text('One square kilometre, one setting sun', 96, 328, {
-      font: demoKit.fonts.sans,
-      size: 32,
-      color: MUTED,
-      align: 'left',
-    });
-  });
+  const ctx = f.ctx;
+  const scrim = spriteFor('title-scrim', [0, 0, 1100, 560], (sctx) => drawTitleScrim(sctx, 1));
+  const text = spriteFor('title-text', [60, 70, 700, 290], (sctx) => drawTitleText(f, sctx));
+  if (scrim === undefined || text === undefined) {
+    drawTitleScrim(ctx, alpha);
+    const previous = ctx.globalAlpha;
+    ctx.globalAlpha = previous * alpha;
+    drawTitleText(f, ctx);
+    ctx.globalAlpha = previous;
+    return;
+  }
+  blit(ctx, scrim, { alpha });
+  blit(ctx, text, { alpha });
 }
 
 function platePoint(f: Frame, landmark: Landmark): [number, number] | undefined {
@@ -297,8 +284,15 @@ function platePoint(f: Frame, landmark: Landmark): [number, number] | undefined 
   return [top.x, Math.max(150, top.y)];
 }
 
-function drawLandmarkText(f: Frame, landmark: Landmark, [bx, by]: [number, number]): void {
-  f.text('LANDMARK', bx + 36, by + 58, {
+function drawLandmarkText(
+  f: Frame,
+  ctx: CanvasRenderingContext2D,
+  landmark: Landmark,
+  corner: [number, number],
+): void {
+  const [bx, by] = corner;
+  const proxy = f.child(ctx);
+  proxy.text('LANDMARK', bx + 36, by + 58, {
     font: demoKit.fonts.mono,
     size: 28,
     weight: 700,
@@ -306,13 +300,13 @@ function drawLandmarkText(f: Frame, landmark: Landmark, [bx, by]: [number, numbe
     color: GOLD,
     align: 'left',
   });
-  f.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
+  proxy.text(`${Math.round(landmark.height)} m`, bx + 32, by + 142, {
     font: demoKit.fonts.display,
     size: 92,
     color: CREAM,
     align: 'left',
   });
-  f.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
+  proxy.text(`${landmark.floors} floors above the street`, bx + 36, by + 190, {
     font: demoKit.fonts.sans,
     size: 30,
     color: MUTED,
@@ -352,17 +346,69 @@ function drawLandmark(f: Frame, landmark: Landmark, time: number): void {
       border: '#3a3340',
       shadowBlur: 30,
     });
-    drawLandmarkText(f, landmark, [bx, by]);
+    drawLandmarkLabel(f, landmark, box);
   });
 }
 
-function drawScrim(f: Frame, alpha: number): void {
-  const scrim = f.ctx.createLinearGradient(0, 0, 1220, 0);
+function drawLandmarkLabel(
+  f: Frame,
+  landmark: Landmark,
+  box: [number, number, number, number],
+): void {
+  const [bx, by, boxW, boxH] = box;
+  const corner: [number, number] = [bx, by];
+  const text = spriteFor(`landmark-text|${bx}|${by}`, [bx, by, boxW, boxH], (sctx) =>
+    drawLandmarkText(f, sctx, landmark, corner),
+  );
+  if (!blit(f.ctx, text, { alpha: 1 })) {
+    drawLandmarkText(f, f.ctx, landmark, corner);
+  }
+}
+
+function drawScrim(ctx: CanvasRenderingContext2D, alpha: number): void {
+  const scrim = ctx.createLinearGradient(0, 0, 1220, 0);
   scrim.addColorStop(0, rgba('#05070d', 0.94 * alpha));
   scrim.addColorStop(0.55, rgba('#05070d', 0.72 * alpha));
   scrim.addColorStop(1, rgba('#05070d', 0));
-  f.ctx.fillStyle = scrim;
-  f.ctx.fillRect(0, 0, 1220, f.height);
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, 0, 1220, HEIGHT);
+}
+
+function drawEndCardText(
+  f: Frame,
+  ctx: CanvasRenderingContext2D,
+  model: CityModel,
+  x: number,
+): void {
+  const proxy = f.child(ctx);
+  const { height, floors } = model.landmark;
+  const sub = `${Math.round(height)} m · ${floors} floors at the top`;
+  proxy.text('ONE SQUARE KILOMETRE', x + 6, 388, {
+    font: demoKit.fonts.mono,
+    size: 30,
+    weight: 700,
+    letterSpacing: 7,
+    color: GOLD,
+    align: 'left',
+  });
+  proxy.text(`${model.count} buildings`, x, 534, {
+    font: demoKit.fonts.display,
+    size: 120,
+    color: CREAM,
+    align: 'left',
+  });
+  proxy.text('one sun', x, 664, {
+    font: demoKit.fonts.display,
+    size: 120,
+    color: GOLD,
+    align: 'left',
+  });
+  proxy.text(sub, x + 6, 748, {
+    font: demoKit.fonts.sans,
+    size: 34,
+    color: MUTED,
+    align: 'left',
+  });
 }
 
 function drawEndCard(f: Frame, model: CityModel, time: number): void {
@@ -370,38 +416,50 @@ function drawEndCard(f: Frame, model: CityModel, time: number): void {
   if (alpha <= 0) {
     return;
   }
-  drawScrim(f, alpha);
-  const x = 90 - 42 * (1 - alpha);
-  const { height, floors } = model.landmark;
-  const sub = `${Math.round(height)} m · ${floors} floors at the top`;
-  f.withAlpha(alpha, () => {
-    f.text('ONE SQUARE KILOMETRE', x + 6, 388, {
-      font: demoKit.fonts.mono,
-      size: 30,
-      weight: 700,
-      letterSpacing: 7,
-      color: GOLD,
-      align: 'left',
-    });
-    f.text(`${model.count} buildings`, x, 534, {
-      font: demoKit.fonts.display,
-      size: 120,
-      color: CREAM,
-      align: 'left',
-    });
-    f.text('one sun', x, 664, {
-      font: demoKit.fonts.display,
-      size: 120,
-      color: GOLD,
-      align: 'left',
-    });
-    f.text(sub, x + 6, 748, {
-      font: demoKit.fonts.sans,
-      size: 34,
-      color: MUTED,
-      align: 'left',
-    });
+  const ctx = f.ctx;
+  const scrim = spriteFor('end-scrim', [0, 0, 1220, HEIGHT], (sctx) => drawScrim(sctx, 1));
+  const text = spriteFor('end-text', [80, 370, 1000, 430], (sctx) =>
+    drawEndCardText(f, sctx, model, 90),
+  );
+  if (scrim === undefined || text === undefined) {
+    drawScrim(ctx, alpha);
+    const x = 90 - 42 * (1 - alpha);
+    const previous = ctx.globalAlpha;
+    ctx.globalAlpha = previous * alpha;
+    drawEndCardText(f, ctx, model, x);
+    ctx.globalAlpha = previous;
+    return;
+  }
+  const dx = Math.round(-42 * (1 - alpha));
+  blit(ctx, scrim, { alpha });
+  blit(ctx, text, { alpha, dx });
+}
+
+let creditSink: OffscreenSurface | undefined;
+
+function drawCreditsCached(f: Frame): void {
+  f.credit({
+    text: '© OpenStreetMap contributors',
+    url: 'https://www.openstreetmap.org/copyright',
+    licence: 'ODbL',
   });
+  const key = `credit|${f.width}x${f.height}`;
+  const x = f.width - 900;
+  const y = f.height - 80;
+  const sprite = spriteFor(key, [x, y, 900, 80], (sctx) => {
+    f.child(sctx).drawCredits({ fontSize: 26 });
+  });
+  if (sprite === undefined) {
+    f.drawCredits({ fontSize: 26 });
+    return;
+  }
+  if (creditSink === undefined) {
+    creditSink = createOffscreenSurface(1, 1);
+  }
+  if (creditSink !== undefined) {
+    f.child(creditSink.ctx).drawCredits({ fontSize: 26 });
+  }
+  f.ctx.drawImage(sprite.surface.canvas, sprite.x, sprite.y);
 }
 
 function renderFrame(f: Frame, model: CityModel): void {
@@ -411,12 +469,7 @@ function renderFrame(f: Frame, model: CityModel): void {
   drawTitle(f, 1 - end);
   drawLandmark(f, model.landmark, f.time);
   drawEndCard(f, model, f.time);
-  f.credit({
-    text: '© OpenStreetMap contributors',
-    url: 'https://www.openstreetmap.org/copyright',
-    licence: 'ODbL',
-  });
-  f.drawCredits({ fontSize: 26 });
+  drawCreditsCached(f);
 }
 
 export default defineScene({
