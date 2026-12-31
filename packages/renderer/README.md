@@ -87,8 +87,7 @@ stays pure drawing and never imports it.
 ## Documentation
 
 - [Generated reference](../../docs/index.md) — API, CLI flags, commands, examples, layout
-- [Installation guide](../../guides/installation.md) — prerequisites and local checkout setup
-- [Guides](../../guides/) — map scenes, authoring, OSM, geology and terrain
+- [Repository README](../../README.md) — setup, workflow, data caches, and assets
 
 ## License
 
