@@ -26,8 +26,9 @@ export default defineScene({
   data: { lines: loadLines, basemap: loadWestBasemap },
   build: ({ lines, basemap }) => {
     const route = walkPath(basemap, pioneerStation, ntuCampus, { layers: busLayers });
-    const START = cameraAtBounds(lonLatBounds(route.points), ROUTE_PAD);
-    const LAND = cameraAtBounds(lonLatBounds(route.points), ARRIVE_PAD);
+    const frameBounds = lonLatBounds([...route.points, lines.boonLay]);
+    const START = cameraAtBounds(frameBounds, ROUTE_PAD);
+    const LAND = cameraAtBounds(frameBounds, ARRIVE_PAD);
     const layers = createWestLayers({ basemap, lines, plate: plateFor([START, LAND]) });
     const trip: JourneySpec = {
       legs: [

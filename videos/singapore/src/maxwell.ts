@@ -13,7 +13,7 @@ import {
 import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { cameraAtBounds, createMaxwellLayers, plateFor } from './map.ts';
-import { attribution, codeStyle, look, softInk, telBrown, theme } from './theme.ts';
+import { attribution, codeStyle, look, telBrown, theme } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', 6.4] });
 const START = cameraAtBounds({ west: 103.834, south: 1.273, east: 103.862, north: 1.298 }, 0.05);
@@ -44,7 +44,7 @@ export default defineScene({
           label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
           labelOffset: [0, -150],
           labelSpace: 'map',
-          labelOptions: { secondaryStyle: { fontSize: 24, color: softInk } },
+          labelOptions: { secondaryStyle: { fontSize: 24, color: theme.foreground } },
         }),
       }),
     );
