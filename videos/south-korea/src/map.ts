@@ -6,7 +6,7 @@ import type { BasemapData } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
 import { drawFadedStations, exitTime, fadeWindow } from './labels.ts';
 import { createBasemapPlate, maxZoom } from './plate.ts';
-import { codeStyle, line4Blue } from './theme.ts';
+import { codeStyle, line4Blue, stopLabelOptions } from './theme.ts';
 
 /** Arrival camera framing shared by the arrival and walk scenes. */
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
@@ -15,6 +15,7 @@ export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 export const byeollaeStop = stationStop({
   code: '408',
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
+  labelOptions: stopLabelOptions,
   codeStyle,
 });
 
@@ -40,6 +41,7 @@ export function createMapLayers(
     color: line4Blue,
     codeStyle,
     label: { primary: '불암산', secondary: 'Buramsan' },
+    labelOptions: stopLabelOptions,
   });
   const window = fadeWindow(-1, 0, exitTime(cameraAtTime, line4.buramsanStation, duration));
   return {

@@ -9,6 +9,7 @@ export const walkAmber = lightPrintPalette.amber;
 export const { theme, stationStyle, basemapOptions } = printMapKit({
   theme: {
     background: paper,
+    foreground: '#05070a',
     land: paper,
     grid: '#d7d2c5',
     border: '#bcb6a8',

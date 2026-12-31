@@ -425,7 +425,7 @@ video/
 │   │   │   ├── data/
 │   │   │   │   ├── basemap.ts                   # Lazy cached OSM basemap loader for the south-korea scenes
 │   │   │   │   ├── flight-tracks.ts             # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
-│   │   │   │   ├── ktx-scene.ts                 # Lazy KTX scene data loader: route, world, city/region basemaps, and optional terrain
+│   │   │   │   ├── ktx-scene.ts                 # Lazy KTX scene data loader: route, world, and city/region basemaps
 │   │   │   │   ├── ktx.ts                       # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
 │   │   │   │   └── line4.ts                     # Lazy OSM route loader for Line 4 alignment, stations, and credits
 │   │   │   ├── camera.ts                        # Photographic lens camera and film look for the south-korea print scenes

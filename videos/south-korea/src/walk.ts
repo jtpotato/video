@@ -18,7 +18,7 @@ import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { creditOptions, theme, walkAmber } from './theme.ts';
+import { creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   walkStart: 0.15,
@@ -44,7 +44,11 @@ function createWalkTrip(points: LonLat[], pins: PinKit): JourneySpec {
           underlay: 0.2,
         },
         marker: { pin: pins.pinStyle },
-        stop: { symbol: 'peak', label: { primary: '애기봉', secondary: 'Aegibong · 204 m' } },
+        stop: {
+          symbol: 'peak',
+          label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+          labelOptions: stopLabelOptions,
+        },
       },
     ],
     origin: byeollaeStop,

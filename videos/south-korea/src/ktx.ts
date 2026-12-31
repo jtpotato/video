@@ -3,11 +3,9 @@
 import {
   type BasemapPlace,
   type Camera,
-  createHillshade,
   defineScene,
   type Draw,
   type Frame,
-  isAttributed,
   journeyCamera,
   type JourneyLayer,
   journeyLayer,
@@ -34,7 +32,6 @@ import {
 } from './data/ktx-scene.ts';
 import type { KtxData } from './data/ktx.ts';
 import { drawFadedLabels, exitTime, type FadedLabel, fadeWindow, withoutLabel } from './labels.ts';
-import { drawPlate } from './plate.ts';
 import { basemapOptions, creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
@@ -45,7 +42,6 @@ const cues = timeline({
 const CLOSE_SPAN = 0.075;
 const WIDE_SPAN = 2.6;
 const BASEMAP_EDGE_FADE = 0.035;
-const TERRAIN_OPACITY = 0.35;
 const STOP_REVEAL = 0.35;
 const STOP_FADE = 0.6;
 const VIA_LEAD = 0.45;
@@ -205,30 +201,6 @@ function createBasemap(
   });
 }
 
-function createTerrain(
-  terrain: KtxSceneData['terrain'],
-  basemap: MultiScaleBasemap<CityKey>,
-): Draw {
-  const grid = terrain;
-  if (!grid) {
-    return () => {};
-  }
-  const hillshade = createHillshade(grid);
-  return (frame: Frame): void => {
-    if (isAttributed(grid)) {
-      frame.credit(grid);
-    }
-    const alpha = (1 - basemap.scaleAlpha(frame)) * TERRAIN_OPACITY;
-    if (alpha <= 0) {
-      return;
-    }
-    const raster = hillshade.get();
-    if (raster) {
-      drawPlate(frame, raster, alpha);
-    }
-  };
-}
-
 function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
   const stops = createStops(ktx.ktx);
   const trip = createTrip(ktx.ktx, stops);
@@ -249,7 +221,6 @@ function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
     render: [
       (f) => f.clear(f.theme.water),
       worldLayer(ktx.world, { grid: { step: 1, alpha: 0.45, labels: false } }),
-      createTerrain(ktx.terrain, basemap),
       basemap,
       journey,
       labels,
