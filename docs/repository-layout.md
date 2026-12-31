@@ -391,6 +391,8 @@ video/
 │   ├── run-videos.ts                            # Runs root video scripts against active projects or explicit targets
 │   ├── shaders.ts                               # Generates shader source modules from .glsl files and lints GLSL, contracts, and rules
 │   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe
+│   ├── specimen-components.ts                   # Specimen component registry: draws single components alone with design-system roles
+│   ├── specimen.ts                              # Specimen CLI: render single design-system components to PNG through the browser host
 │   ├── time.ts                                  # Timed command runner: prints wall time for a script command.
 │   ├── verify-scope.ts                          # Maps git changes or target names to scenes for change-scoped verification
 │   └── verify.ts                                # Default verification: cheap gates (lint, typecheck, test, docs) plus render smoke

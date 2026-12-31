@@ -319,3 +319,33 @@ export const BUILD_CLI_FLAGS: readonly CliFlag[] = [
     description: 'Output directory for the static preview bundle (default `dist`).',
   },
 ];
+
+export const SPECIMEN_CLI_USAGE =
+  'Usage: bun run specimen <component...> [--design <name>] [--out <dir>] [--scale <n>] [--list]';
+
+export const SPECIMEN_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--design',
+    value: 'name',
+    description:
+      'Design system: `default`, `print`, or a project design from `videos/<name>/src/design.ts` (for example `singapore`, `south-korea`).',
+  },
+  {
+    flag: '--out',
+    value: 'dir',
+    description: 'Output directory for specimen PNGs (default `demos/output/specimens`).',
+  },
+  {
+    flag: '--scale',
+    value: 'n',
+    description: 'Resolution multiplier for the specimen sheet (default 1).',
+  },
+  {
+    flag: '--list',
+    description: 'Print available component names and design systems, then exit.',
+  },
+  {
+    flag: '--help',
+    description: 'Print usage and exit (also `-h`).',
+  },
+];

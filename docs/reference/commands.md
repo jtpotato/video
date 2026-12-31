@@ -40,6 +40,7 @@ straight from `package.json`.
 | `data:cache` | Seed the shared data cache store from a checkout | `bun packages/data/src/host/cli.ts cache` |
 | `dev` | Serve a live browser preview for a project | `bun scripts/run-videos.ts dev` |
 | `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
+| `specimen` | Render single design-system components to PNG specimens for design review | `bun scripts/specimen.ts` |
 | `smoke` | Fast render smoke for projects, demo scenes, or entry paths (no sweep or probe) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |
 | `verify` | Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke | `bun scripts/time.ts verify -- bun scripts/verify.ts` |
 | `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |

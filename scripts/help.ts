@@ -47,6 +47,7 @@ const FLAGS_HELP: readonly string[] = [
   'bun run smoke --help                          (smoke, verify, demo:smoke, demo:verify)',
   'bun run bench --help                          (bench, bench:suite)',
   'bun run data:fetch --help                     (data CLI)',
+  'bun run specimen --help                       (component specimens)',
 ];
 
 const REFERENCES: readonly string[] = [

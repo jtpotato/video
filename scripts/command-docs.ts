@@ -49,6 +49,10 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'dev', description: 'Serve a live browser preview for a project' },
   { name: 'still', description: 'Render one PNG frame per scene' },
   {
+    name: 'specimen',
+    description: 'Render single design-system components to PNG specimens for design review',
+  },
+  {
     name: 'smoke',
     description: 'Fast render smoke for projects, demo scenes, or entry paths (no sweep or probe)',
   },
