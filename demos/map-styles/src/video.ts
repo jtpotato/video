@@ -37,6 +37,7 @@ const CHAPTER_IN = 0.24;
 const SWATCH_FADE = 0.3;
 const MUTED_CONTRAST = 5.2;
 const TAGLINE_CONTRAST = 6;
+const PLATE_TINT = 0.55;
 
 const cues = timeline({
   print: 0,
@@ -85,21 +86,27 @@ function focus(center: LonLat, zoom: number): Partial<Camera> {
   return { x, y, zoom, rotation: 0 };
 }
 
-function readable(color: string, theme: Theme, ratio: number): string {
-  if (contrastRatio(color, theme.background) >= ratio) {
+function plateBackdrop(theme: Theme): string {
+  return mixColor(theme.plate, theme.land, 1 - PLATE_TINT);
+}
+
+function readable(color: string, background: string, ratio: number): string {
+  if (contrastRatio(color, background) >= ratio) {
     return color;
   }
+  const dark = contrastRatio('#000000', background) >= contrastRatio('#ffffff', background);
+  const pole = dark ? '#000000' : '#ffffff';
   let low = 0;
   let high = 1;
   for (let step = 0; step < 18; step += 1) {
     const mid = (low + high) / 2;
-    if (contrastRatio(mixColor(color, theme.foreground, mid), theme.background) >= ratio) {
+    if (contrastRatio(mixColor(color, pole, mid), background) >= ratio) {
       high = mid;
     } else {
       low = mid;
     }
   }
-  return mixColor(color, theme.foreground, high);
+  return mixColor(color, pole, high);
 }
 
 function fade(color: string, alpha: number): string {
@@ -191,7 +198,12 @@ function pinLabelStyles(look: Look): {
       fontFamily: '"Noto Sans KR", sans-serif',
       color: look.theme.foreground,
     }),
-    ...resolveTextStyle({ fontSize: 44, weight: 700, font: SANS, color: look.theme.foreground }),
+    ...resolveTextStyle({
+      fontSize: 44,
+      weight: 700,
+      font: SANS,
+      color: readable(look.theme.foreground, plateBackdrop(look.theme), MUTED_CONTRAST),
+    }),
   };
   const secondary = {
     ...resolveTextStyle({
@@ -205,7 +217,7 @@ function pinLabelStyles(look: Look): {
       fontSize: 28,
       weight: 500,
       font: SANS,
-      color: readable(look.theme.muted, look.theme, MUTED_CONTRAST),
+      color: readable(look.theme.muted, plateBackdrop(look.theme), MUTED_CONTRAST),
     }),
   };
   return { primary, secondary };
@@ -217,7 +229,7 @@ function pinLabelPlateOptions(look: Look) {
     blur: 16,
     tint: look.theme.plate,
     border: look.theme.plateBorder,
-    tintAlpha: 0.55,
+    tintAlpha: PLATE_TINT,
     shadowColor: 'rgba(28, 36, 48, 0.18)',
     shadowBlur: 16,
     shadowOffsetY: 5,
@@ -637,7 +649,7 @@ function drawSlug(f: Frame, theme: Theme): void {
     size: 28,
     weight: 500,
     letterSpacing: 4,
-    color: theme.foreground,
+    color: readable(theme.foreground, theme.background, MUTED_CONTRAST),
     align: 'left',
     baseline: 'middle',
   });
@@ -649,7 +661,7 @@ function drawCredit(f: Frame, theme: Theme): void {
     size: 24,
     weight: 500,
     letterSpacing: 1.5,
-    color: readable(theme.muted, theme, MUTED_CONTRAST),
+    color: readable(theme.muted, theme.background, MUTED_CONTRAST),
     align: 'right',
     baseline: 'middle',
     strokeColor: theme.background,
@@ -676,7 +688,7 @@ function drawSwatchRow(f: Frame, palette: Theme, alpha: number): void {
       size: 32,
       weight: 500,
       letterSpacing: 3,
-      color: palette.foreground,
+      color: readable(palette.foreground, palette.background, MUTED_CONTRAST),
       align: 'right',
       baseline: 'middle',
     });
@@ -710,14 +722,14 @@ function drawChapter(f: Frame, look: Look, fadeOut: number): void {
       size: 28,
       weight: 500,
       letterSpacing: 4,
-      color: theme.foreground,
+      color: readable(theme.foreground, theme.background, MUTED_CONTRAST),
       align: 'left',
       baseline: 'alphabetic',
     });
     f.text(entry.name, x - 4, 906 + rise, {
       font: DISPLAY,
       size: 176,
-      color: theme.foreground,
+      color: readable(theme.foreground, theme.background, MUTED_CONTRAST),
       align: 'left',
       baseline: 'alphabetic',
     });
@@ -725,7 +737,7 @@ function drawChapter(f: Frame, look: Look, fadeOut: number): void {
       font: SANS,
       size: 40,
       weight: 500,
-      color: readable(theme.muted, theme, TAGLINE_CONTRAST),
+      color: readable(theme.muted, theme.background, TAGLINE_CONTRAST),
       align: 'left',
       baseline: 'alphabetic',
     });
