@@ -1,23 +1,24 @@
 /** @layout Screen-space geology labels: place names, peak markers, and highlighted peak plates */
 
 import {
+  type Camera3D,
   type Draw,
   drawPeakMarker,
   drawPlaceLabel,
   type Frame,
-  type GeologyStory,
   type GroundPlaceSpec,
   type LonLat,
   type PeakLabelSpec,
   type Vec2,
 } from '@video/renderer';
 
+import type { GeologyBlend } from './geology-layer.ts';
 import { theme } from './theme.ts';
 
 export interface GeologyLabelOptions {
-  story: GeologyStory;
   places: readonly GroundPlaceSpec[];
   peaks: readonly PeakLabelSpec[];
+  blends: (time: number) => readonly GeologyBlend[];
 }
 
 interface Box {
@@ -52,8 +53,8 @@ function ramp(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function screenOf(frame: Frame, at: LonLat): Vec2 | undefined {
-  const projected = frame.screen3d(at, 0);
+function screenOf(frame: Frame, at: LonLat, camera: Camera3D): Vec2 | undefined {
+  const projected = frame.screen3d(at, 0, camera);
   return projected.visible ? [projected.x, projected.y] : undefined;
 }
 
@@ -86,7 +87,7 @@ function placeStyle() {
   return {
     fontSize: PLACE_SIZE,
     weight: 500,
-    color: theme.muted,
+    color: theme.foreground,
     strokeColor: theme.background,
     strokeWidth: 5,
     align: 'center' as const,
@@ -167,7 +168,7 @@ function plateOptions(alpha: number) {
     secondaryStyle: {
       fontSize: PLATE_SECONDARY,
       weight: 500,
-      color: '#3a424e',
+      color: theme.foreground,
       letterSpacing: 1.5,
     },
     plate: {
@@ -217,18 +218,20 @@ function drawPeakText(frame: Frame, draw: PeakDraw): void {
 function drawPeakSymbols(
   frame: Frame,
   peaks: readonly PeakLabelSpec[],
-  active: string | undefined,
-  weight: number,
+  blend: GeologyBlend,
 ): PeakDraw[] {
+  const active = blend.view.target;
+  const labelAlpha = blend.labelAlpha;
   const draws: PeakDraw[] = [];
   for (const peak of peaks) {
-    const at = screenOf(frame, peak.at);
+    const at = screenOf(frame, peak.at, blend.view.camera);
     if (!at) {
       continue;
     }
-    const state = peakState(peak, active, weight);
+    const state = peakState(peak, active, labelAlpha);
     const radius = state.primary ? 12 : state.active ? 10 : 7;
-    drawPeakMarker(frame, at, { alpha: state.active ? state.weight : PEAK_DIM, radius });
+    const alpha = state.active ? state.weight : PEAK_DIM * labelAlpha;
+    drawPeakMarker(frame, at, { alpha, radius });
     if (state.active) {
       draws.push({ peak, at, weight: state.weight, primary: state.primary });
     }
@@ -236,17 +239,22 @@ function drawPeakSymbols(
   return draws;
 }
 
-function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[]): void {
+function drawPlaces(
+  frame: Frame,
+  places: readonly GroundPlaceSpec[],
+  camera: Camera3D,
+  labelAlpha: number,
+): void {
   for (const place of places) {
     if (place.major === false) {
       continue;
     }
-    const at = screenOf(frame, place.at);
+    const at = screenOf(frame, place.at, camera);
     if (!at) {
       continue;
     }
     const box = placeBox(frame, place, at);
-    const alpha = boxEdgeAlpha(frame, box);
+    const alpha = labelAlpha * boxEdgeAlpha(frame, box);
     if (alpha <= 0.004) {
       continue;
     }
@@ -256,18 +264,21 @@ function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[]): void {
 }
 
 export function createGeologyLabels(options: GeologyLabelOptions): Draw {
-  const { story, places, peaks } = options;
+  const { places, peaks, blends } = options;
   return (frame: Frame): void => {
-    const state = story.activeAt(frame.time);
-    const active = state?.target.key;
-    const weight = state?.weight ?? 0;
-    for (const draw of drawPeakSymbols(frame, peaks, active, weight)) {
-      if (draw.primary) {
-        drawPeakPlate(frame, draw);
-      } else {
-        drawPeakText(frame, draw);
+    for (const blend of blends(frame.time)) {
+      if (blend.labelAlpha <= 0.004) {
+        continue;
       }
+      const draws = drawPeakSymbols(frame, peaks, blend);
+      for (const draw of draws) {
+        if (draw.primary) {
+          drawPeakPlate(frame, draw);
+        } else {
+          drawPeakText(frame, draw);
+        }
+      }
+      drawPlaces(frame, places, blend.view.camera, blend.labelAlpha);
     }
-    drawPlaces(frame, places);
   };
 }

@@ -10,6 +10,7 @@ import {
   loadGeology,
 } from '@video/data';
 import {
+  type Camera3D,
   type Camera3DKey,
   type Camera3DValue,
   clipGeology,
@@ -24,16 +25,30 @@ import {
 
 import { printLook } from './camera.ts';
 import { createGeologyLabels } from './geology-labels.ts';
-import { createGeologyLayer, GEOLOGY_HIGHLIGHT } from './geology-layer.ts';
+import {
+  createGeologyLayer,
+  GEOLOGY_HIGHLIGHT,
+  type GeologyBlend,
+  type GeologyView,
+} from './geology-layer.ts';
 import { creditOptions, theme } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
 const GEOLOGY_LENS = { focal: 90, sensorHeight: 24, stop: 5.6, maxBlur: 6 } as const;
-const HOLD_EARLY = 1.1;
+const FADE_HALF = 0.3;
+const STEP_EPS = 0.001;
 const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
 type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
+const VIEW_TARGETS: readonly (GeologyTargetKey | undefined)[] = [
+  undefined,
+  'bukhansan',
+  'seoulgranite',
+  'gwanaksan',
+  'granites',
+];
+const VIEW_KEY_INDICES = [0, 1, 3, 5, 7] as const;
 
 const TARGETS: readonly GeologyTarget<KigamCategory, GeologyTargetKey, GeologyTargetKey>[] = [
   { key: 'bukhansan', select: 'Jbgr', around: '북한산', radiusKm: 11, padding: 0.3, heading: -44 },
@@ -138,19 +153,56 @@ export function createGeologyStory(geology: GeologyData) {
   });
 }
 
-function keyTime(key: Camera3DKey): number {
-  return Array.isArray(key) ? key[0] : key.at;
-}
-
 function keyValue(key: Camera3DKey): Camera3DValue {
   return Array.isArray(key) ? key[1] : key.value;
 }
 
-function retimeCamera(keys: readonly Camera3DKey[]): Camera3DKey[] {
-  return keys.map((key, index) => {
-    const hold = index > 0 && index % 2 === 0 && index < keys.length - 1;
-    return [keyTime(key) - (hold ? HOLD_EARLY : 0), keyValue(key)] as Camera3DKey;
+function ramp(value: number): number {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+function createViews(keys: readonly Camera3DKey[]): GeologyView[] {
+  return VIEW_TARGETS.map((target, index) => ({
+    key: target ?? 'overview',
+    target,
+    camera: keyValue(keys[VIEW_KEY_INDICES[index]!]!) as Camera3D,
+  }));
+}
+
+function viewBlendsAt(
+  time: number,
+  views: readonly GeologyView[],
+  boundaries: readonly number[],
+): GeologyBlend[] {
+  for (let index = 0; index < boundaries.length; index++) {
+    const boundary = boundaries[index]!;
+    if (time < boundary - FADE_HALF) {
+      return [{ view: views[index]!, alpha: 1, labelAlpha: 1 }];
+    }
+    if (time <= boundary + FADE_HALF) {
+      const u = ramp((time - (boundary - FADE_HALF)) / (2 * FADE_HALF));
+      return [
+        { view: views[index]!, alpha: 1 - u, labelAlpha: ramp(1 - 2 * u) },
+        { view: views[index + 1]!, alpha: u, labelAlpha: ramp(2 * u - 1) },
+      ];
+    }
+  }
+  return [{ view: views[views.length - 1]!, alpha: 1, labelAlpha: 1 }];
+}
+
+function stepCameraKeys(
+  views: readonly GeologyView[],
+  boundaries: readonly number[],
+  duration: number,
+): Camera3DKey[] {
+  const keys: Camera3DKey[] = [[0, views[0]!.camera]];
+  boundaries.forEach((boundary, index) => {
+    keys.push([boundary - STEP_EPS, views[index]!.camera]);
+    keys.push([boundary + STEP_EPS, views[index + 1]!.camera]);
   });
+  keys.push([duration, views[views.length - 1]!.camera]);
+  return keys;
 }
 
 export default defineScene({
@@ -161,6 +213,9 @@ export default defineScene({
   build: ({ geology }) => {
     const story = createGeologyStory(geology);
     const preset = kigamStoryData(geology);
+    const views = createViews(story.camera3d);
+    const boundaries = [cues.bukhansan, cues.seoulgranite, cues.gwanaksan, cues.granites];
+    const blends = (time: number) => viewBlendsAt(time, views, boundaries);
     return video({
       name: 'south-korea-geology',
       width: story.viewport.width,
@@ -168,7 +223,7 @@ export default defineScene({
       duration: story.duration,
       markers: cues,
       theme,
-      camera3d: retimeCamera(story.camera3d),
+      camera3d: stepCameraKeys(views, boundaries, story.duration),
       look: printLook({ lens: GEOLOGY_LENS }),
       attribution: [...preset.attribution, creditOptions],
       render: [
@@ -178,8 +233,9 @@ export default defineScene({
           categories: preset.categories,
           classify: preset.classify,
           extent: SCENE_EXTENT,
+          blends,
         }),
-        createGeologyLabels({ story, places: PLACES, peaks: PEAKS }),
+        createGeologyLabels({ places: PLACES, peaks: PEAKS, blends }),
         story.drawLegend,
       ],
     });
