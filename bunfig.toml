@@ -26,4 +26,5 @@ ignorePatterns = [
   "videos/genshin-visions/**",
   "videos/south-korea/src/data/basemap.json",
   "docs/**",
+  "**/sources.generated.ts",
 ]

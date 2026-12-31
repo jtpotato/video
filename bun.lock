@@ -5,6 +5,7 @@
     "": {
       "name": "video",
       "devDependencies": {
+        "@moreplease/glslang": "^16.6.0-1",
         "@napi-rs/canvas": "^1.2.1",
         "@types/bun": "1.5.0",
         "@types/node": "22.20.8",
@@ -145,6 +146,8 @@
     },
   },
   "packages": {
+    "@moreplease/glslang": ["@moreplease/glslang@16.6.0-1", "", { "bin": { "glslang": "dist/glslang.tool.mjs" } }, "sha512-0Nkf5nCbmxuwVjD0cJ9xp8rgoTo9fITDj6In5JWKm0DUR8EopAl17SWRq+KBqnr4viRf55eruQDnOlZoM2HPdQ=="],
+
     "@napi-rs/canvas": ["@napi-rs/canvas@1.2.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.2.1", "@napi-rs/canvas-darwin-arm64": "1.2.1", "@napi-rs/canvas-darwin-x64": "1.2.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.2.1", "@napi-rs/canvas-linux-arm64-gnu": "1.2.1", "@napi-rs/canvas-linux-arm64-musl": "1.2.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-musl": "1.2.1", "@napi-rs/canvas-win32-arm64-msvc": "1.2.1", "@napi-rs/canvas-win32-x64-msvc": "1.2.1" } }, "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="],
 
     "@napi-rs/canvas-android-arm64": ["@napi-rs/canvas-android-arm64@1.2.1", "", { "os": "android", "cpu": "arm64" }, "sha512-CtM+0Xieqc8jMyIm6sPLbnvDut4/BmSAP+HQnbbwPcw3ZG+bY1NhwndtpOzAPcNbIPyWuiShSF99/Ja7vYeXbw=="],

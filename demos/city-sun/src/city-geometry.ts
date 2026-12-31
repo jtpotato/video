@@ -15,8 +15,15 @@ import {
 
 import { hash2, type Rgb } from './color.ts';
 import type { Building, CityModel, ClutterBox } from './model.ts';
+import type { CityInput } from './shaders/contracts.ts';
 
 export const CITY_STRIDE = 27;
+
+interface CityAttribute {
+  name: CityInput;
+  size: number;
+  offset: number;
+}
 
 export const CITY_ATTRIBUTES = [
   { name: 'aPosition', size: 3, offset: 0 },
@@ -28,7 +35,7 @@ export const CITY_ATTRIBUTES = [
   { name: 'aWall', size: 3, offset: 18 },
   { name: 'aGlass', size: 3, offset: 21 },
   { name: 'aRoof', size: 3, offset: 24 },
-] as const;
+] as const satisfies readonly CityAttribute[];
 
 export interface Bounds3 {
   min: Vec3;

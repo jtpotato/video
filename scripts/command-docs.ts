@@ -7,11 +7,13 @@ export interface ScriptDoc {
 
 export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'postinstall', description: 'Build workspace package dist bundles after install' },
-  { name: 'lint', description: 'Lint code, AGENTS budgets, and generated docs in parallel' },
+  { name: 'lint', description: 'Lint code, AGENTS budgets, docs, and shaders in parallel' },
   { name: 'lint:code', description: 'Run the Bun linter and formatter check' },
   { name: 'lint:agents', description: 'Check AGENTS.md line and token budgets' },
   { name: 'lint:docs', description: 'Fail when any generated docs/ file is stale' },
   { name: 'docs', description: 'Regenerate everything under docs/ from code and examples' },
+  { name: 'shaders', description: 'Generate shader source modules from .glsl files' },
+  { name: 'lint:shaders', description: 'Fail when generated shaders are stale or fail GLSL lint' },
   { name: 'lint:fix', description: 'Auto-fix lint, format, and regenerate docs/' },
   { name: 'typecheck', description: 'Typecheck the whole workspace with TypeScript' },
   { name: 'test', description: 'Run the full Bun test suite' },
