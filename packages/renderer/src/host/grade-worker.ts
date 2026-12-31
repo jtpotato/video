@@ -6,8 +6,9 @@ import { once } from 'node:events';
 
 import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
+import { Frame } from '../core/frame.ts';
 import { prepareFilmFrame, type VideoSpec } from '../core/video.ts';
-import { gradeFilmPixels } from '../draw/film.ts';
+import { drawFilmOptics, filmOpticsNeeded, gradeFilmPixelsTo } from '../draw/film.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 import { buildSegmentArgs, type RenderJob, spawnFFmpeg } from './render.ts';
@@ -29,7 +30,9 @@ interface GradeContext {
   video: VideoSpec;
   canvas: Canvas;
   ctx: CanvasRenderingContext2D;
+  probeCtx: CanvasRenderingContext2D;
   image: ImageData;
+  out: Uint8ClampedArray;
   frameBytes: number;
   stdin: NodeJS.WritableStream;
   pending?: Promise<unknown>;
@@ -42,22 +45,30 @@ function writeFrame(context: GradeContext, pixels: Uint8Array): void {
   }
 }
 
+function gradedPixels(context: GradeContext, bytes: Uint8Array, time: number): Uint8Array {
+  const { video, ctx, probeCtx, image, out, job } = context;
+  const request = prepareFilmFrame(video, probeCtx, time);
+  if (!request) {
+    return bytes;
+  }
+  let source: Uint8Array | Uint8ClampedArray = bytes;
+  if (filmOpticsNeeded(request, job.height / 1080)) {
+    image.data.set(bytes);
+    ctx.putImageData(image, 0, 0);
+    drawFilmOptics(new Frame(ctx, { width: job.width, height: job.height, time }), request);
+    source = ctx.getImageData(0, 0, job.width, job.height).data;
+  }
+  gradeFilmPixelsTo({ request, source, target: out, width: job.width, height: job.height });
+  return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
+}
+
 async function gradeFrame(context: GradeContext, bytes: Uint8Array, index: number): Promise<void> {
-  const { video, canvas, ctx, image, job } = context;
   if (context.pending) {
     await context.pending;
     context.pending = undefined;
   }
-  image.data.set(bytes);
-  ctx.putImageData(image, 0, 0);
-  const request = prepareFilmFrame(video, ctx, job.start + index / job.fps);
-  if (!request) {
-    writeFrame(context, bytes);
-    return;
-  }
-  const graded = canvas.data();
-  gradeFilmPixels(request, graded as unknown as Uint8ClampedArray, job.width, job.height);
-  writeFrame(context, graded);
+  const time = context.job.start + index / context.job.fps;
+  writeFrame(context, gradedPixels(context, bytes, time));
 }
 
 async function pumpFrames(context: GradeContext, stdin: NodeJS.ReadableStream): Promise<void> {
@@ -88,11 +99,15 @@ async function runJob(job: RenderJob): Promise<void> {
   const { child, finished } = spawnFFmpeg(job.ffmpeg, buildSegmentArgs(job, job.out));
   const canvas = createCanvas(job.width, job.height);
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const probe = createCanvas(1, 1);
+  const probeCtx = probe.getContext('2d') as unknown as CanvasRenderingContext2D;
   const context: GradeContext = {
     video,
     canvas,
     ctx,
+    probeCtx,
     image: ctx.createImageData(job.width, job.height),
+    out: new Uint8ClampedArray(job.width * job.height * 4),
     frameBytes: job.width * job.height * 4,
     stdin: child.stdin,
     job,

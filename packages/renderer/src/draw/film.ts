@@ -1,4 +1,4 @@
-/** @layout Film-stock pass: optics, depth of field, shutter, bloom, halation, grade, grain */
+/** @layout Film-stock pass: optics, depth of field, shutter, glow, weave, grade, grain */
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
@@ -72,25 +72,26 @@ export function filmLook(overrides: Partial<FilmLook> = {}): FilmLook {
   return { ...KODAK_5219_2383, ...overrides };
 }
 
-const MAX_SURFACES = 12;
+const MAX_SURFACES = 8;
 const MAX_TABLES = 4;
+const MAX_BUFFERS = 4;
 const GRAIN_GAIN = 2.6;
 const BLOOM_GAIN = 9;
 const HALATION_GAIN = 7;
 const GLOW_DIVISOR = 8;
+const GLOW_MIN = 8;
+const GLOW_MID_MIN = 4;
+const WEIGHT_UNIT = 256;
+const WEIGHT_ROUND = 32768;
 
 interface Size {
   width: number;
   height: number;
 }
 
-const CLAMP_TABLE = Uint8Array.from({ length: 1536 }, (_, i) =>
-  Math.max(0, Math.min(255, i - 512)),
-);
-
 const surfaceCache = new Map<string, OffscreenSurface>();
 const tablesCache = new Map<string, GradeTables>();
-const gradeOverlays = new Map<string, OffscreenSurface>();
+const buffersCache = new Map<string, SizeBuffers>();
 
 function surface(slot: string, width: number, height: number): OffscreenSurface | undefined {
   const w = Math.max(1, Math.ceil(width));
@@ -105,12 +106,7 @@ function surface(slot: string, width: number, height: number): OffscreenSurface 
     return undefined;
   }
   surfaceCache.set(key, created);
-  if (surfaceCache.size > MAX_SURFACES) {
-    const oldest = surfaceCache.keys().next().value;
-    if (oldest !== undefined) {
-      surfaceCache.delete(oldest);
-    }
-  }
+  evict(surfaceCache, MAX_SURFACES);
   return created;
 }
 
@@ -154,7 +150,6 @@ function softOffset(look: FilmLook, scale: number): number {
 
 interface DepthOptions {
   frame: Frame;
-  scratch: OffscreenSurface;
   request: FilmFrame;
   scale: number;
 }
@@ -247,9 +242,13 @@ function drawDepthOfField(options: DepthOptions): void {
   frame.ctx.imageSmoothingEnabled = true;
 }
 
+function shutterReach(motion: Vec2 | undefined): number {
+  return motion === undefined ? 0 : Math.round(Math.hypot(motion[0], motion[1]));
+}
+
 function drawShutter(frame: Frame, scratch: OffscreenSurface, motion: Vec2): void {
   const length = Math.hypot(motion[0], motion[1]);
-  const reach = Math.round(length);
+  const reach = shutterReach(motion);
   if (reach < 1) {
     return;
   }
@@ -270,6 +269,35 @@ function drawShutter(frame: Frame, scratch: OffscreenSurface, motion: Vec2): voi
   reset(frame.ctx);
 }
 
+function canvasCovers(frame: Frame): boolean {
+  const canvas = frame.ctx.canvas as { width?: number; height?: number };
+  return (canvas.width ?? 0) >= frame.width && (canvas.height ?? 0) >= frame.height;
+}
+
+export function filmOpticsNeeded(request: FilmFrame, scale: number): boolean {
+  return depthBlurOf(request, scale) !== undefined || shutterReach(request.motion) >= 1;
+}
+
+export function drawFilmOptics(frame: Frame, request: FilmFrame): void {
+  if (!canvasCovers(frame)) {
+    return;
+  }
+  const { width, height } = frame;
+  const scale = height / 1080;
+  reset(frame.ctx);
+  drawDepthOfField({ frame, request, scale });
+  if (shutterReach(request.motion) >= 1) {
+    const scratch = surface('scratch', width, height);
+    if (scratch && request.motion) {
+      drawShutter(frame, scratch, request.motion);
+    }
+  }
+}
+
+function glowActive(look: FilmLook): boolean {
+  return look.bloomIntensity > 0 || look.halationIntensity > 0 || look.diffusion > 0.0005;
+}
+
 function glowWeight(value: number, threshold: number): number {
   if (!(value > threshold)) {
     return 0;
@@ -278,182 +306,222 @@ function glowWeight(value: number, threshold: number): number {
   return t * t;
 }
 
-function paintGlow(source: ImageData, target: ImageData, look: FilmLook): void {
-  const data = source.data;
-  const out = target.data;
+function paintGlow(source: Uint8ClampedArray, target: Uint8ClampedArray, look: FilmLook): void {
   const bloom = look.bloomIntensity * BLOOM_GAIN;
   const halo = look.halationIntensity * HALATION_GAIN;
   const diffuse = look.diffusion;
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i]!;
-    const g = data[i + 1]!;
-    const b = data[i + 2]!;
+  for (let i = 0; i < source.length; i += 4) {
+    const r = source[i]!;
+    const g = source[i + 1]!;
+    const b = source[i + 2]!;
     const peak = Math.max(r, g, b) / 255;
     const bloomW = glowWeight(peak, look.bloomThreshold) * bloom;
     const haloW = glowWeight(peak, look.halationThreshold) * halo;
-    out[i] = Math.min(255, r * (bloomW + diffuse) + 255 * haloW);
-    out[i + 1] = Math.min(255, g * (bloomW + diffuse) + 104 * haloW);
-    out[i + 2] = Math.min(255, b * (bloomW + diffuse) + 52 * haloW);
-    out[i + 3] = 255;
+    target[i] = Math.min(255, r * (bloomW + diffuse) + 255 * haloW);
+    target[i + 1] = Math.min(255, g * (bloomW + diffuse) + 104 * haloW);
+    target[i + 2] = Math.min(255, b * (bloomW + diffuse) + 52 * haloW);
+    target[i + 3] = 255;
   }
 }
 
-function drawGlow(frame: Frame, look: FilmLook): void {
-  if (!(look.bloomIntensity > 0) && !(look.halationIntensity > 0) && !(look.diffusion > 0.0005)) {
-    return;
-  }
-  const sw = Math.max(8, Math.ceil(frame.width / GLOW_DIVISOR));
-  const sh = Math.max(8, Math.ceil(frame.height / GLOW_DIVISOR));
-  const small = surface('glow', sw, sh);
-  if (!small || typeof small.ctx.getImageData !== 'function') {
-    return;
-  }
-  reset(small.ctx);
-  small.ctx.clearRect(0, 0, sw, sh);
-  small.ctx.drawImage(frame.ctx.canvas, 0, 0, frame.width, frame.height, 0, 0, sw, sh);
-  const source = small.ctx.getImageData(0, 0, sw, sh);
-  const target = small.ctx.createImageData(sw, sh);
-  paintGlow(source, target, look);
-  small.ctx.putImageData(target, 0, 0);
-  compositeGlow(frame, small, sw, sh);
+interface AxisWeights {
+  low: Int16Array;
+  high: Int16Array;
+  weight: Uint16Array;
 }
 
-function compositeGlow(frame: Frame, small: OffscreenSurface, sw: number, sh: number): void {
-  const mw = Math.max(4, Math.ceil(frame.width / 2));
-  const mh = Math.max(4, Math.ceil(frame.height / 2));
-  const mid = surface('glowmid', mw, mh);
-  if (!mid) {
-    return;
+function axisWeights(dstSize: number, srcSize: number): AxisWeights {
+  const low = new Int16Array(dstSize);
+  const high = new Int16Array(dstSize);
+  const weight = new Uint16Array(dstSize);
+  for (let d = 0; d < dstSize; d++) {
+    const f = ((d + 0.5) * srcSize) / dstSize - 0.5;
+    let a = Math.floor(f);
+    let frac = f - a;
+    if (a < 0) {
+      a = 0;
+      frac = 0;
+    } else if (a >= srcSize - 1) {
+      a = srcSize - 1;
+      frac = 0;
+    }
+    low[d] = a;
+    high[d] = a + 1 < srcSize ? a + 1 : a;
+    weight[d] = Math.round(frac * WEIGHT_UNIT);
   }
-  reset(mid.ctx);
-  mid.ctx.imageSmoothingEnabled = true;
-  mid.ctx.clearRect(0, 0, mw, mh);
-  mid.ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, mw, mh);
-  reset(frame.ctx);
-  frame.ctx.imageSmoothingEnabled = false;
-  frame.ctx.globalCompositeOperation = 'lighter';
-  frame.ctx.drawImage(mid.canvas, 0, 0, mw, mh, 0, 0, frame.width, frame.height);
-  reset(frame.ctx);
-  frame.ctx.imageSmoothingEnabled = true;
+  return { low, high, weight };
 }
 
-function drawContrast(frame: Frame, look: FilmLook): void {
-  const amount = look.logContrast - 1;
-  if (!(amount > 0.004)) {
-    return;
-  }
-  reset(frame.ctx);
-  frame.ctx.globalCompositeOperation = 'overlay';
-  frame.ctx.globalAlpha = Math.min(1, amount);
-  frame.ctx.drawImage(frame.ctx.canvas, 0, 0);
-  reset(frame.ctx);
+interface GlowGeometry {
+  sw: number;
+  sh: number;
+  mw: number;
+  mh: number;
+  downX: AxisWeights;
+  downY: AxisWeights;
+  upX: AxisWeights;
+  upY: AxisWeights;
 }
 
-function paintGradeOverlay(image: ImageData, size: Size, look: FilmLook): void {
-  const data = image.data;
-  const halfW = size.width / 2;
-  const halfH = size.height / 2;
-  const diagonal = halfW * halfW + halfH * halfH;
-  const lift = Math.max(0, look.toeLift);
-  const wr = 1;
-  const wg = Math.max(0, 1 - 0.28 * look.toeWarmth - 0.25 * look.printWarmth);
-  const wb = Math.max(0, 1 - 0.55 * look.toeWarmth - 0.7 * look.printWarmth);
-  for (let y = 0; y < size.height; y++) {
-    const dy = (y - halfH) * (y - halfH);
-    for (let x = 0; x < size.width; x++) {
-      const dx = (x - halfW) * (x - halfW);
-      const falloff = Math.min(1, (dx + dy) / diagonal);
-      const vignette = Math.max(0, Math.min(1, look.vignette * falloff * falloff));
-      const alpha = Math.min(1, vignette + lift);
-      const ratio = alpha > 1e-5 ? Math.min(1, lift / alpha) : 0;
-      const index = (y * size.width + x) * 4;
-      data[index] = Math.round(255 * wr * ratio);
-      data[index + 1] = Math.round(255 * wg * ratio);
-      data[index + 2] = Math.round(255 * wb * ratio);
-      data[index + 3] = Math.round(alpha * 255);
+interface SizeBuffers {
+  tmp: Uint32Array;
+  tmp2: Uint32Array;
+  mid: Uint32Array;
+  zeroMid: Uint32Array;
+  glowSource: Uint8ClampedArray;
+  glowPainted: Uint8ClampedArray;
+  geometry: GlowGeometry;
+}
+
+function glowGeometry(width: number, height: number): GlowGeometry {
+  const sw = Math.max(GLOW_MIN, Math.ceil(width / GLOW_DIVISOR));
+  const sh = Math.max(GLOW_MIN, Math.ceil(height / GLOW_DIVISOR));
+  const mw = Math.max(GLOW_MID_MIN, Math.ceil(width / 2));
+  const mh = Math.max(GLOW_MID_MIN, Math.ceil(height / 2));
+  return {
+    sw,
+    sh,
+    mw,
+    mh,
+    downX: axisWeights(sw, width),
+    downY: axisWeights(sh, height),
+    upX: axisWeights(mw, sw),
+    upY: axisWeights(mh, sh),
+  };
+}
+
+function buffersFor(width: number, height: number): SizeBuffers {
+  const key = `${platformEpoch()}:${width}x${height}`;
+  const hit = buffersCache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const geometry = glowGeometry(width, height);
+  const midSize = geometry.mw * geometry.mh;
+  const smallSize = geometry.sw * geometry.sh * 4;
+  const created: SizeBuffers = {
+    tmp: new Uint32Array(width * height),
+    tmp2: new Uint32Array(width * height),
+    mid: new Uint32Array(midSize),
+    zeroMid: new Uint32Array(midSize),
+    glowSource: new Uint8ClampedArray(smallSize),
+    glowPainted: new Uint8ClampedArray(smallSize),
+    geometry,
+  };
+  buffersCache.set(key, created);
+  evict(buffersCache, MAX_BUFFERS);
+  return created;
+}
+
+interface GlowDownOptions {
+  source: Uint32Array;
+  target: Uint8ClampedArray;
+  width: number;
+  geometry: GlowGeometry;
+}
+
+function downscaleGlow(options: GlowDownOptions): void {
+  const { source, target, width, geometry } = options;
+  const { sw, sh, downX, downY } = geometry;
+  for (let y = 0; y < sh; y++) {
+    const row0 = downY.low[y]! * width;
+    const row1 = downY.high[y]! * width;
+    const wy = downY.weight[y]!;
+    const wy0 = WEIGHT_UNIT - wy;
+    for (let x = 0; x < sw; x++) {
+      const x0 = downX.low[x]!;
+      const x1 = downX.high[x]!;
+      const wx = downX.weight[x]!;
+      const wx0 = WEIGHT_UNIT - wx;
+      const w00 = wx0 * wy0;
+      const w10 = wx * wy0;
+      const w01 = wx0 * wy;
+      const w11 = wx * wy;
+      const p00 = source[row0 + x0]!;
+      const p10 = source[row0 + x1]!;
+      const p01 = source[row1 + x0]!;
+      const p11 = source[row1 + x1]!;
+      const o = (y * sw + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const shift = c * 8;
+        const sum =
+          ((p00 >> shift) & 255) * w00 +
+          ((p10 >> shift) & 255) * w10 +
+          ((p01 >> shift) & 255) * w01 +
+          ((p11 >> shift) & 255) * w11;
+        target[o + c] = sum >> 16;
+      }
+      target[o + 3] = 255;
     }
   }
 }
 
-function gradeOverlay(size: Size, look: FilmLook): OffscreenSurface | undefined {
-  const key = [
-    platformEpoch(),
-    size.width,
-    size.height,
-    look.vignette,
-    look.toeLift,
-    look.toeWarmth,
-    look.printWarmth,
-  ].join('|');
-  const hit = gradeOverlays.get(key);
-  if (hit) {
-    return hit;
-  }
-  const created = createOffscreenSurface(size.width, size.height);
-  if (!created || typeof created.ctx.createImageData !== 'function') {
-    return undefined;
-  }
-  const image = created.ctx.createImageData(size.width, size.height);
-  paintGradeOverlay(image, size, look);
-  created.ctx.putImageData(image, 0, 0);
-  gradeOverlays.set(key, created);
-  evict(gradeOverlays, 4);
-  return created;
+interface GlowUpOptions {
+  source: Uint8ClampedArray;
+  target: Uint32Array;
+  geometry: GlowGeometry;
 }
 
-function drawSpatialGrade(frame: Frame, look: FilmLook): void {
-  const active =
-    look.vignette > 0 ||
-    look.toeLift > 0 ||
-    Math.abs(look.printWarmth) > 0.0001 ||
-    Math.abs(look.toeWarmth) > 0.0001;
-  if (!active) {
-    return;
+function upsampleGlow(options: GlowUpOptions): void {
+  const { source, target, geometry } = options;
+  const { sw, mw, mh, upX, upY } = geometry;
+  for (let y = 0; y < mh; y++) {
+    const row0 = upY.low[y]! * sw;
+    const row1 = upY.high[y]! * sw;
+    const wy = upY.weight[y]!;
+    const wy0 = WEIGHT_UNIT - wy;
+    for (let x = 0; x < mw; x++) {
+      const x0 = upX.low[x]!;
+      const x1 = upX.high[x]!;
+      const wx = upX.weight[x]!;
+      const wx0 = WEIGHT_UNIT - wx;
+      const w00 = wx0 * wy0;
+      const w10 = wx * wy0;
+      const w01 = wx0 * wy;
+      const w11 = wx * wy;
+      const i00 = (row0 + x0) * 4;
+      const i10 = (row0 + x1) * 4;
+      const i01 = (row1 + x0) * 4;
+      const i11 = (row1 + x1) * 4;
+      const r =
+        (source[i00]! * w00 + source[i10]! * w10 + source[i01]! * w01 + source[i11]! * w11) >> 16;
+      const g =
+        (source[i00 + 1]! * w00 +
+          source[i10 + 1]! * w10 +
+          source[i01 + 1]! * w01 +
+          source[i11 + 1]! * w11) >>
+        16;
+      const b =
+        (source[i00 + 2]! * w00 +
+          source[i10 + 2]! * w10 +
+          source[i01 + 2]! * w01 +
+          source[i11 + 2]! * w11) >>
+        16;
+      target[y * mw + x] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
   }
-  const overlay = gradeOverlay(frame.size, look);
-  if (!overlay) {
-    return;
-  }
-  reset(frame.ctx);
-  frame.ctx.drawImage(overlay.canvas, 0, 0, frame.width, frame.height);
 }
 
-export function drawFilmOptics(frame: Frame, request: FilmFrame): void {
-  const { width, height } = frame;
-  const scale = height / 1080;
-  const look = request.look;
-  const plate = surface('plate', width, height);
-  const scratch = surface('scratch', width, height);
-  if (!plate || !scratch) {
-    return;
-  }
-  reset(frame.ctx);
-  snapshot(plate, frame.ctx, frame.size);
-  const weave: Vec2 = [
-    (noise(request.seed, 1) * 2 - 1) * look.gateWeave * scale,
-    (noise(request.seed, 2) * 2 - 1) * look.gateWeave * scale,
-  ];
-  if (Math.abs(weave[0]) > 0.01 || Math.abs(weave[1]) > 0.01) {
-    reset(frame.ctx);
-    frame.ctx.drawImage(plate.canvas, weave[0], weave[1], width, height);
-  }
-  drawDepthOfField({ frame, scratch, request, scale });
-  if (request.motion) {
-    drawShutter(frame, scratch, request.motion);
-  }
-  drawGlow(frame, look);
-  drawContrast(frame, look);
-  drawSpatialGrade(frame, look);
+function renderGlow(
+  source: Uint32Array,
+  width: number,
+  look: FilmLook,
+  buffers: SizeBuffers,
+): void {
+  const geometry = buffers.geometry;
+  downscaleGlow({ source, target: buffers.glowSource, width, geometry });
+  paintGlow(buffers.glowSource, buffers.glowPainted, look);
+  upsampleGlow({ source: buffers.glowPainted, target: buffers.mid, geometry });
 }
 
-interface GradeTables {
-  width: number;
-  height: number;
-  map?: Int32Array;
-  copy?: Uint32Array;
-  blend?: Uint8Array;
-  shiftR?: Int16Array;
-  shiftB?: Int16Array;
+function clampInt(value: number, low: number, high: number): number {
+  return value < low ? low : value > high ? high : value;
+}
+
+interface MapOptions {
+  size: Size;
+  distortion: number;
+  safe: boolean;
 }
 
 function barrelIndex(x: number, y: number, size: Size, k1: number): number {
@@ -468,117 +536,389 @@ function barrelIndex(x: number, y: number, size: Size, k1: number): number {
   return sy * size.width + sx;
 }
 
-function buildMap(size: Size, k1: number): Int32Array {
+function buildMap(options: MapOptions): Int32Array {
+  const { size, distortion, safe } = options;
   const map = new Int32Array(size.width * size.height);
+  const maxX = safe ? Math.max(0, size.width - 3) : size.width - 1;
+  const minX = safe ? Math.min(1, maxX) : 0;
+  const maxY = safe ? Math.max(0, size.height - 2) : size.height - 1;
+  const minY = safe ? Math.min(1, maxY) : 0;
   for (let y = 0; y < size.height; y++) {
     for (let x = 0; x < size.width; x++) {
-      map[y * size.width + x] = barrelIndex(x, y, size, k1);
+      const source = distortion === 0 ? y * size.width + x : barrelIndex(x, y, size, distortion);
+      const sy = clampInt(Math.floor(source / size.width), minY, maxY);
+      const sx = clampInt(source - Math.floor(source / size.width) * size.width, minX, maxX);
+      map[y * size.width + x] = sy * size.width + sx;
     }
   }
   return map;
-}
-
-interface Geometry {
-  map?: Int32Array;
-  blend?: Uint8Array;
-  shiftR?: Int16Array;
-  shiftB?: Int16Array;
 }
 
 function cornerWeight(r2: number): number {
   return r2 > 0.3 ? Math.round(Math.min(1, (r2 - 0.3) * 2.4) * 255) : 0;
 }
 
-function buildBlend(size: Size, look: FilmLook, scale: number): Uint8Array | undefined {
-  const soft = softOffset(look, scale) > 0 ? 128 : 0;
-  const corner = look.cornerSoftness * scale > 0.01;
-  if (!corner && soft === 0) {
+function effectiveWeight(blend: number, shift: number): number {
+  return clampInt(blend + (((256 - blend) * shift) >> 8), 0, 255);
+}
+
+interface WeightsOptions {
+  size: Size;
+  look: FilmLook;
+  scale: number;
+}
+
+interface Weights {
+  wR: Uint8Array;
+  wG: Uint8Array;
+  wB: Uint8Array;
+}
+
+function chromaticShifts(size: Size, look: FilmLook, scale: number): Int16Array | undefined {
+  if (!(look.chromaticAberration * scale > 0.01)) {
     return undefined;
   }
   const halfDiag = Math.hypot(size.width / 2, size.height / 2);
-  const blend = new Uint8Array(size.width * size.height);
+  const shifts = new Int16Array(size.width);
+  for (let x = 0; x < size.width; x++) {
+    const u = (x - size.width / 2) / halfDiag;
+    shifts[x] = Math.round(look.chromaticAberration * scale * u * 256);
+  }
+  return shifts;
+}
+
+interface FillWeightsOptions {
+  size: Size;
+  weights: Weights;
+  soft: number;
+  corner: boolean;
+  shifts?: Int16Array;
+}
+
+function fillWeights(options: FillWeightsOptions): void {
+  const { size, weights, soft, corner, shifts } = options;
+  const { wR, wG, wB } = weights;
+  const halfDiag = Math.hypot(size.width / 2, size.height / 2);
   for (let y = 0; y < size.height; y++) {
     const dy = (y - size.height / 2) / halfDiag;
     for (let x = 0; x < size.width; x++) {
       const dx = (x - size.width / 2) / halfDiag;
       const edge = corner ? cornerWeight(dx * dx + dy * dy) : 0;
-      blend[y * size.width + x] = edge > soft ? edge : soft;
+      const blend = edge > soft ? edge : soft;
+      const shift = shifts ? shifts[x]! : 0;
+      const index = y * size.width + x;
+      wG[index] = blend;
+      wR[index] = effectiveWeight(blend, shift);
+      wB[index] = effectiveWeight(blend, -shift);
     }
   }
-  return blend;
 }
 
-function buildChromatic(size: Size, look: FilmLook, scale: number): Geometry {
-  if (!(look.chromaticAberration * scale > 0.01)) {
-    return {};
+function buildWeights(options: WeightsOptions): Weights | undefined {
+  const { size, look, scale } = options;
+  const soft = softOffset(look, scale) > 0 ? 128 : 0;
+  const corner = look.cornerSoftness * scale > 0.01;
+  const shifts = chromaticShifts(size, look, scale);
+  if (!corner && soft === 0 && shifts === undefined) {
+    return undefined;
   }
-  const halfDiag = Math.hypot(size.width / 2, size.height / 2);
-  const shiftR = new Int16Array(size.width);
-  const shiftB = new Int16Array(size.width);
-  for (let x = 0; x < size.width; x++) {
-    const u = (x - size.width / 2) / halfDiag;
-    const shift = Math.round(look.chromaticAberration * scale * u * 256);
-    shiftR[x] = shift;
-    shiftB[x] = -shift;
-  }
-  return { shiftR, shiftB };
+  const length = size.width * size.height;
+  const weights = {
+    wR: new Uint8Array(length),
+    wG: new Uint8Array(length),
+    wB: new Uint8Array(length),
+  };
+  fillWeights({ size, weights, soft, corner, shifts });
+  return weights;
 }
 
-function buildGeometry(size: Size, look: FilmLook, scale: number): Geometry {
-  const map = Math.abs(look.distortion) > 1e-6 ? buildMap(size, look.distortion) : undefined;
-  return { map, blend: buildBlend(size, look, scale), ...buildChromatic(size, look, scale) };
+interface SpatialTables {
+  keep257: Uint16Array;
+  add: Uint32Array;
+}
+
+function buildSpatial(size: Size, look: FilmLook): SpatialTables {
+  const length = size.width * size.height;
+  const keep257 = new Uint16Array(length);
+  const add = new Uint32Array(length);
+  const lift = Math.max(0, look.toeLift);
+  if (!(look.vignette > 0) && !(lift > 0)) {
+    keep257.fill(65535);
+    return { keep257, add };
+  }
+  const wr = 1;
+  const wg = Math.max(0, 1 - 0.28 * look.toeWarmth - 0.25 * look.printWarmth);
+  const wb = Math.max(0, 1 - 0.55 * look.toeWarmth - 0.7 * look.printWarmth);
+  const halfW = size.width / 2;
+  const halfH = size.height / 2;
+  const diagonal = halfW * halfW + halfH * halfH;
+  for (let y = 0; y < size.height; y++) {
+    const dy = (y - halfH) * (y - halfH);
+    for (let x = 0; x < size.width; x++) {
+      const dx = (x - halfW) * (x - halfW);
+      const falloff = Math.min(1, (dx + dy) / diagonal);
+      const vignette = Math.max(0, Math.min(1, look.vignette * falloff * falloff));
+      const alpha = Math.min(1, vignette + lift);
+      const ratio = alpha > 1e-5 ? Math.min(1, lift / alpha) : 0;
+      const a8 = Math.round(alpha * 255);
+      const addR = Math.round((Math.round(255 * wr * ratio) * a8) / 255);
+      const addG = Math.round((Math.round(255 * wg * ratio) * a8) / 255);
+      const addB = Math.round((Math.round(255 * wb * ratio) * a8) / 255);
+      const index = y * size.width + x;
+      keep257[index] = (255 - a8) * 257;
+      add[index] = (addB << 16) | (addG << 8) | addR;
+    }
+  }
+  return { keep257, add };
+}
+
+function analyticContrast(amount: number): Uint8Array {
+  const lut = new Uint8Array(512);
+  const alpha = Math.min(1, amount);
+  const a8 = Math.round(alpha * 255);
+  for (let d = 0; d < 256; d++) {
+    const dn = d / 255;
+    const ov = dn < 0.5 ? 2 * dn * dn : 1 - 2 * (1 - dn) * (1 - dn);
+    lut[d] = Math.round((d * (255 - a8) + Math.round(ov * 255) * a8) / 255);
+  }
+  return lut;
+}
+
+function identityContrast(): Uint8Array {
+  const lut = new Uint8Array(512);
+  for (let i = 0; i < 256; i++) {
+    lut[i] = i;
+  }
+  return lut;
+}
+
+function probeContrast(amount: number, lut: Uint8Array): boolean {
+  const surf = createOffscreenSurface(256, 1);
+  if (
+    !surf ||
+    typeof surf.ctx.createImageData !== 'function' ||
+    typeof surf.ctx.getImageData !== 'function'
+  ) {
+    return false;
+  }
+  const ctx = surf.ctx;
+  reset(ctx);
+  const image = ctx.createImageData(256, 1);
+  for (let x = 0; x < 256; x++) {
+    image.data[x * 4] = x;
+    image.data[x * 4 + 1] = x;
+    image.data[x * 4 + 2] = x;
+    image.data[x * 4 + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = Math.min(1, amount);
+  ctx.drawImage(surf.canvas, 0, 0);
+  reset(ctx);
+  const out = ctx.getImageData(0, 0, 256, 1);
+  if (!out || !out.data) {
+    return false;
+  }
+  for (let x = 0; x < 256; x++) {
+    lut[x] = out.data[x * 4]!;
+  }
+  return true;
+}
+
+function buildContrast(amount: number): Uint8Array {
+  const active = amount > 0.004;
+  const lut = active ? analyticContrast(amount) : identityContrast();
+  if (active) {
+    probeContrast(amount, lut);
+  }
+  for (let i = 256; i < 512; i++) {
+    lut[i] = lut[255]!;
+  }
+  return lut;
+}
+
+function zeroWeights(size: Size): Weights {
+  const length = size.width * size.height;
+  return { wR: new Uint8Array(length), wG: new Uint8Array(length), wB: new Uint8Array(length) };
+}
+
+type ResampleMode = 'identity' | 'nearest' | 'bilinear';
+
+interface GradeTables {
+  width: number;
+  height: number;
+  mode: ResampleMode;
+  map?: Int32Array;
+  weights?: Weights;
+  spatial: SpatialTables;
+  contrast: Uint8Array;
+  glow: boolean;
 }
 
 function tableKey(size: Size, look: FilmLook, scale: number): string {
-  return (
-    [
-      platformEpoch(),
-      size.width,
-      size.height,
-      look.distortion,
-      look.chromaticAberration,
-      look.cornerSoftness,
-      look.mtfSoftness,
-    ].join('|') + `|${scale}`
-  );
+  return [
+    platformEpoch(),
+    size.width,
+    size.height,
+    scale,
+    look.distortion,
+    look.chromaticAberration,
+    look.cornerSoftness,
+    look.mtfSoftness,
+    look.gateWeave,
+    look.vignette,
+    look.toeLift,
+    look.toeWarmth,
+    look.printWarmth,
+    look.logContrast,
+    look.bloomIntensity,
+    look.halationIntensity,
+    look.diffusion,
+  ].join('|');
 }
 
-function gradeTables(size: Size, look: FilmLook, scale: number): GradeTables | undefined {
+interface ResamplePlan {
+  mode: ResampleMode;
+  map?: Int32Array;
+  weights?: Weights;
+}
+
+function resamplePlan(size: Size, look: FilmLook, scale: number): ResamplePlan {
+  const weave = look.gateWeave * scale > 0.0001;
+  const weights = buildWeights({ size, look, scale });
+  const distortion = Math.abs(look.distortion) > 1e-6;
+  const bilinear = weave || weights !== undefined;
+  if (bilinear) {
+    const map = buildMap({ size, distortion: distortion ? look.distortion : 0, safe: true });
+    return { mode: 'bilinear', map, weights: weights ?? zeroWeights(size) };
+  }
+  if (distortion) {
+    return { mode: 'nearest', map: buildMap({ size, distortion: look.distortion, safe: false }) };
+  }
+  return { mode: 'identity' };
+}
+
+function gradeTables(size: Size, look: FilmLook, scale: number): GradeTables {
   const key = tableKey(size, look, scale);
   const hit = tablesCache.get(key);
   if (hit) {
     return hit;
   }
-  const geometry = buildGeometry(size, look, scale);
+  const plan = resamplePlan(size, look, scale);
   const tables: GradeTables = {
     width: size.width,
     height: size.height,
-    map: geometry.map,
-    blend: geometry.blend,
-    shiftR: geometry.shiftR,
-    shiftB: geometry.shiftB,
+    mode: plan.mode,
+    map: plan.map,
+    weights: plan.weights,
+    spatial: buildSpatial(size, look),
+    contrast: buildContrast(look.logContrast - 1),
+    glow: glowActive(look),
   };
-  if (tables.map) {
-    tables.copy = new Uint32Array(size.width * size.height);
-  }
   tablesCache.set(key, tables);
   evict(tablesCache, MAX_TABLES);
   return tables;
 }
 
-interface LoopConfig {
-  src: Uint32Array;
-  dst: Uint32Array;
-  map?: Int32Array;
-  blend?: Uint8Array;
-  shiftR?: Int16Array;
-  shiftB?: Int16Array;
+interface ResampleOptions {
+  source: Uint32Array;
+  target: Uint32Array;
+  tables: GradeTables;
+  width: number;
+  height: number;
+  weaveX: number;
+}
+
+function resampleNearest(source: Uint32Array, target: Uint32Array, map: Int32Array): void {
+  for (let i = 0; i < map.length; i++) {
+    target[i] = source[map[i]!]!;
+  }
+}
+
+interface VerticalWeaveOptions {
+  source: Uint32Array;
+  target: Uint32Array;
+  width: number;
+  height: number;
+  weaveY: number;
+}
+
+function verticalWeave(options: VerticalWeaveOptions): void {
+  const { source, target, width, height, weaveY } = options;
+  const v = -weaveY;
+  const vwrap = v >> 8;
+  const vw = v & 255;
+  for (let y = 0; y < height; y++) {
+    let row0 = y + vwrap;
+    let row1 = row0 + 1;
+    if (row0 < 0) {
+      row0 = 0;
+      row1 = 0;
+    } else if (row1 >= height) {
+      row0 = height - 1;
+      row1 = height - 1;
+    }
+    const base0 = row0 * width;
+    const base1 = row1 * width;
+    const out = y * width;
+    for (let x = 0; x < width; x++) {
+      const p0 = source[base0 + x]!;
+      const p1 = source[base1 + x]!;
+      const r = mix(p0 & 255, p1 & 255, vw);
+      const g = mix((p0 >> 8) & 255, (p1 >> 8) & 255, vw);
+      const b = mix((p0 >> 16) & 255, (p1 >> 16) & 255, vw);
+      target[out + x] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+}
+
+function mix(a: number, b: number, weight: number): number {
+  return a + (((b - a) * weight) >> 8);
+}
+
+function resampleBilinear(options: ResampleOptions): void {
+  const { source, target, tables, width, height, weaveX } = options;
+  const map = tables.map!;
+  const { wR, wG, wB } = tables.weights!;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const index = row + x;
+      const base = map[index]!;
+      const hG = wG[index]! - weaveX;
+      const hR = wR[index]! - weaveX;
+      const hB = wB[index]! - weaveX;
+      const iG = base + (hG >> 8);
+      const iR = base + (hR >> 8);
+      const iB = base + (hB >> 8);
+      const pG0 = source[iG]!;
+      const pG1 = source[iG + 1]!;
+      const pR0 = source[iR]!;
+      const pR1 = source[iR + 1]!;
+      const pB0 = source[iB]!;
+      const pB1 = source[iB + 1]!;
+      const r = mix(pR0 & 255, pR1 & 255, hR & 255);
+      const g = mix((pG0 >> 8) & 255, (pG1 >> 8) & 255, hG & 255);
+      const b = mix((pB0 >> 16) & 255, (pB1 >> 16) & 255, hB & 255);
+      target[index] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+}
+
+interface PostConfig {
+  source: Uint32Array;
+  target: Uint8ClampedArray;
+  width: number;
+  height: number;
+  mid: Uint32Array;
+  midWidth: number;
+  contrast: Uint8Array;
+  keep257: Uint16Array;
+  add: Uint32Array;
   sat: number;
   grain: number;
   chroma: number;
   flicker: number;
-  width: number;
-  height: number;
 }
 
 function flickerDelta(look: FilmLook, seed: number): number {
@@ -588,44 +928,160 @@ function flickerDelta(look: FilmLook, seed: number): number {
   return look.exposureFlicker * (noise(seed, 3) * 2 - 1);
 }
 
-function gradeLoop(config: LoopConfig, state: { rand: number }): void {
-  const { src, dst, width, height, blend, shiftR, shiftB, map, sat, grain, chroma, flicker } =
-    config;
-  const last = src.length - 1;
+function postLoop(config: PostConfig, state: { rand: number }): void {
+  const { source, target, width, height, mid, midWidth, contrast, keep257, add, sat } = config;
+  const { grain, chroma, flicker } = config;
   let rand = state.rand;
   for (let y = 0; y < height; y++) {
     const row = y * width;
+    const glowRow = (y >> 1) * midWidth;
     for (let x = 0; x < width; x++) {
       const index = row + x;
-      const source = map ? map[index]! : index;
-      const p = src[source]!;
-      const q = src[source < last ? source + 1 : last]!;
-      let r = p & 255;
-      let g = (p >> 8) & 255;
-      let b = (p >> 16) & 255;
-      const w = blend ? blend[index]! : 0;
-      r += (((q & 255) - r) * w) >> 8;
-      g += ((((q >> 8) & 255) - g) * w) >> 8;
-      b += ((((q >> 16) & 255) - b) * w) >> 8;
-      const sr = shiftR ? shiftR[x]! : 0,
-        sb = shiftB ? shiftB[x]! : 0;
-      r += (((q & 255) - r) * sr) >> 8;
-      b += ((((q >> 16) & 255) - b) * sb) >> 8;
+      const p = source[index]!;
+      let r = p & 255,
+        g = (p >> 8) & 255,
+        b = (p >> 16) & 255;
       const luma = (r * 54 + g * 183 + b * 19) >> 8;
       r += ((luma - r) * sat) >> 8;
       g += ((luma - g) * sat) >> 8;
       b += ((luma - b) * sat) >> 8;
+      const glow = mid[glowRow + (x >> 1)]!;
+      r = contrast[r + (glow & 255)]!;
+      g = contrast[g + ((glow >> 8) & 255)]!;
+      b = contrast[b + ((glow >> 16) & 255)]!;
+      const keep = keep257[index]!;
+      const sp = add[index]!;
+      r = ((r * keep + WEIGHT_ROUND) >> 16) + (sp & 255);
+      g = ((g * keep + WEIGHT_ROUND) >> 16) + ((sp >> 8) & 255);
+      b = ((b * keep + WEIGHT_ROUND) >> 16) + ((sp >> 16) & 255);
       rand = (Math.imul(rand, 1664525) + 1013904223) | 0;
       const n = (((rand >>> 24) - 128) * grain) >> 15;
       const c = ((((rand >>> 16) & 255) - 128) * chroma) >> 15;
-      r += n + c + flicker;
-      g += n - (c >> 1) + flicker;
-      b += n - c + flicker;
-      const high = (CLAMP_TABLE[b + 512]! << 16) | (CLAMP_TABLE[g + 512]! << 8);
-      dst[index] = 0xff000000 | high | CLAMP_TABLE[r + 512]!;
+      const o = index * 4;
+      target[o] = r + n + c + flicker;
+      target[o + 1] = g + n - (c >> 1) + flicker;
+      target[o + 2] = b + n - c + flicker;
+      target[o + 3] = 255;
     }
   }
   state.rand = rand;
+}
+
+function lookActive(look: FilmLook): boolean {
+  const active =
+    look.bloomIntensity +
+    look.halationIntensity +
+    look.diffusion +
+    Math.abs(look.chromaticAberration) +
+    look.vignette +
+    look.grain +
+    look.mtfSoftness +
+    look.cornerSoftness +
+    Math.abs(look.distortion) * 100 +
+    Math.max(0, look.toeLift) +
+    Math.max(0, look.subtractiveSat) +
+    Math.abs(look.printWarmth) +
+    Math.abs(look.toeWarmth) +
+    Math.max(0, look.gateWeave) +
+    Math.abs(look.exposureFlicker) +
+    Math.max(0, look.logContrast - 1);
+  return active > 1e-6;
+}
+
+type PixelBytes = Uint8Array | Uint8ClampedArray;
+
+function aligned(data: PixelBytes, width: number, height: number): boolean {
+  return data.byteOffset % 4 === 0 && data.length >= width * height * 4;
+}
+
+interface ResampleFrameOptions {
+  src: Uint32Array;
+  tables: GradeTables;
+  buffers: SizeBuffers;
+  width: number;
+  height: number;
+  weaveX: number;
+  weaveY: number;
+}
+
+function resampleFrame(options: ResampleFrameOptions): Uint32Array {
+  const { src, tables, buffers, width, height, weaveX, weaveY } = options;
+  if (tables.mode === 'bilinear') {
+    let source = src;
+    if (weaveY !== 0) {
+      verticalWeave({ source: src, target: buffers.tmp2, width, height, weaveY });
+      source = buffers.tmp2;
+    }
+    resampleBilinear({ source, target: buffers.tmp, tables, width, height, weaveX });
+    return buffers.tmp;
+  }
+  if (tables.mode === 'nearest') {
+    resampleNearest(src, buffers.tmp, tables.map!);
+    return buffers.tmp;
+  }
+  return src;
+}
+
+interface PostOptions {
+  request: FilmFrame;
+  look: FilmLook;
+  tables: GradeTables;
+  buffers: SizeBuffers;
+  pixels: Uint32Array;
+  target: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+function postConfig(options: PostOptions): PostConfig {
+  const { request, look, tables, buffers, pixels, target, width, height } = options;
+  const levels = look.grain * GRAIN_GAIN * 128;
+  const sat =
+    look.subtractiveSat > 0.004 ? Math.min(256, Math.round(look.subtractiveSat * 256)) : 0;
+  return {
+    source: pixels,
+    target,
+    width,
+    height,
+    mid: tables.glow ? buffers.mid : buffers.zeroMid,
+    midWidth: buffers.geometry.mw,
+    contrast: tables.contrast,
+    keep257: tables.spatial.keep257,
+    add: tables.spatial.add,
+    sat,
+    grain: Math.round(levels * 256),
+    chroma: Math.round(levels * Math.max(0, look.grainChroma) * 256),
+    flicker: Math.round(flickerDelta(look, request.seed) * 255),
+  };
+}
+
+export interface GradePixelsOptions {
+  request: FilmFrame;
+  source: PixelBytes;
+  target: PixelBytes;
+  width: number;
+  height: number;
+}
+
+export function gradeFilmPixelsTo(options: GradePixelsOptions): void {
+  const { request, source, target, width, height } = options;
+  const look = request.look;
+  if (!lookActive(look) || !aligned(source, width, height) || !aligned(target, width, height)) {
+    return;
+  }
+  const scale = height / 1080;
+  const tables = gradeTables({ width, height }, look, scale);
+  const buffers = buffersFor(width, height);
+  const src = new Uint32Array(source.buffer, source.byteOffset, width * height);
+  const dst = new Uint8ClampedArray(target.buffer, target.byteOffset, width * height * 4);
+  const weaveX = Math.round((noise(request.seed, 1) * 2 - 1) * look.gateWeave * scale * 256);
+  const weaveY = Math.round((noise(request.seed, 2) * 2 - 1) * look.gateWeave * scale * 256);
+  if (tables.glow) {
+    renderGlow(src, width, look, buffers);
+  }
+  const pixels = resampleFrame({ src, tables, buffers, width, height, weaveX, weaveY });
+  const config = postConfig({ request, look, tables, buffers, pixels, target: dst, width, height });
+  postLoop(config, { rand: (request.seed * 2654435761 + 12345) | 0 });
 }
 
 export function gradeFilmPixels(
@@ -634,34 +1090,7 @@ export function gradeFilmPixels(
   width: number,
   height: number,
 ): void {
-  const look = request.look;
-  const tables = gradeTables({ width, height }, look, height / 1080);
-  if (!tables || data.byteOffset % 4 !== 0 || data.length < width * height * 4) {
-    return;
-  }
-  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
-  const source = tables.copy;
-  if (source) {
-    source.set(pixels);
-  }
-  const levels = look.grain * GRAIN_GAIN * 128;
-  gradeLoop(
-    {
-      src: source ?? pixels,
-      dst: pixels,
-      map: tables.map,
-      blend: tables.blend,
-      shiftR: tables.shiftR,
-      shiftB: tables.shiftB,
-      sat: look.subtractiveSat > 0.004 ? Math.round(look.subtractiveSat * 256) : 0,
-      grain: Math.round(levels * 256),
-      chroma: Math.round(levels * Math.max(0, look.grainChroma) * 256),
-      flicker: Math.round(flickerDelta(look, request.seed) * 255),
-      width,
-      height,
-    },
-    { rand: (request.seed * 2654435761 + 12345) | 0 },
-  );
+  gradeFilmPixelsTo({ request, source: data, target: data, width, height });
 }
 
 export function drawFilmLook(frame: Frame, request: FilmFrame): void {
