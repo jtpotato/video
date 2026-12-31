@@ -516,12 +516,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L667)
-- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L421)
+- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L1096)
+- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L281)
 - `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L35)
 - `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L71)
 - `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L8)
-- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L631)
+- `function filmOpticsNeeded(request: FilmFrame, scale: number): boolean` — [src](../../packages/renderer/src/draw/film.ts#L277)
+- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L1087)
+- `function gradeFilmPixelsTo(options: GradePixelsOptions): void` — [src](../../packages/renderer/src/draw/film.ts#L1066)
+- `interface GradePixelsOptions` — [src](../../packages/renderer/src/draw/film.ts#L1058)
 
 ### `packages/renderer/src/draw/globe.ts`
 

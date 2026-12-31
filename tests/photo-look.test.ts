@@ -3,10 +3,15 @@ import { describe, expect, test } from 'bun:test';
 import { createCanvas } from '@napi-rs/canvas';
 import {
   circleOfConfusion,
+  drawFilmOptics,
   filmLook,
+  filmOpticsNeeded,
+  Frame,
+  gradeFilmPixelsTo,
   photoCamera3D,
   photograph,
   photoMapCamera,
+  prepareFilmFrame,
   project3D,
   renderFrame,
   type VideoSpec,
@@ -44,6 +49,33 @@ function renderBytes(video: VideoSpec, time: number): Uint8ClampedArray {
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   renderFrame(video, ctx, time);
   return ctx.getImageData(0, 0, video.width, video.height).data;
+}
+
+function deferredBytes(video: VideoSpec, time: number): Uint8ClampedArray {
+  const { width, height } = video;
+  const render = createCanvas(width, height);
+  const renderCtx = render.getContext('2d') as unknown as CanvasRenderingContext2D;
+  renderFrame(video, renderCtx, time, { look: false });
+  const bytes = render.data() as unknown as Uint8Array;
+  const probe = createCanvas(1, 1);
+  const probeCtx = probe.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const request = prepareFilmFrame(video, probeCtx, time);
+  if (!request) {
+    return new Uint8ClampedArray(bytes);
+  }
+  let source: Uint8Array | Uint8ClampedArray = bytes;
+  if (filmOpticsNeeded(request, height / 1080)) {
+    const work = createCanvas(width, height);
+    const workCtx = work.getContext('2d') as unknown as CanvasRenderingContext2D;
+    const image = workCtx.createImageData(width, height);
+    image.data.set(bytes);
+    workCtx.putImageData(image, 0, 0);
+    drawFilmOptics(new Frame(workCtx, { width, height, time }), request);
+    source = workCtx.getImageData(0, 0, width, height).data;
+  }
+  const out = new Uint8ClampedArray(width * height * 4);
+  gradeFilmPixelsTo({ request, source, target: out, width, height });
+  return out;
 }
 
 function changedPixels(a: ArrayLike<number>, b: ArrayLike<number>, threshold = 4): number {
@@ -119,6 +151,17 @@ describe('film look', () => {
     const plain = renderBytes(stillScene(), 0.5);
     const zeroed = renderBytes(stillScene(ZERO_LOOK), 0.5);
     expectSameBytes(plain, zeroed);
+  });
+
+  test('inline and deferred grading are byte-identical', () => {
+    const cases = [
+      [stillScene({}), 0.5],
+      [movingScene({ shutterAngle: 180 }), 1.2],
+      [depthScene(2.8), 0.5],
+    ] as const;
+    for (const [video, time] of cases) {
+      expectSameBytes(renderBytes(video, time), deferredBytes(video, time));
+    }
   });
 
   test('depth of field needs a 3D camera and shutter blur needs camera motion', () => {
