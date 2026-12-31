@@ -17,15 +17,28 @@ const TIMING_KEYS = new Set(['at', 'dur', 'until', 'enter', 'exit', 'alpha', 'na
 export type EarthLayerOptions<K extends string = string> = LayerTimingOptions<K> &
   Omit<
     EarthDrawOptions,
-    'center' | 'rotation' | 'tilt' | 'radius' | 'distance' | 'x' | 'y' | 'sun'
+    | 'center'
+    | 'rotation'
+    | 'tilt'
+    | 'radius'
+    | 'distance'
+    | 'x'
+    | 'y'
+    | 'sun'
+    | 'fov'
+    | 'zoom'
+    | 'glint'
   > & {
     center?: Animatable<LonLat, K>;
     rotation?: Animatable<number, K>;
     tilt?: Animatable<number, K>;
     radius?: Animatable<number, K>;
     distance?: Animatable<number, K>;
+    fov?: Animatable<number, K>;
+    zoom?: Animatable<number, K>;
     x?: Animatable<number, K>;
     y?: Animatable<number, K>;
+    glint?: Animatable<number, K>;
     sun?: EarthSunSource;
   };
 

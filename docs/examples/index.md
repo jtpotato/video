@@ -13,6 +13,7 @@ example, then run `bun run docs`.
 | [Colour mixing](color-mix.md) | mixColor() blends hex, rgb()/rgba(), hsl() and named colours and preserves alpha; the example asserts every form agrees with its hex form. |
 | [Dataset descriptors](datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
 | [Textured Earth from rasters](earth-textures.md) | Perspective globe shaded from synthetic day and night equirectangular rasters on the real solar terminator, with an atmosphere limb and a projected label. |
+| [GPU ray-sphere Earth](earth-webgl.md) | earth() casts one camera ray per pixel against the unit sphere in WebGL2: a perspective camera (distance/fov/zoom) moves the eye so zoom changes foreshortening, labels project with projectEarth(), lighting and twilight are continuous functions of N.L, the atmosphere is analytic, and nothing shades outside the silhouette disc. The JS mirror shadeEarthPixel() is checked against the GPU readback in browsers. |
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
 | [Effects and transitions](effects.md) | Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/blur transitions. |
 | [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |

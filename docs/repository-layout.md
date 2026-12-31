@@ -99,6 +99,7 @@ video/
 │   │   ├── color-mix.md
 │   │   ├── datasets.md
 │   │   ├── earth-textures.md
+│   │   ├── earth-webgl.md
 │   │   ├── earthquakes.md
 │   │   ├── effects.md
 │   │   ├── extrude.md
@@ -135,6 +136,7 @@ video/
 │   ├── color-mix.ts                           # Example: mixColor() parses hex, rgb()/rgba(), hsl() and named colours
 │   ├── datasets.ts                            # Example: lazy dataset descriptors with bundled world map provenance
 │   ├── earth-textures.ts                      # Example: textured Earth shading from day and night equirectangular rasters
+│   ├── earth-webgl.ts                         # Example: GPU ray-sphere Earth with a perspective camera, twilight, atmosphere, and shader parity check
 │   ├── earthquakes.ts                         # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── effects.ts                             # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── extrude.ts                             # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
@@ -265,6 +267,7 @@ video/
 │       │   │   ├── chart.ts                   # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
 │       │   │   ├── contrast.ts                # Dark-theme contrast floors and colour legibility helpers
 │       │   │   ├── dots.ts                    # Deterministic seeded dot clouds for decorative scatter
+│       │   │   ├── earth-webgl.ts             # GPU Earth: perspective ray-sphere WebGL2 globe with twilight lighting, atmosphere, and a JS shader mirror
 │       │   │   ├── earth.ts                   # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts                 # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts                 # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog

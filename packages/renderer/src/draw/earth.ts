@@ -5,6 +5,14 @@ import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, type OffscreenSurface } from '../core/platform.ts';
 import type { LoadedRaster, RasterPixels } from '../core/raster.ts';
 import type { LonLat } from '../map/projection.ts';
+import {
+  drawEarthWebgl,
+  EARTH_DEFAULT_GLINT,
+  EARTH_DEFAULT_SOFTNESS,
+  type EarthGpuScene,
+  type EarthGpuStyle,
+  earthLonLatToNormal,
+} from './earth-webgl.ts';
 import { type GlobeViewOptions, viewVector } from './globe.ts';
 import { parseRgb, type Rgb } from './raster.ts';
 import { subsolarPoint, terminatorDate } from './terminator.ts';
@@ -26,7 +34,7 @@ const SLOT_STEP = 64;
 const MAX_SLOTS = 4;
 const MAX_LUTS = 8;
 const DAY_EDGE = 0;
-const DEFAULT_SOFTNESS = 2.4;
+const DEFAULT_SOFTNESS = EARTH_DEFAULT_SOFTNESS;
 const DEFAULT_AMBIENT = 0;
 const DEFAULT_LIMB = 0.3;
 const DEFAULT_BLOOM = 0.3;
@@ -49,12 +57,16 @@ export type EarthSource = RasterPixels | LoadedRaster;
 
 export interface EarthViewOptions extends GlobeViewOptions {
   distance?: number;
+  fov?: number;
+  zoom?: number;
 }
 
 export interface EarthView {
   position: [number, number];
   radius: number;
   distance: number;
+  focal: number;
+  fov: number;
   center: LonLat;
   cosTilt: number;
   sinTilt: number;
@@ -76,6 +88,7 @@ export interface EarthDrawOptions extends EarthViewOptions {
   halo?: number;
   bloom?: number;
   bloomRadius?: number;
+  glint?: number;
 }
 
 export interface EarthProjection {
@@ -320,13 +333,31 @@ function viewOrigin(
   };
 }
 
+function earthFocal(
+  frame: Frame,
+  options: EarthViewOptions,
+  origin: { radius: number; distance: number },
+): number {
+  const zoom = options.zoom ?? 1;
+  if (options.fov !== undefined) {
+    const fov = Math.min(175, Math.max(1, options.fov)) * DEG;
+    return (frame.height / 2 / Math.tan(fov / 2)) * zoom;
+  }
+  return origin.radius * origin.distance * zoom;
+}
+
 export function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView {
   const base = options.center ?? ([0, 0] as LonLat);
   const tilt = (options.tilt ?? 0) * DEG;
   const lat0 = base[1] * DEG;
   const origin = viewOrigin(frame, options);
+  const focal = earthFocal(frame, options, origin);
   return {
-    ...origin,
+    position: origin.position,
+    radius: focal / origin.distance,
+    distance: origin.distance,
+    focal,
+    fov: (2 * Math.atan(frame.height / 2 / focal)) / DEG,
     center: [base[0] + (options.rotation ?? 0), base[1]],
     cosTilt: Math.cos(tilt),
     sinTilt: Math.sin(tilt),
@@ -341,7 +372,8 @@ export function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection {
   const x = vector[0] * view.cosTilt - vector[1] * view.sinTilt;
   const y = vector[0] * view.sinTilt + vector[1] * view.cosTilt;
   const z = vector[2];
-  const scale = (view.radius * view.distance) / (view.distance - z);
+  const focal = view.focal ?? view.radius * view.distance;
+  const scale = focal / (view.distance - z);
   return {
     x: view.position[0] + x * scale,
     y: view.position[1] - y * scale,
@@ -357,12 +389,9 @@ function sunVector(sun: EarthSun, frame: Frame, view: EarthView): Vec3 {
   const point: LonLat = Array.isArray(sun)
     ? sun
     : subsolarPoint(terminatorDate(sun.at, frame.time, sun.speed ?? 3600));
-  const vector = viewVector(point[0], point[1], view.center);
-  const x = vector[0] * view.cosTilt - vector[1] * view.sinTilt;
-  const y = vector[0] * view.sinTilt + vector[1] * view.cosTilt;
-  const z = vector[2];
-  const length = Math.hypot(x, y, z) || 1;
-  return [x / length, y / length, z / length];
+  const vector = earthLonLatToNormal(view, point);
+  const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+  return [vector[0] / length, vector[1] / length, vector[2] / length];
 }
 
 export function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3 {
@@ -370,10 +399,8 @@ export function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthVi
 }
 
 export function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number {
-  const vector = viewVector(lonLat[0], lonLat[1], view.center);
-  const x = vector[0] * view.cosTilt - vector[1] * view.sinTilt;
-  const y = vector[0] * view.sinTilt + vector[1] * view.cosTilt;
-  return x * sun[0] + y * sun[1] + vector[2] * sun[2];
+  const normal = earthLonLatToNormal(view, lonLat);
+  return normal[0] * sun[0] + normal[1] * sun[1] + normal[2] * sun[2];
 }
 
 function sunSoftness(sun: EarthSun): number {
@@ -537,7 +564,7 @@ function buildLuts(input: LutInput): EarthLuts {
     day[i * 4] = light * SUN[0];
     day[i * 4 + 1] = light * SUN[1] * INV256;
     day[i * 4 + 2] = light * SUN[2];
-    const nightAt = (1 - mix) * nightGain;
+    const nightAt = (1 - smooth(-soft * 2.2, soft * 0.4, c)) * nightGain;
     night[i * 4] = nightAt * bias[0];
     night[i * 4 + 1] = nightAt * bias[1] * INV256;
     night[i * 4 + 2] = nightAt * bias[2];
@@ -1523,7 +1550,17 @@ function composite(scene: EarthScene, slot: EarthSlot): void {
   present.surface.ctx.putImageData(present.image, 0, 0, 0, 0, width, height);
   const ctx = scene.frame.ctx;
   ctx.save();
-  ctx.drawImage(present.surface.canvas, scene.box.x, scene.box.y);
+  ctx.drawImage(
+    present.surface.canvas,
+    0,
+    0,
+    width,
+    height,
+    scene.box.x,
+    scene.box.y,
+    width,
+    height,
+  );
   ctx.restore();
 }
 
@@ -1537,16 +1574,56 @@ function clearPlanes(slot: EarthSlot): void {
   }
 }
 
-export function drawEarth(frame: Frame, options: EarthDrawOptions): void {
-  if (!options.day && !options.night) {
-    return;
-  }
-  const view = resolveEarthView(frame, options);
+function gpuLight(
+  options: EarthDrawOptions,
+): Pick<EarthGpuStyle, 'ambient' | 'atmosphere' | 'limb'> {
+  return {
+    ambient: options.ambient ?? DEFAULT_AMBIENT,
+    atmosphere: options.atmosphere ?? 1,
+    limb: options.limb ?? DEFAULT_LIMB,
+  };
+}
+
+function gpuGain(
+  options: EarthDrawOptions,
+  soft: number,
+): Pick<
+  EarthGpuStyle,
+  'dayGain' | 'nightGain' | 'nightTint' | 'halo' | 'bloom' | 'glint' | 'soft'
+> {
+  const bias = tintBias(options.nightTint);
+  return {
+    dayGain: options.dayGain ?? 1,
+    nightGain: options.nightGain ?? 1,
+    nightTint: [bias[0], bias[1], bias[2]],
+    halo: Math.max(0.001, options.halo ?? DEFAULT_HALO),
+    bloom: options.bloom ?? DEFAULT_BLOOM,
+    glint: options.glint ?? EARTH_DEFAULT_GLINT,
+    soft,
+  };
+}
+
+function gpuStyle(options: EarthDrawOptions, soft: number): EarthGpuStyle {
+  return { ...gpuLight(options), ...gpuGain(options, soft) };
+}
+
+function drawEarthGpu(frame: Frame, options: EarthDrawOptions, view: EarthView, box: Box): boolean {
+  const sun = resolveSun(options.sun ?? DEFAULT_SUN, frame);
+  const scene: EarthGpuScene = {
+    width: frame.width,
+    height: frame.height,
+    view,
+    box,
+    sun: sunVector(sun, frame, view),
+    day: options.day,
+    night: options.night,
+    style: gpuStyle(options, sunSoftness(sun)),
+  };
+  return drawEarthWebgl(frame, scene);
+}
+
+function drawEarthRaster(frame: Frame, options: EarthDrawOptions, view: EarthView, box: Box): void {
   const halo = Math.max(0.001, options.halo ?? DEFAULT_HALO);
-  const box = sceneBox(view, frame, halo);
-  if (!box) {
-    return;
-  }
   const slot = slotFor(Math.round(box.width * RENDER_SCALE), Math.round(box.height * RENDER_SCALE));
   if (!slot) {
     return;
@@ -1572,4 +1649,20 @@ export function drawEarth(frame: Frame, options: EarthDrawOptions): void {
     finishBloom(scene, slot);
   }
   composite(scene, slot);
+}
+
+export function drawEarth(frame: Frame, options: EarthDrawOptions): void {
+  if (!options.day && !options.night) {
+    return;
+  }
+  const view = resolveEarthView(frame, options);
+  const halo = Math.max(0.001, options.halo ?? DEFAULT_HALO);
+  const box = sceneBox(view, frame, halo);
+  if (!box) {
+    return;
+  }
+  if (drawEarthGpu(frame, options, view, box)) {
+    return;
+  }
+  drawEarthRaster(frame, options, view, box);
 }
