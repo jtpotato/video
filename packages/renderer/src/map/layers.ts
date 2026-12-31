@@ -9,7 +9,12 @@ import {
   type SourcedDraw,
 } from '../draw/attribution.ts';
 import { dataId } from '../draw/cache.ts';
-import { drawCachedLayer } from '../draw/layer-cache.ts';
+import {
+  drawCachedLayer,
+  type LayerCachePolicy,
+  layerCachePolicyKey,
+  resolveLayerCachePolicy,
+} from '../draw/layer-cache.ts';
 import type {
   GeoJSON,
   GeoJSONFeatureCollection,
@@ -79,6 +84,7 @@ export interface WorldLayerOptions {
   countries?: WorldStyleValue;
   borders?: WorldStyleValue;
   alpha?: number | ((frame: Frame) => number);
+  cache?: LayerCachePolicy;
 }
 
 function resolveWorldStyle(
@@ -164,10 +170,15 @@ function worldStyleKey(style: GeoJSONStyle | undefined): string {
   );
 }
 
+function worldZoomBucket(zoom: number): number {
+  return Math.floor(Math.log2(Math.max(zoom, 1e-6)) * 2);
+}
+
 function worldCacheSignature(
   world: WorldMapData,
   options: WorldLayerOptions,
   styles: ResolvedWorldStyles,
+  zoom: number,
 ): string {
   const grid = options.grid === false ? false : (options.grid ?? null);
   return JSON.stringify([
@@ -176,6 +187,8 @@ function worldCacheSignature(
     worldStyleKey(styles.land),
     worldStyleKey(styles.countries),
     worldStyleKey(styles.borders),
+    layerCachePolicyKey(options.cache),
+    worldZoomBucket(zoom),
   ]);
 }
 
@@ -188,26 +201,29 @@ function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
 
 const WORLD_GRID_DEFAULTS: GraticuleOptions = { step: 10, alpha: 0.55, labels: true };
 
-interface WorldCacheState {
-  signature: string | undefined;
-  stable: number;
-}
+const WARM_LIMIT = 64;
+const worldWarm = new Map<string, number>();
 
-function shouldWarmWorld(state: WorldCacheState, signature: string): boolean {
-  if (signature !== state.signature) {
-    state.signature = signature;
-    state.stable = 0;
+function shouldWarmWorld(signature: string): boolean {
+  const stable = worldWarm.get(signature);
+  if (stable === undefined) {
+    worldWarm.set(signature, 0);
+    if (worldWarm.size > WARM_LIMIT) {
+      const oldest = worldWarm.keys().next().value;
+      if (oldest !== undefined) {
+        worldWarm.delete(oldest);
+      }
+    }
     return true;
   }
-  if (state.stable < 2) {
-    state.stable++;
+  if (stable < 2) {
+    worldWarm.set(signature, stable + 1);
     return true;
   }
   return false;
 }
 
 export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw {
-  const state: WorldCacheState = { signature: undefined, stable: 0 };
   const layer = (frame: Frame): void => {
     const alpha = worldAlpha(options.alpha, frame);
     if (alpha <= 0) {
@@ -217,7 +233,7 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
       frame.credit(world);
     }
     const styles = resolveWorldStyles(world, frame, options);
-    const signature = worldCacheSignature(world, options, styles);
+    const signature = worldCacheSignature(world, options, styles, frame.camera.zoom);
     const draw = (target: Frame = frame): void => {
       if (options.grid !== false) {
         target.grid({ ...WORLD_GRID_DEFAULTS, ...options.grid });
@@ -225,12 +241,13 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
       drawWorldData(world, target, options, styles);
     };
     const render = (): void => {
-      if (shouldWarmWorld(state, signature)) {
+      if (shouldWarmWorld(signature)) {
         draw();
         return;
       }
       const key = `world|${signature}`;
-      if (drawCachedLayer(frame, key, { camera: frame.camera }, draw)) {
+      const policy = resolveLayerCachePolicy(options.cache);
+      if (drawCachedLayer(frame, key, { camera: frame.camera, ...policy }, draw)) {
         return;
       }
       draw();
