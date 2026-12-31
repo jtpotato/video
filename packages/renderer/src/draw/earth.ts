@@ -10,7 +10,9 @@ import { parseRgb, type Rgb } from './raster.ts';
 import { subsolarPoint, terminatorDate } from './terminator.ts';
 
 const DEG = Math.PI / 180;
-const BLOOM_STEP = 4;
+const BLOOM_STEP = 8;
+const BLOOM_SHIFT = 2;
+const BLOOM_CELLS = 1 << BLOOM_SHIFT;
 const TEX_WIDTH = 2048;
 const RENDER_SCALE = 0.5;
 const CELL = 16;
@@ -172,6 +174,13 @@ interface EarthLuts {
   night: Float32Array;
 }
 
+interface PresentSlot {
+  surface: OffscreenSurface;
+  image: ImageData;
+  out: Uint32Array;
+  stride: number;
+}
+
 interface EarthSlot {
   surface: OffscreenSurface;
   image: ImageData;
@@ -289,6 +298,8 @@ interface BloomRow {
 }
 
 const slots = new Map<string, EarthSlot>();
+const presents = new Map<string, PresentSlot>();
+let presentScratch = new Uint32Array(0);
 const lutCache = new Map<string, EarthLuts>();
 const packedDay = new WeakMap<RasterPixels, PackedTex>();
 const packedNight = new WeakMap<RasterPixels, PackedTex>();
@@ -487,13 +498,35 @@ function packRaster(raster: RasterPixels, night: boolean): PackedTex {
   return packed;
 }
 
-function lightingLuts(input: LutInput): EarthLuts {
-  const { dayGain, nightGain, ambient, soft, bias } = input;
-  const key = `${dayGain}|${nightGain}|${ambient}|${soft}|${bias.join(',')}`;
-  const hit = lutCache.get(key);
-  if (hit) {
-    return hit;
+let lastLut: number[] | undefined;
+let lastLuts: EarthLuts | undefined;
+
+function matchesLastLut(input: LutInput): boolean {
+  const last = lastLut;
+  if (last === undefined) {
+    return false;
   }
+  const bias = input.bias;
+  return (
+    last[0] === input.dayGain &&
+    last[1] === input.nightGain &&
+    last[2] === input.ambient &&
+    last[3] === input.soft &&
+    last[4] === bias[0] &&
+    last[5] === bias[1] &&
+    last[6] === bias[2]
+  );
+}
+
+function rememberLut(input: LutInput, luts: EarthLuts): EarthLuts {
+  const bias = input.bias;
+  lastLut = [input.dayGain, input.nightGain, input.ambient, input.soft, bias[0], bias[1], bias[2]];
+  lastLuts = luts;
+  return luts;
+}
+
+function buildLuts(input: LutInput): EarthLuts {
+  const { dayGain, nightGain, ambient, soft, bias } = input;
   const day = new Float32Array((LUT_SIZE + 1) * 4);
   const night = new Float32Array((LUT_SIZE + 1) * 4);
   for (let i = 0; i <= LUT_SIZE; i++) {
@@ -509,7 +542,20 @@ function lightingLuts(input: LutInput): EarthLuts {
     night[i * 4 + 1] = nightAt * bias[1] * INV256;
     night[i * 4 + 2] = nightAt * bias[2];
   }
-  const luts: EarthLuts = { day, night };
+  return { day, night };
+}
+
+function lightingLuts(input: LutInput): EarthLuts {
+  if (matchesLastLut(input)) {
+    return lastLuts!;
+  }
+  const { dayGain, nightGain, ambient, soft, bias } = input;
+  const key = `${dayGain}|${nightGain}|${ambient}|${soft}|${bias.join(',')}`;
+  const hit = lutCache.get(key);
+  if (hit) {
+    return rememberLut(input, hit);
+  }
+  const luts = buildLuts(input);
   if (lutCache.size >= MAX_LUTS) {
     const oldest = lutCache.keys().next().value;
     if (oldest !== undefined) {
@@ -517,7 +563,7 @@ function lightingLuts(input: LutInput): EarthLuts {
     }
   }
   lutCache.set(key, luts);
-  return luts;
+  return rememberLut(input, luts);
 }
 
 function createGrid(gw: number, gh: number): EarthGrid {
@@ -604,6 +650,83 @@ function slotFor(rw: number, rh: number): EarthSlot | undefined {
     }
   }
   return slot;
+}
+
+function presentFor(capW: number, capH: number): PresentSlot | undefined {
+  const key = `${capW}x${capH}`;
+  const hit = presents.get(key);
+  if (hit) {
+    presents.delete(key);
+    presents.set(key, hit);
+    return hit;
+  }
+  const width = capW * 2;
+  const height = capH * 2;
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  const image = surface.ctx.createImageData(width, height);
+  const present: PresentSlot = {
+    surface,
+    image,
+    out: new Uint32Array(image.data.buffer),
+    stride: width,
+  };
+  presents.set(key, present);
+  if (presents.size > MAX_SLOTS) {
+    const oldest = presents.keys().next().value;
+    if (oldest !== undefined) {
+      presents.delete(oldest);
+    }
+  }
+  return present;
+}
+
+function blendQuarter(a: number, b: number): number {
+  return ((a & 0xfefefefe) >>> 1) + ((a & 0xfcfcfcfc) >>> 2) + ((b & 0xfcfcfcfc) >>> 2);
+}
+
+function upscaleTwice(slot: EarthSlot, present: PresentSlot, rw: number, rh: number): void {
+  const src = slot.out;
+  const srcStride = slot.stride;
+  const dst = present.out;
+  const dstStride = present.stride;
+  const width = rw * 2;
+  if (presentScratch.length < dstStride * rh) {
+    presentScratch = new Uint32Array(dstStride * rh);
+  }
+  const mid = presentScratch;
+  for (let y = 0; y < rh; y++) {
+    const srcRow = y * srcStride;
+    const midRow = y * dstStride;
+    let previous = src[srcRow]!;
+    for (let x = 0; x < rw; x++) {
+      const centre = src[srcRow + x]!;
+      const next = x + 1 < rw ? src[srcRow + x + 1]! : centre;
+      mid[midRow + (x << 1)] = blendQuarter(centre, previous);
+      mid[midRow + (x << 1) + 1] = blendQuarter(centre, next);
+      previous = centre;
+    }
+  }
+  blendRows(present, mid, rh, width);
+}
+
+function blendRows(present: PresentSlot, mid: Uint32Array, rh: number, width: number): void {
+  const dst = present.out;
+  const stride = present.stride;
+  for (let y = 0; y < rh; y++) {
+    const midRow = y * stride;
+    const upRow = (y > 0 ? y - 1 : y) * stride;
+    const downRow = (y + 1 < rh ? y + 1 : y) * stride;
+    const outRow = (y << 1) * stride;
+    const nextRow = outRow + stride;
+    for (let x = 0; x < width; x++) {
+      const centre = mid[midRow + x]!;
+      dst[outRow + x] = blendQuarter(centre, mid[upRow + x]!);
+      dst[nextRow + x] = blendQuarter(centre, mid[downRow + x]!);
+    }
+  }
 }
 
 function gridPoint(scene: EarthScene, index: number, sx: number, sy: number): void {
@@ -787,10 +910,11 @@ function shadeDay(scene: EarthScene, view: TexView, start: number, end: number):
       b = tex[r0 + ix1]!;
     const c = tex[r0 + stride + ix0]!,
       d = tex[r0 + stride + ix1]!;
-    const u = (1 - tx) * (1 - fy + iy),
-      v = tx * (1 - fy + iy);
-    const s = (1 - tx) * (fy - iy),
-      t = tx * (fy - iy);
+    const fy0 = fy - iy;
+    const u = (1 - tx) * (1 - fy0),
+      v = tx * (1 - fy0);
+    const s = (1 - tx) * fy0,
+      t = tx * fy0;
     const sr = (a & 255) * u + (b & 255) * v + (c & 255) * s + (d & 255) * t;
     const sg = (a & 0xff00) * u + (b & 0xff00) * v + (c & 0xff00) * s + (d & 0xff00) * t;
     const sb = blue(a) * u + blue(b) * v + blue(c) * s + blue(d) * t;
@@ -807,11 +931,10 @@ function shadeNight(scene: EarthScene, view: TexView, start: number, end: number
   let { fx, fy, cs, lr, lg, lb } = scene.cell;
   const { tex, lut, mask, stride, h2 } = view;
   const { out, emitter } = scene;
-  for (
-    let col = start;
-    col < end;
-    col++, fx += sfx, fy += sfy, cs += scs, lr += slr, lg += slg, lb += slb
-  ) {
+  for (let col = start; col < end; col++, fx += sfx, fy += sfy, cs += scs) {
+    lr += slr;
+    lg += slg;
+    lb += slb;
     const k = lutIndex(cs) * 4,
       ix = fx | 0,
       tx = fx - ix;
@@ -836,9 +959,10 @@ function shadeNight(scene: EarthScene, view: TexView, start: number, end: number
       clampByte((p & 255) + lr + sr * lut[k]!) |
       (clampByte(((p >> 8) & 255) + lg + sg * lut[k + 1]!) << 8) |
       (clampByte(((p >> 16) & 255) + lb + sb * lut[k + 2]!) << 16);
-    emitter[0]![br + (col >> 1)] = Math.max(emitter[0]![br + (col >> 1)]!, sr * gl * lut[k]!);
-    emitter[1]![br + (col >> 1)] = Math.max(emitter[1]![br + (col >> 1)]!, sg * gl * lut[k + 1]!);
-    emitter[2]![br + (col >> 1)] = Math.max(emitter[2]![br + (col >> 1)]!, sb * gl * lut[k + 2]!);
+    const e = br + (col >> BLOOM_SHIFT);
+    emitter[0]![e] = Math.max(emitter[0]![e]!, sr * gl * lut[k]!);
+    emitter[1]![e] = Math.max(emitter[1]![e]!, sg * gl * lut[k + 1]!);
+    emitter[2]![e] = Math.max(emitter[2]![e]!, sb * gl * lut[k + 2]!);
   }
 }
 
@@ -1047,7 +1171,7 @@ function renderRow(scene: EarthScene, row: number): boolean {
   }
   const span = scene.span;
   scene.cell.ro = row * scene.stride;
-  scene.cell.br = (row >> 1) * scene.bloomW;
+  scene.cell.br = (row >> BLOOM_SHIFT) * scene.bloomW;
   if (span.c1 > span.c0) {
     prepRow(scene, row, cellIndex(span.c0), cellIndex(span.c1 - 1));
     drawCells(scene);
@@ -1137,7 +1261,7 @@ function bloomPixels(scene: EarthScene, slot: EarthSlot, rr: number, row: BloomR
   const end = slot.rowEnd[rr]!;
   const { r, g, b } = row;
   for (let cc = slot.rowStart[rr]!; cc < end; cc++) {
-    const ec = cc >> 1;
+    const ec = cc >> BLOOM_SHIFT;
     const add = r[ec]!;
     if (add === 0 && g[ec]! === 0 && b[ec]! === 0) {
       continue;
@@ -1157,14 +1281,14 @@ function makeBloomRow(width: number): BloomRow {
 function applyBloom(scene: EarthScene, slot: EarthSlot): void {
   const row = slot.bloomRow;
   for (let er = 0; er < slot.bloomH; er++) {
-    const rr = er * 2;
+    const rr = er << BLOOM_SHIFT;
     if (rr >= scene.rh) {
       return;
     }
     bloomWeights(scene, slot, er, row);
-    bloomPixels(scene, slot, rr, row);
-    if (rr + 1 < scene.rh) {
-      bloomPixels(scene, slot, rr + 1, row);
+    const end = Math.min(scene.rh, rr + BLOOM_CELLS);
+    for (let y = rr; y < end; y++) {
+      bloomPixels(scene, slot, y, row);
     }
   }
 }
@@ -1257,10 +1381,22 @@ function blankSpan(): Span {
   return { row: 0, dy: 0, h0: 0, h1: 0, c0: 0, c1: 0, i0: 0, i1: 0 };
 }
 
+const biasCache: Rgb = [1, 1, 1];
+let biasSource: Rgb | string | undefined;
+let biasCached = false;
+
 function tintBias(value: Rgb | string | undefined): Rgb {
+  if (biasCached && biasSource === value) {
+    return biasCache;
+  }
   const raw = Array.isArray(value) ? value : parseRgb(value ?? '');
   const rgb = raw ?? DEFAULT_TINT;
-  return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
+  biasCache[0] = rgb[0] / 255;
+  biasCache[1] = rgb[1] / 255;
+  biasCache[2] = rgb[2] / 255;
+  biasSource = value;
+  biasCached = true;
+  return biasCache;
 }
 
 type LightStyle = Pick<EarthStyle, 'ambient' | 'limb' | 'atmosphere'>;
@@ -1289,7 +1425,7 @@ function gainStyle(options: EarthDrawOptions): GainStyle {
 }
 
 function bloomKernel(radius: number): number {
-  return Math.max(1, Math.round((radius * RENDER_SCALE) / 2));
+  return Math.max(1, Math.round((radius * RENDER_SCALE) / BLOOM_CELLS));
 }
 
 function sceneLuts(style: EarthStyle, soft: number): EarthLuts {
@@ -1377,21 +1513,17 @@ function finishBloom(scene: EarthScene, slot: EarthSlot): void {
 }
 
 function composite(scene: EarthScene, slot: EarthSlot): void {
-  slot.surface.ctx.putImageData(slot.image, 0, 0, 0, 0, scene.rw, scene.rh);
+  const present = presentFor(slot.stride, slot.rowStart.length);
+  if (!present) {
+    return;
+  }
+  upscaleTwice(slot, present, scene.rw, scene.rh);
+  const width = scene.rw * 2;
+  const height = scene.rh * 2;
+  present.surface.ctx.putImageData(present.image, 0, 0, 0, 0, width, height);
   const ctx = scene.frame.ctx;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(
-    slot.surface.canvas,
-    0,
-    0,
-    scene.rw,
-    scene.rh,
-    scene.box.x,
-    scene.box.y,
-    scene.box.width,
-    scene.box.height,
-  );
+  ctx.drawImage(present.surface.canvas, scene.box.x, scene.box.y);
   ctx.restore();
 }
 
