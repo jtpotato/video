@@ -10,6 +10,7 @@ import {
   drawFrostedPlate,
   easeOutBack,
   easeOutCubic,
+  filmLook,
   type Frame,
   LABEL_GAP,
   type LonLat,
@@ -231,6 +232,125 @@ function drawPinLabel(f: Frame, tip: [number, number], height: number, look: Loo
   );
 }
 
+const STREET_LABEL_SIZE = 24;
+
+interface CrossStreet {
+  text: string;
+  at: LonLat;
+  offset: number;
+}
+
+const CROSS_STREETS: CrossStreet[] = [
+  { text: 'King Street', at: [144.95668, -37.81842], offset: 178 },
+  { text: 'William Street', at: [144.95909, -37.81759], offset: -218 },
+  { text: 'Queen Street', at: [144.96157, -37.81686], offset: 212 },
+];
+
+const STREET_NAMES: [number, number][] = [
+  [144.9592, -26],
+  [144.9624, 24],
+];
+
+function pointAlongStreet(lon: number): LonLat {
+  for (let i = 0; i < STREET.length - 1; i += 1) {
+    const a = STREET[i]!;
+    const b = STREET[i + 1]!;
+    if (lon <= b[0] || i === STREET.length - 2) {
+      const t = clamp01((lon - a[0]) / (b[0] - a[0]));
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+  }
+  return STREET[STREET.length - 1]!;
+}
+
+function lightDetailWeight(look: Look): number {
+  const weightFor = (i: number) => (i === 0 || i === 3 ? 1 : 0);
+  const next = Math.min(look.index + 1, LOOKS.length - 1);
+  const blend = smoothstep(clamp01((look.local - (STAGE - FADE)) / FADE));
+  if (blend <= 0 || look.index >= LOOKS.length - 1) {
+    return weightFor(look.index);
+  }
+  return weightFor(look.index) * (1 - blend) + weightFor(next) * blend;
+}
+
+interface StreetLabelStyle {
+  font: string;
+  size: number;
+  weight: number;
+  letterSpacing: number;
+  color: string;
+  strokeColor: string;
+  strokeWidth: number;
+  align: 'center';
+  baseline: 'middle';
+}
+
+function streetLabelStyle(theme: Theme): StreetLabelStyle {
+  return {
+    font: SANS,
+    size: STREET_LABEL_SIZE,
+    weight: 600,
+    letterSpacing: 1.6,
+    color: theme.foreground,
+    strokeColor: theme.background,
+    strokeWidth: 5,
+    align: 'center',
+    baseline: 'middle',
+  };
+}
+
+interface RotatedLabel {
+  text: string;
+  at: [number, number];
+  angle: number;
+}
+
+function drawRotatedLabel(f: Frame, label: RotatedLabel, style: StreetLabelStyle): void {
+  const [x, y] = label.at;
+  if (x < -120 || x > f.width + 120 || y < -60 || y > f.height + 60) {
+    return;
+  }
+  f.withTransform({ rotate: label.angle, origin: [x, y] }, () => {
+    f.text(label.text, x, y, style);
+  });
+}
+
+function offsetPoint(
+  at: [number, number],
+  normal: [number, number],
+  distance: number,
+): [number, number] {
+  return [at[0] + normal[0] * distance, at[1] + normal[1] * distance];
+}
+
+function streetNormal(angle: number): [number, number] {
+  return [-Math.sin(angle), Math.cos(angle)];
+}
+
+function drawStreetNames(f: Frame, look: Look, pop: number): void {
+  const alpha = lightDetailWeight(look) * pop;
+  if (alpha <= 0.001) {
+    return;
+  }
+  const style = streetLabelStyle(look.theme);
+  const start = f.screen(STREET[0]!);
+  const end = f.screen(STREET[STREET.length - 1]!);
+  const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
+  const normal = streetNormal(angle);
+  const crossAngle = angle + Math.PI / 2;
+  const crossNormal = streetNormal(crossAngle);
+  f.withAlpha(alpha * 0.78, () => {
+    for (const [lon, offset] of STREET_NAMES) {
+      const at = offsetPoint(f.screen(pointAlongStreet(lon)), normal, offset);
+      drawRotatedLabel(f, { text: 'Collins Street', at, angle }, style);
+    }
+    for (const cross of CROSS_STREETS) {
+      const at = offsetPoint(f.screen(cross.at), crossNormal, cross.offset);
+      drawRotatedLabel(f, { text: cross.text, at, angle: crossAngle }, style);
+    }
+  });
+}
+
 function drawPin(f: Frame, look: Look): void {
   const drop = 0.86 + 0.14 * easeOutBack(clamp01(look.local / 0.65));
   const height = 78 * drop;
@@ -246,78 +366,164 @@ function drawPin(f: Frame, look: Look): void {
   drawPinLabel(f, tip, height, look);
 }
 
-interface BasemapCache {
+const SHADOW_OFFSET = 6;
+const SHADOW_ALPHA = 0.1;
+const SHADOW_SCALE = 33200;
+
+type WorldRing = [number, number][];
+
+interface ShadowMask {
   surface: OffscreenSurface;
-  key: string;
-  width: number;
-  height: number;
+  minX: number;
+  minY: number;
+  worldWidth: number;
+  worldHeight: number;
+  scale: number;
 }
 
-let basemapCache: BasemapCache | undefined;
-let lastBasemapKey = '';
+let buildingRingCache: { map: BasemapData; rings: WorldRing[] } | undefined;
+let shadowMaskCache: { map: BasemapData; mask: ShadowMask | undefined } | undefined;
 
-function styleKeyPart(style: Record<string, unknown> | undefined): string {
-  return style ? JSON.stringify(style) : 'null';
+function polygonRings(geometry: BasemapData['features'][number]['geometry']): LonLat[][] {
+  if (!geometry) {
+    return [];
+  }
+  if (geometry.type === 'Polygon') {
+    return geometry.coordinates as LonLat[][];
+  }
+  if (geometry.type === 'MultiPolygon') {
+    return (geometry.coordinates as LonLat[][][]).flat();
+  }
+  return [];
 }
 
-function basemapKey(f: Frame, look: Look, pop: number): string {
-  const styles = look.theme.mapStyles as Record<string, Record<string, unknown> | undefined>;
-  const camera = f.camera;
-  const parts = [
-    f.width,
-    f.height,
-    camera.x,
-    camera.y,
-    camera.zoom,
-    camera.rotation,
-    pop,
-    look.theme.mapVariant,
-    ...BASE_LAYERS.map((layer) => styleKeyPart(styles[layer])),
-    styleKeyPart(styles.building),
-  ];
-  return parts.join('|');
+function buildingRings(map: BasemapData): WorldRing[] {
+  if (buildingRingCache?.map === map) {
+    return buildingRingCache.rings;
+  }
+  const features = (map.features ?? []).filter((item) => item?.properties?.layer === 'building');
+  const rings = features.flatMap((feature) =>
+    polygonRings(feature.geometry).map((ring) => ring.map((point) => lonLatToWorld(point))),
+  );
+  buildingRingCache = { map, rings };
+  return rings;
+}
+
+function ringBounds(rings: WorldRing[]): [number, number, number, number] {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const ring of rings) {
+    for (const [x, y] of ring) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function paintRings(
+  ctx: CanvasRenderingContext2D,
+  rings: WorldRing[],
+  origin: [number, number],
+  scale: number,
+): void {
+  ctx.beginPath();
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i += 1) {
+      const x = (ring[i]![0] - origin[0]) * scale;
+      const y = (ring[i]![1] - origin[1]) * scale;
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
+  }
+  ctx.fillStyle = '#000000';
+  ctx.fill('evenodd');
+}
+
+function bakeShadowMask(map: BasemapData, rings: WorldRing[]): ShadowMask | undefined {
+  const pad = 2 / SHADOW_SCALE;
+  const [minX, minY, maxX, maxY] = ringBounds(rings);
+  const origin: [number, number] = [minX - pad, minY - pad];
+  const worldWidth = maxX - minX + pad * 2;
+  const worldHeight = maxY - minY + pad * 2;
+  const surface = createOffscreenSurface(
+    Math.ceil(worldWidth * SHADOW_SCALE),
+    Math.ceil(worldHeight * SHADOW_SCALE),
+  );
+  if (!surface) {
+    return undefined;
+  }
+  paintRings(surface.ctx, rings, origin, SHADOW_SCALE);
+  return {
+    surface,
+    minX: origin[0],
+    minY: origin[1],
+    worldWidth,
+    worldHeight,
+    scale: SHADOW_SCALE,
+  };
+}
+
+function shadowMask(map: BasemapData): ShadowMask | undefined {
+  if (shadowMaskCache?.map === map) {
+    return shadowMaskCache.mask;
+  }
+  const rings = buildingRings(map);
+  const mask = rings.length > 0 ? bakeShadowMask(map, rings) : undefined;
+  shadowMaskCache = { map, mask };
+  return mask;
+}
+
+function drawBuildingShadows(f: Frame, map: BasemapData, alpha: number): void {
+  if (alpha <= 0) {
+    return;
+  }
+  const mask = shadowMask(map);
+  if (!mask) {
+    return;
+  }
+  const { ctx, camera, width, height } = f;
+  const scale = camera.zoom / mask.scale;
+  const cos = Math.cos(camera.rotation);
+  const sin = Math.sin(camera.rotation);
+  const cx = (mask.minX - camera.x) * camera.zoom;
+  const cy = (mask.minY - camera.y) * camera.zoom;
+  ctx.save();
+  ctx.globalAlpha = SHADOW_ALPHA * alpha;
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(width / 2 + SHADOW_OFFSET, height / 2 + SHADOW_OFFSET);
+  if (camera.rotation !== 0) {
+    ctx.rotate(camera.rotation);
+  }
+  ctx.drawImage(
+    mask.surface.canvas,
+    cx * cos - cy * sin,
+    cx * sin + cy * cos,
+    mask.worldWidth * mask.scale * scale,
+    mask.worldHeight * mask.scale * scale,
+  );
+  ctx.restore();
 }
 
 function drawBasemapLayers(f: Frame, map: BasemapData, look: Look, pop: number): void {
   const style = { variant: look.theme.mapVariant, styles: look.theme.mapStyles };
   basemapLayer(map, { ...style, layers: BASE_LAYERS })(f);
+  drawBuildingShadows(f, map, pop * lightDetailWeight(look));
   basemapLayer(map, { ...style, layers: ['building'], alpha: pop })(f);
-}
-
-function ensureBasemapCache(f: Frame): BasemapCache | undefined {
-  if (!basemapCache || basemapCache.width !== f.width || basemapCache.height !== f.height) {
-    const surface = createOffscreenSurface(f.width, f.height);
-    basemapCache = surface ? { surface, key: '', width: f.width, height: f.height } : undefined;
-  }
-  return basemapCache;
-}
-
-function drawBasemap(f: Frame, map: BasemapData, look: Look, pop: number): void {
-  const key = basemapKey(f, look, pop);
-  if (basemapCache && basemapCache.key === key) {
-    f.ctx.drawImage(basemapCache.surface.canvas, 0, 0);
-    lastBasemapKey = key;
-    return;
-  }
-  if (key === lastBasemapKey) {
-    const cache = ensureBasemapCache(f);
-    if (cache) {
-      const surface = cache.surface;
-      surface.ctx.clearRect(0, 0, f.width, f.height);
-      drawBasemapLayers(f.child(surface.ctx, f.camera, f.size), map, look, pop);
-      cache.key = key;
-      f.ctx.drawImage(surface.canvas, 0, 0);
-      lastBasemapKey = key;
-      return;
-    }
-  }
-  drawBasemapLayers(f, map, look, pop);
-  lastBasemapKey = key;
 }
 
 function drawMap(f: Frame, map: BasemapData, look: Look): void {
   const pop = 0.55 + 0.45 * easeOutCubic(clamp01(look.local / 0.55));
-  drawBasemap(f, map, look, pop);
+  drawBasemapLayers(f, map, look, pop);
+  drawStreetNames(f, look, pop);
   const progress = 0.3 + 0.7 * easeOutCubic(clamp01((look.local - 0.05) / 1.15));
   f.route(STREET, { color: look.theme.accent, width: 6, alpha: 0.95, progress, head: true });
   drawPin(f, look);
@@ -457,7 +663,7 @@ function drawSwatchRow(f: Frame, palette: Theme, alpha: number): void {
 
 function drawChapter(f: Frame, look: Look, fadeOut: number): void {
   const entry = LOOKS[look.index]!;
-  const enter = smoothstep(clamp01((look.local + 0.3) / 0.55));
+  const enter = smoothstep(clamp01((look.local + FADE) / FADE));
   const exit = 1 - smoothstep(clamp01((look.local - (STAGE - FADE)) / (FADE * 0.7)));
   const alpha = enter * exit * fadeOut;
   if (alpha <= 0.001) {
@@ -564,13 +770,14 @@ export default defineScene({
       markers: cues,
       theme: mapStylePresets.print,
       attribution: false,
+      look: filmLook({ bloomThreshold: 1.15, halationThreshold: 1.05 }),
       camera: [
-        [0, focus([144.95995, -37.8176], 24000)],
-        ['midnight', focus([144.9602, -37.81755], 25600)],
-        ['blueprint', focus([144.9606, -37.81745], 27200)],
-        ['terracotta', focus([144.961, -37.81738], 28800)],
-        ['neon', focus([144.9602, -37.81735], 31200)],
-        ['outro', focus([144.95995, -37.8176], 24000)],
+        [0, focus([144.9597, -37.81768], 24000)],
+        ['midnight', focus([144.96015, -37.81752], 26800)],
+        ['blueprint', focus([144.9606, -37.81744], 29400)],
+        ['terracotta', focus([144.961, -37.81736], 31400)],
+        ['neon', focus([144.9602, -37.8173], 33200)],
+        ['outro', focus([144.95995, -37.8176], 24600)],
       ],
       render: [
         (f) => {

@@ -11,7 +11,7 @@ const data = datasets(import.meta.url);
 export const basemap = data.osmBasemap({
   bbox: STREET_BBOX,
   layers: ['green', 'water', 'building', 'road_major', 'road_minor', 'road_path', 'rail'],
-  simplify: true,
+  simplify: false,
   endpoint: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 });
 
