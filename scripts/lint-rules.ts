@@ -15,7 +15,6 @@ const SCAN_DIRS = [
   'videos/south-korea',
   'videos/singapore',
   'videos/map-starter',
-  'videos/genshin-visions-port',
   'examples',
   'tests',
 ];
@@ -114,6 +113,32 @@ function lineIssues(file: string, pattern: RegExp, message: string): Issue[] {
   return issues;
 }
 
+function docstringIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    const source = read(file);
+    const pattern = /\/\*\*[\s\S]*?\*\//g;
+    let match = pattern.exec(source);
+    while (match) {
+      const content = match[0]
+        .slice(3, -2)
+        .split('\n')
+        .map((line) => line.replace(/^\s*\*\s?/, '').trim())
+        .filter(Boolean)
+        .join(' ');
+      if (!/^@layout\s+\S/.test(content)) {
+        const line = source.slice(0, match.index).split('\n').length;
+        issues.push({
+          file: `${file}:${line}`,
+          message: 'JSDoc/docstring block is banned; keep only the @layout header',
+        });
+      }
+      match = pattern.exec(source);
+    }
+  }
+  return issues;
+}
+
 function browserSafetyIssues(files: readonly string[]): Issue[] {
   const issues: Issue[] = [];
   for (const file of files) {
@@ -184,6 +209,7 @@ function main(): number {
   const files = sourceFiles(SCAN_DIRS);
   const issues = [
     ...layoutIssues(sourceFiles(LAYOUT_DIRS)),
+    ...docstringIssues(files),
     ...browserSafetyIssues(files),
     ...determinismIssues(files),
     ...forbiddenIssues(files),

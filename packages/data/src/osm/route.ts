@@ -1,6 +1,4 @@
-/**
- * @layout OSM route helpers: station lookup, segments, joins, and route-aware stop snapping
- */
+/** @layout OSM route helpers: station lookup, segments, joins, and route-aware stop snapping */
 
 import {
   type Attribution,
@@ -16,12 +14,6 @@ function stationIndex(route: OsmRoute, query: string): number {
   return route.stations.findIndex((station) => station.code === query || station.name === query);
 }
 
-/**
- * Find a station on a route by exact code or name; throws with the available stations.
- *
- * @param route Parsed OSM route.
- * @param query Station code or name.
- */
 export function findRouteStation(route: OsmRoute, query: string): OsmRouteStation {
   const index = stationIndex(route, query);
   if (index < 0) {
@@ -34,12 +26,6 @@ export function findRouteStation(route: OsmRoute, query: string): OsmRouteStatio
   return route.stations[index]!;
 }
 
-/**
- * Look up a station's location on a parsed OSM route by code or name.
- *
- * @param route Parsed OSM route.
- * @param query Station code or name.
- */
 export function routeStation(route: OsmRoute, query: string): LonLat {
   return findRouteStation(route, query).location;
 }
@@ -66,15 +52,6 @@ function routeCredits(route: OsmRoute): readonly Attribution[] {
   return attributionOf(route.path) ?? attributionOf(route) ?? [];
 }
 
-/**
- * Slice a route between two stations (codes or names), inclusive, always running from `from` to `to`.
- * Reverse direction slices the path backwards and reverses it so the result starts at `from`.
- * The returned `path` carries the route's attribution non-enumerably.
- *
- * @param route Parsed OSM route.
- * @param from Start station code or name.
- * @param to End station code or name.
- */
 export function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment {
   const startIndex = stationIndex(route, from);
   if (startIndex < 0) {
@@ -101,13 +78,10 @@ export function routeSegment(route: OsmRoute, from: string, to: string): OsmRout
   };
 }
 
-/** Options for `joinRoutes()`. */
 export interface JoinRoutesOptions {
-  /** Maximum gap between consecutive endpoints in degrees (default `1e-4` ≈ 11 m). */
   toleranceDeg?: number;
 }
 
-/** A route segment object (anything with a `path`) or a bare lon/lat path to join. */
 export type JoinRouteSegment = Pick<OsmRouteSegment, 'path'> | readonly LonLat[];
 
 function segmentPath(segment: JoinRouteSegment): readonly LonLat[] {
@@ -177,14 +151,6 @@ function checkJoinGap({
   }
 }
 
-/**
- * Concatenate route paths end-to-end, dropping the shared junction vertex; throws on gaps
- * naming both endpoints. The returned array carries the deduped source attribution
- * non-enumerably (and is assignable to `LonLat[]`).
- *
- * @param segments Route segments (with `path`) or bare lon/lat paths, in travel order.
- * @param options Join tolerance (default `toleranceDeg: 1e-4`; `0` requires exact matches).
- */
 export function joinRoutes(
   segments: readonly JoinRouteSegment[],
   options: JoinRoutesOptions = {},
@@ -211,27 +177,17 @@ export function joinRoutes(
   return attachAttribution(joined, collectRouteCredits(segments));
 }
 
-/** A named stop for the route-aware `routeStops()` in `@video/data`. */
 export interface RouteStopSpec {
-  /** Station code or name on the route (exact match). */
   station?: string;
-  /** Endpoint to use when `station` is missing from the route: `'first'` or `'last'`. */
   fallback?: 'first' | 'last';
-  /** Explicit stop location; overrides station lookup. */
   at?: LonLat;
-  /** Path to snap against (default: the route's `path`). */
   path?: readonly LonLat[];
-  /** Extra caller fields (e.g. `label`, `korean`, `latin`) are preserved in the result. */
   [key: string]: unknown;
 }
 
-/** Result of snapping a route stop onto the route path. */
 export interface RouteStopSnap {
-  /** Resolved stop location (station location or explicit `at`). */
   at: LonLat;
-  /** Nearest point on the snapped path. */
   location: LonLat;
-  /** Distance along the path as a fraction of total length, 0..1. */
   fraction: number;
 }
 
@@ -295,15 +251,6 @@ function isLonLatPath(route: OsmRoute | readonly LonLat[]): route is readonly Lo
   return Array.isArray(route);
 }
 
-/**
- * Route-aware stop snapping: each stop may name a station on the route (with optional
- * `'first'`/`'last'` fallback) or give an explicit `at`. Extra fields (`label`, `korean`,
- * `latin`, `fallback`, ...) are preserved in the result alongside `at`/`location`/`fraction`.
- * Also accepts a plain lon/lat path (same behavior as renderer `routeStops()`).
- *
- * @param route Parsed OSM route (or a bare lon/lat path).
- * @param stops Named stop specs keyed by caller name.
- */
 export function routeStops<const S extends Record<string, RouteStopSpec>>(
   route: OsmRoute | readonly LonLat[],
   stops: S,

@@ -1,17 +1,13 @@
-/**
- * @layout Built-in KIGAM rock categories, palette, and feature classifier
- */
+/** @layout Built-in KIGAM rock categories, palette, and feature classifier */
 
 import type { GeoJSONFeature, GeologyCategory } from '@video/renderer';
 
 import { isGraniteCode } from './units.ts';
 
-/** Named Jurassic granite units that get their own category and colour. */
 const NAMED_GRANITE_CODES: readonly string[] = ['Jbgr', 'Jsgr', 'Jdgr'];
 
 const NAMED_GRANITE_SET = new Set(NAMED_GRANITE_CODES);
 
-/** Category keys returned by `kigamCategory()` and used by `kigamCategories`. */
 export type KigamCategory =
   'Jbgr' | 'Jsgr' | 'Jdgr' | 'granite' | 'gneiss' | 'alluvium' | 'water' | 'other';
 
@@ -20,11 +16,6 @@ function propertyString(feature: GeoJSONFeature, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-/**
- * Built-in rock palette for KIGAM 1:50,000 lithology data, keyed by the categories
- * returned by `kigamCategory()`. Named Jurassic granites are warm and saturated,
- * basement and cover units muted; entries are in legend order.
- */
 export const kigamCategories: Record<KigamCategory, GeologyCategory> = {
   Jbgr: {
     label: 'Bukhansan biotite granite',
@@ -56,13 +47,6 @@ export const kigamCategories: Record<KigamCategory, GeologyCategory> = {
   other: { label: 'Other rocks', color: '#c2b8a4', stroke: 'rgba(28, 36, 48, 0.2)' },
 };
 
-/**
- * Classify a KIGAM lithology feature into one of the `kigamCategories` keys:
- * the three named Jurassic granites, other Jurassic granites, water, Quaternary
- * alluvium/fill, Precambrian gneiss, or everything else.
- *
- * @param feature Lithology feature with `{ code, era, … }` properties.
- */
 export function kigamCategory(feature: GeoJSONFeature): KigamCategory {
   const code = propertyString(feature, 'code');
   if (NAMED_GRANITE_SET.has(code)) {
@@ -84,11 +68,6 @@ export function kigamCategory(feature: GeoJSONFeature): KigamCategory {
   return 'other';
 }
 
-/**
- * Whether a KIGAM lithology feature belongs to one of the granite units.
- *
- * @param feature Lithology feature with a `code` property.
- */
 export function isGraniteFeature(feature: GeoJSONFeature): boolean {
   return isGraniteCode(propertyString(feature, 'code'));
 }

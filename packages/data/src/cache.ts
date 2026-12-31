@@ -1,22 +1,4 @@
-/**
- * @layout Disk/HTTP JSON cache shared by data loaders
- *
- * Cached data is stored as JSON on disk for Bun hosts (CLI, dev, build, tests) and
- * served from a URL in the browser preview. Missing caches are fetched through the
- * loader's `fetchFresh` callback, written to disk, and reused on later loads.
- *
- * Loaders that pass request `params` write a metadata envelope
- * (`{ cache: { format, version, kind, params }, data }`) so a cache created for a
- * different bbox, layer set, relation id, or option set is detected and refetched.
- * New envelopes also record additive metadata (`fetchedAt`, `source`, `bytes`, and
- * optional `etag`, `lastModified`, `specVersion`); older caches without those fields
- * keep working. Legacy cache files without an envelope are still accepted after
- * structural validation with a one-time warning, so existing local caches keep working.
- *
- * Cache policy options cover explicit `refresh`, `offline` mode (also
- * `VIDEO_DATA_OFFLINE=1`), `ttlMs` staleness revalidation, `optional`/`fallback`
- * failure absorption, and stale-cache fallback when refetching fails.
- */
+/** @layout Disk/HTTP JSON cache shared by data loaders */
 
 import {
   dataCacheReadPaths,
@@ -24,63 +6,38 @@ import {
   writeDataCache,
 } from '@video/renderer/data-store';
 
-/** Format marker stored in metadata-aware cache files. */
 export const CACHE_FORMAT = 'video-data-cache';
-/** Metadata schema version stored in metadata-aware cache files. */
 export const CACHE_VERSION = 1;
 
-/** Loader-defined request parameters stored alongside cached data. */
 export type CacheParams = Record<string, unknown>;
 
-/** Metadata stored in a cache file to validate it against the current request. */
 export interface CacheMetadata {
-  /** Always `'video-data-cache'`. */
   format: typeof CACHE_FORMAT;
-  /** Metadata schema version (`1`). */
   version: number;
-  /** Human-readable data kind, e.g. `'OSM basemap'`. */
   kind: string;
-  /** Request parameters used to produce the cached data. */
   params: CacheParams;
-  /** ISO-8601 fetch time (additive, optional). */
   fetchedAt?: string;
-  /** Upstream URL or source identifier (additive, optional). */
   source?: string;
-  /** Payload JSON size in bytes (additive, optional). */
   bytes?: number;
-  /** HTTP ETag of the fetched payload (optional). */
   etag?: string;
-  /** HTTP Last-Modified header (optional). */
   lastModified?: string;
-  /** Payload/spec version written by the dataset (optional). */
   specVersion?: number;
 }
 
-/** Additive metadata written into new cache envelopes. */
 export interface CacheEnvelopeMeta {
-  /** ISO-8601 fetch time. */
   fetchedAt?: string;
-  /** Upstream URL or source identifier. */
   source?: string;
-  /** Payload JSON size in bytes. */
   bytes?: number;
-  /** HTTP ETag from the upstream response. */
   etag?: string;
-  /** HTTP Last-Modified from the upstream response. */
   lastModified?: string;
-  /** Payload/spec version written by the dataset. */
   specVersion?: number;
 }
 
-/** JSON wrapper written for metadata-aware caches. */
 export interface CacheEnvelope<T = unknown> {
-  /** Format, version, kind, request params, and additive metadata. */
   cache: CacheMetadata;
-  /** Cached payload. */
   data: T;
 }
 
-/** Failure codes reported by cache loads and `DatasetError`. */
 export type CacheErrorCode =
   | 'missing-cache'
   | 'offline-miss'
@@ -89,9 +46,7 @@ export type CacheErrorCode =
   | 'upstream-failed'
   | 'timeout';
 
-/** Cache load error carrying a machine-readable failure code. */
 export class CacheLoadError extends Error {
-  /** Failure code. */
   readonly code: CacheErrorCode;
 
   constructor(message: string, init: { code: CacheErrorCode; cause?: unknown }) {
@@ -101,32 +56,15 @@ export class CacheLoadError extends Error {
   }
 }
 
-/** Progress event emitted during cache loads. */
 export interface CacheProgressEvent {
-  /** Data kind. */
   kind: string;
-  /** Human label (defaults to kind). */
   label: string;
-  /** Current load state. */
   state: 'cached' | 'fetching' | 'fetched' | 'revalidated' | 'stale' | 'failed' | 'skipped';
-  /** Elapsed milliseconds for fetch steps. */
   ms?: number;
-  /** Payload size in bytes when known. */
   bytes?: number;
-  /** Resolved cache path or URL. */
   cache?: string;
 }
 
-/**
- * Resolve the `src/data/` directory URL of the video project containing `metaUrl`.
- * Works from any module under the project's `src/` tree (`src/scene.ts` or
- * `src/data/line4.ts`).
- *
- * Throws when `metaUrl` has no `/src/` segment, so a module placed outside the
- * project's `src/` directory fails fast in Bun instead of only in the browser.
- *
- * @param metaUrl Usually `import.meta.url` of the calling module.
- */
 export function dataDir(metaUrl: string | URL): URL {
   const href = metaHref(metaUrl);
   const withoutQuery = href.split(/[?#]/, 1)[0] ?? href;
@@ -146,15 +84,6 @@ export function dataDir(metaUrl: string | URL): URL {
   }
 }
 
-/**
- * Resolve a cache file under the project's `src/data/` directory.
- * `name` is relative to `src/data/` (e.g. `'geology.json'`, `'ktx/region.json'`).
- *
- * Throws for absolute paths, URL schemes, `..` escapes, or module URLs outside `src/`.
- *
- * @param name File name relative to `src/data/`.
- * @param metaUrl Usually `import.meta.url` of the calling module.
- */
 export function dataFile(name: string, metaUrl: string | URL): URL {
   const trimmed = name.trim();
   if (trimmed.length === 0) {
@@ -175,70 +104,29 @@ export function dataFile(name: string, metaUrl: string | URL): URL {
   return file;
 }
 
-/** Options shared by cached JSON loaders. */
 export interface CacheOptions {
-  /**
-   * Cache file path or URL (Bun) / fallback URL (browser). Use
-   * `dataFile('name.json', import.meta.url)` so it lives under `src/data/` and is
-   * served by the browser preview and static build. Required unless `dir` is given.
-   */
   cache?: string | URL;
-  /**
-   * Cache directory URL (e.g. `dataDir(import.meta.url)`) used with the loader's default
-   * filename when `cache` is omitted. `cache` wins when both are set.
-   */
   dir?: string | URL;
-  /**
-   * URL to fetch the cached JSON from in the browser (default: `cache` when it is an
-   * http(s) URL, otherwise the `/src/data/<file>` path for caches under `src/data/`).
-   */
   url?: string;
-  /** Refetch from the network even when the cache exists (default false). */
   refresh?: boolean;
-  /**
-   * Request parameters stored with a new cache and compared against existing
-   * metadata. A mismatch triggers a refetch (Bun) or stale refresh (browser).
-   * Legacy cache files without metadata are accepted with a one-time warning.
-   */
   params?: CacheParams;
-  /** Structural validation for cached data; returning false refetches (or refreshes in the browser). */
   validate?: (data: unknown) => boolean;
-  /** Structural validation for legacy cache files without metadata (default: `validate`). */
   validateLegacy?: (data: unknown) => boolean;
-  /** Human-readable label used in errors and progress. */
   label?: string;
-  /** Never touch the network; use only a valid cache (`VIDEO_DATA_OFFLINE=1` also enables). */
   offline?: boolean;
-  /** Revalidate when cached payload metadata is older than `ttlMs` ms. */
   ttlMs?: number;
-  /** Return an existing stale cache when refetching fails (default true). */
   staleFallback?: boolean;
-  /** Upstream URL recorded in new cache metadata. */
   source?: string;
-  /** Payload/spec version recorded in metadata and compared on read. */
   specVersion?: number;
-  /** Resolve to `undefined` (warn once) instead of throwing on failure. */
   optional?: boolean;
-  /** Resolve to this value (warn once) instead of throwing on failure. */
   fallback?: unknown;
-  /** Progress callback for loaders and prefetch tools. */
   onProgress?: (event: CacheProgressEvent) => void;
 }
 
-/** Resolved cache location passed to `loadCachedJson()`. */
 export interface ResolvedCacheOptions extends CacheOptions {
-  /** Resolved cache file path or URL. */
   cache: string | URL;
 }
 
-/**
- * Resolve `cache` or `dir` + default filename for a loader.
- * `cache` wins when both are set.
- *
- * @param options Cache options from the loader call.
- * @param defaultName Default filename under `dir` (e.g. `'geology.json'`).
- * @param owner Loader name shown in the missing-location error.
- */
 export function resolveCacheLocation(
   options: CacheOptions,
   defaultName: string,
@@ -255,28 +143,18 @@ export function resolveCacheLocation(
   );
 }
 
-/** Hint passed to a cached loader's fresh-fetch callback. */
 export interface FetchHint {
-  /** True when a cached JSON file already exists on disk (possibly stale or refreshing). */
   cached: boolean;
-  /** Conditional-request hints from existing cache metadata, when present. */
   revalidate?: { etag?: string; lastModified?: string };
-  /** Existing cache metadata when a cache file was read. */
   metadata?: CacheMetadata;
 }
 
-/** Fresh-data callback for a cached loader; `hint.cached` reports an existing cache file. */
 export type CachedFetcher<T> = (hint: FetchHint) => Promise<T>;
 
-/** Cached load result with provenance metadata. */
 export interface CachedLoadResult<T> {
-  /** Loaded payload. */
   data: T;
-  /** True when the payload came from an existing cache (or stale fallback). */
   fromCache: boolean;
-  /** Cache metadata of the file read or written. */
   metadata?: CacheMetadata;
-  /** True when `optional`/`fallback` absorbed a failure. */
   failed?: boolean;
 }
 
@@ -616,11 +494,6 @@ function warnOnceFailure(kind: string, options: CacheOptions, error: unknown): v
   );
 }
 
-/**
- * Serialize JSON with recursively sorted keys so equal params hash identically.
- *
- * @param value Value to serialize.
- */
 export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(stableStringify).join(',')}]`;
@@ -1223,14 +1096,6 @@ async function loadCachedBun<T>(
   }
 }
 
-/**
- * Load cached JSON with full cache policy (memo, refresh/offline env, ttlMs, stale
- * fallback, optional/fallback) and return the payload plus cache metadata.
- *
- * @param kind Human-readable data kind (e.g. "OSM basemap").
- * @param options Cache location, request metadata, and policy options.
- * @param fetchFresh Fetches fresh data from the upstream source.
- */
 export async function loadCachedJsonWithMeta<T>(
   kind: string,
   options: ResolvedCacheOptions,
@@ -1251,18 +1116,6 @@ export async function loadCachedJsonWithMeta<T>(
   return loadCachedBun<T>({ runtime, kind, options, key }, fetchFresh);
 }
 
-/**
- * Load cached JSON in the browser, refreshing stale caches through the host dev server.
- *
- * When the cached file fails metadata or structural validation, the loader POSTs the
- * same URL so the renderer dev server can re-run the scene loaders in Bun (which
- * refetch stale data), then returns the regenerated JSON. Static hosts without the
- * refresh endpoint fall back to the stale cache with a warning. `offline: true` skips
- * the refresh request and reports `offline-miss` for missing or stale caches.
- *
- * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
- * @param options Cache URL, request metadata, and validation options.
- */
 export async function loadBrowserCachedJson<T = unknown>(
   kind: string,
   options: CacheOptions,
@@ -1287,14 +1140,6 @@ const ENVELOPE_EXTRA_KEYS = [
   'specVersion',
 ] as const;
 
-/**
- * Wrap cached data in a metadata envelope for tools that write caches directly.
- *
- * @param kind Human-readable data kind (e.g. `'OSM basemap'`).
- * @param params Request parameters identifying the cached data.
- * @param data Payload to wrap.
- * @param extra Optional additive metadata (`fetchedAt`, `source`, `bytes`, `etag`, `lastModified`, `specVersion`).
- */
 export function createCacheEnvelope<T>(
   kind: string,
   params: CacheParams,
@@ -1313,21 +1158,6 @@ export function createCacheEnvelope<T>(
   return { cache, data };
 }
 
-/**
- * Load JSON from a cache, fetching and writing it first when missing.
- *
- * When `options.params` is set, new cache files store metadata and existing metadata
- * is compared against the requested parameters; mismatches refetch. Legacy files
- * without metadata are accepted after structural validation with a one-time warning.
- * Resolved values are memoized per kind, cache location, URL, parameters, and spec
- * version, so repeated loads avoid re-reading and re-parsing the cache file;
- * `refresh: true` bypasses the memo and rewrites it.
- *
- * @param kind Human-readable data kind used in error messages (e.g. "OSM basemap").
- * @param options Cache location, request metadata, and refresh options.
- * @param fetchFresh Fetches fresh data from the upstream source; `hint.cached` is true
- * when a cache file already exists (loaders can shorten their retry budget then).
- */
 export async function loadCachedJson<T>(
   kind: string,
   options: ResolvedCacheOptions,
@@ -1336,18 +1166,11 @@ export async function loadCachedJson<T>(
   return (await loadCachedJsonWithMeta(kind, options, fetchFresh)).data;
 }
 
-/**
- * Register a callback run by `clearCacheMemo()`.
- *
- * @param listener Callback invoked when the memo clears.
- * @returns Unsubscribe function.
- */
 export function onCacheMemoClear(listener: () => void): () => void {
   clearListeners.add(listener);
   return () => clearListeners.delete(listener);
 }
 
-/** Clear memoized resolved cache values, one-time warnings, and registered clear listeners. */
 export function clearCacheMemo(): void {
   resolvedMemo.clear();
   legacyWarned.clear();

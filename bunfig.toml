@@ -1,6 +1,4 @@
 [lint]
-ignorePatterns = ["videos/genshin-visions/**"]
-
 # Power of 10 in spirit: explicit control flow, bounded functions and parameters.
 [lint.rules]
 "eslint/curly" = ["error", "all"]
@@ -20,9 +18,4 @@ singleQuote = true
 semi = true
 trailingComma = "all"
 sortImports = true
-ignorePatterns = [
-  "videos/genshin-visions/**",
-  "videos/south-korea/src/data/basemap.json",
-  "docs/**",
-  "**/sources.generated.ts",
-]
+ignorePatterns = ["videos/south-korea/src/data/basemap.json", "docs/**", "**/sources.generated.ts"]

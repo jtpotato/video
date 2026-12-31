@@ -1,10 +1,7 @@
-/**
- * @layout Granite unit set and legend aggregation for KIGAM geology data
- */
+/** @layout Granite unit set and legend aggregation for KIGAM geology data */
 
 import type { GeoJSONFeatureCollection, GeoJSONGeometry, LonLat } from '@video/renderer';
 
-/** Unit codes for the Jurassic granites that form Seoul's mountains. */
 export const GRANITE_UNIT_CODES: readonly string[] = [
   'Jbgr',
   'Jsgr',
@@ -21,30 +18,17 @@ const GRANITE_CODES = new Set(GRANITE_UNIT_CODES);
 const KM_PER_DEGREE_LAT = 110.574;
 const KM_PER_DEGREE_LON = 111.32;
 
-/**
- * Whether a KIGAM unit code is one of the granite units highlighted for Seoul.
- *
- * @param code KIGAM unit code (e.g. `Jbgr`), or undefined.
- */
 export function isGraniteCode(code: string | undefined): boolean {
   return code !== undefined && GRANITE_CODES.has(code);
 }
 
-/** One unit aggregated from every polygon that shares a KIGAM unit code. */
 export interface GeologyUnitSummary {
-  /** Unit code (`기호`), e.g. `Jbgr`. */
   code: string;
-  /** Geological era. */
   era?: string;
-  /** Lithology / formation. */
   lithology?: string;
-  /** Representative rock type. */
   rock?: string;
-  /** Map sheet names this unit appears on. */
   sheets: string[];
-  /** Total mapped area in square kilometres. */
   areaKm2: number;
-  /** Whether this is a highlighted granite unit. */
   granite: boolean;
 }
 
@@ -121,12 +105,6 @@ function mergeFeature(
   units.set(code, unit);
 }
 
-/**
- * Aggregate lithology polygons into a legend: one entry per unit code with its
- * description, total area, map sheets, and whether it is a highlighted granite.
- *
- * @param lithology Lithology FeatureCollection returned by `loadGeology()` or `fetchKigamGeology()`.
- */
 export function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[] {
   const units = new Map<string, MutableUnit>();
   for (const feature of lithology.features) {

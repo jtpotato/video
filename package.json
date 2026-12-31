@@ -9,7 +9,6 @@
   "workspaces": [
     "packages/*",
     "videos/*",
-    "!videos/genshin-visions",
     "demos"
   ],
   "scripts": {

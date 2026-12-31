@@ -1,11 +1,4 @@
-/**
- * @layout Test helpers for dataset fixtures and cache presence checks
- *
- * Browser-safe entry (`@video/data/testing`): `fixture()` tags synthetic data with
- * attribution and provenance so scene overrides keep the loader's type and renderer
- * auto-credit works; `hasCaches()` checks descriptor cache files on Node/Bun via
- * `process.getBuiltinModule('node:fs')` (no static Node imports).
- */
+/** @layout Test helpers for dataset fixtures and cache presence checks */
 
 import type { Attribution } from '@video/renderer';
 
@@ -17,9 +10,7 @@ import {
   type DatasetProvenance,
 } from './dataset.ts';
 
-/** Options for `hasCaches()`. */
 export interface HasCachesOptions {
-  /** Directory containing cache files; defaults to each descriptor's resolved cache location. */
   root?: string | URL;
 }
 
@@ -90,14 +81,6 @@ function cachePathFor(
   return toPath(meta.cache, modules);
 }
 
-/**
- * Tag synthetic test data with attribution and fixture provenance, matching the shape
- * of a resolved dataset value so `resolveScene({ data })` overrides type-check and
- * renderer auto-credit keeps working.
- *
- * @param value Synthetic payload (object or array).
- * @param attribution Attribution entries credited to the fixture.
- */
 export function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T> {
   const credits = attribution.map((entry) => ({ ...entry }));
   const tagged = (
@@ -114,13 +97,6 @@ export function fixture<T>(value: T, attribution: readonly Attribution[] = []): 
   return attachProvenance(tagged, provenance);
 }
 
-/**
- * True when every file-backed dataset descriptor's cache file exists (bundled and
- * derived descriptors are skipped). Test-only: requires a Node/Bun runtime.
- *
- * @param data Record of dataset descriptors keyed like scene data.
- * @param options Optional cache directory root override.
- */
 export function hasCaches(
   data: Record<string, Dataset<unknown>>,
   options: HasCachesOptions = {},
