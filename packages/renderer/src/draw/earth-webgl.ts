@@ -6,44 +6,51 @@ import type { RasterPixels } from '../core/raster.ts';
 import type { LonLat } from '../map/projection.ts';
 import type { EarthSource, EarthView } from './earth.ts';
 import { viewVector } from './globe.ts';
+import { type UniformLookup, uniformNames } from './shaders/contract.ts';
+import { SHADER_CONTRACTS } from './shaders/contracts.ts';
+import {
+  ATMO_SOFT_END,
+  ATMO_SOFT_START,
+  DAY_SOFT_END,
+  DIRECT_POWER,
+  GLINT_GAIN,
+  GLINT_LOW,
+  GLINT_OCEAN_GAIN,
+  GLINT_POWER,
+  GLOW_GAIN,
+  HALO_GAIN,
+  HALO_GATE_HIGH,
+  HALO_GATE_LOW,
+  HALO_LIT_HIGH,
+  HALO_LIT_LOW,
+  HALO_MIN_WIDTH,
+  HALO_PAD,
+  HALO_SUN_HIGH,
+  HALO_SUN_LOW,
+  HAZE_GAIN,
+  HAZE_OFFSET,
+  HAZE_TAU,
+  LIMB_POWER,
+  NIGHT_SOFT_END,
+  NIGHT_SOFT_START,
+  PHASE_GAIN,
+  PI,
+  SUN_DIR_MIN,
+  TWILIGHT_BUMP,
+  TWILIGHT_COLOR,
+  TWILIGHT_GAIN,
+  WARM_SPAN,
+} from './shaders/params.ts';
+import { EARTH_FRAG, FULLSCREEN_VERT } from './shaders/sources.generated.ts';
+
+export const EARTH_VERTEX = FULLSCREEN_VERT;
+export const EARTH_FRAGMENT = EARTH_FRAG;
+
+type EarthUniform = UniformLookup<(typeof SHADER_CONTRACTS)['earth.frag.glsl']>;
 
 const DEG = Math.PI / 180;
-const PI_LITERAL = '3.141592653589793';
-const TAU_LITERAL = '6.283185307179586';
 const GLOW_SHIFT = 4;
-const GLOW_LOD = 4;
 const MAX_TEXTURE_WIDTH = 4096;
-const HALO_PAD = 1.5;
-const HALO_MIN_WIDTH = 1;
-const SUN_DIR_MIN = 0.001;
-
-const DIRECT_POWER = 0.78;
-const DAY_SOFT_END = 1.8;
-const NIGHT_SOFT_START = 2.2;
-const NIGHT_SOFT_END = 0.4;
-const WARM_SPAN = 3;
-const TWILIGHT_BUMP = 4;
-const TWILIGHT_GAIN = 0.14;
-const TWILIGHT_COLOR: readonly [number, number, number] = [1.15, 0.55, 0.32];
-const GLOW_GAIN = 0.85;
-const HAZE_TAU = 0.085;
-const HAZE_OFFSET = 0.12;
-const HAZE_GAIN = 0.5;
-const PHASE_GAIN = 0.75;
-const ATMO_SOFT_START = 2;
-const ATMO_SOFT_END = 2.4;
-const GLINT_POWER = 48;
-const GLINT_OCEAN_GAIN = 3;
-const GLINT_LOW = 0.12;
-const GLINT_GAIN: readonly [number, number, number] = [1.25, 1.16, 0.98];
-const HALO_GAIN = 0.2;
-const HALO_GATE_LOW = -0.2;
-const HALO_GATE_HIGH = 0.35;
-const HALO_LIT_LOW = 0.35;
-const HALO_LIT_HIGH = 0.65;
-const HALO_SUN_LOW = -0.35;
-const HALO_SUN_HIGH = 0.25;
-const LIMB_POWER = 2;
 
 export const EARTH_SUN_COLOR: readonly [number, number, number] = [1.3, 1.27, 1.22];
 export const EARTH_SUN_WARM: readonly [number, number, number] = [1.3, 0.86, 0.58];
@@ -464,119 +471,6 @@ function glowRaster(raster: RasterPixels): RasterPixels {
   return glow;
 }
 
-export const EARTH_VERTEX = `#version 300 es
-void main() {
-  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`;
-
-function glslNumber(value: number): string {
-  return Number.isInteger(value) ? `${value}.0` : `${value}`;
-}
-
-export const EARTH_FRAGMENT = `#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform vec2 uCenter;
-uniform float uFocal;
-uniform float uDist;
-uniform float uCenterLon;
-uniform vec2 uCenterLat;
-uniform vec2 uTilt;
-uniform vec3 uSun;
-uniform vec3 uSunColor;
-uniform vec3 uSunWarm;
-uniform vec3 uAir;
-uniform vec3 uNightTint;
-uniform sampler2D uDay;
-uniform sampler2D uNight;
-uniform float uDayGain;
-uniform float uNightGain;
-uniform float uAmbient;
-uniform float uAtmosphere;
-uniform float uLimb;
-uniform float uHalo;
-uniform float uSoft;
-uniform float uGlint;
-uniform float uBloom;
-out vec4 o;
-
-vec2 earthUV(vec3 n) {
-  float wx = uTilt.x * n.x + uTilt.y * n.y;
-  float wy = -uTilt.y * n.x + uTilt.x * n.y;
-  float sinPhi = uCenterLat.x * wy + uCenterLat.y * n.z;
-  float cosDelta = -uCenterLat.y * wy + uCenterLat.x * n.z;
-  float lat = asin(clamp(sinPhi, -1.0, 1.0));
-  float lon = uCenterLon + atan(wx, cosDelta);
-  return vec2(0.5 + lon / ${TAU_LITERAL}, 0.5 - lat / ${PI_LITERAL});
-}
-
-void main() {
-  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec2 d = p - uCenter;
-  float rho = length(d);
-  float sil = uFocal / sqrt(uDist * uDist - 1.0);
-  float haloW = max(sil * uHalo, ${glslNumber(HALO_MIN_WIDTH)});
-  if (rho > sil + haloW + ${glslNumber(HALO_PAD)}) {
-    o = vec4(0.0);
-    return;
-  }
-  vec2 dc = rho > sil ? d * (sil * 0.999 / rho) : d;
-  vec3 rd = normalize(vec3(dc.x / uFocal, -dc.y / uFocal, -1.0));
-  float b = uDist * rd.z;
-  float disc = b * b - (uDist * uDist - 1.0);
-  float t = -b - sqrt(max(disc, 0.0));
-  vec3 hit = vec3(0.0, 0.0, uDist) + t * rd;
-  vec3 n = normalize(hit);
-  vec2 uv = earthUV(n);
-  vec2 dux = dFdx(uv);
-  vec2 duy = dFdy(uv);
-  dux.x = fract(dux.x + 0.5) - 0.5;
-  duy.x = fract(duy.x + 0.5) - 0.5;
-  vec3 day = textureGrad(uDay, uv, dux, duy).rgb;
-  vec3 night = textureGrad(uNight, uv, dux, duy).rgb;
-  vec3 glowTex = textureLod(uNight, uv, ${glslNumber(GLOW_LOD)}).rgb;
-  float c = dot(n, uSun);
-  float w = max(uSoft, 0.0005);
-  float dayVis = smoothstep(-w, w * ${glslNumber(DAY_SOFT_END)}, c);
-  float direct = pow(max(c, 0.0), ${glslNumber(DIRECT_POWER)});
-  float nightVis = 1.0 - smoothstep(-w * ${glslNumber(NIGHT_SOFT_START)}, w * ${glslNumber(NIGHT_SOFT_END)}, c);
-  float glowBump = dayVis * (1.0 - dayVis) * ${glslNumber(TWILIGHT_BUMP)};
-  vec3 sunTint = mix(uSunWarm, uSunColor, smoothstep(0.0, w * ${glslNumber(WARM_SPAN)}, c));
-  float sunlit = uAmbient + (1.0 - uAmbient) * direct;
-  float dayScale = dayVis * sunlit * uDayGain;
-  float warmScale = glowBump * ${glslNumber(TWILIGHT_GAIN)} * uDayGain;
-  float nightScale = nightVis * uNightGain;
-  float glowScale = nightScale * uBloom * ${glslNumber(GLOW_GAIN)};
-  vec3 col = day * (dayScale * sunTint);
-  col += day * (warmScale * vec3(${TWILIGHT_COLOR[0]}, ${TWILIGHT_COLOR[1]}, ${TWILIGHT_COLOR[2]}));
-  col += night * (uNightTint * nightScale);
-  col += glowTex * (uNightTint * glowScale);
-  float mu = max(dot(n, -rd), 0.0);
-  float haze = 1.0 - exp(-${glslNumber(HAZE_TAU)} * (1.0 / (mu + ${glslNumber(HAZE_OFFSET)})) * uAtmosphere);
-  float sunDotRd = max(dot(uSun, rd), 0.0);
-  float phase = ${glslNumber(PHASE_GAIN)} * (1.0 + sunDotRd * sunDotRd);
-  float atmoLit = smoothstep(-w * ${glslNumber(ATMO_SOFT_START)}, w * ${glslNumber(ATMO_SOFT_END)}, c);
-  vec3 air = uAir * (haze * phase * atmoLit * ${glslNumber(HAZE_GAIN)});
-  vec3 refl = 2.0 * c * n - uSun;
-  float spec = pow(max(dot(refl, -rd), 0.0), ${glslNumber(GLINT_POWER)});
-  float ocean = clamp((day.b - max(day.r, day.g)) * ${glslNumber(GLINT_OCEAN_GAIN)}, 0.0, 1.0);
-  float glint = spec * ocean * uGlint * dayVis * smoothstep(0.0, ${glslNumber(GLINT_LOW)}, c);
-  float darken = 1.0 - uLimb * pow(1.0 - max(n.z, 0.0), ${glslNumber(LIMB_POWER)});
-  col = col * darken + air + vec3(${GLINT_GAIN[0]}, ${GLINT_GAIN[1]}, ${GLINT_GAIN[2]}) * glint;
-  float cover = clamp(sil - rho + 0.5, 0.0, 1.0);
-  float haloA = 0.0;
-  if (rho > sil) {
-    float falloff = clamp(1.0 - (rho - sil) / haloW, 0.0, 1.0);
-    float sunLen = max(length(uSun.xy), ${glslNumber(SUN_DIR_MIN)});
-    float facing = dot(d, vec2(uSun.x, -uSun.y)) / (max(rho, 0.0001) * sunLen);
-    float gate = smoothstep(${glslNumber(HALO_GATE_LOW)}, ${glslNumber(HALO_GATE_HIGH)}, facing);
-    float lit = ${glslNumber(HALO_LIT_LOW)} + ${glslNumber(HALO_LIT_HIGH)} * smoothstep(${glslNumber(HALO_SUN_LOW)}, ${glslNumber(HALO_SUN_HIGH)}, uSun.z);
-    haloA = falloff * falloff * ${glslNumber(HALO_GAIN)} * gate * lit * uAtmosphere;
-  }
-  o = vec4(col * cover + uAir * haloA, max(cover, haloA));
-}`;
-
 interface EarthGpuState {
   gl: WebGL2RenderingContext;
   program: WebGLProgram;
@@ -590,32 +484,6 @@ interface EarthGpuState {
   aniso?: EXT_texture_filter_anisotropic;
   disposed: boolean;
 }
-
-const UNIFORM_NAMES = [
-  'uRes',
-  'uCenter',
-  'uFocal',
-  'uDist',
-  'uCenterLon',
-  'uCenterLat',
-  'uTilt',
-  'uSun',
-  'uSunColor',
-  'uSunWarm',
-  'uAir',
-  'uNightTint',
-  'uDay',
-  'uNight',
-  'uDayGain',
-  'uNightGain',
-  'uAmbient',
-  'uAtmosphere',
-  'uLimb',
-  'uHalo',
-  'uSoft',
-  'uGlint',
-  'uBloom',
-];
 
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
@@ -697,7 +565,7 @@ function createGpuState(canvas: HTMLCanvasElement): EarthGpuState {
     throw new Error('earth-webgl: vertex array allocation failed');
   }
   const uniforms = new Map<string, WebGLUniformLocation | null>();
-  for (const name of UNIFORM_NAMES) {
+  for (const name of uniformNames(SHADER_CONTRACTS['earth.frag.glsl'])) {
     uniforms.set(name, gl.getUniformLocation(program, name));
   }
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic') ?? undefined;
@@ -860,7 +728,7 @@ function textureFor(state: EarthGpuState, source: EarthSource): WebGLTexture {
   return uploadRaster(state, source);
 }
 
-function uniformOf(state: EarthGpuState, name: string): WebGLUniformLocation | null {
+function uniformOf(state: EarthGpuState, name: EarthUniform): WebGLUniformLocation | null {
   return state.uniforms.get(name) ?? null;
 }
 

@@ -541,30 +541,30 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth-webgl.ts`
 
-- `function createEarthRenderer(canvas: HTMLCanvasElement): EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L965)
-- `function drawEarthWebgl(frame: Frame, scene: EarthGpuScene): boolean` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L1003)
-- `const EARTH_AIR_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L50)
-- `const EARTH_DEFAULT_GLINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L53)
-- `const EARTH_DEFAULT_SOFTNESS` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L52)
-- `const EARTH_FRAGMENT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L477)
-- `const EARTH_NIGHT_TINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L51)
-- `const EARTH_SUN_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L48)
-- `const EARTH_SUN_WARM` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L49)
-- `const EARTH_VERTEX` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L467)
-- `function earthFocalLength(view: EarthView): number` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L127)
-- `interface EarthGpuBox` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L68)
-- `interface EarthGpuScene` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L75)
-- `interface EarthGpuStyle` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L55)
-- `function earthLighting(cosSun: number, soft: number): EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L178)
-- `interface EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L94)
-- `function earthLonLatToNormal(view: EarthView, lonLat: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L159)
-- `function earthNormalToLonLat(view: EarthView, normal: Vec3): LonLat` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L168)
-- `interface EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L109)
-- `function earthRayHit(view: EarthView, x: number, y: number): EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L131)
-- `interface EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L86)
-- `interface EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L121)
-- `interface EarthShadeInputs` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L101)
-- `function shadeEarthPixel(input: EarthShadeInputs, x: number, y: number): EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L186)
+- `function createEarthRenderer(canvas: HTMLCanvasElement): EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L833)
+- `function drawEarthWebgl(frame: Frame, scene: EarthGpuScene): boolean` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L871)
+- `const EARTH_AIR_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L57)
+- `const EARTH_DEFAULT_GLINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L60)
+- `const EARTH_DEFAULT_SOFTNESS` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L59)
+- `const EARTH_FRAGMENT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L47)
+- `const EARTH_NIGHT_TINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L58)
+- `const EARTH_SUN_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L55)
+- `const EARTH_SUN_WARM` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L56)
+- `const EARTH_VERTEX` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L46)
+- `function earthFocalLength(view: EarthView): number` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L134)
+- `interface EarthGpuBox` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L75)
+- `interface EarthGpuScene` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L82)
+- `interface EarthGpuStyle` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L62)
+- `function earthLighting(cosSun: number, soft: number): EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L185)
+- `interface EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L101)
+- `function earthLonLatToNormal(view: EarthView, lonLat: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L166)
+- `function earthNormalToLonLat(view: EarthView, normal: Vec3): LonLat` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L175)
+- `interface EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L116)
+- `function earthRayHit(view: EarthView, x: number, y: number): EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L138)
+- `interface EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L93)
+- `interface EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L128)
+- `interface EarthShadeInputs` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L108)
+- `function shadeEarthPixel(input: EarthShadeInputs, x: number, y: number): EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L193)
 
 ### `packages/renderer/src/draw/earth.ts`
 
@@ -616,9 +616,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film-webgl.ts`
 
-- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L1164)
-- `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L152)
-- `type FilmGradeRequest` — [src](../../packages/renderer/src/draw/film-webgl.ts#L148)
+- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L911)
+- `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L164)
+- `type FilmGradeRequest` — [src](../../packages/renderer/src/draw/film-webgl.ts#L160)
 
 ### `packages/renderer/src/draw/film.ts`
 
@@ -736,6 +736,19 @@ Entry: `packages/renderer/src/index.ts`
 - `type RasterDrawOptions` — [src](../../packages/renderer/src/draw/raster.ts#L18)
 - `interface RasterStyle` — [src](../../packages/renderer/src/draw/raster.ts#L8)
 - `type Rgb` — [src](../../packages/renderer/src/draw/raster.ts#L20)
+
+### `packages/renderer/src/draw/shaders/contract.ts`
+
+- `type GlslBasicType` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L5)
+- `type GlslInterface` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L30)
+- `type GlslPrecision` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L3)
+- `type GlslType` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L28)
+- `function inputNames(contract: ShaderContract): string[]` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L51)
+- `interface ShaderContract` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L32)
+- `type ShaderContracts` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L38)
+- `type UniformLookup` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L45)
+- `function uniformNames(contract: ShaderContract): string[]` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L47)
+- `type UniformNames` — [src](../../packages/renderer/src/draw/shaders/contract.ts#L40)
 
 ### `packages/renderer/src/draw/shapes.ts`
 

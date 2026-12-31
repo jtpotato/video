@@ -14,8 +14,20 @@ import {
   signedCoC,
 } from '../core/photo.ts';
 import { type FilmFrame, type FilmLook, filmLook } from './film.ts';
-
-const DOF_SAMPLE_COUNT = 25;
+import { type UniformLookup } from './shaders/contract.ts';
+import { SHADER_CONTRACTS } from './shaders/contracts.ts';
+import { DOF_SAMPLE_COUNT } from './shaders/params.ts';
+import {
+  DOF_COMPOSITE_FRAG,
+  DOF_GATHER_FRAG,
+  FULLSCREEN_VERT,
+  GLOW_FRAG,
+  MID_FRAG,
+  OPTICS_FRAG,
+  OVERLAY_FRAG,
+  PIXELS_FRAG,
+  SHUTTER_FRAG,
+} from './shaders/sources.generated.ts';
 
 let cachedPattern: Float32Array | undefined;
 
@@ -181,20 +193,30 @@ interface ShutterBuffers {
   dirs: Float32Array;
 }
 
+type FilmShaderFile = keyof typeof SHADER_CONTRACTS;
+type FilmUniform<K extends FilmShaderFile> = UniformLookup<(typeof SHADER_CONTRACTS)[K]>;
+
+interface ProgramHandle<K extends FilmShaderFile> {
+  readonly program: WebGLProgram;
+  readonly file: K;
+}
+
+interface GraderPrograms {
+  shutter: ProgramHandle<'shutter.frag.glsl'>;
+  dofGather: ProgramHandle<'dof-gather.frag.glsl'>;
+  dofComposite: ProgramHandle<'dof-composite.frag.glsl'>;
+  glow: ProgramHandle<'glow.frag.glsl'>;
+  mid: ProgramHandle<'mid.frag.glsl'>;
+  optics: ProgramHandle<'optics.frag.glsl'>;
+  pixels: ProgramHandle<'pixels.frag.glsl'>;
+  overlay: ProgramHandle<'overlay.frag.glsl'>;
+}
+
 interface GraderState extends ShutterBuffers {
   gl: WebGL2RenderingContext;
   width: number;
   height: number;
-  programs: {
-    shutter: WebGLProgram;
-    dofGather: WebGLProgram;
-    dofComposite: WebGLProgram;
-    glow: WebGLProgram;
-    mid: WebGLProgram;
-    optics: WebGLProgram;
-    pixels: WebGLProgram;
-    overlay: WebGLProgram;
-  };
+  programs: GraderPrograms;
   vao: WebGLVertexArrayObject;
   source: WebGLTexture;
   overlay?: WebGLTexture;
@@ -209,290 +231,8 @@ interface GraderState extends ShutterBuffers {
   glow: Target;
   mid: Target;
   optics: Target;
-  programKeys: Map<WebGLProgram, string>;
   uniforms: Map<string, WebGLUniformLocation | null>;
 }
-
-const VERTEX = `#version 300 es
-void main() {
-  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`;
-
-const SHUTTER_FRAGMENT = `#version 300 es
-precision highp float;
-precision highp int;
-uniform sampler2D uSrc;
-uniform highp sampler2D uDepth;
-uniform vec2 uSize;
-uniform vec2 uWeave;
-uniform float uDepthScale;
-uniform float uMode;
-uniform vec4 uMapA[${SHUTTER_SAMPLE_COUNT}];
-uniform vec4 uMapT[${SHUTTER_SAMPLE_COUNT}];
-uniform vec4 uCenterFwd;
-uniform vec4 uCenterRight;
-uniform vec4 uCenterUp;
-uniform vec4 uCenterTarget;
-uniform vec4 uSampFwd[${SHUTTER_SAMPLE_COUNT}];
-uniform vec4 uSampRight[${SHUTTER_SAMPLE_COUNT}];
-uniform vec4 uSampUp[${SHUTTER_SAMPLE_COUNT}];
-uniform vec4 uSampTarget[${SHUTTER_SAMPLE_COUNT}];
-out vec4 o;
-
-float depthAt(vec2 p) {
-  return min(texture(uDepth, p / uSize).r * uDepthScale, 1e9);
-}
-
-vec3 sampleSrc(vec2 p) {
-  return texture(uSrc, (p - uWeave) / uSize).rgb;
-}
-
-void main() {
-  vec2 q = gl_FragCoord.xy;
-  vec3 sum = vec3(0.0);
-  float wsum = 0.0;
-  if (uMode < 0.5) {
-    for (int i = 0; i < ${SHUTTER_SAMPLE_COUNT}; i++) {
-      vec4 a = uMapA[i];
-      vec4 t = uMapT[i];
-      vec2 ps = vec2(a.x * q.x + a.y * q.y + t.x, a.z * q.x + a.w * q.y + t.y);
-      sum += sampleSrc(ps) * t.z;
-      wsum += t.z;
-    }
-  } else {
-    float d = clamp(depthAt(q), 0.0, 1e9);
-    float ux = (q.x - uSize.x * 0.5) / uCenterFwd.w;
-    float uy = (uSize.y * 0.5 - q.y) / uCenterFwd.w;
-    vec3 dir = uCenterFwd.xyz + uCenterRight.xyz * ux + uCenterUp.xyz * uy;
-    vec3 camPos = uCenterTarget.xyz - uCenterFwd.xyz * uCenterRight.w;
-    vec3 P = camPos + (d * uCenterUp.w) * dir;
-    for (int i = 0; i < ${SHUTTER_SAMPLE_COUNT}; i++) {
-      vec3 rx = P - uSampTarget[i].xyz;
-      float depth = dot(rx, uSampFwd[i].xyz) + uSampRight[i].w;
-      float weight = uSampUp[i].w;
-      if (depth > 1e-4 && weight > 0.0) {
-        float cx = dot(rx, uSampRight[i].xyz);
-        float cy = dot(rx, uSampUp[i].xyz);
-        float focal = uSampFwd[i].w;
-        vec2 ps = vec2(uSize.x * 0.5 + focal * cx / depth, uSize.y * 0.5 - focal * cy / depth);
-        sum += sampleSrc(ps) * weight;
-        wsum += weight;
-      }
-    }
-  }
-  o = vec4(sum / max(wsum, 1e-4), 1.0);
-}`;
-
-const DOF_GATHER_FRAGMENT = `#version 300 es
-precision highp float;
-precision highp int;
-uniform sampler2D uSrc;
-uniform highp sampler2D uDepth;
-uniform vec2 uFull;
-uniform vec2 uWeave;
-uniform float uFocus;
-uniform float uMaxBlur;
-uniform float uTerm;
-uniform float uMaxRadius;
-uniform vec2 uPattern[${DOF_SAMPLE_COUNT}];
-uniform vec2 uDirs[8];
-out vec4 o;
-
-float depthAt(vec2 p) {
-  return texture(uDepth, p / uFull).r * uFocus;
-}
-
-float signedCoc(float d) {
-  float dd = clamp(d, 0.0, 1e9);
-  float rel = abs(dd - uFocus) / max(dd, 1e-6);
-  float mag = min(uMaxBlur, uTerm * rel);
-  return dd < uFocus ? -mag : mag;
-}
-
-vec3 srcAt(vec2 p) {
-  return texture(uSrc, (p - uWeave) / uFull).rgb;
-}
-
-void main() {
-  vec2 p = clamp(gl_FragCoord.xy * 2.0, vec2(0.5), uFull - 0.5);
-  float d0 = depthAt(p);
-  float c0 = signedCoc(d0);
-  float maxAbs = abs(c0);
-  float minNear = min(c0, 0.0);
-  for (int i = 0; i < 8; i++) {
-    float c = signedCoc(depthAt(p + uDirs[i] * uMaxRadius));
-    maxAbs = max(maxAbs, abs(c));
-    minNear = min(minNear, c);
-  }
-  float radius = min(uMaxRadius, maxAbs);
-  float blend = clamp(max(abs(c0), -minNear), 0.0, 1.0);
-  if (radius < 0.5) {
-    o = vec4(srcAt(p), blend);
-    return;
-  }
-  vec3 sum = vec3(0.0);
-  float wsum = 0.0;
-  for (int i = 0; i < ${DOF_SAMPLE_COUNT}; i++) {
-    vec2 off = uPattern[i] * radius;
-    vec2 q = p + off;
-    float r = length(off);
-    float ds = depthAt(q);
-    float cs = signedCoc(ds);
-    float w = clamp(abs(cs) + 0.5 - r, 0.0, 1.0);
-    if (ds > d0 && r > abs(c0) + 0.5) w = 0.0;
-    if (w > 0.0) {
-      sum += srcAt(q) * w;
-      wsum += w;
-    }
-  }
-  vec3 col = wsum > 1e-5 ? sum / wsum : srcAt(p);
-  o = vec4(col, blend);
-}`;
-
-const DOF_COMPOSITE_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform sampler2D uBokeh;
-uniform vec2 uFull;
-uniform vec2 uWeave;
-out vec4 o;
-void main() {
-  vec2 q = gl_FragCoord.xy;
-  vec3 sharp = texture(uSrc, (q - uWeave) / uFull).rgb;
-  vec4 soft = texture(uBokeh, q / uFull);
-  o = vec4(mix(sharp, soft.rgb, soft.a), 1.0);
-}`;
-
-const GLOW_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform vec2 uSmall;
-uniform float uBloomThreshold;
-uniform float uHalationThreshold;
-uniform float uBloomAmt;
-uniform float uHalationAmt;
-uniform float uDiffusion;
-out vec4 o;
-
-float weight(float v, float t) {
-  if (!(v > t)) return 0.0;
-  float x = (v - t) / max(1e-6, 1.0 - t);
-  return x * x;
-}
-
-void main() {
-  vec3 c = texture(uSrc, gl_FragCoord.xy / uSmall).rgb;
-  float peak = max(c.r, max(c.g, c.b));
-  float bw = weight(peak, uBloomThreshold) * uBloomAmt;
-  float hw = weight(peak, uHalationThreshold) * uHalationAmt;
-  vec3 halo = vec3(1.0, 104.0 / 255.0, 52.0 / 255.0);
-  o = vec4(min(vec3(1.0), c * (bw + uDiffusion) + halo * hw), 1.0);
-}`;
-
-const MID_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uGlow;
-uniform vec2 uMid;
-out vec4 o;
-void main() {
-  o = vec4(texture(uGlow, gl_FragCoord.xy / uMid).rgb, 1.0);
-}`;
-
-const OPTICS_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform sampler2D uGlow;
-uniform vec2 uSize;
-uniform vec2 uMid;
-uniform vec2 uWeave;
-uniform float uContrastAmt;
-uniform float uVignette;
-uniform float uLift;
-uniform vec3 uTint;
-out vec4 o;
-
-void main() {
-  vec3 c = texture(uSrc, (gl_FragCoord.xy - uWeave) / uSize).rgb;
-  vec2 mp = floor(gl_FragCoord.xy * uMid / uSize);
-  c = min(vec3(1.0), c + texture(uGlow, (mp + 0.5) / uMid).rgb);
-  float a = min(1.0, uContrastAmt);
-  vec3 ov = mix(2.0 * c * c, 1.0 - 2.0 * (1.0 - c) * (1.0 - c), step(0.5, c));
-  c = mix(c, ov, a);
-  vec2 h = uSize * 0.5;
-  vec2 d = gl_FragCoord.xy - h;
-  float falloff = min(1.0, dot(d, d) / dot(h, h));
-  float alpha = min(1.0, clamp(uVignette * falloff * falloff, 0.0, 1.0) + uLift);
-  o = vec4(c * (1.0 - alpha) + uTint * uLift, 1.0);
-}`;
-
-const PIXELS_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform vec2 uSize;
-uniform float uDistortion;
-uniform float uCA;
-uniform float uSoft;
-uniform float uCornerOn;
-uniform float uSat;
-uniform float uGrain;
-uniform float uChroma;
-uniform float uFlicker;
-uniform float uScale;
-uniform float uFlipY;
-uniform uint uSeed;
-out vec4 o;
-
-uint hashU(uint x) {
-  x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x;
-}
-float rnd(uint x, uint y, uint s) {
-  return float(hashU(x + y * 8192u + s * 2654435761u)) / 4294967295.0;
-}
-
-void main() {
-  vec2 ip = floor(gl_FragCoord.xy);
-  if (uFlipY > 0.5) ip.y = uSize.y - 1.0 - ip.y;
-  vec2 uvc = ip / uSize * 2.0 - 1.0;
-  float factor = 1.0 + uDistortion * dot(uvc, uvc);
-  vec2 s = clamp(floor(((uvc * factor + 1.0) * 0.5) * uSize), vec2(0.0), uSize - 1.0);
-  vec3 p = texture(uSrc, (s + 0.5) / uSize).rgb * 255.0;
-  vec2 qs = s + vec2(1.0, 0.0);
-  if (qs.x >= uSize.x) {
-    qs = s.y < uSize.y - 1.0 ? vec2(0.0, s.y + 1.0) : s;
-  }
-  vec3 q = texture(uSrc, (qs + 0.5) / uSize).rgb * 255.0;
-  float halfDiag = length(uSize * 0.5);
-  vec2 d2 = (ip - uSize * 0.5) / halfDiag;
-  float r2 = dot(d2, d2);
-  float w = uSoft;
-  if (uCornerOn > 0.5 && r2 > 0.3) {
-    w = max(w, round(min(1.0, (r2 - 0.3) * 2.4) * 255.0) / 256.0);
-  }
-  vec3 c = p + (q - p) * w;
-  float shift = round(uCA * uScale * ((ip.x - uSize.x * 0.5) / halfDiag) * 256.0) / 256.0;
-  c.r += (q.r - c.r) * shift;
-  c.b += (q.b - c.b) * -shift;
-  float luma = floor((c.r * 54.0 + c.g * 183.0 + c.b * 19.0) / 256.0);
-  c += (vec3(luma) - c) * uSat;
-  float n = (rnd(uint(ip.x), uint(ip.y), uSeed) - 0.5) * 2.0 * uGrain;
-  float cc = (rnd(uint(ip.x) + 7919u, uint(ip.y) + 104729u, uSeed) - 0.5) * 2.0 * uChroma;
-  float gain = 1.0 + uFlicker;
-  c.r = c.r * gain + n + cc;
-  c.g = c.g * gain + n - floor(cc * 0.5);
-  c.b = c.b * gain + n - cc;
-  o = vec4(clamp(c / 255.0, 0.0, 1.0), 1.0);
-}`;
-
-const OVERLAY_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform vec2 uSize;
-out vec4 o;
-void main() {
-  vec2 uv = vec2(gl_FragCoord.x / uSize.x, 1.0 - gl_FragCoord.y / uSize.y);
-  o = texture(uSrc, uv);
-}`;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
@@ -507,12 +247,16 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
   return shader;
 }
 
-function link(gl: WebGL2RenderingContext, fragment: string): WebGLProgram {
+function link<K extends FilmShaderFile>(
+  gl: WebGL2RenderingContext,
+  file: K,
+  fragment: string,
+): ProgramHandle<K> {
   const program = gl.createProgram();
   if (!program) {
     throw new Error('WebGL film grader: could not create program');
   }
-  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
+  const vertex = compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VERT);
   const pixel = compile(gl, gl.FRAGMENT_SHADER, fragment);
   gl.attachShader(program, vertex);
   gl.attachShader(program, pixel);
@@ -523,7 +267,7 @@ function link(gl: WebGL2RenderingContext, fragment: string): WebGLProgram {
   if (!linked) {
     throw new Error(`WebGL film grader link error: ${gl.getProgramInfoLog(program)}`);
   }
-  return program;
+  return { program, file };
 }
 
 function createTexture(
@@ -580,16 +324,16 @@ function createDepthTexture(gl: WebGL2RenderingContext): WebGLTexture {
   return texture;
 }
 
-function createPrograms(gl: WebGL2RenderingContext): GraderState['programs'] {
+function createPrograms(gl: WebGL2RenderingContext): GraderPrograms {
   return {
-    shutter: link(gl, SHUTTER_FRAGMENT),
-    dofGather: link(gl, DOF_GATHER_FRAGMENT),
-    dofComposite: link(gl, DOF_COMPOSITE_FRAGMENT),
-    glow: link(gl, GLOW_FRAGMENT),
-    mid: link(gl, MID_FRAGMENT),
-    optics: link(gl, OPTICS_FRAGMENT),
-    pixels: link(gl, PIXELS_FRAGMENT),
-    overlay: link(gl, OVERLAY_FRAGMENT),
+    shutter: link(gl, 'shutter.frag.glsl', SHUTTER_FRAG),
+    dofGather: link(gl, 'dof-gather.frag.glsl', DOF_GATHER_FRAG),
+    dofComposite: link(gl, 'dof-composite.frag.glsl', DOF_COMPOSITE_FRAG),
+    glow: link(gl, 'glow.frag.glsl', GLOW_FRAG),
+    mid: link(gl, 'mid.frag.glsl', MID_FRAG),
+    optics: link(gl, 'optics.frag.glsl', OPTICS_FRAG),
+    pixels: link(gl, 'pixels.frag.glsl', PIXELS_FRAG),
+    overlay: link(gl, 'overlay.frag.glsl', OVERLAY_FRAG),
   };
 }
 
@@ -644,10 +388,6 @@ function createState(gl: WebGL2RenderingContext, width: number, height: number):
   }
   gl.bindVertexArray(vao);
   const programs = createPrograms(gl);
-  const programKeys = new Map<WebGLProgram, string>();
-  for (const [key, program] of Object.entries(programs)) {
-    programKeys.set(program, key);
-  }
   return {
     gl,
     width,
@@ -662,19 +402,18 @@ function createState(gl: WebGL2RenderingContext, width: number, height: number):
     depthData: new Float32Array(1),
     ...createShutterBuffers(),
     programs,
-    programKeys,
     uniforms: new Map(),
   };
 }
 
-function uniform(
+function uniform<K extends FilmShaderFile>(
   state: GraderState,
-  program: WebGLProgram,
-  name: string,
+  handle: ProgramHandle<K>,
+  name: FilmUniform<K>,
 ): WebGLUniformLocation | null {
-  const key = `${state.programKeys.get(program) ?? '?'}:${name}`;
+  const key = `${handle.file}:${name}`;
   if (!state.uniforms.has(key)) {
-    state.uniforms.set(key, state.gl.getUniformLocation(program, name));
+    state.uniforms.set(key, state.gl.getUniformLocation(handle.program, name));
   }
   return state.uniforms.get(key) ?? null;
 }
@@ -840,7 +579,11 @@ function packSceneShutter(state: GraderState, shutter: SceneShutter): void {
   }
 }
 
-function drawShutterScene(state: GraderState, p: WebGLProgram, scene: SceneShutter): void {
+function drawShutterScene(
+  state: GraderState,
+  p: ProgramHandle<'shutter.frag.glsl'>,
+  scene: SceneShutter,
+): void {
   const { gl } = state;
   packSceneShutter(state, scene);
   gl.uniform4fv(uniform(state, p, 'uCenterFwd'), state.centerFwd);
@@ -853,7 +596,11 @@ function drawShutterScene(state: GraderState, p: WebGLProgram, scene: SceneShutt
   gl.uniform4fv(uniform(state, p, 'uSampTarget[0]'), state.sampTarget);
 }
 
-function drawShutterAffine(state: GraderState, p: WebGLProgram, plan: ShutterPlan): void {
+function drawShutterAffine(
+  state: GraderState,
+  p: ProgramHandle<'shutter.frag.glsl'>,
+  plan: ShutterPlan,
+): void {
   const { gl } = state;
   if (plan.kind === 'field' && plan.shutter.kind === 'map') {
     packMapShutter(state, plan.shutter);
@@ -868,7 +615,7 @@ function drawShutter(state: GraderState, weave: Weave, plan: ShutterPlan): void 
   const { gl, programs } = state;
   const p = programs.shutter;
   const scene = plan.kind === 'field' && plan.shutter.kind === 'scene' ? plan.shutter : undefined;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, state.source, uniform(state, p, 'uSrc'));
   bindUnit(gl, 1, state.depth, uniform(state, p, 'uDepth'));
   gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
@@ -880,7 +627,7 @@ function drawShutter(state: GraderState, weave: Weave, plan: ShutterPlan): void 
   } else {
     drawShutterAffine(state, p, plan);
   }
-  draw(state, state.plate, p);
+  draw(state, state.plate, p.program);
 }
 
 function drawDofGather(state: GraderState, weave: Vec2, plan: DofPlan, source: WebGLTexture): void {
@@ -889,7 +636,7 @@ function drawDofGather(state: GraderState, weave: Vec2, plan: DofPlan, source: W
   const height = Math.max(1, Math.ceil(state.height / 2));
   const small = ensureDofSmall(state, width, height);
   const p = programs.dofGather;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, source, uniform(state, p, 'uSrc'));
   bindUnit(gl, 1, state.depth, uniform(state, p, 'uDepth'));
   gl.uniform2f(uniform(state, p, 'uFull'), state.width, state.height);
@@ -900,24 +647,24 @@ function drawDofGather(state: GraderState, weave: Vec2, plan: DofPlan, source: W
   gl.uniform1f(uniform(state, p, 'uMaxRadius'), plan.radius);
   gl.uniform2fv(uniform(state, p, 'uPattern[0]'), state.pattern);
   gl.uniform2fv(uniform(state, p, 'uDirs[0]'), state.dirs);
-  draw(state, small, p);
+  draw(state, small, p.program);
 }
 
 function drawDofComposite(state: GraderState, weave: Vec2, source: WebGLTexture): void {
   const { gl, programs } = state;
   const p = programs.dofComposite;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, source, uniform(state, p, 'uSrc'));
   bindUnit(gl, 1, state.dofSmall.texture, uniform(state, p, 'uBokeh'));
   gl.uniform2f(uniform(state, p, 'uFull'), state.width, state.height);
   gl.uniform2f(uniform(state, p, 'uWeave'), weave[0], weave[1]);
-  draw(state, state.plate2, p);
+  draw(state, state.plate2, p.program);
 }
 
 function drawGlow(state: GraderState, look: FilmLook, texture: WebGLTexture): void {
   const { gl, programs } = state;
   const p = programs.glow;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
   gl.uniform2f(uniform(state, p, 'uSmall'), state.glow.width, state.glow.height);
   gl.uniform1f(uniform(state, p, 'uBloomThreshold'), look.bloomThreshold);
@@ -925,12 +672,12 @@ function drawGlow(state: GraderState, look: FilmLook, texture: WebGLTexture): vo
   gl.uniform1f(uniform(state, p, 'uHalationThreshold'), look.halationThreshold);
   gl.uniform1f(uniform(state, p, 'uHalationAmt'), look.halationIntensity * 7);
   gl.uniform1f(uniform(state, p, 'uDiffusion'), look.diffusion);
-  draw(state, state.glow, p);
+  draw(state, state.glow, p.program);
   const m = programs.mid;
-  gl.useProgram(m);
+  gl.useProgram(m.program);
   bindUnit(gl, 0, state.glow.texture, uniform(state, m, 'uGlow'));
   gl.uniform2f(uniform(state, m, 'uMid'), state.mid.width, state.mid.height);
-  draw(state, state.mid, m);
+  draw(state, state.mid, m.program);
 }
 
 function drawOptics(state: GraderState, look: FilmLook, texture: WebGLTexture, shift: Vec2): void {
@@ -940,7 +687,7 @@ function drawOptics(state: GraderState, look: FilmLook, texture: WebGLTexture, s
   const green = Math.max(0, 1 - 0.28 * look.toeWarmth - 0.25 * look.printWarmth);
   const blue = Math.max(0, 1 - 0.55 * look.toeWarmth - 0.7 * look.printWarmth);
   const contrast = look.logContrast - 1;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
   bindUnit(gl, 1, state.mid.texture, uniform(state, p, 'uGlow'));
   gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
@@ -950,7 +697,7 @@ function drawOptics(state: GraderState, look: FilmLook, texture: WebGLTexture, s
   gl.uniform1f(uniform(state, p, 'uVignette'), look.vignette);
   gl.uniform1f(uniform(state, p, 'uLift'), lift);
   gl.uniform3f(uniform(state, p, 'uTint'), 1, green, blue);
-  draw(state, state.optics, p);
+  draw(state, state.optics, p.program);
 }
 
 function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture {
@@ -965,12 +712,12 @@ function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture
 function drawOverlay(state: GraderState, texture: WebGLTexture): void {
   const { gl, programs } = state;
   const p = programs.overlay;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
   gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  draw(state, null, p);
+  draw(state, null, p.program);
   gl.disable(gl.BLEND);
 }
 
@@ -979,7 +726,7 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
   const p = programs.pixels;
   const scale = height / 1080;
   const levels = look.grain * 2.6 * 128;
-  gl.useProgram(p);
+  gl.useProgram(p.program);
   bindUnit(gl, 0, state.optics.texture, uniform(state, p, 'uSrc'));
   gl.uniform2f(uniform(state, p, 'uSize'), width, height);
   gl.uniform1f(uniform(state, p, 'uDistortion'), look.distortion);
@@ -999,7 +746,7 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
   gl.uniform1f(uniform(state, p, 'uScale'), scale);
   gl.uniform1f(uniform(state, p, 'uFlipY'), 1);
   gl.uniform1ui(uniform(state, p, 'uSeed'), seedHash(seed));
-  draw(state, null, p);
+  draw(state, null, p.program);
 }
 
 function freeState(state: GraderState): void {
@@ -1020,8 +767,8 @@ function freeState(state: GraderState): void {
   gl.deleteTexture(state.source);
   gl.deleteTexture(state.depth);
   gl.deleteVertexArray(state.vao);
-  for (const program of Object.values(state.programs)) {
-    gl.deleteProgram(program);
+  for (const handle of Object.values(state.programs)) {
+    gl.deleteProgram(handle.program);
   }
 }
 

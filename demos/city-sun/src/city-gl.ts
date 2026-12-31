@@ -1,6 +1,6 @@
 /** @layout City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite */
 
-import { type Frame, mat4ToFloat32 } from '@video/renderer';
+import { type Frame, mat4ToFloat32, uniformNames } from '@video/renderer';
 
 import {
   buildCityGeometry,
@@ -21,6 +21,7 @@ import {
 } from './city-shader.ts';
 import { hexToRgb } from './color.ts';
 import type { CityModel } from './model.ts';
+import { type CityShadowUniform, type CityUniform, SHADER_CONTRACTS } from './shaders/contracts.ts';
 import type { Look } from './sky.ts';
 
 const SHADOW_SIZE = 2048;
@@ -34,32 +35,6 @@ const SHADOW_BIAS = 0.0006;
 const WARM = '#ffcf86';
 const WARM_ALT = '#ffa55a';
 const WARM_DIM = '#d9a463';
-
-const MAIN_UNIFORMS = [
-  'uViewProjection',
-  'uOrigin',
-  'uEye',
-  'uSunDir',
-  'uLightViewProjection',
-  'uSunColor',
-  'uSkyColor',
-  'uBounceColor',
-  'uHazeColor',
-  'uWarmColor',
-  'uWarmAlt',
-  'uWarmDim',
-  'uAmbient',
-  'uBounceAmount',
-  'uSunGain',
-  'uRoofLambert',
-  'uFogNear',
-  'uFogFar',
-  'uFogStrength',
-  'uShadowMap',
-  'uShadowBias',
-] as const;
-
-const SHADOW_UNIFORMS = ['uLightViewProjection'] as const;
 
 interface CityGpu {
   canvas: HTMLCanvasElement;
@@ -235,8 +210,11 @@ function createGpu(canvas: HTMLCanvasElement): CityGpu {
     gl,
     main,
     shadow,
-    mainUniforms: uniformMap(gl, main, MAIN_UNIFORMS),
-    shadowUniforms: uniformMap(gl, shadow, SHADOW_UNIFORMS),
+    mainUniforms: uniformMap(gl, main, [
+      ...uniformNames(SHADER_CONTRACTS['city.vert.glsl']),
+      ...uniformNames(SHADER_CONTRACTS['city.frag.glsl']),
+    ]),
+    shadowUniforms: uniformMap(gl, shadow, uniformNames(SHADER_CONTRACTS['city-shadow.vert.glsl'])),
     vao,
     vbo,
     ibo,
@@ -288,15 +266,15 @@ function resize(state: CityGpu, width: number, height: number): void {
   state.height = height;
 }
 
-function mainLoc(state: CityGpu, name: string): WebGLUniformLocation | null {
+function mainLoc(state: CityGpu, name: CityUniform): WebGLUniformLocation | null {
   return state.mainUniforms.get(name) ?? null;
 }
 
-function shadowLoc(state: CityGpu, name: string): WebGLUniformLocation | null {
+function shadowLoc(state: CityGpu, name: CityShadowUniform): WebGLUniformLocation | null {
   return state.shadowUniforms.get(name) ?? null;
 }
 
-function setColor(state: CityGpu, name: string, hex: string): void {
+function setColor(state: CityGpu, name: CityUniform, hex: string): void {
   const rgb = hexToRgb(hex);
   state.gl.uniform3f(mainLoc(state, name), rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
 }
