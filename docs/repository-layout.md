@@ -22,7 +22,13 @@ video/
 │   │   └── scenes.json
 │   ├── code-to-video/
 │   │   ├── src/
+│   │   │   ├── editor.ts                    # Demo: code-to-video — tokenized editor pane, masthead, captions, and progress
+│   │   │   ├── endcard.ts                   # Demo: code-to-video — outro scrim, title, self-typing render command, and credits
+│   │   │   ├── map.ts                       # Demo: code-to-video — lit basemap, route, city stops, arrival pulse, and map title
+│   │   │   ├── paint.ts                     # Demo: code-to-video — cached gradient and panel surfaces drawn as direct blits
 │   │   │   ├── source.ts                    # Demo: code-to-video — the snippet this demo types out as its own source
+│   │   │   ├── stage.ts                     # Demo: code-to-video — stage geometry, photographic framing, and lighting
+│   │   │   ├── timeline.ts                  # Demo: code-to-video — cues, typing pace, and outro timing
 │   │   │   └── video.ts                     # Demo: code-to-video — a snippet types itself out beside the frame it renders
 │   │   ├── package.json
 │   │   └── scenes.json
