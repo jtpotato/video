@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createCanvas } from '@napi-rs/canvas';
+import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
 import { formatDiagnostic, type IssueBBox } from '../core/diagnostics.ts';
 import { renderFrame, type VideoSpec } from '../core/video.ts';
@@ -152,6 +152,7 @@ const QA = {
   shimmerMinFrames: 3,
   shimmerGapFrames: 15,
   clipHighPct: 5,
+  analysisWidth: 240,
 } as const;
 
 interface FrameStats {
@@ -208,6 +209,7 @@ export interface QaReport {
   ok: boolean;
   video: string;
   frames: number;
+  stride: number;
   issues: VerifyIssue[];
   frozen: QaSpan[];
   lowLuma: QaSpan[];
@@ -228,6 +230,7 @@ export interface QaReport {
 export interface QaOptions {
   from?: number;
   to?: number;
+  sampleEvery?: number;
 }
 
 function cellBounds(index: number, cells: number, extent: number): [number, number] {
@@ -275,9 +278,9 @@ function cellRgb(data: Uint8Array, size: FrameSize, grid: GridSize): Float32Arra
       let sg = 0;
       let sb = 0;
       let count = 0;
-      for (let y = y0; y < y1; y += 4) {
+      for (let y = y0; y < y1; y++) {
         let p = (y * size.width + x0) * 4;
-        for (let x = x0; x < x1; x += 4, p += 16) {
+        for (let x = x0; x < x1; x++, p += 4) {
           sr += SRGB_LUT[data[p]!]!;
           sg += SRGB_LUT[data[p + 1]!]!;
           sb += SRGB_LUT[data[p + 2]!]!;
@@ -377,18 +380,24 @@ function inHold(time: number, holds: readonly { start: number; end: number }[]):
   return holds.some((hold) => time >= hold.start && time < hold.end);
 }
 
-function pushSpan(spans: QaSpan[], frames: number[], metric: number, fps: number): void {
+interface QaTiming {
+  fps: number;
+  stride: number;
+}
+
+function pushSpan(spans: QaSpan[], frames: number[], metric: number, timing: QaTiming): void {
   if (frames.length === 0) {
     return;
   }
   const startFrame = frames[0]!;
   const endFrame = frames[frames.length - 1]!;
+  const covered = endFrame - startFrame + timing.stride;
   spans.push({
     startFrame,
     endFrame,
-    start: startFrame / fps,
-    end: (endFrame + 1) / fps,
-    frames: frames.length,
+    start: startFrame / timing.fps,
+    end: (endFrame + timing.stride) / timing.fps,
+    frames: covered,
     metric,
   });
 }
@@ -401,33 +410,37 @@ interface FreezeRun {
 function flushFreeze(
   run: FreezeRun | undefined,
   holds: readonly { start: number; end: number }[],
-  fps: number,
+  timing: QaTiming,
   spans: QaSpan[],
 ): void {
-  if (run === undefined || run.frames.length < QA.minFreezeFrames) {
+  if (run === undefined) {
+    return;
+  }
+  const covered = run.frames[run.frames.length - 1]! - run.frames[0]! + timing.stride;
+  if (covered < QA.minFreezeFrames) {
     return;
   }
   if (holds.length === 0) {
-    pushSpan(spans, run.frames, run.maxMad, fps);
+    pushSpan(spans, run.frames, run.maxMad, timing);
     return;
   }
   let segment: number[] = [];
   for (const frame of run.frames) {
-    if (inHold(frame / fps, holds)) {
-      pushSpan(spans, segment, run.maxMad, fps);
+    if (inHold(frame / timing.fps, holds)) {
+      pushSpan(spans, segment, run.maxMad, timing);
       segment = [];
     } else {
       segment.push(frame);
     }
   }
-  pushSpan(spans, segment, run.maxMad, fps);
+  pushSpan(spans, segment, run.maxMad, timing);
 }
 
 function evaluateFrozen(
   samples: readonly FrameSample[],
   holds: readonly { start: number; end: number }[],
-  fps: number,
   mads: number[],
+  timing: QaTiming,
 ): QaSpan[] {
   const spans: QaSpan[] = [];
   let run: FreezeRun | undefined;
@@ -439,11 +452,11 @@ function evaluateFrozen(
       run.frames.push(samples[i]!.frame);
       run.maxMad = Math.max(run.maxMad, mad.mean);
     } else {
-      flushFreeze(run, holds, fps, spans);
+      flushFreeze(run, holds, timing, spans);
       run = undefined;
     }
   }
-  flushFreeze(run, holds, fps, spans);
+  flushFreeze(run, holds, timing, spans);
   return spans;
 }
 
@@ -455,12 +468,12 @@ function isBlackSample(sample: FrameSample): boolean {
   return sample.stats.meanLuma <= QA.blackLumaMax && sample.stats.maxLuma <= QA.blackPeakLumaMax;
 }
 
-function lowLumaSpans(samples: readonly FrameSample[], fps: number): QaSpan[] {
+function lowLumaSpans(samples: readonly FrameSample[], timing: QaTiming): QaSpan[] {
   const spans: QaSpan[] = [];
   let run: number[] = [];
   const flush = (): void => {
-    if (run.length >= QA.minLowLumaFrames) {
-      pushSpan(spans, run, 0, fps);
+    if (run.length > 0 && run[run.length - 1]! - run[0]! + timing.stride >= QA.minLowLumaFrames) {
+      pushSpan(spans, run, 0, timing);
     }
     run = [];
   };
@@ -503,13 +516,45 @@ function lowLumaIssue(
   };
 }
 
+function blackEdgeIssues(
+  samples: readonly FrameSample[],
+  timing: QaTiming,
+  issues: VerifyIssue[],
+  video: VideoSpec,
+): { blackHead: number; blackTail: number } {
+  const { head, tail } = blackEdgeCount(samples);
+  const headFrames = head * timing.stride;
+  const tailFrames = tail * timing.stride;
+  const first = samples[0];
+  if (first !== undefined && headFrames >= QA.maxBlackFrames) {
+    issues.push(
+      lowLumaIssue(video, {
+        time: first.time,
+        message: `Black head: ${headFrames} leading frames (${(headFrames / timing.fps).toFixed(2)}s).`,
+        hint: 'Trim leading black frames.',
+      }),
+    );
+  }
+  const tailStart = samples[samples.length - tail];
+  if (tailFrames >= QA.maxBlackFrames && tailStart !== undefined) {
+    issues.push(
+      lowLumaIssue(video, {
+        time: tailStart.time,
+        message: `Black tail: ${tailFrames} trailing frames (${(tailFrames / timing.fps).toFixed(2)}s).`,
+        hint: 'Trim trailing black frames.',
+      }),
+    );
+  }
+  return { blackHead: headFrames, blackTail: tailFrames };
+}
+
 function evaluateLowLuma(
   samples: readonly FrameSample[],
-  fps: number,
+  timing: QaTiming,
   issues: VerifyIssue[],
   video: VideoSpec,
 ): { spans: QaSpan[]; blackHead: number; blackTail: number } {
-  const spans = lowLumaSpans(samples, fps);
+  const spans = lowLumaSpans(samples, timing);
   for (const span of spans) {
     issues.push(
       lowLumaIssue(video, {
@@ -519,28 +564,7 @@ function evaluateLowLuma(
       }),
     );
   }
-  const { head, tail } = blackEdgeCount(samples);
-  const first = samples[0];
-  if (first !== undefined && head >= QA.maxBlackFrames) {
-    issues.push(
-      lowLumaIssue(video, {
-        time: first.time,
-        message: `Black head: ${head} leading frames (${(head / fps).toFixed(2)}s).`,
-        hint: 'Trim leading black frames.',
-      }),
-    );
-  }
-  const tailStart = samples[samples.length - tail];
-  if (tail >= QA.maxBlackFrames && tailStart !== undefined) {
-    issues.push(
-      lowLumaIssue(video, {
-        time: tailStart.time,
-        message: `Black tail: ${tail} trailing frames (${(tail / fps).toFixed(2)}s).`,
-        hint: 'Trim trailing black frames.',
-      }),
-    );
-  }
-  return { spans, blackHead: head, blackTail: tail };
+  return { spans, ...blackEdgeIssues(samples, timing, issues, video) };
 }
 
 interface FlashEvent {
@@ -958,7 +982,7 @@ function flashHitsForSample(
 
 function evaluateFlash(
   samples: readonly FrameSample[],
-  fps: number,
+  timing: QaTiming,
   video: VideoSpec,
   issues: VerifyIssue[],
 ): { hits: QaFlashHit[]; frameHits: FlashFrameHits[] } {
@@ -982,7 +1006,7 @@ function evaluateFlash(
   };
   const view = { gw, gh, width: video.width, height: video.height, mask: new Uint8Array(0) };
   samples.forEach((sample, index) => flashHitsForSample(acc, sample, index, view));
-  reportFlashSpans(acc, fps, video, issues);
+  reportFlashSpans(acc, timing, video, issues);
   return { hits: acc.hits, frameHits: acc.frameHits };
 }
 
@@ -996,7 +1020,7 @@ interface OpenFlashSpan {
 
 function reportFlashSpans(
   acc: FlashAccumulator,
-  fps: number,
+  timing: QaTiming,
   video: VideoSpec,
   issues: VerifyIssue[],
 ): void {
@@ -1019,31 +1043,32 @@ function reportFlashSpans(
     }
     for (const [key, span] of open) {
       if (!seen.has(key)) {
-        flushFlashSpan(span, fps, video, issues);
+        flushFlashSpan(span, timing, video, issues);
         open.delete(key);
       }
     }
   });
   for (const span of open.values()) {
-    flushFlashSpan(span, fps, video, issues);
+    flushFlashSpan(span, timing, video, issues);
   }
 }
 
 function flushFlashSpan(
   span: OpenFlashSpan,
-  fps: number,
+  timing: QaTiming,
   video: VideoSpec,
   issues: VerifyIssue[],
 ): void {
   const severity = span.hit.scope === 'small-patch' ? 'warning' : 'error';
+  const covered = span.endFrame - span.startFrame + timing.stride;
   issues.push({
     severity,
     kind: 'flash',
     rule: 'flash',
     video: video.name,
-    time: span.startFrame / fps,
+    time: span.startFrame / timing.fps,
     bbox: span.hit.bbox,
-    message: `${span.hit.kind} flash (${span.hit.scope}) at t=${(span.startFrame / fps).toFixed(2)}s across ${span.frames} frame(s) (${(span.frames / fps).toFixed(2)}s); peak ${span.hit.rate}/s exceeds ${QA.maxFlashesPerSecond}/s.`,
+    message: `${span.hit.kind} flash (${span.hit.scope}) at t=${(span.startFrame / timing.fps).toFixed(2)}s across ${covered} frame(s) (${(covered / timing.fps).toFixed(2)}s); peak ${span.hit.rate}/s exceeds ${QA.maxFlashesPerSecond}/s.`,
     hint: 'Slow or soften the luminance transition to stay under 3 flashes per second.',
   });
 }
@@ -1051,6 +1076,7 @@ function flushFlashSpan(
 interface ShimmerOptions {
   samples: readonly FrameSample[];
   fps: number;
+  stride: number;
   video: VideoSpec;
   issues: VerifyIssue[];
   fractions: number[];
@@ -1114,12 +1140,12 @@ function flushShimmer(
   if (episode === undefined || episode.frames < QA.shimmerMinFrames) {
     return;
   }
-  const { fps, video, issues } = options;
+  const { fps, video, issues, stride } = options;
   spans.push({
     startFrame: episode.startFrame,
     endFrame: episode.endFrame,
     start: episode.startFrame / fps,
-    end: (episode.endFrame + 1) / fps,
+    end: (episode.endFrame + stride) / fps,
     frames: episode.frames,
     metric: episode.peak,
   });
@@ -1259,15 +1285,54 @@ function frozenIssues(spans: readonly QaSpan[], video: VideoSpec, issues: Verify
   }
 }
 
-function collectSamples(video: VideoSpec, from: number, to: number): FrameSample[] {
-  const canvas = createCanvas(video.width, video.height);
-  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const size = { width: video.width, height: video.height };
+interface AnalysisSurface {
+  full: Canvas;
+  ctx: CanvasRenderingContext2D;
+  small: Canvas;
+  smallCtx: CanvasRenderingContext2D;
+  size: FrameSize;
+}
+
+function analysisSize(video: VideoSpec): FrameSize {
+  const scale = Math.min(1, QA.analysisWidth / video.width);
+  return {
+    width: Math.max(1, Math.round(video.width * scale)),
+    height: Math.max(1, Math.round(video.height * scale)),
+  };
+}
+
+function createAnalysisSurface(video: VideoSpec): AnalysisSurface {
+  const full = createCanvas(video.width, video.height);
+  const ctx = full.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const size = analysisSize(video);
+  const small = createCanvas(size.width, size.height);
+  const smallCtx = small.getContext('2d') as unknown as CanvasRenderingContext2D;
+  return { full, ctx, small, smallCtx, size };
+}
+
+function sampleFrames(from: number, to: number, stride: number): number[] {
+  const frames: number[] = [];
+  for (let frame = from; frame < to; frame += stride) {
+    frames.push(frame);
+  }
+  return frames;
+}
+
+function collectSamples(video: VideoSpec, frames: readonly number[]): FrameSample[] {
+  const surface = createAnalysisSurface(video);
   const samples: FrameSample[] = [];
-  for (let frame = from; frame < to; frame++) {
+  for (const frame of frames) {
     const time = frame / video.fps;
-    renderFrame(video, ctx, time);
-    samples.push({ frame, ...scanSample(canvas.data(), size, time) });
+    renderFrame(video, surface.ctx, time);
+    surface.smallCtx.clearRect(0, 0, surface.size.width, surface.size.height);
+    surface.smallCtx.drawImage(
+      surface.full as unknown as CanvasImageSource,
+      0,
+      0,
+      surface.size.width,
+      surface.size.height,
+    );
+    samples.push({ frame, ...scanSample(surface.small.data(), surface.size, time) });
   }
   return samples;
 }
@@ -1301,17 +1366,20 @@ export function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport {
   registerBundledFonts();
   registerHostPlatform();
   const { from, to } = qaRange(video, options);
-  const samples = collectSamples(video, from, to);
+  const stride = Math.max(1, Math.floor(options.sampleEvery ?? 1));
+  const timing: QaTiming = { fps: video.fps, stride };
+  const samples = collectSamples(video, sampleFrames(from, to, stride));
   const issues: VerifyIssue[] = [];
   const mads: number[] = [];
-  const frozen = evaluateFrozen(samples, video.holds ?? [], video.fps, mads);
+  const frozen = evaluateFrozen(samples, video.holds ?? [], mads, timing);
   frozenIssues(frozen, video, issues);
-  const low = evaluateLowLuma(samples, video.fps, issues, video);
-  const flash = evaluateFlash(samples, video.fps, video, issues);
+  const low = evaluateLowLuma(samples, timing, issues, video);
+  const flash = evaluateFlash(samples, timing, video, issues);
   const shimmerFractions: number[] = [];
   const shimmer = evaluateShimmer({
     samples,
     fps: video.fps,
+    stride,
     video,
     issues,
     fractions: shimmerFractions,
@@ -1321,6 +1389,7 @@ export function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport {
     ok: !issues.some((issue) => issue.severity === 'error'),
     video: video.name,
     frames: samples.length,
+    stride,
     issues,
     frozen,
     lowLuma: low.spans,
@@ -1334,9 +1403,14 @@ export function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport {
 interface QaCliArgs {
   targets: string[];
   json: boolean;
+  full: boolean;
   from?: number;
   to?: number;
   help: boolean;
+}
+
+function defaultSampleEvery(fps: number): number {
+  return Math.max(1, Math.round(fps / 8));
 }
 
 function secondsArg(flag: string, raw: string | undefined): number {
@@ -1348,11 +1422,13 @@ function secondsArg(flag: string, raw: string | undefined): number {
 }
 
 function parseQaArgs(argv: string[]): QaCliArgs {
-  const args: QaCliArgs = { targets: [], json: false, help: false };
+  const args: QaCliArgs = { targets: [], json: false, full: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === '--json') {
       args.json = true;
+    } else if (arg === '--full') {
+      args.full = true;
     } else if (arg === '--help' || arg === '-h') {
       args.help = true;
     } else if (arg === '--from') {
@@ -1367,8 +1443,9 @@ function parseQaArgs(argv: string[]): QaCliArgs {
 }
 
 const QA_USAGE =
-  'Usage: bun packages/renderer/src/host/qa.ts [demo|entry...] [--from s] [--to s] [--json]\n' +
-  '       With no targets, runs every active demo in demos.json.';
+  'Usage: bun packages/renderer/src/host/qa.ts [demo|entry...] [--from s] [--to s] [--full] [--json]\n' +
+  '       With no targets, runs every active demo in demos.json.\n' +
+  '       Default samples every 4th frame (~8 fps); --full checks every frame for flash/shimmer accuracy.';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 
@@ -1405,8 +1482,9 @@ function printQa(report: QaReport): void {
     console.log(formatDiagnostic(issue));
   }
   const luma = report.luma;
+  const strideNote = report.stride > 1 ? ` (every ${report.stride})` : '';
   console.log(
-    `${report.video}: ${report.frames} frames · luma p10=${luma.p10.toFixed(3)} p50=${luma.p50.toFixed(3)} p90=${luma.p90.toFixed(3)} p99=${luma.p99.toFixed(3)} · clip high=${luma.clippedHighPct.toFixed(2)}% low=${luma.clippedLowPct.toFixed(2)}% · ${report.issues.length} finding(s)`,
+    `${report.video}: ${report.frames} frames${strideNote} · luma p10=${luma.p10.toFixed(3)} p50=${luma.p50.toFixed(3)} p90=${luma.p90.toFixed(3)} p99=${luma.p99.toFixed(3)} · clip high=${luma.clippedHighPct.toFixed(2)}% low=${luma.clippedLowPct.toFixed(2)}% · ${report.issues.length} finding(s)`,
   );
 }
 
@@ -1425,7 +1503,8 @@ async function main(): Promise<number> {
   const scenes: { scene: string; report: QaReport }[] = [];
   for (const entry of entries) {
     const video = await importSceneEntry(entry.path);
-    const report = qaVideo(video, { from: args.from, to: args.to });
+    const sampleEvery = args.full ? 1 : defaultSampleEvery(video.fps);
+    const report = qaVideo(video, { from: args.from, to: args.to, sampleEvery });
     scenes.push({ scene: entry.scene, report });
     if (!args.json) {
       printQa(report);

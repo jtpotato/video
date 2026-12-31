@@ -324,6 +324,22 @@ function checkSweepModes(): void {
   }
 }
 
+function checkSampledQa(): void {
+  const still = video({
+    name: 'sampled-frozen',
+    width: 160,
+    height: 90,
+    fps: 30,
+    duration: 1.5,
+    render: [(f: Frame) => f.clear('#102030')],
+  });
+  const sampled = qaVideo(still, { sampleEvery: 4 });
+  expectIssue(sampled, 'frozen-span', 'sampled frozen');
+  if (sampled.stride !== 4 || sampled.frames >= 45) {
+    throw new Error(`sampled QA: unexpected stride/frames ${sampled.stride}/${sampled.frames}`);
+  }
+}
+
 function checkLuma(): void {
   const dark = (f: Frame): void => f.clear('#000000');
   expectIssue(qa('low-luma', dark, 0.6), 'low-luma', 'low-luma');
@@ -348,6 +364,7 @@ function runRuleChecks(): void {
   checkLuma();
   checkDeclarations();
   checkSweepModes();
+  checkSampledQa();
 }
 
 runRuleChecks();
