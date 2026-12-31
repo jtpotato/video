@@ -7,6 +7,7 @@ import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
+import { registerHostPlatform } from './platform.ts';
 import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
 import { prefetchScenes } from './scenes.ts';
@@ -27,6 +28,7 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
   throw new Error(`Invalid port: ${portText ?? '(missing)'}`);
 }
 
+registerHostPlatform();
 const root = process.cwd();
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));
 const { htmlPath } = resolvePreviewPage(root);
