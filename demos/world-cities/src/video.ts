@@ -131,7 +131,7 @@ const CREDIT_OPTIONS = {
   color: '#9aa4b5',
   alpha: 0.85,
 } as const;
-const TITLE_FADE = 0.6;
+const TITLE_FADE = 0.28;
 const SUBTITLE_X = 96;
 const SUBTITLE_Y = 250;
 const SUBTITLE_SIZE = 34;
@@ -501,7 +501,7 @@ function lightDrawRect(
 }
 
 function drawNightLights(f: Frame, light: NightLights): void {
-  const alpha = 0.58 + 0.42 * f.tween(cues.night, 1.5);
+  const alpha = 0.78 + 0.22 * f.tween(cues.night, 1.5);
   const projected = lightLevels(light);
   const level = selectLightLevel(projected, f.camera.zoom);
   const rect = lightDrawRect(f, projected, level);
