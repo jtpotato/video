@@ -23,9 +23,12 @@ import {
   editorScroll,
   FPS,
   LINE_COUNT,
+  LINE_STEP,
+  LINE_TAIL,
   LINES,
   MAX_LEN,
   revealAt,
+  TYPE_AT,
 } from './timeline.ts';
 
 const PAD = 24;
@@ -42,8 +45,10 @@ const CODE_W = EDITOR.x + EDITOR.w - 20 - CODE_X;
 const CODE_SIZE = Math.min(28, Math.floor(CODE_W / MAX_LEN / 0.61));
 const FOCUS_ALPHA = 0.72;
 const COOL = '#8fb4e8';
-const GUTTER = '#6b7280';
+const GUTTER = '#9aa4b5';
 const CAPTION = 28;
+const FADE = 0.24;
+const TOKEN_FADE = 0.22;
 
 const KEYWORDS = new Set([
   'import',
@@ -92,7 +97,7 @@ const API = new Set([
 ]);
 
 const TOKEN_RE =
-  /(\/\/.*$)|('[^']*'|"[^"]*"|`[^`]*`)|(\d[\d._]*)|([A-Za-z_$][\w$]*)|(\s+)|([^\s\w$]+)/g;
+  /(\/\/.*$)|('[^']*'|"[^"]*"|`[^`]*`)|(\d[\d._]*)|([A-Za-z_$][\w$]*)|(\s+)|([^\s\w$])/g;
 
 interface Token {
   text: string;
@@ -187,18 +192,50 @@ function drawCursor(f: Frame, x: number, midY: number, size: number): void {
   });
 }
 
-function drawTokenSpans(f: Frame, spec: RowSpec, chars: number): void {
+function lineStart(index: number): number {
+  return TYPE_AT + index * LINE_STEP;
+}
+
+function rowEdgeAlpha(row: number): number {
+  const edge = clamp01((row - (CODE_TOP - LINE_H)) / LINE_H);
+  return edge * edge;
+}
+
+function lineEmphasis(time: number, index: number, active: boolean): number {
+  if (active) {
+    return 1;
+  }
+  const end = lineStart(index) + LINE_STEP;
+  return FOCUS_ALPHA + (1 - FOCUS_ALPHA) * (1 - clamp01((time - end) / FADE));
+}
+
+interface TokenDraw {
+  spec: RowSpec;
+  chars: number;
+  alpha: number;
+}
+
+function drawTokenSpans(f: Frame, { spec, chars, alpha }: TokenDraw): void {
+  const lineLen = Math.max(1, (LINES[spec.index] ?? '').length);
+  const start = lineStart(spec.index);
   for (const token of TOKENIZED[spec.index] ?? []) {
     if (token.col >= chars) {
       break;
     }
+    const fade = clamp01((f.time - (start + (token.col / lineLen) * LINE_TAIL)) / TOKEN_FADE);
+    const tokenAlpha = alpha * fade;
+    if (tokenAlpha <= 0) {
+      continue;
+    }
     const slice = token.text.slice(0, chars - token.col);
-    f.text(slice, CODE_X + token.col * spec.charW, spec.row + LINE_H * 0.55, {
-      align: 'left',
-      font: MONO,
-      size: spec.size,
-      color: token.color,
-      baseline: 'middle',
+    f.withAlpha(tokenAlpha, () => {
+      f.text(slice, CODE_X + token.col * spec.charW, spec.row + LINE_H * 0.55, {
+        align: 'left',
+        font: MONO,
+        size: spec.size,
+        color: token.color,
+        baseline: 'middle',
+      });
     });
   }
 }
@@ -212,26 +249,46 @@ function drawActiveLine(f: Frame, row: number): void {
   });
 }
 
+function rowGutterAlpha(time: number, index: number, edge: number): number {
+  const start = index === 0 ? 0 : lineStart(index);
+  return clamp01((time - start) / FADE) * edge;
+}
+
+function drawGutter(f: Frame, spec: RowSpec, active: boolean, alpha: number): void {
+  if (alpha <= 0) {
+    return;
+  }
+  f.withAlpha(alpha, () => {
+    f.text(String(spec.index + 1).padStart(2, ' '), GUTTER_X, spec.row + LINE_H * 0.55, {
+      align: 'right',
+      font: MONO,
+      size: CAPTION,
+      color: active ? palette.paper : GUTTER,
+      baseline: 'middle',
+    });
+  });
+}
+
 function drawRow(f: Frame, spec: RowSpec, focus: number): void {
   const active = spec.index === activeIndex(f.time);
   const reveal = revealAt(f.time, spec.index);
   if (reveal <= 0 && !active) {
     return;
   }
+  const edge = rowEdgeAlpha(spec.row);
+  if (edge <= 0) {
+    return;
+  }
   const midY = spec.row + LINE_H * 0.55;
   if (active) {
     drawActiveLine(f, spec.row);
   }
-  f.text(String(spec.index + 1).padStart(2, ' '), GUTTER_X, midY, {
-    align: 'right',
-    font: MONO,
-    size: CAPTION,
-    color: active ? palette.paper : GUTTER,
-    baseline: 'middle',
-  });
+  drawGutter(f, spec, active, rowGutterAlpha(f.time, spec.index, edge));
   const chars = Math.ceil((LINES[spec.index] ?? '').length * reveal);
-  const alpha = focus * (active ? 1 : FOCUS_ALPHA);
-  f.withAlpha(alpha, () => drawTokenSpans(f, spec, chars));
+  if (chars > 0) {
+    const alpha = focus * lineEmphasis(f.time, spec.index, active) * edge;
+    drawTokenSpans(f, { spec, chars, alpha });
+  }
   if (active) {
     drawCursor(f, CODE_X + chars * spec.charW, midY, spec.size);
   }
@@ -239,14 +296,20 @@ function drawRow(f: Frame, spec: RowSpec, focus: number): void {
 
 function drawCode(f: Frame, focus: number): void {
   const charW = f.measureText('0', { font: MONO, size: CODE_SIZE });
-  const top = Math.floor(editorScroll(f.time, VISIBLE));
+  const scroll = editorScroll(f.time, VISIBLE);
+  const first = Math.floor(scroll);
+  const offsetPx = (scroll - first) * LINE_H;
   f.withClip({ rect: [EDITOR.x + 1, CODE_CLIP_Y, EDITOR.w - 2, CODE_CLIP_H] }, () => {
-    for (let offset = 0; offset < VISIBLE; offset += 1) {
-      const index = top + offset;
+    for (let offset = 0; offset <= VISIBLE; offset += 1) {
+      const index = first + offset;
       if (index >= LINE_COUNT) {
         break;
       }
-      drawRow(f, { index, row: CODE_TOP + offset * LINE_H, charW, size: CODE_SIZE }, focus);
+      drawRow(
+        f,
+        { index, row: CODE_TOP + offset * LINE_H - offsetPx, charW, size: CODE_SIZE },
+        focus,
+      );
     }
   });
 }
