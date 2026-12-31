@@ -243,7 +243,7 @@ video/
 │       │   │   ├── camera3d.ts                  # Perspective 3D camera, keyframe interpolation, and projection
 │       │   │   ├── canvas-probe.ts              # Canvas2D draw-call probe: records text runs, clips, and non-finite arguments
 │       │   │   ├── color-names.ts               # CSS named colour table for colour parsing
-│       │   │   ├── color.ts                     # CSS colour parsing and WCAG luminance helpers shared by QA and canvas probes
+│       │   │   ├── color.ts                     # CSS colour parsing and WCAG luminance helpers shared by contrast helpers and canvas probes
 │       │   │   ├── diagnostics.ts               # Authoring diagnostics, video audits, and build-time diagnostic collection
 │       │   │   ├── frame.ts                     # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts                     # Browser image loading plus host-registered headless decoding for scene resolution
@@ -325,7 +325,6 @@ video/
 │       │   │   ├── preview-render.ts            # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
 │       │   │   ├── preview-styles.ts            # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
 │       │   │   ├── preview.ts                   # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
-│       │   │   ├── qa.ts                        # Pixel-domain QA: WCAG flash, frozen spans, shimmer, and luma/clip probes
 │       │   │   ├── refresh.ts                   # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
 │       │   │   ├── render.ts                    # Browser-host video and GIF export entry points
 │       │   │   ├── scenes.ts                    # Load a video project's scene registry (scenes.json) for preview and CLI hosts
@@ -392,7 +391,7 @@ video/
 │   ├── help.ts                                  # Repo tooling help: root scripts, workflow commands, CLI --help paths, references
 │   ├── run-videos.ts                            # Runs root video scripts against active projects or explicit targets
 │   ├── shaders.ts                               # Generates shader source modules from .glsl files and lints GLSL, contracts, and rules
-│   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe/QA
+│   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe
 │   ├── time.ts                                  # Timed command runner: prints wall time for a script command.
 │   ├── verify-scope.ts                          # Maps git changes or target names to scenes for change-scoped verification
 │   └── verify.ts                                # Default verification: cheap gates (lint, typecheck, test, docs) plus render smoke

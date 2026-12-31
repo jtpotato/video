@@ -1,4 +1,4 @@
-/** @layout Fast render smoke: sampled full-res frames through the browser host, no sweep/probe/QA */
+/** @layout Fast render smoke: sampled full-res frames through the browser host, no sweep/probe */
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

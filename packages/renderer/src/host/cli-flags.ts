@@ -24,7 +24,7 @@ export const SMOKE_CLI_USAGE = [
   '       bun scripts/smoke.ts --changed [base] --projects',
   '       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).',
   '       Library changes (packages/, scripts/, configs) smoke the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).',
-  '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet); QA stays demo:qa.',
+  '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet).',
 ].join('\n');
 
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [

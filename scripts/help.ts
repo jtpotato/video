@@ -30,10 +30,6 @@ const WORKFLOW: readonly WorkflowEntry[] = [
     usage: 'bun run demo:smoke <name...>  |  bun run demo:verify <name...> [--audit]',
   },
   {
-    scripts: ['demo:qa'],
-    usage: 'bun run demo:qa <name...> [--from s] [--to s] [--full]',
-  },
-  {
     scripts: ['bench:suite', 'bench'],
     usage:
       'bun run bench:suite  |  bun run bench -- --video demos/<name>/src/video.ts --min-fps 60',
@@ -50,7 +46,6 @@ const FLAGS_HELP: readonly string[] = [
   'bun packages/renderer/src/host/cli.ts --help   (still, render, check, sheet)',
   'bun run smoke --help                          (smoke, verify, demo:smoke, demo:verify)',
   'bun run bench --help                          (bench, bench:suite)',
-  'bun run demo:qa --help                        (pixel QA)',
   'bun run data:fetch --help                     (data CLI)',
 ];
 

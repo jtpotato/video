@@ -68,12 +68,6 @@
       "types": "./dist/host/verify.d.ts",
       "default": "./dist/host/verify.js"
     },
-    "./qa": {
-      "bun": "./src/host/qa.ts",
-      "development": "./src/host/qa.ts",
-      "types": "./dist/host/qa.d.ts",
-      "default": "./dist/host/qa.js"
-    },
     "./cli": {
       "bun": "./src/host/cli.ts",
       "development": "./src/host/cli.ts",
