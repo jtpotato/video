@@ -2,12 +2,12 @@
 
 import './font-env.ts';
 
-import { spawn } from 'node:child_process';
+import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import type { Writable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import { type Canvas, createCanvas } from '@napi-rs/canvas';
@@ -107,7 +107,10 @@ function resolveAudio(
   return audioPath;
 }
 
-export function autoWorkerCount(cpus: number = availableParallelism()): number {
+export function autoWorkerCount(cpus: number = availableParallelism(), stages = 1): number {
+  if (stages > 1) {
+    return Math.max(1, Math.min(Math.round(cpus / 2), MAX_AUTO_WORKERS));
+  }
   return Math.max(1, Math.min(Math.round(cpus / 3), MAX_AUTO_WORKERS));
 }
 
@@ -244,7 +247,9 @@ function resolveTiming(
 
 function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions): RenderPlan {
   const { fps, start, scale, frameCount } = resolveTiming(video, options);
-  const workers = resolveWorkerCount(options.workers ?? 0, frameCount);
+  const requested =
+    options.workers ?? (video.look !== undefined ? autoWorkerCount(undefined, 2) : 0);
+  const workers = resolveWorkerCount(requested, frameCount);
   return {
     video,
     fps,
@@ -264,10 +269,9 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
   };
 }
 
-export function spawnFFmpeg(ffmpeg: string, args: string[]) {
-  const child = spawn(ffmpeg, args, {
-    stdio: ['pipe', 'ignore', 'pipe'],
-  });
+type PipedChild = ChildProcessByStdio<Writable, null, Readable>;
+
+function watchChild(child: PipedChild, label: string) {
   let stderr = '';
   child.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString();
@@ -278,11 +282,15 @@ export function spawnFFmpeg(ffmpeg: string, args: string[]) {
       if (code === 0) {
         ok();
       } else {
-        fail(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
+        fail(new Error(`${label} exited with code ${code}: ${stderr.trim()}`));
       }
     });
   });
   return { child, finished };
+}
+
+export function spawnFFmpeg(ffmpeg: string, args: string[]) {
+  return watchChild(spawn(ffmpeg, args, { stdio: ['pipe', 'ignore', 'pipe'] }), 'ffmpeg');
 }
 
 function progressInterval(range: FrameRange, override?: number): number {
@@ -299,13 +307,14 @@ export async function streamFrames(params: {
   stdin: Writable;
   onProgress?: (rendered: number, total: number) => void;
   progressEvery?: number;
+  look?: boolean;
 }): Promise<void> {
-  const { range, canvas, ctx, stdin, onProgress, progressEvery } = params;
+  const { range, canvas, ctx, stdin, onProgress, progressEvery, look } = params;
   const every = progressInterval(range, progressEvery);
   try {
     let pendingDrain: Promise<unknown> | undefined;
     for (let i = 0; i < range.frameCount; i++) {
-      renderFrame(range.video, ctx, range.start + i / range.fps);
+      renderFrame(range.video, ctx, range.start + i / range.fps, { look });
       const pixels = canvas.data();
       if (pendingDrain) {
         await pendingDrain;
@@ -325,6 +334,21 @@ export async function streamFrames(params: {
   } finally {
     stdin.end();
   }
+}
+
+function graderScriptPath(): string {
+  const tsPath = fileURLToPath(new URL('./grade-worker.ts', import.meta.url));
+  if (existsSync(tsPath)) {
+    return tsPath;
+  }
+  return fileURLToPath(new URL('./grade-worker.js', import.meta.url));
+}
+
+export function spawnGrader(job: RenderJob) {
+  const child = spawn(process.execPath, [graderScriptPath(), JSON.stringify(job)], {
+    stdio: ['pipe', 'ignore', 'pipe'],
+  });
+  return watchChild(child, 'Grade worker');
 }
 
 function workerScriptPath(): string {

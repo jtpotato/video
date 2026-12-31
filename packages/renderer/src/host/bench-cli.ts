@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /** @layout CLI wrapper for renderer benchmarks and baseline comparison */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 
 import type { VideoSpec } from '../core/video.ts';
 import {
@@ -15,8 +15,11 @@ import {
   formatComparison,
   formatReport,
   runBenchmarks,
+  withBenchLock,
 } from './benchmark.ts';
 import { BENCH_CLI_USAGE } from './cli-flags.ts';
+import { renderVideo } from './render.ts';
+import { importSceneEntry } from './scenes.ts';
 
 interface BenchArgs {
   options: BenchmarkOptions;
@@ -26,6 +29,7 @@ interface BenchArgs {
   filter?: string[];
   video?: string;
   json: boolean;
+  lock: boolean;
 }
 
 function numberArg(value: string, flag: string): number {
@@ -74,10 +78,13 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--scale': numFlag('--scale', (args, value) => {
     args.options.scale = value;
   }),
+  '--no-lock': (args) => {
+    args.lock = false;
+  },
 };
 
 function parseArgs(argv: string[]): BenchArgs {
-  const args: BenchArgs = { options: {}, json: false };
+  const args: BenchArgs = { options: {}, json: false, lock: true };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]!;
     if (flag === '--json') {
@@ -105,13 +112,30 @@ function loadBaseline(path: string): BenchmarkReport {
   return data as BenchmarkReport;
 }
 
-async function loadVideoCase(entry: string): Promise<BenchmarkCase> {
+async function loadVideo(entry: string): Promise<{ entryPath: string; video: VideoSpec }> {
   const entryPath = resolve(entry);
-  const module = (await import(pathToFileURL(entryPath).href)) as { default?: VideoSpec };
-  if (!module.default) {
-    throw new Error(`${entryPath} must export a default VideoSpec`);
+  return { entryPath, video: await importSceneEntry(entryPath, { context: entryPath }) };
+}
+
+const PIPELINE_FRAMES = 180;
+
+async function measurePipeline(entryPath: string, video: VideoSpec): Promise<string> {
+  const out = join(tmpdir(), `video-bench-${process.pid}.mp4`);
+  const duration = Math.min(video.duration, PIPELINE_FRAMES / video.fps);
+  const frames = Math.round(duration * video.fps);
+  const started = performance.now();
+  try {
+    await renderVideo(video, process.cwd(), {
+      entry: entryPath,
+      out,
+      duration,
+      onProgress: () => {},
+    });
+  } finally {
+    rmSync(out, { force: true });
   }
-  return benchmarkVideo(module.default);
+  const ms = performance.now() - started;
+  return `pipeline:${video.name}  ${(ms / frames).toFixed(2)}ms/frame ${(1000 / (ms / frames)).toFixed(0)}fps (${frames} exported frames)`;
 }
 
 function selectCases(all: BenchmarkCase[], filter?: string[]): BenchmarkCase[] {
@@ -133,11 +157,25 @@ function saveReport(report: BenchmarkReport, path: string): void {
 
 const args = parseArgs(process.argv.slice(2));
 const available = defaultBenchmarks();
+let videoCase: { entryPath: string; video: VideoSpec } | undefined;
 if (args.video) {
-  available.push(await loadVideoCase(args.video));
+  videoCase = await loadVideo(args.video);
+  available.push(benchmarkVideo(videoCase.video));
 }
 const cases = selectCases(available, args.filter);
-const report = runBenchmarks(cases, args.options);
+const measure = async (): Promise<{ report: BenchmarkReport; pipeline?: string }> => {
+  const report = runBenchmarks(cases, args.options);
+  const pipeline =
+    videoCase && videoCase.video.look !== undefined && !args.json
+      ? await measurePipeline(videoCase.entryPath, videoCase.video)
+      : undefined;
+  return { report, pipeline };
+};
+const { report, pipeline } = args.lock
+  ? await withBenchLock(measure, {
+      onWait: () => console.log('waiting for bench slot'),
+    })
+  : await measure();
 const baseline = args.baseline ? loadBaseline(resolve(args.baseline)) : undefined;
 const comparison = baseline ? compareReports(report, baseline) : undefined;
 if (args.save) {
@@ -147,6 +185,9 @@ if (args.json) {
   console.log(JSON.stringify({ report, comparison }, null, 2));
 } else {
   console.log(formatReport(report));
+  if (pipeline) {
+    console.log(pipeline);
+  }
   if (comparison) {
     console.log(`\n${formatComparison(comparison)}`);
   }

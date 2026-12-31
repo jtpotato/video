@@ -277,6 +277,7 @@ video/
 │       │   │   ├── dev.ts                   # Live Bun preview server with generated page, HMR, and static assets
 │       │   │   ├── font-env.ts              # Skip system font enumeration at startup unless explicitly enabled
 │       │   │   ├── fonts.ts                 # Bundled display and text font registration for the headless Skia host
+│       │   │   ├── grade-worker.ts          # Child-process grader: applies the film look to raw frames and encodes an H.264 segment
 │       │   │   ├── init.ts                  # New-project scaffolder: package, scene registry, starter scene, videos.json
 │       │   │   ├── page.ts                  # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts              # Headless Skia platform registration for Path2D and offscreen canvases

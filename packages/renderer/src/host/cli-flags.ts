@@ -17,7 +17,7 @@ export const INIT_CLI_USAGE =
   '       Creates videos/<name>/ with a package, scene registry, and starter scene, and adds it to videos.json.';
 
 export const BENCH_CLI_USAGE =
-  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--json]';
+  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]';
 
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {

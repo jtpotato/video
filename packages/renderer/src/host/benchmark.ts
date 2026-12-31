@@ -2,7 +2,9 @@
 
 import './font-env.ts';
 
-import { cpus } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import { createCanvas } from '@napi-rs/canvas';
@@ -11,6 +13,82 @@ import { renderFrame, type VideoSpec } from '../core/video.ts';
 import { createDefaultCases } from './benchmark-cases.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
+
+export interface BenchLockOptions {
+  waitMs?: number;
+  onWait?: () => void;
+}
+
+const BENCH_LOCK_WAIT_MS = 90_000;
+const BENCH_LOCK_POLL_MS = 250;
+
+function benchLockPath(): string {
+  return join(tmpdir(), 'video-bench.lock');
+}
+
+function acquireBenchLock(): boolean {
+  try {
+    mkdirSync(benchLockPath());
+  } catch {
+    return false;
+  }
+  writeFileSync(join(benchLockPath(), 'pid'), String(process.pid));
+  return true;
+}
+
+function releaseBenchLock(): void {
+  rmSync(benchLockPath(), { recursive: true, force: true });
+}
+
+function benchLockIsStale(): boolean {
+  try {
+    const pid = Number(readFileSync(join(benchLockPath(), 'pid'), 'utf8'));
+    if (!Number.isInteger(pid) || pid <= 0) {
+      return false;
+    }
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((settle) => {
+    setTimeout(settle, ms);
+  });
+}
+
+export async function withBenchLock<T>(
+  fn: () => Promise<T> | T,
+  options: BenchLockOptions = {},
+): Promise<T> {
+  const deadline = Date.now() + (options.waitMs ?? BENCH_LOCK_WAIT_MS);
+  let held = acquireBenchLock();
+  let announced = false;
+  while (!held) {
+    if (!announced) {
+      announced = true;
+      options.onWait?.();
+    }
+    if (benchLockIsStale()) {
+      releaseBenchLock();
+    } else if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for the bench lock: ${benchLockPath()}`);
+    } else {
+      await sleep(BENCH_LOCK_POLL_MS);
+    }
+    held = acquireBenchLock();
+  }
+  const release = () => releaseBenchLock();
+  process.once('exit', release);
+  try {
+    return await fn();
+  } finally {
+    process.off('exit', release);
+    release();
+  }
+}
 
 export interface BenchmarkCase {
   name: string;
