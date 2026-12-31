@@ -36,7 +36,8 @@ export const PREVIEW_STYLES = `
 .vp-chip,
 .vp-scrub,
 .vp-readout,
-.vp-fps {
+.vp-fps,
+.vp-open-status {
   box-sizing: border-box;
 }
 
@@ -157,6 +158,20 @@ export const PREVIEW_STYLES = `
 
 .vp-btn:active {
   transform: translateY(1px);
+}
+
+.vp-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.vp-btn:disabled:hover {
+  background: var(--vp-surface-raised);
+  border-color: var(--vp-border);
+}
+
+.vp-btn:disabled:active {
+  transform: none;
 }
 
 .vp-btn-primary {
@@ -342,6 +357,25 @@ export const PREVIEW_STYLES = `
 .vp-chip-time {
   font: 500 10.5px/1 var(--vp-mono);
   color: var(--vp-faint);
+}
+
+.vp-open-status {
+  align-self: center;
+  max-width: 260px;
+  font: 500 11px/1.35 var(--vp-mono);
+  color: var(--vp-muted);
+}
+
+.vp-open-status:empty {
+  display: none;
+}
+
+.vp-open-status[data-tone='ok'] {
+  color: var(--vp-accent);
+}
+
+.vp-open-status[data-tone='error'] {
+  color: var(--vp-error);
 }
 
 .vp-hints {

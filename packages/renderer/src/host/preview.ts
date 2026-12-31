@@ -97,6 +97,8 @@ const FONT_FACES = [
 
 const SCENE_PARAM = 'scene';
 const STYLES_ID = 'video-renderer-styles';
+const OPEN_ENDPOINT = '/__preview/open';
+const OPEN_STATUS_MS = 3200;
 
 function injectPreviewStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLES_ID)) {
@@ -549,6 +551,151 @@ function createReadout(): HTMLSpanElement {
   return readout;
 }
 
+interface OpenSceneStatus {
+  available?: boolean;
+  scene?: string;
+  file?: string;
+  command?: string;
+  reason?: string;
+  error?: string;
+  ok?: boolean;
+}
+
+interface OpenUi {
+  button: HTMLButtonElement;
+  status: HTMLSpanElement;
+  destroyed: boolean;
+  pending: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+interface OpenControl {
+  elements: HTMLElement[];
+  destroy(): void;
+}
+
+function openFailureText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.startsWith('Could not open VS Code')
+    ? message
+    : `Could not open VS Code: ${message}`;
+}
+
+async function readOpenJson(response: Response): Promise<OpenSceneStatus> {
+  try {
+    return (await response.json()) as OpenSceneStatus;
+  } catch {
+    return {};
+  }
+}
+
+async function postOpenScene(scene: string | undefined): Promise<OpenSceneStatus> {
+  const response = await fetch(OPEN_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(scene ? { scene } : {}),
+  });
+  const data = await readOpenJson(response);
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error ?? `Open request failed (${response.status})`);
+  }
+  return data;
+}
+
+async function probeOpenScene(scene: string | undefined): Promise<OpenSceneStatus> {
+  const query = scene ? `?scene=${encodeURIComponent(scene)}` : '';
+  const response = await fetch(`${OPEN_ENDPOINT}${query}`);
+  const data = await readOpenJson(response);
+  if (!response.ok) {
+    throw new Error(data.error ?? 'Open in VS Code needs the dev preview server');
+  }
+  return data;
+}
+
+function setOpenNote(ui: OpenUi, text: string, tone?: 'ok' | 'error'): void {
+  ui.status.textContent = text;
+  if (tone) {
+    ui.status.dataset.tone = tone;
+  } else {
+    delete ui.status.dataset.tone;
+  }
+  if (ui.timer) {
+    clearTimeout(ui.timer);
+    ui.timer = undefined;
+  }
+  if (!text) {
+    return;
+  }
+  ui.timer = setTimeout(() => setOpenNote(ui, ''), OPEN_STATUS_MS);
+}
+
+function disableOpen(ui: OpenUi, reason: string): void {
+  ui.button.disabled = true;
+  ui.button.title = reason;
+}
+
+async function runOpenScene(ui: OpenUi, scene: string | undefined): Promise<void> {
+  if (ui.pending || ui.destroyed) {
+    return;
+  }
+  ui.pending = true;
+  ui.button.disabled = true;
+  try {
+    const data = await postOpenScene(scene);
+    setOpenNote(ui, `Opened ${data.file ?? 'scene'} in VS Code`, 'ok');
+  } catch (error) {
+    setOpenNote(ui, openFailureText(error), 'error');
+  } finally {
+    ui.pending = false;
+    if (!ui.destroyed) {
+      ui.button.disabled = false;
+    }
+  }
+}
+
+async function probeOpen(ui: OpenUi, scene: string | undefined): Promise<void> {
+  try {
+    const data = await probeOpenScene(scene);
+    if (ui.destroyed) {
+      return;
+    }
+    if (data.available === false) {
+      disableOpen(ui, data.reason ?? 'VS Code is not available on the dev server machine');
+      return;
+    }
+    if (data.file) {
+      ui.button.title = `Open ${data.file} in VS Code`;
+    }
+  } catch (error) {
+    if (!ui.destroyed) {
+      disableOpen(ui, openFailureText(error));
+    }
+  }
+}
+
+function createOpenControl(scene: string | undefined): OpenControl {
+  const status = document.createElement('span');
+  status.className = 'vp-open-status';
+  status.dataset.previewOpenStatus = 'true';
+  status.setAttribute('role', 'status');
+  const button = createButton('Open in VS Code', () => {});
+  button.dataset.previewAction = 'open-in-editor';
+  button.title = 'Open the current scene file in VS Code';
+  const ui: OpenUi = { button, status, destroyed: false, pending: false };
+  button.addEventListener('click', () => void runOpenScene(ui, scene));
+  void probeOpen(ui, scene);
+  return {
+    elements: [button, status],
+    destroy() {
+      ui.destroyed = true;
+      if (ui.timer) {
+        clearTimeout(ui.timer);
+        ui.timer = undefined;
+      }
+    },
+  };
+}
+
 function createFpsReadout(): HTMLSpanElement {
   const readout = document.createElement('span');
   readout.className = 'vp-fps';
@@ -576,6 +723,7 @@ interface TeardownParts {
   audio?: HTMLAudioElement;
   controls: HTMLElement[];
   destroyActions: () => void;
+  destroyOpen: () => void;
   disposeRenderer: () => void;
 }
 
@@ -587,6 +735,7 @@ function createTeardown(parts: TeardownParts): () => void {
     parts.scrub.removeEventListener('input', parts.onScrub);
     parts.audio?.pause();
     parts.destroyActions();
+    parts.destroyOpen();
     parts.disposeRenderer();
     for (const element of parts.controls) {
       element.remove();
@@ -607,6 +756,19 @@ function attachActions(
   return { buttons: actions.buttons, destroy: actions.destroy };
 }
 
+function attachBarControls(
+  canvas: HTMLCanvasElement,
+  options: PreviewOptions,
+  controls: HTMLElement[],
+  currentTime: () => number,
+): { destroyActions: () => void; destroyOpen: () => void } {
+  const actions = attachActions(canvas, options, controls, currentTime);
+  controls[0]?.append(...actions.buttons);
+  const open = createOpenControl(options.scene);
+  controls[0]?.append(...open.elements);
+  return { destroyActions: actions.destroy, destroyOpen: open.destroy };
+}
+
 interface MountedControls {
   clock: Clock;
   scrub: HTMLInputElement;
@@ -614,6 +776,7 @@ interface MountedControls {
   audio?: HTMLAudioElement;
   controls: HTMLElement[];
   destroyActions: () => void;
+  destroyOpen: () => void;
 }
 
 function mountPreviewControls(
@@ -644,9 +807,8 @@ function mountPreviewControls(
     markers: options.markers ?? video.markers ?? {},
     seek: clock.seek,
   });
-  const actions = attachActions(canvas, options, controls, () => clock.time);
-  controls[0]?.append(...actions.buttons);
-  return { clock, scrub, onScrub, audio, controls, destroyActions: actions.destroy };
+  const barControls = attachBarControls(canvas, options, controls, () => clock.time);
+  return { clock, scrub, onScrub, audio, controls, ...barControls };
 }
 
 function diagnosticSummaryLabel(count: number, severity: 'error' | 'warning'): string {
@@ -760,6 +922,7 @@ export function mountPreview(
     audio: mounted.audio,
     controls: mounted.controls,
     destroyActions: mounted.destroyActions,
+    destroyOpen: mounted.destroyOpen,
     disposeRenderer: () => renderer.dispose(),
   });
   return { destroy };

@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePreviewPage } from './page.ts';
 import { registerHostPlatform } from './platform.ts';
+import { createPreviewOpenServer, OPEN_ROUTE } from './preview-open.ts';
 import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
 import { prefetchScenes } from './scenes.ts';
@@ -70,6 +71,7 @@ function hostCliPath(): string {
 }
 
 const previewRenders = createPreviewRenderServer({ root, cliPath: hostCliPath() });
+const previewOpen = createPreviewOpenServer({ root });
 
 async function resolveStaticFile(pathname: string): Promise<string | undefined> {
   const file = resolve(root, `.${pathname}`);
@@ -114,26 +116,35 @@ async function refreshStaticJson(pathname: string): Promise<Response> {
   return new Response(Bun.file(file));
 }
 
+async function previewRoute(request: Request, pathname: string): Promise<Response | undefined> {
+  if (pathname === '/__preview/render' || pathname.startsWith('/__preview/render/')) {
+    return previewRenders.handle(request);
+  }
+  if (pathname === OPEN_ROUTE || pathname === `${OPEN_ROUTE}/`) {
+    return previewOpen.handle(request);
+  }
+  return undefined;
+}
+
+async function staticRoute(request: Request, pathname: string): Promise<Response> {
+  if (pathname.startsWith('/fonts/')) {
+    return serveFont(pathname);
+  }
+  if (request.method === 'POST' && pathname.endsWith('.json')) {
+    return refreshStaticJson(pathname);
+  }
+  const file = await resolveStaticFile(pathname);
+  return file ? new Response(Bun.file(file)) : new Response('Not found', { status: 404 });
+}
+
 const server = Bun.serve({
   port,
   development: true,
   routes: { '/': page },
   async fetch(request) {
     const pathname = new URL(request.url).pathname;
-    if (pathname === '/__preview/render' || pathname.startsWith('/__preview/render/')) {
-      return (await previewRenders.handle(request)) ?? new Response('Not found', { status: 404 });
-    }
-    if (pathname.startsWith('/fonts/')) {
-      return serveFont(pathname);
-    }
-    if (request.method === 'POST' && pathname.endsWith('.json')) {
-      return refreshStaticJson(pathname);
-    }
-    const file = await resolveStaticFile(pathname);
-    if (file) {
-      return new Response(Bun.file(file));
-    }
-    return new Response('Not found', { status: 404 });
+    const handled = await previewRoute(request, pathname);
+    return handled ?? staticRoute(request, pathname);
   },
 });
 
