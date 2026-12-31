@@ -25,6 +25,15 @@ const ORBIT_START = Math.PI + 0.85;
 const INK = '#07090d';
 
 const cues = timeline({ intro: 0, orbit: 0.5, outro: 5.6 });
+const INTRO_FLOOR = 0.6;
+
+function introProgress(f: Frame): number {
+  return f.tween('intro', 0.9);
+}
+
+function introAlpha(f: Frame): number {
+  return INTRO_FLOOR + (1 - INTRO_FLOOR) * introProgress(f);
+}
 
 type Rgb = readonly [number, number, number];
 type ColorStop = readonly [number, string];
@@ -471,12 +480,10 @@ function drawRingArc(f: Frame, arc: RingArc): void {
 }
 
 function drawOrb(f: Frame): void {
-  const alpha = f.tween('intro', 0.9);
-  if (alpha <= 0) {
-    return;
-  }
-  const rise = (1 - alpha) * 26;
-  const scale = 0.94 + 0.06 * alpha;
+  const progress = introProgress(f);
+  const alpha = introAlpha(f);
+  const rise = (1 - progress) * 26;
+  const scale = 0.94 + 0.06 * progress;
   const halo = haloSprite();
   const size = haloSize();
   const orb = orbSprite();
@@ -536,7 +543,7 @@ function drawStage(f: Frame): void {
     drawSatellite(f, angle);
   }
   drawOrb(f);
-  const intro = f.tween('intro', 0.9);
+  const intro = introProgress(f);
   drawRingShadow(
     f,
     [ORB[0], ORB[1] + (1 - intro) * 26],
@@ -555,10 +562,7 @@ function drawStage(f: Frame): void {
 }
 
 function drawType(f: Frame): void {
-  const alpha = f.tween('intro', 0.9);
-  if (alpha <= 0) {
-    return;
-  }
+  const alpha = introAlpha(f);
   titleBlock(f, 'Hello from @video/renderer', 'A Canvas2D renderer for data-driven film', {
     x: 134,
     y: 884,
