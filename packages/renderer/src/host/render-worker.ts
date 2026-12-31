@@ -32,7 +32,7 @@ async function runJob(job: RenderJob): Promise<void> {
   registerBundledFonts();
   registerHostPlatform();
   const video = await loadVideo(job.entry);
-  const deferred = video.look !== undefined;
+  const deferred = video.look !== undefined && video.look.text === 'graded';
   const { child, finished } = deferred
     ? spawnGrader(job)
     : spawnFFmpeg(job.ffmpeg, buildSegmentArgs(job, job.out));

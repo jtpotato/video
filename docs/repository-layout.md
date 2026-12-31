@@ -144,7 +144,7 @@ video/
 │   ├── earthquakes.ts                         # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── effects.ts                             # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── extrude.ts                             # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
-│   ├── film-text.ts                           # Example: filmLook({ text: 'clean' }) composites type over the film grade
+│   ├── film-text.ts                           # Example: filmLook() composites type over the film grade unless text is graded
 │   ├── film-webgl.ts                          # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
 │   ├── globe.ts                               # Example: rotating orthographic globe with an arc and the solar terminator
 │   ├── layers.ts                              # Example: primitive layers, groups, and enter/exit transitions

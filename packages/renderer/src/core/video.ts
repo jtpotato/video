@@ -65,6 +65,7 @@ import {
 export interface RenderFrameOptions {
   record?: boolean;
   look?: boolean;
+  typeOverlay?: boolean;
   wrapContext?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
 }
 
@@ -848,8 +849,8 @@ function finishFrame(frame: Frame, video: VideoSpec, time: number, showLook: boo
   }
 }
 
-function typeOverlayFor(video: VideoSpec): OffscreenSurface | undefined {
-  if (video.look?.text !== 'clean') {
+function typeOverlayFor(video: VideoSpec, enabled: boolean): OffscreenSurface | undefined {
+  if (!enabled || video.look?.text !== 'clean') {
     return undefined;
   }
   const overlay = textOverlaySurface(video.width, video.height);
@@ -865,7 +866,7 @@ export function renderFrame(
   time: number,
   options: RenderFrameOptions = {},
 ): Frame {
-  const overlay = typeOverlayFor(video);
+  const overlay = typeOverlayFor(video, options.typeOverlay !== false);
   const frame = createRenderFrame(video, {
     ctx,
     time,

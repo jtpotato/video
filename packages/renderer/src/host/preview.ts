@@ -237,7 +237,7 @@ function gradeSource(
     renderer.scene,
     request.seed,
     request,
-    frame.typeOverlay?.canvas as TexImageSource | undefined,
+    frame.hasType ? (frame.typeOverlay?.canvas as TexImageSource | undefined) : undefined,
   );
   return grade.canvas;
 }

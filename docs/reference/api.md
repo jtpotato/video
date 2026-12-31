@@ -135,7 +135,7 @@ Entry: `packages/renderer/src/index.ts`
 
 - `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L191)
 - `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L177)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L307)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L308)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -421,22 +421,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L934)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L530)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L511)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L71)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L799)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L922)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L82)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L77)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L892)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L862)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L935)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L531)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L512)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L72)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L800)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L923)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L83)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L78)
+- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L893)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L863)
 - `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L65)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L926)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L930)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L442)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L102)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L84)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L927)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L931)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L443)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L103)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L85)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -1400,7 +1400,7 @@ Entry: `packages/renderer/src/testing/index.ts`
 
 - `function captureFrame( video: VideoSpec, time: number, options?: CaptureOptions): FrameCapture` — [src](../../packages/renderer/src/testing/index.ts#L141)
 - `interface CaptureOptions` — [src](../../packages/renderer/src/testing/index.ts#L69)
-- `async function captureScene<D extends Record<string, unknown>>( scene: SceneDefinition<D> | SceneValue | SceneModule, time: number, options?: ResolveSceneOptions<D> & CaptureOptions): Promise<FrameCapture>` — [src](../../packages/renderer/src/testing/index.ts#L158)
+- `async function captureScene<D extends Record<string, unknown>>( scene: SceneDefinition<D> | SceneValue | SceneModule, time: number, options?: ResolveSceneOptions<D> & CaptureOptions): Promise<FrameCapture>` — [src](../../packages/renderer/src/testing/index.ts#L161)
 - `function createMockContext(options?: MockContextOptions): MockContext` — [src](../../packages/renderer/src/testing/index.ts#L35)
 - `export describeScene` — [src](../../packages/renderer/src/testing/index.ts#L17)
 - `function drawnTexts(calls: readonly RecordedCall[]): string[]` — [src](../../packages/renderer/src/testing/index.ts#L81)

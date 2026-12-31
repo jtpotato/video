@@ -121,16 +121,36 @@ function differs(a: ArrayLike<number>, b: ArrayLike<number>, index: number): boo
   );
 }
 
-test('text option defaults to graded and stays byte-identical', () => {
+function frameHash(bytes: Uint8ClampedArray): string {
+  return new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+}
+
+test('text option defaults to clean and graded stays byte-identical', () => {
   const scene = textScene({ look: filmLook(HEAVY_LOOK) });
-  const explicit = textScene({ look: filmLook({ ...HEAVY_LOOK, text: 'graded' }) });
+  const explicit = textScene({ look: filmLook({ ...HEAVY_LOOK, text: 'clean' }) });
   expect(sameBytes(renderBytes(scene), renderBytes(explicit))).toBe(true);
+  expect(filmLook().text).toBe('clean');
+  const graded = textScene({ look: filmLook({ ...HEAVY_LOOK, text: 'graded' }) });
+  expect(frameHash(renderBytes(graded))).toBe(
+    '3f368df0bd2e0e916a57cda060eba75ca4c0f027d0c43daeb12eea027a4d4a1a',
+  );
   expect(() => filmLook({ text: 'bright' as never })).toThrow('text must be');
+});
+
+test('clean skips the type overlay when a scene draws no type', () => {
+  const scene = textScene({ look: CLEAN_LOOK, label: false });
+  const canvas = createCanvas(VIEW.width, VIEW.height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const frame = renderFrame(scene, ctx, 0.5);
+  expect(frame.typeOverlay).toBeDefined();
+  expect(frame.hasType).toBe(false);
+  const typed = renderFrame(textScene({ look: CLEAN_LOOK }), ctx, 0.5);
+  expect(typed.hasType).toBe(true);
 });
 
 test('clean keeps type ungraded while the scene is graded', () => {
   const plain = renderBytes(textScene());
-  const graded = renderBytes(textScene({ look: filmLook(HEAVY_LOOK) }));
+  const graded = renderBytes(textScene({ look: filmLook({ ...HEAVY_LOOK, text: 'graded' }) }));
   const clean = renderBytes(textScene({ look: CLEAN_LOOK }));
   let textPixels = 0;
   let crisp = 0;

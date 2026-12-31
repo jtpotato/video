@@ -63,6 +63,7 @@ interface RouterState {
   main: CanvasRenderingContext2D;
   overlay: CanvasRenderingContext2D;
   textSeen: boolean;
+  onText?: () => void;
 }
 
 type Method = (...args: unknown[]) => unknown;
@@ -99,7 +100,10 @@ function routeMethod(state: RouterState, name: string): Method {
   }
   if (TEXT_METHODS.has(name)) {
     return (...args: unknown[]) => {
-      state.textSeen = true;
+      if (!state.textSeen) {
+        state.textSeen = true;
+        state.onText?.();
+      }
       return applyMethod(state.overlay, name, args);
     };
   }
@@ -132,8 +136,9 @@ function getProp(state: RouterState, prop: string, cache: Map<string, unknown>):
 export function createTextRouter(
   main: CanvasRenderingContext2D,
   overlay: CanvasRenderingContext2D,
+  onText?: () => void,
 ): CanvasRenderingContext2D {
-  const state: RouterState = { main, overlay, textSeen: false };
+  const state: RouterState = { main, overlay, textSeen: false, onText };
   const cache = new Map<string, unknown>();
   return new Proxy(main, {
     get(target, prop) {

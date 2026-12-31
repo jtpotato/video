@@ -144,7 +144,10 @@ export function captureFrame(
   options?: CaptureOptions,
 ): FrameCapture {
   const mock = createMockContext(options);
-  const frame = renderFrame(video, mock.ctx, time, { record: options?.record });
+  const frame = renderFrame(video, mock.ctx, time, {
+    record: options?.record,
+    typeOverlay: false,
+  });
   const texts = drawnTexts(mock.calls);
   return {
     calls: mock.calls,

@@ -293,8 +293,9 @@ function resolveFadeTiming(duration: number | FadeOptions | undefined): {
 function routeContext(
   ctx: CanvasRenderingContext2D,
   options: FrameOptions,
+  onText: () => void,
 ): CanvasRenderingContext2D {
-  const routed = options.textOverlay ? createTextRouter(ctx, options.textOverlay.ctx) : ctx;
+  const routed = options.textOverlay ? createTextRouter(ctx, options.textOverlay.ctx, onText) : ctx;
   return options.wrapCtx ? options.wrapCtx(routed) : routed;
 }
 
@@ -320,6 +321,7 @@ export class Frame {
   readonly record: boolean;
   readonly timeUses: TimeRefUse[];
   readonly labels: LabelRecord[];
+  hasType = false;
   private alphaDepth = 0;
   private creditSink: CreditSink;
   private mapCache?: { camera: Camera; lens: PhotoLens; matrices: MapCameraMatrices };
@@ -327,7 +329,9 @@ export class Frame {
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.rawCtx = ctx;
     this.typeOverlay = options.textOverlay;
-    this.ctx = routeContext(ctx, options);
+    this.ctx = routeContext(ctx, options, () => {
+      this.hasType = true;
+    });
     this.width = options.width;
     this.height = options.height;
     this.time = options.time;

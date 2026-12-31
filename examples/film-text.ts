@@ -1,10 +1,10 @@
-/** @layout Example: filmLook({ text: 'clean' }) composites type over the film grade */
+/** @layout Example: filmLook() composites type over the film grade unless text is graded */
 
 import { type FilmLook, filmLook, type Frame, video } from '@video/renderer';
 
 export const title = 'Ungraded type over a graded frame';
 export const summary =
-  "filmLook({ text: 'clean' }) draws f.text and other frame-API type to a transparent overlay that composites after the film grade, so type stays crisp and unlit while scene pixels keep grain, bloom, vignette, and optics.";
+  "filmLook() defaults to text: 'clean', drawing f.text and other frame-API type to a transparent overlay that composites after the film grade, so type stays crisp and unlit while scene pixels keep grain, bloom, vignette, and optics; pass text: 'graded' to run type through the film stock instead.";
 
 const width = 960;
 const height = 540;
@@ -28,7 +28,7 @@ function drawType(f: Frame): void {
     align: 'left',
     alpha: f.tween(0, 0.5),
   });
-  f.text('filmLook({ text: "clean" }) · scene keeps its grain and vignette', 82, 292, {
+  f.text('filmLook() keeps type clean · scene keeps its grain and vignette', 82, 292, {
     size: 26,
     color: 'rgba(244, 247, 255, 0.72)',
     align: 'left',
@@ -48,5 +48,5 @@ export function filmTextScene(look?: Partial<FilmLook>) {
   });
 }
 
-export const gradedScene = filmTextScene(filmLook());
-export default filmTextScene(filmLook({ text: 'clean' }));
+export const gradedScene = filmTextScene(filmLook({ text: 'graded' }));
+export default filmTextScene(filmLook());

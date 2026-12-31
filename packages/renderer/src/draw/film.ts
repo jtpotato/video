@@ -53,7 +53,7 @@ export interface FilmFrame {
 }
 
 const KODAK_5219_2383: FilmLook = {
-  text: 'graded',
+  text: 'clean',
   bloomThreshold: 0.82,
   bloomRadius: 14,
   bloomIntensity: 0.018,
@@ -1119,7 +1119,7 @@ export function textOverlaySurface(width: number, height: number): OffscreenSurf
 
 export function compositeTextOverlay(frame: Frame): void {
   const overlay = frame.typeOverlay;
-  if (!overlay) {
+  if (!overlay || !frame.hasType) {
     return;
   }
   const ctx = frame.rawCtx;
