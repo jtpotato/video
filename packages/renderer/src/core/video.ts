@@ -1,5 +1,7 @@
 /** @layout VideoSpec, video() factory, and renderFrame entry point */
 
+import { designKit } from '../design/define.ts';
+import type { DesignSystem } from '../design/types.ts';
 import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../draw/attribution.ts';
 import { type FilmFrame, type FilmLook, filmLook, textOverlaySurface } from '../draw/film.ts';
 import { resetTextOverlay } from '../draw/text-layer.ts';
@@ -81,6 +83,7 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   fps: number;
   duration: number;
   theme?: ThemeOverrides;
+  design?: DesignSystem;
   audio?: string;
   markers?: M;
   attribution?: AttributionItem | readonly AttributionItem[] | false;
@@ -395,9 +398,28 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
   setSpecField(spec, 'camera', resolved.camera);
   setSpecField(spec, 'camera3d', resolved.camera3d);
   setSpecField(spec, 'look', resolved.look);
+  if (options.design !== undefined) {
+    const kit = designKit(options.design);
+    spec.theme = mergeDesignTheme(kit.theme, options.theme);
+  }
   setSpecField(spec, 'holds', resolved.holds);
   setSpecField(spec, 'cuts', resolved.cuts);
   return spec;
+}
+
+function mergeDesignTheme(
+  base: ThemeOverrides,
+  overrides: ThemeOverrides | undefined,
+): ThemeOverrides {
+  if (overrides === undefined) {
+    return base;
+  }
+  return {
+    ...base,
+    ...overrides,
+    fontSize: { ...base.fontSize, ...overrides.fontSize },
+    mapStyles: { ...base.mapStyles, ...overrides.mapStyles },
+  };
 }
 
 interface ResolvedCameras {
@@ -452,7 +474,11 @@ export function video<const M extends MarkerSource | undefined = undefined>(
     duration,
     videoName: name,
   });
-  const look = options.look === undefined ? undefined : filmLook(options.look);
+  const kit = options.design === undefined ? undefined : designKit(options.design);
+  const look =
+    kit === undefined && options.look === undefined
+      ? undefined
+      : filmLook({ ...(kit?.look ?? {}), ...options.look });
   const { holds, cuts } = resolveDeclarations(options, markers, duration, name);
   return buildVideoSpec({
     options,
@@ -558,6 +584,7 @@ function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame
     height: video.height,
     time,
     theme: video.theme,
+    design: video.design,
     markers: video.markers,
     lens: video.look?.lens,
     safe: attributionSafe(video),

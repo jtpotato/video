@@ -18,10 +18,11 @@ import {
   worldLayer,
 } from '@video/renderer';
 
-import { lensCameraFor, printLook, VIEWPORT } from './camera.ts';
+import { lensCameraFor, VIEWPORT } from './camera.ts';
 import { flightTracks } from './data/flight-tracks.ts';
+import { design } from './design.ts';
 import { drawFadedLabels, exitTime, type FadedLabel, fadeWindow, withoutLabel } from './labels.ts';
-import { creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
+import { creditOptions, stopLabelOptions, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departMel: 0.15,
@@ -158,8 +159,8 @@ export default defineScene({
       name: 'south-korea-flights',
       duration,
       markers: cues,
-      theme,
-      look: printLook({ shutterAngle: SHUTTER_ANGLE }),
+      design,
+      look: { shutterAngle: SHUTTER_ANGLE },
       attribution: [
         { text: 'Flight tracks: FlightAware ADS-B', url: 'https://www.flightaware.com' },
         creditOptions,

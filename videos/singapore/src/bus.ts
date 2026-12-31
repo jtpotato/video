@@ -13,10 +13,12 @@ import {
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
+import { design } from './design.ts';
+import { lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
-import { attribution, busAmber, look, theme } from './theme.ts';
+import { attribution, busAmber } from './theme.ts';
 
-const cues = timeline({ depart: 0.15, arrive: ['depart', 6.4] });
+const cues = timeline({ depart: 0.15, arrive: ['depart', design.motion.duration.arrival] });
 const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
 const ARRIVE_PAD = 0.16;
@@ -37,7 +39,7 @@ export default defineScene({
           points: route.points,
           start: 'depart',
           end: 'arrive',
-          path: { color: busAmber, casing: { color: '#ffffff', width: 15 } },
+          path: { color: busAmber, casing: design.components.track.casing },
           marker: { kind: 'bus', bus: { color: busAmber } },
           stop: {
             symbol: 'bus',
@@ -52,14 +54,13 @@ export default defineScene({
       name: 'singapore-bus',
       duration: cues.end(0.8),
       markers: cues,
-      theme,
+      design,
       attribution,
-      look,
       camera: [
-        [0, START],
+        [0, START, design.motion.ease.camera],
         ['arrive', LAND],
       ],
-      render: [layers.basemap, layers.ewl, busJourney],
+      render: [layers.basemap, layers.ewl, lineStrip(['ewl', 'bus']), busJourney],
     });
   },
 });

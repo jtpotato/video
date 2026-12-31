@@ -22,7 +22,7 @@ import {
   worldLayer,
 } from '@video/renderer';
 
-import { lensCameraFor, printLook, VIEWPORT } from './camera.ts';
+import { lensCameraFor, VIEWPORT } from './camera.ts';
 import {
   KTX_BBOX,
   KTX_DETAIL_LAYERS,
@@ -31,8 +31,9 @@ import {
   loadKtxSceneData,
 } from './data/ktx-scene.ts';
 import type { KtxData } from './data/ktx.ts';
+import { design } from './design.ts';
 import { drawFadedLabels, exitTime, type FadedLabel, fadeWindow, withoutLabel } from './labels.ts';
-import { basemapOptions, creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
+import { basemapOptions, creditOptions, stopLabelOptions, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departSeoul: 0.15,
@@ -214,8 +215,8 @@ function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
     name: 'south-korea-ktx',
     duration,
     markers: cues,
-    theme,
-    look: printLook({ shutterAngle: 0 }),
+    design,
+    look: { shutterAngle: 0 },
     attribution: creditOptions,
     camera: (f: Frame) => lensCameraFor(follow(f)),
     render: [

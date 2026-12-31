@@ -25,9 +25,10 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/animation.ts`
 
-- `function animate(time: number, options: AnimateOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L56)
-- `interface AnimateOptions` — [src](../../packages/renderer/src/core/animation.ts#L48)
-- `function clamp01(value: number): number` — [src](../../packages/renderer/src/core/animation.ts#L28)
+- `function animate(time: number, options: AnimateOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L84)
+- `interface AnimateOptions` — [src](../../packages/renderer/src/core/animation.ts#L76)
+- `function clamp01(value: number): number` — [src](../../packages/renderer/src/core/animation.ts#L56)
+- `function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing` — [src](../../packages/renderer/src/core/animation.ts#L28)
 - `const easeInCubic` — [src](../../packages/renderer/src/core/animation.ts#L13)
 - `const easeInOutCubic` — [src](../../packages/renderer/src/core/animation.ts#L15)
 - `const easeInOutQuad` — [src](../../packages/renderer/src/core/animation.ts#L12)
@@ -38,26 +39,26 @@ Entry: `packages/renderer/src/index.ts`
 - `const easeOutQuad` — [src](../../packages/renderer/src/core/animation.ts#L11)
 - `const easeOutQuart` — [src](../../packages/renderer/src/core/animation.ts#L16)
 - `type Easing` — [src](../../packages/renderer/src/core/animation.ts#L7)
-- `interface EnterOptions` — [src](../../packages/renderer/src/core/animation.ts#L272)
-- `interface EnterState` — [src](../../packages/renderer/src/core/animation.ts#L279)
+- `interface EnterOptions` — [src](../../packages/renderer/src/core/animation.ts#L300)
+- `interface EnterState` — [src](../../packages/renderer/src/core/animation.ts#L307)
 - `const FADE_EASE` — [src](../../packages/renderer/src/core/animation.ts#L26)
-- `function fadeWindow(time: number, options: FadeWindowOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L94)
-- `interface FadeWindowOptions` — [src](../../packages/renderer/src/core/animation.ts#L86)
-- `function fromCenter( dx: number, dy: number, size: Size = { width: 1920, height: 1080 }): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L118)
-- `interface Keyframe` — [src](../../packages/renderer/src/core/animation.ts#L61)
-- `function keyframes(time: number, frames: Keyframe<number>[]): number` — [src](../../packages/renderer/src/core/animation.ts#L67)
-- `function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L260)
-- `function lerp(a: number, b: number, t: number): number` — [src](../../packages/renderer/src/core/animation.ts#L32)
+- `function fadeWindow(time: number, options: FadeWindowOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L122)
+- `interface FadeWindowOptions` — [src](../../packages/renderer/src/core/animation.ts#L114)
+- `function fromCenter( dx: number, dy: number, size: Size = { width: 1920, height: 1080 }): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L146)
+- `interface Keyframe` — [src](../../packages/renderer/src/core/animation.ts#L89)
+- `function keyframes(time: number, frames: Keyframe<number>[]): number` — [src](../../packages/renderer/src/core/animation.ts#L95)
+- `function keyframesPoint(time: number, initial: Vec2, moves: readonly PositionMove[]): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L288)
+- `function lerp(a: number, b: number, t: number): number` — [src](../../packages/renderer/src/core/animation.ts#L60)
 - `const linear` — [src](../../packages/renderer/src/core/animation.ts#L9)
-- `function mixColor(from: string, to: string, t: number): string` — [src](../../packages/renderer/src/core/animation.ts#L238)
-- `function mixPoint(a: Vec2, b: Vec2, t: number): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L126)
+- `function mixColor(from: string, to: string, t: number): string` — [src](../../packages/renderer/src/core/animation.ts#L266)
+- `function mixPoint(a: Vec2, b: Vec2, t: number): Vec2` — [src](../../packages/renderer/src/core/animation.ts#L154)
 - `const MOTION_EASE` — [src](../../packages/renderer/src/core/animation.ts#L25)
-- `interface PositionMove` — [src](../../packages/renderer/src/core/animation.ts#L253)
-- `function pulse(time: number, period: number): number` — [src](../../packages/renderer/src/core/animation.ts#L114)
+- `interface PositionMove` — [src](../../packages/renderer/src/core/animation.ts#L281)
+- `function pulse(time: number, period: number): number` — [src](../../packages/renderer/src/core/animation.ts#L142)
 - `const smoothstep` — [src](../../packages/renderer/src/core/animation.ts#L23)
-- `function stagger(time: number, options: StaggerOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L109)
-- `interface StaggerOptions` — [src](../../packages/renderer/src/core/animation.ts#L101)
-- `function tween( time: number, start: number, duration: number, ease: Easing = MOTION_EASE): number` — [src](../../packages/renderer/src/core/animation.ts#L36)
+- `function stagger(time: number, options: StaggerOptions): number` — [src](../../packages/renderer/src/core/animation.ts#L137)
+- `interface StaggerOptions` — [src](../../packages/renderer/src/core/animation.ts#L129)
+- `function tween( time: number, start: number, duration: number, ease: Easing = MOTION_EASE): number` — [src](../../packages/renderer/src/core/animation.ts#L64)
 
 ### `packages/renderer/src/core/camera.ts`
 
@@ -133,9 +134,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L191)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L177)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L308)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L192)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L178)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L310)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -218,10 +219,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L235)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L231)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L160)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L183)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L236)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L232)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L161)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L184)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -424,21 +425,48 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L903)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L523)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L504)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L64)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L792)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L891)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L75)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L70)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L848)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L58)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L895)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L899)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L435)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L95)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L77)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L930)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L549)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L530)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L66)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L819)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L918)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L77)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L72)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L875)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L60)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L922)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L926)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L457)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L98)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L79)
+
+### `packages/renderer/src/design/define.ts`
+
+- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L74)
+- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L113)
+
+### `packages/renderer/src/design/print.ts`
+
+- `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L20)
+
+### `packages/renderer/src/design/types.ts`
+
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L99)
+- `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L45)
+- `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L25)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L78)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L94)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L125)
+- `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L52)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L88)
+- `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L70)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L112)
+- `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L65)
+- `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L58)
+- `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
+- `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L50)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L107)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -450,7 +478,7 @@ Entry: `packages/renderer/src/index.ts`
 - `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L19)
 - `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L13)
 - `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L87)
-- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L245)
+- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L265)
 - `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L40)
 - `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L93)
 
@@ -706,7 +734,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/place-label.ts`
 
-- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L207)
+- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L221)
 - `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L26)
 - `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
 - `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L16)
@@ -721,7 +749,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/plate.ts`
 
-- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L222)
+- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L233)
 - `interface PlateOptions` — [src](../../packages/renderer/src/draw/plate.ts#L8)
 
 ### `packages/renderer/src/draw/raster.ts`
@@ -1178,15 +1206,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/stop.ts`
 
-- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L216)
-- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L182)
-- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L27)
-- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L25)
-- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L37)
-- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L91)
-- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L56)
-- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L44)
-- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L107)
+- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L215)
+- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L181)
+- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L26)
+- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L24)
+- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L36)
+- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L90)
+- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L55)
+- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L43)
+- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L106)
 
 ### `packages/renderer/src/map/terrain.ts`
 
@@ -1202,29 +1230,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L578)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L484)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L304)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L664)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L545)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L571)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L363)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L613)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L519)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L327)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L699)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L580)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L606)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L397)
 - `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L157)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L464)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L273)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L499)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L296)
 - `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L189)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L259)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L296)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L283)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L277)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L275)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L261)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L282)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L319)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L306)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L300)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L298)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L284)
 - `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L67)
 - `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L72)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L419)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L834)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L694)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L689)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L454)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L873)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L729)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L724)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
@@ -1455,15 +1483,15 @@ Entry: `packages/data/src/index.ts`
 - `interface CacheOptions` — [src](../../packages/data/src/cache.ts#L179)
 - `type CacheParams` — [src](../../packages/data/src/cache.ts#L33)
 - `interface CacheProgressEvent` — [src](../../packages/data/src/cache.ts#L105)
-- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1331)
-- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1278)
+- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1351)
+- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1298)
 - `function dataDir(metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L130)
 - `function dataFile(name: string, metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L158)
 - `interface FetchHint` — [src](../../packages/data/src/cache.ts#L259)
-- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1246)
-- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1311)
-- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1214)
-- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1325)
+- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1266)
+- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1331)
+- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1234)
+- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1345)
 - `function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string): ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L242)
 - `interface ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L229)
 - `function stableStringify(value: unknown): string` — [src](../../packages/data/src/cache.ts#L624)

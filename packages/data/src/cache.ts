@@ -830,19 +830,30 @@ interface FetchFailureContext {
   started: number;
 }
 
+function staleUsable(stale: CacheInspection | undefined): stale is CacheInspection {
+  return stale !== undefined && (stale.ok || stale.code === undefined);
+}
+
 function handleFetchFailure<T>(
   kind: string,
   options: ResolvedCacheOptions,
   context: FetchFailureContext,
 ): FreshOutcome<T> {
   const { stale, error, started } = context;
-  if (stale !== undefined && options.staleFallback !== false) {
+  if (staleUsable(stale) && options.staleFallback !== false) {
     const value = staleFallback<T>(kind, options, stale, error);
     emitStep(options, kind, 'stale', { started });
     return { value, metadata: stale.metadata, stale: true };
   }
   emitStep(options, kind, 'failed', { started });
   throw fetchFailureError(kind, options, stale, error);
+}
+
+function freshPayloadValid<T>(options: ResolvedCacheOptions, data: T): boolean {
+  if (data === undefined || data === null) {
+    return false;
+  }
+  return options.validate === undefined || options.validate(data);
 }
 
 async function fetchFreshResult<T>(
@@ -855,6 +866,9 @@ async function fetchFreshResult<T>(
   emitStep(options, kind, 'fetching');
   try {
     const data = await fetchFresh(buildFetchHint(stale));
+    if (!freshPayloadValid(options, data)) {
+      throw new Error(`Fetched ${kind} payload failed validation`);
+    }
     const bytes = byteLength(JSON.stringify(data));
     emitStep(options, kind, stale !== undefined ? 'revalidated' : 'fetched', { started, bytes });
     return { value: data, stale: false };
@@ -1001,6 +1015,9 @@ async function writeCached<T>(
   options: ResolvedCacheOptions,
   data: T,
 ): Promise<CacheMetadata | undefined> {
+  if (!freshPayloadValid(options, data)) {
+    throw new CacheLoadError(`Refusing to cache invalid ${kind} data`, { code: 'invalid-cache' });
+  }
   if (options.params === undefined) {
     await writeCacheText(runtime, options.cache, JSON.stringify(data));
     return undefined;
@@ -1016,6 +1033,9 @@ async function writeCacheText(
   cache: string | URL,
   text: string,
 ): Promise<void> {
+  if (typeof text !== 'string' || text.trim().length === 0) {
+    throw new CacheLoadError('Refusing to write an empty cache payload', { code: 'invalid-cache' });
+  }
   if (dataCacheWritePaths(cache).length === 0) {
     await runtime.write(cache, text);
     return;

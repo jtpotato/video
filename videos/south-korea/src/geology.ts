@@ -23,7 +23,7 @@ import {
   video,
 } from '@video/renderer';
 
-import { printLook } from './camera.ts';
+import { design } from './design.ts';
 import { createGeologyLabels } from './geology-labels.ts';
 import {
   createGeologyLayer,
@@ -31,11 +31,11 @@ import {
   type GeologyBlend,
   type GeologyView,
 } from './geology-layer.ts';
-import { creditOptions, theme } from './theme.ts';
+import { creditOptions } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
-const GEOLOGY_LENS = { focal: 90, sensorHeight: 24, stop: 5.6, maxBlur: 6 } as const;
+const GEOLOGY_LENS = { ...design.motion.camera.lens, stop: 5.6, maxBlur: 6 } as const;
 const FADE_HALF = 0.3;
 const STEP_EPS = 0.001;
 const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
@@ -222,9 +222,9 @@ export default defineScene({
       height: story.viewport.height,
       duration: story.duration,
       markers: cues,
-      theme,
+      design,
       camera3d: stepCameraKeys(views, boundaries, story.duration),
-      look: printLook({ lens: GEOLOGY_LENS }),
+      look: { lens: GEOLOGY_LENS },
       attribution: [...preset.attribution, creditOptions],
       render: [
         createGeologyLayer({

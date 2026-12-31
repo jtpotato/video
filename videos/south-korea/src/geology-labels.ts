@@ -12,8 +12,8 @@ import {
   type Vec2,
 } from '@video/renderer';
 
+import { design } from './design.ts';
 import type { GeologyBlend } from './geology-layer.ts';
-import { theme } from './theme.ts';
 
 export interface GeologyLabelOptions {
   places: readonly GroundPlaceSpec[];
@@ -87,8 +87,9 @@ function placeStyle() {
   return {
     fontSize: PLACE_SIZE,
     weight: 500,
-    color: theme.foreground,
-    strokeColor: theme.background,
+    fontFamily: design.type.family.korean,
+    color: design.colour.role.ink,
+    strokeColor: design.colour.role.canvas,
     strokeWidth: 5,
     align: 'center' as const,
     baseline: 'bottom' as const,
@@ -105,8 +106,9 @@ function peakTextStyle() {
   return {
     fontSize: PEAK_SIZE,
     weight: 700,
-    color: theme.foreground,
-    strokeColor: theme.background,
+    fontFamily: design.type.family.korean,
+    color: design.colour.role.ink,
+    strokeColor: design.colour.role.canvas,
     strokeWidth: 5,
     align: 'center' as const,
   };
@@ -162,23 +164,17 @@ function plateOptions(alpha: number) {
     primaryStyle: {
       fontSize: PLATE_PRIMARY,
       weight: 800,
-      fontFamily: '"Noto Sans KR", sans-serif',
-      color: theme.foreground,
+      fontFamily: design.type.family.korean,
+      color: design.colour.role.ink,
     },
     secondaryStyle: {
       fontSize: PLATE_SECONDARY,
       weight: 500,
-      color: theme.foreground,
+      fontFamily: design.type.family.mono,
+      color: design.colour.role.muted,
       letterSpacing: 1.5,
     },
-    plate: {
-      radius: 14,
-      tint: '#f2eee3',
-      tintAlpha: 0.82,
-      shadowColor: 'rgba(28, 36, 48, 0.16)',
-      shadowBlur: 12,
-      shadowOffsetY: 4,
-    },
+    plate: design.components.plate,
   };
 }
 
@@ -258,7 +254,7 @@ function drawPlaces(
     if (alpha <= 0.004) {
       continue;
     }
-    frame.circle(at, 4, { fill: theme.muted, alpha: 0.85 * alpha });
+    frame.circle(at, 4, { fill: design.colour.role.muted, alpha: 0.85 * alpha });
     frame.text(placeText(place), at[0], at[1] - 12, { ...placeStyle(), alpha });
   }
 }
