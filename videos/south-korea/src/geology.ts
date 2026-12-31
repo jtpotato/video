@@ -10,6 +10,8 @@ import {
   loadGeology,
 } from '@video/data';
 import {
+  type Camera3DKey,
+  type Camera3DValue,
   clipGeology,
   defineScene,
   geologyStory,
@@ -21,12 +23,14 @@ import {
 } from '@video/renderer';
 
 import { printLook } from './camera.ts';
+import { createGeologyLabels } from './geology-labels.ts';
 import { createGeologyLayer, GEOLOGY_HIGHLIGHT } from './geology-layer.ts';
 import { creditOptions, theme } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
 const GEOLOGY_LENS = { focal: 90, sensorHeight: 24, stop: 5.6, maxBlur: 6 } as const;
+const HOLD_EARLY = 1.1;
 const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
 type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
@@ -134,6 +138,21 @@ export function createGeologyStory(geology: GeologyData) {
   });
 }
 
+function keyTime(key: Camera3DKey): number {
+  return Array.isArray(key) ? key[0] : key.at;
+}
+
+function keyValue(key: Camera3DKey): Camera3DValue {
+  return Array.isArray(key) ? key[1] : key.value;
+}
+
+function retimeCamera(keys: readonly Camera3DKey[]): Camera3DKey[] {
+  return keys.map((key, index) => {
+    const hold = index > 0 && index % 2 === 0 && index < keys.length - 1;
+    return [keyTime(key) - (hold ? HOLD_EARLY : 0), keyValue(key)] as Camera3DKey;
+  });
+}
+
 export default defineScene({
   name: 'south-korea-geology',
   data: {
@@ -149,7 +168,7 @@ export default defineScene({
       duration: story.duration,
       markers: cues,
       theme,
-      camera3d: story.camera3d,
+      camera3d: retimeCamera(story.camera3d),
       look: printLook({ lens: GEOLOGY_LENS }),
       attribution: [...preset.attribution, creditOptions],
       render: [
@@ -158,8 +177,9 @@ export default defineScene({
           data: clipGeology(preset.data, SCENE_EXTENT),
           categories: preset.categories,
           classify: preset.classify,
+          extent: SCENE_EXTENT,
         }),
-        story.drawLabels,
+        createGeologyLabels({ story, places: PLACES, peaks: PEAKS }),
         story.drawLegend,
       ],
     });

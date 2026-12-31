@@ -4,22 +4,24 @@ import {
   type BasemapPlace,
   type Camera,
   createHillshade,
-  createTheme,
   defineScene,
   type Draw,
   type Frame,
   isAttributed,
-  type JourneyCamera,
   journeyCamera,
   type JourneyLayer,
   journeyLayer,
   type JourneySpec,
+  type LonLat,
+  type MarkerSource,
   type MultiScaleBasemap,
   multiScaleBasemap,
+  pointAlongRoute,
   stationStop,
   timeline,
   video,
   type VideoSpec,
+  worldLayer,
 } from '@video/renderer';
 
 import { lensCameraFor, printLook, VIEWPORT } from './camera.ts';
@@ -31,7 +33,8 @@ import {
   loadKtxSceneData,
 } from './data/ktx-scene.ts';
 import type { KtxData } from './data/ktx.ts';
-import { bakeWorldPlate, drawPlate, viewUnion, type WorldPlate } from './plate.ts';
+import { drawFadedLabels, exitTime, type FadedLabel, fadeWindow, withoutLabel } from './labels.ts';
+import { drawPlate } from './plate.ts';
 import { basemapOptions, creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
@@ -43,8 +46,11 @@ const CLOSE_SPAN = 0.075;
 const WIDE_SPAN = 2.6;
 const BASEMAP_EDGE_FADE = 0.035;
 const TERRAIN_OPACITY = 0.35;
-const BASEMAP_OPAQUE_ZOOM = 496;
-const BACKDROP_DENSITY = 110;
+const STOP_REVEAL = 0.35;
+const STOP_FADE = 0.6;
+const VIA_LEAD = 0.45;
+const VIA_FADE = 0.4;
+const VIA_HOLD = 1.3;
 
 type CityKey = 'seoul' | 'busan';
 
@@ -73,13 +79,18 @@ function city(key: CityKey, ktx: KtxSceneData): BasemapPlace<CityKey> {
   };
 }
 
-function createTrip(ktx: KtxData): JourneySpec {
-  const stops = {
+function createStops(ktx: KtxData) {
+  return {
     seoul: stationStop({ label: ktx.stops.seoul.label, labelOptions: stopLabelOptions }),
     daejeon: stationStop({ label: ktx.stops.daejeon.label, labelOptions: stopLabelOptions }),
     dongdaegu: stationStop({ label: ktx.stops.dongdaegu.label, labelOptions: stopLabelOptions }),
     busan: stationStop({ label: ktx.stops.busan.label, labelOptions: stopLabelOptions }),
   };
+}
+
+type KtxStops = ReturnType<typeof createStops>;
+
+function createTrip(ktx: KtxData, stops: KtxStops): JourneySpec {
   const routeStyle = {
     color: walkAmber,
     width: 8,
@@ -95,14 +106,14 @@ function createTrip(ktx: KtxData): JourneySpec {
         end: 'arriveBusan',
         path: routeStyle,
         marker: { kind: 'train', train: { color: walkAmber, length: 74, width: 24, cars: 4 } },
-        stop: stops.busan,
+        stop: withoutLabel(stops.busan),
         via: [
-          { fraction: ktx.stops.daejeon.fraction, ...stops.daejeon },
-          { fraction: ktx.stops.dongdaegu.fraction, ...stops.dongdaegu },
+          { fraction: ktx.stops.daejeon.fraction, ...withoutLabel(stops.daejeon) },
+          { fraction: ktx.stops.dongdaegu.fraction, ...withoutLabel(stops.dongdaegu) },
         ],
       },
     ],
-    origin: stops.seoul,
+    origin: withoutLabel(stops.seoul),
   };
 }
 
@@ -113,6 +124,71 @@ function createCamera(trip: JourneySpec) {
   });
 }
 
+interface KtxLabelInput {
+  ktx: KtxData;
+  stops: KtxStops;
+  journey: JourneyLayer;
+  cameraAtTime: (time: number) => Camera;
+  duration: number;
+}
+
+function viaPassTime(journey: JourneyLayer, fraction: number, markers: MarkerSource): number {
+  let lo = cues.departSeoul;
+  let hi = cues.arriveBusan;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    const value = journey.stateAt(mid, markers).legs[0]?.fraction ?? 0;
+    if (value < fraction) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+function viaWindow(input: KtxLabelInput, fraction: number, at: LonLat) {
+  const pass = viaPassTime(input.journey, fraction, cues);
+  const exit = exitTime(input.cameraAtTime, at, input.duration);
+  return fadeWindow(pass - VIA_LEAD, VIA_FADE, Math.min(pass + VIA_HOLD, exit));
+}
+
+function createKtxLabels(input: KtxLabelInput): Draw {
+  const { ktx, stops, cameraAtTime, duration } = input;
+  const route = ktx.path;
+  const seoulAt = route[0]!;
+  const busanAt = route[route.length - 1]!;
+  const daejeonAt = pointAlongRoute(route, ktx.stops.daejeon.fraction);
+  const dongdaeguAt = pointAlongRoute(route, ktx.stops.dongdaegu.fraction);
+  const labels: FadedLabel[] = [
+    {
+      stop: stops.seoul,
+      at: seoulAt,
+      window: fadeWindow(-1, 0, exitTime(cameraAtTime, seoulAt, duration)),
+    },
+    {
+      stop: stops.daejeon,
+      at: daejeonAt,
+      window: viaWindow(input, ktx.stops.daejeon.fraction, daejeonAt),
+    },
+    {
+      stop: stops.dongdaegu,
+      at: dongdaeguAt,
+      window: viaWindow(input, ktx.stops.dongdaegu.fraction, dongdaeguAt),
+    },
+    {
+      stop: stops.busan,
+      at: busanAt,
+      window: fadeWindow(
+        cues.arriveBusan - STOP_REVEAL,
+        STOP_FADE,
+        exitTime(cameraAtTime, busanAt, duration),
+      ),
+    },
+  ];
+  return (frame) => drawFadedLabels(frame, labels);
+}
+
 function createBasemap(
   ktx: KtxSceneData,
   journey: JourneyLayer,
@@ -120,43 +196,13 @@ function createBasemap(
 ): MultiScaleBasemap<CityKey> {
   return multiScaleBasemap<CityKey>({
     places: [city('seoul', ktx), city('busan', ktx)],
-    viewport: { width: 1920, height: 1080 },
+    viewport: { width: VIEWPORT.width, height: VIEWPORT.height },
     basemap: { ...basemapOptions, edgeFade: BASEMAP_EDGE_FADE },
     select: (f: Frame) => {
       const fraction = journey.stateAt(f.time, f.markers).legs[0]?.fraction ?? 0;
       return fraction > switchAfter ? 'busan' : 'seoul';
     },
   });
-}
-
-function backdropCameras(follow: JourneyCamera, duration: number): Camera[] {
-  const cameras: Camera[] = [];
-  for (let time = 0; time <= duration; time += 0.05) {
-    const camera = follow.at(time, VIEWPORT, cues);
-    if (camera.zoom < BASEMAP_OPAQUE_ZOOM) {
-      cameras.push(camera);
-    }
-  }
-  return cameras.length > 0 ? cameras : [follow.at(duration / 2, VIEWPORT, cues)];
-}
-
-function createBackdrop(world: KtxSceneData['world'], follow: JourneyCamera): Draw {
-  const region = viewUnion(backdropCameras(follow, cues.end(0.8)));
-  const palette = createTheme(theme);
-  const colors = { land: palette.land, border: palette.border };
-  let tried = false;
-  let plate: WorldPlate | undefined;
-  return (frame: Frame): void => {
-    frame.credit(world);
-    frame.grid({ step: 1, alpha: 0.45, labels: true });
-    if (!tried) {
-      tried = true;
-      plate = bakeWorldPlate(world, region, BACKDROP_DENSITY, colors);
-    }
-    if (plate) {
-      drawPlate(frame, plate);
-    }
-  };
 }
 
 function createTerrain(
@@ -169,12 +215,12 @@ function createTerrain(
   }
   const hillshade = createHillshade(grid);
   return (frame: Frame): void => {
+    if (isAttributed(grid)) {
+      frame.credit(grid);
+    }
     const alpha = (1 - basemap.scaleAlpha(frame)) * TERRAIN_OPACITY;
     if (alpha <= 0) {
       return;
-    }
-    if (isAttributed(grid)) {
-      frame.credit(grid);
     }
     const raster = hillshade.get();
     if (raster) {
@@ -184,13 +230,17 @@ function createTerrain(
 }
 
 function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
-  const trip = createTrip(ktx.ktx);
+  const stops = createStops(ktx.ktx);
+  const trip = createTrip(ktx.ktx, stops);
   const journey = journeyLayer(trip);
   const follow = createCamera(trip);
+  const duration = cues.end(0.8);
+  const cameraAtTime = (time: number) => lensCameraFor(follow.at(time, VIEWPORT, cues));
+  const labels = createKtxLabels({ ktx: ktx.ktx, stops, journey, cameraAtTime, duration });
   const basemap = createBasemap(ktx, journey, ktx.ktx.stops.daejeon.fraction);
   return video({
     name: 'south-korea-ktx',
-    duration: cues.end(0.8),
+    duration,
     markers: cues,
     theme,
     look: printLook({ shutterAngle: 0 }),
@@ -198,10 +248,11 @@ function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
     camera: (f: Frame) => lensCameraFor(follow(f)),
     render: [
       (f) => f.clear(f.theme.water),
-      createBackdrop(ktx.world, follow),
+      worldLayer(ktx.world, { grid: { step: 1, alpha: 0.45, labels: false } }),
       createTerrain(ktx.terrain, basemap),
       basemap,
       journey,
+      labels,
     ],
   });
 }

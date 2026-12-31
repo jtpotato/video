@@ -1,6 +1,7 @@
 /** @layout Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak */
 
 import {
+  type CameraKey,
   defineScene,
   journeyLayer,
   type JourneySpec,
@@ -15,6 +16,7 @@ import {
 import { lensCameraForBounds, printLook } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
+import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
 import { creditOptions, theme, walkAmber } from './theme.ts';
 
@@ -61,19 +63,27 @@ export default defineScene({
     });
     const start = lensCameraForBounds(arrivalView);
     const end = lensCameraForBounds(lonLatBounds(walk.points, 0.27));
-    const layers = createMapLayers(map, [start, end]);
+    const duration = cues.end(0.8);
+    const keys: CameraKey[] = [
+      [0, start],
+      [cues.walkArrives, end],
+    ];
+    const cameraAtTime = keyedCameraAt(keys, cues, duration);
+    const layers = createMapLayers(map, [start, end], cameraAtTime, duration);
     return video({
       name: 'south-korea-walk',
-      duration: cues.end(0.8),
+      duration,
       markers: cues,
       theme,
       look: printLook(),
       attribution: creditOptions,
-      camera: [
-        [0, start],
-        ['walkArrives', end],
+      camera: keys,
+      render: [
+        layers.basemap,
+        layers.line4,
+        layers.stations,
+        journeyLayer(createWalkTrip(walk.points, pins)),
       ],
-      render: [layers.basemap, layers.line4, journeyLayer(createWalkTrip(walk.points, pins))],
     });
   },
 });
