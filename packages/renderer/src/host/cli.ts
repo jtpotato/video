@@ -83,9 +83,6 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--crf': numFlag('--crf', (args, value) => {
     args.options.crf = value;
   }),
-  '--preset': (args, value) => {
-    args.options.preset = value;
-  },
   '--workers': numFlag('--workers', (args, value) => {
     args.options.workers = value;
   }),

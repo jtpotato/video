@@ -1,19 +1,9 @@
-/**
- * @layout Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced)
- *
- * Browser-safe: inflates IDAT with `DecompressionStream` so the same code runs in
- * Bun and the browser preview bundle.
- */
+/** @layout Minimal PNG decoder for 8-bit terrain tiles (RGB/RGBA, non-interlaced) */
 
-/** Decoded 8-bit RGB or RGBA image. */
 export interface DecodedPng {
-  /** Image width in pixels. */
   width: number;
-  /** Image height in pixels. */
   height: number;
-  /** Samples per pixel: 3 for RGB, 4 for RGBA. */
   channels: 3 | 4;
-  /** Row-major pixel samples (length `width * height * channels`). */
   data: Uint8Array;
 }
 
@@ -137,11 +127,6 @@ function unfilter(raw: Uint8Array, stride: number, height: number, bpp: number):
   return out;
 }
 
-/**
- * Decode an 8-bit non-interlaced RGB or RGBA PNG into raw pixel samples.
- *
- * @param bytes PNG file bytes.
- */
 export async function decodePng(bytes: Uint8Array): Promise<DecodedPng> {
   const header = parseHeader(bytes);
   const channels = header.colorType === 2 ? 3 : header.colorType === 6 ? 4 : 0;

@@ -14,7 +14,6 @@ import {
 
 import { type KtxData, loadKtxData } from './ktx.ts';
 
-/** OSM layers requested for the Seoul and Busan detail basemaps. */
 export const KTX_DETAIL_LAYERS: readonly OsmLayer[] = [
   'ocean',
   'green',
@@ -25,10 +24,8 @@ export const KTX_DETAIL_LAYERS: readonly OsmLayer[] = [
   'road_path',
 ];
 
-/** OSM layers requested for the regional basemaps. */
 export const KTX_REGION_LAYERS: readonly OsmLayer[] = ['ocean', 'green', 'water', 'road_major'];
 
-/** Geographic bounds for the KTX detail and regional basemaps. */
 export const KTX_BBOX = {
   seoul: [126.93, 37.52, 127.02, 37.58],
   busan: [129.0, 35.08, 129.1, 35.15],
@@ -36,7 +33,6 @@ export const KTX_BBOX = {
   busanRegion: [128.48, 34.99, 129.78, 35.75],
 } as const satisfies Record<string, BBox>;
 
-/** All data the KTX scene loads: route, world map, and four basemaps. */
 export interface KtxSceneData {
   ktx: KtxData;
   world: WithAttribution<WorldMap>;
@@ -76,7 +72,6 @@ function basemapRequests() {
   };
 }
 
-/** Load all KTX scene data in parallel, reusing the existing local cache filenames. */
 export async function loadKtxSceneData(): Promise<KtxSceneData> {
   const [ktx, world, basemaps] = await Promise.all([
     loadKtxData(),

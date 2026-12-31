@@ -10,7 +10,7 @@ also what its `--help` output uses.
 ### Render, check, still, and sheet
 
 ```text
-Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--end s] [--fps n] [--scale n] [--crf n] [--preset name] [--workers n] [--audio path] [--progress] [--still s --png path] [--poster [path]] [--gif path --gif-fps n] [--markers path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]
+Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--start s] [--duration s] [--end s] [--fps n] [--scale n] [--crf n] [--workers n] [--audio path] [--progress] [--still s --png path] [--poster [path]] [--gif path --gif-fps n] [--markers path] [--sheet] [--sheet-out path] [--check] [--json] [--cols n] [--tile n] [--samples n] [--times a,b,c]
        With no entry, runs every scene in the project scenes.json (or src/video.ts).
        bun packages/renderer/src/host/cli.ts init <name> [--port n]   scaffold a new video project
 ```
@@ -25,7 +25,6 @@ Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--star
 | `--fps <n>` | Override frames per second. |
 | `--scale <n>` | Resolution multiplier, e.g. `0.5` for a quick draft (default 1). |
 | `--crf <n>` | H.264 CRF quality, lower is better (default 18). |
-| `--preset <name>` | Legacy x264 preset; the browser host uses hardware H.264 rate control and ignores it (non-default values warn). |
 | `--workers <n>` | Headless Chrome pages rendering in parallel during browser export (default auto: 2 pages; 0 = auto, 1 = single page). |
 | `--audio <path>` | Override audio file (relative to the project directory or absolute). |
 | `--progress` | Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines. |

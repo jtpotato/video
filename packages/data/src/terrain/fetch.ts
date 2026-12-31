@@ -1,9 +1,4 @@
-/**
- * @layout Terrain height grid from Mapzen/AWS terrarium tiles
- *
- * Downloads the terrarium-encoded Web Mercator tiles covering a bounding box and
- * resamples them into a row-major elevation grid in metres (north row first).
- */
+/** @layout Terrain height grid from Mapzen/AWS terrarium tiles */
 
 import type { BBox, GeoBounds, TerrainGrid } from '@video/renderer';
 
@@ -13,23 +8,15 @@ import { type DecodedPng, decodePng } from './png.ts';
 
 export type { TerrainGrid } from '@video/renderer';
 
-/** Options for `fetchTerrainGrid()`. */
 export interface TerrainFetchOptions {
-  /** Web map zoom of the sampled tiles (default 11, roughly 40–75 m per pixel at Seoul). */
   zoom?: number;
-  /** Longest grid side in samples when `cols`/`rows` are unset (default 256). */
   size?: number;
-  /** Exact number of columns (overrides `size` for this axis). */
   cols?: number;
-  /** Exact number of rows (overrides `size` for this axis). */
   rows?: number;
-  /** Tile URL template with `{z}`, `{x}`, and `{y}` placeholders (default AWS terrarium tiles). */
   tileUrl?: string;
-  /** Override fetch implementation (useful for tests). */
   fetchImpl?: typeof fetch;
 }
 
-/** Default tile template: terrarium PNG tiles on AWS Open Data. */
 export const TERRARIUM_TILE_URL =
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 
@@ -50,15 +37,10 @@ interface TileRange {
 }
 
 interface Mosaic {
-  /** Tile width/height in pixels. */
   tileSize: number;
-  /** Mosaic width in pixels. */
   width: number;
-  /** Mosaic height in pixels. */
   height: number;
-  /** Row-major elevations in metres. */
   elevation: Float32Array;
-  /** Tile range used to build the mosaic. */
   range: TileRange;
 }
 
@@ -251,12 +233,6 @@ function minMax(heights: number[]): { min: number; max: number } {
   return { min, max };
 }
 
-/**
- * Fetch a terrain elevation grid for a bounding box from terrarium tiles.
- *
- * @param bbox Geographic bounds (tuple or object in degrees).
- * @param options Tile zoom, grid size, tile template, and fetch options.
- */
 export async function fetchTerrainGrid(
   bbox: GeoBounds,
   options: TerrainFetchOptions = {},

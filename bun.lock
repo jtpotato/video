@@ -45,13 +45,6 @@
         "video-renderer": "./dist/host/cli.js",
       },
     },
-    "videos/genshin-visions-port": {
-      "name": "@video/genshin-visions-port",
-      "version": "0.1.0",
-      "dependencies": {
-        "@video/renderer": "workspace:*",
-      },
-    },
     "videos/map-starter": {
       "name": "@video/map-starter",
       "version": "0.1.0",
@@ -135,8 +128,6 @@
     "@video/data": ["@video/data@workspace:packages/data"],
 
     "@video/demos": ["@video/demos@workspace:demos"],
-
-    "@video/genshin-visions-port": ["@video/genshin-visions-port@workspace:videos/genshin-visions-port"],
 
     "@video/map-starter": ["@video/map-starter@workspace:videos/map-starter"],
 

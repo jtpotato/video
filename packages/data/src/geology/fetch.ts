@@ -1,10 +1,4 @@
-/**
- * @layout KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification
- *
- * Reads the Geo Big Data Open Platform GeoServer WFS (lithology polygons and fault
- * lines), compacts the Korean attributes to stable English keys, and simplifies
- * geometry with Douglas–Peucker so the data plays back smoothly.
- */
+/** @layout KIGAM 1:50,000 geology WFS fetch, attribute mapping, and simplification */
 
 import type {
   BBox,
@@ -17,64 +11,39 @@ import type {
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
 import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 
-/** Properties of a KIGAM 1:50,000 lithology polygon. */
 export interface GeologyUnitProperties {
-  /** Unit code (`기호`), e.g. `Jbgr` biotite granite or `Jsgr` Seoul granite. */
   code: string;
-  /** Geological era (`시대`). */
   era?: string;
-  /** Lithology / formation (`지층`). */
   lithology?: string;
-  /** Representative rock type (`대표암상`). */
   rock?: string;
-  /** Map sheet name (`mapname`). */
   sheet?: string;
-  /** Map sheet index (`mapidx`). */
   sheetId?: string;
-  /** Symbol number (`symnum`). */
   symnum?: string;
 }
 
-/** Properties of a KIGAM 1:50,000 fault line. */
 export interface GeologyFaultProperties {
-  /** Fault type (`유형`), e.g. `추정단층` (inferred fault). */
   kind?: string;
-  /** Dip angle in degrees (`경사각`). */
   dip?: number;
-  /** Description (`설명`) with HTML stripped. */
   note?: string;
-  /** Map sheet name (`도폭`). */
   sheet?: string;
 }
 
-/** Lithology polygons and fault lines over a bounding box. */
 export interface GeologyData {
-  /** 1:50,000 lithology unit polygons. */
   lithology: GeoJSONFeatureCollection;
-  /** 1:50,000 fault lines. */
   faults: GeoJSONFeatureCollection;
 }
 
-/** Options for `fetchKigamGeology()`. */
 export interface KigamFetchOptions {
-  /** Douglas–Peucker tolerance in metres (default 33); `0` disables simplification. */
   simplifyMetres?: number;
-  /** Override the WFS endpoint (default the public KIGAM GeoServer). */
   endpoint?: string;
-  /** Override fetch implementation (useful for tests). */
   fetchImpl?: typeof fetch;
 }
 
-/** Default Douglas–Peucker tolerance in metres for KIGAM geology geometry. */
 export const DEFAULT_GEOLOGY_SIMPLIFY_METRES = 33;
-/** Version of the compacted geology output; bump to invalidate metadata-aware caches. */
 export const GEOLOGY_SPEC_VERSION = 1;
 
-/** Public KIGAM GeoServer WFS endpoint. */
 export const KIGAM_WFS_ENDPOINT = 'https://data.kigam.re.kr/mgeo/geoserver/ows';
-/** KIGAM 1:50,000 lithology polygon layer. */
 export const KIGAM_LITHO_LAYER = 'geoOpen:l_50k_geology_litho_latest';
-/** KIGAM 1:50,000 fault line layer. */
 export const KIGAM_FAULT_LAYER = 'geoOpen:l_50k_geology_fault_latest';
 
 const METRES_PER_DEGREE = 111_320;
@@ -308,12 +277,6 @@ function compactFeatures<P extends object>(
   };
 }
 
-/**
- * Fetch the KIGAM 1:50,000 lithology polygons and fault lines for a bounding box.
- *
- * @param bbox Geographic bounds (tuple or object in degrees).
- * @param options Simplification and request options.
- */
 export async function fetchKigamGeology(
   bbox: GeoBounds,
   options: KigamFetchOptions = {},

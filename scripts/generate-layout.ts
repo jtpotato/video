@@ -8,14 +8,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = 'docs/repository-layout.md';
 
-/** Directories collapsed to a single line in the tree. Keys are repo-relative paths. */
 const COLLAPSED: Record<string, string> = {
   tests: 'bun test suite (mock-context unit checks)',
-  'videos/genshin-visions': 'LEGACY, FROZEN Motion Canvas project — do not extend',
-  'videos/genshin-visions-port': 'Motion Canvas genshin-visions ported to @video/renderer (gauge)',
 };
 
-/** Notes for files that cannot carry header comments (JSON, lockfiles, version pins). */
 const NOTES: Record<string, string> = {
   '.bun-version': 'Pinned Bun version for CI and local setup',
   'bun.lock': 'Locked dependency versions',
@@ -63,7 +59,6 @@ function childrenOf(node: Entry): Entry[] {
   return [...node.dirs.values(), ...node.files.values()];
 }
 
-/** Extract `@layout <text>` from a comment in the first few lines of a file. */
 export function noteFromHeader(content: string): string {
   const lines = content.slice(0, 1024).split('\n').slice(0, 5);
   for (const line of lines) {
@@ -142,7 +137,6 @@ function renderNode(node: Entry, prefix: string, rendered: Rendered): void {
   });
 }
 
-/** Render the current repository layout as Markdown. */
 export function generateLayout(): string {
   const tree = buildTree(listPaths());
   const rendered: Rendered = { lines: [] };

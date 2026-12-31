@@ -417,32 +417,30 @@ video/
 │   │   │   └── theme.ts                         # Singapore theme, kit, line tokens, look, credit, and code style derived from the design system
 │   │   ├── package.json
 │   │   └── scenes.json
-│   ├── south-korea/
-│   │   ├── src/
-│   │   │   ├── data/
-│   │   │   │   ├── basemap.ts                   # Lazy cached OSM basemap loader for the south-korea scenes
-│   │   │   │   ├── flight-tracks.ts             # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
-│   │   │   │   ├── ktx-scene.ts                 # Lazy KTX scene data loader: route, world, and city/region basemaps
-│   │   │   │   ├── ktx.ts                       # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
-│   │   │   │   └── line4.ts                     # Lazy OSM route loader for Line 4 alignment, stations, and credits
-│   │   │   ├── camera.ts                        # Photographic lens camera and film look derived from the south-korea design system
-│   │   │   ├── design.ts                        # South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes
-│   │   │   ├── devices.ts                       # South-korea signature devices: survey grid and Line 4 blue tick rule
-│   │   │   ├── flights.ts                       # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
-│   │   │   ├── geology-labels.ts                # Screen-space geology labels: place names, peak markers, and highlighted peak plates
-│   │   │   ├── geology-layer.ts                 # Batched flat geology map layer: cached fills, holes, and target boundary outlines
-│   │   │   ├── geology.ts                       # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
-│   │   │   ├── ktx.ts                           # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
-│   │   │   ├── labels.ts                        # Edge-aware fade windows and fading stop labels for the south-korea scenes
-│   │   │   ├── map.ts                           # Shared basemap plate, Line 4 track, station labels, and arrival framing
-│   │   │   ├── plate.ts                         # Cached world-space plates, view-union bounds, and screen-space blits
-│   │   │   ├── theme.ts                         # South-korea theme, kit, credit, code, and label options derived from the design system
-│   │   │   ├── video.ts                         # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
-│   │   │   └── walk.ts                          # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
-│   │   ├── package.json
-│   │   └── scenes.json                          # Scene registry: named video entries and the default preview scene
-│   ├── genshin-visions/                         # LEGACY, FROZEN Motion Canvas project — do not extend
-│   └── genshin-visions-port/                    # Motion Canvas genshin-visions ported to @video/renderer (gauge)
+│   └── south-korea/
+│       ├── src/
+│       │   ├── data/
+│       │   │   ├── basemap.ts                   # Lazy cached OSM basemap loader for the south-korea scenes
+│       │   │   ├── flight-tracks.ts             # Real CI58/CI160 ADS-B flight tracks sampled from FlightAware track logs
+│       │   │   ├── ktx-scene.ts                 # Lazy KTX scene data loader: route, world, and city/region basemaps
+│       │   │   ├── ktx.ts                       # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
+│       │   │   └── line4.ts                     # Lazy OSM route loader for Line 4 alignment, stations, and credits
+│       │   ├── camera.ts                        # Photographic lens camera and film look derived from the south-korea design system
+│       │   ├── design.ts                        # South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes
+│       │   ├── devices.ts                       # South-korea signature devices: survey grid and Line 4 blue tick rule
+│       │   ├── flights.ts                       # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
+│       │   ├── geology-labels.ts                # Screen-space geology labels: place names, peak markers, and highlighted peak plates
+│       │   ├── geology-layer.ts                 # Batched flat geology map layer: cached fills, holes, and target boundary outlines
+│       │   ├── geology.ts                       # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
+│       │   ├── ktx.ts                           # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
+│       │   ├── labels.ts                        # Edge-aware fade windows and fading stop labels for the south-korea scenes
+│       │   ├── map.ts                           # Shared basemap plate, Line 4 track, station labels, and arrival framing
+│       │   ├── plate.ts                         # Cached world-space plates, view-union bounds, and screen-space blits
+│       │   ├── theme.ts                         # South-korea theme, kit, credit, code, and label options derived from the design system
+│       │   ├── video.ts                         # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
+│       │   └── walk.ts                          # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak
+│       ├── package.json
+│       └── scenes.json                          # Scene registry: named video entries and the default preview scene
 ├── .bun-version                                 # Pinned Bun version for CI and local setup
 ├── .gitignore
 ├── AGENTS.md                                    # Agent guide: workflow, rules, and pointers to generated reference

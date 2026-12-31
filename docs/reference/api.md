@@ -1303,12 +1303,12 @@ Entry: `packages/renderer/src/host/render.ts`
 
 ### `packages/renderer/src/host/render.ts`
 
-- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L144)
-- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L303)
+- `interface GifOptions` — [src](../../packages/renderer/src/host/render.ts#L136)
+- `async function renderGif( video: VideoSpec, projectDir: string, options: GifOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L295)
 - `interface RenderOptions` — [src](../../packages/renderer/src/host/render.ts#L18)
 - `interface RenderProgress` — [src](../../packages/renderer/src/host/render.ts#L13)
-- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L108)
-- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L316)
+- `async function renderVideo( video: VideoSpec, projectDir: string, options: RenderOptions = {}): Promise<string>` — [src](../../packages/renderer/src/host/render.ts#L105)
+- `export totalFrames` — [src](../../packages/renderer/src/host/render.ts#L308)
 
 ## `@video/renderer/web-render`
 
@@ -1454,44 +1454,44 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/attribution.ts`
 
-- `function attachAttribution<T extends object>( data: T, attribution: readonly Attribution[]): WithAttribution<T>` — [src](../../packages/data/src/attribution.ts#L62)
-- `function attributionOf(value: unknown): readonly Attribution[] | undefined` — [src](../../packages/data/src/attribution.ts#L97)
-- `function dedupeAttribution(entries: readonly Attribution[]): Attribution[]` — [src](../../packages/data/src/attribution.ts#L111)
-- `const KIGAM_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L20)
-- `const NATURAL_EARTH_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L13)
-- `const OSM_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L6)
-- `const OWID_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L34)
-- `const TERRAIN_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L27)
-- `const USGS_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L41)
-- `function withAttribution<T extends object>( data: T, attribution: Attribution[]): WithAttribution<T>` — [src](../../packages/data/src/attribution.ts#L82)
-- `type WithAttribution` — [src](../../packages/data/src/attribution.ts#L48)
+- `function attachAttribution<T extends object>( data: T, attribution: readonly Attribution[]): WithAttribution<T>` — [src](../../packages/data/src/attribution.ts#L43)
+- `function attributionOf(value: unknown): readonly Attribution[] | undefined` — [src](../../packages/data/src/attribution.ts#L66)
+- `function dedupeAttribution(entries: readonly Attribution[]): Attribution[]` — [src](../../packages/data/src/attribution.ts#L74)
+- `const KIGAM_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L17)
+- `const NATURAL_EARTH_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L11)
+- `const OSM_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L5)
+- `const OWID_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L29)
+- `const TERRAIN_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L23)
+- `const USGS_ATTRIBUTION` — [src](../../packages/data/src/attribution.ts#L35)
+- `function withAttribution<T extends object>( data: T, attribution: Attribution[]): WithAttribution<T>` — [src](../../packages/data/src/attribution.ts#L56)
+- `type WithAttribution` — [src](../../packages/data/src/attribution.ts#L41)
 
 ### `packages/data/src/cache.ts`
 
-- `const CACHE_FORMAT` — [src](../../packages/data/src/cache.ts#L28)
-- `const CACHE_VERSION` — [src](../../packages/data/src/cache.ts#L30)
-- `type CachedFetcher` — [src](../../packages/data/src/cache.ts#L269)
-- `interface CachedLoadResult` — [src](../../packages/data/src/cache.ts#L272)
-- `interface CacheEnvelope` — [src](../../packages/data/src/cache.ts#L76)
-- `interface CacheEnvelopeMeta` — [src](../../packages/data/src/cache.ts#L60)
-- `type CacheErrorCode` — [src](../../packages/data/src/cache.ts#L84)
-- `class CacheLoadError` — [src](../../packages/data/src/cache.ts#L93)
-- `interface CacheMetadata` — [src](../../packages/data/src/cache.ts#L36)
-- `interface CacheOptions` — [src](../../packages/data/src/cache.ts#L179)
-- `type CacheParams` — [src](../../packages/data/src/cache.ts#L33)
-- `interface CacheProgressEvent` — [src](../../packages/data/src/cache.ts#L105)
-- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1351)
-- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1298)
-- `function dataDir(metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L130)
-- `function dataFile(name: string, metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L158)
-- `interface FetchHint` — [src](../../packages/data/src/cache.ts#L259)
-- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1266)
-- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1331)
-- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1234)
-- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1345)
-- `function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string): ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L242)
-- `interface ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L229)
-- `function stableStringify(value: unknown): string` — [src](../../packages/data/src/cache.ts#L624)
+- `const CACHE_FORMAT` — [src](../../packages/data/src/cache.ts#L9)
+- `const CACHE_VERSION` — [src](../../packages/data/src/cache.ts#L10)
+- `type CachedFetcher` — [src](../../packages/data/src/cache.ts#L152)
+- `interface CachedLoadResult` — [src](../../packages/data/src/cache.ts#L154)
+- `interface CacheEnvelope` — [src](../../packages/data/src/cache.ts#L36)
+- `interface CacheEnvelopeMeta` — [src](../../packages/data/src/cache.ts#L27)
+- `type CacheErrorCode` — [src](../../packages/data/src/cache.ts#L41)
+- `class CacheLoadError` — [src](../../packages/data/src/cache.ts#L49)
+- `interface CacheMetadata` — [src](../../packages/data/src/cache.ts#L14)
+- `interface CacheOptions` — [src](../../packages/data/src/cache.ts#L107)
+- `type CacheParams` — [src](../../packages/data/src/cache.ts#L12)
+- `interface CacheProgressEvent` — [src](../../packages/data/src/cache.ts#L59)
+- `function clearCacheMemo(): void` — [src](../../packages/data/src/cache.ts#L1174)
+- `function createCacheEnvelope<T>( kind: string, params: CacheParams, data: T, extra?: CacheEnvelopeMeta): CacheEnvelope<T>` — [src](../../packages/data/src/cache.ts#L1143)
+- `function dataDir(metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L68)
+- `function dataFile(name: string, metaUrl: string | URL): URL` — [src](../../packages/data/src/cache.ts#L87)
+- `interface FetchHint` — [src](../../packages/data/src/cache.ts#L146)
+- `async function loadBrowserCachedJson<T = unknown>( kind: string, options: CacheOptions): Promise<T>` — [src](../../packages/data/src/cache.ts#L1119)
+- `async function loadCachedJson<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<T>` — [src](../../packages/data/src/cache.ts#L1161)
+- `async function loadCachedJsonWithMeta<T>( kind: string, options: ResolvedCacheOptions, fetchFresh: CachedFetcher<T>): Promise<CachedLoadResult<T>>` — [src](../../packages/data/src/cache.ts#L1099)
+- `function onCacheMemoClear(listener: () => void): () => void` — [src](../../packages/data/src/cache.ts#L1169)
+- `function resolveCacheLocation( options: CacheOptions, defaultName: string, owner: string): ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L130)
+- `interface ResolvedCacheOptions` — [src](../../packages/data/src/cache.ts#L126)
+- `function stableStringify(value: unknown): string` — [src](../../packages/data/src/cache.ts#L497)
 
 ### `packages/data/src/dataset.ts`
 
@@ -1555,41 +1555,41 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/geology/categories.ts`
 
-- `function isGraniteFeature(feature: GeoJSONFeature): boolean` — [src](../../packages/data/src/geology/categories.ts#L92)
-- `const kigamCategories` — [src](../../packages/data/src/geology/categories.ts#L28)
-- `function kigamCategory(feature: GeoJSONFeature): KigamCategory` — [src](../../packages/data/src/geology/categories.ts#L66)
-- `type KigamCategory` — [src](../../packages/data/src/geology/categories.ts#L15)
+- `function isGraniteFeature(feature: GeoJSONFeature): boolean` — [src](../../packages/data/src/geology/categories.ts#L71)
+- `const kigamCategories` — [src](../../packages/data/src/geology/categories.ts#L19)
+- `function kigamCategory(feature: GeoJSONFeature): KigamCategory` — [src](../../packages/data/src/geology/categories.ts#L50)
+- `type KigamCategory` — [src](../../packages/data/src/geology/categories.ts#L11)
 
 ### `packages/data/src/geology/fetch.ts`
 
-- `const DEFAULT_GEOLOGY_SIMPLIFY_METRES` — [src](../../packages/data/src/geology/fetch.ts#L69)
-- `async function fetchKigamGeology( bbox: GeoBounds, options: KigamFetchOptions = {}): Promise<GeologyData>` — [src](../../packages/data/src/geology/fetch.ts#L317)
-- `const GEOLOGY_SPEC_VERSION` — [src](../../packages/data/src/geology/fetch.ts#L71)
-- `interface GeologyData` — [src](../../packages/data/src/geology/fetch.ts#L51)
-- `interface GeologyFaultProperties` — [src](../../packages/data/src/geology/fetch.ts#L39)
-- `interface GeologyUnitProperties` — [src](../../packages/data/src/geology/fetch.ts#L21)
-- `const KIGAM_FAULT_LAYER` — [src](../../packages/data/src/geology/fetch.ts#L78)
-- `const KIGAM_LITHO_LAYER` — [src](../../packages/data/src/geology/fetch.ts#L76)
-- `const KIGAM_WFS_ENDPOINT` — [src](../../packages/data/src/geology/fetch.ts#L74)
-- `interface KigamFetchOptions` — [src](../../packages/data/src/geology/fetch.ts#L59)
+- `const DEFAULT_GEOLOGY_SIMPLIFY_METRES` — [src](../../packages/data/src/geology/fetch.ts#L42)
+- `async function fetchKigamGeology( bbox: GeoBounds, options: KigamFetchOptions = {}): Promise<GeologyData>` — [src](../../packages/data/src/geology/fetch.ts#L280)
+- `const GEOLOGY_SPEC_VERSION` — [src](../../packages/data/src/geology/fetch.ts#L43)
+- `interface GeologyData` — [src](../../packages/data/src/geology/fetch.ts#L31)
+- `interface GeologyFaultProperties` — [src](../../packages/data/src/geology/fetch.ts#L24)
+- `interface GeologyUnitProperties` — [src](../../packages/data/src/geology/fetch.ts#L14)
+- `const KIGAM_FAULT_LAYER` — [src](../../packages/data/src/geology/fetch.ts#L47)
+- `const KIGAM_LITHO_LAYER` — [src](../../packages/data/src/geology/fetch.ts#L46)
+- `const KIGAM_WFS_ENDPOINT` — [src](../../packages/data/src/geology/fetch.ts#L45)
+- `interface KigamFetchOptions` — [src](../../packages/data/src/geology/fetch.ts#L36)
 
 ### `packages/data/src/geology/load.ts`
 
-- `async function loadGeology( bbox: GeoBounds, options: LoadGeologyOptions): Promise<WithAttribution<GeologyData>>` — [src](../../packages/data/src/geology/load.ts#L32)
-- `interface LoadGeologyOptions` — [src](../../packages/data/src/geology/load.ts#L13)
+- `async function loadGeology( bbox: GeoBounds, options: LoadGeologyOptions): Promise<WithAttribution<GeologyData>>` — [src](../../packages/data/src/geology/load.ts#L12)
+- `interface LoadGeologyOptions` — [src](../../packages/data/src/geology/load.ts#L10)
 
 ### `packages/data/src/geology/story-data.ts`
 
-- `function kigamStoryData(source: KigamStorySource): KigamStoryData` — [src](../../packages/data/src/geology/story-data.ts#L44)
-- `interface KigamStoryData` — [src](../../packages/data/src/geology/story-data.ts#L17)
-- `type KigamStorySource` — [src](../../packages/data/src/geology/story-data.ts#L29)
+- `function kigamStoryData(source: KigamStorySource): KigamStoryData` — [src](../../packages/data/src/geology/story-data.ts#L25)
+- `interface KigamStoryData` — [src](../../packages/data/src/geology/story-data.ts#L14)
+- `type KigamStorySource` — [src](../../packages/data/src/geology/story-data.ts#L21)
 
 ### `packages/data/src/geology/units.ts`
 
-- `interface GeologyUnitSummary` — [src](../../packages/data/src/geology/units.ts#L34)
-- `const GRANITE_UNIT_CODES` — [src](../../packages/data/src/geology/units.ts#L8)
-- `function isGraniteCode(code: string | undefined): boolean` — [src](../../packages/data/src/geology/units.ts#L29)
-- `function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]` — [src](../../packages/data/src/geology/units.ts#L130)
+- `interface GeologyUnitSummary` — [src](../../packages/data/src/geology/units.ts#L25)
+- `const GRANITE_UNIT_CODES` — [src](../../packages/data/src/geology/units.ts#L5)
+- `function isGraniteCode(code: string | undefined): boolean` — [src](../../packages/data/src/geology/units.ts#L21)
+- `function summarizeUnits(lithology: GeoJSONFeatureCollection): GeologyUnitSummary[]` — [src](../../packages/data/src/geology/units.ts#L108)
 
 ### `packages/data/src/gibs.ts`
 
@@ -1602,81 +1602,81 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/http.ts`
 
-- `function createHostLimiter(options: HostLimiterOptions = {}): HostLimit` — [src](../../packages/data/src/http.ts#L469)
-- `const DEFAULT_USER_AGENT` — [src](../../packages/data/src/http.ts#L11)
-- `async function fetchWithRetry( url: string | URL, options: FetchWithRetryOptions = {}): Promise<Response>` — [src](../../packages/data/src/http.ts#L383)
-- `interface FetchWithRetryOptions` — [src](../../packages/data/src/http.ts#L35)
-- `type HostLimit` — [src](../../packages/data/src/http.ts#L124)
-- `interface HostLimiterOptions` — [src](../../packages/data/src/http.ts#L127)
-- `class HttpError` — [src](../../packages/data/src/http.ts#L88)
-- `interface HttpErrorInit` — [src](../../packages/data/src/http.ts#L64)
-- `type HttpErrorKind` — [src](../../packages/data/src/http.ts#L61)
-- `interface RevalidateOptions` — [src](../../packages/data/src/http.ts#L27)
-- `const TRANSIENT_HTTP_STATUSES` — [src](../../packages/data/src/http.ts#L14)
-- `function withHostLimit<T>(url: string | URL, task: () => Promise<T>): Promise<T>` — [src](../../packages/data/src/http.ts#L491)
+- `function createHostLimiter(options: HostLimiterOptions = {}): HostLimit` — [src](../../packages/data/src/http.ts#L398)
+- `const DEFAULT_USER_AGENT` — [src](../../packages/data/src/http.ts#L3)
+- `async function fetchWithRetry( url: string | URL, options: FetchWithRetryOptions = {}): Promise<Response>` — [src](../../packages/data/src/http.ts#L319)
+- `interface FetchWithRetryOptions` — [src](../../packages/data/src/http.ts#L22)
+- `type HostLimit` — [src](../../packages/data/src/http.ts#L77)
+- `interface HostLimiterOptions` — [src](../../packages/data/src/http.ts#L79)
+- `class HttpError` — [src](../../packages/data/src/http.ts#L51)
+- `interface HttpErrorInit` — [src](../../packages/data/src/http.ts#L38)
+- `type HttpErrorKind` — [src](../../packages/data/src/http.ts#L36)
+- `interface RevalidateOptions` — [src](../../packages/data/src/http.ts#L17)
+- `const TRANSIENT_HTTP_STATUSES` — [src](../../packages/data/src/http.ts#L5)
+- `function withHostLimit<T>(url: string | URL, task: () => Promise<T>): Promise<T>` — [src](../../packages/data/src/http.ts#L414)
 
 ### `packages/data/src/osm/buildings.ts`
 
-- `const BUILDING_LEVEL_HEIGHT_M` — [src](../../packages/data/src/osm/buildings.ts#L14)
-- `function buildingHeight(feature: GeoJSONFeature): number` — [src](../../packages/data/src/osm/buildings.ts#L66)
-- `const DEFAULT_BUILDING_HEIGHT_M` — [src](../../packages/data/src/osm/buildings.ts#L12)
+- `const BUILDING_LEVEL_HEIGHT_M` — [src](../../packages/data/src/osm/buildings.ts#L6)
+- `function buildingHeight(feature: GeoJSONFeature): number` — [src](../../packages/data/src/osm/buildings.ts#L47)
+- `const DEFAULT_BUILDING_HEIGHT_M` — [src](../../packages/data/src/osm/buildings.ts#L5)
 
 ### `packages/data/src/osm/coastline.ts`
 
-- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L389)
+- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L378)
 
 ### `packages/data/src/osm/fetch.ts`
 
-- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L319)
-- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L282)
-- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L353)
-- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L1055)
-- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L232)
-- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L121)
-- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L1031)
-- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1151)
-- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L146)
-- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L128)
-- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L651)
-- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L51)
-- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L584)
-- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L71)
-- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L85)
-- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L101)
-- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L113)
-- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L57)
-- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L35)
-- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L623)
-- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L256)
-- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L882)
-- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L1108)
-- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L344)
-- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1135)
-- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L242)
+- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L214)
+- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L932)
+- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L176)
+- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L71)
+- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L914)
+- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1010)
+- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L95)
+- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L77)
+- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L546)
+- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L32)
+- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L495)
+- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L42)
+- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L50)
+- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L59)
+- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L66)
+- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L36)
+- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L23)
+- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L526)
+- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L195)
+- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L771)
+- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L980)
+- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L261)
+- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1000)
+- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L203)
 
 ### `packages/data/src/osm/load.ts`
 
-- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L69)
-- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L27)
-- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L140)
-- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L125)
-- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L94)
-- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L181)
-- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L167)
-- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L107)
-- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L24)
+- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L25)
+- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L17)
+- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L64)
+- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L59)
+- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L37)
+- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L95)
+- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L90)
+- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L49)
+- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L15)
 
 ### `packages/data/src/osm/route.ts`
 
-- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L25)
-- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L188)
-- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L111)
-- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L105)
-- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L78)
-- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L43)
-- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L307)
-- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L229)
-- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L215)
+- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L17)
+- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L154)
+- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L85)
+- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L81)
+- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L55)
+- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L29)
+- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L254)
+- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L188)
+- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L180)
 
 ### `packages/data/src/owid.ts`
 
@@ -1747,36 +1747,36 @@ Entry: `packages/data/src/index.ts`
 
 ### `packages/data/src/terrain/fetch.ts`
 
-- `async function fetchTerrainGrid( bbox: GeoBounds, options: TerrainFetchOptions = {}): Promise<TerrainGrid>` — [src](../../packages/data/src/terrain/fetch.ts#L260)
-- `interface TerrainFetchOptions` — [src](../../packages/data/src/terrain/fetch.ts#L17)
-- `const TERRARIUM_TILE_URL` — [src](../../packages/data/src/terrain/fetch.ts#L33)
+- `async function fetchTerrainGrid( bbox: GeoBounds, options: TerrainFetchOptions = {}): Promise<TerrainGrid>` — [src](../../packages/data/src/terrain/fetch.ts#L236)
+- `interface TerrainFetchOptions` — [src](../../packages/data/src/terrain/fetch.ts#L11)
+- `const TERRARIUM_TILE_URL` — [src](../../packages/data/src/terrain/fetch.ts#L20)
 
 ### `packages/data/src/terrain/grid.ts`
 
-- `function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number` — [src](../../packages/data/src/terrain/grid.ts#L15)
+- `function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number` — [src](../../packages/data/src/terrain/grid.ts#L5)
 
 ### `packages/data/src/terrain/load.ts`
 
-- `async function loadTerrain( bbox: GeoBounds, options: LoadTerrainOptions): Promise<WithAttribution<TerrainGrid>>` — [src](../../packages/data/src/terrain/load.ts#L31)
-- `interface LoadTerrainOptions` — [src](../../packages/data/src/terrain/load.ts#L13)
+- `async function loadTerrain( bbox: GeoBounds, options: LoadTerrainOptions): Promise<WithAttribution<TerrainGrid>>` — [src](../../packages/data/src/terrain/load.ts#L12)
+- `interface LoadTerrainOptions` — [src](../../packages/data/src/terrain/load.ts#L10)
 
 ### `packages/data/src/terrain/png.ts`
 
-- `interface DecodedPng` — [src](../../packages/data/src/terrain/png.ts#L9)
-- `async function decodePng(bytes: Uint8Array): Promise<DecodedPng>` — [src](../../packages/data/src/terrain/png.ts#L145)
+- `interface DecodedPng` — [src](../../packages/data/src/terrain/png.ts#L3)
+- `async function decodePng(bytes: Uint8Array): Promise<DecodedPng>` — [src](../../packages/data/src/terrain/png.ts#L130)
 
 ### `packages/data/src/testing.ts`
 
-- `function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>` — [src](../../packages/data/src/testing.ts#L101)
-- `function hasCaches( data: Record<string, Dataset<unknown>>, options: HasCachesOptions = {}): boolean` — [src](../../packages/data/src/testing.ts#L124)
-- `interface HasCachesOptions` — [src](../../packages/data/src/testing.ts#L21)
+- `function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>` — [src](../../packages/data/src/testing.ts#L84)
+- `function hasCaches( data: Record<string, Dataset<unknown>>, options: HasCachesOptions = {}): boolean` — [src](../../packages/data/src/testing.ts#L100)
+- `interface HasCachesOptions` — [src](../../packages/data/src/testing.ts#L13)
 
 ### `packages/data/src/world.ts`
 
-- `async function loadWorldMap( options: WorldMapOptions = {}): Promise<WithAttribution<WorldMap>>` — [src](../../packages/data/src/world.ts#L43)
-- `interface WorldMap` — [src](../../packages/data/src/world.ts#L23)
-- `interface WorldMapOptions` — [src](../../packages/data/src/world.ts#L17)
-- `type WorldResolution` — [src](../../packages/data/src/world.ts#L14)
+- `async function loadWorldMap( options: WorldMapOptions = {}): Promise<WithAttribution<WorldMap>>` — [src](../../packages/data/src/world.ts#L20)
+- `interface WorldMap` — [src](../../packages/data/src/world.ts#L14)
+- `interface WorldMapOptions` — [src](../../packages/data/src/world.ts#L10)
+- `type WorldResolution` — [src](../../packages/data/src/world.ts#L8)
 
 ## `@video/data/osm`
 
@@ -1784,60 +1784,60 @@ Entry: `packages/data/src/osm/index.ts`
 
 ### `packages/data/src/osm/coastline.ts`
 
-- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L389)
+- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L378)
 
 ### `packages/data/src/osm/fetch.ts`
 
-- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L319)
-- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L282)
-- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L353)
-- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L1055)
-- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L232)
-- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L121)
-- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L1031)
-- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1151)
-- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L146)
-- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L128)
-- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L651)
-- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L51)
-- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L584)
-- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L71)
-- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L85)
-- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L101)
-- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L113)
-- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L57)
-- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L35)
-- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L623)
-- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L256)
-- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L882)
-- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L1108)
-- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L344)
-- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1135)
-- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L242)
+- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L214)
+- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L932)
+- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L176)
+- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L71)
+- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L914)
+- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1010)
+- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L95)
+- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L77)
+- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L546)
+- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L32)
+- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L495)
+- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L42)
+- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L50)
+- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L59)
+- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L66)
+- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L36)
+- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L23)
+- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L526)
+- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L195)
+- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L771)
+- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L980)
+- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L261)
+- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1000)
+- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L203)
 
 ### `packages/data/src/osm/load.ts`
 
-- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L69)
-- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L27)
-- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L140)
-- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L125)
-- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L94)
-- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L181)
-- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L167)
-- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L107)
-- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L24)
+- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L25)
+- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L17)
+- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L64)
+- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L59)
+- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L37)
+- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L95)
+- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L90)
+- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L49)
+- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L15)
 
 ### `packages/data/src/osm/route.ts`
 
-- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L25)
-- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L188)
-- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L111)
-- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L105)
-- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L78)
-- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L43)
-- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L307)
-- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L229)
-- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L215)
+- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L17)
+- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L154)
+- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L85)
+- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L81)
+- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L55)
+- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L29)
+- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L254)
+- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L188)
+- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L180)
 
 ## `@video/data/world`
 
@@ -1845,10 +1845,10 @@ Entry: `packages/data/src/world.ts`
 
 ### `packages/data/src/world.ts`
 
-- `async function loadWorldMap( options: WorldMapOptions = {}): Promise<WithAttribution<WorldMap>>` — [src](../../packages/data/src/world.ts#L43)
-- `interface WorldMap` — [src](../../packages/data/src/world.ts#L23)
-- `interface WorldMapOptions` — [src](../../packages/data/src/world.ts#L17)
-- `type WorldResolution` — [src](../../packages/data/src/world.ts#L14)
+- `async function loadWorldMap( options: WorldMapOptions = {}): Promise<WithAttribution<WorldMap>>` — [src](../../packages/data/src/world.ts#L20)
+- `interface WorldMap` — [src](../../packages/data/src/world.ts#L14)
+- `interface WorldMapOptions` — [src](../../packages/data/src/world.ts#L10)
+- `type WorldResolution` — [src](../../packages/data/src/world.ts#L8)
 
 ## `@video/data/cli`
 
@@ -1861,60 +1861,60 @@ Entry: `packages/data/src/host/cli.ts`
 
 ### `packages/data/src/osm/coastline.ts`
 
-- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L389)
+- `function assembleOceanGeometry( ways: readonly (readonly LonLat[])[], bounds: GeoBounds): GeoJSONGeometry | null` — [src](../../packages/data/src/osm/coastline.ts#L378)
 
 ### `packages/data/src/osm/fetch.ts`
 
-- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L319)
-- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L282)
-- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L353)
-- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L1055)
-- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L232)
-- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L121)
-- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L1031)
-- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1151)
-- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L146)
-- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L128)
-- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L651)
-- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L51)
-- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L584)
-- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L71)
-- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L85)
-- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L101)
-- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L113)
-- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L57)
-- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L35)
-- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L623)
-- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L256)
-- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L882)
-- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L1108)
-- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L344)
-- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1135)
-- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function basemapCacheParams( bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS, simplify?: Required<SimplifyBasemapOptions>, precision = 5): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L242)
+- `function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L214)
+- `function buildRouteQuery(relationId: number): string` — [src](../../packages/data/src/osm/fetch.ts#L265)
+- `function buildRouteSearchQuery( bbox: GeoBounds, routes: readonly string[] = ROUTE_SEARCH_TYPES): string` — [src](../../packages/data/src/osm/fetch.ts#L932)
+- `function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined` — [src](../../packages/data/src/osm/fetch.ts#L176)
+- `const DEFAULT_OVERPASS_ENDPOINT` — [src](../../packages/data/src/osm/fetch.ts#L71)
+- `async function fetchOsm( bbox: GeoBounds, options: OsmFetchOptions = {}): Promise<GeoJSONFeatureCollection>` — [src](../../packages/data/src/osm/fetch.ts#L914)
+- `async function fetchOsmRoute( relationId: number, options: OverpassRequestOptions = {}): Promise<OsmRoute>` — [src](../../packages/data/src/osm/fetch.ts#L1010)
+- `const OSM_LAYER_QUERIES` — [src](../../packages/data/src/osm/fetch.ts#L95)
+- `const OSM_ROUTE_SPEC_VERSION` — [src](../../packages/data/src/osm/fetch.ts#L77)
+- `function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string` — [src](../../packages/data/src/osm/fetch.ts#L546)
+- `interface OsmFetchOptions` — [src](../../packages/data/src/osm/fetch.ts#L32)
+- `interface OsmParseOptions` — [src](../../packages/data/src/osm/fetch.ts#L495)
+- `interface OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L42)
+- `interface OsmRouteMatch` — [src](../../packages/data/src/osm/fetch.ts#L50)
+- `interface OsmRouteSearchOptions` — [src](../../packages/data/src/osm/fetch.ts#L59)
+- `interface OsmRouteSegment` — [src](../../packages/data/src/osm/fetch.ts#L66)
+- `interface OsmRouteStation` — [src](../../packages/data/src/osm/fetch.ts#L36)
+- `interface OverpassRequestOptions` — [src](../../packages/data/src/osm/fetch.ts#L23)
+- `function overpassToGeoJSON( response: unknown, options: OsmParseOptions = {}): GeoJSONFeatureCollection` — [src](../../packages/data/src/osm/fetch.ts#L526)
+- `function parseBbox(value: string): BBox` — [src](../../packages/data/src/osm/fetch.ts#L195)
+- `function parseOsmRoute(response: unknown, relationId?: number): OsmRoute` — [src](../../packages/data/src/osm/fetch.ts#L771)
+- `function parseOsmRouteMatches(response: unknown): OsmRouteMatch[]` — [src](../../packages/data/src/osm/fetch.ts#L980)
+- `function routeCacheParams(relationId: number): CacheParams` — [src](../../packages/data/src/osm/fetch.ts#L261)
+- `async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]>` — [src](../../packages/data/src/osm/fetch.ts#L1000)
+- `function validateLayers(layers: readonly OsmLayer[]): void` — [src](../../packages/data/src/osm/fetch.ts#L203)
 
 ### `packages/data/src/osm/load.ts`
 
-- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L69)
-- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L27)
-- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L140)
-- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L125)
-- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L94)
-- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L181)
-- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L167)
-- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L107)
-- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L24)
+- `async function loadOsmBasemap( bbox: GeoBounds, options: LoadOsmBasemapOptions): Promise<WithAttribution<GeoJSONFeatureCollection>>` — [src](../../packages/data/src/osm/load.ts#L25)
+- `interface LoadOsmBasemapOptions` — [src](../../packages/data/src/osm/load.ts#L17)
+- `async function loadOsmBasemaps<const R extends Record<string, OsmBasemapRequest>>( requests: R, options: LoadOsmBasemapsOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L64)
+- `interface LoadOsmBasemapsOptions` — [src](../../packages/data/src/osm/load.ts#L59)
+- `async function loadOsmRoute( relationId: number, options: OsmDataCacheOptions): Promise<WithAttribution<OsmRoute>>` — [src](../../packages/data/src/osm/load.ts#L37)
+- `async function loadOsmRoutes<const R extends Record<string, number>>( relations: R, options: LoadOsmRoutesOptions): Promise<` — [src](../../packages/data/src/osm/load.ts#L95)
+- `interface LoadOsmRoutesOptions` — [src](../../packages/data/src/osm/load.ts#L90)
+- `interface OsmBasemapRequest` — [src](../../packages/data/src/osm/load.ts#L49)
+- `interface OsmDataCacheOptions` — [src](../../packages/data/src/osm/load.ts#L15)
 
 ### `packages/data/src/osm/route.ts`
 
-- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L25)
-- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L188)
-- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L111)
-- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L105)
-- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L78)
-- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L43)
-- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L307)
-- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L229)
-- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L215)
+- `function findRouteStation(route: OsmRoute, query: string): OsmRouteStation` — [src](../../packages/data/src/osm/route.ts#L17)
+- `function joinRoutes( segments: readonly JoinRouteSegment[], options: JoinRoutesOptions = {}): WithAttribution<LonLat[]>` — [src](../../packages/data/src/osm/route.ts#L154)
+- `type JoinRouteSegment` — [src](../../packages/data/src/osm/route.ts#L85)
+- `interface JoinRoutesOptions` — [src](../../packages/data/src/osm/route.ts#L81)
+- `function routeSegment(route: OsmRoute, from: string, to: string): OsmRouteSegment` — [src](../../packages/data/src/osm/route.ts#L55)
+- `function routeStation(route: OsmRoute, query: string): LonLat` — [src](../../packages/data/src/osm/route.ts#L29)
+- `function routeStops<const S extends Record<string, RouteStopSpec>>( route: OsmRoute | readonly LonLat[], stops: S):` — [src](../../packages/data/src/osm/route.ts#L254)
+- `interface RouteStopSnap` — [src](../../packages/data/src/osm/route.ts#L188)
+- `interface RouteStopSpec` — [src](../../packages/data/src/osm/route.ts#L180)
 
 ## `@video/data/testing`
 
@@ -1922,6 +1922,6 @@ Entry: `packages/data/src/testing.ts`
 
 ### `packages/data/src/testing.ts`
 
-- `function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>` — [src](../../packages/data/src/testing.ts#L101)
-- `function hasCaches( data: Record<string, Dataset<unknown>>, options: HasCachesOptions = {}): boolean` — [src](../../packages/data/src/testing.ts#L124)
-- `interface HasCachesOptions` — [src](../../packages/data/src/testing.ts#L21)
+- `function fixture<T>(value: T, attribution: readonly Attribution[] = []): WithAttribution<T>` — [src](../../packages/data/src/testing.ts#L84)
+- `function hasCaches( data: Record<string, Dataset<unknown>>, options: HasCachesOptions = {}): boolean` — [src](../../packages/data/src/testing.ts#L100)
+- `interface HasCachesOptions` — [src](../../packages/data/src/testing.ts#L13)

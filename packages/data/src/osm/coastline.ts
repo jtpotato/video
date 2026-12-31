@@ -375,17 +375,6 @@ function formatGeometry(polygons: Ring[][]): GeoJSONGeometry | null {
   return { type: 'MultiPolygon', coordinates: formatted };
 }
 
-/**
- * Assemble `natural=coastline` ways into ocean polygons covering the sea inside a bbox.
- *
- * Coastline ways follow the OSM convention (land on the left, water on the right).
- * Ways are clipped to the bbox, joined with the bbox boundary into a planar graph,
- * and its faces are traced; faces bounded by coastline with water on the left are
- * kept as ocean, with closed coastline rings (islands) becoming holes.
- *
- * @param ways Coastline way geometries as lon/lat point lists.
- * @param bounds Target bounding box `[west, south, east, north]` or bounds object.
- */
 export function assembleOceanGeometry(
   ways: readonly (readonly LonLat[])[],
   bounds: GeoBounds,

@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** True when every named cache file exists under <dir>/<project>/src/data/ (dir defaults to videos). */
 export function hasVideoCaches(
   project: string,
   files: readonly string[],

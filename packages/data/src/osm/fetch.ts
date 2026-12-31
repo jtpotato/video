@@ -1,15 +1,4 @@
-/**
- * @layout Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes
- *
- * Fetch OSM basemaps and transit routes from Overpass, convert them to compact
- * layer-tagged GeoJSON, and slice routes between stations.
- *
- * ```ts
- * import { fetchOsm, fetchOsmRoute, routeSegment } from '@video/data';
- *
- * const basemap = await fetchOsm([127.05, 37.64, 127.14, 37.71]);
- * ```
- */
+/** @layout Browser-safe Overpass fetch and GeoJSON conversion for OSM basemaps and routes */
 
 import {
   type BBox,
@@ -31,100 +20,60 @@ import { type CacheParams } from '../cache.ts';
 import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 import { assembleOceanGeometry } from './coastline.ts';
 
-/** Options for Overpass HTTP requests. */
 export interface OverpassRequestOptions {
-  /** Overpass interpreter endpoint (default `https://overpass-api.de/api/interpreter`). */
   endpoint?: string;
-  /** Request timeout in milliseconds (default 90000). */
   timeoutMs?: number;
-  /** Retries for transient failures: HTTP 429/502/503/504 and network errors (default 2). */
   retries?: number;
-  /** Initial backoff delay in milliseconds, doubled per retry (default 1000). */
   retryDelayMs?: number;
-  /** Override fetch implementation (useful for tests). */
   fetchImpl?: typeof fetch;
-  /** Override sleep between retries (useful for tests). */
   sleepImpl?: (ms: number) => Promise<void>;
 }
 
-/** Options for `fetchOsm()`. */
 export interface OsmFetchOptions extends OverpassRequestOptions {
-  /** Restrict the fetch to these layers (default all). */
   layers?: readonly OsmLayer[];
 }
 
-/** A station on an OSM route relation. */
 export interface OsmRouteStation {
-  /**
-   * Station name resolved from the first non-empty tag among `name`, `name:ko`,
-   * `name:en`, `official_name`, `local_name`, `short_name`, `alt_name`, ref tags,
-   * any other localized name tag, and member tags (empty when no label exists).
-   */
   name: string;
-  /** Station location in lon/lat degrees. */
   location: LonLat;
-  /** Optional station code (from `ref` or `local_ref`). */
   code?: string;
 }
 
-/** An ordered OSM transit route with its stations. */
 export interface OsmRoute {
-  /** Route name. */
   name: string;
-  /** Route reference code. */
   ref: string;
-  /** Optional route color from OSM tags. */
   colour?: string;
-  /** Ordered lon/lat path along the route. */
   path: LonLat[];
-  /** Stations ordered along the path. */
   stations: OsmRouteStation[];
 }
 
-/** An OSM transit route relation match returned by `searchOsmRoutes()`. */
 export interface OsmRouteMatch {
-  /** OSM relation id. */
   id: number;
-  /** `name` tag, e.g. `Gyeongbu KTX: Seoul -> Busan`. */
   name?: string;
-  /** `ref` tag, e.g. `4`. */
   ref?: string;
-  /** `route` tag, e.g. `subway`, `train`, or `bus`. */
   route: string;
-  /** `operator` tag. */
   operator?: string;
-  /** `colour` tag. */
   colour?: string;
 }
 
-/** Options for `searchOsmRoutes()`. */
 export interface OsmRouteSearchOptions extends OverpassRequestOptions {
-  /** Geographic area to search (tuple or object bounds in degrees). */
   bbox: GeoBounds;
-  /** Case-insensitive substring matched against `name`, `ref`, and `operator`. */
   query?: string;
-  /** OSM `route` values to include (default `train`, `subway`, `light_rail`, `tram`, `bus`). */
   routes?: readonly string[];
-  /** Maximum matches returned (default 10). */
   limit?: number;
 }
 
-/** A slice of an `OsmRoute` between two stations. */
 export interface OsmRouteSegment {
-  /** Ordered lon/lat path for the segment. */
   path: LonLat[];
-  /** Stations within the segment. */
   stations: OsmRouteStation[];
 }
 
-/** Default Overpass API interpreter endpoint. */
 export const DEFAULT_OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const DEFAULT_TIMEOUT_MS = 90_000;
 const DEFAULT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 1_000;
 const COASTLINE_MARGIN = 0.25;
 const OSM_SPEC_VERSION = 3;
-/** Version of the route parser output; bump to invalidate metadata-aware route caches. */
 export const OSM_ROUTE_SPEC_VERSION = 1;
 const ROUTE_SEARCH_TYPES = ['train', 'subway', 'light_rail', 'tram', 'bus'] as const;
 const STATION_NAME_KEYS = [
@@ -224,11 +173,6 @@ function highwayLayer(highway: string | undefined): OsmLayer | undefined {
   return undefined;
 }
 
-/**
- * Classify OSM tags into the fixed basemap layer taxonomy.
- *
- * @param tags OSM element tags.
- */
 export function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined {
   if (!tags) {
     return undefined;
@@ -248,11 +192,6 @@ export function classifyOsmTags(tags: OsmTags | undefined): OsmLayer | undefined
   return highwayLayer(tags.highway);
 }
 
-/**
- * Parse a `west,south,east,north` CLI value into a validated `BBox`.
- *
- * @param value Comma-separated bbox string.
- */
 export function parseBbox(value: string): BBox {
   const parts = value.split(',').map((part) => Number(part.trim()));
   if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) {
@@ -261,7 +200,6 @@ export function parseBbox(value: string): BBox {
   return osmBBox([parts[0]!, parts[1]!, parts[2]!, parts[3]!], '--bbox');
 }
 
-/** Validate that every layer name is in the fixed OSM layer taxonomy. */
 export function validateLayers(layers: readonly OsmLayer[]): void {
   if (layers.length === 0) {
     throw new Error(`At least one OSM layer is required: ${OSM_LAYERS.join(', ')}`);
@@ -273,12 +211,6 @@ export function validateLayers(layers: readonly OsmLayer[]): void {
   }
 }
 
-/**
- * Build the Overpass QL query for a basemap bbox and layer subset.
- *
- * @param bbox Geographic bounds in degrees (tuple or object form).
- * @param layers Layers to include (default all `OSM_LAYERS`).
- */
 export function buildOsmQuery(bbox: GeoBounds, layers: readonly OsmLayer[] = OSM_LAYERS): string {
   const box = osmBBox(bbox, 'buildOsmQuery()');
   validateLayers(layers);
@@ -307,15 +239,6 @@ function expandBbox(bbox: BBoxTuple, fraction: number): BBoxTuple {
   ];
 }
 
-/**
- * Build the cache metadata parameters for an OSM basemap request.
- * Shared by `loadOsmBasemap()` and the data CLI so both write identical metadata.
- *
- * @param bbox Geographic bounds in degrees (normalized to a 4-number tuple).
- * @param layers Requested layer subset (default all `OSM_LAYERS`).
- * @param simplify Persisted simplification options, when `persistSimplify` is set.
- * @param precision Decimal places persisted for coordinates (default 5).
- */
 export function basemapCacheParams(
   bbox: GeoBounds,
   layers: readonly OsmLayer[] = OSM_LAYERS,
@@ -335,21 +258,10 @@ export function basemapCacheParams(
   return params;
 }
 
-/**
- * Build the cache metadata parameters for an OSM route request.
- * Shared by `loadOsmRoute()` and the data CLI so both write identical metadata.
- *
- * @param relationId OSM relation id of the route.
- */
 export function routeCacheParams(relationId: number): CacheParams {
   return { relationId, spec: OSM_ROUTE_SPEC_VERSION };
 }
 
-/**
- * Build the Overpass QL query for a route relation plus its member node tags.
- *
- * @param relationId OSM relation id of the route.
- */
 export function buildRouteQuery(relationId: number): string {
   if (!Number.isInteger(relationId) || relationId <= 0) {
     throw new Error(`Route relation id must be a positive integer, got "${relationId}"`);
@@ -580,11 +492,8 @@ function elementToFeature(
   return { type: 'Feature', properties: { layer }, geometry };
 }
 
-/** Options for `overpassToGeoJSON()`. */
 export interface OsmParseOptions {
-  /** Only include these layers (default all). */
   layers?: readonly OsmLayer[];
-  /** Bounding box used to close coastline chains into ocean polygons (tuple or object). */
   bbox?: GeoBounds;
 }
 
@@ -614,12 +523,6 @@ function oceanFeature(
   return geometry ? { type: 'Feature', properties: { layer: 'ocean' }, geometry } : undefined;
 }
 
-/**
- * Convert an Overpass JSON response into a compact layer-tagged FeatureCollection.
- *
- * @param response Parsed Overpass JSON response.
- * @param options Layer filter and bbox for ocean polygon assembly.
- */
 export function overpassToGeoJSON(
   response: unknown,
   options: OsmParseOptions = {},
@@ -640,14 +543,6 @@ export function overpassToGeoJSON(
   return { type: 'FeatureCollection', features };
 }
 
-/**
- * Stable fingerprint of the Overpass fetch spec for a layer subset.
- *
- * `loadOsmBasemap()` stores it in cache metadata and refetches when the layer
- * taxonomy or query definitions change.
- *
- * @param layers Layers requested from Overpass (default all `OSM_LAYERS`).
- */
 export function osmBasemapSpec(layers: readonly OsmLayer[] = OSM_LAYERS): string {
   const source = JSON.stringify({
     version: OSM_SPEC_VERSION,
@@ -873,12 +768,6 @@ function nodeIndex(elements: OverpassElement[]): Map<number, OverpassElement> {
   return nodes;
 }
 
-/**
- * Parse an Overpass route relation response into an ordered path and station list.
- *
- * @param response Parsed Overpass JSON response.
- * @param relationId Optional relation id to select when multiple relations are present.
- */
 export function parseOsmRoute(response: unknown, relationId?: number): OsmRoute {
   const elements = parseOverpassResponse(response);
   const relation = findRouteRelation(elements, relationId);
@@ -1022,12 +911,6 @@ async function overpassRequest(query: string, options: OverpassRequestOptions): 
   return parseOverpassJson(text, endpoint);
 }
 
-/**
- * Fetch an OSM basemap for a bbox from Overpass and convert it to layer-tagged GeoJSON.
- *
- * @param bbox Geographic bounds in degrees (tuple or object form).
- * @param options Endpoint, timeout, retry, and layer options.
- */
 export async function fetchOsm(
   bbox: GeoBounds,
   options: OsmFetchOptions = {},
@@ -1046,12 +929,6 @@ function routePattern(routes: readonly string[]): string {
   return routes.map((route) => route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 }
 
-/**
- * Build the Overpass QL query that searches transit route relations in a bbox.
- *
- * @param bbox Geographic area (tuple or object bounds in degrees).
- * @param routes OSM `route` tag values to include.
- */
 export function buildRouteSearchQuery(
   bbox: GeoBounds,
   routes: readonly string[] = ROUTE_SEARCH_TYPES,
@@ -1100,11 +977,6 @@ function matchFromElement(element: OverpassElement): OsmRouteMatch | undefined {
   return fields.route ? { id: element.id, route: fields.route, ...fields } : undefined;
 }
 
-/**
- * Extract route relation metadata from an Overpass search response.
- *
- * @param response Parsed Overpass JSON response.
- */
 export function parseOsmRouteMatches(response: unknown): OsmRouteMatch[] {
   const matches: OsmRouteMatch[] = [];
   for (const element of parseOverpassResponse(response)) {
@@ -1125,13 +997,6 @@ function matchQuery(match: OsmRouteMatch, query: string | undefined): boolean {
   );
 }
 
-/**
- * Search live Overpass for transit route relations by name, ref, or operator.
- *
- * Use the returned relation id with `loadOsmRoute()` to fetch the path and stations.
- *
- * @param options Search bbox, query text, route types, limit, and Overpass request options.
- */
 export async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<OsmRouteMatch[]> {
   const query = buildRouteSearchQuery(options.bbox, options.routes);
   const response = await overpassRequest(query, options);
@@ -1142,12 +1007,6 @@ export async function searchOsmRoutes(options: OsmRouteSearchOptions): Promise<O
     .slice(0, Math.max(1, options.limit ?? 10));
 }
 
-/**
- * Fetch a route relation from Overpass as an ordered path plus stations.
- *
- * @param relationId OSM relation id of the route.
- * @param options Endpoint, timeout, and retry options.
- */
 export async function fetchOsmRoute(
   relationId: number,
   options: OverpassRequestOptions = {},

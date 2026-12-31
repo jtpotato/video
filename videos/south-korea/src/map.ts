@@ -9,10 +9,8 @@ import { drawFadedStations, exitTime, fadeWindow } from './labels.ts';
 import { createBasemapPlate, maxZoom } from './plate.ts';
 import { codeStyle, line4Blue, stopLabelOptions } from './theme.ts';
 
-/** Arrival camera framing shared by the arrival and walk scenes. */
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 
-/** ByeollaeByeolgaram (408) stop shared by the arrival and walk scenes. */
 export const byeollaeStop = stationStop({
   code: '408',
   color: line4Blue,
@@ -21,13 +19,11 @@ export const byeollaeStop = stationStop({
   codeStyle,
 });
 
-/** Loaded data needed to build the shared south-korea map layers. */
 export interface SouthKoreaMapData {
   basemap: BasemapData;
   line4: Line4Data;
 }
 
-/** Build the shared baked OSM basemap plate, Line 4 track, and station label layers. */
 export function createMapLayers(
   { basemap, line4 }: SouthKoreaMapData,
   cameras: readonly Camera[],

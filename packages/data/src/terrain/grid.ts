@@ -1,17 +1,7 @@
-/**
- * @layout Terrain grid sampling helper
- */
+/** @layout Terrain grid sampling helper */
 
 import type { TerrainGrid } from './fetch.ts';
 
-/**
- * Bilinearly sample a terrain grid at a lon/lat position, clamped to the grid bounds.
- *
- * @param grid Terrain grid returned by `loadTerrain()` or `fetchTerrainGrid()`.
- * @param lon Longitude in degrees.
- * @param lat Latitude in degrees.
- * @returns Elevation in metres.
- */
 export function sampleTerrain(grid: TerrainGrid, lon: number, lat: number): number {
   const [west, south, east, north] = grid.bbox;
   const fx = ((lon - west) / (east - west)) * grid.cols - 0.5;

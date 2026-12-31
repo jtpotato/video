@@ -17,8 +17,7 @@ regenerate with `bun run docs`.
 - `packages/data` — datasets, OSM, geology, terrain, world map, data CLI.
 - `demos/` — one `@video/demos` project with every demo scene in `demos/scenes.json`.
 - `videos/<name>` — independent video projects; `videos.json` lists the active ones.
-  `videos/genshin-visions` is a frozen Motion Canvas archive; `videos/map-starter` is the
-  reference scene.
+  `videos/map-starter` is the reference scene.
 - `examples/` — runnable feature scenes that generate `docs/examples/`.
 - `tests/`, `scripts/`, `docs/` (generated).
 
@@ -46,7 +45,6 @@ regenerate with `bun run docs`.
   capabilities two or more videos need go in `packages/renderer/src/` or
   `packages/data/src/` with tests and an example.
 - **Scenes** are independent videos (one file each, never concatenated).
-- **No docstrings/JSDoc**: encode decisions in types, tests, and runnable `examples/`.
 - **Never commit image assets or regenerable data** (`assets/`, `src/data/*.json`);
   `.gitignore` covers them and `lint:rules` rejects tracked ones.
 - **Keep renderer browser-safe** (no Node imports outside `src/host/`, no `@video/data`
@@ -55,7 +53,7 @@ regenerate with `bun run docs`.
   instead of keeping compatibility aliases.
 
 `lint:rules` enforces the mechanical rules above (layout headers, browser safety,
-determinism, banned patterns, tracked caches); `bunfig.toml` holds the lint/format rules
+determinism, banned patterns, no JSDoc, tracked caches); `bunfig.toml` holds the lint/format rules
 (Power of 10 in spirit: `curly`, `no-else-return`, `eqeqeq`, `max-params` 4,
 `max-lines-per-function` 39, `complexity` 8). Prefer moving new rules from prose into a
 check.

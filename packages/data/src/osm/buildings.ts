@@ -1,16 +1,8 @@
-/**
- * @layout Building height helpers for OSM basemap features
- *
- * `loadOsmBasemap()` / `d.osmBasemap()` can keep selected OSM tags on building
- * features with `keepTags: ['height', 'building:levels', 'levels']`; `buildingHeight()`
- * parses those tags into metres for 3D extrusion and label placement.
- */
+/** @layout Building height helpers for OSM basemap features */
 
 import type { GeoJSONFeature } from '@video/renderer';
 
-/** Default height in metres when a building has no usable height or level tags. */
 export const DEFAULT_BUILDING_HEIGHT_M = 10;
-/** Approximate storey height in metres used for `building:levels` / `levels`. */
 export const BUILDING_LEVEL_HEIGHT_M = 3.2;
 
 const METRES_PER_FOOT = 0.3048;
@@ -52,17 +44,6 @@ function parseHeightMetres(value: unknown): number | undefined {
   return feet ? amount * METRES_PER_FOOT : amount;
 }
 
-/**
- * Estimate a building feature's height in metres from OSM tags kept by `keepTags`.
- *
- * Precedence: explicit `height` (metres, or feet when marked `ft`/`feet`/`'`), then
- * `building:levels` / `levels` multiplied by `BUILDING_LEVEL_HEIGHT_M` (3.2 m), then
- * `DEFAULT_BUILDING_HEIGHT_M` (10 m). Tags are read from `properties.tags` when
- * present (falling back to top-level properties). Invalid or non-positive values are
- * ignored.
- *
- * @param feature OSM building feature, usually from `loadOsmBasemap({ keepTags })`.
- */
 export function buildingHeight(feature: GeoJSONFeature): number {
   const tags = tagsOf(feature);
   const height = parseHeightMetres(tags.height);

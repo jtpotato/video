@@ -24,7 +24,6 @@ export interface RenderOptions {
   audio?: string;
   ffmpeg?: string;
   crf?: number;
-  preset?: string;
   workers?: number;
   entry?: string;
   onProgress?: (progress: RenderProgress) => void;
@@ -44,7 +43,6 @@ interface RenderPlan {
   audioPath?: string;
   ffmpeg: string;
   crf: number;
-  preset: string;
   pageWorkers?: number;
   onProgress?: (progress: RenderProgress) => void;
   onStats?: (stats: WebRenderStats) => void;
@@ -98,7 +96,6 @@ function buildPlan(video: VideoSpec, projectDir: string, options: RenderOptions)
     audioPath: resolveAudio(video, projectDir, options),
     ffmpeg: options.ffmpeg ?? 'ffmpeg',
     crf: options.crf ?? 18,
-    preset: options.preset ?? 'fast',
     pageWorkers: options.workers,
     onProgress: options.onProgress,
     onStats: options.onStats,
@@ -113,11 +110,6 @@ export async function renderVideo(
   const plan = buildPlan(video, projectDir, options);
   mkdirSync(dirname(plan.out), { recursive: true });
   plan.onProgress?.({ rendered: 0, total: plan.frameCount });
-  if (plan.preset !== 'fast') {
-    console.warn(
-      `--preset ${plan.preset} is ignored by the browser host (hardware H.264 rate control)`,
-    );
-  }
   console.log(`Rendering ${plan.frameCount} frames in the browser host`);
   const stats = await renderWebVideo({
     entry: plan.entry,

@@ -1,5 +1,3 @@
-/** Synthetic test fixtures for the singapore scenes (hand-written; not regenerable caches). */
-
 import {
   attachAttribution,
   type Attribution,

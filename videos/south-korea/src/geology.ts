@@ -130,7 +130,6 @@ const PEAKS: readonly PeakLabelSpec<GeologyTargetKey>[] = [
   { at: [127.181, 37.479], name: '남한산성', latin: 'Namhansanseong', metres: 480 },
 ];
 
-/** Pure story builder: data-gated tests can call this with loaded or fixture geology data. */
 export function createGeologyStory(geology: GeologyData) {
   return geologyStory({
     ...kigamStoryData(geology),
