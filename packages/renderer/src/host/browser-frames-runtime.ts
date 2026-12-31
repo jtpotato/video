@@ -12,7 +12,12 @@ import { resolveScene } from '../core/scene-definition.ts';
 import { filmRequest, renderFrame, type VideoSpec } from '../core/video.ts';
 import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
 import type { FilmLook } from '../draw/film.ts';
-import type { FrameProbeMeta, FrameProbeRequest, StillRequest } from './browser-frames.ts';
+import type {
+  FrameProbeMeta,
+  FrameProbeRequest,
+  SheetRequest,
+  StillRequest,
+} from './browser-frames.ts';
 
 type SceneInput = Parameters<typeof resolveScene>[0];
 
@@ -54,6 +59,7 @@ declare global {
     __videoFrames?: {
       probe(token: string, request: FrameProbeRequest): Promise<{ error?: string } | null>;
       still(token: string, request: StillRequest): Promise<{ error?: string } | null>;
+      sheet(token: string, request: SheetRequest): Promise<{ error?: string } | null>;
     };
   }
 }
@@ -332,6 +338,76 @@ async function runStill(
   };
 }
 
+interface SheetCell {
+  label: string;
+  x: number;
+  y: number;
+}
+
+function drawSheetLabel(
+  ctx: CanvasRenderingContext2D,
+  request: SheetRequest,
+  cell: SheetCell,
+): void {
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(cell.x, cell.y, request.tileWidth, request.labelHeight);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 14px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cell.label, cell.x + 8, cell.y + request.labelHeight / 2);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(
+    cell.x + 0.5,
+    cell.y + request.labelHeight + 0.5,
+    request.tileWidth - 1,
+    request.tileHeight - 1,
+  );
+}
+
+function sheetSize(request: SheetRequest): {
+  width: number;
+  height: number;
+  cellWidth: number;
+  cellHeight: number;
+} {
+  const cellWidth = request.tileWidth + request.gutter;
+  const cellHeight = request.tileHeight + request.labelHeight + request.gutter;
+  const rows = Math.max(1, Math.ceil(request.times.length / request.columns));
+  return {
+    width: request.columns * cellWidth + request.gutter,
+    height: rows * cellHeight + request.gutter,
+    cellWidth,
+    cellHeight,
+  };
+}
+
+async function runSheet(
+  state: RuntimeState,
+  video: VideoSpec,
+  request: SheetRequest,
+): Promise<PostedFrame> {
+  const size = sheetSize(request);
+  const canvas = createCanvas(size.width, size.height);
+  const ctx = context2d(canvas);
+  ctx.fillStyle = '#0b0f19';
+  ctx.fillRect(0, 0, size.width, size.height);
+  for (let index = 0; index < request.times.length; index++) {
+    const time = request.times[index]!;
+    const frame = renderScene(state.pipeline, video, time, {});
+    const source = gradedSource(state.pipeline, video, time, frame);
+    const x = request.gutter + (index % request.columns) * size.cellWidth;
+    const y = request.gutter + Math.floor(index / request.columns) * size.cellHeight;
+    ctx.drawImage(source, x, y + request.labelHeight, request.tileWidth, request.tileHeight);
+    drawSheetLabel(ctx, request, { label: request.labels[index] ?? `${time.toFixed(2)}s`, x, y });
+  }
+  const png = await encodePng({ canvas, ctx, width: canvas.width, height: canvas.height });
+  return {
+    meta: { time: 0, width: canvas.width, height: canvas.height, png: true },
+    pixels: png,
+  };
+}
+
 function framedBody(meta: unknown, pixels: Uint8Array, tile?: Uint8Array): Uint8Array {
   const metaBytes = new TextEncoder().encode(JSON.stringify(meta));
   const tileLength = tile?.byteLength ?? 0;
@@ -370,41 +446,46 @@ async function fontsReady(): Promise<void> {
   await document.fonts.ready;
 }
 
+interface LoadedService {
+  video: VideoSpec;
+  state: RuntimeState;
+  fonts: Promise<void>;
+}
+
+async function runService(
+  loader: () => Promise<LoadedService>,
+  handler: (loaded: LoadedService) => Promise<PostedFrame>,
+  token: string,
+): Promise<{ error?: string } | null> {
+  try {
+    const loaded = await loader();
+    await loaded.fonts;
+    await post(token, await handler(loaded));
+    return null;
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+
 function createService(scene: SceneInput) {
   const cache: { video?: Promise<VideoSpec>; state?: RuntimeState } = {};
-  const load = async (): Promise<{
-    video: VideoSpec;
-    state: RuntimeState;
-    fonts: Promise<void>;
-  }> => {
+  const load = async (): Promise<LoadedService> => {
     cache.video ??= resolveScene(scene);
     const video = await cache.video;
-    if (!cache.state) {
-      cache.state = { pipeline: createPipeline(video), surfaces: new Map() };
-    }
+    cache.state ??= { pipeline: createPipeline(video), surfaces: new Map() };
     return { video, state: cache.state, fonts: fontsReady() };
   };
   return {
-    async probe(token: string, request: FrameProbeRequest): Promise<{ error?: string } | null> {
-      try {
-        const { video, state, fonts } = await load();
-        await fonts;
-        await post(token, runProbe(state, video, request));
-        return null;
-      } catch (error) {
-        return { error: errorMessage(error) };
-      }
-    },
-    async still(token: string, request: StillRequest): Promise<{ error?: string } | null> {
-      try {
-        const { video, state, fonts } = await load();
-        await fonts;
-        await post(token, await runStill(state, video, request));
-        return null;
-      } catch (error) {
-        return { error: errorMessage(error) };
-      }
-    },
+    probe: (token: string, request: FrameProbeRequest) =>
+      runService(
+        load,
+        ({ state, video }) => Promise.resolve(runProbe(state, video, request)),
+        token,
+      ),
+    still: (token: string, request: StillRequest) =>
+      runService(load, ({ state, video }) => runStill(state, video, request), token),
+    sheet: (token: string, request: SheetRequest) =>
+      runService(load, ({ state, video }) => runSheet(state, video, request), token),
   };
 }
 
@@ -413,5 +494,6 @@ export function installFrameRuntime(scene: SceneInput): void {
   window.__videoFrames = {
     probe: (token, request) => service.probe(token, request),
     still: (token, request) => service.still(token, request),
+    sheet: (token, request) => service.sheet(token, request),
   };
 }

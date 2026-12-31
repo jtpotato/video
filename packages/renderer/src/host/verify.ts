@@ -1,20 +1,10 @@
 /** @layout Frame verification and labeled contact-sheet generation */
 
-import './font-env.ts';
-
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
-
 import type { Camera } from '../core/camera.ts';
-import {
-  createTextRecorder,
-  instrument,
-  resetRecorder,
-  type TextRecorder,
-  type TextRunRecord,
-} from '../core/canvas-probe.ts';
+import { createTextRecorder, type TextRecorder, type TextRunRecord } from '../core/canvas-probe.ts';
 import { srgbLuminance, wcagContrast } from '../core/color.ts';
 import {
   type Diagnostic,
@@ -27,15 +17,13 @@ import {
 import type { Frame } from '../core/frame.ts';
 import { walkSceneTree } from '../core/scene.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
-import { cameraAt, type HoldSpan, renderFrame, type VideoSpec } from '../core/video.ts';
+import { cameraAt, type HoldSpan, type VideoSpec } from '../core/video.ts';
 import {
   type AttributedSource,
   type AttributionItem,
   collectAttribution,
 } from '../draw/attribution.ts';
-import type { BrowserFrameHost, FrameProbeResult } from './browser-frames.ts';
-import { registerBundledFonts } from './fonts.ts';
-import { registerHostPlatform } from './platform.ts';
+import type { BrowserFrameHost, FrameProbeResult, SheetRequest } from './browser-frames.ts';
 
 export interface SampleOptions {
   times?: number[];
@@ -151,13 +139,6 @@ function renderIssue(time: number, error: unknown): VerifyIssue {
     kind: 'render-error',
     message: error instanceof Error ? error.message : String(error),
   };
-}
-
-type FrameObserver = (time: number, canvas: Canvas) => void;
-
-interface VerifyRun {
-  report: VerifyReport;
-  times: number[];
 }
 
 interface SmallTextRecord {
@@ -1315,173 +1296,6 @@ function pushMotionIssues(
   }
 }
 
-interface BunProbe {
-  video: VideoSpec;
-  canvas: Canvas;
-  canvasB: Canvas;
-  onFrame?: FrameObserver;
-}
-
-interface ProbeOptions {
-  record: boolean;
-  smallText: boolean;
-  determinism: boolean;
-}
-
-function createBunProbe(video: VideoSpec, onFrame?: FrameObserver): BunProbe {
-  return {
-    video,
-    canvas: createCanvas(video.width, video.height),
-    canvasB: createCanvas(video.width, video.height),
-    onFrame,
-  };
-}
-
-function plainCtx(canvas: Canvas): CanvasRenderingContext2D {
-  return canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-}
-
-function bunDeterminism(
-  state: AnalysisState,
-  bun: BunProbe,
-  time: number,
-  pixels: Uint8Array,
-): boolean {
-  try {
-    renderFrame(bun.video, plainCtx(bun.canvasB), time);
-    return framesMatch(pixels, bun.canvasB.data());
-  } catch (error) {
-    state.issues.push(renderIssue(time, error));
-    return true;
-  }
-}
-
-function probeWrap(
-  state: AnalysisState,
-  time: number,
-  opts: ProbeOptions,
-  nonFinite: Set<string>,
-): (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D {
-  const onText = opts.smallText
-    ? (text: string, size: number) => recordSmallText(state, text, size, time)
-    : undefined;
-  return (ctx) => instrument(ctx, nonFinite, onText, state.recorder);
-}
-
-function bunProbe(
-  state: AnalysisState,
-  bun: BunProbe,
-  time: number,
-  opts: ProbeOptions,
-): FrameObservation | undefined {
-  const nonFinite = new Set<string>();
-  resetRecorder(state.recorder);
-  state.currentTime = time;
-  let frame: Frame;
-  try {
-    frame = renderFrame(bun.video, plainCtx(bun.canvas), time, {
-      record: opts.record,
-      wrapContext: probeWrap(state, time, opts, nonFinite),
-    });
-  } catch (error) {
-    state.issues.push(renderIssue(time, error));
-    return undefined;
-  }
-  const pixels = bun.canvas.data();
-  bun.onFrame?.(time, bun.canvas);
-  return {
-    time,
-    width: bun.video.width,
-    height: bun.video.height,
-    pixels,
-    runs: state.recorder.runs.slice(),
-    nonFinite: [...nonFinite],
-    labels: frame.labels,
-    timeUses: frame.timeUses,
-    credits: frame.credits.map((credit) => credit.text),
-    camera: frame.camera,
-    safe: frame.safe,
-    determinism: opts.determinism ? bunDeterminism(state, bun, time, pixels) : undefined,
-  };
-}
-
-function motionFramesSync(
-  state: AnalysisState,
-  bun: BunProbe,
-  rendered: readonly RenderedFrame[],
-): void {
-  const times = motionTimes(state.video, state.options, rendered);
-  if (times.length === 0) {
-    return;
-  }
-  const scratch = createCanvas(state.video.width, state.video.height);
-  const datas: (Uint8Array | undefined)[] = [];
-  for (const time of times) {
-    const existing = findRendered(rendered, time);
-    if (existing) {
-      datas.push(existing.data);
-      continue;
-    }
-    try {
-      renderFrame(bun.video, plainCtx(scratch), time);
-      datas.push(scratch.data());
-    } catch (error) {
-      state.issues.push(renderIssue(time, error));
-      return;
-    }
-  }
-  pushMotionIssues(state.issues, times, datas);
-}
-
-function sweepFramesSync(state: AnalysisState, bun: BunProbe): number {
-  for (const frame of sweepFrameNumbers(state.video, state.options)) {
-    const time = frame / state.video.fps;
-    const obs = bunProbe(state, bun, time, {
-      record: false,
-      smallText: false,
-      determinism: false,
-    });
-    if (!obs) {
-      break;
-    }
-    applySweepObservation(state, obs);
-  }
-  return finishSweep(state);
-}
-
-function runVerification(
-  video: VideoSpec,
-  options: VerifyOptions,
-  onFrame?: FrameObserver,
-): VerifyRun {
-  registerBundledFonts();
-  registerHostPlatform();
-  const state = createAnalysisState(video, options);
-  const bun = createBunProbe(video, onFrame);
-  const times = sampleTimes(video, options);
-  const rendered: RenderedFrame[] = [];
-  times.forEach((time, index) => {
-    const obs = bunProbe(state, bun, time, {
-      record: options.diagnostics !== false,
-      smallText: true,
-      determinism: index === 0,
-    });
-    if (!obs) {
-      return;
-    }
-    applyObservation(state, obs);
-    rendered.push({ time, data: obs.pixels });
-  });
-  pushRuntimeIssues(state);
-  motionFramesSync(state, bun, rendered);
-  const sweptFrames = (options.sweep ?? true) ? sweepFramesSync(state, bun) : 0;
-  return { report: buildReport(state, times, sweptFrames), times };
-}
-
-export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
-  return runVerification(video, options).report;
-}
-
 interface HostProbeOptions {
   instrument: boolean;
   runtime: boolean;
@@ -1609,14 +1423,6 @@ interface SheetLayout {
   labelHeight: number;
 }
 
-interface SheetState {
-  sheet: SKRSContext2D;
-  canvas: Canvas;
-  markers: MarkerSource;
-  times: number[];
-  layout: SheetLayout;
-}
-
 function cueAt(markers: MarkerSource, time: number): string {
   return markerEntries(markers)
     .filter(([, at]) => Math.abs(at - time) < 0.08)
@@ -1641,82 +1447,38 @@ function createSheetLayout(video: VideoSpec, options: ContactSheetOptions): Shee
   };
 }
 
-function createSheet(video: VideoSpec, options: ContactSheetOptions): SheetState {
-  const times = sampleTimes(video, options);
-  const layout = createSheetLayout(video, options);
-  const rows = Math.max(1, Math.ceil(times.length / layout.columns));
-  const gutter = layout.gutter;
-  const canvas = createCanvas(
-    layout.columns * layout.cellWidth + gutter,
-    rows * layout.cellHeight + gutter,
-  );
-  const sheet = canvas.getContext('2d');
-  sheet.fillStyle = '#0b0f19';
-  sheet.fillRect(0, 0, canvas.width, canvas.height);
-  return { sheet, canvas, markers: video.markers ?? {}, times, layout };
+function sheetLabels(video: VideoSpec, times: readonly number[]): string[] {
+  return times.map((time) => {
+    const cue = cueAt(video.markers ?? {}, time);
+    return `${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`;
+  });
 }
 
-function tilePosition(layout: SheetLayout, index: number): { x: number; y: number } {
+function sheetRequest(
+  video: VideoSpec,
+  options: ContactSheetOptions,
+): { times: number[]; request: SheetRequest } {
+  const times = sampleTimes(video, options);
+  const layout = createSheetLayout(video, options);
   return {
-    x: layout.gutter + (index % layout.columns) * layout.cellWidth,
-    y: layout.gutter + Math.floor(index / layout.columns) * layout.cellHeight,
+    times,
+    request: {
+      times,
+      labels: sheetLabels(video, times),
+      tileWidth: layout.tileWidth,
+      tileHeight: layout.tileHeight,
+      columns: layout.columns,
+      gutter: layout.gutter,
+      labelHeight: layout.labelHeight,
+    },
   };
 }
 
-function drawTileLabel(state: SheetState, time: number, index: number): void {
-  const { sheet, layout, markers } = state;
-  const { labelHeight, tileWidth, tileHeight } = layout;
-  const { x, y } = tilePosition(layout, index);
-  sheet.fillStyle = '#1e293b';
-  sheet.fillRect(x, y, tileWidth, labelHeight);
-  const cue = cueAt(markers, time);
-  sheet.fillStyle = '#e2e8f0';
-  sheet.font = '600 14px system-ui, sans-serif';
-  sheet.textBaseline = 'middle';
-  sheet.fillText(`${time.toFixed(2)}s${cue ? `  ·  ${cue}` : ''}`, x + 8, y + labelHeight / 2);
-  sheet.strokeStyle = '#334155';
-  sheet.lineWidth = 1;
-  sheet.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
-}
-
-function drawTile(state: SheetState, frameCanvas: Canvas, time: number, index: number): void {
-  const { sheet, layout } = state;
-  const { x, y } = tilePosition(layout, index);
-  sheet.drawImage(frameCanvas, x, y + layout.labelHeight, layout.tileWidth, layout.tileHeight);
-  drawTileLabel(state, time, index);
-}
-
-function drawTilePixels(state: SheetState, pixels: Uint8Array, time: number, index: number): void {
-  const { sheet, layout } = state;
-  const { x, y } = tilePosition(layout, index);
-  const image = sheet.createImageData(layout.tileWidth, layout.tileHeight);
-  image.data.set(pixels);
-  sheet.putImageData(image, x, y + layout.labelHeight);
-  drawTileLabel(state, time, index);
-}
-
-function writeSheet(state: SheetState, projectDir: string, out?: string): string {
+function writeSheetPng(projectDir: string, out: string | undefined, png: Uint8Array): string {
   const path = resolve(projectDir, out ?? 'output/contact-sheet.png');
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, state.canvas.toBuffer('image/png'));
+  writeFileSync(path, png);
   return path;
-}
-
-export function contactSheet(
-  video: VideoSpec,
-  projectDir: string,
-  options: ContactSheetOptions = {},
-): { path: string; times: number[] } {
-  registerBundledFonts();
-  registerHostPlatform();
-  const state = createSheet(video, options);
-  const scratch = createCanvas(video.width, video.height);
-  const scratchCtx = plainCtx(scratch);
-  state.times.forEach((time, index) => {
-    renderFrame(video, scratchCtx, time);
-    drawTile(state, scratch, time, index);
-  });
-  return { path: writeSheet(state, projectDir, options.out), times: state.times };
 }
 
 export async function contactSheetOnHost(
@@ -1725,38 +1487,9 @@ export async function contactSheetOnHost(
   projectDir: string,
   options: ContactSheetOptions = {},
 ): Promise<{ path: string; times: number[] }> {
-  const state = createSheet(video, options);
-  const { tileWidth, tileHeight } = state.layout;
-  for (let index = 0; index < state.times.length; index++) {
-    const time = state.times[index]!;
-    const result = await host.probe({
-      time,
-      pixels: false,
-      tile: { width: tileWidth, height: tileHeight },
-    });
-    if (result.tile) {
-      drawTilePixels(state, result.tile, time, index);
-    }
-  }
-  return { path: writeSheet(state, projectDir, options.out), times: state.times };
-}
-
-export function verifyWithSheet(
-  video: VideoSpec,
-  projectDir: string,
-  options: VerifySheetOptions = {},
-): VerifySheetResult {
-  registerBundledFonts();
-  registerHostPlatform();
-  const state = createSheet(video, options);
-  const draw = (time: number, canvas: Canvas): void => {
-    const index = state.times.indexOf(time);
-    if (index >= 0) {
-      drawTile(state, canvas, time, index);
-    }
-  };
-  const { report, times } = runVerification(video, options, draw);
-  return { report, path: writeSheet(state, projectDir, options.out), times };
+  const { times, request } = sheetRequest(video, options);
+  const png = await host.sheet(request);
+  return { path: writeSheetPng(projectDir, options.out, png), times };
 }
 
 export async function verifyWithSheetOnHost(
@@ -1765,17 +1498,9 @@ export async function verifyWithSheetOnHost(
   projectDir: string,
   options: VerifySheetOptions = {},
 ): Promise<VerifySheetResult> {
-  const state = createSheet(video, options);
-  const { tileWidth, tileHeight } = state.layout;
-  const probe: HostProber = (time, request) => {
-    const tile = state.times.includes(time) ? { width: tileWidth, height: tileHeight } : undefined;
-    return host.probe({ ...request, time, tile });
-  };
-  const report = await runHostVerification(video, options, probe, (time, obs) => {
-    const index = state.times.indexOf(time);
-    if (index >= 0 && obs.tile) {
-      drawTilePixels(state, obs.tile, time, index);
-    }
-  });
-  return { report, path: writeSheet(state, projectDir, options.out), times: state.times };
+  const probe: HostProber = (time, request) => host.probe({ ...request, time });
+  const report = await runHostVerification(video, options, probe);
+  const { times, request } = sheetRequest(video, options);
+  const png = await host.sheet(request);
+  return { report, path: writeSheetPng(projectDir, options.out, png), times };
 }

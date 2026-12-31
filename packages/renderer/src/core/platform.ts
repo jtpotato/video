@@ -5,9 +5,16 @@ export interface OffscreenSurface {
   ctx: CanvasRenderingContext2D;
 }
 
+export interface ImagePixels {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
 export interface CanvasPlatform {
   Path2D?: new () => Path2D;
   createCanvas?: (width: number, height: number) => OffscreenSurface;
+  decodeImage?: (source: string | URL) => Promise<ImagePixels>;
 }
 
 let hooks: CanvasPlatform = {};
@@ -58,6 +65,10 @@ function browserSurface(width: number, height: number): OffscreenSurface | undef
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   return ctx ? { canvas, ctx } : undefined;
+}
+
+export function platformImageDecoder(): CanvasPlatform['decodeImage'] {
+  return hooks.decodeImage;
 }
 
 export function createOffscreenSurface(

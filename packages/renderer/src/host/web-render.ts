@@ -1,7 +1,5 @@
 /** @layout Browser export host: headless Chrome runs the scene, WebGL grade, and WebCodecs H.264, ffmpeg muxes */
 
-import './font-env.ts';
-
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';

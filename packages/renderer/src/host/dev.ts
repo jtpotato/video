@@ -1,14 +1,11 @@
 /** @layout Live Bun preview server with generated page, HMR, and static assets */
 
-import './font-env.ts';
-
 import { existsSync, statSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { sceneBaseDir } from './browser-bundle.ts';
 import { resolvePreviewPage } from './page.ts';
-import { registerHostPlatform } from './platform.ts';
 import { createPreviewOpenServer, OPEN_ROUTE } from './preview-open.ts';
 import { createPreviewRenderServer } from './preview-render.ts';
 import { refreshScenes } from './refresh.ts';
@@ -43,7 +40,6 @@ if (portText === undefined || !Number.isInteger(port) || port < 0 || port > 6553
   throw new Error(`Invalid port: ${portText ?? '(missing)'}`);
 }
 
-registerHostPlatform();
 const root = process.cwd();
 const scene = resolveInitialScene(root, flagValue(args, '--scene'));
 const fontsDir = fileURLToPath(new URL('../../fonts/', import.meta.url));

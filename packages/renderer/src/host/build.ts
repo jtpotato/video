@@ -4,7 +4,6 @@ import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { resolvePreviewPage } from './page.ts';
-import { registerHostPlatform } from './platform.ts';
 import { prefetchScenes } from './scenes.ts';
 
 function copyAssets(root: string, outdir: string): void {
@@ -36,7 +35,6 @@ if (!outdir) {
 }
 
 const root = process.cwd();
-registerHostPlatform();
 await prefetchScenes(root);
 const { htmlPath } = resolvePreviewPage(root);
 const outdirPath = resolve(root, outdir);

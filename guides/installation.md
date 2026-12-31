@@ -13,11 +13,10 @@ start your own repository.
 | ---------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
 | [Bun](https://bun.sh)        | `1.5.0` or newer (`.bun-version`)       | TypeScript runtime, tests, bundling, dev server, package scripts       |
 | [ffmpeg](https://ffmpeg.org) | any recent build with `libx264` + `aac` | MP4 export only (not needed for preview, stills, or `--check --sheet`) |
+| Chrome or Chromium           | a recent build                          | Stills, verify, QA, and export (set `VIDEO_CHROME` if not found)       |
 
-`@napi-rs/canvas` (Skia) ships prebuilt native binaries for macOS, Linux, and
-Windows, so no system canvas libraries need to be installed. Offline vector maps
-come from bundled `world-atlas` TopoJSON — no map tiles, API keys, or network
-access at render time.
+Offline vector maps come from bundled `world-atlas` TopoJSON — no map tiles, API
+keys, or network access at render time.
 
 Install Bun:
 

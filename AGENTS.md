@@ -16,8 +16,9 @@ regenerate with `bun run docs`.
 
 ## Why this stack
 
-- **One draw path, two hosts**: `Frame` wraps Canvas2D — `<canvas>` in the browser,
-  `@napi-rs/canvas` (Skia) piped as RGBA into `ffmpeg`; video code is host-agnostic.
+- **One draw path, one host**: `Frame` wraps Canvas2D — the browser page for preview,
+  stills, verify, QA, and export (headless Chrome + WebGL grade + WebCodecs H.264,
+  muxed by `ffmpeg`); video code is host-agnostic and tests use the mock context.
 - **Pure function of time**: `render(frame)` draws from `frame.time` statelessly, so any
   frame renders in isolation (scrub, stills, deterministic export).
 - **Lazy scene definitions**: `defineScene({ name, data, build })` keeps loaders lazy, so
@@ -95,12 +96,11 @@ without error, finite size, non-blank (`bun run smoke <target>`, `bun run demo:s
 
 ### Benchmarking renderer performance
 
-`bun run bench` renders six synthetic workloads (`primitives`, `text`, `camera`, `geojson`,
-`overlays`, `scenes`) plus `--video <entry>` through headless Skia, reporting
-median/p95/mean/fps from timed `renderFrame` calls (readback/ffmpeg excluded). Options:
-`--save bench.json`, `--baseline bench.json --max-regression 10`, `--filter geojson,text
---iterations 10 --samples 20`, `--json`, `--warmup n`, `--scale n`; comparison exits
-non-zero past `--max-regression <pct>`.
+`bun run bench --video <entry>` measures frames through the browser frame host,
+reporting median/p95/mean/fps plus the export pipeline line. Options:
+`--save bench.json`, `--baseline bench.json --max-regression 10`, `--filter video:<name>
+--iterations 10 --samples 20`, `--min-fps 60`, `--json`, `--warmup n`, `--scale n`;
+comparison exits non-zero past `--max-regression <pct>`.
 
 ## Project rules
 
@@ -235,7 +235,7 @@ Diagnostics & testing: `validateVideo(video)` and `collectDiagnostics()` report 
 camera-key, scene-window, timed-layer, and label issues (`Diagnostic` has `kind`,
 `severity`, `message`, `formatDiagnostic()`); `f.recordTimeUse()` and `f.noteLabel()`
 record runtime uses for the same audit, which `bun run verify` includes as `VerifyIssue`s.
-Fixture tests use `@video/renderer/testing` instead of Skia.
+Fixture tests use `@video/renderer/testing` (mock context, no real canvas).
 
 ### Timeline markers & audio sync
 
@@ -272,9 +272,9 @@ muxes `video.audio` (or `--audio`) when present, else silent video with a warnin
 - Add or extend an `examples/<name>.ts` example instead of JSDoc; `bun run docs`
   regenerates `docs/` from code and examples (`lint:docs` checks drift). Add a `@layout`
   header comment and CLI flag metadata to new source files.
-- Keep `@video/renderer/src/index.ts` browser-safe: never import Node modules or
-  `@napi-rs/canvas` outside `src/host/`. Avoid Canvas2D features that differ between
-  browsers and Skia (e.g. `ctx.roundRect`); use the helpers in `draw/shapes.ts`.
+- Keep `@video/renderer/src/index.ts` browser-safe: never import Node modules outside
+  `src/host/`. Avoid Canvas2D features that differ between engines (e.g. `ctx.roundRect`);
+  use the helpers in `draw/shapes.ts`.
 - Keep all animation deterministic from `frame.time`; no `Math.random()` at render time.
   Use seeded PRNGs or precomputed data for scatter/jitter effects.
 

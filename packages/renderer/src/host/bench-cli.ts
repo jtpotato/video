@@ -12,15 +12,12 @@ import {
   benchmarkVideo,
   compareReports,
   type ComparisonReport,
-  defaultBenchmarks,
   formatComparison,
   formatReport,
   runBenchmarks,
   withBenchLock,
 } from './benchmark.ts';
 import { BENCH_CLI_USAGE } from './cli-flags.ts';
-import { registerBundledFonts } from './fonts.ts';
-import { registerHostPlatform } from './platform.ts';
 import { renderVideo } from './render.ts';
 import { importSceneEntry } from './scenes.ts';
 import type { WebRenderStats } from './web-render.ts';
@@ -239,7 +236,7 @@ async function measureAll(
   videos: readonly LoadedVideo[],
   args: BenchArgs,
 ): Promise<{ report: BenchmarkReport; pipelines: PipelineResult[] }> {
-  const report = runBenchmarks(cases, args.options);
+  const report = await runBenchmarks(cases, args.options);
   const pipelines: PipelineResult[] = [];
   if (!args.json || args.minFps !== undefined) {
     for (const item of videos) {
@@ -278,14 +275,11 @@ function reportFpsFloor(pipelines: readonly PipelineResult[], minFps: number): b
   return ok;
 }
 
-registerBundledFonts();
-registerHostPlatform();
 const args = parseArgs(process.argv.slice(2));
-const available = defaultBenchmarks();
 const loadedVideos = await loadVideos(args.videos);
-for (const item of loadedVideos) {
-  available.push(benchmarkVideo(item.video));
-}
+const available = loadedVideos.map((item) =>
+  benchmarkVideo(item.entryPath, item.projectDir, item.video),
+);
 const cases = selectCases(available, args.filter);
 const measure = (): Promise<{ report: BenchmarkReport; pipelines: PipelineResult[] }> =>
   measureAll(cases, loadedVideos, args);

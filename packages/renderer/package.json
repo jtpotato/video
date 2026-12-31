@@ -109,8 +109,5 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "bench": "bun src/host/bench-cli.ts"
-  },
-  "dependencies": {
-    "@napi-rs/canvas": "^1.2.1"
   }
 }

@@ -24,7 +24,7 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'lint:renderer', description: 'GitHub-tier lint: code, agents, and docs' },
   { name: 'lint:code:renderer', description: 'Code lint and format check for renderer-tier paths' },
   { name: 'typecheck:renderer', description: 'Typecheck renderer and data without videos' },
-  { name: 'test:renderer', description: 'Run fixture tests (no Skia or video caches)' },
+  { name: 'test:renderer', description: 'Run fixture tests (mock context, no video caches)' },
   { name: 'check', description: 'Parallel lint, typecheck, and tests' },
   { name: 'check:changed', description: 'Fast check limited to changed files' },
   {

@@ -1,18 +1,12 @@
-/** @layout Benchmark runner, statistics, and baseline reports */
-
-import './font-env.ts';
+/** @layout Benchmark runner, statistics, and baseline reports measured through the browser host */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-import { createCanvas } from '@napi-rs/canvas';
-
-import { renderFrame, type VideoSpec } from '../core/video.ts';
-import { createDefaultCases } from './benchmark-cases.ts';
-import { registerBundledFonts } from './fonts.ts';
-import { registerHostPlatform } from './platform.ts';
+import type { VideoSpec } from '../core/video.ts';
+import { openBrowserFrames } from './browser-frames.ts';
 
 export interface BenchLockOptions {
   waitMs?: number;
@@ -92,6 +86,8 @@ export async function withBenchLock<T>(
 
 export interface BenchmarkCase {
   name: string;
+  entry: string;
+  projectDir: string;
   video: VideoSpec;
   times?: number[];
 }
@@ -203,45 +199,38 @@ function scaleVideo(video: VideoSpec, scale: number): VideoSpec {
   };
 }
 
-interface TimingContext {
-  video: VideoSpec;
-  ctx: CanvasRenderingContext2D;
-  times: number[];
-}
-
-function createTimingContext(caseItem: BenchmarkCase, options: ResolvedOptions): TimingContext {
+async function measureCase(
+  caseItem: BenchmarkCase,
+  options: ResolvedOptions,
+): Promise<BenchmarkResult> {
   const video = scaleVideo(caseItem.video, options.scale);
-  const canvas = createCanvas(video.width, video.height);
-  return {
-    video,
-    ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D,
-    times: caseItem.times ?? sampleFrameTimes(video, options.samples),
-  };
-}
-
-function measureCase(caseItem: BenchmarkCase, options: ResolvedOptions): BenchmarkResult {
-  const { video, ctx, times } = createTimingContext(caseItem, options);
-  for (let pass = 0; pass < options.warmup; pass++) {
-    for (const time of times) {
-      renderFrame(video, ctx, time);
+  const times = caseItem.times ?? sampleFrameTimes(video, options.samples);
+  const host = await openBrowserFrames(caseItem.entry, caseItem.projectDir);
+  try {
+    for (let pass = 0; pass < options.warmup; pass++) {
+      for (const time of times) {
+        await host.probe({ time, pixels: false });
+      }
     }
-  }
-  const durations: number[] = [];
-  for (let pass = 0; pass < options.iterations; pass++) {
-    for (const time of times) {
-      const start = performance.now();
-      renderFrame(video, ctx, time);
-      durations.push(performance.now() - start);
+    const durations: number[] = [];
+    for (let pass = 0; pass < options.iterations; pass++) {
+      for (const time of times) {
+        const start = performance.now();
+        await host.probe({ time, pixels: false });
+        durations.push(performance.now() - start);
+      }
     }
+    return {
+      name: caseItem.name,
+      width: video.width,
+      height: video.height,
+      frames: times.length,
+      times,
+      stats: summarize(durations),
+    };
+  } finally {
+    await host.close();
   }
-  return {
-    name: caseItem.name,
-    width: video.width,
-    height: video.height,
-    frames: times.length,
-    times,
-    stats: summarize(durations),
-  };
 }
 
 function environmentInfo() {
@@ -253,27 +242,25 @@ function environmentInfo() {
   };
 }
 
-export function runBenchmarks(
+export async function runBenchmarks(
   cases: BenchmarkCase[],
   options: BenchmarkOptions = {},
-): BenchmarkReport {
-  registerBundledFonts();
-  registerHostPlatform();
+): Promise<BenchmarkReport> {
   const resolved = resolveOptions(options);
+  const results: BenchmarkResult[] = [];
+  for (const caseItem of cases) {
+    results.push(await measureCase(caseItem, resolved));
+  }
   return {
     createdAt: new Date().toISOString(),
     environment: environmentInfo(),
     options: resolved,
-    results: cases.map((caseItem) => measureCase(caseItem, resolved)),
+    results,
   };
 }
 
-export function benchmarkVideo(video: VideoSpec): BenchmarkCase {
-  return { name: `video:${video.name}`, video };
-}
-
-export function defaultBenchmarks(): BenchmarkCase[] {
-  return createDefaultCases();
+export function benchmarkVideo(entry: string, projectDir: string, video: VideoSpec): BenchmarkCase {
+  return { name: `video:${video.name}`, entry, projectDir, video };
 }
 
 export function compareReports(

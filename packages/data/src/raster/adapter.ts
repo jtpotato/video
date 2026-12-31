@@ -16,6 +16,7 @@ import {
   gibsTiles,
   gibsTileUrl,
 } from './gibs.ts';
+import { decodePng, encodePng, type PngImage } from './png.ts';
 
 export interface RasterData extends RasterImage {
   layer: string;
@@ -24,20 +25,9 @@ export interface RasterData extends RasterImage {
   tiles: number;
 }
 
-interface NapiCanvas {
-  createCanvas: (
-    width: number,
-    height: number,
-  ) => {
-    getContext: (kind: '2d') => CanvasRenderingContext2D;
-    encode: (format: 'png' | 'jpeg', quality?: number) => Promise<Uint8Array>;
-  };
-  loadImage: (source: Uint8Array) => Promise<CanvasImageSource>;
-}
-
-async function canvasModule(): Promise<NapiCanvas> {
-  const name = '@napi-rs/canvas';
-  return (await import(name)) as unknown as NapiCanvas;
+interface DecodedTile extends PngImage {
+  x: number;
+  y: number;
 }
 
 interface RasterRequest {
@@ -120,10 +110,38 @@ async function pool<T>(
   await Promise.all(runners);
 }
 
+type TileBytes = { zoom: number; row: number; col: number; x: number; y: number };
+
+async function decodeTile(bytes: Uint8Array, layer: GibsLayer): Promise<PngImage> {
+  const pngBytes = layer.extension === 'png' ? bytes : await new Bun.Image(bytes).png().bytes();
+  return await decodePng(pngBytes);
+}
+
+function blitTile(target: Uint8Array, targetWidth: number, tile: DecodedTile): void {
+  const rowBytes = tile.width * 4;
+  for (let row = 0; row < tile.height; row++) {
+    const offset = ((tile.y + row) * targetWidth + tile.x) * 4;
+    target.set(tile.data.subarray(row * rowBytes, (row + 1) * rowBytes), offset);
+  }
+}
+
+async function encodeRaster(
+  layer: GibsLayer,
+  width: number,
+  height: number,
+  pixels: Uint8Array,
+): Promise<Uint8Array> {
+  const png = await encodePng(width, height, pixels);
+  if (layer.output === 'png') {
+    return png;
+  }
+  return new Bun.Image(png).jpeg({ quality: 92 }).bytes();
+}
+
 async function stitchRaster(
   request: RasterRequest,
   grid: GibsGrid,
-  tiles: { zoom: number; row: number; col: number; x: number; y: number }[],
+  tiles: TileBytes[],
   ctx: AdapterContext,
 ): Promise<RasterData> {
   const collected = new Map<string, Uint8Array>();
@@ -131,15 +149,13 @@ async function stitchRaster(
     const key = `${tile.zoom}/${tile.row}/${tile.col}`;
     collected.set(key, await fetchTile(request, tile, ctx));
   });
-  const canvas = await canvasModule();
-  const surface = canvas.createCanvas(grid.width, grid.height);
-  const context = surface.getContext('2d');
+  const pixels = new Uint8Array(grid.width * grid.height * 4);
   for (const tile of tiles) {
     const bytes = collected.get(`${tile.zoom}/${tile.row}/${tile.col}`)!;
-    const image = await canvas.loadImage(bytes);
-    context.drawImage(image, tile.x, tile.y);
+    const image = await decodeTile(bytes, request.layer);
+    blitTile(pixels, grid.width, { ...image, x: tile.x, y: tile.y });
   }
-  const encoded = await surface.encode(request.layer.output, 92);
+  const encoded = await encodeRaster(request.layer, grid.width, grid.height, pixels);
   const mime = request.layer.output === 'png' ? 'image/png' : 'image/jpeg';
   const payload: RasterData = {
     width: grid.width,

@@ -1,10 +1,8 @@
-/** @layout Host-agnostic image loading for browser preview and headless Skia */
+/** @layout Browser image loading plus host-registered headless decoding for scene resolution */
+
+import { createOffscreenSurface, type ImagePixels, platformImageDecoder } from './platform.ts';
 
 export type ImageSource = string | URL;
-
-interface CanvasModule {
-  loadImage: (source: ImageSource) => Promise<unknown>;
-}
 
 function loadBrowserImage(source: ImageSource): Promise<CanvasImageSource> {
   const url = typeof source === 'string' ? source : source.href;
@@ -17,17 +15,35 @@ function loadBrowserImage(source: ImageSource): Promise<CanvasImageSource> {
   });
 }
 
-async function loadHeadlessImage(source: ImageSource): Promise<CanvasImageSource> {
-  const moduleName = '@napi-rs/canvas';
-  const canvas = (await import(moduleName)) as CanvasModule;
-  return (await canvas.loadImage(source)) as CanvasImageSource;
+function hasBrowserImage(): boolean {
+  return typeof document !== 'undefined' && typeof Image !== 'undefined';
+}
+
+export async function loadImagePixels(source: ImageSource): Promise<ImagePixels> {
+  const decoder = platformImageDecoder();
+  if (decoder) {
+    return decoder(source);
+  }
+  if (!hasBrowserImage()) {
+    throw new Error('Image decoding needs a browser host or a registered headless decoder');
+  }
+  const image = await loadBrowserImage(source);
+  const { width, height } = image as { width: number; height: number };
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    throw new Error('Image decoding needs a browser canvas');
+  }
+  surface.ctx.drawImage(image, 0, 0, width, height);
+  const pixels = surface.ctx.getImageData(0, 0, width, height);
+  return { width, height, data: pixels.data };
 }
 
 export async function loadImage(source: ImageSource): Promise<CanvasImageSource> {
-  if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
+  if (hasBrowserImage()) {
     return loadBrowserImage(source);
   }
-  return loadHeadlessImage(source);
+  const pixels = await loadImagePixels(source);
+  return { width: pixels.width, height: pixels.height } as unknown as CanvasImageSource;
 }
 
 export interface OptionalImageOptions {

@@ -1,5 +1,3 @@
-preload = ["./packages/renderer/src/host/font-env.ts"]
-
 [lint]
 ignorePatterns = ["videos/genshin-visions/**"]
 

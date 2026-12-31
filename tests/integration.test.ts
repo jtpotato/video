@@ -30,7 +30,6 @@ import {
   pinTip,
   sceneCameraAt,
 } from '@video/renderer/testing';
-import { verifyVideo } from '@video/renderer/verify';
 
 import busScene from '../videos/singapore/src/bus.ts';
 import { ntuCampus, pioneerStation } from '../videos/singapore/src/data/stations.ts';
@@ -169,42 +168,6 @@ async function checkAttributedScene(): Promise<void> {
   expect(names.has('stroke')).toBe(true);
 }
 
-function tinyVideo(name: string, draw: (f: Frame) => void): VideoSpec {
-  return video({
-    name,
-    width: 96,
-    height: 64,
-    duration: 1,
-    render: [(f) => f.clear('#102030'), draw],
-  });
-}
-
-const VERIFY_OPTIONS = { labels: false, scale: 0.25, startMotionWindow: 0, times: [0.5] };
-
-function checkVerification(): void {
-  const valid = verifyVideo(
-    tinyVideo('tiny', () => {}),
-    {
-      ...VERIFY_OPTIONS,
-      samples: 0,
-      includeMarkers: false,
-    },
-  );
-  expect(valid.ok).toBe(true);
-  expect(valid.frames).toBeGreaterThan(0);
-  const late = tinyVideo('late', (f) => f.text('x', 20, 20, { size: 8, alpha: f.tween(0.8, 1) }));
-  expect(
-    verifyVideo(late, VERIFY_OPTIONS).issues.some((i) => i.kind === 'tween-out-of-range'),
-  ).toBe(true);
-  let frames = 0;
-  const unstable = tinyVideo('unstable', (f) =>
-    f.rect([10, 10, 40, 30], { fill: frames++ % 2 === 0 ? '#ff0000' : '#00ff00' }),
-  );
-  expect(
-    verifyVideo(unstable, VERIFY_OPTIONS).issues.some((i) => i.kind === 'nondeterministic'),
-  ).toBe(true);
-}
-
 function checkThemeAndWindows(): void {
   const themed = video({
     name: 'themed',
@@ -229,7 +192,6 @@ describe('renderer pipeline', () => {
     'draws attributed GeoJSON with automatic credits and interactive overlay labels',
     checkAttributedScene,
   );
-  test('verifies a valid video and reports broken time refs and nondeterminism', checkVerification);
   test('theme presets and scene windows flow through the frame', checkThemeAndWindows);
 });
 

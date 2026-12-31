@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { formatDiagnostic, validateVideo } from '../core/diagnostics.ts';
 import { resolveScene, type SceneModule } from '../core/scene-definition.ts';
 import type { VideoSpec } from '../core/video.ts';
+import { registerHeadlessImages } from './image.ts';
+
+registerHeadlessImages();
 
 export interface SceneEntry {
   name: string;
