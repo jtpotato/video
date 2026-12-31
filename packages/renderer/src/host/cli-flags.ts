@@ -22,8 +22,10 @@ export const BENCH_CLI_USAGE =
 export const SMOKE_CLI_USAGE = [
   'Usage: bun scripts/smoke.ts [target...] [--changed [base]] [--all] [--demos] [--samples n] [--audit] [--list] [--help]',
   '       bun scripts/smoke.ts --changed [base] --projects',
+  '       Targets are video project names, demo scene names, or entry.ts paths.',
   '       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).',
   '       Library changes (packages/, scripts/, configs) smoke the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).',
+  '       --demos limits targets to demo scenes (demo:smoke and demo:verify are shortcuts for smoke/verify --demos).',
   '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet).',
 ].join('\n');
 
@@ -96,13 +98,13 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     flag: '--still',
     value: 'seconds',
     description:
-      'Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects).',
+      'Write a single PNG frame at this time for each scene (default `output/still-<scene>-<seconds>.png`).',
   },
   {
     flag: '--png',
     value: 'path',
     description:
-      'Output path for `--still` (single-scene only; default `output/still-<seconds>.png`).',
+      'Output path for `--still` (single-scene only; default `output/still-<scene>-<seconds>.png`).',
   },
   {
     flag: '--poster',

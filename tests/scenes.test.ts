@@ -194,9 +194,9 @@ describe('CLI scene resolution', () => {
 });
 
 describe('scene output paths', () => {
-  test('keeps legacy names for single-scene projects', () => {
+  test('includes the scene name in still output for single-scene projects', () => {
     expect(sceneOutputPaths('default', false, 'map-starter', 7)).toEqual({
-      still: 'output/still-7.png',
+      still: 'output/still-default-7.png',
       sheet: 'output/contact-sheet.png',
       render: 'output/map-starter.mp4',
     });

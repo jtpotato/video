@@ -29,8 +29,8 @@ Usage: bun packages/renderer/src/host/cli.ts [video.ts ...] [--out path] [--star
 | `--workers <n>` | Headless Chrome pages rendering in parallel during browser export (default auto: 2 pages; 0 = auto, 1 = single page). |
 | `--audio <path>` | Override audio file (relative to the project directory or absolute). |
 | `--progress` | Print one JSON progress object per line while rendering (`{"type":"progress","rendered":n,"total":n}`) instead of the human-readable progress lines. |
-| `--still <seconds>` | Write a single PNG frame at this time for each scene (default `output/still-<seconds>.png`, or `output/still-<scene>-<seconds>.png` for multi-scene projects). |
-| `--png <path>` | Output path for `--still` (single-scene only; default `output/still-<seconds>.png`). |
+| `--still <seconds>` | Write a single PNG frame at this time for each scene (default `output/still-<scene>-<seconds>.png`). |
+| `--png <path>` | Output path for `--still` (single-scene only; default `output/still-<scene>-<seconds>.png`). |
 | `--poster <path>` | Write a single poster PNG frame at the `--still` time (default 0) to `path` (default `poster.png`, single-scene only); replaces the `--still` output. |
 | `--gif <path>` | Render a looping GIF to `path` (single-scene only) with ffmpeg palettegen/paletteuse; pick the range with `--start`, `--end`/`--duration`, `--gif-fps`, and `--scale`. |
 | `--gif-fps <n>` | Frames per second for `--gif` (default 24). |
@@ -64,8 +64,10 @@ Usage: bun packages/renderer/src/host/cli.ts init <name> [--port n]
 ```text
 Usage: bun scripts/smoke.ts [target...] [--changed [base]] [--all] [--demos] [--samples n] [--audit] [--list] [--help]
        bun scripts/smoke.ts --changed [base] --projects
+       Targets are video project names, demo scene names, or entry.ts paths.
        With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).
        Library changes (packages/, scripts/, configs) smoke the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).
+       --demos limits targets to demo scenes (demo:smoke and demo:verify are shortcuts for smoke/verify --demos).
        --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet).
 ```
 

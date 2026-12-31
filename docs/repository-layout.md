@@ -154,14 +154,6 @@ video/
 │   ├── style.ts                                 # Example: house style title card composed with demoKit
 │   ├── theme-presets.ts                         # Example: mapStylePresets palettes and mixTheme interpolation
 │   └── typography.ts                            # Example: titleCard, counter, and kineticTitle typography layers
-├── guides/
-│   ├── authoring.md
-│   ├── geology-terrain.md
-│   ├── installation.md
-│   ├── linting.md
-│   ├── osm.md
-│   ├── rendering-engine-research.md
-│   └── walkthrough-map-scene.md
 ├── packages/
 │   ├── data/
 │   │   ├── src/

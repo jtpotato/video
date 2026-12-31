@@ -208,7 +208,7 @@ export function sceneOutputPaths(
 ): SceneOutputPaths {
   if (!multiScene) {
     return {
-      still: `output/still-${stillTime}.png`,
+      still: `output/still-${sceneName}-${stillTime}.png`,
       sheet: 'output/contact-sheet.png',
       render: `output/${videoName}.mp4`,
     };
