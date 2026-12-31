@@ -17,6 +17,7 @@ example, then run `bun run docs`.
 | [Extruded buildings](extrude.md) | extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting, window facades, shadows, per-feature wall colours, and distance fog while prism() grows a landmark bar over a camera3d orbit. |
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
+| [Dark slate legibility](legibility.md) | Contrast floor for dark basemaps, priority-ordered place labels, and shrink-then-truncate caption text. |
 | [World map layers](map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
 | [Earth at night](night-lights.md) | Dark orthographic globe with additive city-light sprites that glow on the night side and dim in daylight, under the live solar terminator. |

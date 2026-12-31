@@ -7,8 +7,8 @@ export const palette = {
   paper: '#f3eee4',
   muted: '#99978e',
   accent: '#ffb703',
-  land: '#16171b',
-  line: '#2a2c32',
+  land: '#1e232e',
+  line: '#3b4759',
   grid: '#1a1c22',
 } as const;
 

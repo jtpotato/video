@@ -21,6 +21,7 @@ import {
   drawProgressRule,
   drawReadout,
   drawRoute,
+  drawStationLabels,
   drawStations,
 } from './type.ts';
 
@@ -33,6 +34,7 @@ function compose(f: Frame, stage: Stage): void {
   stage.map(f);
   drawHeadTrail(f, stage.trip);
   drawRoute(f, stage.trip);
+  drawStationLabels(f, stage.trip);
   drawStations(f, stage.trip);
   drawProgressRule(f, stage.trip);
   drawReadout(f, stage.trip);

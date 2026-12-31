@@ -4,6 +4,7 @@ import { loadProjectImage } from '../core/image.ts';
 import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
+import { darkMapPalette } from './contrast.ts';
 import type { ShapeStyle } from './shapes.ts';
 
 export interface Theme {
@@ -56,12 +57,24 @@ export type ThemeOverrides = Partial<Omit<Theme, 'fontSize'>> & {
   fontSize?: Partial<Theme['fontSize']>;
 };
 
+function floorDarkMap(theme: Theme): Theme {
+  if (theme.mapVariant !== 'dark') {
+    return theme;
+  }
+  const palette = darkMapPalette({
+    background: theme.background,
+    land: theme.land,
+    coast: theme.border,
+  });
+  return { ...theme, land: palette.land, border: palette.coast };
+}
+
 export function createTheme(overrides: ThemeOverrides = {}): Theme {
-  return {
+  return floorDarkMap({
     ...defaultTheme,
     ...overrides,
     fontSize: { ...defaultTheme.fontSize, ...overrides.fontSize },
-  };
+  });
 }
 
 export const lightPrintPalette = {

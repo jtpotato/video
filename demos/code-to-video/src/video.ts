@@ -4,6 +4,7 @@ import { loadWorldMap, type WorldMap } from '@video/data';
 import {
   type Camera,
   cameraForBounds,
+  darkMapPalette,
   defineScene,
   demoKit,
   demoTheme,
@@ -28,6 +29,7 @@ const MONO = fonts.mono;
 const SANS = fonts.sans;
 const SERIF = fonts.display;
 const HAIRLINE = '#23262d';
+const MAP = darkMapPalette({ water: palette.ink, land: '#273047', coast: '#2a2e37' });
 
 const LINES = SNIPPET.replace(/\n$/, '').split('\n');
 const LINE_COUNT = LINES.length;
@@ -40,7 +42,7 @@ const TYPE_END = TYPE_AT + LINE_COUNT * LINE_STEP + LINE_TAIL;
 const PLATE_AT = 9.5;
 const ROUTE_DUR = 2.6;
 const END_AT = Math.max(TYPE_END + 0.8, PLATE_AT + 1.6);
-const DURATION = END_AT + 6.2;
+const DURATION = END_AT + 2.6;
 
 const cues = timeline({
   intro: 0,
@@ -102,6 +104,7 @@ function panelCamera(bounds: [number, number, number, number, number]): Camera {
 
 const CAM_WORLD = panelCamera([-30, 15, 55, 70, 0.04]);
 const CAM_EUROPE = panelCamera([-12, 36, 24, 58, 0.14]);
+const CAM_EUROPE_END = { ...CAM_EUROPE, zoom: CAM_EUROPE.zoom * 1.05 };
 
 const KEYWORDS = new Set([
   'import',
@@ -442,10 +445,22 @@ function drawPulse(f: Frame): void {
 }
 
 function drawDim(f: Frame): void {
-  const alpha = clamp01((f.time - cues.outro) / 0.35) * 0.97;
-  if (alpha > 0) {
-    f.rect([0, 0, W, H], { fill: palette.ink, alpha });
+  const progress = clamp01((f.time - cues.outro) / 0.35);
+  if (progress <= 0) {
+    return;
   }
+  const alpha = progress;
+  f.rect([0, 0, W, PREVIEW.y], { fill: palette.ink, alpha });
+  f.rect([0, PREVIEW.y + PREVIEW.h, W, H - PREVIEW.y - PREVIEW.h], { fill: palette.ink, alpha });
+  f.rect([0, PREVIEW.y, PREVIEW.x, PREVIEW.h], { fill: palette.ink, alpha });
+  f.rect([PREVIEW.x + PREVIEW.w, PREVIEW.y, W - PREVIEW.x - PREVIEW.w, PREVIEW.h], {
+    fill: palette.ink,
+    alpha,
+  });
+  f.rect([PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h], {
+    fill: palette.ink,
+    alpha: progress * 0.66,
+  });
 }
 
 function fadeIn(f: Frame, delay: number, draw: () => void): void {
@@ -512,8 +527,8 @@ function drawEndCard(f: Frame): void {
 function drawPanel(f: Frame, world: WorldMap): void {
   worldLayer(world, {
     grid: false,
-    land: { fill: '#15171d' },
-    borders: { stroke: '#2a2e37', width: 1 },
+    land: { fill: MAP.land },
+    borders: { stroke: MAP.coast, width: 1 },
     alpha: f.tween('map', 1.4),
   })(f);
 }
@@ -555,8 +570,8 @@ function overlayLayers(): SceneLayer[] {
 
 const THEME = demoTheme({
   water: palette.ink,
-  land: '#15171d',
-  border: HAIRLINE,
+  land: MAP.land,
+  border: MAP.coast,
   plate: palette.ink,
 });
 
@@ -576,6 +591,8 @@ export default defineScene({
         ['intro', CAM_WORLD],
         ['push', CAM_WORLD],
         ['plate', CAM_EUROPE],
+        ['outro', CAM_EUROPE],
+        [DURATION, CAM_EUROPE_END],
       ],
       render: [...mapLayers(world), ...overlayLayers()],
     }),

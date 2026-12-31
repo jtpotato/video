@@ -93,6 +93,7 @@ video/
 │   │   ├── globe.md
 │   │   ├── index.md
 │   │   ├── layers.md
+│   │   ├── legibility.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
 │   │   ├── night-lights.md
@@ -123,6 +124,7 @@ video/
 │   ├── extrude.ts                           # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
 │   ├── globe.ts                             # Example: rotating orthographic globe with an arc and the solar terminator
 │   ├── layers.ts                            # Example: primitive layers, groups, and enter/exit transitions
+│   ├── legibility.ts                        # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
 │   ├── map-layers.ts                        # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                           # Example: named timeline markers with relative offsets
 │   ├── night-lights.ts                      # Example: Earth at night with additive city-light sprites and a solar terminator
@@ -239,6 +241,7 @@ video/
 │       │   │   ├── bokeh.ts                 # Fast depth-of-field bokeh compositing for the 3D camera
 │       │   │   ├── cache.ts                 # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── chart.ts                 # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
+│       │   │   ├── contrast.ts              # Dark-theme contrast floors and colour legibility helpers
 │       │   │   ├── dots.ts                  # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
@@ -246,6 +249,7 @@ video/
 │       │   │   ├── film.ts                  # Film-stock pass: optics, depth of field, shutter, bloom, halation, grade, grain
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
+│       │   │   ├── label-layout.ts          # Priority-ordered place-label layout with plate collision avoidance
 │       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts           # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── paint.ts                 # Paint values: solid colors and linear/radial gradients for shapes and text
@@ -256,6 +260,7 @@ video/
 │       │   │   ├── shapes.ts                # Canvas2D shape styles and path helpers
 │       │   │   ├── sunfield.ts              # Height-field sun occlusion and shadow raster for extruded 3D scenes
 │       │   │   ├── terminator.ts            # Solar terminator math and globe night-side overlay
+│       │   │   ├── text-fit.ts              # Shrink-then-truncate text fitting for plate and label panels
 │       │   │   ├── text.ts                  # Text style resolution and Canvas2D text drawing
 │       │   │   ├── theme-presets.ts         # Named map style theme presets and theme interpolation
 │       │   │   └── theme.ts                 # Default theme, light print preset, and partial theme overrides
