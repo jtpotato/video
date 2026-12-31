@@ -4,7 +4,7 @@ import {
   arrivalLeg,
   defineScene,
   journeyLayer,
-  loadPrintPinKit,
+  type LonLat,
   stationStop,
   timeline,
   video,
@@ -13,41 +13,46 @@ import {
 import { loadMaxwellBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { design } from './design.ts';
-import { lineStrip } from './devices.ts';
+import { featuredStopCallout, lineStrip } from './devices.ts';
 import { cameraAtBounds, createMaxwellLayers, plateFor } from './map.ts';
-import { attribution, codeStyle, telBrown } from './theme.ts';
+import { attribution, pinStyle, telBrown } from './theme.ts';
 
 const cues = timeline({ approach: 0.15, arrive: ['approach', design.motion.duration.arrival] });
 const START = cameraAtBounds({ west: 103.834, south: 1.273, east: 103.862, north: 1.298 }, 0.05);
 const LAND = cameraAtBounds({ west: 103.837, south: 1.2735, east: 103.858, north: 1.2875 }, 0.1);
 const plate = plateFor([START, LAND]);
 
+function maxwellStop() {
+  return stationStop({ color: telBrown, mode: 'world', referenceZoom: START.zoom });
+}
+
+function maxwellCallout(at: LonLat, revealAt: number) {
+  return featuredStopCallout({
+    at,
+    name: 'Maxwell',
+    code: 'TE18',
+    colour: telBrown,
+    referenceZoom: START.zoom,
+    revealAt,
+  });
+}
+
 export default defineScene({
   name: 'singapore-maxwell',
   data: {
     lines: loadLines,
     basemap: loadMaxwellBasemap,
-    pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
   },
-  build: ({ lines, basemap, pins }) => {
+  build: ({ lines, basemap }) => {
     const layers = createMaxwellLayers({ basemap, lines, plate });
+    const maxwellAt = lines.telApproach[lines.telApproach.length - 1]!;
     const arrival = journeyLayer(
       arrivalLeg({
         points: lines.telApproach,
         start: 'approach',
         end: 'arrive',
-        marker: { pin: { ...pins.pinStyle, color: telBrown } },
-        stop: stationStop({
-          code: 'TE18',
-          color: telBrown,
-          codeStyle,
-          mode: 'world',
-          referenceZoom: START.zoom,
-          label: { primary: 'Maxwell', secondary: 'Maxwell MRT · TE18' },
-          labelOffset: [0, -150],
-          labelSpace: 'map',
-          labelOptions: design.components.label,
-        }),
+        marker: { pin: { ...pinStyle, color: telBrown, metres: undefined, size: 24 } },
+        stop: maxwellStop(),
       }),
     );
     return video({
@@ -60,7 +65,14 @@ export default defineScene({
         [0, START, design.motion.ease.camera],
         ['arrive', LAND],
       ],
-      render: [layers.basemap, layers.nsl, layers.tel, lineStrip(['nsl', 'tel']), arrival],
+      render: [
+        layers.basemap,
+        layers.nsl,
+        layers.tel,
+        lineStrip(['nsl', 'tel']),
+        arrival,
+        maxwellCallout(maxwellAt, cues.arrive - 0.1),
+      ],
     });
   },
 });

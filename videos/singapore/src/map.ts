@@ -22,7 +22,6 @@ import { basemapOptions, codeStyle, ewlGreen, nslRed, stationStyle, telBrown } f
 const VIEWPORT: Size = { width: 1920, height: 1080 };
 const PLATE_MARGIN = 0.03;
 const lineLabelStyle = { fontSize: 24, color: design.colour.role.ink, strokeWidth: 4 };
-const stopLabelOptions = design.components.label;
 const stationOverride = {
   radius: stationStyle.radius,
   fill: stationStyle.fill,
@@ -72,15 +71,9 @@ export function plateFor(cameras: readonly Camera[]): PlateSpec {
 
 export function pioneerStop(referenceZoom: number): ReturnType<typeof stationStop> {
   return stationStop({
-    code: 'EW28',
     color: ewlGreen,
-    codeStyle,
     mode: 'world',
     referenceZoom,
-    label: { primary: 'Pioneer', secondary: 'Pioneer MRT · EW28' },
-    labelOffset: [0, -150],
-    labelSpace: 'map',
-    labelOptions: stopLabelOptions,
   });
 }
 

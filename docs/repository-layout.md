@@ -407,7 +407,7 @@ video/
 │   │   │   │   └── stations.ts                  # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── bus.ts                           # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
 │   │   │   ├── design.ts                        # Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills
-│   │   │   ├── devices.ts                       # Singapore signature devices: frosted line-pill strip and mono code chips
+│   │   │   ├── devices.ts                       # Singapore signature devices: frosted line-pill strip and compact featured-stop callout
 │   │   │   ├── map.ts                           # Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                       # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                       # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
