@@ -231,7 +231,8 @@ function frameSource(runtime: Runtime, frameTime: number, frame: Frame): CanvasI
   if (!request) {
     return runtime.sceneCanvas;
   }
-  graderFor(grade, request.look).grade(runtime.sceneCanvas, request.seed, request);
+  const overlay = frame.typeOverlay?.canvas as TexImageSource | undefined;
+  graderFor(grade, request.look).grade(runtime.sceneCanvas, request.seed, request, overlay);
   return grade.canvas;
 }
 

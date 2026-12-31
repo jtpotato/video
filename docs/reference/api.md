@@ -130,9 +130,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L176)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L162)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L281)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L178)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L164)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L293)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -208,10 +208,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L220)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L216)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L145)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L168)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L222)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L218)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L147)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L170)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -350,22 +350,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L811)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L516)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L497)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L57)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L683)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L799)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L68)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L63)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L769)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L742)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L52)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L803)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L807)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L428)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L88)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L70)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L833)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L520)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L501)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L61)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L691)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L821)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L72)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L67)
+- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L791)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L761)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L55)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L825)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L829)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L432)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L92)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L74)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -518,21 +518,24 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film-webgl.ts`
 
-- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L760)
+- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L808)
 - `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L11)
 - `type FilmGradeRequest` — [src](../../packages/renderer/src/draw/film-webgl.ts#L7)
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L1096)
-- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L281)
-- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L35)
-- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L71)
-- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L8)
-- `function filmOpticsNeeded(request: FilmFrame, scale: number): boolean` — [src](../../packages/renderer/src/draw/film.ts#L277)
-- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L1087)
-- `function gradeFilmPixelsTo(options: GradePixelsOptions): void` — [src](../../packages/renderer/src/draw/film.ts#L1066)
-- `interface GradePixelsOptions` — [src](../../packages/renderer/src/draw/film.ts#L1058)
+- `function compositeTextOverlay(frame: Frame): void` — [src](../../packages/renderer/src/draw/film.ts#L1107)
+- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L1123)
+- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L288)
+- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L38)
+- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L75)
+- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L10)
+- `function filmOpticsNeeded(request: FilmFrame, scale: number): boolean` — [src](../../packages/renderer/src/draw/film.ts#L284)
+- `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L8)
+- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L1094)
+- `function gradeFilmPixelsTo(options: GradePixelsOptions): void` — [src](../../packages/renderer/src/draw/film.ts#L1073)
+- `interface GradePixelsOptions` — [src](../../packages/renderer/src/draw/film.ts#L1065)
+- `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L1103)
 
 ### `packages/renderer/src/draw/globe.ts`
 
@@ -1196,19 +1199,19 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1999)
-- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L63)
-- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L624)
-- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L626)
-- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L32)
-- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L77)
-- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L38)
-- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L50)
-- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L42)
-- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L69)
-- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L71)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1913)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L2016)
+- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L2011)
+- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L69)
+- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L631)
+- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L633)
+- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L38)
+- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L83)
+- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L44)
+- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L56)
+- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L48)
+- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L75)
+- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L77)
+- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1925)
+- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L2028)
 
 ## `@video/renderer/qa`
 

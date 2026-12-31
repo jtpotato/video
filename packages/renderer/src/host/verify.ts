@@ -19,7 +19,13 @@ import {
 import type { Frame } from '../core/frame.ts';
 import { walkSceneTree } from '../core/scene.ts';
 import { markerEntries, type MarkerSource } from '../core/timeline.ts';
-import { cameraAt, type HoldSpan, renderFrame, type VideoSpec } from '../core/video.ts';
+import {
+  cameraAt,
+  type HoldSpan,
+  renderFrame,
+  type RenderFrameOptions,
+  type VideoSpec,
+} from '../core/video.ts';
 import {
   type AttributedSource,
   type AttributionItem,
@@ -608,6 +614,7 @@ interface VerifyContext {
   video: VideoSpec;
   canvasA: Canvas;
   ctxA: CanvasRenderingContext2D;
+  wrapA?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
   canvasB: Canvas;
   ctxB: CanvasRenderingContext2D;
   nonFinite: Set<string>;
@@ -1062,6 +1069,7 @@ interface SweepState {
   canvas: Canvas;
   recorder: TextRecorder;
   ctxSweep: CanvasRenderingContext2D;
+  wrapSweep?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
   snapshots: RunSnapshot[];
   width: number;
   height: number;
@@ -1134,7 +1142,10 @@ function sweepFrameAt(state: SweepState, frame: number): boolean {
   const time = frame / state.video.fps;
   resetRecorder(state.recorder);
   try {
-    renderFrame(state.video, state.ctxSweep, time, { record: false });
+    renderFrame(state.video, state.ctxSweep, time, {
+      record: false,
+      wrapContext: state.wrapSweep,
+    });
   } catch (error) {
     state.ctx.issues.push(renderIssue(time, error));
     return false;
@@ -1199,7 +1210,8 @@ function sweepFrames(video: VideoSpec, options: VerifyOptions, ctx: ContrastCont
     ctx,
     canvas,
     recorder,
-    ctxSweep: instrument(plain, new Set<string>(), undefined, recorder),
+    ctxSweep: plain,
+    wrapSweep: (ctx) => instrument(ctx, new Set<string>(), undefined, recorder),
     snapshots: [],
     width,
     height,
@@ -1659,6 +1671,10 @@ function blankIssue(time: number): VerifyIssue {
   };
 }
 
+function renderOptions(state: VerifyContext): RenderFrameOptions {
+  return { record: state.record, wrapContext: state.wrapA };
+}
+
 function verifyFrame(
   state: VerifyContext,
   time: number,
@@ -1671,7 +1687,7 @@ function verifyFrame(
   let frame: Frame;
   let dataA: Buffer;
   try {
-    frame = renderFrame(state.video, state.ctxA, time, { record: state.record });
+    frame = renderFrame(state.video, state.ctxA, time, renderOptions(state));
     dataA = state.canvasA.data();
   } catch (error) {
     issues.push(renderIssue(time, error));
@@ -1833,12 +1849,8 @@ function createVerifyContext(
     recorder,
     contrastEnabled: false,
   };
-  state.ctxA = instrument(
-    plainA,
-    nonFinite,
-    (text, size) => recordSmallText(state, text, size),
-    recorder,
-  );
+  state.wrapA = (ctx) =>
+    instrument(ctx, nonFinite, (text, size) => recordSmallText(state, text, size), recorder);
   return state;
 }
 

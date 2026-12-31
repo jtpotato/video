@@ -306,11 +306,54 @@ export interface FilmGraderCheck {
   vsCpu: number;
   vsRaw: number;
   fullVsCpu: number;
+  overlayVsCpu: number;
 }
 
 function hasWebgl2(): boolean {
   const probe = document.createElement('canvas');
   return probe.getContext('webgl2') !== null;
+}
+
+function overlayCard(): { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D } {
+  const surface = cardCanvas();
+  const { ctx } = surface;
+  ctx.clearRect(0, 0, CARD.width, CARD.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 64px sans-serif';
+  ctx.fillText('OVERLAY', 48, 120);
+  ctx.font = '500 32px sans-serif';
+  ctx.fillText('crisp type', 48, 180);
+  return surface;
+}
+
+function checkOverlay(factory: typeof createFilmGrader): number {
+  const request = { ...cardRequest(), look: FULL_CHECK_LOOK };
+  const rawSurface = cardCanvas();
+  const raw = rawSurface.ctx.getImageData(0, 0, CARD.width, CARD.height).data;
+  const overlay = overlayCard();
+  const cpuSurface = cardCanvas(raw);
+  const frame = new Frame(cpuSurface.ctx, {
+    width: CARD.width,
+    height: CARD.height,
+    time: 0,
+    textOverlay: overlay,
+  });
+  drawFilmLook(frame, request);
+  const cpu = cpuSurface.ctx.getImageData(0, 0, CARD.width, CARD.height).data;
+  const glCanvas = document.createElement('canvas');
+  glCanvas.width = CARD.width;
+  glCanvas.height = CARD.height;
+  const grader = factory(glCanvas, CHECK_LOOK);
+  const source = cardCanvas(raw);
+  grader.grade(
+    source.canvas as TexImageSource,
+    request.seed,
+    request,
+    overlay.canvas as TexImageSource,
+  );
+  const gpu = readCanvas(glCanvas, CARD.width, CARD.height).data;
+  grader.dispose();
+  return meanDiff(gpu, cpu);
 }
 
 function checkFullLook(factory: typeof createFilmGrader): number {
@@ -348,10 +391,16 @@ export function verifyFilmGrader(
   const request = cardRequest();
   const { raw, cpu } = cpuCard(request);
   if (typeof document === 'undefined') {
-    return { browser: false, vsCpu: 0, vsRaw: checkCpuCard(request, cpu, raw), fullVsCpu: 0 };
+    return {
+      browser: false,
+      vsCpu: 0,
+      vsRaw: checkCpuCard(request, cpu, raw),
+      fullVsCpu: 0,
+      overlayVsCpu: 0,
+    };
   }
   if (!hasWebgl2()) {
-    return { browser: false, vsCpu: 0, vsRaw: 0, fullVsCpu: 0 };
+    return { browser: false, vsCpu: 0, vsRaw: 0, fullVsCpu: 0, overlayVsCpu: 0 };
   }
   const gpu = gpuCard(factory, request, raw);
   const vsCpu = meanDiff(gpu, cpu);
@@ -362,7 +411,13 @@ export function verifyFilmGrader(
   if (vsCpu > 2.5) {
     throw new Error(`film-webgl: GPU optics drift from CPU (mean diff ${vsCpu.toFixed(2)})`);
   }
-  return { browser: true, vsCpu, vsRaw, fullVsCpu: checkFullLook(factory) };
+  const overlayVsCpu = checkOverlay(factory);
+  if (overlayVsCpu > 2.5) {
+    throw new Error(
+      `film-webgl: overlay composite drift from CPU (mean diff ${overlayVsCpu.toFixed(2)})`,
+    );
+  }
+  return { browser: true, vsCpu, vsRaw, fullVsCpu: checkFullLook(factory), overlayVsCpu };
 }
 
 function createBrowserGrader(width: number, height: number): BrowserGrader | undefined {

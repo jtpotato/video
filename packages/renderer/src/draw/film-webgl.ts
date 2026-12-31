@@ -9,7 +9,12 @@ export type FilmGradeRequest = Pick<FilmFrame, 'depth' | 'targetDepth' | 'motion
 };
 
 export interface FilmGrader {
-  grade(source: TexImageSource, seed: number, frame: FilmGradeRequest): void;
+  grade(
+    source: TexImageSource,
+    seed: number,
+    frame: FilmGradeRequest,
+    overlay?: TexImageSource,
+  ): void;
   dispose(): void;
 }
 
@@ -31,9 +36,11 @@ interface GraderState {
     mid: WebGLProgram;
     optics: WebGLProgram;
     pixels: WebGLProgram;
+    overlay: WebGLProgram;
   };
   vao: WebGLVertexArrayObject;
   source: WebGLTexture;
+  overlay?: WebGLTexture;
   plate: Target;
   dofSmall: Target;
   mask: WebGLTexture;
@@ -224,6 +231,16 @@ void main() {
   o = vec4(clamp(c / 255.0, 0.0, 1.0), 1.0);
 }`;
 
+const OVERLAY_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+out vec4 o;
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x / uSize.x, 1.0 - gl_FragCoord.y / uSize.y);
+  o = texture(uSrc, uv);
+}`;
+
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
   if (!shader) {
@@ -318,6 +335,7 @@ function createPrograms(gl: WebGL2RenderingContext): GraderState['programs'] {
     mid: link(gl, MID_FRAGMENT),
     optics: link(gl, OPTICS_FRAGMENT),
     pixels: link(gl, PIXELS_FRAGMENT),
+    overlay: link(gl, OVERLAY_FRAGMENT),
   };
 }
 
@@ -635,6 +653,27 @@ function drawOptics(state: GraderState, look: FilmLook, texture: WebGLTexture, s
   draw(state, state.optics, p);
 }
 
+function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture {
+  const { gl } = state;
+  state.overlay ??= createTexture(gl, state.width, state.height, gl.LINEAR);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, state.overlay);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  return state.overlay;
+}
+
+function drawOverlay(state: GraderState, texture: WebGLTexture): void {
+  const { gl, programs } = state;
+  const p = programs.overlay;
+  gl.useProgram(p);
+  bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
+  gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  draw(state, null, p);
+  gl.disable(gl.BLEND);
+}
+
 function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: number): void {
   const { gl, programs, width, height } = state;
   const p = programs.pixels;
@@ -665,6 +704,9 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
 
 function freeState(state: GraderState): void {
   const { gl } = state;
+  if (state.overlay) {
+    gl.deleteTexture(state.overlay);
+  }
   for (const target of [state.plate, state.dofSmall, state.glow, state.mid, state.optics]) {
     freeTarget(gl, target);
   }
@@ -681,6 +723,7 @@ interface PassOptions {
   seed: number;
   dof?: DofPlan;
   shutter?: ShutterPlan;
+  overlay?: WebGLTexture;
 }
 
 function renderPasses(state: GraderState, options: PassOptions): void {
@@ -701,6 +744,9 @@ function renderPasses(state: GraderState, options: PassOptions): void {
   drawGlow(state, look, texture, shift);
   drawOptics(state, look, texture, shift);
   drawPixels(state, look, weave, seed);
+  if (options.overlay) {
+    drawOverlay(state, options.overlay);
+  }
   gl.flush();
 }
 
@@ -731,6 +777,7 @@ interface GradeCall {
   source: TexImageSource;
   seed: number;
   frame: FilmGradeRequest;
+  overlay?: TexImageSource;
 }
 
 function renderFrame(state: GraderState, call: GradeCall): void {
@@ -741,7 +788,8 @@ function renderFrame(state: GraderState, call: GradeCall): void {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, state.source);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, call.source);
-  renderPasses(state, { look, seed: call.seed, dof, shutter });
+  const overlay = call.overlay ? uploadOverlay(state, call.overlay) : undefined;
+  renderPasses(state, { look, seed: call.seed, dof, shutter, overlay });
 }
 
 function resizeState(
@@ -770,7 +818,12 @@ export function createFilmGrader(
     lost = true;
   });
   return {
-    grade(source: TexImageSource, seed: number, frame: FilmGradeRequest): void {
+    grade(
+      source: TexImageSource,
+      seed: number,
+      frame: FilmGradeRequest,
+      overlay?: TexImageSource,
+    ): void {
       if (disposed) {
         throw new Error('WebGL film grader is disposed');
       }
@@ -779,7 +832,7 @@ export function createFilmGrader(
       }
       validateCanvas(canvas);
       state = resizeState(state, gl, canvas.width, canvas.height);
-      renderFrame(state, { boundLook, source, seed, frame });
+      renderFrame(state, { boundLook, source, seed, frame, overlay });
     },
     dispose(): void {
       if (disposed) {

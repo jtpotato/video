@@ -102,6 +102,7 @@ video/
 │   │   ├── earthquakes.md
 │   │   ├── effects.md
 │   │   ├── extrude.md
+│   │   ├── film-text.md
 │   │   ├── film-webgl.md
 │   │   ├── globe.md
 │   │   ├── index.md
@@ -137,6 +138,7 @@ video/
 │   ├── earthquakes.ts                       # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── effects.ts                           # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── extrude.ts                           # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
+│   ├── film-text.ts                         # Example: filmLook({ text: 'clean' }) composites type over the film grade
 │   ├── film-webgl.ts                        # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
 │   ├── globe.ts                             # Example: rotating orthographic globe with an arc and the solar terminator
 │   ├── layers.ts                            # Example: primitive layers, groups, and enter/exit transitions
@@ -280,6 +282,7 @@ video/
 │       │   │   ├── sunfield.ts              # Height-field sun occlusion and shadow raster for extruded 3D scenes
 │       │   │   ├── terminator.ts            # Solar terminator math and globe night-side overlay
 │       │   │   ├── text-fit.ts              # Shrink-then-truncate text fitting for plate and label panels
+│       │   │   ├── text-layer.ts            # Text overlay routing: scene context mirrors state, glyphs draw to a transparent layer
 │       │   │   ├── text.ts                  # Text style resolution and Canvas2D text drawing
 │       │   │   ├── theme-presets.ts         # Named map style theme presets and theme interpolation
 │       │   │   └── theme.ts                 # Default theme, light print preset, and partial theme overrides

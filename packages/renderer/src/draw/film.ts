@@ -5,7 +5,10 @@ import type { Frame } from '../core/frame.ts';
 import { circleOfConfusion, type DepthField, type PhotoLens } from '../core/photo.ts';
 import { createOffscreenSurface, type OffscreenSurface, platformEpoch } from '../core/platform.ts';
 
+export type FilmTextMode = 'graded' | 'clean';
+
 export interface FilmLook {
+  text: FilmTextMode;
   bloomThreshold: number;
   bloomRadius: number;
   bloomIntensity: number;
@@ -42,6 +45,7 @@ export interface FilmFrame {
 }
 
 const KODAK_5219_2383: FilmLook = {
+  text: 'graded',
   bloomThreshold: 0.82,
   bloomRadius: 14,
   bloomIntensity: 0.018,
@@ -69,6 +73,9 @@ const KODAK_5219_2383: FilmLook = {
 };
 
 export function filmLook(overrides: Partial<FilmLook> = {}): FilmLook {
+  if (overrides.text !== undefined && overrides.text !== 'graded' && overrides.text !== 'clean') {
+    throw new Error(`filmLook() text must be "graded" or "clean", got "${String(overrides.text)}"`);
+  }
   return { ...KODAK_5219_2383, ...overrides };
 }
 
@@ -232,14 +239,14 @@ function drawDepthOfField(options: DepthOptions): void {
   reset(small.ctx);
   small.ctx.imageSmoothingEnabled = true;
   small.ctx.clearRect(0, 0, sw, sh);
-  small.ctx.drawImage(frame.ctx.canvas, 0, 0, frame.width, frame.height, 0, 0, sw, sh);
+  small.ctx.drawImage(frame.rawCtx.canvas, 0, 0, frame.width, frame.height, 0, 0, sw, sh);
   small.ctx.globalCompositeOperation = 'destination-in';
   small.ctx.drawImage(mask.canvas, 0, 0, blur.depth.cols, blur.depth.rows, 0, 0, sw, sh);
   reset(small.ctx);
-  reset(frame.ctx);
-  frame.ctx.imageSmoothingEnabled = false;
-  frame.ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, frame.width, frame.height);
-  frame.ctx.imageSmoothingEnabled = true;
+  reset(frame.rawCtx);
+  frame.rawCtx.imageSmoothingEnabled = false;
+  frame.rawCtx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, frame.width, frame.height);
+  frame.rawCtx.imageSmoothingEnabled = true;
 }
 
 function shutterReach(motion: Vec2 | undefined): number {
@@ -252,25 +259,25 @@ function drawShutter(frame: Frame, scratch: OffscreenSurface, motion: Vec2): voi
   if (reach < 1) {
     return;
   }
-  snapshot(scratch, frame.ctx, frame.size);
-  reset(frame.ctx);
-  frame.ctx.clearRect(0, 0, frame.width, frame.height);
+  snapshot(scratch, frame.rawCtx, frame.size);
+  reset(frame.rawCtx);
+  frame.rawCtx.clearRect(0, 0, frame.width, frame.height);
   const taps = Math.max(2, Math.min(6, reach + 1));
   const ux = motion[0] / length;
   const uy = motion[1] / length;
-  frame.ctx.globalCompositeOperation = 'lighter';
-  frame.ctx.globalAlpha = 1 / taps;
+  frame.rawCtx.globalCompositeOperation = 'lighter';
+  frame.rawCtx.globalAlpha = 1 / taps;
   for (let i = 0; i < taps; i++) {
     const t = i / (taps - 1) - 0.5;
     const ox = Math.round(t * reach * ux);
     const oy = Math.round(t * reach * uy);
-    frame.ctx.drawImage(scratch.canvas, ox, oy);
+    frame.rawCtx.drawImage(scratch.canvas, ox, oy);
   }
-  reset(frame.ctx);
+  reset(frame.rawCtx);
 }
 
 function canvasCovers(frame: Frame): boolean {
-  const canvas = frame.ctx.canvas as { width?: number; height?: number };
+  const canvas = frame.rawCtx.canvas as { width?: number; height?: number };
   return (canvas.width ?? 0) >= frame.width && (canvas.height ?? 0) >= frame.height;
 }
 
@@ -284,7 +291,7 @@ export function drawFilmOptics(frame: Frame, request: FilmFrame): void {
   }
   const { width, height } = frame;
   const scale = height / 1080;
-  reset(frame.ctx);
+  reset(frame.rawCtx);
   drawDepthOfField({ frame, request, scale });
   if (shutterReach(request.motion) >= 1) {
     const scratch = surface('scratch', width, height);
@@ -1093,16 +1100,39 @@ export function gradeFilmPixels(
   gradeFilmPixelsTo({ request, source: data, target: data, width, height });
 }
 
+export function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined {
+  return surface('text', width, height);
+}
+
+export function compositeTextOverlay(frame: Frame): void {
+  const overlay = frame.typeOverlay;
+  if (!overlay) {
+    return;
+  }
+  const ctx = frame.rawCtx;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.drawImage(overlay.canvas, 0, 0, frame.width, frame.height);
+  ctx.restore();
+}
+
 export function drawFilmLook(frame: Frame, request: FilmFrame): void {
   drawFilmOptics(frame, request);
-  const ctx = frame.ctx;
+  const ctx = frame.rawCtx;
   if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    compositeTextOverlay(frame);
     return;
   }
   const image = ctx.getImageData(0, 0, frame.width, frame.height);
   if (!image || !image.data) {
+    compositeTextOverlay(frame);
     return;
   }
   gradeFilmPixels(request, image.data, frame.width, frame.height);
   ctx.putImageData(image, 0, 0);
+  compositeTextOverlay(frame);
 }

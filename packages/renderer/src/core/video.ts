@@ -7,7 +7,9 @@ import {
   type FilmFrame,
   type FilmLook,
   filmLook,
+  textOverlaySurface,
 } from '../draw/film.ts';
+import { resetTextOverlay } from '../draw/text-layer.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import {
   type Camera,
@@ -33,6 +35,7 @@ import {
 import { Frame, type SafeInsets } from './frame.ts';
 import { compileLayer, type Layer } from './layer.ts';
 import { cameraFocusDistance, photoDepthField } from './photo.ts';
+import type { OffscreenSurface } from './platform.ts';
 import { cameraBasis } from './projector3d.ts';
 import { type SceneLayer, sequence, validateSceneTimes, walkSceneTree } from './scene.ts';
 import {
@@ -52,6 +55,7 @@ import {
 export interface RenderFrameOptions {
   record?: boolean;
   look?: boolean;
+  wrapContext?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
 }
 
 export interface CameraAtOptions {
@@ -540,10 +544,12 @@ interface RenderFrameContext {
   time: number;
   creditsEnabled: boolean;
   record: boolean;
+  textOverlay?: OffscreenSurface;
+  wrapCtx?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
 }
 
 function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame {
-  const { ctx, time, creditsEnabled, record } = context;
+  const { ctx, time, creditsEnabled, record, textOverlay, wrapCtx } = context;
   const frame = new Frame(ctx, {
     width: video.width,
     height: video.height,
@@ -553,6 +559,8 @@ function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame
     safe: attributionSafe(video),
     collectCredits: creditsEnabled,
     record,
+    textOverlay,
+    wrapCtx,
   });
   const camera = cameraAt(video, time, { viewport: frame.size, frame });
   if (camera !== undefined) {
@@ -739,17 +747,31 @@ function finishFrame(frame: Frame, video: VideoSpec, time: number, showLook: boo
   }
 }
 
+function typeOverlayFor(video: VideoSpec): OffscreenSurface | undefined {
+  if (video.look?.text !== 'clean') {
+    return undefined;
+  }
+  const overlay = textOverlaySurface(video.width, video.height);
+  if (overlay) {
+    resetTextOverlay(overlay.ctx, video.width, video.height);
+  }
+  return overlay;
+}
+
 export function renderFrame(
   video: VideoSpec,
   ctx: CanvasRenderingContext2D,
   time: number,
   options: RenderFrameOptions = {},
 ): Frame {
+  const overlay = typeOverlayFor(video);
   const frame = createRenderFrame(video, {
     ctx,
     time,
     creditsEnabled: video.attribution !== false,
     record: options.record ?? false,
+    textOverlay: overlay,
+    wrapCtx: options.wrapContext,
   });
   frame.clear();
   const render = compileLayer(video.render as Layer, video.markers ?? {}, video.name) as SceneLayer;

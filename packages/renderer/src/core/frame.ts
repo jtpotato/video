@@ -46,6 +46,7 @@ import {
   tracePolygon,
   tracePolyline,
 } from '../draw/shapes.ts';
+import { createTextRouter } from '../draw/text-layer.ts';
 import { drawText, measureText, resolveTextStyle, type Text } from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
 import {
@@ -136,6 +137,7 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { LabelRecord, TimeRefUse } from './diagnostics.ts';
+import type { OffscreenSurface } from './platform.ts';
 import type { LoadedRaster } from './raster.ts';
 import { revealAlpha, type RevealOptions } from './scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
@@ -228,6 +230,8 @@ export interface FrameOptions {
   safe?: Partial<SafeInsets>;
   collectCredits?: boolean;
   record?: boolean;
+  textOverlay?: OffscreenSurface;
+  wrapCtx?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
 }
 
 interface CreditSink {
@@ -272,6 +276,14 @@ function resolveFadeTiming(duration: number | FadeOptions | undefined): {
   };
 }
 
+function routeContext(
+  ctx: CanvasRenderingContext2D,
+  options: FrameOptions,
+): CanvasRenderingContext2D {
+  const routed = options.textOverlay ? createTextRouter(ctx, options.textOverlay.ctx) : ctx;
+  return options.wrapCtx ? options.wrapCtx(routed) : routed;
+}
+
 function shareRecording(child: Frame, parent: Frame): void {
   const target = child as unknown as { timeUses: TimeRefUse[]; labels: LabelRecord[] };
   target.timeUses = parent.timeUses;
@@ -280,6 +292,8 @@ function shareRecording(child: Frame, parent: Frame): void {
 
 export class Frame {
   readonly ctx: CanvasRenderingContext2D;
+  readonly rawCtx: CanvasRenderingContext2D;
+  readonly typeOverlay?: OffscreenSurface;
   readonly width: number;
   readonly height: number;
   readonly time: number;
@@ -295,7 +309,9 @@ export class Frame {
   private creditSink: CreditSink;
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
-    this.ctx = ctx;
+    this.rawCtx = ctx;
+    this.typeOverlay = options.textOverlay;
+    this.ctx = routeContext(ctx, options);
     this.width = options.width;
     this.height = options.height;
     this.time = options.time;
