@@ -55,7 +55,7 @@ function buildVideo(trip: Trip, map: (f: Frame) => void): VideoSpec {
     name: 'seoul-busan',
     width: VIEWPORT.width,
     height: VIEWPORT.height,
-    duration: cues.end(1),
+    duration: cues.end(0.5),
     markers: cues,
     theme,
     look: filmLook(),

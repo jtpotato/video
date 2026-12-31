@@ -79,6 +79,7 @@ const PLATE_LATIN: TextStyle = {
   color: palette.muted,
 };
 const HEADLIGHT_RADIUS = 660;
+const READOUT_HZ = 4;
 
 function rgba(hex: string, alpha: number): string {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -319,7 +320,8 @@ export function drawReadout(f: Frame, trip: Trip): void {
   if (alpha <= 0) {
     return;
   }
-  const progress = tripProgress(f.time);
+  const shown = Math.floor(f.time * READOUT_HZ) / READOUT_HZ;
+  const progress = tripProgress(shown);
   const clock = clockText(Math.round(clockMinutes(progress)));
   const speed = `${Math.round(speedKmh(trip, progress))} km/h`;
   f.text(`${(trip.km * progress).toFixed(1)} km`, RIGHT_X, 148, {
@@ -381,7 +383,7 @@ export function drawFinale(f: Frame, trip: Trip): void {
 }
 
 export function drawOutro(f: Frame, width: number, height: number): void {
-  const fade = ramp(f.time, cues.outro + 0.2, 0.8, easeInOutCubic);
+  const fade = ramp(f.time, cues.outro + 0.2, 0.3, easeInOutCubic);
   if (fade > 0) {
     f.rect([0, 0, width, height], { fill: palette.ink, alpha: fade });
   }
