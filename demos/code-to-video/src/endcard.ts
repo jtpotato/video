@@ -15,6 +15,8 @@ const NOTE_DUR = 0.35;
 const FADE_OUT = 0.35;
 const PROMPT = '$ ';
 const COMMAND = 'bun run demo:render code-to-video';
+const OUTRO_MUTED = '#a6abb5';
+export const ENDCARD_HOLD_AT = NOTE_AT + NOTE_DUR;
 
 function paintScrim(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = 'rgba(11, 11, 14, 0.32)';
@@ -59,7 +61,7 @@ function drawTitle(f: Frame): void {
         align: 'center',
         font: MONO,
         size: 28,
-        color: palette.muted,
+        color: OUTRO_MUTED,
         baseline: 'middle',
       });
       f.rect([W / 2 - 48 * t, 338, 96 * t, 4], palette.accent);
@@ -128,7 +130,7 @@ function drawNote(f: Frame): void {
       align: 'center',
       font: SANS,
       size: 30,
-      color: palette.muted,
+      color: OUTRO_MUTED,
       baseline: 'middle',
     });
   });

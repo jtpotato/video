@@ -4,7 +4,7 @@ import { loadWorldMap, type WorldMap } from '@video/data';
 import { defineScene, easeInOutCubic, filmLook, type Frame, video } from '@video/renderer';
 
 import { drawChrome, drawEditor } from './editor.ts';
-import { drawOutro } from './endcard.ts';
+import { drawOutro, ENDCARD_HOLD_AT } from './endcard.ts';
 import { drawMap } from './map.ts';
 import {
   CAM_END,
@@ -78,6 +78,7 @@ export default defineScene({
       fps: FPS,
       duration: DURATION,
       markers: cues,
+      holds: [[ENDCARD_HOLD_AT, DURATION]],
       theme: { background: '#0b0b0e' },
       look: LOOK,
       camera: [
