@@ -9,20 +9,29 @@ import {
   type WorldMap,
 } from '@video/data';
 import {
+  type Camera,
   clamp01,
   createOffscreenSurface,
   darkMapPalette,
   defineScene,
   demoKit,
   demoTheme,
-  drawFrostedPlate,
-  type Frame,
+  easeInOutQuad,
+  filmLook,
+  fitBounds,
+  Frame,
+  type Frame as FrameType,
   layoutPlaceLabels,
+  lerpCamera,
+  lonLatToBounds,
   lonLatToWorld,
   type OffscreenSurface,
+  photograph,
+  photoMapCamera,
   type PlaceLabelCandidate,
   type PlaceLabelPlacement,
   type PlaceLabelSlot,
+  type Size,
   timeline,
   titleBlock,
   type Vec2,
@@ -38,6 +47,7 @@ import {
   NIGHT_LIGHTS_ATTRIBUTION,
   type NightLights,
 } from './data/night-lights.ts';
+import { drawPlate } from './plates.ts';
 
 const data = datasets(import.meta.url);
 
@@ -47,7 +57,8 @@ const INK = '#03050a';
 const PAPER = '#f5f0e6';
 const GOLD = '#ffb703';
 const MUTED = '#8b93a1';
-const GLOW_MIN_POP = 500_000;
+const SUBTITLE = '#aab4c4';
+const GLOW_MIN_POP = 1_000_000;
 const LABEL_MIN_POP = 5_000_000;
 const LABEL_LIMIT = 8;
 const WORLD_MAX_LAT = 85.051129;
@@ -58,18 +69,60 @@ const LABEL_HEIGHT = 60;
 const LABEL_PAD = 18;
 const LABEL_GAP = 14;
 const ASIA_VIEW: [number, number, number, number, number] = [88, 2, 142, 44, 0.08];
+const WORLD_VIEW: [number, number, number, number, number] = [-172, -58, 172, 74, 0.02];
 const FALLBACK_MAP = darkMapPalette({ water: INK, land: '#0b1524', coast: '#31517a' });
+const FRAME: Size = { width: WIDTH, height: HEIGHT };
+const LENS = { focal: 105, sensorHeight: 24, stop: 4 } as const;
+const WORLD_TARGET = lonLatToWorld([0, 8]);
+const WORLD_SOUTH = lonLatToWorld([0, WORLD_VIEW[1]])[1];
+const ASIA_TARGET = lonLatToWorld([115, 23]);
+const END_TARGET = lonLatToWorld([123, 15]);
+const WORLD_ZOOM = fitBounds(
+  lonLatToBounds({
+    west: WORLD_VIEW[0],
+    south: WORLD_VIEW[1],
+    east: WORLD_VIEW[2],
+    north: WORLD_VIEW[3],
+  }),
+  FRAME,
+  WORLD_VIEW[4],
+).zoom;
+const ASIA_ZOOM = fitBounds(
+  lonLatToBounds({
+    west: ASIA_VIEW[0],
+    south: ASIA_VIEW[1],
+    east: ASIA_VIEW[2],
+    north: ASIA_VIEW[3],
+  }),
+  FRAME,
+  ASIA_VIEW[4],
+).zoom;
+const END_ZOOM = ASIA_ZOOM * 1.14;
+
+const LOOK = filmLook({
+  bloomThreshold: 0.78,
+  bloomIntensity: 0.024,
+  halationThreshold: 0.68,
+  halationIntensity: 0.038,
+  diffusion: 0.045,
+  vignette: 0.16,
+  grain: 0.02,
+  printWarmth: 0.12,
+  toeWarmth: 0.18,
+  logContrast: 1.07,
+  shutterAngle: 0,
+});
 
 const cues = timeline({
   night: 0,
   cities: 1.1,
-  stats: 3.8,
+  stats: 3.6,
   asia: 5.4,
   labels: 7.4,
   hero: 8.4,
   outro: 11.2,
 });
-const END = cues.end(1.0);
+const END = cues.end(2.4);
 const CREDIT_OPTIONS = {
   position: 'bottom-right',
   fontSize: 28,
@@ -126,11 +179,15 @@ interface ViewRect {
   bottom: number;
 }
 
+const STAT_BOX: PlateBox = { x: 88, y: 764, width: 640, height: 224 };
 const STAT_ZONE: PlateBox = { x: 64, y: 740, width: 700, height: 280 };
-const TITLE_ZONE: PlateBox = { x: 40, y: 30, width: 1140, height: 320 };
+const TITLE_ZONE: PlateBox = { x: 60, y: 40, width: 880, height: 190 };
+const SUBTITLE_ZONE: PlateBox = { x: 84, y: 214, width: 1100, height: 58 };
 const HERO_CARD: PlateBox = { x: 1404, y: 404, width: 452, height: 236 };
 const HERO_ZONE: PlateBox = { x: 1380, y: 380, width: 496, height: 280 };
-const LABEL_ZONES: readonly PlateBox[] = [TITLE_ZONE, STAT_ZONE, HERO_ZONE];
+const LABEL_ZONES: readonly PlateBox[] = [TITLE_ZONE, SUBTITLE_ZONE, STAT_ZONE, HERO_ZONE];
+const LABEL_INSET = { left: 64, top: 48, right: 64, bottom: 96 };
+const PROTECTED_ANCHORS = 10;
 const LABEL_SLOTS: readonly PlaceLabelSlot[] = [
   { side: 'right', gap: 26, shift: -20 },
   { side: 'right', gap: 26, shift: 46 },
@@ -138,7 +195,23 @@ const LABEL_SLOTS: readonly PlaceLabelSlot[] = [
   { side: 'left', gap: 26, shift: 46 },
   { side: 'top', gap: 84 },
   { side: 'bottom', gap: 36 },
+  { side: 'top', gap: 104 },
+  { side: 'left', gap: 26, shift: 96 },
 ];
+const PLATE_CHIP = {
+  radius: 14,
+  tint: '#060910',
+  tintAlpha: 0.78,
+  border: 'rgba(245, 240, 230, 0.18)',
+  shadowBlur: 20,
+} as const;
+const PLATE_CARD = {
+  radius: 16,
+  tint: '#060910',
+  tintAlpha: 0.82,
+  border: 'rgba(255, 210, 138, 0.32)',
+  shadowBlur: 26,
+} as const;
 
 function regionStats(places: readonly Place[]): RegionStats {
   const inView = places
@@ -169,8 +242,8 @@ function buildGlows(ranked: readonly Place[], maxPopulation: number): GlowField[
     fields.push({
       wx,
       wy,
-      radius: (0.16 + 0.74 * ratio) * (WORLD_SIZE / 360),
-      weight: Math.min(1, 0.42 + 0.62 * ratio),
+      radius: (0.24 + 1.0 * ratio) * (WORLD_SIZE / 360),
+      weight: Math.min(0.75, 0.3 + 0.45 * ratio),
     });
   }
   return fields;
@@ -190,6 +263,40 @@ function buildModel(places: readonly Place[]): CityModel {
     maxPopulation,
     region,
   };
+}
+
+function altitudeFor(zoom: number): number {
+  return (HEIGHT * LENS.focal) / (zoom * LENS.sensorHeight);
+}
+
+function rig(target: Vec2, zoom: number): Camera {
+  const photo = photograph({
+    eye: [target[0], target[1], altitudeFor(zoom)],
+    target: [target[0], target[1], 0],
+    ...LENS,
+  });
+  return photoMapCamera(photo, FRAME);
+}
+
+function worldRig(zoom: number): Camera {
+  return rig([WORLD_TARGET[0], WORLD_SOUTH - HEIGHT / (2 * zoom)], zoom);
+}
+
+const PUSH_START = 3.4;
+const HOLD_GAIN = 0.12;
+
+function cameraAtTime(time: number): Camera {
+  const world = worldRig(WORLD_ZOOM * (0.97 + 0.06 * easeInOutQuad(clamp01(time / cues.asia))));
+  const hold = clamp01((time - cues.labels) / (cues.outro - cues.labels));
+  const asia = rig(ASIA_TARGET, ASIA_ZOOM * (0.99 + HOLD_GAIN * hold));
+  const push = easeInOutQuad(clamp01((time - PUSH_START) / (cues.labels - PUSH_START)));
+  const end = rig(END_TARGET, END_ZOOM);
+  const outro = easeInOutQuad(clamp01((time - cues.outro) / (END - cues.outro)));
+  return lerpCamera(lerpCamera(world, asia, push), end, outro);
+}
+
+function cameraAt(f: FrameType): Camera {
+  return cameraAtTime(f.time);
 }
 
 function viewWorldRect(f: Frame): ViewRect {
@@ -226,6 +333,20 @@ const MAX_LIGHT_SCALE = 1.6;
 const MIN_LEVEL_WIDTH = 512;
 const projectedLights = new WeakMap<object, ProjectedLights>();
 
+function gradeLightSurface(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const canvas = ctx.canvas;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.45;
+  ctx.drawImage(canvas, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = '#ffe4c0';
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 function buildLightSurface(
   light: NightLights,
   yMin: number,
@@ -259,6 +380,7 @@ function buildLightSurface(
       destBottom - destTop,
     );
   }
+  gradeLightSurface(ctx, LIGHT_WIDTH, height);
   return surface;
 }
 
@@ -368,7 +490,7 @@ function lightDrawRect(
 }
 
 function drawNightLights(f: Frame, light: NightLights): void {
-  const alpha = 0.5 + 0.5 * f.tween(cues.night, 1.6);
+  const alpha = 0.58 + 0.42 * f.tween(cues.night, 1.5);
   const projected = lightLevels(light);
   const level = selectLightLevel(projected, f.camera.zoom);
   const rect = lightDrawRect(f, projected, level);
@@ -407,10 +529,10 @@ function glowSprite(): CanvasImageSource | undefined {
     return undefined;
   }
   const gradient = surface.ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  gradient.addColorStop(0, 'rgba(255, 248, 224, 1)');
-  gradient.addColorStop(0.12, 'rgba(255, 226, 164, 0.82)');
-  gradient.addColorStop(0.32, 'rgba(255, 178, 92, 0.32)');
-  gradient.addColorStop(0.62, 'rgba(255, 142, 60, 0.1)');
+  gradient.addColorStop(0, 'rgba(255, 238, 200, 0.3)');
+  gradient.addColorStop(0.16, 'rgba(255, 216, 150, 0.24)');
+  gradient.addColorStop(0.4, 'rgba(255, 172, 88, 0.12)');
+  gradient.addColorStop(0.7, 'rgba(255, 140, 60, 0.04)');
   gradient.addColorStop(1, 'rgba(255, 130, 50, 0)');
   surface.ctx.fillStyle = gradient;
   surface.ctx.fillRect(0, 0, 256, 256);
@@ -455,42 +577,46 @@ function drawGlow(f: Frame, model: CityModel): void {
   ctx.restore();
 }
 
-let vignetteCache: CanvasImageSource | undefined;
+let scrimCache: CanvasImageSource | undefined;
 
-function buildVignette(): CanvasImageSource | undefined {
-  const surface = createOffscreenSurface(WIDTH, HEIGHT);
+function buildScrim(): CanvasImageSource | undefined {
+  const height = 320;
+  const surface = createOffscreenSurface(WIDTH, height);
   if (!surface) {
     return undefined;
   }
   const { ctx } = surface;
-  const gradient = ctx.createRadialGradient(
-    WIDTH * 0.5,
-    HEIGHT * 0.5,
-    HEIGHT * 0.3,
-    WIDTH * 0.5,
-    HEIGHT * 0.5,
-    HEIGHT * 0.72,
-  );
-  gradient.addColorStop(0, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0.42)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const scrim = ctx.createLinearGradient(0, 0, 0, 380);
-  scrim.addColorStop(0, 'rgba(3,5,10,0.58)');
-  scrim.addColorStop(1, 'rgba(3,5,10,0)');
-  ctx.fillStyle = scrim;
-  ctx.fillRect(0, 0, WIDTH, 380);
+  const vertical = ctx.createLinearGradient(0, 0, 0, height);
+  vertical.addColorStop(0, 'rgba(3,5,10,0.62)');
+  vertical.addColorStop(0.55, 'rgba(3,5,10,0.34)');
+  vertical.addColorStop(1, 'rgba(3,5,10,0)');
+  ctx.fillStyle = vertical;
+  ctx.fillRect(0, 0, WIDTH, height);
+  ctx.globalCompositeOperation = 'destination-in';
+  const horizontal = ctx.createLinearGradient(0, 0, 1360, 0);
+  horizontal.addColorStop(0, 'rgba(0,0,0,1)');
+  horizontal.addColorStop(0.62, 'rgba(0,0,0,1)');
+  horizontal.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = horizontal;
+  ctx.fillRect(0, 0, WIDTH, height);
   return surface.canvas;
 }
 
-function drawVignette(f: Frame): void {
-  if (vignetteCache === undefined) {
-    vignetteCache = buildVignette();
+function drawScrim(f: Frame): void {
+  if (scrimCache === undefined) {
+    scrimCache = buildScrim();
   }
-  if (vignetteCache === undefined) {
+  if (scrimCache === undefined) {
     return;
   }
-  f.ctx.drawImage(vignetteCache, 0, 0);
+  const alpha = f.tween(0.1, 0.8) * (1 - f.tween(cues.outro, 0.4));
+  if (alpha <= 0.001) {
+    return;
+  }
+  f.ctx.save();
+  f.ctx.globalAlpha *= alpha;
+  f.ctx.drawImage(scrimCache, 0, 0);
+  f.ctx.restore();
 }
 
 const TITLE_REGION = { x: 80, y: 80, width: 1120, height: 230 };
@@ -503,26 +629,24 @@ function buildTitleSprite(f: Frame, model: CityModel): CanvasImageSource | undef
   }
   const child = f.child(surface.ctx, f.camera, f.size);
   child.ctx.translate(-TITLE_REGION.x, -TITLE_REGION.y);
-  titleBlock(
-    child,
-    'Where the world lives',
+  titleBlock(child, 'Where the world lives', undefined, {
+    x: 96,
+    y: 214,
+    titleSize: 112,
+    color: PAPER,
+    ruleColor: GOLD,
+  });
+  child.text(
     `NASA Black Marble night lights · ${model.count.toLocaleString('en-US')} cities, scaled by population`,
-    {
-      x: 96,
-      y: 214,
-      titleSize: 112,
-      subtitleSize: 34,
-      color: PAPER,
-      subtitleColor: MUTED,
-      ruleColor: GOLD,
-    },
+    96,
+    250,
+    { size: 34, color: SUBTITLE, align: 'left' },
   );
   return surface.canvas;
 }
 
 function drawTitle(f: Frame, model: CityModel): void {
-  const grow = 0.62 + 0.38 * f.tween(0.1, 0.8);
-  const alpha = grow * (1 - f.tween(cues.outro, 0.4));
+  const alpha = f.tween(0.15, 0.9) * (1 - f.tween(cues.outro, 0.4));
   if (alpha <= 0.001) {
     return;
   }
@@ -532,20 +656,18 @@ function drawTitle(f: Frame, model: CityModel): void {
   if (!titleSprite) {
     return;
   }
-  const { ctx } = f;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.drawImage(titleSprite, TITLE_REGION.x, TITLE_REGION.y);
-  ctx.restore();
+  f.withAlpha(alpha, () => {
+    f.ctx.drawImage(titleSprite!, TITLE_REGION.x, TITLE_REGION.y);
+  });
 }
 
 function drawStatPlate(f: Frame, plate: StatPlate): void {
-  const box: PlateBox = { x: 88, y: 764, width: 640, height: 224 };
+  const box = STAT_BOX;
   f.withAlpha(plate.alpha, () => {
-    drawFrostedPlate(f, [box.x, box.y, box.width, box.height], {
+    drawPlate(f, [box.x, box.y, box.width, box.height], {
       radius: 18,
       tint: '#060910',
-      tintAlpha: 0.82,
+      tintAlpha: 0.86,
       border: 'rgba(245, 240, 230, 0.16)',
       shadowBlur: 24,
     });
@@ -572,12 +694,12 @@ function drawStatPlate(f: Frame, plate: StatPlate): void {
 }
 
 function drawWorldStats(f: Frame, model: CityModel): void {
-  const alpha = f.tween(cues.stats, 0.5) * (1 - f.tween(cues.asia - 0.2, 0.5));
+  const alpha = f.tween(cues.stats, 0.5) * (1 - f.tween(cues.asia, 0.4));
   if (alpha <= 0) {
     return;
   }
   const cities = Math.round(model.count * f.tween(cues.stats, 1));
-  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.3, 1.6);
+  const billions = (model.population / 1e9) * f.tween(cues.stats + 0.25, 1.25);
   drawStatPlate(f, {
     label: 'URBAN POPULATION MAPPED',
     big: `${billions.toFixed(2)} billion`,
@@ -646,39 +768,94 @@ function cityCandidates(f: Frame, model: CityModel): PlaceLabelCandidate<CityLab
   });
 }
 
-function drawCityLabel(f: Frame, placement: PlaceLabelPlacement<CityLabelData>): void {
-  const { rect, anchor } = placement;
-  const { name, pop, nameWidth } = placement.candidate.data!;
+interface ChipPlacement {
+  place: Place;
+  data: CityLabelData;
+  rect: PlateBox;
+  anchor: Vec2;
+}
+
+const LABEL_REF = cues.labels + 0.05;
+let chipLayout: ChipPlacement[] | null = null;
+
+function referenceFrame(f: Frame): Frame {
+  return new Frame(f.ctx, {
+    width: f.width,
+    height: f.height,
+    time: LABEL_REF,
+    theme: f.theme,
+    markers: f.markers,
+    safe: f.safe,
+    camera: cameraAtTime(LABEL_REF),
+  });
+}
+
+function cityLabelAvoid(f: Frame, model: CityModel): PlateBox[] {
+  const zones: PlateBox[] = [...LABEL_ZONES];
+  for (const place of model.labelled.slice(0, PROTECTED_ANCHORS)) {
+    zones.push(anchorBox(f.screen(placeLocation(place)), 10));
+  }
+  const hero = model.region.hero;
+  if (hero !== undefined) {
+    const at = f.screen(placeLocation(hero));
+    zones.push(anchorBox(at, 22));
+    zones.push(segmentBox(at, plateEdge(HERO_CARD, at), 18));
+  }
+  return zones;
+}
+
+function chipPlacements(f: Frame, model: CityModel): ChipPlacement[] {
+  if (chipLayout !== null) {
+    return chipLayout;
+  }
+  const ref = referenceFrame(f);
+  const placements = layoutPlaceLabels(ref, cityCandidates(ref, model), {
+    height: LABEL_HEIGHT,
+    gap: 14,
+    slots: LABEL_SLOTS,
+    inset: LABEL_INSET,
+    avoid: cityLabelAvoid(ref, model),
+    limit: LABEL_LIMIT,
+  });
+  const byName = new Map(model.labelled.map((place) => [place.name, place] as const));
+  chipLayout = placements.map((placement) => ({
+    place: byName.get(placement.text)!,
+    data: placement.candidate.data!,
+    rect: placement.rect,
+    anchor: placement.anchor,
+  }));
+  return chipLayout;
+}
+
+function shiftedRect(chip: ChipPlacement, anchor: Vec2): PlateBox {
+  return {
+    x: chip.rect.x + anchor[0] - chip.anchor[0],
+    y: chip.rect.y + anchor[1] - chip.anchor[1],
+    width: chip.rect.width,
+    height: chip.rect.height,
+  };
+}
+
+function drawCityLabel(f: Frame, chip: ChipPlacement, rect: PlateBox, anchor: Vec2): void {
+  const { name, pop, nameWidth } = chip.data;
   const midY = rect.y + LABEL_HEIGHT / 2;
   f.line(anchor, plateEdge(rect, anchor), { stroke: '#ffd28a', width: 1.8, alpha: 0.6 });
   f.circle(anchor, 5, { fill: GOLD, stroke: '#070a12', width: 2 });
-  drawFrostedPlate(
-    f,
-    [rect.x, rect.y, rect.width, rect.height],
-    {
-      radius: 14,
-      tint: '#060910',
-      tintAlpha: 0.84,
-      border: 'rgba(245, 240, 230, 0.2)',
-      shadowBlur: 20,
-    },
-    () => {
-      f.text(name, rect.x + LABEL_PAD, midY, {
-        font: demoKit.fonts.display,
-        size: LABEL_NAME_SIZE,
-        color: PAPER,
-        align: 'left',
-        baseline: 'middle',
-      });
-      f.text(pop, rect.x + LABEL_PAD + nameWidth + LABEL_GAP, midY + 1, {
-        font: demoKit.fonts.mono,
-        size: LABEL_POP_SIZE,
-        color: GOLD,
-        align: 'left',
-        baseline: 'middle',
-      });
-    },
-  );
+  drawPlate(f, [rect.x, rect.y, rect.width, rect.height], PLATE_CHIP);
+  f.text(name, rect.x + LABEL_PAD, midY, {
+    font: demoKit.fonts.display,
+    size: LABEL_NAME_SIZE,
+    color: PAPER,
+    align: 'left',
+    baseline: 'middle',
+  });
+  f.text(pop, rect.x + LABEL_PAD + nameWidth + LABEL_GAP, midY + 1, {
+    font: demoKit.fonts.mono,
+    size: LABEL_POP_SIZE,
+    color: GOLD,
+    align: 'left',
+    baseline: 'middle',
+  });
 }
 
 function segmentBox(a: Vec2, b: Vec2, margin: number): PlateBox {
@@ -690,17 +867,8 @@ function segmentBox(a: Vec2, b: Vec2, margin: number): PlateBox {
   };
 }
 
-function cityLabelAvoid(f: Frame, model: CityModel): PlateBox[] {
-  const hero = model.region.hero;
-  if (hero === undefined) {
-    return [...LABEL_ZONES];
-  }
-  const at = f.screen(placeLocation(hero));
-  return [
-    ...LABEL_ZONES,
-    { x: at[0] - 22, y: at[1] - 22, width: 44, height: 44 },
-    segmentBox(at, plateEdge(HERO_CARD, at), 18),
-  ];
+function anchorBox(at: Vec2, radius: number): PlateBox {
+  return { x: at[0] - radius, y: at[1] - radius, width: radius * 2, height: radius * 2 };
 }
 
 function drawLabels(f: Frame, model: CityModel): void {
@@ -708,29 +876,16 @@ function drawLabels(f: Frame, model: CityModel): void {
   if (alpha <= 0) {
     return;
   }
-  const placements = layoutPlaceLabels(f, cityCandidates(f, model), {
-    height: LABEL_HEIGHT,
-    gap: 14,
-    slots: LABEL_SLOTS,
-    inset: { left: 64, top: 48, right: 64, bottom: 96 },
-    avoid: cityLabelAvoid(f, model),
-    limit: LABEL_LIMIT,
-  });
   f.withAlpha(alpha, () => {
-    for (const placement of placements) {
-      drawCityLabel(f, placement);
+    for (const chip of chipPlacements(f, model)) {
+      const anchor = f.screen(placeLocation(chip.place));
+      drawCityLabel(f, chip, shiftedRect(chip, anchor), anchor);
     }
   });
 }
 
 function drawHeroCard(f: Frame, hero: Place, box: PlateBox): void {
-  drawFrostedPlate(f, [box.x, box.y, box.width, box.height], {
-    radius: 16,
-    tint: '#060910',
-    tintAlpha: 0.84,
-    border: 'rgba(255, 210, 138, 0.32)',
-    shadowBlur: 26,
-  });
+  drawPlate(f, [box.x, box.y, box.width, box.height], PLATE_CARD);
   f.text('LARGEST CITY IN VIEW', box.x + 32, box.y + 52, {
     font: demoKit.fonts.mono,
     size: 28,
@@ -762,7 +917,7 @@ function drawHero(f: Frame, model: CityModel): void {
   const box = HERO_CARD;
   const pulse = clamp01((f.time - cues.hero) / 1.1);
   if (pulse > 0 && pulse < 1) {
-    f.circle(at, 16 + pulse * 48, { stroke: GOLD, width: 2, alpha: (1 - pulse) * 0.8 * alpha });
+    f.circle(at, 16 + pulse * 32, { stroke: GOLD, width: 2, alpha: (1 - pulse) * 0.8 * alpha });
   }
   f.withAlpha(alpha, () => {
     f.line(at, plateEdge(box, at), { stroke: GOLD, width: 2, alpha: 0.7 });
@@ -771,7 +926,7 @@ function drawHero(f: Frame, model: CityModel): void {
   });
 }
 
-const END_REGION = { x: 160, y: 420, width: 1600, height: 240 };
+const END_REGION = { x: 160, y: 410, width: 1600, height: 260 };
 let endSprite: CanvasImageSource | null | undefined;
 
 function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefined {
@@ -781,7 +936,7 @@ function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefin
   }
   const child = f.child(surface.ctx, f.camera, f.size);
   child.ctx.translate(-END_REGION.x, -END_REGION.y);
-  child.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 12, {
+  child.text(`${(model.population / 1e9).toFixed(2)} billion people`, WIDTH / 2, HEIGHT / 2 + 4, {
     font: demoKit.fonts.display,
     size: 140,
     color: PAPER,
@@ -790,45 +945,24 @@ function buildEndSprite(f: Frame, model: CityModel): CanvasImageSource | undefin
   child.text(
     `in ${model.count.toLocaleString('en-US')} cities, mapped from orbit`,
     WIDTH / 2,
-    HEIGHT / 2 + 92,
+    HEIGHT / 2 + 110,
     {
-      size: 40,
-      color: MUTED,
+      size: 42,
+      color: SUBTITLE,
       align: 'center',
     },
   );
   return surface.canvas;
 }
 
-let endDim: CanvasImageSource | undefined;
-
-function endDimSprite(): CanvasImageSource | undefined {
-  if (endDim !== undefined) {
-    return endDim;
-  }
-  const surface = createOffscreenSurface(1, 1);
-  if (!surface) {
-    return undefined;
-  }
-  surface.ctx.fillStyle = 'rgba(3,5,10,0.68)';
-  surface.ctx.fillRect(0, 0, 1, 1);
-  endDim = surface.canvas;
-  return endDim;
-}
-
 function drawEndCard(f: Frame, model: CityModel): void {
-  const alpha = f.tween(cues.outro, 0.6);
+  const dim = f.tween(cues.outro + 0.05, 0.4);
+  if (dim > 0) {
+    f.rect([0, 0, WIDTH, HEIGHT], { fill: '#02040a', alpha: 0.55 * dim });
+  }
+  const alpha = f.tween(cues.outro + 0.45, 0.6);
   if (alpha <= 0) {
     return;
-  }
-  const dim = endDimSprite();
-  if (dim) {
-    const { ctx } = f;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(dim, 0, 0, WIDTH, HEIGHT);
-    ctx.restore();
   }
   if (endSprite === undefined) {
     endSprite = buildEndSprite(f, model) ?? null;
@@ -836,11 +970,9 @@ function drawEndCard(f: Frame, model: CityModel): void {
   if (!endSprite) {
     return;
   }
-  const { ctx } = f;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.drawImage(endSprite, END_REGION.x, END_REGION.y);
-  ctx.restore();
+  f.withAlpha(alpha, () => {
+    f.ctx.drawImage(endSprite!, END_REGION.x, END_REGION.y);
+  });
 }
 
 interface SceneSources {
@@ -872,7 +1004,7 @@ function borderLayer({ world, lights }: SceneSources) {
       borders: (f) => ({
         stroke: '#9cc2ec',
         width: 1,
-        alpha: 0.22 * (0.6 + 0.4 * f.tween(cues.night, 1.6)),
+        alpha: 0.24 * (0.6 + 0.4 * f.tween(cues.night, 1.5)),
       }),
     }),
   ];
@@ -885,7 +1017,7 @@ function renderLayers(sources: SceneSources) {
     baseLayer(sources),
     ...borderLayer(sources),
     (f: Frame) => drawGlow(f, model),
-    drawVignette,
+    drawScrim,
     (f: Frame) => drawTitle(f, model),
     (f: Frame) => drawWorldStats(f, model),
     (f: Frame) => drawRegionStats(f, model),
@@ -915,6 +1047,7 @@ function buildVideo(
     markers: cues,
     duration: END,
     attribution: creditItems(places, lights),
+    look: LOOK,
     theme: demoTheme({
       background: INK,
       foreground: PAPER,
@@ -925,12 +1058,7 @@ function buildVideo(
       border: '#1b2f4a',
       fontSans: demoKit.fonts.sans,
     }),
-    camera: [
-      [0, [-172, -58, 172, 74, 0.02]],
-      [cues.asia, [-178, -58, 178, 76, 0.02]],
-      [cues.labels, ASIA_VIEW],
-      [END, [92, 5, 140, 42, 0.08]],
-    ],
+    camera: cameraAt,
     render: renderLayers({ model, world, lights }),
   });
 }

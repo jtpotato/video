@@ -78,6 +78,7 @@ video/
 │       ├── src/
 │       │   ├── data/
 │       │   │   └── night-lights.ts          # Demo dataset: NASA Black Marble VIIRS night lights cached by scripts/fetch-night-lights.ts
+│       │   ├── plates.ts                    # Demo helper: cached dark glass plate sprites for world-cities callouts
 │       │   └── video.ts                     # Demo: world-cities — NASA Black Marble night lights with population-scaled glow and city plates
 │       └── package.json
 ├── docs/
