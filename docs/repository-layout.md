@@ -6,7 +6,8 @@
 video/
 ├── .github/
 │   ├── workflows/
-│   │   └── ci.yml
+│   │   ├── ci.yml
+│   │   └── verify.yml
 │   └── dependabot.yml
 ├── demos/                                       # Marketing demo samples, separate from videos/* (see demos.json)
 │   ├── city-sun/
@@ -401,6 +402,7 @@ video/
 │   ├── api-docs.ts                              # Extracts the public API surface from package export maps and source declarations
 │   ├── bench-ktx-zoom.ts                        # Repeatable benchmark for ktx city-zoom frame time
 │   ├── bench-scenes.ts                          # Repeatable benchmark for the active video scenes
+│   ├── bench-suite.ts                           # Representative heavy-scene bench suite: city-sun, earth-at-night, quake-film, map-styles
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
 │   ├── command-docs.ts                          # Descriptions for root package.json scripts, checked against package.json
@@ -408,9 +410,13 @@ video/
 │   ├── docs.ts                                  # Generates docs/ from source metadata, package exports, and runnable examples
 │   ├── examples-docs.ts                         # Generates docs/examples pages from runnable integration examples
 │   ├── generate-layout.ts                       # Generates the repository layout doc from optional @layout header comments
+│   ├── help.ts                                  # Repo tooling help: root scripts, workflow commands, CLI --help paths, references
 │   ├── run-videos.ts                            # Runs root video scripts against active projects or explicit targets
 │   ├── shaders.ts                               # Generates shader source modules from .glsl files and lints GLSL, contracts, and rules
-│   └── time.ts                                  # Timed command runner: prints wall time for a script command.
+│   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe/QA
+│   ├── time.ts                                  # Timed command runner: prints wall time for a script command.
+│   ├── verify-scope.ts                          # Maps git changes or target names to scenes for change-scoped verification
+│   └── verify.ts                                # Default verification: cheap gates (lint, typecheck, test, docs) plus render smoke
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/

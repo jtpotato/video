@@ -11,6 +11,7 @@ import {
   type BenchmarkReport,
   benchmarkVideo,
   compareReports,
+  type ComparisonReport,
   defaultBenchmarks,
   formatComparison,
   formatReport,
@@ -18,6 +19,8 @@ import {
   withBenchLock,
 } from './benchmark.ts';
 import { BENCH_CLI_USAGE } from './cli-flags.ts';
+import { registerBundledFonts } from './fonts.ts';
+import { registerHostPlatform } from './platform.ts';
 import { renderVideo } from './render.ts';
 import { importSceneEntry } from './scenes.ts';
 import type { WebRenderStats } from './web-render.ts';
@@ -27,8 +30,9 @@ interface BenchArgs {
   save?: string;
   baseline?: string;
   maxRegression?: number;
+  minFps?: number;
   filter?: string[];
-  video?: string;
+  videos: string[];
   json: boolean;
   lock: boolean;
 }
@@ -64,8 +68,11 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
       .map((name) => name.trim())
       .filter(Boolean);
   },
+  '--min-fps': numFlag('--min-fps', (args, value) => {
+    args.minFps = value;
+  }),
   '--video': (args, value) => {
-    args.video = value;
+    args.videos.push(value);
   },
   '--iterations': numFlag('--iterations', (args, value) => {
     args.options.iterations = value;
@@ -85,9 +92,13 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
 };
 
 function parseArgs(argv: string[]): BenchArgs {
-  const args: BenchArgs = { options: {}, json: false, lock: true };
+  const args: BenchArgs = { options: {}, videos: [], json: false, lock: true };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]!;
+    if (flag === '--help' || flag === '-h') {
+      console.log(BENCH_CLI_USAGE);
+      process.exit(0);
+    }
     if (flag === '--json') {
       args.json = true;
       continue;
@@ -152,12 +163,18 @@ function formatWebStats(name: string, stats: WebRenderStats): string {
   ].join('\n');
 }
 
+interface PipelineResult {
+  name: string;
+  fps: number;
+  text: string;
+}
+
 async function measurePipeline(
   entryPath: string,
   video: VideoSpec,
   projectDir: string,
-): Promise<string> {
-  const out = join(tmpdir(), `video-bench-${process.pid}.mp4`);
+): Promise<PipelineResult> {
+  const out = join(tmpdir(), `video-bench-${process.pid}-${video.name}.mp4`);
   const duration = Math.min(video.duration, PIPELINE_FRAMES / video.fps);
   const frames = Math.round(duration * video.fps);
   let web: WebRenderStats | undefined;
@@ -176,8 +193,14 @@ async function measurePipeline(
     rmSync(out, { force: true });
   }
   const ms = performance.now() - started;
-  const line = `pipeline:${video.name}  ${(ms / frames).toFixed(2)}ms/frame ${(1000 / (ms / frames)).toFixed(0)}fps (${frames} exported frames)`;
-  return web ? `${line}\n${formatWebStats(video.name, web)}` : line;
+  const msPerFrame = ms / frames;
+  const fps = 1000 / msPerFrame;
+  const line = `pipeline:${video.name}  ${msPerFrame.toFixed(2)}ms/frame ${fps.toFixed(0)}fps (${frames} exported frames)`;
+  return {
+    name: video.name,
+    fps,
+    text: web ? `${line}\n${formatWebStats(video.name, web)}` : line,
+  };
 }
 
 function selectCases(all: BenchmarkCase[], filter?: string[]): BenchmarkCase[] {
@@ -197,26 +220,77 @@ function saveReport(report: BenchmarkReport, path: string): void {
   console.log(`Wrote ${outPath}`);
 }
 
+interface LoadedVideo {
+  entryPath: string;
+  video: VideoSpec;
+  projectDir: string;
+}
+
+async function loadVideos(entries: readonly string[]): Promise<LoadedVideo[]> {
+  const loaded: LoadedVideo[] = [];
+  for (const entry of entries) {
+    loaded.push(await loadVideo(entry));
+  }
+  return loaded;
+}
+
+async function measureAll(
+  cases: BenchmarkCase[],
+  videos: readonly LoadedVideo[],
+  args: BenchArgs,
+): Promise<{ report: BenchmarkReport; pipelines: PipelineResult[] }> {
+  const report = runBenchmarks(cases, args.options);
+  const pipelines: PipelineResult[] = [];
+  if (!args.json || args.minFps !== undefined) {
+    for (const item of videos) {
+      if (item.video.look !== undefined) {
+        pipelines.push(await measurePipeline(item.entryPath, item.video, item.projectDir));
+      }
+    }
+  }
+  return { report, pipelines };
+}
+
+function printReport(
+  report: BenchmarkReport,
+  pipelines: readonly PipelineResult[],
+  comparison?: ComparisonReport,
+): void {
+  console.log(formatReport(report));
+  for (const pipeline of pipelines) {
+    console.log(pipeline.text);
+  }
+  if (comparison) {
+    console.log(`\n${formatComparison(comparison)}`);
+  }
+}
+
+function reportFpsFloor(pipelines: readonly PipelineResult[], minFps: number): boolean {
+  let ok = true;
+  for (const pipeline of pipelines) {
+    if (pipeline.fps < minFps) {
+      console.error(
+        `Pipeline ${pipeline.name} at ${pipeline.fps.toFixed(0)}fps is below ${minFps}fps`,
+      );
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+registerBundledFonts();
+registerHostPlatform();
 const args = parseArgs(process.argv.slice(2));
 const available = defaultBenchmarks();
-let videoCase: { entryPath: string; video: VideoSpec; projectDir: string } | undefined;
-if (args.video) {
-  videoCase = await loadVideo(args.video);
-  available.push(benchmarkVideo(videoCase.video));
+const loadedVideos = await loadVideos(args.videos);
+for (const item of loadedVideos) {
+  available.push(benchmarkVideo(item.video));
 }
 const cases = selectCases(available, args.filter);
-const measure = async (): Promise<{ report: BenchmarkReport; pipeline?: string }> => {
-  const report = runBenchmarks(cases, args.options);
-  const pipeline =
-    videoCase && videoCase.video.look !== undefined && !args.json
-      ? await measurePipeline(videoCase.entryPath, videoCase.video, videoCase.projectDir)
-      : undefined;
-  return { report, pipeline };
-};
-const { report, pipeline } = args.lock
-  ? await withBenchLock(measure, {
-      onWait: () => console.log('waiting for bench slot'),
-    })
+const measure = (): Promise<{ report: BenchmarkReport; pipelines: PipelineResult[] }> =>
+  measureAll(cases, loadedVideos, args);
+const { report, pipelines } = args.lock
+  ? await withBenchLock(measure, { onWait: () => console.log('waiting for bench slot') })
   : await measure();
 const baseline = args.baseline ? loadBaseline(resolve(args.baseline)) : undefined;
 const comparison = baseline ? compareReports(report, baseline) : undefined;
@@ -224,15 +298,9 @@ if (args.save) {
   saveReport(report, args.save);
 }
 if (args.json) {
-  console.log(JSON.stringify({ report, comparison }, null, 2));
+  console.log(JSON.stringify({ report, comparison, pipelines }, null, 2));
 } else {
-  console.log(formatReport(report));
-  if (pipeline) {
-    console.log(pipeline);
-  }
-  if (comparison) {
-    console.log(`\n${formatComparison(comparison)}`);
-  }
+  printReport(report, pipelines, comparison);
 }
 if (
   comparison &&
@@ -243,4 +311,12 @@ if (
     `Regression ${comparison.worstRegressionPct.toFixed(1)}% exceeds --max-regression ${args.maxRegression}%`,
   );
   process.exitCode = 1;
+}
+if (args.minFps !== undefined) {
+  if (pipelines.length === 0) {
+    console.error('No browser pipeline measured for --min-fps');
+    process.exitCode = 1;
+  } else if (!reportFpsFloor(pipelines, args.minFps)) {
+    process.exitCode = 1;
+  }
 }

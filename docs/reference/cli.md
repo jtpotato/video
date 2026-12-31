@@ -59,10 +59,32 @@ Usage: bun packages/renderer/src/host/cli.ts init <name> [--port n]
 | `--port <n>` | Dev server port for the new project (default: next free port from 5175). |
 | `--help` | Print usage and exit (also `-h`). |
 
-### `bench` — `bun run bench`
+### `smoke` / `verify` — `bun run smoke`, `bun run verify`
 
 ```text
-Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]
+Usage: bun scripts/smoke.ts [target...] [--changed [base]] [--all] [--demos] [--samples n] [--audit] [--list] [--help]
+       bun scripts/smoke.ts --changed [base] --projects
+       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).
+       Library changes (packages/, scripts/, configs) smoke the representative demos in demos.json.
+       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet); QA stays demo:qa.
+```
+
+| Option | Description |
+| --- | --- |
+| `--changed <[base]>` | Resolve affected scenes from `git diff` against `base` (default: upstream, origin/main, main, then HEAD~1); library changes select the representative demos in demos.json. |
+| `--base <ref>` | Explicit base ref for `--changed` (same as `--changed=<ref>`). |
+| `--all` | Smoke every scene of every demo and video project. |
+| `--demos` | Target demos/<name> projects only; with no targets, smoke every active demo in demos.json. |
+| `--samples <n>` | Full-resolution sampled frames rendered per scene (default 5). |
+| `--audit` | Run the legacy verify rules (instrumented probe, temporal/contrast sweep, labels, contact sheet) instead of the fast render smoke. |
+| `--list` | Print the resolved scene entries instead of rendering. |
+| `--projects` | With `--list`, print unique project names (for `data:fetch`). |
+| `--help` | Print usage and exit (also `-h`). |
+
+### `bench` — `bun run bench`, `bun run bench:suite`
+
+```text
+Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--min-fps n] [--filter name,name] [--video video.ts ...] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]
 ```
 
 | Option | Description |
@@ -71,7 +93,8 @@ Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline pat
 | `--baseline <path>` | Compare against a saved baseline report. |
 | `--max-regression <pct>` | Exit non-zero when the worst regression exceeds this percentage. |
 | `--filter <a,b>` | Only run cases whose names include one of these substrings. |
-| `--video <video.ts>` | Also benchmark a real video entry point. |
+| `--video <video.ts>` | Also benchmark a real video entry point and its browser export pipeline (repeatable). |
+| `--min-fps <n>` | Fail when any measured browser export pipeline is below this fps floor (used by `bench:suite` with 60). |
 | `--iterations <n>` | Measured passes over the sample times (default 5). |
 | `--warmup <n>` | Untimed warmup passes (default 2). |
 | `--samples <n>` | Evenly spaced sample frames per pass (default 12). |

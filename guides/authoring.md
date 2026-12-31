@@ -90,7 +90,7 @@ never fetches or awaits anything (see §4).
 | Walk/road route solve                 | top-level `walkPath()` (throws unless `require: false`)                                                                                                                                                                                                                   | — (`f.walkPath()` removed)                                                                                     |
 | Projection                            | `f.screen(lonLat)` geographic, `f.worldToScreen(worldPoint)` world                                                                                                                                                                                                        | — (`f.toScreen()` removed)                                                                                     |
 | Test a scene                          | `resolveScene` / `captureScene` / `captureFrame` / `frameAt` / `sceneCameraAt` from `@video/renderer/testing`, plus `validateVideo`; `journeyLayer.stateAt` / `journeyCamera.at`; `cameraAt(video, time, { viewport?, frame?, markers? })` for arbitrary camera functions | exporting loaded data/layers/helpers from scene modules for tests                                              |
-| Check a scene                         | `bun run verify <project>` (diagnostics + contact sheet) and the preview diagnostics panel                                                                                                                                                                                | only eyeballing stills                                                                                         |
+| Check a scene                         | `bun run verify` (cheap gates + fast render smoke for changed scenes), `bun run smoke <project>` and the preview diagnostics panel; `--audit` runs the legacy probe/sweep rules + contact sheet                                                                           | only eyeballing stills                                                                                         |
 
 **Legacy policy:** the legacy primitives (`drawArrival`/`f.arrival`,
 `f.track`/`f.station`/`f.train`/`f.bus`/`f.busStop`, `f.peakMarker`, `f.journey`,
@@ -584,16 +584,38 @@ verify, dev/preview, and tests.
   `registerVideoAudit(video, audit)` attaches an audit callback to a composite video
   (used by `geologyVideo()` and custom wrappers). `formatDiagnostic(diagnostic, {
 prefix? })` formats `[severity] kind (video, t=…s): message — hint`.
-- **`bun run verify <project>`** (`verifyWithSheet` / `verifyVideo`) runs
-  `validateVideo()` once, renders sampled frames twice (determinism, non-finite
-  numbers, render errors, blank frames), checks start motion, and runs one recorded
-  render pass for runtime checks: `tween-out-of-range` (time-ref uses), camera
-  finiteness, label placement/overlap, and `attribution-missing`. Warnings are
-  advisory; errors fail `ok`. `VerifyIssue extends Diagnostic` with a required
-  `time`. Options include `times`, `samples`, `includeMarkers`, `scale`,
-  `startMotionWindow` (default 0.5s; 0 disables), `startMotionSamples`,
-  `diagnostics` (default true), and `labels` (default true). `--json` prints a
-  machine-readable report with per-scene issues and sheet paths.
+- **Fast default verification** (`bun run verify` / `bun run smoke`):
+  - `bun run smoke [target...] [--changed [base]] [--all] [--demos] [--samples n]`
+    renders 5 full-resolution sampled frames per scene through the browser host and
+    asserts each renders without error, with finite dimensions and a non-blank image
+    (exit code 1 on failure). With no target it resolves scenes from `git diff`
+    against the base ref (`--changed [base]`, default upstream → `origin/main` →
+    `main` → `HEAD~1`): a demo/video project file selects that project's scenes,
+    library/config files (`packages/`, `scripts/`, root configs) select the
+    representative demos in `demos.json` (`city-sun`, `earth-at-night`,
+    `quake-film`, `map-styles`), and docs/tests/examples select none. `--list`
+    prints resolved scene entries; `--list --projects` prints project names for
+    `data:fetch`.
+  - `bun run verify [args]` runs the cheap gates (`bun run check`: lint including
+    `lint:docs`, typecheck, unit tests) then `bun run smoke` with the same args.
+  - `bun run demo:smoke <name...>` and `bun run demo:verify <name...>` smoke named
+    demos (no names = all active demos). `bun run bench:suite` benchmarks the
+    representative heavy demos' browser export pipeline and enforces the 60 fps
+    floor; run it before main moves. `bun run demo:qa` remains the separate
+    pixel-domain QA command, and `.github/workflows/verify.yml` runs cheap gates
+    only (no browser).
+  - **Legacy audit** (`bun run smoke <target> -- --audit`, or
+    `bun run demo:verify <name> -- --audit`) runs the legacy verify rules
+    (`verifyWithSheet` / `verifyVideo`): `validateVideo()` once, sampled frames
+    twice (determinism, non-finite numbers, render errors, blank frames), start
+    motion, one recorded render pass for runtime checks (`tween-out-of-range`,
+    camera finiteness, label placement/overlap, `attribution-missing`), and the
+    temporal/contrast sweep, writing contact sheets. Warnings are advisory; errors
+    fail `ok`. `VerifyIssue extends Diagnostic` with a required `time`. Options
+    include `times`, `samples`, `includeMarkers`, `scale`, `startMotionWindow`
+    (default 0.5s; 0 disables), `startMotionSamples`, `diagnostics` (default true),
+    and `labels` (default true). `--json`, `--no-sweep`, and `--sweep-samples`
+    remain on the legacy CLI (`packages/renderer/src/host/cli.ts`).
 - **Preview/dev**: `bun run dev <project>` resolves lazy scene definitions and logs
   static diagnostics; the browser preview shows a diagnostics panel under the stage
   (static `validateVideo()` only — no sampled render). `PreviewOptions.diagnostics`

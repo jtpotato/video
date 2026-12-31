@@ -9,5 +9,6 @@
     "world-cities",
     "earth-at-night",
     "quake-film"
-  ]
+  ],
+  "representative": ["city-sun", "earth-at-night", "quake-film", "map-styles"]
 }
