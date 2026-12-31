@@ -1,7 +1,12 @@
 /** @layout GeoJSON and graticule rendering in world coordinates */
 
 import type { Bounds, Camera, Vec2 } from '../core/camera.ts';
-import { cameraNeedsPrecision, cameraOrigin, screenToWorld } from '../core/camera.ts';
+import {
+  applyCameraOrigin,
+  cameraNeedsPrecision,
+  cameraOrigin,
+  screenToWorld,
+} from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createPath2D } from '../core/platform.ts';
 import { isAttributed } from '../draw/attribution.ts';
@@ -1597,23 +1602,74 @@ function drawGroup(plan: CompiledPlan, state: GroupDraw, group: StyleGroup): voi
   }
 }
 
-interface GeoDrawContext {
-  plan: CompiledPlan;
-  radius: number | undefined;
-  cull: boolean | undefined;
-  cullMargin: number | undefined;
-  lod: GeoJSONLod | undefined;
+interface CameraRebase {
   origin: Vec2;
   originKey: string;
 }
 
+function rebaseFor(camera: Camera, bounds: Bounds | null): CameraRebase | undefined {
+  if (!cameraNeedsPrecision(camera, bounds)) {
+    return undefined;
+  }
+  const origin = cameraOrigin(camera);
+  return { origin, originKey: `${origin[0]},${origin[1]}` };
+}
+
+function selectedBounds(plan: CompiledPlan, indices: number[]): Bounds | null {
+  let bounds: Bounds | null = null;
+  for (const index of indices) {
+    bounds = mergeBounds(bounds, plan.items[index]!.bounds);
+  }
+  return bounds;
+}
+
+function geoRebase(
+  camera: Camera,
+  plan: CompiledPlan,
+  indices: number[],
+): CameraRebase | undefined {
+  if (!cameraNeedsPrecision(camera, plan.bounds)) {
+    return undefined;
+  }
+  return rebaseFor(camera, selectedBounds(plan, indices));
+}
+
+function drawWithCamera(
+  frame: Frame,
+  camera: Camera,
+  rebase: CameraRebase | undefined,
+  draw: () => void,
+): void {
+  if (!rebase) {
+    frame.withCamera(camera, draw);
+    return;
+  }
+  const previous = frame.camera;
+  const { ctx } = frame;
+  ctx.save();
+  frame.camera = camera;
+  try {
+    applyCameraOrigin(ctx, camera, frame.size, rebase.origin);
+    draw();
+  } finally {
+    frame.camera = previous;
+    ctx.restore();
+  }
+}
+
+interface GeoDrawContext {
+  plan: CompiledPlan;
+  radius: number | undefined;
+  lod: GeoJSONLod | undefined;
+  zoom: number;
+  indices: number[];
+  rebase: CameraRebase | undefined;
+}
+
 function drawGeoPlan(frame: Frame, context: GeoDrawContext): void {
-  const { plan, radius, cull, cullMargin, lod, origin, originKey } = context;
-  const zoom = frame.camera.zoom;
-  const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
-  const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
-  const bounds = visibleBounds(plan, frame, { camera: frame.camera, margin, cull });
-  const indices = selectItems(plan, bounds, zoom, lod);
+  const { plan, radius, lod, zoom, indices, rebase } = context;
+  const origin = rebase === undefined ? WORLD_ORIGIN : rebase.origin;
+  const originKey = rebase === undefined ? '' : rebase.originKey;
   const visible = resolveVisiblePlan(plan, indices, { zoom, lod, originKey });
   const styleState = createStyleState(frame.ctx);
   const drawState: GroupDraw = {
@@ -1637,16 +1693,15 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
   const { camera: styleCamera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
   const camera = styleCamera ?? frame.camera;
   const plan = getPlan(data, toShapeStyle(rest), featureStyle);
-  const precise = cameraNeedsPrecision(camera, plan.bounds);
-  const origin = precise ? cameraOrigin(camera) : WORLD_ORIGIN;
-  const originKey = precise ? `${origin[0]},${origin[1]}` : '';
-  const context: GeoDrawContext = { plan, radius, cull, cullMargin, lod, origin, originKey };
+  const zoom = camera.zoom;
+  const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
+  const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;
+  const bounds = visibleBounds(plan, frame, { camera, margin, cull });
+  const indices = selectItems(plan, bounds, zoom, lod);
+  const rebase = geoRebase(camera, plan, indices);
+  const context: GeoDrawContext = { plan, radius, lod, zoom, indices, rebase };
   const draw = () => drawGeoPlan(frame, context);
-  if (precise) {
-    frame.withCameraOrigin(camera, origin, draw);
-  } else {
-    frame.withCamera(camera, draw);
-  }
+  drawWithCamera(frame, camera, rebase, draw);
 }
 
 export interface GraticuleOptions {
@@ -1751,14 +1806,9 @@ function drawGridPath(frame: Frame, grid: GraticuleGrid, bounds: Bounds, origin:
 }
 
 function drawGridLines(frame: Frame, grid: GraticuleGrid, bounds: Bounds): void {
-  const precise = cameraNeedsPrecision(grid.camera, bounds);
-  const origin = precise ? cameraOrigin(grid.camera) : WORLD_ORIGIN;
-  const draw = () => drawGridPath(frame, grid, bounds, origin);
-  if (precise) {
-    frame.withCameraOrigin(grid.camera, origin, draw);
-  } else {
-    frame.withCamera(grid.camera, draw);
-  }
+  const rebase = rebaseFor(grid.camera, bounds);
+  const origin = rebase === undefined ? WORLD_ORIGIN : rebase.origin;
+  drawWithCamera(frame, grid.camera, rebase, () => drawGridPath(frame, grid, bounds, origin));
 }
 
 function hemisphere(value: number, negative: string, positive: string): string {

@@ -54,7 +54,7 @@ export function applyCamera(ctx: CanvasRenderingContext2D, camera: Camera, viewp
 }
 
 const PRECISION_COORD_LIMIT = 2 ** 21;
-const ORIGIN_CELL_PIXELS = 1024;
+const ORIGIN_CELL_PIXELS = 2 ** 16;
 
 function boundsReach(bounds: Bounds | null): number {
   if (!bounds) {

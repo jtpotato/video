@@ -116,7 +116,6 @@ import {
 } from './animation.ts';
 import {
   applyCamera,
-  applyCameraOrigin,
   type Camera,
   identityCamera,
   mapScale,
@@ -449,29 +448,17 @@ export class Frame {
     drawMasked(this, options, draw);
   }
 
-  private withCameraScope(camera: Camera, apply: () => void, draw: () => void): void {
+  withCamera(camera: Camera, draw: () => void): void {
     const previous = this.camera;
     this.ctx.save();
     this.camera = camera;
+    applyCamera(this.ctx, camera, this.size);
     try {
-      apply();
       draw();
     } finally {
       this.camera = previous;
       this.ctx.restore();
     }
-  }
-
-  withCamera(camera: Camera, draw: () => void): void {
-    this.withCameraScope(camera, () => applyCamera(this.ctx, camera, this.size), draw);
-  }
-
-  withCameraOrigin(camera: Camera, origin: Vec2, draw: () => void): void {
-    this.withCameraScope(
-      camera,
-      () => applyCameraOrigin(this.ctx, camera, this.size, origin),
-      draw,
-    );
   }
 
   worldToScreen(point: Vec2, camera: Camera = this.camera): Vec2 {
