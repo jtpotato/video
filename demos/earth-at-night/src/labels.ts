@@ -2,20 +2,24 @@
 
 import type { Place } from '@video/data';
 import {
+  clamp01,
   demoKit,
   type EarthSunClock,
-  type EarthView,
   type EarthViewOptions,
+  easeInOutCubic,
   type Frame,
   type LabelRect,
   layoutPlaceLabels,
+  lerp,
   type LonLat,
   type PlaceLabelCandidate,
   type PlaceLabelPlacement,
+  type PlaceLabelSide,
   projectEarth,
   resolveEarthSun,
   resolveEarthView,
   sunFacing,
+  tween,
 } from '@video/renderer';
 
 const MAX_CITY_LABELS = 4;
@@ -23,6 +27,8 @@ const CHIP_FILL = 'rgba(11, 11, 14, 0.86)';
 const CHIP_BORDER = 'rgba(255, 224, 170, 0.38)';
 const FADE_IN = 0.45;
 const FADE_OUT = 0.3;
+const GLIDE = 0.36;
+const GLIDE_STEP = 0.04;
 const { palette, fonts, type: typeScale } = demoKit;
 
 const LABEL_SIZE = typeScale.label;
@@ -73,6 +79,14 @@ export interface LabelScene {
 
 interface LabelData {
   alpha: number;
+  label: CityLabel;
+}
+
+interface Sample {
+  anchor: [number, number];
+  rect: LabelRect;
+  side: PlaceLabelSide;
+  alpha: number;
 }
 
 const widths = new Map<string, number>();
@@ -103,25 +117,44 @@ function cityList(places: readonly Place[]): CityLabel[] {
   return list;
 }
 
+function onBoard(f: Frame, point: { x: number; y: number; visible: boolean }): boolean {
+  return (
+    point.visible &&
+    point.x >= INSET.left &&
+    point.x <= f.width - INSET.right &&
+    point.y >= INSET.top &&
+    point.y <= f.height - INSET.bottom
+  );
+}
+
+function atTime(f: Frame, time: number): Frame {
+  const timed = Object.create(f) as Frame;
+  Object.defineProperty(timed, 'time', { value: time });
+  return timed;
+}
+
+function alphaAt(time: number, label: CityLabel): number {
+  return tween(time, label.from, FADE_IN) * (1 - tween(time, label.until - FADE_OUT, FADE_OUT));
+}
+
 function candidateFor(
   f: Frame,
   label: CityLabel,
   scene: LabelScene,
-  view: EarthView,
+  time: number,
 ): PlaceLabelCandidate<LabelData> | undefined {
-  const alpha = f.tween(label.from, FADE_IN) * (1 - f.tween(label.until - FADE_OUT, FADE_OUT));
+  const alpha = alphaAt(time, label);
   if (alpha <= 0.01) {
     return undefined;
   }
+  const timed = atTime(f, time);
+  const view = resolveEarthView(timed, scene.view(timed));
   const at: LonLat = [label.place.lon, label.place.lat];
-  if (sunFacing(at, view, resolveEarthSun(scene.sun, f, view)) > -0.04) {
+  if (sunFacing(at, view, resolveEarthSun(scene.sun, timed, view)) > -0.04) {
     return undefined;
   }
   const point = projectEarth(at, view);
-  if (!point.visible || point.x < INSET.left || point.x > f.width - INSET.right) {
-    return undefined;
-  }
-  if (point.y < INSET.top || point.y > f.height - INSET.bottom) {
+  if (!onBoard(f, point)) {
     return undefined;
   }
   const text = labelText(label.place);
@@ -131,12 +164,90 @@ function candidateFor(
     priority: label.place.population,
     width: chipWidth(f, text),
     height: CHIP_HEIGHT,
-    data: { alpha },
+    data: { alpha, label },
   };
 }
 
-function drawLeader(f: Frame, placement: PlaceLabelPlacement<LabelData>, alpha: number): void {
-  const { anchor, rect, side } = placement;
+function sampleOf(placement: PlaceLabelPlacement<LabelData>): Sample | undefined {
+  const data = placement.candidate.data;
+  if (!data) {
+    return undefined;
+  }
+  return {
+    anchor: placement.anchor,
+    rect: placement.rect,
+    side: placement.side,
+    alpha: data.alpha,
+  };
+}
+
+function placementsAt(
+  f: Frame,
+  list: readonly CityLabel[],
+  scene: LabelScene,
+  time: number,
+): Map<CityLabel, Sample> {
+  const candidates: PlaceLabelCandidate<LabelData>[] = [];
+  for (const label of list) {
+    const candidate = candidateFor(f, label, scene, time);
+    if (candidate) {
+      candidates.push(candidate);
+    }
+  }
+  const placements = layoutPlaceLabels(f, candidates, {
+    style: LABEL_STYLE,
+    slots: SLOTS,
+    inset: INSET,
+    gap: 14,
+    limit: MAX_CITY_LABELS,
+  });
+  const samples = new Map<CityLabel, Sample>();
+  for (const placement of placements) {
+    const sample = sampleOf(placement);
+    if (sample) {
+      samples.set(placement.candidate.data!.label, sample);
+    }
+  }
+  return samples;
+}
+
+function offsetOf(sample: Sample): [number, number] {
+  return [sample.rect.x - sample.anchor[0], sample.rect.y - sample.anchor[1]];
+}
+
+function sameOffset(a: readonly [number, number], b: readonly [number, number]): boolean {
+  return Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
+}
+
+function glideFrom(sample: Sample, past: Sample, since: number): [number, number] {
+  const target = offsetOf(sample);
+  const from = offsetOf(past);
+  const progress = easeInOutCubic(clamp01(since / GLIDE));
+  return [lerp(from[0], target[0], progress), lerp(from[1], target[1], progress)];
+}
+
+function glideOffset(
+  f: Frame,
+  list: readonly CityLabel[],
+  scene: LabelScene,
+  entry: { label: CityLabel; sample: Sample },
+): [number, number] {
+  const target = offsetOf(entry.sample);
+  const steps = Math.ceil(GLIDE / GLIDE_STEP);
+  for (let step = 1; step <= steps; step++) {
+    const past = placementsAt(f, list, scene, f.time - step * GLIDE_STEP).get(entry.label);
+    if (!past) {
+      break;
+    }
+    if (sameOffset(offsetOf(past), target)) {
+      continue;
+    }
+    return glideFrom(entry.sample, past, (step - 1) * GLIDE_STEP);
+  }
+  return target;
+}
+
+function drawLeader(f: Frame, { anchor, rect, side }: Sample, alpha: number): void {
   if (side !== 'left' && side !== 'right') {
     return;
   }
@@ -153,28 +264,20 @@ export function drawCityLabels(f: Frame, list: readonly CityLabel[], scene: Labe
   if (f.time < scene.cues.labels - 0.1) {
     return;
   }
-  const view = resolveEarthView(f, scene.view(f));
-  const candidates: PlaceLabelCandidate<LabelData>[] = [];
-  for (const label of list) {
-    const candidate = candidateFor(f, label, scene, view);
-    if (candidate) {
-      candidates.push(candidate);
-    }
-  }
-  const placements = layoutPlaceLabels(f, candidates, {
-    style: LABEL_STYLE,
-    slots: SLOTS,
-    inset: INSET,
-    gap: 14,
-    limit: MAX_CITY_LABELS,
-  });
-  for (const placement of placements) {
-    const alpha = placement.candidate.data?.alpha ?? 1;
-    if (alpha <= 0.02) {
+  const samples = placementsAt(f, list, scene, f.time);
+  for (const [label, sample] of samples) {
+    if (sample.alpha <= 0.02) {
       continue;
     }
-    drawChip(f, placement.text, placement.rect, { alpha });
-    drawLeader(f, placement, alpha);
+    const offset = glideOffset(f, list, scene, { label, sample });
+    const rect: LabelRect = {
+      x: sample.anchor[0] + offset[0],
+      y: sample.anchor[1] + offset[1],
+      width: sample.rect.width,
+      height: sample.rect.height,
+    };
+    drawChip(f, labelText(label.place), rect, { alpha: sample.alpha });
+    drawLeader(f, { ...sample, rect }, sample.alpha);
   }
 }
 
