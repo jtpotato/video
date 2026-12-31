@@ -10,19 +10,23 @@ import {
   loadGeology,
 } from '@video/data';
 import {
+  clipGeology,
   defineScene,
   geologyStory,
   type GeologyTarget,
-  geologyVideo,
   type GroundPlaceSpec,
   type PeakLabelSpec,
   timeline,
+  video,
 } from '@video/renderer';
 
-import { theme } from './theme.ts';
+import { printLook } from './camera.ts';
+import { createGeologyLayer, GEOLOGY_HIGHLIGHT } from './geology-layer.ts';
+import { creditOptions, theme } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
+const GEOLOGY_LENS = { focal: 90, sensorHeight: 24, stop: 5.6, maxBlur: 6 } as const;
 const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
 type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
@@ -116,8 +120,7 @@ export function createGeologyStory(geology: GeologyData) {
     duration: cues.end(3.2),
     camera: { pitch: 55, orbit: 22 },
     overview: { pitch: 32, heading: -56, padding: 0.1 },
-    style: { dim: 0.5, stroke: '#ffffff', lineWidth: 4, glow: 'rgba(255, 255, 255, 0.9)' },
-    bokeh: { maxBlur: 8 },
+    style: { ...GEOLOGY_HIGHLIGHT },
     targets: TARGETS,
     labels: { places: PLACES, peaks: PEAKS },
     legend: {
@@ -136,6 +139,29 @@ export default defineScene({
   data: {
     geology: () => loadGeology(SEOUL_BBOX, { cache: dataFile('geology.json', import.meta.url) }),
   },
-  build: ({ geology }) =>
-    geologyVideo(createGeologyStory(geology), { name: 'south-korea-geology', theme }),
+  build: ({ geology }) => {
+    const story = createGeologyStory(geology);
+    const preset = kigamStoryData(geology);
+    return video({
+      name: 'south-korea-geology',
+      width: story.viewport.width,
+      height: story.viewport.height,
+      duration: story.duration,
+      markers: cues,
+      theme,
+      camera3d: story.camera3d,
+      look: printLook({ lens: GEOLOGY_LENS }),
+      attribution: [...preset.attribution, creditOptions],
+      render: [
+        createGeologyLayer({
+          story,
+          data: clipGeology(preset.data, SCENE_EXTENT),
+          categories: preset.categories,
+          classify: preset.classify,
+        }),
+        story.drawLabels,
+        story.drawLegend,
+      ],
+    });
+  },
 });
