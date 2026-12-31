@@ -1,11 +1,21 @@
 /** @layout Quake film typography: title block, running date, largest-quake ledger, callout, end card */
 
-import { easeOutCubic, type Frame, projectGlobe } from '@video/renderer';
+import {
+  createOffscreenSurface,
+  easeOutCubic,
+  type FittedText,
+  fitText,
+  type Frame,
+  type OffscreenSurface,
+  platformEpoch,
+  projectGlobe,
+} from '@video/renderer';
 
 import {
   AMBER,
   cues,
   H,
+  LEAD,
   MARGIN,
   MONO,
   MONTHS,
@@ -20,6 +30,13 @@ import {
 import type { Beat } from './quakes.ts';
 
 const LABEL_SPACING = 2.6;
+const PLACE_WIDTH = 390;
+const PLACE_FLOOR = 24;
+const CALLOUT_PLATE = { x: 1224, y: 290, w: 600, h: 222 };
+const CALLOUT_PAD = 40;
+
+let calloutCache: { key: string; surface: OffscreenSurface } | undefined;
+const placeCache = new Map<string, FittedText>();
 
 function dayLabel(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
@@ -66,12 +83,12 @@ function kicker(f: Frame, text: string, at: [number, number], options: KickerOpt
 function titleScrim(f: Frame): void {
   f.gradient({
     from: [0, 0],
-    to: [1220, 0],
-    rect: [0, 0, 1220, H],
+    to: [1260, 0],
+    rect: [0, 0, 1260, H],
     stops: [
-      { offset: 0, color: 'rgba(5, 6, 10, 0.94)' },
-      { offset: 0.58, color: 'rgba(5, 6, 10, 0.84)' },
-      { offset: 0.82, color: 'rgba(5, 6, 10, 0.42)' },
+      { offset: 0, color: 'rgba(5, 6, 10, 0.96)' },
+      { offset: 0.6, color: 'rgba(5, 6, 10, 0.88)' },
+      { offset: 0.84, color: 'rgba(5, 6, 10, 0.52)' },
       { offset: 1, color: 'rgba(5, 6, 10, 0)' },
     ],
   });
@@ -87,13 +104,13 @@ export function drawTitle(f: Frame, shot: Shot): void {
     const display = { font: SERIF, size: 200, color: PAPER, align: 'left' as const };
     f.text('30 days', MARGIN - 6, 600 + lift, display);
     f.text('of earthquakes', MARGIN - 6, 766 + lift, display);
-    f.text('Every quake the USGS recorded between', MARGIN + 4, 852 + lift, {
+    f.text('Every quake the USGS recorded between', MARGIN + 4, 888 + lift, {
       font: SANS,
       size: 32,
-      color: MUTED,
+      color: LEAD,
       align: 'left',
     });
-    f.text(spanLabel(shot), MARGIN + 4, 896 + lift, {
+    f.text(spanLabel(shot), MARGIN + 4, 932 + lift, {
       font: SANS,
       size: 32,
       color: PAPER,
@@ -117,6 +134,21 @@ export function drawClock(f: Frame, shot: Shot): void {
   f.rect([MARGIN + 4, 1028, 540 * progress, 2], { fill: AMBER });
 }
 
+function fittedPlace(f: Frame, place: string): FittedText {
+  const key = `${platformEpoch()}|${place}`;
+  const cached = placeCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const fitted = fitText(f, place, {
+    style: { font: SANS, size: 25, color: MUTED },
+    maxWidth: PLACE_WIDTH,
+    minSize: PLACE_FLOOR,
+  });
+  placeCache.set(key, fitted);
+  return fitted;
+}
+
 function ledgerRow(f: Frame, beat: Beat, index: number, right: number): void {
   const alpha = f.tween(beat.born, 0.5, easeOutCubic);
   if (alpha <= 0) {
@@ -137,7 +169,8 @@ function ledgerRow(f: Frame, beat: Beat, index: number, right: number): void {
       align: 'right',
       letterSpacing: 1.4,
     });
-    f.text(row.place, x, y + 36, { font: SANS, size: 25, color: MUTED, align: 'right' });
+    const place = fittedPlace(f, row.place);
+    f.text(place.text, x, y + 36, { ...place.style, align: 'right' });
     f.rect([right - 430, y + 56, 430, 1], { fill: 'rgba(245,240,230,0.14)' });
   });
 }
@@ -171,9 +204,67 @@ function pulseRings(f: Frame, x: number, y: number, alpha: number): void {
   ctx.restore();
 }
 
+function paintCalloutPlate(layer: Frame): void {
+  const { w, h } = CALLOUT_PLATE;
+  layer.ctx.save();
+  layer.ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  layer.ctx.shadowBlur = 18;
+  layer.ctx.shadowOffsetY = 6;
+  layer.roundedRect([CALLOUT_PAD, CALLOUT_PAD, w, h], 20, {
+    fill: 'rgba(10, 11, 16, 0.88)',
+    stroke: 'rgba(245, 240, 230, 0.18)',
+    width: 1,
+  });
+  layer.ctx.restore();
+}
+
+function paintCalloutText(layer: Frame, beat: Beat): void {
+  layer.text(`M ${beat.row.mag.toFixed(1)}`, CALLOUT_PAD + 36, CALLOUT_PAD + 108, {
+    font: SERIF,
+    size: 108,
+    color: PAPER,
+    align: 'left',
+  });
+  layer.text(beat.row.place, CALLOUT_PAD + 40, CALLOUT_PAD + 162, {
+    font: SANS,
+    size: 30,
+    color: PAPER,
+    align: 'left',
+  });
+  kicker(
+    layer,
+    `${compactDate(beat.row.time)}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
+    [CALLOUT_PAD + 40, CALLOUT_PAD + 198],
+    { color: MUTED },
+  );
+}
+
+function calloutSurface(f: Frame, beat: Beat): OffscreenSurface | undefined {
+  const key = `${platformEpoch()}|${beat.row.time}|${beat.row.mag}|${beat.row.place}|${beat.row.depthKm}`;
+  if (calloutCache && calloutCache.key === key) {
+    return calloutCache.surface;
+  }
+  const { w, h } = CALLOUT_PLATE;
+  const width = w + CALLOUT_PAD * 2;
+  const height = h + CALLOUT_PAD * 2;
+  const surface = createOffscreenSurface(width, height);
+  if (!surface) {
+    return undefined;
+  }
+  const layer = f.child(surface.ctx, f.camera, { width, height });
+  paintCalloutPlate(layer);
+  paintCalloutText(layer, beat);
+  calloutCache = { key, surface };
+  return surface;
+}
+
 function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): void {
-  const plate = { x: 1224, y: 290, w: 600, h: 222 };
-  const anchor: [number, number] = [plate.x - 30, plate.y + plate.h / 2];
+  const surface = calloutSurface(f, beat);
+  if (!surface) {
+    return;
+  }
+  const { x, y, h } = CALLOUT_PLATE;
+  const anchor: [number, number] = [x - 30, y + h / 2];
   f.ctx.save();
   f.ctx.strokeStyle = `rgba(255, 183, 3, ${(0.8 * alpha).toFixed(3)})`;
   f.ctx.lineWidth = 1.5;
@@ -181,33 +272,9 @@ function callout(f: Frame, beat: Beat, at: [number, number], alpha: number): voi
   f.ctx.moveTo(at[0], at[1]);
   f.ctx.lineTo(anchor[0], anchor[1]);
   f.ctx.stroke();
+  f.ctx.globalAlpha *= alpha;
+  f.ctx.drawImage(surface.canvas, x - CALLOUT_PAD, y - CALLOUT_PAD);
   f.ctx.restore();
-  f.plate(
-    [plate.x, plate.y, plate.w, plate.h],
-    { radius: 20, tint: '#0a0b10', tintAlpha: 0.8, border: 'rgba(245,240,230,0.18)', alpha },
-    () => {
-      f.text(`M ${beat.row.mag.toFixed(1)}`, plate.x + 36, plate.y + 108, {
-        font: SERIF,
-        size: 108,
-        color: PAPER,
-        alpha,
-        align: 'left',
-      });
-      f.text(beat.row.place, plate.x + 40, plate.y + 162, {
-        font: SANS,
-        size: 30,
-        color: PAPER,
-        alpha,
-        align: 'left',
-      });
-      kicker(
-        f,
-        `${compactDate(beat.row.time)}  ·  ${Math.round(beat.row.depthKm)} KM DEEP`,
-        [plate.x + 40, plate.y + 198],
-        { alpha, color: MUTED },
-      );
-    },
-  );
 }
 
 export function drawHighlight(f: Frame, shot: Shot): void {
@@ -228,15 +295,25 @@ export function drawHighlight(f: Frame, shot: Shot): void {
   callout(f, beat, [x, y], alpha);
 }
 
+function biggestBeat(beats: readonly Beat[]): Beat | undefined {
+  return beats.reduce<Beat | undefined>(
+    (best, beat) => (best === undefined || beat.row.mag > best.row.mag ? beat : best),
+    undefined,
+  );
+}
+
 function endLines(shot: Shot): [string, string] {
-  const { top } = shot.reel;
-  const biggest = top[0]!.row;
-  const place = biggest.place.charAt(0).toLowerCase() + biggest.place.slice(1);
-  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+  const { top, beats } = shot.reel;
+  const biggest = top[0] ?? biggestBeat(beats);
+  if (!biggest) {
+    return ['', ''];
+  }
+  const place = biggest.row.place.charAt(0).toLowerCase() + biggest.row.place.slice(1);
+  const words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
   const count = words[top.length] ?? String(top.length);
   return [
     `${count} of them reached magnitude 6 or greater.`,
-    `The largest, M ${biggest.mag.toFixed(1)}, struck ${place} on ${longDate(biggest.time)}.`,
+    `The largest, M ${biggest.row.mag.toFixed(1)}, struck ${place} on ${longDate(biggest.row.time)}.`,
   ];
 }
 
@@ -248,10 +325,10 @@ export function drawOutro(f: Frame, shot: Shot): void {
   f.withAlpha(a, () => {
     const display = { font: SERIF, size: 172, color: PAPER, align: 'center' as const };
     f.text(`${shot.reel.beats.length} earthquakes`, W / 2, 520 + lift, display);
-    f.text('in thirty days.', W / 2, 668 + lift, display);
+    f.text('in thirty days.', W / 2, 704 + lift, display);
     const margin = { font: SANS, size: 35, color: MUTED, align: 'center' as const };
-    f.text(lineOne, W / 2, 790, margin);
-    f.text(lineTwo, W / 2, 838, margin);
+    f.text(lineOne, W / 2, 826, margin);
+    f.text(lineTwo, W / 2, 874, margin);
     f.text(
       'USGS Earthquake Hazards Program  ·  NASA Blue Marble  ·  VIIRS Black Marble',
       W / 2,
