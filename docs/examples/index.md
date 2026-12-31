@@ -10,6 +10,7 @@ example, then run `bun run docs`.
 | [Animatable values](animatable.md) | progress(), keys(), spring(), and mix() drive layer properties from timeline markers. |
 | [Camera helpers](camera.md) | cameraTrack, fit, and focus frame a map while follow() drives an inset. |
 | [Chart layers](charts.md) | Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and choroplethStyle. |
+| [Colour mixing](color-mix.md) | mixColor() blends hex, rgb()/rgba(), hsl() and named colours and preserves alpha; the example asserts every form agrees with its hex form. |
 | [Dataset descriptors](datasets.md) | datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenance-tracked. |
 | [Textured Earth from rasters](earth-textures.md) | Perspective globe shaded from synthetic day and night equirectangular rasters on the real solar terminator, with an atmosphere limb and a projected label. |
 | [Earthquake ripples](earthquakes.md) | quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the bundled world map. |
