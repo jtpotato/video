@@ -6,7 +6,7 @@ for the animation style, timing, and scene structure used in the first video.
 **Do not use this project as the template for new videos.** It is explicitly
 legacy, frozen, and no longer maintained. New videos must use the custom
 renderer in [`packages/renderer`](../../packages/renderer) — see
-[`agents.md`](../../agents.md) for the current stack, library API, and project
+[`AGENTS.md`](../../AGENTS.md) for the current stack, library API, and project
 setup instructions.
 
 Notes on this legacy project:

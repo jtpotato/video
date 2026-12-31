@@ -30,13 +30,6 @@ export function isGraniteCode(code: string | undefined): boolean {
   return code !== undefined && GRANITE_CODES.has(code);
 }
 
-/**
- * Alias of `isGraniteCode()` kept for existing imports.
- *
- * @deprecated Use `isGraniteCode(code)`.
- */
-export const isGraniteUnit: typeof isGraniteCode = isGraniteCode;
-
 /** One unit aggregated from every polygon that shares a KIGAM unit code. */
 export interface GeologyUnitSummary {
   /** Unit code (`기호`), e.g. `Jbgr`. */

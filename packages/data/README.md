@@ -81,7 +81,5 @@ until? })` fetches a grapher CSV (e.g. `population`, `life-expectancy`) and cach
 - **Bounds and attribution** — `BBox`, `GeoBounds`, `validateGeoBounds()`, `toBBoxTuple()`,
   `attachAttribution()`, `withAttribution()`, and the `OSM_ATTRIBUTION`,
   `NATURAL_EARTH_ATTRIBUTION`, `KIGAM_ATTRIBUTION`, `TERRAIN_ATTRIBUTION` constants.
-- **Future sources** (flight tracks) reuse `loadCachedJson()` and return the same
-  renderer-compatible shapes with `withAttribution()`.
 
 Runnable data examples live in [examples/](../../examples).

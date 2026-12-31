@@ -7,7 +7,7 @@ progress(), keys(), spring(), and mix() drive layer properties from timeline mar
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/animatable.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/animatable.ts --check
 bun packages/renderer/src/host/cli.ts examples/animatable.ts --still 1
 ```
 

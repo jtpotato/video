@@ -7,7 +7,7 @@ Plate-backed cards for bars, bar race, line/area charts, donut, colorScale, and 
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/charts.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/charts.ts --check
 bun packages/renderer/src/host/cli.ts examples/charts.ts --still 1
 ```
 

@@ -7,7 +7,7 @@ extrude() raises GeoJSON building footprints to lit 3D solids with sun lighting,
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/extrude.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/extrude.ts --check
 bun packages/renderer/src/host/cli.ts examples/extrude.ts --still 1
 ```
 

@@ -7,7 +7,7 @@ Gradient paints, glow, vignette, grain, backdrop, blend modes, masks, and wipe/b
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/effects.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/effects.ts --check
 bun packages/renderer/src/host/cli.ts examples/effects.ts --still 1
 ```
 

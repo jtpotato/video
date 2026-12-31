@@ -7,7 +7,7 @@ quakePoints() and time-sorted quake rows drive magnitude-scaled ripples over the
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/earthquakes.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/earthquakes.ts --check
 bun packages/renderer/src/host/cli.ts examples/earthquakes.ts --still 1
 ```
 

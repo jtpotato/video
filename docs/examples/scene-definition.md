@@ -7,7 +7,7 @@ defineScene() loads data lazily, then build() returns a marker-timed video.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/scene-definition.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/scene-definition.ts --check
 bun packages/renderer/src/host/cli.ts examples/scene-definition.ts --still 1
 ```
 

@@ -17,13 +17,6 @@ import type {
 import { type BBoxTuple, validatedBBox } from '../bounds.ts';
 import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 
-/**
- * Alias of `BBox` kept for existing imports.
- *
- * @deprecated Use `BBox`.
- */
-export type GeologyBBox = BBox;
-
 /** Properties of a KIGAM 1:50,000 lithology polygon. */
 export interface GeologyUnitProperties {
   /** Unit code (`기호`), e.g. `Jbgr` biotite granite or `Jsgr` Seoul granite. */

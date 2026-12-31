@@ -7,7 +7,7 @@ defineDesignSystem bundles colour roles, map, type, components, motion, and grad
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/design-system.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/design-system.ts --check
 bun packages/renderer/src/host/cli.ts examples/design-system.ts --still 1
 ```
 

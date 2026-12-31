@@ -31,13 +31,6 @@ import { type CacheParams } from '../cache.ts';
 import { fetchWithRetry, HttpError, withHostLimit } from '../http.ts';
 import { assembleOceanGeometry } from './coastline.ts';
 
-/**
- * Alias of `BBox` kept for existing imports.
- *
- * @deprecated Use `BBox`.
- */
-export type OsmBBox = BBox;
-
 /** Options for Overpass HTTP requests. */
 export interface OverpassRequestOptions {
   /** Overpass interpreter endpoint (default `https://overpass-api.de/api/interpreter`). */

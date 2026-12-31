@@ -7,7 +7,7 @@ worldLayer over bundled world-atlas data with a route, markers, and a callout.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/map-layers.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/map-layers.ts --check
 bun packages/renderer/src/host/cli.ts examples/map-layers.ts --still 1
 ```
 

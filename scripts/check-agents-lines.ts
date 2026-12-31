@@ -1,3 +1,5 @@
+/** @layout Fails when AGENTS.md exceeds its line budget */
+
 import { readFileSync } from 'node:fs';
 
 const MAX_LINES = 300;

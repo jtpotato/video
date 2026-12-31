@@ -7,7 +7,7 @@ filmLook() defaults to text: 'clean', drawing f.text and other frame-API type to
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/film-text.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/film-text.ts --check
 bun packages/renderer/src/host/cli.ts examples/film-text.ts --still 1
 ```
 

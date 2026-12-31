@@ -7,7 +7,7 @@ Rotating orthographic globe with land, graticule, a great-circle arc, city marke
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/globe.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/globe.ts --check
 bun packages/renderer/src/host/cli.ts examples/globe.ts --still 1
 ```
 

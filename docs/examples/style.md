@@ -7,7 +7,7 @@ demoKit title card: Instrument Serif display, amber-on-ink palette, type scale, 
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/style.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/style.ts --check
 bun packages/renderer/src/host/cli.ts examples/style.ts --still 1
 ```
 

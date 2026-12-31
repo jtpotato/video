@@ -1,7 +1,7 @@
 /** @layout Maps git changes or target names to scenes for change-scoped verification */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, relative, resolve } from 'node:path';
 
 import { loadSceneRegistry } from '../packages/renderer/src/host/scenes.ts';
@@ -136,14 +136,28 @@ function mergeTargets(projects: Map<string, ProjectTarget>, target: ProjectTarge
   }
 }
 
+function archivedPrefixes(root: string): string[] {
+  const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
+    workspaces?: unknown;
+  };
+  const entries = Array.isArray(pkg.workspaces) ? pkg.workspaces : [];
+  return entries
+    .filter((entry): entry is string => typeof entry === 'string' && entry.startsWith('!'))
+    .map((entry) => `${entry.slice(1).replace(/\/$/, '')}/`);
+}
+
 function classifyFiles(
   root: string,
   files: readonly string[],
 ): { library: boolean; projects: ProjectTarget[] } {
   const demos = loadDemoScenes(root);
+  const archived = archivedPrefixes(root);
   const projects = new Map<string, ProjectTarget>();
   let library = false;
   for (const file of files) {
+    if (archived.some((prefix) => file.startsWith(prefix))) {
+      continue;
+    }
     const target = projectFromFile(root, file, demos);
     if (target) {
       mergeTargets(projects, target);

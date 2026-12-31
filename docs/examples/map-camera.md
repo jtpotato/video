@@ -7,7 +7,7 @@ Map scenes use the photo lens as a perspective camera: world-anchored pins and p
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/map-camera.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/map-camera.ts --check
 bun packages/renderer/src/host/cli.ts examples/map-camera.ts --still 1
 ```
 

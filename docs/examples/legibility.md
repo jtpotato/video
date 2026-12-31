@@ -7,7 +7,7 @@ Contrast floor for dark basemaps, priority-ordered place labels, and shrink-then
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/legibility.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/legibility.ts --check
 bun packages/renderer/src/host/cli.ts examples/legibility.ts --still 1
 ```
 

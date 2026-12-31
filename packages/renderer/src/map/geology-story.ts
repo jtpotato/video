@@ -127,10 +127,6 @@ export type PeakLabelRow<K extends string = string> = readonly [
 export type GroundPlaceInput = GroundPlaceSpec | GroundPlaceRow;
 export type PeakLabelInput<K extends string = string> = PeakLabelSpec<K> | PeakLabelRow<K>;
 
-export type PlaceLabelSpec = GroundPlaceSpec;
-export type PlaceLabelRow = GroundPlaceRow;
-export type PlaceLabelInput = GroundPlaceInput;
-
 export type GeologyLabelsInput<K extends string = string> =
   | readonly GroundLabel[]
   | {

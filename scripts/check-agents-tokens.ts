@@ -1,3 +1,5 @@
+/** @layout Fails when AGENTS.md exceeds its token budget */
+
 import { readFileSync } from 'node:fs';
 
 import { getEncoding } from 'js-tiktoken';

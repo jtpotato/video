@@ -7,7 +7,7 @@ createFilmGrader() runs the Kodak 5219 look on WebGL2 with a thin-lens CoC bokeh
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/film-webgl.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/film-webgl.ts --check
 bun packages/renderer/src/host/cli.ts examples/film-webgl.ts --still 1
 ```
 

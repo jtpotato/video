@@ -7,7 +7,7 @@ mapStylePresets style every basemap layer; mixTheme blends between looks.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/theme-presets.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/theme-presets.ts --check
 bun packages/renderer/src/host/cli.ts examples/theme-presets.ts --still 1
 ```
 
