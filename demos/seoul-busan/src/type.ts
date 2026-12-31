@@ -1,16 +1,14 @@
 /** @layout Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale */
 
 import {
-  clamp01,
   easeInOutCubic,
-  easeOutCubic,
-  type Easing,
   type Frame,
   pointAlongRoute,
   type TextStyle,
   type Vec2,
 } from '@video/renderer';
 
+import { ramp } from './ease.ts';
 import { fonts, palette } from './theme.ts';
 import {
   clockMinutes,
@@ -82,15 +80,31 @@ const PLATE_LATIN: TextStyle = {
 };
 const HEADLIGHT_RADIUS = 660;
 
+function rgba(hex: string, alpha: number): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+const HEADLIGHT_STOPS: readonly (readonly [number, string])[] = [
+  [0, rgba(palette.accent, 0.12)],
+  [0.32, rgba(palette.accent, 0.045)],
+  [1, rgba(palette.accent, 0)],
+];
+
+const RIM_STOPS: readonly (readonly [number, string])[] = [
+  [0, 'rgba(126, 164, 214, 0.26)'],
+  [0.55, 'rgba(126, 164, 214, 0.06)'],
+  [1, 'rgba(126, 164, 214, 0)'],
+];
+
 interface RevealSpec {
   text: string;
   at: Vec2;
   style: TextStyle;
   progress: number;
-}
-
-function ramp(time: number, start: number, duration: number, ease: Easing = easeOutCubic): number {
-  return ease(clamp01((time - start) / duration));
 }
 
 function drawReveal(f: Frame, spec: RevealSpec): void {
@@ -172,14 +186,24 @@ export function drawHeadlight(f: Frame, trip: Trip): void {
   const ctx = f.ctx;
   const reach = HEADLIGHT_RADIUS;
   const pool = ctx.createRadialGradient(x, y, 0, x, y, reach);
-  pool.addColorStop(0, 'rgba(255, 183, 3, 0.12)');
-  pool.addColorStop(0.32, 'rgba(255, 170, 20, 0.045)');
-  pool.addColorStop(1, 'rgba(255, 150, 30, 0)');
+  for (const [offset, color] of HEADLIGHT_STOPS) {
+    pool.addColorStop(offset, color);
+  }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = pool;
   ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
   ctx.restore();
+}
+
+export function drawRim(f: Frame): void {
+  f.gradient({
+    type: 'linear',
+    from: [f.width, 0],
+    to: [f.width * 0.18, f.height],
+    stops: RIM_STOPS,
+    blend: 'soft-light',
+  });
 }
 
 export function drawRoute(f: Frame, trip: Trip): void {
@@ -215,14 +239,17 @@ function callAlpha(f: Frame, stop: TripStop): number {
   if (!stop.call) {
     return 0;
   }
-  const arrive = ramp(f.time, stop.time - 1.25, 0.45);
+  const arrive = ramp(f.time, stop.time - 1.25, 0.25);
   const leave = ramp(f.time, stop.time + 0.45, 0.55, easeInOutCubic);
   return arrive * (1 - leave);
 }
 
 function labelAlpha(f: Frame, stop: TripStop): number {
   const base = ramp(f.time, cues.trace, 0.8) * (1 - ramp(f.time, cues.finale, 0.5));
-  return base * (1 - callAlpha(f, stop));
+  if (!stop.call) {
+    return base;
+  }
+  return base * (1 - ramp(f.time, stop.time - 1.45, 0.2));
 }
 
 function edgeFade(x: number, y: number): number {

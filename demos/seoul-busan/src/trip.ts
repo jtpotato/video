@@ -9,9 +9,9 @@ import {
 } from '@video/renderer';
 
 export const cues = timeline({
-  title: 0.5,
-  rule: 1.05,
-  trace: 1.7,
+  title: 0.2,
+  rule: 0.75,
+  trace: 1.45,
   push: 3.4,
   titleOut: 3.8,
   readout: 4.2,
@@ -21,7 +21,6 @@ export const cues = timeline({
 });
 
 export interface StopSpec {
-  key: string;
   label: string;
   korean: string;
   latin: string;
@@ -31,7 +30,6 @@ export interface StopSpec {
 
 export const STOP_SPECS: readonly StopSpec[] = [
   {
-    key: 'seoul',
     label: 'SEOUL',
     korean: '서울',
     latin: 'SEOUL',
@@ -39,7 +37,6 @@ export const STOP_SPECS: readonly StopSpec[] = [
     at: [126.97116, 37.55377],
   },
   {
-    key: 'daejeon',
     label: 'DAEJEON',
     korean: '대전',
     latin: 'DAEJEON',
@@ -47,7 +44,6 @@ export const STOP_SPECS: readonly StopSpec[] = [
     at: [127.43611, 36.33054],
   },
   {
-    key: 'dongdaegu',
     label: 'DAEGU',
     korean: '동대구',
     latin: 'DONGDAEGU',
@@ -55,7 +51,6 @@ export const STOP_SPECS: readonly StopSpec[] = [
     at: [128.63003, 35.87993],
   },
   {
-    key: 'busan',
     label: 'BUSAN',
     korean: '부산',
     latin: 'BUSAN',

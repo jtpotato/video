@@ -25,6 +25,7 @@ import {
   drawOutro,
   drawProgressRule,
   drawReadout,
+  drawRim,
   drawRoute,
 } from './type.ts';
 
@@ -35,6 +36,7 @@ interface Stage {
 
 function compose(f: Frame, stage: Stage): void {
   stage.map(f);
+  drawRim(f);
   drawHeadlight(f, stage.trip);
   drawRoute(f, stage.trip);
   drawHead(f, stage.trip);

@@ -65,7 +65,8 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── route.ts                 # Demo datasets: Gyeongbu KTX route and Natural Earth land for the corridor map
-│   │   │   ├── camera.ts                    # Seoul–Busan camera: a 90 mm lens framing, a cubic-bezier focus pull, and a slow follow
+│   │   │   ├── camera.ts                    # Seoul–Busan camera: 90 mm lens framing where focus distance sets the zoom, cubic-bezier moved
+│   │   │   ├── ease.ts                      # Seoul–Busan easing: the cubic-bezier camera curve and a clamped ramp shared by camera and type
 │   │   │   ├── theme.ts                     # Seoul–Busan demo palette, type stack, and editorial theme
 │   │   │   ├── trip.ts                      # Seoul–Busan journey: KTX path, stop fractions, and progress timing
 │   │   │   ├── type.ts                      # Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale
