@@ -198,12 +198,8 @@ interface EarthScene extends EarthGeom {
   day?: TexView;
   night?: TexView;
   emitter: Float32Array;
-  temp: Float32Array;
-  blurred: Float32Array;
   bloomW: number;
-  bloomH: number;
   bloomGain: number;
-  bloomRow: BloomRow;
   gridW: number;
   gridH: number;
   plan: CellPlan;
@@ -791,7 +787,12 @@ function planCell(scene: EarthScene, gi: number): boolean {
 function shadeDayPlan(scene: EarthScene): void {
   const plan = scene.plan;
   const range = scene.dayRange;
-  edgeSpan(range, plan, true, DAY_EDGE);
+  if (scene.night === undefined) {
+    range.a = 0;
+    range.b = plan.len;
+  } else {
+    edgeSpan(range, plan, true, DAY_EDGE);
+  }
   if (range.b <= range.a) {
     return;
   }
@@ -1059,7 +1060,7 @@ function makeBloomRow(width: number): BloomRow {
 }
 
 function applyBloom(scene: EarthScene, slot: EarthSlot): void {
-  const row = scene.bloomRow;
+  const row = slot.bloomRow;
   for (let er = 0; er < slot.bloomH; er++) {
     const rr = er * 2;
     if (rr >= scene.rh) {
@@ -1191,12 +1192,8 @@ function createScene(parts: SceneParts): EarthScene {
     day: makeView(dayTex, luts.day, grid.w, grid.h),
     night: makeView(nightTex, luts.night, grid.w, grid.h),
     emitter: options.night && fallback(options.bloom, 0) > 0 ? slot.emitter : EMPTY,
-    temp: slot.temp,
-    blurred: slot.blurred,
     bloomW: slot.bloomW,
-    bloomH: slot.bloomH,
     bloomGain: fallback(options.bloom, 0),
-    bloomRow: slot.bloomRow,
     gridW: grid.w,
     gridH: grid.h,
     plan: { gi: 0, start: 0, len: 0, cs0: 0, scs: 0, day: false, night: false },

@@ -433,15 +433,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1245)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1242)
 - `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L54)
 - `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L66)
 - `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L36)
 - `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L31)
 - `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L42)
 - `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L38)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L276)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L256)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L272)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L252)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -1037,14 +1037,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
-- `function accentRule( f: Frame, rect: [number, number, number, number], style: ShapeStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L63)
-- `const demoKit` — [src](../../packages/renderer/src/presets/demoKit.ts#L12)
-- `function demoTheme(overrides: Partial<Theme> = {}): Partial<Theme>` — [src](../../packages/renderer/src/presets/demoKit.ts#L41)
-- `function heroText(f: Frame, text: string, at: Vec2, style: TextStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L71)
-- `function labelPlate( f: Frame, text: string, at: Vec2, options: LabelPlateOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L468)
-- `interface LabelPlateOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L171)
-- `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L136)
-- `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L83)
+- `function accentRule( f: Frame, rect: [number, number, number, number], style: ShapeStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L62)
+- `const demoKit` — [src](../../packages/renderer/src/presets/demoKit.ts#L11)
+- `function demoTheme(overrides: Partial<Theme> = {}): Partial<Theme>` — [src](../../packages/renderer/src/presets/demoKit.ts#L40)
+- `function heroText(f: Frame, text: string, at: Vec2, style: TextStyle = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L70)
+- `function labelPlate( f: Frame, text: string, at: Vec2, options: LabelPlateOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L476)
+- `interface LabelPlateOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L170)
+- `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L135)
+- `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L82)
 
 ## `@video/renderer/preview`
 

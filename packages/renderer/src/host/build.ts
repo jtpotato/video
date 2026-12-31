@@ -22,7 +22,7 @@ function copyDataCaches(root: string, outdir: string): void {
   const target = resolve(outdir, 'src/data');
   mkdirSync(target, { recursive: true });
   for (const name of readdirSync(dataDir)) {
-    if (name.endsWith('.json')) {
+    if (!name.endsWith('.ts')) {
       cpSync(resolve(dataDir, name), resolve(target, name));
     }
   }

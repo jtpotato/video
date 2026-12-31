@@ -4,7 +4,6 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { createOffscreenSurface, platformEpoch } from '../core/platform.ts';
 import { blurCanvasRegion } from '../draw/blur.ts';
-import type { Paint } from '../draw/paint.ts';
 import { roundedRectPath, type ShapeStyle } from '../draw/shapes.ts';
 import { drawText, type TextStyle } from '../draw/text.ts';
 import type { Theme } from '../draw/theme.ts';
@@ -192,9 +191,9 @@ function alignOffset(align: 'left' | 'center' | 'right', width: number): number 
 function labelPlateStyle(options: LabelPlateOptions): TextStyle {
   const { palette, fonts } = demoKit;
   return {
-    font: options.font ?? fonts.mono,
-    size: options.size ?? demoKit.type.label,
-    weight: 500,
+    fontFamily: options.font ?? fonts.mono,
+    fontSize: options.size ?? demoKit.type.label,
+    fontWeight: 500,
     color: options.color ?? palette.paper,
     baseline: 'middle',
     letterSpacing: options.letterSpacing ?? 1.5,
@@ -216,6 +215,14 @@ const PLATE_SHADOW_OFFSET_Y = 6;
 const PLATE_SHADOW_COLOR = 'rgba(0, 0, 0, 0.35)';
 let plateSpritePixels = 0;
 let plateSpriteEpoch = -1;
+let plateBuildTime = -1;
+let plateBuilds = 0;
+const MAX_PLATE_BUILDS_PER_FRAME = 8;
+
+function fontsLoaded(): boolean {
+  const doc = (globalThis as { document?: { fonts?: { status?: string } } }).document;
+  return doc?.fonts?.status === undefined || doc.fonts.status === 'loaded';
+}
 
 interface PlateBox {
   x: number;
@@ -275,20 +282,6 @@ function paintPlateChrome(
   ctx.restore();
 }
 
-function paintKey(value: Paint | undefined): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function firstDefined(
-  first: string | number | undefined,
-  second: string | number | undefined,
-): string {
-  if (first !== undefined) {
-    return String(first);
-  }
-  return second === undefined ? '' : String(second);
-}
-
 function plateSpriteKey(
   text: string,
   style: TextStyle,
@@ -297,11 +290,11 @@ function plateSpriteKey(
 ): string {
   return [
     text,
-    firstDefined(style.font, style.fontFamily),
-    firstDefined(style.size, style.fontSize),
-    firstDefined(style.weight, style.fontWeight),
-    paintKey(style.color),
-    firstDefined(style.letterSpacing, undefined),
+    style.fontFamily ?? '',
+    style.fontSize ?? '',
+    style.fontWeight ?? '',
+    typeof style.color === 'string' ? style.color : '',
+    style.letterSpacing ?? '',
     box.width.toFixed(2),
     box.height,
     box.radius,
@@ -359,12 +352,16 @@ function storePlateSprite(key: string, sprite: PlateSprite): void {
   plateSpritePixels += sprite.pixels;
 }
 
-function plateSprite(
-  text: string,
-  style: TextStyle,
-  box: PlateBox,
-  options: LabelPlateOptions,
-): PlateSprite | undefined {
+interface PlateQuery {
+  time: number;
+  text: string;
+  style: TextStyle;
+  box: PlateBox;
+  options: LabelPlateOptions;
+}
+
+function plateSprite(query: PlateQuery): PlateSprite | undefined {
+  const { time, text, style, box, options } = query;
   if (platformEpoch() !== plateSpriteEpoch) {
     PLATE_SPRITES.clear();
     plateSpritePixels = 0;
@@ -373,7 +370,18 @@ function plateSprite(
   const key = plateSpriteKey(text, style, box, options);
   const hit = PLATE_SPRITES.get(key);
   if (hit) {
+    PLATE_SPRITES.delete(key);
+    PLATE_SPRITES.set(key, hit);
     return hit;
+  }
+  if (time === plateBuildTime) {
+    if (plateBuilds >= MAX_PLATE_BUILDS_PER_FRAME) {
+      return undefined;
+    }
+    plateBuilds++;
+  } else {
+    plateBuildTime = time;
+    plateBuilds = 1;
   }
   return buildPlateSprite({ key, text, style, box, options });
 }
@@ -473,10 +481,16 @@ export function labelPlate(
 ): void {
   const style = labelPlateStyle(options);
   const box = plateGeometry(f, text, at, { style, align: options.align ?? 'left' });
-  const sprite = canvasPlate(f) ? plateSprite(text, style, box, options) : undefined;
+  const sprite =
+    canvasPlate(f) && fontsLoaded()
+      ? plateSprite({ time: f.time, text, style, box, options })
+      : undefined;
   if (!sprite) {
     fallbackPlate({ f, text, at, box, style, options });
     return;
+  }
+  if (f.record) {
+    f.text(text, box.x + box.width / 2, at[1], { ...style, alpha: 0 });
   }
   blurPlateBackdrop(f, box);
   blitPlateSprite(f, sprite, box, options.alpha);
