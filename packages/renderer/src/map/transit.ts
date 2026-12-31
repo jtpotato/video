@@ -5,6 +5,7 @@ import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { Draw, TimeRef } from '../core/scene.ts';
 import { attachSources, isAttributed, type SourcedDraw } from '../draw/attribution.ts';
+import { drawFitBox, type FitBoxLine, type FitBoxOptions, measureFitBox } from '../draw/fit-box.ts';
 import {
   drawLabel,
   type LabelAnchor,
@@ -195,88 +196,104 @@ export interface StationCodeStyle {
   fontWeight?: number | string;
   fontFamily?: string;
   paddingX?: number;
+  paddingY?: number;
   minWidth?: number;
   heightRatio?: number;
   radius?: number;
 }
 
-interface ResolvedCodeBadge {
+interface CodeChipStyle {
   fontSize: number;
   fontWeight: number | string;
   fontFamily: string;
-  width: number;
-  height: number;
+  paddingX: number;
+  paddingY: number;
+  minWidth: number;
+  minHeight: number;
+  radius: number;
   fill: string;
   stroke?: string;
   lineWidth: number;
   color: string;
-  radius: number;
 }
 
-interface CodeGeometry {
-  fontSize: number;
-  fontWeight: number | string;
-  fontFamily: string;
-  width: number;
-  height: number;
+function codeChipHeight(style: StationCodeStyle | undefined, scale: number): number {
+  const fontSize = (style?.fontSize ?? 20) * scale;
+  const ratio = Math.round(fontSize * (style?.heightRatio ?? 1.7));
+  const padded = fontSize * 1.2 + (style?.paddingY ?? 0) * scale * 2;
+  return Math.max(ratio, padded);
 }
 
-function codeGeometry(frame: Frame, options: StationOptions, scale: number): CodeGeometry {
-  const style = options.codeStyle ?? {};
-  const fontSize = (style.fontSize ?? 20) * scale;
-  const fontWeight = style.fontWeight ?? 700;
-  const fontFamily = style.fontFamily ?? frame.theme.fontMono;
-  const width = Math.max(
-    (style.minWidth ?? 56) * scale,
-    frame.measureText(options.code!, { fontSize, fontWeight, fontFamily }) +
-      (style.paddingX ?? 26) * scale,
-  );
+function codeScaled(value: number | undefined, fallback: number, scale: number): number {
+  return (value ?? fallback) * scale;
+}
+
+function codeChipColors(
+  frame: Frame,
+  style: StationCodeStyle,
+  color: string,
+  scale: number,
+): Pick<CodeChipStyle, 'fill' | 'stroke' | 'lineWidth' | 'color'> {
   return {
-    fontSize,
-    fontWeight,
-    fontFamily,
-    width,
-    height: Math.round(fontSize * (style.heightRatio ?? 1.7)),
+    fill: style.fill ?? color,
+    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
+    lineWidth: codeScaled(style.lineWidth, 1.5, scale),
+    color: style.color ?? frame.theme.background,
   };
 }
 
-function resolveCodeBadge(
+function codeChipStyle(
   frame: Frame,
   options: StationOptions,
   color: string,
   scale: number,
-): ResolvedCodeBadge {
+): CodeChipStyle {
   const style = options.codeStyle ?? {};
   return {
-    ...codeGeometry(frame, options, scale),
-    fill: style.fill ?? color,
-    stroke: style.stroke,
-    lineWidth: (style.lineWidth ?? 1.5) * scale,
-    color: style.color ?? frame.theme.background,
-    radius: (style.radius ?? 9) * scale,
+    fontSize: codeScaled(style.fontSize, 20, scale),
+    fontWeight: style.fontWeight ?? 700,
+    fontFamily: style.fontFamily ?? frame.theme.fontMono,
+    paddingX: codeScaled(style.paddingX, 13, scale),
+    paddingY: codeScaled(style.paddingY, 0, scale),
+    minWidth: codeScaled(style.minWidth, 56, scale),
+    minHeight: codeChipHeight(style, scale),
+    radius: codeScaled(style.radius, 9, scale),
+    ...codeChipColors(frame, style, color, scale),
+  };
+}
+
+function codeChipOptions(style: CodeChipStyle): FitBoxOptions {
+  return {
+    paddingX: style.paddingX,
+    paddingY: style.paddingY,
+    minWidth: style.minWidth,
+    minHeight: style.minHeight,
+    radius: style.radius,
+    fill: style.fill,
+    ...(style.stroke === undefined ? {} : { stroke: style.stroke, lineWidth: style.lineWidth }),
   };
 }
 
 function drawCodeBadge(frame: Frame, draw: StationDraw): void {
   const { at, radius, color, options, scale } = draw;
-  const [x, y] = at;
-  const badge = resolveCodeBadge(frame, options, color, scale);
-  const cx = x + radius * 0.7 + badge.width / 2;
-  const cy = y - radius * 0.7 - badge.height / 2;
-  frame.roundedRect(
-    [cx - badge.width / 2, cy - badge.height / 2, badge.width, badge.height],
-    badge.radius,
-    {
-      fill: badge.fill,
-      ...(badge.stroke ? { stroke: badge.stroke, lineWidth: badge.lineWidth } : {}),
+  const style = codeChipStyle(frame, options, color, scale);
+  const content: FitBoxLine = {
+    text: options.code!,
+    style: {
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      fontFamily: style.fontFamily,
+      color: style.color,
     },
+  };
+  const fitOptions = codeChipOptions(style);
+  const layout = measureFitBox(frame, content, fitOptions);
+  drawFitBox(
+    frame,
+    [at[0] + radius * 0.7, at[1] - radius * 0.7 - layout.height],
+    content,
+    fitOptions,
   );
-  frame.text(options.code!, cx, cy, {
-    fontSize: badge.fontSize,
-    weight: badge.fontWeight,
-    fontFamily: badge.fontFamily,
-    color: badge.color,
-  });
 }
 
 export type StationLabel = StopLabel;
@@ -309,10 +326,9 @@ export interface StationLabelAnchorOptions extends StationBadge {
 
 function stationAnchor(options: StationBadge, at: Vec2, scale: number): LabelAnchor {
   const radius = (options.radius ?? 13) * scale;
-  const codeHeight = options.code
-    ? Math.round((options.codeStyle?.fontSize ?? 20) * scale * 1.7)
-    : 0;
-  const top = options.code ? Math.max(radius, radius * 0.7 + codeHeight) : radius;
+  const top = options.code
+    ? Math.max(radius, radius * 0.7 + codeChipHeight(options.codeStyle, scale))
+    : radius;
   return { at, top };
 }
 

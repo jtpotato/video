@@ -4,6 +4,7 @@ import type {
   Camera,
   DesignSystem,
   DesignTypeRole,
+  FitBoxOptions,
   Frame,
   LonLat,
   PinStyle,
@@ -127,7 +128,7 @@ function scaledCodeStyle(design: DesignSystem | undefined, factor: number): Stat
   return {
     ...base,
     fontSize: (base.fontSize ?? 20) * factor,
-    paddingX: (base.paddingX ?? 26) * factor,
+    paddingX: (base.paddingX ?? 13) * factor,
     minWidth: (base.minWidth ?? 56) * factor,
     lineWidth: (base.lineWidth ?? 1.5) * factor,
     radius: (base.radius ?? 9) * factor,
@@ -179,7 +180,7 @@ function codeChipStyle(frame: Frame, design: DesignSystem | undefined): Resolved
     fontSize: pick(style.fontSize, 20),
     fontWeight: pick(style.fontWeight, 700),
     fontFamily: pick(style.fontFamily, frame.theme.fontMono),
-    paddingX: pick(style.paddingX, 26),
+    paddingX: pick(style.paddingX, 13),
     minWidth: pick(style.minWidth, 56),
     heightRatio: pick(style.heightRatio, 1.7),
     radius: pick(style.radius, 9),
@@ -194,21 +195,31 @@ function drawCodeChip(
   const style = codeChipStyle(frame, options.design);
   const factor = options.scale * spec.factor;
   const fontSize = style.fontSize * factor;
-  const font = { fontSize, weight: style.fontWeight, fontFamily: style.fontFamily };
-  const width = Math.max(
-    style.minWidth * factor,
-    frame.measureText(spec.text, font) + style.paddingX * factor,
-  );
-  const height = Math.round(fontSize * style.heightRatio);
-  const x = frame.width / 2 - width / 2;
-  const y = frame.height / 2 - height / 2;
-  frame.roundedRect([x, y, width, height], style.radius * factor, {
+  const content = {
+    text: spec.text,
+    style: {
+      fontSize,
+      weight: style.fontWeight,
+      fontFamily: style.fontFamily,
+      color: style.color,
+    },
+  };
+  const fitOptions = {
+    paddingX: style.paddingX * factor,
+    minWidth: style.minWidth * factor,
+    minHeight: Math.round(fontSize * style.heightRatio),
+    radius: style.radius * factor,
     fill: style.fill,
     ...(style.stroke === undefined
       ? {}
       : { stroke: style.stroke, lineWidth: style.lineWidth * factor }),
-  });
-  frame.text(spec.text, x + width / 2, y + height / 2, { ...font, color: style.color });
+  };
+  const layout = frame.measureFitBox(content, fitOptions);
+  frame.fitBox(
+    [frame.width / 2 - layout.width / 2, frame.height / 2 - layout.height / 2],
+    content,
+    fitOptions,
+  );
 }
 
 function codeChipVariant(spec: { text: string; factor: number }) {
@@ -302,6 +313,36 @@ function pillEntries(frame: Frame, design: DesignSystem | undefined): PillEntry[
   }));
 }
 
+interface PillCard {
+  x: number;
+  y: number;
+  gap: number;
+  cardPad: number;
+}
+
+interface SpecimenPillLayout {
+  card: PillCard;
+  fitOptions: (colour: string) => FitBoxOptions;
+}
+
+function drawSpecimenPills(
+  frame: Frame,
+  entries: readonly PillEntry[],
+  style: TextStyle,
+  layout: SpecimenPillLayout,
+): void {
+  const { card } = layout;
+  let cursor = card.x + card.cardPad;
+  for (const entry of entries) {
+    const drawn = frame.fitBox(
+      [cursor, card.y + card.cardPad],
+      { text: entry.label, style },
+      layout.fitOptions(entry.colour),
+    );
+    cursor += drawn.width + card.gap;
+  }
+}
+
 function drawPillStrip(
   frame: Frame,
   options: SpecimenOptions,
@@ -318,27 +359,24 @@ function drawPillStrip(
   const padX = 18 * factor;
   const gap = 10 * factor;
   const cardPad = 12 * factor;
-  const widths = entries.map((entry) => frame.measureText(entry.label, style) + padX * 2);
+  const fitOptions = (colour: string) => ({
+    paddingX: padX,
+    minHeight: pillHeight,
+    radius: pillRadius,
+    fill: colour,
+  });
+  const widths = entries.map(
+    (entry) => frame.measureFitBox({ text: entry.label, style }, fitOptions(entry.colour)).width,
+  );
   const total =
     widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, entries.length - 1);
   const width = total + cardPad * 2;
   const height = pillHeight + cardPad * 2;
   const x = (frame.width - width) / 2;
   const y = (frame.height - height) / 2;
-  frame.plate([x, y, width, height], {}, () => {
-    let cursor = x + cardPad;
-    for (const [index, entry] of entries.entries()) {
-      const pillWidth = widths[index] ?? padX * 2;
-      frame.roundedRect([cursor, y + cardPad, pillWidth, pillHeight], pillRadius, {
-        fill: entry.colour,
-      });
-      frame.text(entry.label, cursor + pillWidth / 2, y + cardPad + pillHeight / 2, {
-        ...style,
-        align: 'center',
-      });
-      cursor += pillWidth + gap;
-    }
-  });
+  frame.plate([x, y, width, height], {}, () =>
+    drawSpecimenPills(frame, entries, style, { card: { x, y, gap, cardPad }, fitOptions }),
+  );
 }
 
 function pillVariant(spec: { count?: number; factor: number }) {
