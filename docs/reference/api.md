@@ -1170,21 +1170,23 @@ Entry: `packages/renderer/src/host/benchmark.ts`
 
 ### `packages/renderer/src/host/benchmark.ts`
 
-- `interface BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L15)
-- `interface BenchmarkOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L21)
-- `interface BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L47)
-- `interface BenchmarkResult` — [src](../../packages/renderer/src/host/benchmark.ts#L38)
-- `interface BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L28)
-- `function benchmarkVideo(video: VideoSpec): BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L193)
-- `function compareReports( current: BenchmarkReport, baseline: BenchmarkReport): ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L201)
-- `interface ComparisonEntry` — [src](../../packages/renderer/src/host/benchmark.ts#L54)
-- `interface ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L62)
-- `function defaultBenchmarks(): BenchmarkCase[]` — [src](../../packages/renderer/src/host/benchmark.ts#L197)
-- `function formatComparison(comparison: ComparisonReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L263)
-- `function formatReport(report: BenchmarkReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L244)
-- `interface ResolvedOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L69)
-- `function runBenchmarks( cases: BenchmarkCase[], options: BenchmarkOptions = {}): BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L178)
-- `function summarize(values: number[]): BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L89)
+- `interface BenchLockOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L17)
+- `interface BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L93)
+- `interface BenchmarkOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L99)
+- `interface BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L125)
+- `interface BenchmarkResult` — [src](../../packages/renderer/src/host/benchmark.ts#L116)
+- `interface BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L106)
+- `function benchmarkVideo(video: VideoSpec): BenchmarkCase` — [src](../../packages/renderer/src/host/benchmark.ts#L271)
+- `function compareReports( current: BenchmarkReport, baseline: BenchmarkReport): ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L279)
+- `interface ComparisonEntry` — [src](../../packages/renderer/src/host/benchmark.ts#L132)
+- `interface ComparisonReport` — [src](../../packages/renderer/src/host/benchmark.ts#L140)
+- `function defaultBenchmarks(): BenchmarkCase[]` — [src](../../packages/renderer/src/host/benchmark.ts#L275)
+- `function formatComparison(comparison: ComparisonReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L341)
+- `function formatReport(report: BenchmarkReport): string` — [src](../../packages/renderer/src/host/benchmark.ts#L322)
+- `interface ResolvedOptions` — [src](../../packages/renderer/src/host/benchmark.ts#L147)
+- `function runBenchmarks( cases: BenchmarkCase[], options: BenchmarkOptions = {}): BenchmarkReport` — [src](../../packages/renderer/src/host/benchmark.ts#L256)
+- `function summarize(values: number[]): BenchmarkStats` — [src](../../packages/renderer/src/host/benchmark.ts#L167)
+- `async function withBenchLock<T>( fn: () => Promise<T> | T, options: BenchLockOptions = {}): Promise<T>` — [src](../../packages/renderer/src/host/benchmark.ts#L62)
 
 ## `@video/renderer/testing`
 

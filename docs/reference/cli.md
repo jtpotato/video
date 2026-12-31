@@ -60,7 +60,7 @@ Usage: bun packages/renderer/src/host/cli.ts init <name> [--port n]
 ### `bench` — `bun run bench`
 
 ```text
-Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--json]
+Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]
 ```
 
 | Option | Description |

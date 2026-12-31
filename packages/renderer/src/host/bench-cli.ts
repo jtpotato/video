@@ -15,6 +15,7 @@ import {
   formatComparison,
   formatReport,
   runBenchmarks,
+  withBenchLock,
 } from './benchmark.ts';
 import { BENCH_CLI_USAGE } from './cli-flags.ts';
 import { renderVideo } from './render.ts';
@@ -28,6 +29,7 @@ interface BenchArgs {
   filter?: string[];
   video?: string;
   json: boolean;
+  lock: boolean;
 }
 
 function numberArg(value: string, flag: string): number {
@@ -76,10 +78,13 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--scale': numFlag('--scale', (args, value) => {
     args.options.scale = value;
   }),
+  '--no-lock': (args) => {
+    args.lock = false;
+  },
 };
 
 function parseArgs(argv: string[]): BenchArgs {
-  const args: BenchArgs = { options: {}, json: false };
+  const args: BenchArgs = { options: {}, json: false, lock: true };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]!;
     if (flag === '--json') {
@@ -152,16 +157,25 @@ function saveReport(report: BenchmarkReport, path: string): void {
 
 const args = parseArgs(process.argv.slice(2));
 const available = defaultBenchmarks();
-let pipeline: string | undefined;
+let videoCase: { entryPath: string; video: VideoSpec } | undefined;
 if (args.video) {
-  const { entryPath, video } = await loadVideo(args.video);
-  available.push(benchmarkVideo(video));
-  if (video.look !== undefined && !args.json) {
-    pipeline = await measurePipeline(entryPath, video);
-  }
+  videoCase = await loadVideo(args.video);
+  available.push(benchmarkVideo(videoCase.video));
 }
 const cases = selectCases(available, args.filter);
-const report = runBenchmarks(cases, args.options);
+const measure = async (): Promise<{ report: BenchmarkReport; pipeline?: string }> => {
+  const report = runBenchmarks(cases, args.options);
+  const pipeline =
+    videoCase && videoCase.video.look !== undefined && !args.json
+      ? await measurePipeline(videoCase.entryPath, videoCase.video)
+      : undefined;
+  return { report, pipeline };
+};
+const { report, pipeline } = args.lock
+  ? await withBenchLock(measure, {
+      onWait: () => console.log('waiting for bench slot'),
+    })
+  : await measure();
 const baseline = args.baseline ? loadBaseline(resolve(args.baseline)) : undefined;
 const comparison = baseline ? compareReports(report, baseline) : undefined;
 if (args.save) {
