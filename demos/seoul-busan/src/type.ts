@@ -158,19 +158,19 @@ function drawOpeningCopy(f: Frame, trip: Trip): void {
   const x = MARGIN_X;
   f.text('GYEONGBU HIGH-SPEED LINE', x + 4, 340, {
     ...EYEBROW,
-    alpha: f.tween(cues.title - 0.2, 0.35),
+    alpha: f.tween(cues.title - 0.3, 0.35),
   });
   drawReveal(f, {
     text: 'Seoul',
     at: [x - 4, 588],
     style: { ...DISPLAY, size: 208 },
-    progress: f.tween(cues.title - 0.2, 0.4),
+    progress: f.tween(cues.title - 0.3, 0.4),
   });
   drawReveal(f, {
     text: 'Busan',
     at: [x - 4, 766],
     style: { ...DISPLAY, size: 208 },
-    progress: f.tween(cues.title - 0.08, 0.55),
+    progress: f.tween(cues.title - 0.18, 0.55),
   });
   drawRule(f, { x: x + 4, y: 810, width: 620, progress: f.tween(cues.rule, 0.7) });
   drawCaption(f, {
