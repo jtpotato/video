@@ -226,10 +226,10 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/core/image.ts`
 
 - `type ImageSource` — [src](../../packages/renderer/src/core/image.ts#L3)
-- `async function loadImage(source: ImageSource): Promise<CanvasImageSource>` — [src](../../packages/renderer/src/core/image.ts#L26)
-- `async function loadOptionalImage( source: ImageSource, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L46)
-- `async function loadProjectImage( name: string, metaUrl: string | URL, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L38)
-- `interface OptionalImageOptions` — [src](../../packages/renderer/src/core/image.ts#L33)
+- `async function loadImage(source: ImageSource): Promise<CanvasImageSource>` — [src](../../packages/renderer/src/core/image.ts#L40)
+- `async function loadOptionalImage( source: ImageSource, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L60)
+- `async function loadProjectImage( name: string, metaUrl: string | URL, options: OptionalImageOptions = {}): Promise<CanvasImageSource | undefined>` — [src](../../packages/renderer/src/core/image.ts#L52)
+- `interface OptionalImageOptions` — [src](../../packages/renderer/src/core/image.ts#L47)
 
 ### `packages/renderer/src/core/interpolate.ts`
 
