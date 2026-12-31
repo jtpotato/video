@@ -4,6 +4,7 @@ import {
   defineScene,
   earth,
   easeOutCubic,
+  easeOutQuad,
   filmLook,
   type Frame,
   type Layer,
@@ -55,7 +56,7 @@ function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer
   const shot = (f: Frame) => shotAt(reel, f.time);
   return [
     (f: Frame) => f.clear(INK),
-    (f: Frame) => drawStars(f, 0.55 + 0.45 * f.tween(0.2, 1.6)),
+    (f: Frame) => drawStars(f, 0.55 + 0.45 * f.tween(0.1, 0.9)),
     earth({
       day: textures?.day,
       night: textures?.night,
@@ -65,7 +66,7 @@ function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer
       y: CY,
       tilt: ROLL,
       sun: (f: Frame) => [shot(f).sunLon, shot(f).sunLat],
-      alpha: (f: Frame) => 0.18 + 0.82 * f.tween(0, 1.8, easeOutCubic),
+      alpha: (f: Frame) => 0.18 + 0.82 * f.tween(0, 1.0, easeOutQuad),
       nightGain: 1.05,
       bloom: 0.3,
     }),
@@ -96,6 +97,10 @@ export default defineScene({
       duration: END,
       theme: { background: INK, foreground: PAPER, accent: AMBER },
       look: filmLook(),
+      holds: [
+        [cues.title, ['sweep', 0.15]],
+        [['top', 1.8], END],
+      ],
       render: filmLayers(buildReel(rows, cues.sweep, cues.top), textures),
     }),
 });
