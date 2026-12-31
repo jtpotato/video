@@ -7,7 +7,7 @@ A places() fixture renders as population-scaled points and labels over the bundl
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/places.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/places.ts --check
 bun packages/renderer/src/host/cli.ts examples/places.ts --still 1
 ```
 

@@ -7,7 +7,7 @@ photograph() derives FOV from focal length and sensor, photoMapCamera() and phot
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/photo-look.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/photo-look.ts --check
 bun packages/renderer/src/host/cli.ts examples/photo-look.ts --still 1
 ```
 

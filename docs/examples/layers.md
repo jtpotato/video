@@ -7,7 +7,7 @@ Primitive layers grouped with staggered enter/exit transitions.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/layers.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/layers.ts --check
 bun packages/renderer/src/host/cli.ts examples/layers.ts --still 1
 ```
 

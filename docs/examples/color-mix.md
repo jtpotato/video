@@ -7,7 +7,7 @@ mixColor() blends hex, rgb()/rgba(), hsl() and named colours and preserves alpha
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/color-mix.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/color-mix.ts --check
 bun packages/renderer/src/host/cli.ts examples/color-mix.ts --still 1
 ```
 

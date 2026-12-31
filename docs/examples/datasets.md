@@ -7,7 +7,7 @@ datasets(import.meta.url).worldMap() is lazy, bundled, attributed, and provenanc
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/datasets.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/datasets.ts --check
 bun packages/renderer/src/host/cli.ts examples/datasets.ts --still 1
 ```
 

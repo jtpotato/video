@@ -171,11 +171,6 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     description: 'Explicit contact-sheet sample times in seconds, comma-separated.',
   },
   {
-    flag: '--verify-scale',
-    value: 'n',
-    description: 'Deprecated: ignored; `--check` always renders full resolution.',
-  },
-  {
     flag: '--no-sweep',
     description: 'With --check, skip the full-frame temporal/contrast sweep (sampled frames only).',
   },

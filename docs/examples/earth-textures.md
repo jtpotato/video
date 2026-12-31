@@ -7,7 +7,7 @@ Perspective globe shaded from synthetic day and night equirectangular rasters on
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/earth-textures.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/earth-textures.ts --check
 bun packages/renderer/src/host/cli.ts examples/earth-textures.ts --still 1
 ```
 

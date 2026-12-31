@@ -1,0 +1,201 @@
+/** @layout Cheap lint checks for project rules that were previously prose-only */
+
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+const SCAN_DIRS = [
+  'packages/renderer/src',
+  'packages/data/src',
+  'scripts',
+  'demos',
+  'videos/south-korea',
+  'videos/singapore',
+  'videos/map-starter',
+  'videos/genshin-visions-port',
+  'examples',
+  'tests',
+];
+
+const LAYOUT_DIRS = [
+  'packages/renderer/src',
+  'packages/data/src',
+  'scripts',
+  'demos',
+  'videos/south-korea',
+  'videos/singapore',
+  'videos/map-starter',
+  'examples',
+];
+
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'output', '.cache', '.bun-cache']);
+
+const RENDER_DIRS = [
+  'packages/renderer/src/core',
+  'packages/renderer/src/draw',
+  'packages/renderer/src/layers',
+  'packages/renderer/src/map',
+  'packages/renderer/src/design',
+  'packages/renderer/src/presets',
+  'demos',
+  'videos/south-korea',
+  'videos/singapore',
+  'videos/map-starter',
+  'examples',
+];
+
+interface Issue {
+  file: string;
+  message: string;
+}
+
+function isSkipped(rel: string): boolean {
+  if (rel.endsWith('.generated.ts')) {
+    return true;
+  }
+  return rel.split('/').some((part) => SKIP_DIRS.has(part));
+}
+
+function walkTs(dir: string, out: string[]): void {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    const rel = relative(ROOT, full);
+    if (isSkipped(rel)) {
+      continue;
+    }
+    if (statSync(full).isDirectory()) {
+      walkTs(full, out);
+      continue;
+    }
+    if (name.endsWith('.ts')) {
+      out.push(rel);
+    }
+  }
+}
+
+function sourceFiles(dirs: readonly string[]): string[] {
+  const files: string[] = [];
+  for (const dir of dirs) {
+    walkTs(join(ROOT, dir), files);
+  }
+  return files;
+}
+
+function inDir(file: string, dir: string): boolean {
+  return file === dir || file.startsWith(`${dir}/`);
+}
+
+function read(rel: string): string {
+  return readFileSync(join(ROOT, rel), 'utf8');
+}
+
+function layoutIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    const head = read(file).split('\n').slice(0, 5).join('\n');
+    if (!/@layout\s+\S/.test(head)) {
+      issues.push({ file, message: 'missing @layout header comment' });
+    }
+  }
+  return issues;
+}
+
+function lineIssues(file: string, pattern: RegExp, message: string): Issue[] {
+  const issues: Issue[] = [];
+  const lines = read(file).split('\n');
+  lines.forEach((line, index) => {
+    if (pattern.test(line)) {
+      issues.push({ file: `${file}:${index + 1}`, message });
+    }
+  });
+  return issues;
+}
+
+function browserSafetyIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!file.startsWith('packages/renderer/src/') || inDir(file, 'packages/renderer/src/host')) {
+      continue;
+    }
+    issues.push(...lineIssues(file, /from ['"]node:/, 'Node builtin import outside src/host/'));
+    issues.push(
+      ...lineIssues(file, /from ['"]@video\/data/, 'renderer must not import @video/data'),
+    );
+  }
+  return issues;
+}
+
+function determinismIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!RENDER_DIRS.some((dir) => inDir(file, dir))) {
+      continue;
+    }
+    issues.push(...lineIssues(file, /Math\.random\(/, 'Math.random() at render time'));
+  }
+  return issues;
+}
+
+const FORBIDDEN: readonly { pattern: RegExp; message: string }[] = [
+  { pattern: /\.roundRect\(/, message: 'use draw/shapes.ts helpers instead of ctx.roundRect' },
+  { pattern: /eslint-disable/, message: 'refactor instead of eslint-disable' },
+  { pattern: /@ts-(?:ignore|expect-error)/, message: 'fix the type instead of suppressing it' },
+  {
+    pattern: /@deprecated\b/,
+    message: 'remove dead compatibility shims instead of deprecating them',
+  },
+];
+
+function forbiddenIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (file === 'scripts/lint-rules.ts') {
+      continue;
+    }
+    for (const rule of FORBIDDEN) {
+      issues.push(...lineIssues(file, rule.pattern, rule.message));
+    }
+  }
+  return issues;
+}
+
+function trackedIssues(): Issue[] {
+  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  const issues: Issue[] = [];
+  for (const file of tracked) {
+    if (/(^|\/)assets\//.test(file) || /\/src\/data\/[^/]+\.(json|png|jpe?g|webp)$/.test(file)) {
+      issues.push({ file, message: 'committed asset or regenerable data cache' });
+    }
+  }
+  return issues;
+}
+
+function report(issues: readonly Issue[]): number {
+  for (const issue of issues) {
+    console.error(`${issue.file}: ${issue.message}`);
+  }
+  return issues.length;
+}
+
+function main(): number {
+  const files = sourceFiles(SCAN_DIRS);
+  const issues = [
+    ...layoutIssues(sourceFiles(LAYOUT_DIRS)),
+    ...browserSafetyIssues(files),
+    ...determinismIssues(files),
+    ...forbiddenIssues(files),
+    ...trackedIssues(),
+  ];
+  const count = report(issues);
+  if (count > 0) {
+    console.error(`lint:rules: ${count} issue(s) in ${files.length} files`);
+    return 1;
+  }
+  console.log(`lint:rules: ${files.length} files, 0 issues`);
+  return 0;
+}
+
+process.exit(main());

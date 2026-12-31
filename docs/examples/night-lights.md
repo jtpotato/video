@@ -7,7 +7,7 @@ Dark orthographic globe with additive city-light sprites that glow on the night 
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/night-lights.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/night-lights.ts --check
 bun packages/renderer/src/host/cli.ts examples/night-lights.ts --still 1
 ```
 

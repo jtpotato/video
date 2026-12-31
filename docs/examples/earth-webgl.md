@@ -7,7 +7,7 @@ earth() casts one camera ray per pixel against the unit sphere in WebGL2: a pers
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/earth-webgl.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/earth-webgl.ts --check
 bun packages/renderer/src/host/cli.ts examples/earth-webgl.ts --still 1
 ```
 

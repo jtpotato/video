@@ -7,7 +7,7 @@ timeline() declares named cues with relative offsets for layers, camera, and twe
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/markers.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/markers.ts --check
 bun packages/renderer/src/host/cli.ts examples/markers.ts --still 1
 ```
 

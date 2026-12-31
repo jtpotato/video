@@ -7,7 +7,7 @@ Title card with enter/exit, ticking counter, and kinetic title presets.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/typography.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/typography.ts --check
 bun packages/renderer/src/host/cli.ts examples/typography.ts --still 1
 ```
 

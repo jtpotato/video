@@ -13,13 +13,6 @@ import { type DecodedPng, decodePng } from './png.ts';
 
 export type { TerrainGrid } from '@video/renderer';
 
-/**
- * Alias of `BBox` kept for existing imports.
- *
- * @deprecated Use `BBox`.
- */
-export type TerrainBBox = BBox;
-
 /** Options for `fetchTerrainGrid()`. */
 export interface TerrainFetchOptions {
   /** Web map zoom of the sampled tiles (default 11, roughly 40–75 m per pixel at Seoul). */

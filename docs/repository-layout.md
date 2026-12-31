@@ -380,14 +380,15 @@ video/
 ├── scripts/
 │   ├── api-docs.ts                              # Extracts the public API surface from package export maps and source declarations
 │   ├── bench-suite.ts                           # Representative heavy-scene bench suite: city-sun, earth-at-night, quake-film, map-styles
-│   ├── check-agents-lines.ts
-│   ├── check-agents-tokens.ts
+│   ├── check-agents-lines.ts                    # Fails when AGENTS.md exceeds its line budget
+│   ├── check-agents-tokens.ts                   # Fails when AGENTS.md exceeds its token budget
 │   ├── command-docs.ts                          # Descriptions for root package.json scripts, checked against package.json
 │   ├── demo-cache.ts                            # Copies gitignored demo data caches from the main checkout into this worktree
 │   ├── docs.ts                                  # Generates docs/ from source metadata, package exports, and runnable examples
 │   ├── examples-docs.ts                         # Generates docs/examples pages from runnable integration examples
 │   ├── generate-layout.ts                       # Generates the repository layout doc from optional @layout header comments
 │   ├── help.ts                                  # Repo tooling help: root scripts, workflow commands, CLI --help paths, references
+│   ├── lint-rules.ts                            # Cheap lint checks for project rules that were previously prose-only
 │   ├── run-videos.ts                            # Runs root video scripts against active projects or explicit targets
 │   ├── shaders.ts                               # Generates shader source modules from .glsl files and lints GLSL, contracts, and rules
 │   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe
@@ -442,7 +443,7 @@ video/
 │   └── genshin-visions-port/                    # Motion Canvas genshin-visions ported to @video/renderer (gauge)
 ├── .bun-version                                 # Pinned Bun version for CI and local setup
 ├── .gitignore
-├── AGENTS.md                                    # Agent guide: workflow, conventions, and compact API cheat sheet
+├── AGENTS.md                                    # Agent guide: workflow, rules, and pointers to generated reference
 ├── LICENSE
 ├── README.md                                    # Project overview, quick start, and rendering diagram
 ├── bun.lock                                     # Locked dependency versions

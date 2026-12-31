@@ -55,7 +55,7 @@ function pageFor(run: ExampleRun): string {
     '## Run',
     '',
     '```bash',
-    `${cli} --check --verify-scale 0.25`,
+    `${cli} --check`,
     `${cli} --still 1`,
     '```',
     '',

@@ -7,7 +7,7 @@ A seeded gravity burst and ambient motes over a world map with staggered ripple 
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/particles.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/particles.ts --check
 bun packages/renderer/src/host/cli.ts examples/particles.ts --still 1
 ```
 

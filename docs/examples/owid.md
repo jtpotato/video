@@ -7,7 +7,7 @@ adaptOwid() parses grapher CSV rows, filters them, and draws bars.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/owid.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/owid.ts --check
 bun packages/renderer/src/host/cli.ts examples/owid.ts --still 1
 ```
 

@@ -47,7 +47,6 @@ interface Args {
   json: boolean;
   progress: boolean;
   sheetOptions: ContactSheetOptions;
-  verifyScale?: number;
   sweep?: boolean | 'samples';
 }
 
@@ -126,9 +125,6 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   '--times': (args, value) => {
     args.sheetOptions.times = value.split(',').map((v) => numberArg(v, '--times'));
   },
-  '--verify-scale': numFlag('--verify-scale', (args, value) => {
-    args.verifyScale = value;
-  }),
 };
 
 const BOOLEAN_FLAGS = new Set([
@@ -375,7 +371,6 @@ async function runVerify(context: SceneContext, host?: BrowserFrameHost): Promis
   }
   const options = {
     ...args.sheetOptions,
-    scale: args.verifyScale,
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
   };
   if (!args.sheet) {

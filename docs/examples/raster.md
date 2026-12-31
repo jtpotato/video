@@ -7,7 +7,7 @@ datasets().raster() caches NASA GIBS tiles; earth() drapes Blue Marble and Black
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/raster.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/raster.ts --check
 bun packages/renderer/src/host/cli.ts examples/raster.ts --still 1
 ```
 

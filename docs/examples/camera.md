@@ -7,7 +7,7 @@ cameraTrack, fit, and focus frame a map while follow() drives an inset.
 ## Run
 
 ```bash
-bun packages/renderer/src/host/cli.ts examples/camera.ts --check --verify-scale 0.25
+bun packages/renderer/src/host/cli.ts examples/camera.ts --check
 bun packages/renderer/src/host/cli.ts examples/camera.ts --still 1
 ```
 

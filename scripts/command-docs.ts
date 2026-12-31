@@ -10,6 +10,10 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'lint', description: 'Lint code, AGENTS budgets, docs, and shaders in parallel' },
   { name: 'lint:code', description: 'Run the Bun linter and formatter check' },
   { name: 'lint:agents', description: 'Check AGENTS.md line and token budgets' },
+  {
+    name: 'lint:rules',
+    description: 'Check layout headers, browser safety, determinism, and banned patterns',
+  },
   { name: 'lint:docs', description: 'Fail when any generated docs/ file is stale' },
   { name: 'docs', description: 'Regenerate everything under docs/ from code and examples' },
   { name: 'shaders', description: 'Generate shader source modules from .glsl files' },

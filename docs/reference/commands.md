@@ -9,9 +9,10 @@ straight from `package.json`.
 | Command | What it does | Script |
 | --- | --- | --- |
 | `postinstall` | Build workspace package dist bundles after install | `bun --filter @video/renderer build && bun --filter @video/data build` |
-| `lint` | Lint code, AGENTS budgets, docs, and shaders in parallel | `bun scripts/time.ts lint -- bun run --parallel lint:code lint:agents lint:docs lint:shaders` |
+| `lint` | Lint code, AGENTS budgets, docs, and shaders in parallel | `bun scripts/time.ts lint -- bun run --parallel lint:code lint:agents lint:rules lint:docs lint:shaders` |
 | `lint:code` | Run the Bun linter and formatter check | `bun lint && bun fmt --check` |
 | `lint:agents` | Check AGENTS.md line and token budgets | `bun scripts/check-agents-lines.ts && bun scripts/check-agents-tokens.ts` |
+| `lint:rules` | Check layout headers, browser safety, determinism, and banned patterns | `bun scripts/lint-rules.ts` |
 | `lint:docs` | Fail when any generated docs/ file is stale | `bun scripts/docs.ts --check` |
 | `docs` | Regenerate everything under docs/ from code and examples | `bun scripts/docs.ts` |
 | `shaders` | Generate shader source modules from .glsl files | `bun scripts/shaders.ts` |
@@ -23,7 +24,7 @@ straight from `package.json`.
 | `active` | List active video projects from videos.json | `bun scripts/run-videos.ts --list` |
 | `build` | Build package dist bundles and active video previews | `bun scripts/time.ts build -- "bun --filter @video/renderer build && bun scripts/run-videos.ts build"` |
 | `build:renderer` | Build only the renderer and data packages | `bun --filter @video/renderer build && bun --filter @video/data build` |
-| `lint:renderer` | GitHub-tier lint: code, agents, and docs | `bun run --parallel lint:code:renderer lint:agents lint:docs lint:shaders` |
+| `lint:renderer` | GitHub-tier lint: code, agents, and docs | `bun run --parallel lint:code:renderer lint:agents lint:rules lint:docs lint:shaders` |
 | `lint:code:renderer` | Code lint and format check for renderer-tier paths | `bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml` |
 | `typecheck:renderer` | Typecheck renderer and data without videos | `tsc --noEmit -p tsconfig.renderer.json` |
 | `test:renderer` | Run fixture tests (mock context, no video caches) | `bun test --parallel tests` |
