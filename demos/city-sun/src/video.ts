@@ -5,8 +5,9 @@ import {
   createOffscreenSurface,
   defineScene,
   demoKit,
-  easeInOutCubic,
+  filmLook,
   type Frame,
+  linear,
   type LonLat,
   type OffscreenSurface,
   timeline,
@@ -42,10 +43,19 @@ const METRES_LAT = 110574;
 const CENTRE: LonLat = [-73.9855, 40.74825];
 
 const cues = timeline({ intro: 0, plate: 5.6, card: 12.6, outro: 16.4 });
+const END = cues.end(0.6);
 
-const FILM_LOOK: Record<string, unknown> | undefined = undefined;
-const FILM_LOOK_OPTIONS: Record<string, unknown> =
-  FILM_LOOK === undefined ? {} : { look: FILM_LOOK };
+const FILM_LOOK = filmLook({
+  bloomThreshold: 0.96,
+  halationThreshold: 0.93,
+  grain: 0.022,
+  vignette: 0.1,
+  printWarmth: 0.06,
+  gateWeave: 0,
+  exposureFlicker: 0.002,
+  shutterAngle: 180,
+  lens: { focal: 90, sensorHeight: 24, stop: 16, maxBlur: 6 },
+});
 
 const GOLD = demoKit.palette.accent;
 const CREAM = demoKit.palette.paper;
@@ -83,86 +93,16 @@ function cameraKey(shot: ShotKey) {
   };
 }
 
-const CAMERA_KEYS: [number, ReturnType<typeof cameraKey>, typeof easeInOutCubic][] = [
-  [0, cameraKey({ distance: 130, heading: -58, pitch: 82.6, altitude: 122 }), easeInOutCubic],
-  [
-    cues.plate,
-    cameraKey({ distance: 155, heading: -56.5, pitch: 82, altitude: 116 }),
-    easeInOutCubic,
-  ],
-  [
-    cues.card,
-    cameraKey({ distance: 185, heading: -55, pitch: 81.6, altitude: 110 }),
-    easeInOutCubic,
-  ],
-  [
-    cues.outro,
-    cameraKey({ distance: 210, heading: -54, pitch: 81.4, altitude: 106 }),
-    easeInOutCubic,
-  ],
+const SHOT_START: ShotKey = { distance: 130, heading: -59.4, pitch: 82.6, altitude: 122 };
+const SHOT_END: ShotKey = { distance: 214, heading: -52.4, pitch: 81.35, altitude: 105 };
+
+const CAMERA_KEYS: [number, ReturnType<typeof cameraKey>, typeof linear][] = [
+  [0, cameraKey(SHOT_START), linear],
+  [END, cameraKey(SHOT_END), linear],
 ];
 
 function rollAt(time: number): number {
   return 0.75 * Math.sin(time * 0.52 + 0.35) + 0.35 * Math.sin(time * 0.21 + 1.1);
-}
-
-const GRAIN_SIZE = 256;
-const GRAIN_TILES = 4;
-const GRAIN_CELL = 1.5;
-const GRAIN_AMOUNT = 0.05;
-const grainTiles: (OffscreenSurface | undefined)[] = [];
-
-function noiseAt(x: number, y: number, seed: number): number {
-  let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
-
-function grainTile(index: number): OffscreenSurface | undefined {
-  const hit = grainTiles[index];
-  if (hit !== undefined) {
-    return hit;
-  }
-  const surface = createOffscreenSurface(GRAIN_SIZE, GRAIN_SIZE);
-  if (surface === undefined) {
-    return undefined;
-  }
-  const image = surface.ctx.createImageData(GRAIN_SIZE, GRAIN_SIZE);
-  const data = image.data;
-  const seed = 7 + index * 7919;
-  for (let y = 0; y < GRAIN_SIZE; y++) {
-    for (let x = 0; x < GRAIN_SIZE; x++) {
-      const i = (y * GRAIN_SIZE + x) * 4;
-      const v = Math.round(noiseAt(x, y, seed) * 255);
-      data[i] = v;
-      data[i + 1] = v;
-      data[i + 2] = v;
-      data[i + 3] = 255;
-    }
-  }
-  surface.ctx.putImageData(image, 0, 0);
-  grainTiles[index] = surface;
-  return surface;
-}
-
-function drawGrainFast(f: Frame): void {
-  const index = Math.floor(f.time * 24) % GRAIN_TILES;
-  const tile = grainTile(index);
-  if (tile === undefined) {
-    return;
-  }
-  const ctx = f.ctx;
-  const pattern = ctx.createPattern(tile.canvas, 'repeat');
-  if (pattern === null) {
-    return;
-  }
-  ctx.save();
-  ctx.globalAlpha = GRAIN_AMOUNT;
-  ctx.globalCompositeOperation = 'overlay';
-  ctx.scale(GRAIN_CELL, GRAIN_CELL);
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, f.width / GRAIN_CELL, f.height / GRAIN_CELL);
-  ctx.restore();
 }
 
 function drawScene(f: Frame, model: CityModel, look: Look): void {
@@ -181,7 +121,6 @@ function drawScene(f: Frame, model: CityModel, look: Look): void {
   drawHaze(f, look, horizon, roll);
   drawBloom(f, look, horizon, roll);
   f.vignette({ strength: 0.42 });
-  drawGrainFast(f);
 }
 
 interface Sprite {
@@ -471,13 +410,14 @@ export default defineScene({
   build: ({ city: collection }) => {
     const model = prepare({ collection, centre: CENTRE, viewHeading: -57 });
     return video({
-      ...FILM_LOOK_OPTIONS,
+      look: FILM_LOOK,
       name: 'city-sun',
       width: WIDTH,
       height: HEIGHT,
       fps: 30,
       markers: cues,
-      duration: cues.end(0.6),
+      duration: END,
+      holds: [['card', END]],
       attribution: {
         position: 'bottom-right',
         margin: 40,
