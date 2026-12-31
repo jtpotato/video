@@ -19,7 +19,7 @@ export const VIEWPORT = { width: 1920, height: 1080 };
 const LENS = { focal: 90, sensorHeight: 24 } as const;
 const TANGENT = LENS.sensorHeight / 2 / LENS.focal;
 
-const SPANS = { open: 3.92, wide: 3.62, roam: 1.94, arrive: 1.24, hold: 1.1 } as const;
+const SPANS = { open: 3.92, wide: 3.62, roam: 1.94, arrive: 1.24, hold: 0.9 } as const;
 const ANCHORS = {
   open: [1236, 552] as Vec2,
   roam: [952, 524] as Vec2,
@@ -41,7 +41,7 @@ function spanAt(time: number): number {
   return lerp(
     settle,
     SPANS.hold,
-    cameraRamp(time, cues.arrive + 1.4, cues.outro - cues.arrive - 0.6),
+    cameraRamp(time, cues.arrive + 1.4, cues.outro - cues.arrive + 1.1),
   );
 }
 
