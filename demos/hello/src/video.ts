@@ -574,12 +574,15 @@ function drawType(f: Frame): void {
   });
 }
 
+const END = cues.end(0.7);
+
 export default video({
   name: 'hello',
   width: W,
   height: H,
-  duration: cues.end(0.7),
+  duration: END,
   markers: cues,
+  holds: [['outro', END]],
   theme: demoTheme({ background: INK }),
   look: filmLook(),
   camera: [

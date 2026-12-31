@@ -50,13 +50,19 @@ function compose(f: Frame, stage: Stage): void {
   drawOutro(f, VIEWPORT.width, VIEWPORT.height);
 }
 
+const END = cues.end(0.5);
+
 function buildVideo(trip: Trip, map: (f: Frame) => void): VideoSpec {
   return video({
     name: 'seoul-busan',
     width: VIEWPORT.width,
     height: VIEWPORT.height,
-    duration: cues.end(0.5),
+    duration: END,
     markers: cues,
+    holds: [
+      [0.3, 1.0],
+      [15.0, END],
+    ],
     theme,
     look: filmLook(),
     camera: (f) => cameraAt(f.time, trip),

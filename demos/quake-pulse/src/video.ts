@@ -692,7 +692,7 @@ function drawCounterChromeContent(f: Frame): void {
 }
 
 function uiFade(f: Frame): number {
-  return 1 - f.tween(cues.outro - 0.35, 0.45, easeInCubic);
+  return 1 - f.tween(cues.outro - 0.35, 0.35, easeInCubic);
 }
 
 function drawChrome(f: Frame, layout: QuakeLayout): void {

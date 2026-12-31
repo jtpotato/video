@@ -936,6 +936,8 @@ function drawEndCard(f: Frame, time: number): void {
   drawEndSwatches(f, time);
 }
 
+const END = cues.end(3.2);
+
 export default defineScene({
   name: 'map-styles',
   data: { basemap },
@@ -944,8 +946,9 @@ export default defineScene({
       name: 'map-styles',
       width: 1920,
       height: 1080,
-      duration: cues.end(3.2),
+      duration: END,
       markers: cues,
+      holds: [[18.7, END]],
       theme: mapStylePresets.print,
       attribution: false,
       look: filmLook({ bloomThreshold: 1.15, halationThreshold: 1.05, lens: MAP_LENS }),
