@@ -96,6 +96,7 @@ video/
 │   │   ├── animatable.md
 │   │   ├── camera.md
 │   │   ├── charts.md
+│   │   ├── color-mix.md
 │   │   ├── datasets.md
 │   │   ├── earth-textures.md
 │   │   ├── earthquakes.md
@@ -128,6 +129,7 @@ video/
 │   ├── animatable.ts                        # Example: progress, keys, spring, and mix tracks driven by timeline markers
 │   ├── camera.ts                            # Example: cameraTrack, fit, focus, and follow camera helpers
 │   ├── charts.ts                            # Example: chart layers — bars, bar race, line/area charts, donut, color scale, choropleth
+│   ├── color-mix.ts                         # Example: mixColor() parses hex, rgb()/rgba(), hsl() and named colours
 │   ├── datasets.ts                          # Example: lazy dataset descriptors with bundled world map provenance
 │   ├── earth-textures.ts                    # Example: textured Earth shading from day and night equirectangular rasters
 │   ├── earthquakes.ts                       # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
@@ -233,6 +235,7 @@ video/
 │       │   │   ├── animation.ts             # Easing functions, tweens, fades, staggers, pulses, and vector helpers
 │       │   │   ├── camera.ts                # Camera type, keyframe interpolation, and world/screen transforms
 │       │   │   ├── camera3d.ts              # Perspective 3D camera, keyframe interpolation, and projection
+│       │   │   ├── color-names.ts           # CSS named colour table for colour parsing
 │       │   │   ├── diagnostics.ts           # Authoring diagnostics, video audits, and build-time diagnostic collection
 │       │   │   ├── frame.ts                 # Frame: compact Canvas2D drawing surface bound to time
 │       │   │   ├── image.ts                 # Host-agnostic image loading for browser preview and headless Skia
