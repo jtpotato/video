@@ -63,12 +63,12 @@ interface ExportServer {
   stop(): void;
 }
 
-interface Cdp {
+export interface Cdp {
   send(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<unknown>;
   close(): void;
 }
 
-interface ChromeHost {
+export interface ChromeHost {
   proc: Bun.Subprocess<'ignore', 'ignore', 'pipe'>;
   userDir: string;
   cdp: Cdp;
@@ -88,7 +88,7 @@ interface SegmentJob {
   request: ExportRequest;
 }
 
-interface EvaluationResponse {
+export interface EvaluationResponse {
   result?: { value?: ExportResult };
   exceptionDetails?: { exception?: { description?: string }; text?: string };
 }
@@ -469,7 +469,7 @@ function connectCdp(wsUrl: string): Promise<Cdp> {
   });
 }
 
-async function launchChrome(executable: string): Promise<ChromeHost> {
+export async function launchChrome(executable: string): Promise<ChromeHost> {
   const userDir = mkdtempSync(`${tmpdir()}/video-chrome-`);
   const proc = Bun.spawn([executable, ...chromeArgs(userDir)], {
     stdin: 'ignore',
@@ -490,7 +490,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function closeChrome(host: ChromeHost): Promise<void> {
+export async function closeChrome(host: ChromeHost): Promise<void> {
   host.cdp.close();
   host.proc.kill();
   await Promise.race([host.proc.exited, sleep(CLOSE_TIMEOUT_MS)]);
@@ -516,7 +516,7 @@ function exceptionText(response: EvaluationResponse): string {
   return details?.exception?.description ?? details?.text ?? 'browser evaluation failed';
 }
 
-async function evaluate(
+export async function evaluate(
   cdp: Cdp,
   sessionId: string,
   expression: string,

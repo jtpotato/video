@@ -2,31 +2,160 @@
 
 import type { Vec2 } from '../core/camera.ts';
 import {
+  type CoCModel,
+  cocModel,
   type DepthField,
   type MapShutter,
   type SceneShutter,
   SHUTTER_SAMPLE_COUNT,
+  type ShutterField,
+  type ShutterTaps,
   shutterTaps,
+  signedCoC,
 } from '../core/photo.ts';
-import {
-  bokehPattern,
-  DOF_SAMPLE_COUNT,
-  dofLocalDirs,
-  type DofPlan,
-  dofPlanFor,
-  type FilmFrame,
-  type FilmLook,
-  filmLook,
-  type ShutterPlan,
-  shutterPlanFor,
-} from './film.ts';
+import { type FilmFrame, type FilmLook, filmLook } from './film.ts';
+
+const DOF_SAMPLE_COUNT = 25;
+
+let cachedPattern: Float32Array | undefined;
+
+function bokehPattern(): Float32Array {
+  if (cachedPattern !== undefined) {
+    return cachedPattern;
+  }
+  const pattern = new Float32Array(DOF_SAMPLE_COUNT * 2);
+  const spokes = DOF_SAMPLE_COUNT - 1;
+  for (let i = 0; i < spokes; i++) {
+    const radius = Math.sqrt((i + 0.5) / spokes);
+    const angle = (i + 1) * 2.399963229728653;
+    pattern[(i + 1) * 2] = radius * Math.cos(angle);
+    pattern[(i + 1) * 2 + 1] = radius * Math.sin(angle);
+  }
+  cachedPattern = pattern;
+  return pattern;
+}
+
+let cachedDirs: Float32Array | undefined;
+
+function dofLocalDirs(): Float32Array {
+  if (cachedDirs !== undefined) {
+    return cachedDirs;
+  }
+  const dirs = new Float32Array(16);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    dirs[i * 2] = Math.cos(angle);
+    dirs[i * 2 + 1] = Math.sin(angle);
+  }
+  cachedDirs = dirs;
+  return dirs;
+}
+
+interface DofPlan {
+  model: CoCModel;
+  depth: DepthField;
+  radius: number;
+}
+
+type ShutterPlan =
+  { kind: 'field'; shutter: ShutterField } | { kind: 'motion'; motion: Vec2; taps: ShutterTaps };
+
+function planForModel(model: CoCModel, depth: DepthField, maxBlur: number): DofPlan | undefined {
+  let maxCoc = 0;
+  const field = depth.field;
+  for (let i = 0; i < field.length; i++) {
+    const magnitude = Math.abs(signedCoC(model, field[i]!));
+    if (magnitude > maxCoc) {
+      maxCoc = magnitude;
+    }
+  }
+  if (!(maxCoc > 0.35)) {
+    return undefined;
+  }
+  return { model, depth, radius: Math.min(maxBlur, maxCoc) };
+}
+
+interface DofInputs {
+  lens: NonNullable<FilmLook['lens']>;
+  focus: number;
+  maxBlur: number;
+  height: number;
+}
+
+function validFocus(focus: number | undefined): focus is number {
+  return focus !== undefined && focus > 0 && Number.isFinite(focus);
+}
+
+function dofInputs(
+  look: FilmLook,
+  depth: DepthField | undefined,
+  targetDepth: number | undefined,
+  scale: number,
+): DofInputs | undefined {
+  const lens = look.lens;
+  if (!lens || !depth || !(lens.stop > 0)) {
+    return undefined;
+  }
+  const focus = lens.focus ?? targetDepth;
+  if (!validFocus(focus)) {
+    return undefined;
+  }
+  const maxBlur = (lens.maxBlur ?? 10) * scale;
+  if (!(maxBlur > 0.2)) {
+    return undefined;
+  }
+  return { lens, focus, maxBlur, height: 1080 * scale };
+}
+
+function dofPlanFor(
+  look: FilmLook,
+  depth: DepthField | undefined,
+  targetDepth: number | undefined,
+  scale: number,
+): DofPlan | undefined {
+  const inputs = dofInputs(look, depth, targetDepth, scale);
+  if (!inputs || !depth) {
+    return undefined;
+  }
+  const metric = cocModel(inputs.lens, inputs.focus, inputs.maxBlur, { heightPx: inputs.height });
+  const planned = metric ? planForModel(metric, depth, inputs.maxBlur) : undefined;
+  if (planned || !depth.relative) {
+    return planned;
+  }
+  const relative = cocModel(inputs.lens, inputs.focus, inputs.maxBlur, {
+    heightPx: inputs.height,
+    relative: true,
+  });
+  return relative ? planForModel(relative, depth, inputs.maxBlur) : undefined;
+}
+
+function shutterPlanFor(
+  shutter: ShutterField | undefined,
+  motion: Vec2 | undefined,
+): ShutterPlan | undefined {
+  if (shutter !== undefined) {
+    return { kind: 'field', shutter };
+  }
+  if (motion === undefined || !Number.isFinite(motion[0]) || !Number.isFinite(motion[1])) {
+    return undefined;
+  }
+  if (!(Math.hypot(motion[0], motion[1]) >= 0.5)) {
+    return undefined;
+  }
+  return { kind: 'motion', motion, taps: shutterTaps() };
+}
 
 export type FilmGradeRequest = Pick<FilmFrame, 'depth' | 'targetDepth' | 'motion' | 'shutter'> & {
   look?: FilmLook;
 };
 
 export interface FilmGrader {
-  grade(source: TexImageSource, seed: number, frame: FilmGradeRequest): void;
+  grade(
+    source: TexImageSource,
+    seed: number,
+    frame: FilmGradeRequest,
+    overlay?: TexImageSource,
+  ): void;
   dispose(): void;
 }
 
@@ -64,9 +193,11 @@ interface GraderState extends ShutterBuffers {
     mid: WebGLProgram;
     optics: WebGLProgram;
     pixels: WebGLProgram;
+    overlay: WebGLProgram;
   };
   vao: WebGLVertexArrayObject;
   source: WebGLTexture;
+  overlay?: WebGLTexture;
   plate: Target;
   plate2: Target;
   dofSmall: Target;
@@ -358,10 +489,21 @@ void main() {
   c += (vec3(luma) - c) * uSat;
   float n = (rnd(uint(ip.x), uint(ip.y), uSeed) - 0.5) * 2.0 * uGrain;
   float cc = (rnd(uint(ip.x) + 7919u, uint(ip.y) + 104729u, uSeed) - 0.5) * 2.0 * uChroma;
-  c.r += n + cc + uFlicker;
-  c.g += n - floor(cc * 0.5) + uFlicker;
-  c.b += n - cc + uFlicker;
+  float gain = 1.0 + uFlicker;
+  c.r = c.r * gain + n + cc;
+  c.g = c.g * gain + n - floor(cc * 0.5);
+  c.b = c.b * gain + n - cc;
   o = vec4(clamp(c / 255.0, 0.0, 1.0), 1.0);
+}`;
+
+const OVERLAY_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+out vec4 o;
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x / uSize.x, 1.0 - gl_FragCoord.y / uSize.y);
+  o = texture(uSrc, uv);
 }`;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -459,6 +601,7 @@ function createPrograms(gl: WebGL2RenderingContext): GraderState['programs'] {
     mid: link(gl, MID_FRAGMENT),
     optics: link(gl, OPTICS_FRAGMENT),
     pixels: link(gl, PIXELS_FRAGMENT),
+    overlay: link(gl, OVERLAY_FRAGMENT),
   };
 }
 
@@ -598,7 +741,7 @@ function weaveOf(look: FilmLook, seed: number, scale: number): Weave {
   const x = (noise(seed, 1) * 2 - 1) * gate;
   const y = (noise(seed, 2) * 2 - 1) * gate;
   const active = Math.abs(x) > 0.01 || Math.abs(y) > 0.01;
-  return { x: active ? x : 0, y: active ? y : 0, flicker: flicker * 255 };
+  return { x: active ? x : 0, y: active ? y : 0, flicker };
 }
 
 function clamp(value: number, low: number, high: number): number {
@@ -824,6 +967,27 @@ function drawOptics(state: GraderState, look: FilmLook, texture: WebGLTexture, s
   draw(state, state.optics, p);
 }
 
+function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture {
+  const { gl } = state;
+  state.overlay ??= createTexture(gl, state.width, state.height, gl.LINEAR);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, state.overlay);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  return state.overlay;
+}
+
+function drawOverlay(state: GraderState, texture: WebGLTexture): void {
+  const { gl, programs } = state;
+  const p = programs.overlay;
+  gl.useProgram(p);
+  bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
+  gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  draw(state, null, p);
+  gl.disable(gl.BLEND);
+}
+
 function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: number): void {
   const { gl, programs, width, height } = state;
   const p = programs.pixels;
@@ -854,6 +1018,9 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
 
 function freeState(state: GraderState): void {
   const { gl } = state;
+  if (state.overlay) {
+    gl.deleteTexture(state.overlay);
+  }
   for (const target of [
     state.plate,
     state.plate2,
@@ -878,6 +1045,7 @@ interface PassOptions {
   dof?: DofPlan;
   shutter?: ShutterPlan;
   depth?: DepthField;
+  overlay?: WebGLTexture;
 }
 
 function maxFiniteDepth(depth: DepthField | undefined): number {
@@ -903,21 +1071,30 @@ function depthScaleFor(depth: DepthField | undefined, dof: DofPlan | undefined):
   return max > 0 ? max : 1;
 }
 
-function renderPasses(state: GraderState, options: PassOptions): void {
-  const { gl } = state;
-  const { look, seed, dof, shutter, depth } = options;
-  const weave = weaveOf(look, seed, state.height / 1080);
+interface SourcePass {
+  texture: WebGLTexture;
+  shift: Vec2;
+}
+
+function prepareSource(state: GraderState, options: PassOptions, weave: Weave): SourcePass {
+  const { dof, shutter, depth } = options;
   const sceneShutter = shutter?.kind === 'field' && shutter.shutter.kind === 'scene';
   if (dof || sceneShutter) {
     uploadDepth(state, depth, depthScaleFor(depth, dof));
   }
-  let texture = state.source;
-  let shift: Vec2 = [weave.x, weave.y];
-  if (shutter) {
-    drawShutter(state, weave, shutter);
-    texture = state.plate.texture;
-    shift = [0, 0];
+  if (!shutter) {
+    return { texture: state.source, shift: [weave.x, weave.y] };
   }
+  drawShutter(state, weave, shutter);
+  return { texture: state.plate.texture, shift: [0, 0] };
+}
+
+function renderPasses(state: GraderState, options: PassOptions): void {
+  const { gl } = state;
+  const { look, seed, dof, shutter } = options;
+  const weave = weaveOf(look, seed, state.height / 1080);
+  const source = prepareSource(state, options, weave);
+  let { texture, shift } = source;
   if (dof) {
     const gatherShift: Vec2 = shutter ? [0, 0] : [weave.x, weave.y];
     drawDofGather(state, gatherShift, dof, texture);
@@ -928,6 +1105,9 @@ function renderPasses(state: GraderState, options: PassOptions): void {
   drawGlow(state, look, texture, shift);
   drawOptics(state, look, texture, shift);
   drawPixels(state, look, weave, seed);
+  if (options.overlay) {
+    drawOverlay(state, options.overlay);
+  }
   gl.flush();
 }
 
@@ -958,6 +1138,7 @@ interface GradeCall {
   source: TexImageSource;
   seed: number;
   frame: FilmGradeRequest;
+  overlay?: TexImageSource;
 }
 
 function renderFrame(state: GraderState, call: GradeCall): void {
@@ -970,7 +1151,15 @@ function renderFrame(state: GraderState, call: GradeCall): void {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, state.source);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, call.source);
-  renderPasses(state, { look, seed: call.seed, dof, shutter, depth: call.frame.depth });
+  const overlay = call.overlay ? uploadOverlay(state, call.overlay) : undefined;
+  renderPasses(state, {
+    look,
+    seed: call.seed,
+    dof,
+    shutter,
+    depth: call.frame.depth,
+    overlay,
+  });
 }
 
 function resizeState(
@@ -999,7 +1188,12 @@ export function createFilmGrader(
     lost = true;
   });
   return {
-    grade(source: TexImageSource, seed: number, frame: FilmGradeRequest): void {
+    grade(
+      source: TexImageSource,
+      seed: number,
+      frame: FilmGradeRequest,
+      overlay?: TexImageSource,
+    ): void {
       if (disposed) {
         throw new Error('WebGL film grader is disposed');
       }
@@ -1008,7 +1202,7 @@ export function createFilmGrader(
       }
       validateCanvas(canvas);
       state = resizeState(state, gl, canvas.width, canvas.height);
-      renderFrame(state, { boundLook, source, seed, frame });
+      renderFrame(state, { boundLook, source, seed, frame, overlay });
     },
     dispose(): void {
       if (disposed) {

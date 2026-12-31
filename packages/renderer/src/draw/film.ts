@@ -3,23 +3,19 @@
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import {
-  type CoCModel,
+  circleOfConfusion,
   cocModel,
   type DepthField,
-  type MapShutter,
   type PhotoLens,
-  projectSceneBasis,
-  type SceneSample,
-  type SceneShutter,
-  sceneWorldPoint,
   type ShutterField,
-  type ShutterTaps,
-  shutterTaps,
   signedCoC,
 } from '../core/photo.ts';
-import { createOffscreenSurface, platformEpoch } from '../core/platform.ts';
+import { createOffscreenSurface, type OffscreenSurface, platformEpoch } from '../core/platform.ts';
+
+export type FilmTextMode = 'graded' | 'clean';
 
 export interface FilmLook {
+  text: FilmTextMode;
   bloomThreshold: number;
   bloomRadius: number;
   bloomIntensity: number;
@@ -57,6 +53,7 @@ export interface FilmFrame {
 }
 
 const KODAK_5219_2383: FilmLook = {
+  text: 'graded',
   bloomThreshold: 0.82,
   bloomRadius: 14,
   bloomIntensity: 0.018,
@@ -84,9 +81,13 @@ const KODAK_5219_2383: FilmLook = {
 };
 
 export function filmLook(overrides: Partial<FilmLook> = {}): FilmLook {
+  if (overrides.text !== undefined && overrides.text !== 'graded' && overrides.text !== 'clean') {
+    throw new Error(`filmLook() text must be "graded" or "clean", got "${String(overrides.text)}"`);
+  }
   return { ...KODAK_5219_2383, ...overrides };
 }
 
+const MAX_SURFACES = 8;
 const MAX_TABLES = 4;
 const MAX_BUFFERS = 4;
 const GRAIN_GAIN = 2.6;
@@ -103,8 +104,26 @@ interface Size {
   height: number;
 }
 
+const surfaceCache = new Map<string, OffscreenSurface>();
 const tablesCache = new Map<string, GradeTables>();
 const buffersCache = new Map<string, SizeBuffers>();
+
+function surface(slot: string, width: number, height: number): OffscreenSurface | undefined {
+  const w = Math.max(1, Math.ceil(width));
+  const h = Math.max(1, Math.ceil(height));
+  const key = `${platformEpoch()}:${slot}:${w}x${h}`;
+  const hit = surfaceCache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const created = createOffscreenSurface(w, h);
+  if (!created) {
+    return undefined;
+  }
+  surfaceCache.set(key, created);
+  evict(surfaceCache, MAX_SURFACES);
+  return created;
+}
 
 function evict<K, V>(map: Map<K, V>, limit: number): void {
   while (map.size > limit) {
@@ -124,6 +143,11 @@ function reset(ctx: CanvasRenderingContext2D): void {
   ctx.setLineDash([]);
 }
 
+function snapshot(target: OffscreenSurface, ctx: CanvasRenderingContext2D, size: Size): void {
+  reset(target.ctx);
+  target.ctx.drawImage(ctx.canvas, 0, 0, size.width, size.height);
+}
+
 function noise(seed: number, salt: number): number {
   let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 0x632be5ab, 0xc2b2ae35);
   h ^= h >>> 15;
@@ -139,663 +163,154 @@ function softOffset(look: FilmLook, scale: number): number {
   return requested > 0.05 ? Math.max(1, Math.round(requested)) : 0;
 }
 
-export const DOF_SAMPLE_COUNT = 25;
-
-interface PixelImage {
-  data: Uint32Array;
-  width: number;
-  height: number;
+interface DepthOptions {
+  frame: Frame;
+  request: FilmFrame;
+  scale: number;
 }
 
-interface DepthSampler {
-  depth: DepthField;
+interface MaskOptions {
+  mask: OffscreenSurface;
+  field: Float32Array;
   cols: number;
   rows: number;
-  width: number;
-  height: number;
+  maxBlur: number;
 }
 
-interface OpticsBuffers {
-  width: number;
-  height: number;
-  halfWidth: number;
-  halfHeight: number;
-  work: Uint32Array;
-  out: Uint32Array;
-  bokeh: Uint32Array;
-}
-
-export interface DofPlan {
-  model: CoCModel;
-  depth: DepthField;
-  radius: number;
-}
-
-export type ShutterPlan =
-  { kind: 'field'; shutter: ShutterField } | { kind: 'motion'; motion: Vec2; taps: ShutterTaps };
-
-const opticsCache = new Map<string, OpticsBuffers>();
-
-function clamp(value: number, low: number, high: number): number {
-  return value < low ? low : value > high ? high : value;
-}
-
-function clampByte(value: number): number {
-  return value < 0 ? 0 : value > 255 ? 255 : value;
-}
-
-function packPixel(r: number, g: number, b: number, a: number): number {
-  return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
-}
-
-function opticsFor(width: number, height: number): OpticsBuffers {
-  const key = `${platformEpoch()}:${width}x${height}`;
-  const hit = opticsCache.get(key);
-  if (hit) {
-    return hit;
+function buildDepthMask(options: MaskOptions): boolean {
+  const { mask, field, cols, rows, maxBlur } = options;
+  const ctx = mask.ctx;
+  if (typeof ctx.createImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    return false;
   }
-  const halfWidth = Math.max(1, Math.ceil(width / 2));
-  const halfHeight = Math.max(1, Math.ceil(height / 2));
-  const created: OpticsBuffers = {
-    width,
-    height,
-    halfWidth,
-    halfHeight,
-    work: new Uint32Array(width * height),
-    out: new Uint32Array(width * height),
-    bokeh: new Uint32Array(halfWidth * halfHeight),
-  };
-  opticsCache.set(key, created);
-  evict(opticsCache, MAX_BUFFERS);
-  return created;
-}
-
-function sampleRGBA(image: PixelImage, x: number, y: number, out: Float32Array): void {
-  const { data, width, height } = image;
-  const fx = clamp(x - 0.5, 0, width - 1);
-  const fy = clamp(y - 0.5, 0, height - 1);
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const x1 = x0 + 1 < width ? x0 + 1 : x0;
-  const y1 = y0 + 1 < height ? y0 + 1 : y0;
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const p00 = data[y0 * width + x0]!;
-  const p10 = data[y0 * width + x1]!;
-  const p01 = data[y1 * width + x0]!;
-  const p11 = data[y1 * width + x1]!;
-  const w00 = (1 - tx) * (1 - ty);
-  const w10 = tx * (1 - ty);
-  const w01 = (1 - tx) * ty;
-  const w11 = tx * ty;
-  for (let c = 0; c < 4; c++) {
-    const shift = c * 8;
-    out[c] =
-      ((p00 >>> shift) & 255) * w00 +
-      ((p10 >>> shift) & 255) * w10 +
-      ((p01 >>> shift) & 255) * w01 +
-      ((p11 >>> shift) & 255) * w11;
-  }
-}
-
-function depthSampler(depth: DepthField, width: number, height: number): DepthSampler {
-  return {
-    depth,
-    cols: Math.max(1, Math.floor(depth.cols)),
-    rows: Math.max(1, Math.floor(depth.rows)),
-    width,
-    height,
-  };
-}
-
-function sanitizeDepth(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) {
-    return 1e9;
-  }
-  return clamp(value, 1e-6, 1e9);
-}
-
-function sampleDepth(sampler: DepthSampler, x: number, y: number): number {
-  const { depth, cols, rows, width, height } = sampler;
-  const tx = clamp((x / width) * cols - 0.5, 0, cols - 1);
-  const ty = clamp((y / height) * rows - 0.5, 0, rows - 1);
-  const x0 = Math.floor(tx);
-  const y0 = Math.floor(ty);
-  const x1 = x0 + 1 < cols ? x0 + 1 : x0;
-  const y1 = y0 + 1 < rows ? y0 + 1 : y0;
-  const fx = tx - x0;
-  const fy = ty - y0;
-  const field = depth.field;
-  const d00 = sanitizeDepth(field[y0 * cols + x0]);
-  const d10 = sanitizeDepth(field[y0 * cols + x1]);
-  const d01 = sanitizeDepth(field[y1 * cols + x0]);
-  const d11 = sanitizeDepth(field[y1 * cols + x1]);
-  const top = d00 + (d10 - d00) * fx;
-  const bottom = d01 + (d11 - d01) * fx;
-  return top + (bottom - top) * fy;
-}
-
-let cachedPattern: Float32Array | undefined;
-
-export function bokehPattern(count = DOF_SAMPLE_COUNT): Float32Array {
-  if (count === DOF_SAMPLE_COUNT && cachedPattern !== undefined) {
-    return cachedPattern;
-  }
-  const pattern = new Float32Array(count * 2);
-  const spokes = Math.max(1, count - 1);
-  for (let i = 0; i < spokes; i++) {
-    const radius = Math.sqrt((i + 0.5) / spokes);
-    const angle = (i + 1) * 2.399963229728653;
-    pattern[(i + 1) * 2] = radius * Math.cos(angle);
-    pattern[(i + 1) * 2 + 1] = radius * Math.sin(angle);
-  }
-  if (count === DOF_SAMPLE_COUNT) {
-    cachedPattern = pattern;
-  }
-  return pattern;
-}
-
-let cachedDirs: Float32Array | undefined;
-
-export function dofLocalDirs(): Float32Array {
-  if (cachedDirs !== undefined) {
-    return cachedDirs;
-  }
-  const dirs = new Float32Array(16);
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4;
-    dirs[i * 2] = Math.cos(angle);
-    dirs[i * 2 + 1] = Math.sin(angle);
-  }
-  cachedDirs = dirs;
-  return dirs;
-}
-
-function planForModel(model: CoCModel, depth: DepthField, maxBlur: number): DofPlan | undefined {
-  let maxCoc = 0;
-  const field = depth.field;
+  const image = ctx.createImageData(cols, rows);
+  const data = image.data;
+  let any = false;
   for (let i = 0; i < field.length; i++) {
-    const magnitude = Math.abs(signedCoC(model, field[i]!));
-    if (magnitude > maxCoc) {
-      maxCoc = magnitude;
+    const alpha = Math.max(0, Math.min(1, field[i]! / maxBlur));
+    if (alpha > 0.08) {
+      any = true;
     }
+    data[i * 4] = 255;
+    data[i * 4 + 1] = 255;
+    data[i * 4 + 2] = 255;
+    data[i * 4 + 3] = Math.round(alpha * 255);
   }
-  if (!(maxCoc > 0.35)) {
-    return undefined;
-  }
-  return { model, depth, radius: Math.min(maxBlur, maxCoc) };
+  ctx.putImageData(image, 0, 0);
+  return any;
 }
 
-interface DofInputs {
+interface DepthBlur {
   lens: PhotoLens;
+  depth: DepthField;
   focus: number;
   maxBlur: number;
-  height: number;
 }
 
-function validFocus(focus: number | undefined): focus is number {
-  return focus !== undefined && focus > 0 && Number.isFinite(focus);
-}
-
-function dofInputs(
-  look: FilmLook,
-  depth: DepthField | undefined,
-  targetDepth: number | undefined,
-  scale: number,
-): DofInputs | undefined {
-  const lens = look.lens;
+function depthBlurOf(request: FilmFrame, scale: number): DepthBlur | undefined {
+  const lens = request.look.lens;
+  const depth = request.depth;
   if (!lens || !depth || !(lens.stop > 0)) {
     return undefined;
   }
-  const focus = lens.focus ?? targetDepth;
-  if (!validFocus(focus)) {
-    return undefined;
-  }
+  const focus = lens.focus ?? request.targetDepth;
   const maxBlur = (lens.maxBlur ?? 10) * scale;
-  if (!(maxBlur > 0.2)) {
-    return undefined;
+  return focus === undefined || !(maxBlur > 0.2) ? undefined : { lens, depth, focus, maxBlur };
+}
+
+function depthMask(depth: DepthField, lens: PhotoLens, focus: number, maxBlur: number): boolean {
+  const mask = surface('dofmask', depth.cols, depth.rows);
+  if (!mask) {
+    return false;
   }
-  return { lens, focus, maxBlur, height: 1080 * scale };
-}
-
-export function dofPlanFor(
-  look: FilmLook,
-  depth: DepthField | undefined,
-  targetDepth: number | undefined,
-  scale: number,
-): DofPlan | undefined {
-  const inputs = dofInputs(look, depth, targetDepth, scale);
-  if (!inputs || !depth) {
-    return undefined;
+  const relative = depth.relative ? cocModel(lens, focus, maxBlur, { relative: true }) : undefined;
+  const field = new Float32Array(depth.field.length);
+  for (let i = 0; i < field.length; i++) {
+    const depthValue = depth.field[i]!;
+    field[i] = relative
+      ? Math.abs(signedCoC(relative, depthValue))
+      : circleOfConfusion(lens, depthValue, focus, maxBlur);
   }
-  const metric = cocModel(inputs.lens, inputs.focus, inputs.maxBlur, { heightPx: inputs.height });
-  const planned = metric ? planForModel(metric, depth, inputs.maxBlur) : undefined;
-  if (planned || !depth.relative) {
-    return planned;
-  }
-  const relative = cocModel(inputs.lens, inputs.focus, inputs.maxBlur, {
-    heightPx: inputs.height,
-    relative: true,
-  });
-  return relative ? planForModel(relative, depth, inputs.maxBlur) : undefined;
+  return buildDepthMask({ mask, field, cols: depth.cols, rows: depth.rows, maxBlur });
 }
 
-export function dofPlanOf(request: FilmFrame, scale: number): DofPlan | undefined {
-  return dofPlanFor(request.look, request.depth, request.targetDepth, scale);
-}
-
-export function shutterPlanFor(
-  shutter: ShutterField | undefined,
-  motion: Vec2 | undefined,
-): ShutterPlan | undefined {
-  if (shutter !== undefined) {
-    return { kind: 'field', shutter };
-  }
-  if (motion === undefined || !Number.isFinite(motion[0]) || !Number.isFinite(motion[1])) {
-    return undefined;
-  }
-  if (!(Math.hypot(motion[0], motion[1]) >= 0.5)) {
-    return undefined;
-  }
-  return { kind: 'motion', motion, taps: shutterTaps() };
-}
-
-interface AffineRun {
-  shutter: MapShutter;
-  src: PixelImage;
-  rgb: Float32Array;
-}
-
-interface SceneRun {
-  shutter: SceneShutter;
-  src: PixelImage;
-  sampler?: DepthSampler;
-  rgb: Float32Array;
-  viewport: Size;
-  sample: SceneSample;
-}
-
-interface MotionRun {
-  motion: Vec2;
-  taps: ShutterTaps;
-  src: PixelImage;
-  rgb: Float32Array;
-}
-
-interface GatherRun {
-  src: PixelImage;
-  bokeh: PixelImage;
-  sampler: DepthSampler;
-  model: CoCModel;
-  radius: number;
-  pattern: Float32Array;
-  dirs: Float32Array;
-  rgb: Float32Array;
-  p: Vec2;
-  d0: number;
-  maxAbs: number;
-  minNear: number;
-}
-
-interface CompositeRun {
-  src: PixelImage;
-  bokeh: PixelImage;
-  sharp: Float32Array;
-  soft: Float32Array;
-}
-
-function affinePixel(run: AffineRun, x: number, y: number): number {
-  const qx = x + 0.5;
-  const qy = y + 0.5;
-  const { shutter, src, rgb } = run;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let wsum = 0;
-  for (let i = 0; i < shutter.count; i++) {
-    const px = shutter.a[i * 4]! * qx + shutter.a[i * 4 + 1]! * qy + shutter.b[i * 3]!;
-    const py = shutter.a[i * 4 + 2]! * qx + shutter.a[i * 4 + 3]! * qy + shutter.b[i * 3 + 1]!;
-    const w = shutter.b[i * 3 + 2]!;
-    sampleRGBA(src, px, py, rgb);
-    r += rgb[0]! * w;
-    g += rgb[1]! * w;
-    b += rgb[2]! * w;
-    wsum += w;
-  }
-  const inv = 1 / Math.max(wsum, 1e-4);
-  return packPixel(
-    clampByte(Math.round(r * inv)),
-    clampByte(Math.round(g * inv)),
-    clampByte(Math.round(b * inv)),
-    255,
-  );
-}
-
-function scenePixel(run: SceneRun, x: number, y: number): number {
-  const { shutter, src, sampler, rgb, viewport, sample } = run;
-  sample.x = x + 0.5;
-  sample.y = y + 0.5;
-  sample.depth = sampler ? sampleDepth(sampler, sample.x, sample.y) : 1e9;
-  const point = sceneWorldPoint(shutter.center, viewport, sample);
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let wsum = 0;
-  for (let i = 0; i < shutter.samples.length; i++) {
-    const projected = projectSceneBasis(shutter.samples[i]!, viewport, point);
-    const w = shutter.weights[i]!;
-    if (!projected || !(w > 0)) {
-      continue;
-    }
-    sampleRGBA(src, projected[0], projected[1], rgb);
-    r += rgb[0]! * w;
-    g += rgb[1]! * w;
-    b += rgb[2]! * w;
-    wsum += w;
-  }
-  const inv = 1 / Math.max(wsum, 1e-4);
-  return packPixel(
-    clampByte(Math.round(r * inv)),
-    clampByte(Math.round(g * inv)),
-    clampByte(Math.round(b * inv)),
-    255,
-  );
-}
-
-function motionPixel(run: MotionRun, x: number, y: number): number {
-  const qx = x + 0.5;
-  const qy = y + 0.5;
-  const { motion, taps, src, rgb } = run;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let wsum = 0;
-  for (let i = 0; i < taps.u.length; i++) {
-    const w = taps.weights[i]!;
-    sampleRGBA(src, qx + taps.u[i]! * motion[0] * 0.5, qy + taps.u[i]! * motion[1] * 0.5, rgb);
-    r += rgb[0]! * w;
-    g += rgb[1]! * w;
-    b += rgb[2]! * w;
-    wsum += w;
-  }
-  const inv = 1 / Math.max(wsum, 1e-4);
-  return packPixel(
-    clampByte(Math.round(r * inv)),
-    clampByte(Math.round(g * inv)),
-    clampByte(Math.round(b * inv)),
-    255,
-  );
-}
-
-function runAffine(shutter: MapShutter, src: PixelImage, dst: Uint32Array): void {
-  const run: AffineRun = { shutter, src, rgb: new Float32Array(4) };
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      dst[y * src.width + x] = affinePixel(run, x, y);
-    }
-  }
-}
-
-function runScene(
-  shutter: SceneShutter,
-  src: PixelImage,
-  dst: Uint32Array,
-  depth: DepthField | undefined,
-): void {
-  const run: SceneRun = {
-    shutter,
-    src,
-    sampler: depth ? depthSampler(depth, src.width, src.height) : undefined,
-    rgb: new Float32Array(4),
-    viewport: { width: src.width, height: src.height },
-    sample: { x: 0, y: 0, depth: 1e9, upm: shutter.upm },
-  };
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      dst[y * src.width + x] = scenePixel(run, x, y);
-    }
-  }
-}
-
-function runMotion(motion: Vec2, taps: ShutterTaps, src: PixelImage, dst: Uint32Array): void {
-  const run: MotionRun = { motion, taps, src, rgb: new Float32Array(4) };
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      dst[y * src.width + x] = motionPixel(run, x, y);
-    }
-  }
-}
-
-function runShutter(
-  plan: ShutterPlan,
-  src: PixelImage,
-  dst: Uint32Array,
-  depth: DepthField | undefined,
-): void {
-  if (plan.kind === 'motion') {
-    runMotion(plan.motion, plan.taps, src, dst);
+function drawDepthOfField(options: DepthOptions): void {
+  const { frame, request, scale } = options;
+  const blur = depthBlurOf(request, scale);
+  if (!blur || !depthMask(blur.depth, blur.lens, blur.focus, blur.maxBlur)) {
     return;
   }
-  if (plan.shutter.kind === 'map') {
-    runAffine(plan.shutter, src, dst);
+  const mask = surface('dofmask', blur.depth.cols, blur.depth.rows);
+  const div = blur.maxBlur > 6 * scale ? 4 : 2;
+  const sw = Math.max(4, Math.ceil(frame.width / div));
+  const sh = Math.max(4, Math.ceil(frame.height / div));
+  const small = surface('dofsmall', sw, sh);
+  if (!mask || !small) {
     return;
   }
-  runScene(plan.shutter, src, dst, depth);
+  reset(small.ctx);
+  small.ctx.imageSmoothingEnabled = true;
+  small.ctx.clearRect(0, 0, sw, sh);
+  small.ctx.drawImage(frame.rawCtx.canvas, 0, 0, frame.width, frame.height, 0, 0, sw, sh);
+  small.ctx.globalCompositeOperation = 'destination-in';
+  small.ctx.drawImage(mask.canvas, 0, 0, blur.depth.cols, blur.depth.rows, 0, 0, sw, sh);
+  reset(small.ctx);
+  reset(frame.rawCtx);
+  frame.rawCtx.imageSmoothingEnabled = false;
+  frame.rawCtx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, frame.width, frame.height);
+  frame.rawCtx.imageSmoothingEnabled = true;
 }
 
-function gatherLocals(run: GatherRun, c0: number): void {
-  const { sampler, model, radius, dirs, p } = run;
-  let maxAbs = Math.abs(c0);
-  let minNear = c0 < 0 ? c0 : 0;
-  for (let i = 0; i < 8; i++) {
-    const qx = p[0] + dirs[i * 2]! * radius;
-    const qy = p[1] + dirs[i * 2 + 1]! * radius;
-    const c = signedCoC(model, sampleDepth(sampler, qx, qy));
-    maxAbs = Math.max(maxAbs, Math.abs(c));
-    minNear = Math.min(minNear, c);
-  }
-  run.maxAbs = maxAbs;
-  run.minNear = minNear;
+function shutterReach(motion: Vec2 | undefined): number {
+  return motion === undefined ? 0 : Math.round(Math.hypot(motion[0], motion[1]));
 }
 
-function gatherColor(run: GatherRun, c0: number, radius: number): void {
-  const { src, sampler, model, pattern, p, rgb } = run;
-  let sr = 0;
-  let sg = 0;
-  let sb = 0;
-  let sw = 0;
-  const limit = Math.abs(c0) + 0.5;
-  for (let i = 0; i < DOF_SAMPLE_COUNT; i++) {
-    const ox = pattern[i * 2]! * radius;
-    const oy = pattern[i * 2 + 1]! * radius;
-    const qx = p[0] + ox;
-    const qy = p[1] + oy;
-    const distance = Math.hypot(ox, oy);
-    const ds = sampleDepth(sampler, qx, qy);
-    const cs = signedCoC(model, ds);
-    let weight = clamp(Math.abs(cs) + 0.5 - distance, 0, 1);
-    if (ds > run.d0 && distance > limit) {
-      weight = 0;
-    }
-    if (weight <= 0) {
-      continue;
-    }
-    sampleRGBA(src, qx, qy, rgb);
-    sr += rgb[0]! * weight;
-    sg += rgb[1]! * weight;
-    sb += rgb[2]! * weight;
-    sw += weight;
-  }
-  if (sw > 1e-5) {
-    rgb[0] = sr / sw;
-    rgb[1] = sg / sw;
-    rgb[2] = sb / sw;
+function drawShutter(frame: Frame, scratch: OffscreenSurface, motion: Vec2): void {
+  const length = Math.hypot(motion[0], motion[1]);
+  const reach = shutterReach(motion);
+  if (reach < 1) {
     return;
   }
-  sampleRGBA(src, p[0], p[1], rgb);
-}
-
-function gatherPixel(run: GatherRun, hx: number, hy: number): void {
-  const { src, bokeh, sampler, model, rgb, p } = run;
-  p[0] = clamp((hx + 0.5) * 2, 0.5, src.width - 0.5);
-  p[1] = clamp((hy + 0.5) * 2, 0.5, src.height - 0.5);
-  run.d0 = sampleDepth(sampler, p[0], p[1]);
-  const c0 = signedCoC(model, run.d0);
-  gatherLocals(run, c0);
-  const radius = Math.min(run.radius, run.maxAbs);
-  const blend = clamp(Math.max(Math.abs(c0), -run.minNear), 0, 1);
-  if (radius < 0.5) {
-    sampleRGBA(src, p[0], p[1], rgb);
-  } else {
-    gatherColor(run, c0, radius);
+  snapshot(scratch, frame.rawCtx, frame.size);
+  reset(frame.rawCtx);
+  frame.rawCtx.clearRect(0, 0, frame.width, frame.height);
+  const taps = Math.max(2, Math.min(6, reach + 1));
+  const ux = motion[0] / length;
+  const uy = motion[1] / length;
+  frame.rawCtx.globalCompositeOperation = 'lighter';
+  frame.rawCtx.globalAlpha = 1 / taps;
+  for (let i = 0; i < taps; i++) {
+    const t = i / (taps - 1) - 0.5;
+    const ox = Math.round(t * reach * ux);
+    const oy = Math.round(t * reach * uy);
+    frame.rawCtx.drawImage(scratch.canvas, ox, oy);
   }
-  bokeh.data[hy * bokeh.width + hx] = packPixel(
-    clampByte(Math.round(rgb[0]!)),
-    clampByte(Math.round(rgb[1]!)),
-    clampByte(Math.round(rgb[2]!)),
-    clampByte(Math.round(blend * 255)),
-  );
-}
-
-function compositePixel(run: CompositeRun, x: number, y: number): number {
-  const qx = x + 0.5;
-  const qy = y + 0.5;
-  const { src, bokeh, sharp, soft } = run;
-  sampleRGBA(src, qx, qy, sharp);
-  sampleRGBA(bokeh, (qx * bokeh.width) / src.width, (qy * bokeh.height) / src.height, soft);
-  const alpha = soft[3]! / 255;
-  return packPixel(
-    clampByte(Math.round(sharp[0]! + (soft[0]! - sharp[0]!) * alpha)),
-    clampByte(Math.round(sharp[1]! + (soft[1]! - sharp[1]!) * alpha)),
-    clampByte(Math.round(sharp[2]! + (soft[2]! - sharp[2]!) * alpha)),
-    255,
-  );
-}
-
-function runDof(dof: DofPlan, src: PixelImage, bokeh: PixelImage, dst: Uint32Array): void {
-  const sampler = depthSampler(dof.depth, src.width, src.height);
-  const run: GatherRun = {
-    src,
-    bokeh,
-    sampler,
-    model: dof.model,
-    radius: dof.radius,
-    pattern: bokehPattern(),
-    dirs: dofLocalDirs(),
-    rgb: new Float32Array(4),
-    p: [0, 0],
-    d0: 0,
-    maxAbs: 0,
-    minNear: 0,
-  };
-  for (let hy = 0; hy < bokeh.height; hy++) {
-    for (let hx = 0; hx < bokeh.width; hx++) {
-      gatherPixel(run, hx, hy);
-    }
-  }
-  const composite: CompositeRun = {
-    src,
-    bokeh,
-    sharp: new Float32Array(4),
-    soft: new Float32Array(4),
-  };
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      dst[y * src.width + x] = compositePixel(composite, x, y);
-    }
-  }
-}
-
-function alignedPixels(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-): Uint32Array | undefined {
-  const count = width * height;
-  if (data.byteOffset % 4 === 0 && data.byteLength >= count * 4) {
-    return new Uint32Array(data.buffer, data.byteOffset, count);
-  }
-  return undefined;
+  reset(frame.rawCtx);
 }
 
 function canvasCovers(frame: Frame): boolean {
-  const canvas = frame.ctx.canvas as { width?: number; height?: number };
+  const canvas = frame.rawCtx.canvas as { width?: number; height?: number };
   return (canvas.width ?? 0) >= frame.width && (canvas.height ?? 0) >= frame.height;
 }
 
 export function filmOpticsNeeded(request: FilmFrame, scale: number): boolean {
-  return (
-    dofPlanOf(request, scale) !== undefined ||
-    shutterPlanFor(request.shutter, request.motion) !== undefined
-  );
-}
-
-interface OpticsJob {
-  frame: Frame;
-  request: FilmFrame;
-  dof?: DofPlan;
-  shutter?: ShutterPlan;
-}
-
-function opticsJob(frame: Frame, request: FilmFrame): OpticsJob | undefined {
-  if (!canvasCovers(frame)) {
-    return undefined;
-  }
-  reset(frame.ctx);
-  const dof = dofPlanOf(request, frame.height / 1080);
-  const shutter = shutterPlanFor(request.shutter, request.motion);
-  if (!dof && !shutter) {
-    return undefined;
-  }
-  return { frame, request, dof, shutter };
-}
-
-function opticsResult(job: OpticsJob, data: Uint8ClampedArray): Uint32Array | undefined {
-  const { frame, request, dof, shutter } = job;
-  const pixels = alignedPixels(data, frame.width, frame.height);
-  if (!pixels) {
-    return undefined;
-  }
-  const buffers = opticsFor(frame.width, frame.height);
-  let result: Uint32Array = pixels;
-  if (shutter) {
-    const source: PixelImage = { data: pixels, width: frame.width, height: frame.height };
-    runShutter(shutter, source, buffers.work, request.depth);
-    result = buffers.work;
-  }
-  if (dof) {
-    const source: PixelImage = { data: result, width: frame.width, height: frame.height };
-    const bokeh: PixelImage = {
-      data: buffers.bokeh,
-      width: buffers.halfWidth,
-      height: buffers.halfHeight,
-    };
-    runDof(dof, source, bokeh, buffers.out);
-    result = buffers.out;
-  }
-  return result;
+  return depthBlurOf(request, scale) !== undefined || shutterReach(request.motion) >= 1;
 }
 
 export function drawFilmOptics(frame: Frame, request: FilmFrame): void {
-  const job = opticsJob(frame, request);
-  if (!job) {
+  if (!canvasCovers(frame)) {
     return;
   }
-  const ctx = frame.ctx;
-  if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
-    return;
+  const { width, height } = frame;
+  const scale = height / 1080;
+  reset(frame.rawCtx);
+  drawDepthOfField({ frame, request, scale });
+  if (shutterReach(request.motion) >= 1) {
+    const scratch = surface('scratch', width, height);
+    if (scratch && request.motion) {
+      drawShutter(frame, scratch, request.motion);
+    }
   }
-  const image = ctx.getImageData(0, 0, frame.width, frame.height);
-  if (!image || !image.data) {
-    return;
-  }
-  const result = opticsResult(job, image.data);
-  if (!result) {
-    return;
-  }
-  const bytes = new Uint8Array(result.buffer, result.byteOffset, result.byteLength);
-  image.data.set(bytes);
-  ctx.putImageData(image, 0, 0);
 }
 
 function glowActive(look: FilmLook): boolean {
@@ -1462,9 +977,10 @@ function postLoop(config: PostConfig, state: { rand: number }): void {
       const n = (((rand >>> 24) - 128) * grain) >> 15;
       const c = ((((rand >>> 16) & 255) - 128) * chroma) >> 15;
       const o = index * 4;
-      target[o] = r + n + c + flicker;
-      target[o + 1] = g + n - (c >> 1) + flicker;
-      target[o + 2] = b + n - c + flicker;
+      const gain = 1 + flicker;
+      target[o] = r * gain + n + c;
+      target[o + 1] = g * gain + n - (c >> 1);
+      target[o + 2] = b * gain + n - c;
       target[o + 3] = 255;
     }
   }
@@ -1555,7 +1071,7 @@ function postConfig(options: PostOptions): PostConfig {
     sat,
     grain: Math.round(levels * 256),
     chroma: Math.round(levels * Math.max(0, look.grainChroma) * 256),
-    flicker: Math.round(flickerDelta(look, request.seed) * 255),
+    flicker: flickerDelta(look, request.seed),
   };
 }
 
@@ -1597,16 +1113,39 @@ export function gradeFilmPixels(
   gradeFilmPixelsTo({ request, source: data, target: data, width, height });
 }
 
+export function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined {
+  return surface('text', width, height);
+}
+
+export function compositeTextOverlay(frame: Frame): void {
+  const overlay = frame.typeOverlay;
+  if (!overlay) {
+    return;
+  }
+  const ctx = frame.rawCtx;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.drawImage(overlay.canvas, 0, 0, frame.width, frame.height);
+  ctx.restore();
+}
+
 export function drawFilmLook(frame: Frame, request: FilmFrame): void {
   drawFilmOptics(frame, request);
-  const ctx = frame.ctx;
+  const ctx = frame.rawCtx;
   if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    compositeTextOverlay(frame);
     return;
   }
   const image = ctx.getImageData(0, 0, frame.width, frame.height);
   if (!image || !image.data) {
+    compositeTextOverlay(frame);
     return;
   }
   gradeFilmPixels(request, image.data, frame.width, frame.height);
   ctx.putImageData(image, 0, 0);
+  compositeTextOverlay(frame);
 }

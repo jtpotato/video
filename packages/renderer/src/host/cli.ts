@@ -5,11 +5,10 @@ import './font-env.ts';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import { createCanvas } from '@napi-rs/canvas';
-
 import { formatDiagnostic } from '../core/diagnostics.ts';
 import { markerEntries } from '../core/timeline.ts';
-import { renderFrame, type VideoSpec } from '../core/video.ts';
+import type { VideoSpec } from '../core/video.ts';
+import { type BrowserFrameHost, openBrowserFrames } from './browser-frames.ts';
 import { VIDEO_CLI_USAGE } from './cli-flags.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { runInitCommand } from './init.ts';
@@ -29,12 +28,12 @@ import {
   sceneOutputPaths,
 } from './scenes.ts';
 import {
-  contactSheet,
+  contactSheetOnHost,
   type ContactSheetOptions,
   type VerifyIssue,
   type VerifyReport,
-  verifyVideo,
-  verifyWithSheet,
+  verifyVideoOnHost,
+  verifyWithSheetOnHost,
 } from './verify.ts';
 
 interface Args {
@@ -268,12 +267,16 @@ async function loadSceneVideo(scene: ResolvedSceneEntry): Promise<VideoSpec> {
   return importSceneEntry(scene.path);
 }
 
-function writeStill(video: VideoSpec, projectDir: string, out: string, time: number): void {
-  const canvas = createCanvas(video.width, video.height);
-  renderFrame(video, canvas.getContext('2d') as unknown as CanvasRenderingContext2D, time);
+async function writeStill(
+  host: BrowserFrameHost,
+  projectDir: string,
+  out: string,
+  time: number,
+): Promise<void> {
+  const png = await host.still(time);
   const outPath = resolve(projectDir, out);
   mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, canvas.toBuffer('image/png'));
+  writeFileSync(outPath, png);
   console.log(`Wrote ${outPath}`);
 }
 
@@ -310,23 +313,23 @@ interface SceneContext {
   results: SceneVerifyResult[];
 }
 
-function runStill(context: SceneContext): void {
-  const { video, projectDir, args, paths } = context;
-  if (args.still === undefined) {
+async function runStill(context: SceneContext, host?: BrowserFrameHost): Promise<void> {
+  const { projectDir, args, paths } = context;
+  if (!host || args.still === undefined) {
     return;
   }
   if (args.poster !== undefined && args.png === undefined) {
     return;
   }
-  writeStill(video, projectDir, args.png ?? paths.still, args.still);
+  await writeStill(host, projectDir, args.png ?? paths.still, args.still);
 }
 
-function runPoster(context: SceneContext): void {
-  const { video, projectDir, args } = context;
-  if (args.poster === undefined) {
+async function runPoster(context: SceneContext, host?: BrowserFrameHost): Promise<void> {
+  const { projectDir, args } = context;
+  if (!host || args.poster === undefined) {
     return;
   }
-  writeStill(video, projectDir, args.poster, args.still ?? 0);
+  await writeStill(host, projectDir, args.poster, args.still ?? 0);
 }
 
 function markerJson(video: VideoSpec): string {
@@ -369,9 +372,9 @@ function recordReport(context: SceneContext, report: VerifyReport, sheet?: strin
   printCheck(report, prefix, sheet);
 }
 
-function runVerify(context: SceneContext): void {
+async function runVerify(context: SceneContext, host?: BrowserFrameHost): Promise<void> {
   const { video, projectDir, args, prefix, paths } = context;
-  if (!args.check) {
+  if (!host || !args.check) {
     return;
   }
   const options = {
@@ -380,24 +383,27 @@ function runVerify(context: SceneContext): void {
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
   };
   if (!args.sheet) {
-    recordReport(context, verifyVideo(video, options), paths.sheet);
+    recordReport(context, await verifyVideoOnHost(video, host, options), paths.sheet);
     return;
   }
   const out = args.sheetOptions.out ?? paths.sheet;
-  const { report, path, times } = verifyWithSheet(video, projectDir, { ...options, out });
+  const { report, path, times } = await verifyWithSheetOnHost(video, host, projectDir, {
+    ...options,
+    out,
+  });
   recordReport(context, report, paths.sheet);
   if (!args.json) {
     console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
   }
 }
 
-function runSheet(context: SceneContext): void {
+async function runSheet(context: SceneContext, host?: BrowserFrameHost): Promise<void> {
   const { video, projectDir, args, paths, prefix } = context;
-  if (!args.sheet || args.check) {
+  if (!host || !args.sheet || args.check) {
     return;
   }
   const sheetOptions = { ...args.sheetOptions, out: args.sheetOptions.out ?? paths.sheet };
-  const { path, times } = contactSheet(video, projectDir, sheetOptions);
+  const { path, times } = await contactSheetOnHost(video, host, projectDir, sheetOptions);
   if (!args.json) {
     console.log(`${prefix}Wrote ${path} (${times.length} frames)`);
   }
@@ -405,6 +411,10 @@ function runSheet(context: SceneContext): void {
 
 function progressPrinter(progress: RenderProgress): void {
   console.log(JSON.stringify({ type: 'progress', ...progress }));
+}
+
+function needsBrowserFrames(args: Args): boolean {
+  return args.still !== undefined || args.poster !== undefined || args.check || args.sheet;
 }
 
 function hasExtraOutput(args: Args): boolean {
@@ -462,11 +472,18 @@ async function runScene(
     sceneName: scene.name,
     results,
   };
-  runStill(context);
-  runPoster(context);
-  runMarkers(context);
-  runVerify(context);
-  runSheet(context);
+  const host = needsBrowserFrames(args)
+    ? await openBrowserFrames(scene.path, projectDir)
+    : undefined;
+  try {
+    await runStill(context, host);
+    await runPoster(context, host);
+    runMarkers(context);
+    await runVerify(context, host);
+    await runSheet(context, host);
+  } finally {
+    await host?.close();
+  }
   await runGif(context);
   await runRender(context);
 }

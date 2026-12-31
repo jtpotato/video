@@ -3,130 +3,31 @@
 import './font-env.ts';
 
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, extname, resolve } from 'node:path';
+import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type Canvas, createCanvas } from '@napi-rs/canvas';
 
+import {
+  linearChannel,
+  LUM_B,
+  LUM_G,
+  LUM_R,
+  parseCssColor,
+  type RgbaColor,
+  SRGB_LUT,
+  srgbLuminance,
+  wcagContrast,
+} from '../core/color.ts';
 import { formatDiagnostic, type IssueBBox } from '../core/diagnostics.ts';
+
+export { linearChannel, parseCssColor, type RgbaColor, srgbLuminance, wcagContrast };
 import { renderFrame, type VideoSpec } from '../core/video.ts';
+import { type BrowserFrameHost, openBrowserFrames } from './browser-frames.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
 import { importSceneEntry, loadSceneRegistry } from './scenes.ts';
 import type { VerifyIssue } from './verify.ts';
-
-export interface RgbaColor {
-  r: number;
-  g: number;
-  b: number;
-  a: number;
-}
-
-function buildSrgbLut(): Float32Array {
-  const lut = new Float32Array(256);
-  for (let i = 0; i < 256; i++) {
-    const c = i / 255;
-    lut[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }
-  return lut;
-}
-
-const SRGB_LUT = buildSrgbLut();
-const LUM_R = SRGB_LUT.map((value) => value * 0.2126);
-const LUM_G = SRGB_LUT.map((value) => value * 0.7152);
-const LUM_B = SRGB_LUT.map((value) => value * 0.0722);
-
-export function linearChannel(value: number): number {
-  return SRGB_LUT[Math.max(0, Math.min(255, Math.round(value)))]!;
-}
-
-export function srgbLuminance(r: number, g: number, b: number): number {
-  return 0.2126 * linearChannel(r) + 0.7152 * linearChannel(g) + 0.0722 * linearChannel(b);
-}
-
-export function wcagContrast(a: number, b: number): number {
-  const high = Math.max(a, b);
-  const low = Math.min(a, b);
-  return (high + 0.05) / (low + 0.05);
-}
-
-const NAMED_COLORS: Record<string, string> = {
-  white: '#ffffff',
-  black: '#000000',
-  transparent: 'rgba(0,0,0,0)',
-};
-
-function clampChannel(value: number): number {
-  return Math.max(0, Math.min(255, Math.round(value)));
-}
-
-function parseHexColor(value: string): RgbaColor | undefined {
-  const digits = value.slice(1);
-  if (!/^([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) {
-    return undefined;
-  }
-  const hexByte = (text: string): number => Number.parseInt(text, 16);
-  if (digits.length === 3 || digits.length === 4) {
-    const [r, g, b, a] = digits.split('');
-    const channel = (digit: string): number => hexByte(digit + digit);
-    return {
-      r: channel(r!),
-      g: channel(g!),
-      b: channel(b!),
-      a: a === undefined ? 1 : channel(a) / 255,
-    };
-  }
-  const number = Number.parseInt(digits, 16);
-  if (digits.length === 6) {
-    return { r: (number >> 16) & 255, g: (number >> 8) & 255, b: number & 255, a: 1 };
-  }
-  return {
-    r: (number >>> 24) & 255,
-    g: (number >>> 16) & 255,
-    b: (number >>> 8) & 255,
-    a: (number & 255) / 255,
-  };
-}
-
-function parseAlphaToken(token: string | undefined): number {
-  if (token === undefined) {
-    return 1;
-  }
-  const value = token.endsWith('%') ? Number.parseFloat(token) / 100 : Number.parseFloat(token);
-  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
-}
-
-function parseRgbChannel(token: string): number {
-  return token.endsWith('%') ? (Number.parseFloat(token) * 255) / 100 : Number.parseFloat(token);
-}
-
-function parseRgbFunction(value: string): RgbaColor | undefined {
-  const match =
-    /^rgba?\(\s*([\d.]+%?)[,\s]+([\d.]+%?)[,\s]+([\d.]+%?)(?:[,\s/]+([\d.]+%?))?\s*\)$/i.exec(
-      value,
-    );
-  if (!match) {
-    return undefined;
-  }
-  return {
-    r: clampChannel(parseRgbChannel(match[1]!)),
-    g: clampChannel(parseRgbChannel(match[2]!)),
-    b: clampChannel(parseRgbChannel(match[3]!)),
-    a: parseAlphaToken(match[4]),
-  };
-}
-
-export function parseCssColor(value: string): RgbaColor | undefined {
-  const trimmed = value.trim();
-  const named = NAMED_COLORS[trimmed.toLowerCase()];
-  if (named !== undefined) {
-    return parseCssColor(named);
-  }
-  if (trimmed.startsWith('#')) {
-    return parseHexColor(trimmed);
-  }
-  return parseRgbFunction(trimmed);
-}
 
 const QA = {
   gridW: 32,
@@ -1362,13 +1263,40 @@ function qaRange(video: VideoSpec, options: QaOptions): { from: number; to: numb
   return { from, to };
 }
 
+function qaStride(options: QaOptions): number {
+  return Math.max(1, Math.floor(options.sampleEvery ?? 1));
+}
+
 export function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport {
   registerBundledFonts();
   registerHostPlatform();
   const { from, to } = qaRange(video, options);
-  const stride = Math.max(1, Math.floor(options.sampleEvery ?? 1));
+  const samples = collectSamples(video, sampleFrames(from, to, qaStride(options)));
+  return analyzeQaSamples(video, options, samples);
+}
+
+export async function qaVideoOnHost(
+  video: VideoSpec,
+  host: BrowserFrameHost,
+  options: QaOptions = {},
+): Promise<QaReport> {
+  const { from, to } = qaRange(video, options);
+  const size = analysisSize(video);
+  const samples: FrameSample[] = [];
+  for (const frame of sampleFrames(from, to, qaStride(options))) {
+    const time = frame / video.fps;
+    const result = await host.probe({ time, out: size });
+    if (result.pixels.length !== size.width * size.height * 4) {
+      throw new Error(`QA frame at t=${time.toFixed(2)}s returned the wrong pixel size`);
+    }
+    samples.push({ frame, ...scanSample(result.pixels, size, time) });
+  }
+  return analyzeQaSamples(video, options, samples);
+}
+
+function analyzeQaSamples(video: VideoSpec, options: QaOptions, samples: FrameSample[]): QaReport {
+  const stride = qaStride(options);
   const timing: QaTiming = { fps: video.fps, stride };
-  const samples = collectSamples(video, sampleFrames(from, to, stride));
   const issues: VerifyIssue[] = [];
   const mads: number[] = [];
   const frozen = evaluateFrozen(samples, video.holds ?? [], mads, timing);
@@ -1458,18 +1386,47 @@ function activeDemos(): string[] {
   return parsed.active ?? [];
 }
 
-function demoEntries(name: string): { scene: string; path: string }[] {
-  const dir = resolve(REPO_ROOT, 'demos', name);
-  const registry = loadSceneRegistry(dir);
-  return registry.scenes.map((scene) => ({ scene: scene.name, path: resolve(dir, scene.entry) }));
+interface QaEntry {
+  scene: string;
+  path: string;
+  projectDir: string;
 }
 
-function resolveQaTargets(targets: string[]): { scene: string; path: string }[] {
+function demoEntries(name: string): QaEntry[] {
+  const dir = resolve(REPO_ROOT, 'demos', name);
+  const registry = loadSceneRegistry(dir);
+  return registry.scenes.map((scene) => ({
+    scene: scene.name,
+    path: resolve(dir, scene.entry),
+    projectDir: dir,
+  }));
+}
+
+function projectDirFor(entryPath: string): string {
+  let dir = dirname(entryPath);
+  while (true) {
+    if (existsSync(resolve(dir, 'package.json'))) {
+      return dir;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return dirname(entryPath);
+    }
+    dir = parent;
+  }
+}
+
+function resolveQaTargets(targets: string[]): QaEntry[] {
   const names = targets.length > 0 ? targets : activeDemos();
-  const entries: { scene: string; path: string }[] = [];
+  const entries: QaEntry[] = [];
   for (const target of names) {
     if (existsSync(target) && target.endsWith('.ts')) {
-      entries.push({ scene: basename(target, extname(target)), path: resolve(target) });
+      const path = resolve(target);
+      entries.push({
+        scene: basename(target, extname(target)),
+        path,
+        projectDir: projectDirFor(path),
+      });
     } else {
       entries.push(...demoEntries(target));
     }
@@ -1504,7 +1461,17 @@ async function main(): Promise<number> {
   for (const entry of entries) {
     const video = await importSceneEntry(entry.path);
     const sampleEvery = args.full ? 1 : defaultSampleEvery(video.fps);
-    const report = qaVideo(video, { from: args.from, to: args.to, sampleEvery });
+    const host = await openBrowserFrames(entry.path, entry.projectDir);
+    let report: QaReport;
+    try {
+      report = await qaVideoOnHost(video, host, {
+        from: args.from,
+        to: args.to,
+        sampleEvery,
+      });
+    } finally {
+      await host.close();
+    }
     scenes.push({ scene: entry.scene, report });
     if (!args.json) {
       printQa(report);

@@ -28,6 +28,7 @@ import {
   type FilmFrame,
   type FilmGrader,
   filmLook,
+  filmRequest,
   Frame,
   lonLatToWorld,
   mapShutter,
@@ -82,11 +83,12 @@ const look = filmLook({
   },
 });
 const CHECK_LOOK = filmLook({
-  lens: { focal: 90, sensorHeight: 24, stop: 1.4, focus: 5 },
+  lens: undefined,
   grain: 0,
   exposureFlicker: 0,
 });
-const OPTICS_LOOK = filmLook({
+const FULL_CHECK_LOOK = filmLook({ lens: undefined });
+const ZERO_LOOK = filmLook({
   bloomIntensity: 0,
   halationIntensity: 0,
   diffusion: 0,
@@ -103,9 +105,16 @@ const OPTICS_LOOK = filmLook({
   exposureFlicker: 0,
   logContrast: 1,
   shutterAngle: 0,
+  lens: undefined,
+});
+const OPTICS_LOOK = filmLook({
+  ...ZERO_LOOK,
   lens: { focal: 90, sensorHeight: 24, stop: 1.4, focus: 5, maxBlur: 60 },
 });
-const FULL_CHECK_LOOK = filmLook({ lens: CHECK_LOOK.lens });
+const BLEED_LOOK = filmLook({
+  ...ZERO_LOOK,
+  lens: { focal: 90, sensorHeight: 24, stop: 1.4, focus: 5, maxBlur: 120 },
+});
 
 function sceneProbe(camera: Camera3D, viewport: Size): Vec3[] {
   const [tx, ty] = lonLatToWorld([camera.lon, camera.lat]);
@@ -280,19 +289,6 @@ function checkDepth(): FilmFrame['depth'] {
 const CARD = { width: 640, height: 360 };
 const BOKEH = { width: 320, height: 180 };
 
-function cardShutter(): ShutterField | undefined {
-  const taps = shutterTaps();
-  const center = { x: 0, y: 0, zoom: 1, rotation: 0 };
-  const samples = Array.from(taps.u, (u) => ({
-    x: 18 * u,
-    y: 6 * u,
-    zoom: 1 + 0.09 * u,
-    rotation: 0.05 * u,
-  }));
-  const shutter = mapShutter(center, samples, taps.weights, CARD);
-  return shutter && shutterReachPixels(shutter, CARD) >= 0.5 ? shutter : undefined;
-}
-
 function cardRequest(): FilmFrame {
   return {
     look: CHECK_LOOK,
@@ -300,7 +296,6 @@ function cardRequest(): FilmFrame {
     fps: FPS,
     depth: checkDepth(),
     targetDepth: 100,
-    shutter: cardShutter(),
   };
 }
 
@@ -351,13 +346,32 @@ function canvasFromPixels(pixels: Uint8ClampedArray, width: number, height: numb
   });
 }
 
-function drawPoint(ctx: CanvasRenderingContext2D): void {
+function drawPoint(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, BOKEH.width, BOKEH.height);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.arc(160, 90, 1.5, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawBar(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, BOKEH.width, BOKEH.height);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(158, 0, 4, BOKEH.height);
+}
+
+function drawGrid(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, BOKEH.width, BOKEH.height);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < BOKEH.width; i += 12) {
+    ctx.fillRect(i, 0, 3, BOKEH.height);
+  }
+  for (let i = 0; i < BOKEH.height; i += 12) {
+    ctx.fillRect(0, i, BOKEH.width, 3);
+  }
 }
 
 function cpuCard(
@@ -378,16 +392,16 @@ function gpuCard(
   factory: typeof createFilmGrader,
   request: FilmFrame,
   raw: Uint8ClampedArray,
-  width = CARD.width,
-  height = CARD.height,
+  options: { size?: Size; overlay?: TexImageSource } = {},
 ): Uint8ClampedArray {
-  const source = canvasFromPixels(raw, width, height);
+  const size = options.size ?? CARD;
+  const source = canvasFromPixels(raw, size.width, size.height);
   const glCanvas = document.createElement('canvas');
-  glCanvas.width = width;
-  glCanvas.height = height;
+  glCanvas.width = size.width;
+  glCanvas.height = size.height;
   const grader = factory(glCanvas, request.look);
-  grader.grade(source.canvas as TexImageSource, request.seed, request);
-  const gpu = readCanvas(glCanvas, width, height).data;
+  grader.grade(source.canvas as TexImageSource, request.seed, request, options.overlay);
+  const gpu = readCanvas(glCanvas, size.width, size.height).data;
   grader.dispose();
   return gpu;
 }
@@ -397,11 +411,41 @@ export interface FilmGraderCheck {
   vsCpu: number;
   vsRaw: number;
   fullVsCpu: number;
+  overlayVsCpu: number;
 }
 
 function hasWebgl2(): boolean {
   const probe = document.createElement('canvas');
   return probe.getContext('webgl2') !== null;
+}
+
+function overlayCard(): Surface {
+  return canvasWith(CARD.width, CARD.height, (ctx) => {
+    ctx.clearRect(0, 0, CARD.width, CARD.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 64px sans-serif';
+    ctx.fillText('OVERLAY', 48, 120);
+    ctx.font = '500 32px sans-serif';
+    ctx.fillText('crisp type', 48, 180);
+  });
+}
+
+function checkOverlay(factory: typeof createFilmGrader): number {
+  const request = { ...cardRequest(), look: FULL_CHECK_LOOK };
+  const raw = canvasWith(CARD.width, CARD.height, (ctx) => drawCard(ctx, CARD.width, CARD.height));
+  const rawPixels = raw.ctx.getImageData(0, 0, CARD.width, CARD.height).data;
+  const overlay = overlayCard();
+  const cpuSurface = canvasFromPixels(rawPixels, CARD.width, CARD.height);
+  const frame = new Frame(cpuSurface.ctx, {
+    width: CARD.width,
+    height: CARD.height,
+    time: 0,
+    textOverlay: overlay,
+  });
+  drawFilmLook(frame, request);
+  const cpu = cpuSurface.ctx.getImageData(0, 0, CARD.width, CARD.height).data;
+  const gpu = gpuCard(factory, request, rawPixels, { overlay: overlay.canvas as TexImageSource });
+  return meanDiff(gpu, cpu);
 }
 
 function checkFullLook(factory: typeof createFilmGrader): number {
@@ -416,30 +460,27 @@ function checkFullLook(factory: typeof createFilmGrader): number {
   return fullVsCpu;
 }
 
-function checkCpuCard(request: FilmFrame, cpu: Uint8ClampedArray, raw: Uint8ClampedArray): number {
+function checkCpuCard(cpu: Uint8ClampedArray, raw: Uint8ClampedArray): number {
   const vsRaw = meanDiff(cpu, raw);
-  const noDof = cpuCard({
-    ...request,
-    look: { ...CHECK_LOOK, lens: { ...CHECK_LOOK.lens!, stop: 0 } },
-  });
-  const dofDelta = meanDiff(cpu, noDof.cpu);
-  const noMotion = cpuCard({ ...request, shutter: undefined, motion: undefined });
-  const shutterDelta = meanDiff(cpu, noMotion.cpu);
-  if (vsRaw < 12 || dofDelta < 1.5 || shutterDelta < 5) {
-    throw new Error(
-      `film-webgl: CPU reference missing optics (raw ${vsRaw.toFixed(2)}, dof ${dofDelta.toFixed(2)}, shutter ${shutterDelta.toFixed(2)})`,
-    );
+  if (vsRaw < 5) {
+    throw new Error(`film-webgl: CPU reference missing grade (raw ${vsRaw.toFixed(2)})`);
   }
   return vsRaw;
 }
 
 function checkBokeh(factory: typeof createFilmGrader): void {
   const request = bokehRequest();
-  const { raw, cpu } = cpuCard(request, BOKEH.width, BOKEH.height, drawPoint);
-  const gpu = gpuCard(factory, request, raw, BOKEH.width, BOKEH.height);
-  const drift = meanDiff(gpu, cpu);
-  if (drift > 2.5) {
-    throw new Error(`film-webgl: bokeh disc drift from CPU (mean diff ${drift.toFixed(2)})`);
+  const source = canvasWith(BOKEH.width, BOKEH.height, (ctx) => drawPoint(ctx, 160, 90, 1.5));
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const gpu = gpuCard(factory, request, raw, { size: BOKEH });
+  const noDof = gpuCard(
+    factory,
+    { ...request, look: { ...OPTICS_LOOK, lens: { ...OPTICS_LOOK.lens!, stop: 0 } } },
+    raw,
+    { size: BOKEH },
+  );
+  if (meanDiff(gpu, noDof) < 2) {
+    throw new Error('film-webgl: depth of field did not blur the point');
   }
   const at = (x: number, y: number) => gpu[(Math.round(y) * BOKEH.width + Math.round(x)) * 4]!;
   const radius = circleOfConfusion(OPTICS_LOOK.lens!, 50, 5, 60) * (BOKEH.height / 1080);
@@ -449,17 +490,174 @@ function checkBokeh(factory: typeof createFilmGrader): void {
   }
 }
 
-export function verifyFilmGrader(
-  factory: typeof createFilmGrader = createFilmGrader,
+function checkBleed(factory: typeof createFilmGrader): void {
+  const field = new Float32Array(16);
+  field.fill(1, 0, 8);
+  field.fill(5, 8, 16);
+  const request: FilmFrame = {
+    look: BLEED_LOOK,
+    seed: 5,
+    fps: FPS,
+    depth: { cols: 16, rows: 1, field },
+    targetDepth: 5,
+  };
+  const source = canvasWith(BOKEH.width, BOKEH.height, (ctx) => drawPoint(ctx, 140, 90, 10));
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const gpu = gpuCard(factory, request, raw, { size: BOKEH });
+  const at = (x: number, y: number) => gpu[(y * BOKEH.width + x) * 4]!;
+  if (at(140, 90) < 80 || at(160, 90) < 15 || at(220, 90) > 6) {
+    throw new Error('film-webgl: foreground CoC did not bleed over the background');
+  }
+}
+
+function panRequest(angle: number): FilmFrame {
+  const frame = new Frame(canvasWith(BOKEH.width, BOKEH.height, () => {}).ctx, {
+    width: BOKEH.width,
+    height: BOKEH.height,
+    time: 0.5,
+  });
+  const pan = video({
+    name: 'pan-check',
+    width: BOKEH.width,
+    height: BOKEH.height,
+    duration: 2,
+    fps: 30,
+    camera: (f) => ({ x: f.time * 640, y: 0, zoom: 1.4, rotation: 0 }),
+    look: filmLook({ ...ZERO_LOOK, shutterAngle: angle }),
+    render: [(f) => f.clear('#000000')],
+  });
+  const request = filmRequest(pan, 0.5, frame);
+  if (!request) {
+    throw new Error('film-webgl: pan request missing');
+  }
+  return request;
+}
+
+function brightExtent(data: Uint8ClampedArray, width: number, y: number): number {
+  let first = -1;
+  let last = -1;
+  for (let x = 0; x < width; x++) {
+    if (data[(y * width + x) * 4]! > 0) {
+      if (first < 0) {
+        first = x;
+      }
+      last = x;
+    }
+  }
+  return first < 0 ? 0 : last - first + 1;
+}
+
+function checkShutter(factory: typeof createFilmGrader): void {
+  const source = canvasWith(BOKEH.width, BOKEH.height, drawBar);
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const extent = (angle: number) =>
+    brightExtent(gpuCard(factory, panRequest(angle), raw, { size: BOKEH }), BOKEH.width, 90);
+  const sharp = extent(0);
+  const half = extent(180);
+  const full = extent(360);
+  const expected = (640 * 1.4) / 30;
+  if (
+    sharp < 2 ||
+    sharp > 8 ||
+    Math.abs(half - sharp - expected * 0.5) > 2 ||
+    Math.abs(full - sharp - expected) > 2 ||
+    full - sharp < (half - sharp) * 1.7
+  ) {
+    throw new Error(`film-webgl: shutter smear wrong (sharp ${sharp}, half ${half}, full ${full})`);
+  }
+}
+
+function checkSpatialShutter(factory: typeof createFilmGrader): void {
+  const taps = shutterTaps();
+  const center = { x: 0, y: 0, zoom: 1, rotation: 0 };
+  const samples = Array.from(taps.u, (u) => ({
+    x: 12 * u,
+    y: 4 * u,
+    zoom: 1 + 0.08 * u,
+    rotation: 0.06 * u,
+  }));
+  const shutter = mapShutter(center, samples, taps.weights, BOKEH);
+  const source = canvasWith(BOKEH.width, BOKEH.height, drawGrid);
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const request: FilmFrame = { look: ZERO_LOOK, seed: 9, fps: FPS, shutter };
+  const gpu = gpuCard(factory, request, raw, { size: BOKEH });
+  const changed = (x0: number, y0: number, x1: number, y1: number) => {
+    let total = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        if (gpu[(y * BOKEH.width + x) * 4]! > 8) {
+          total++;
+        }
+      }
+    }
+    return total;
+  };
+  const centre = changed(140, 70, 180, 110);
+  const corner = changed(0, 0, 50, 50);
+  if (corner <= centre * 2) {
+    throw new Error('film-webgl: shutter blur is not spatially varying');
+  }
+}
+
+function drawFlat(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#323232';
+  ctx.fillRect(0, 0, BOKEH.width, BOKEH.height);
+  ctx.fillStyle = '#d0d0d0';
+  ctx.fillRect(BOKEH.width / 2, 0, BOKEH.width / 2, BOKEH.height);
+}
+
+function flatMean(data: Uint8ClampedArray, x0: number): number {
+  let total = 0;
+  let count = 0;
+  for (let y = 0; y < BOKEH.height; y++) {
+    for (let x = x0; x < x0 + BOKEH.width / 2; x++) {
+      total += data[(y * BOKEH.width + x) * 4]!;
+      count++;
+    }
+  }
+  return total / count;
+}
+
+function checkFlicker(factory: typeof createFilmGrader): void {
+  const source = canvasWith(BOKEH.width, BOKEH.height, drawFlat);
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const dark = flatMean(raw, 0);
+  const bright = flatMean(raw, BOKEH.width / 2);
+  const look = { ...ZERO_LOOK, exposureFlicker: 0.004 };
+  let maxSwing = 0;
+  for (const seed of [5, 6]) {
+    const request: FilmFrame = { look, seed, fps: FPS };
+    const gpu = gpuCard(factory, request, raw, { size: BOKEH });
+    if (Math.abs(flatMean(gpu, 0) - dark) >= 0.1) {
+      throw new Error('film-webgl: exposure flicker shifted dark areas');
+    }
+    const ratio = flatMean(gpu, BOKEH.width / 2) / bright;
+    if (Math.abs(ratio - 1) > 0.006) {
+      throw new Error('film-webgl: exposure flicker did not scale bright areas');
+    }
+    maxSwing = Math.max(maxSwing, Math.abs(ratio - 1));
+  }
+  if (maxSwing < 0.003) {
+    throw new Error('film-webgl: exposure flicker did not move the bright patch');
+  }
+}
+
+function checkNoOps(factory: typeof createFilmGrader): void {
+  const source = canvasWith(BOKEH.width, BOKEH.height, (ctx) => drawPoint(ctx, 160, 90, 8));
+  const raw = source.ctx.getImageData(0, 0, BOKEH.width, BOKEH.height).data;
+  const request: FilmFrame = { look: ZERO_LOOK, seed: 1, fps: FPS };
+  const gpu = gpuCard(factory, request, raw, { size: BOKEH });
+  if (meanDiff(gpu, raw) > 0.5) {
+    throw new Error('film-webgl: zero look with no lens or shutter was not a no-op');
+  }
+}
+
+function runBrowserChecks(
+  factory: typeof createFilmGrader,
+  request: FilmFrame,
+  raw: Uint8ClampedArray,
+  cpu: Uint8ClampedArray,
 ): FilmGraderCheck {
-  const request = cardRequest();
-  const { raw, cpu } = cpuCard(request);
-  if (typeof document === 'undefined') {
-    return { browser: false, vsCpu: 0, vsRaw: checkCpuCard(request, cpu, raw), fullVsCpu: 0 };
-  }
-  if (!hasWebgl2()) {
-    return { browser: false, vsCpu: 0, vsRaw: 0, fullVsCpu: 0 };
-  }
   const gpu = gpuCard(factory, request, raw);
   const vsCpu = meanDiff(gpu, cpu);
   const vsRaw = meanDiff(gpu, raw);
@@ -467,10 +665,41 @@ export function verifyFilmGrader(
     throw new Error(`film-webgl: shader did not grade (mean diff from raw ${vsRaw.toFixed(2)})`);
   }
   if (vsCpu > 2.5) {
-    throw new Error(`film-webgl: GPU optics drift from CPU (mean diff ${vsCpu.toFixed(2)})`);
+    throw new Error(`film-webgl: GPU grade drift from CPU (mean diff ${vsCpu.toFixed(2)})`);
+  }
+  const overlayVsCpu = checkOverlay(factory);
+  if (overlayVsCpu > 2.5) {
+    throw new Error(
+      `film-webgl: overlay composite drift from CPU (mean diff ${overlayVsCpu.toFixed(2)})`,
+    );
   }
   checkBokeh(factory);
-  return { browser: true, vsCpu, vsRaw, fullVsCpu: checkFullLook(factory) };
+  checkBleed(factory);
+  checkShutter(factory);
+  checkSpatialShutter(factory);
+  checkFlicker(factory);
+  checkNoOps(factory);
+  return { browser: true, vsCpu, vsRaw, fullVsCpu: checkFullLook(factory), overlayVsCpu };
+}
+
+export function verifyFilmGrader(
+  factory: typeof createFilmGrader = createFilmGrader,
+): FilmGraderCheck {
+  const request = cardRequest();
+  const { raw, cpu } = cpuCard(request);
+  if (typeof document === 'undefined') {
+    return {
+      browser: false,
+      vsCpu: 0,
+      vsRaw: checkCpuCard(cpu, raw),
+      fullVsCpu: 0,
+      overlayVsCpu: 0,
+    };
+  }
+  if (!hasWebgl2()) {
+    return { browser: false, vsCpu: 0, vsRaw: 0, fullVsCpu: 0, overlayVsCpu: 0 };
+  }
+  return runBrowserChecks(factory, request, raw, cpu);
 }
 
 function createBrowserGrader(width: number, height: number): BrowserGrader | undefined {

@@ -9,6 +9,14 @@ import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 
 import type { Camera } from '../core/camera.ts';
 import {
+  createTextRecorder,
+  instrument,
+  resetRecorder,
+  type TextRecorder,
+  type TextRunRecord,
+} from '../core/canvas-probe.ts';
+import { srgbLuminance, wcagContrast } from '../core/color.ts';
+import {
   type Diagnostic,
   type DiagnosticKind,
   type IssueBBox,
@@ -25,9 +33,9 @@ import {
   type AttributionItem,
   collectAttribution,
 } from '../draw/attribution.ts';
+import type { BrowserFrameHost, FrameProbeResult } from './browser-frames.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
-import { parseCssColor, type RgbaColor, srgbLuminance, wcagContrast } from './qa.ts';
 
 export interface SampleOptions {
   times?: number[];
@@ -94,444 +102,7 @@ export function sampleTimes(video: VideoSpec, options: SampleOptions = {}): numb
   return [...new Set(clamped)].sort((a, b) => a - b);
 }
 
-type TextObserver = (text: string, size: number) => void;
-
-const TEXT_DRAW_CALLS = new Set(['fillText', 'strokeText']);
-
-function parseFontSize(font: string): number | undefined {
-  const match = /(\d+(?:\.\d+)?)px/.exec(font);
-  return match ? Number(match[1]) : undefined;
-}
-
-function observeText(
-  target: CanvasRenderingContext2D,
-  name: string,
-  text: unknown,
-  onText: TextObserver | undefined,
-): void {
-  if (!onText || !TEXT_DRAW_CALLS.has(name) || typeof text !== 'string') {
-    return;
-  }
-  const size = parseFontSize(target.font);
-  if (size !== undefined) {
-    onText(text, size);
-  }
-}
-
-interface TextMetricsBox {
-  left: number;
-  right: number;
-  ascent: number;
-  descent: number;
-}
-
-interface StrokeRecord {
-  text: string;
-  x: number;
-  y: number;
-  color?: RgbaColor;
-  alpha: number;
-}
-
-interface TextRunRecord {
-  id: number;
-  text: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  size: number;
-  alpha: number;
-  clipped: boolean;
-  color?: RgbaColor;
-  stroke?: RgbaColor;
-}
-
-interface TextRecorder {
-  runs: TextRunRecord[];
-  counts: Map<string, number>;
-  metrics: Map<string, TextMetricsBox>;
-  clipStack: (IssueBBox | undefined)[];
-  pathBox?: IssueBBox;
-  nextId: number;
-  pendingStroke?: StrokeRecord;
-}
-
-function createTextRecorder(): TextRecorder {
-  return {
-    runs: [],
-    counts: new Map(),
-    metrics: new Map(),
-    clipStack: [undefined],
-    nextId: 1,
-  };
-}
-
-function resetRecorder(recorder: TextRecorder): void {
-  recorder.runs.length = 0;
-  recorder.counts.clear();
-  recorder.pendingStroke = undefined;
-  recorder.clipStack.length = 0;
-  recorder.clipStack.push(undefined);
-  recorder.pathBox = undefined;
-}
-
-function finiteMetric(value: number | undefined, fallback: number): number {
-  return value !== undefined && Number.isFinite(value) ? value : fallback;
-}
-
-function textMetricsFor(
-  target: CanvasRenderingContext2D,
-  text: string,
-  recorder: TextRecorder,
-): TextMetricsBox {
-  const key = `${target.font}\u0000${text}`;
-  const cached = recorder.metrics.get(key);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const measured = target.measureText(text);
-  const size = parseFontSize(target.font) ?? 24;
-  const box: TextMetricsBox = {
-    left: finiteMetric(measured.actualBoundingBoxLeft, 0),
-    right: finiteMetric(measured.actualBoundingBoxRight, measured.width),
-    ascent: finiteMetric(measured.actualBoundingBoxAscent, size * 0.8),
-    descent: finiteMetric(measured.actualBoundingBoxDescent, size * 0.2),
-  };
-  if (recorder.metrics.size > 16384) {
-    const oldest = recorder.metrics.keys().next().value;
-    if (oldest !== undefined) {
-      recorder.metrics.delete(oldest);
-    }
-  }
-  recorder.metrics.set(key, box);
-  return box;
-}
-
-interface MatrixLike {
-  a: number;
-  b: number;
-  c: number;
-  d: number;
-  e: number;
-  f: number;
-}
-
-function currentMatrix(target: CanvasRenderingContext2D): MatrixLike {
-  const getTransform = (target as unknown as { getTransform?: () => MatrixLike }).getTransform;
-  if (typeof getTransform !== 'function') {
-    return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-  }
-  return getTransform.call(target);
-}
-
-function transformedBox(
-  matrix: MatrixLike,
-  corners: readonly [number, number, number, number],
-): IssueBBox {
-  const [x0, y0, x1, y1] = corners;
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const [px, py] of [
-    [x0, y0],
-    [x1, y0],
-    [x1, y1],
-    [x0, y1],
-  ] as const) {
-    xs.push(matrix.a * px + matrix.c * py + matrix.e);
-    ys.push(matrix.b * px + matrix.d * py + matrix.f);
-  }
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
-}
-
-function parseStyleColor(style: unknown): RgbaColor | undefined {
-  return typeof style === 'string' ? parseCssColor(style) : undefined;
-}
-
-function recordStrokeCall(
-  target: CanvasRenderingContext2D,
-  text: string,
-  at: readonly [number, number],
-  recorder: TextRecorder,
-): void {
-  const color = parseStyleColor(target.strokeStyle);
-  recorder.pendingStroke = {
-    text,
-    x: at[0],
-    y: at[1],
-    ...(color === undefined ? {} : { color }),
-    alpha: (color?.a ?? 1) * target.globalAlpha,
-  };
-}
-
-function optionalField<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
-  return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
-}
-
-function takeStrokeColor(
-  recorder: TextRecorder,
-  text: string,
-  at: readonly [number, number],
-): RgbaColor | undefined {
-  const pending = recorder.pendingStroke;
-  recorder.pendingStroke = undefined;
-  if (pending === undefined || pending.text !== text) {
-    return undefined;
-  }
-  return pending.x === at[0] && pending.y === at[1] ? pending.color : undefined;
-}
-
-function intersectBox(a: IssueBBox | undefined, b: IssueBBox): IssueBBox | undefined {
-  const x0 = a === undefined ? b.x : Math.max(a.x, b.x);
-  const y0 = a === undefined ? b.y : Math.max(a.y, b.y);
-  const x1 = a === undefined ? b.x + b.width : Math.min(a.x + a.width, b.x + b.width);
-  const y1 = a === undefined ? b.y + b.height : Math.min(a.y + a.height, b.y + b.height);
-  if (x1 <= x0 || y1 <= y0) {
-    return undefined;
-  }
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-}
-
-function currentClip(recorder: TextRecorder): IssueBBox | undefined {
-  return recorder.clipStack[recorder.clipStack.length - 1];
-}
-
-function unionBox(a: IssueBBox | undefined, b: IssueBBox): IssueBBox {
-  if (a === undefined) {
-    return b;
-  }
-  const x0 = Math.min(a.x, b.x);
-  const y0 = Math.min(a.y, b.y);
-  const x1 = Math.max(a.x + a.width, b.x + b.width);
-  const y1 = Math.max(a.y + a.height, b.y + b.height);
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-}
-
-function pathBoxFor(matrix: MatrixLike, name: string, args: unknown[]): IssueBBox | undefined {
-  if (name === 'rect') {
-    const x = Number(args[0]);
-    const y = Number(args[1]);
-    return transformedBox(matrix, [x, y, x + Number(args[2]), y + Number(args[3])]);
-  }
-  if (name === 'arc') {
-    const cx = Number(args[0]);
-    const cy = Number(args[1]);
-    const radius = Number(args[2]);
-    return transformedBox(matrix, [cx - radius, cy - radius, cx + radius, cy + radius]);
-  }
-  if (name === 'moveTo' || name === 'lineTo') {
-    const x = Number(args[0]);
-    const y = Number(args[1]);
-    return transformedBox(matrix, [x, y, x, y]);
-  }
-  return undefined;
-}
-
-function updateClipPath(
-  target: CanvasRenderingContext2D,
-  name: string,
-  args: unknown[],
-  recorder: TextRecorder,
-): void {
-  if (name === 'beginPath') {
-    recorder.pathBox = undefined;
-    return;
-  }
-  const box = pathBoxFor(currentMatrix(target), name, args);
-  if (box !== undefined) {
-    recorder.pathBox = unionBox(recorder.pathBox, box);
-  }
-}
-
-function applyClip(
-  target: CanvasRenderingContext2D,
-  name: string,
-  args: unknown[],
-  recorder: TextRecorder,
-): void {
-  if (name === 'save') {
-    recorder.clipStack.push(currentClip(recorder));
-    return;
-  }
-  if (name === 'restore') {
-    if (recorder.clipStack.length > 1) {
-      recorder.clipStack.pop();
-    }
-    return;
-  }
-  if (name === 'clip' && recorder.pathBox !== undefined) {
-    recorder.clipStack[recorder.clipStack.length - 1] = intersectBox(
-      currentClip(recorder),
-      recorder.pathBox,
-    );
-    return;
-  }
-  updateClipPath(target, name, args, recorder);
-}
-
-interface VisibleBox {
-  box: IssueBBox;
-  clipped: boolean;
-}
-
-function rawTextBox(
-  target: CanvasRenderingContext2D,
-  text: string,
-  at: readonly [number, number],
-  recorder: TextRecorder,
-): IssueBBox | undefined {
-  const metrics = textMetricsFor(target, text, recorder);
-  const box = transformedBox(currentMatrix(target), [
-    at[0] - metrics.left,
-    at[1] - metrics.ascent,
-    at[0] + metrics.right,
-    at[1] + metrics.descent,
-  ]);
-  return box.width > 0 && box.height > 0 ? box : undefined;
-}
-
-function visibleTextBox(
-  target: CanvasRenderingContext2D,
-  text: string,
-  at: readonly [number, number],
-  recorder: TextRecorder,
-): VisibleBox | undefined {
-  const raw = rawTextBox(target, text, at, recorder);
-  if (raw === undefined) {
-    return undefined;
-  }
-  const clip = currentClip(recorder);
-  const clipped = clip === undefined ? raw : intersectBox(clip, raw);
-  if (clipped === undefined) {
-    return undefined;
-  }
-  const viewport = {
-    x: 0,
-    y: 0,
-    width: target.canvas.width,
-    height: target.canvas.height,
-  };
-  const box = intersectBox(clipped, viewport);
-  if (box === undefined) {
-    return undefined;
-  }
-  return { box, clipped: box.width < raw.width - 0.5 || box.height < raw.height - 0.5 };
-}
-
-function recordFillCall(
-  target: CanvasRenderingContext2D,
-  text: string,
-  at: readonly [number, number],
-  recorder: TextRecorder,
-): void {
-  const visible = visibleTextBox(target, text, at, recorder);
-  if (visible === undefined) {
-    return;
-  }
-  const color = parseStyleColor(target.fillStyle);
-  const count = recorder.counts.get(text) ?? 0;
-  recorder.counts.set(text, count + 1);
-  const stroke = takeStrokeColor(recorder, text, at);
-  recorder.runs.push({
-    id: 0,
-    text,
-    ...visible.box,
-    size: parseFontSize(target.font) ?? 0,
-    alpha: (color?.a ?? 1) * target.globalAlpha,
-    clipped: visible.clipped,
-    ...optionalField('color', color),
-    ...optionalField('stroke', stroke),
-  });
-}
-
-function recordTextCall(
-  target: CanvasRenderingContext2D,
-  name: string,
-  args: unknown[],
-  recorder: TextRecorder,
-): void {
-  if (!TEXT_DRAW_CALLS.has(name) || typeof args[0] !== 'string') {
-    return;
-  }
-  const x = Number(args[1]);
-  const y = Number(args[2]);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    return;
-  }
-  if (name === 'strokeText') {
-    recordStrokeCall(target, args[0], [x, y], recorder);
-    return;
-  }
-  recordFillCall(target, args[0], [x, y], recorder);
-}
-
-interface InstrumentHooks {
-  sink: Set<string>;
-  onText?: TextObserver;
-  recorder?: TextRecorder;
-}
-
-function instrumentMethod(
-  target: CanvasRenderingContext2D,
-  name: string,
-  call: (...args: unknown[]) => unknown,
-  hooks: InstrumentHooks,
-): (...args: unknown[]) => unknown {
-  return (...args: unknown[]) => {
-    for (let i = 0; i < args.length; i++) {
-      const arg = args[i];
-      if (typeof arg === 'number' && !Number.isFinite(arg)) {
-        hooks.sink.add(`${name}(arg ${i})`);
-      }
-    }
-    observeText(target, name, args[0], hooks.onText);
-    if (hooks.recorder) {
-      applyClip(target, name, args, hooks.recorder);
-      recordTextCall(target, name, args, hooks.recorder);
-    }
-    return call.apply(target, args);
-  };
-}
-
-function instrument(
-  ctx: CanvasRenderingContext2D,
-  sink: Set<string>,
-  onText?: TextObserver,
-  recorder?: TextRecorder,
-): CanvasRenderingContext2D {
-  const cache = new Map<string | symbol, unknown>();
-  const hooks: InstrumentHooks = { sink, onText, recorder };
-  return new Proxy(ctx, {
-    get(target, prop) {
-      const value: unknown = Reflect.get(target, prop, target);
-      if (typeof value !== 'function') {
-        return value;
-      }
-      const cached = cache.get(prop);
-      if (cached) {
-        return cached;
-      }
-      const wrapped = instrumentMethod(
-        target,
-        String(prop),
-        value as (...args: unknown[]) => unknown,
-        hooks,
-      );
-      cache.set(prop, wrapped);
-      return wrapped;
-    },
-    set(target, prop, value) {
-      if (typeof value === 'number' && !Number.isFinite(value)) {
-        sink.add(`set ${String(prop)}`);
-      }
-      return Reflect.set(target, prop, value, target);
-    },
-  }) as CanvasRenderingContext2D;
-}
-
-function isUniform(data: Buffer): boolean {
+function isUniform(data: Uint8Array): boolean {
   let min = 255;
   let max = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -553,7 +124,7 @@ function isUniform(data: Buffer): boolean {
 
 const RENDER_TOLERANCE = 4;
 
-function framesMatch(a: Buffer, b: Buffer): boolean {
+function framesMatch(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
   }
@@ -604,21 +175,33 @@ interface RuntimeState {
   cameraReported: boolean;
 }
 
-interface VerifyContext {
+interface FrameObservation {
+  time: number;
+  width: number;
+  height: number;
+  pixels: Uint8Array;
+  runs: readonly TextRunRecord[];
+  nonFinite?: readonly string[];
+  smallText?: readonly { text: string; size: number }[];
+  labels?: readonly LabelRecord[];
+  timeUses?: readonly TimeRefUse[];
+  credits?: readonly string[];
+  camera?: Camera;
+  safe?: Frame['safe'];
+  determinism?: boolean;
+  tile?: Uint8Array;
+}
+
+interface AnalysisState {
   video: VideoSpec;
-  canvasA: Canvas;
-  ctxA: CanvasRenderingContext2D;
-  canvasB: Canvas;
-  ctxB: CanvasRenderingContext2D;
-  nonFinite: Set<string>;
-  onFrame?: FrameObserver;
-  record: boolean;
-  labels: boolean;
-  currentTime: number;
+  options: VerifyOptions;
+  issues: VerifyIssue[];
   runtime: RuntimeState;
-  recorder: TextRecorder;
+  contrast: ContrastContext;
   contrastEnabled: boolean;
-  contrastCtx?: ContrastContext;
+  recorder: TextRecorder;
+  snapshots: RunSnapshot[];
+  currentTime: number;
 }
 
 export const MIN_TYPE_PX = 24;
@@ -627,13 +210,13 @@ export function minTextSize(height: number): number {
   return (MIN_TYPE_PX * height) / 1080;
 }
 
-function recordSmallText(state: VerifyContext, text: string, size: number): void {
+function recordSmallText(state: AnalysisState, text: string, size: number, time: number): void {
   if (size >= minTextSize(state.video.height) - 1e-6 || state.runtime.smallText.size >= 64) {
     return;
   }
   const key = `${size.toFixed(1)}\u0000${text}`;
   if (!state.runtime.smallText.has(key)) {
-    state.runtime.smallText.set(key, { text, size, time: state.currentTime });
+    state.runtime.smallText.set(key, { text, size, time });
   }
 }
 
@@ -1055,18 +638,6 @@ function evaluateTemporal(ctx: TemporalContext, snapshots: readonly RunSnapshot[
   }
 }
 
-interface SweepState {
-  video: VideoSpec;
-  options: VerifyOptions;
-  ctx: ContrastContext;
-  canvas: Canvas;
-  recorder: TextRecorder;
-  ctxSweep: CanvasRenderingContext2D;
-  snapshots: RunSnapshot[];
-  width: number;
-  height: number;
-}
-
 function runDistance(a: TextRunRecord, b: TextRunRecord): number {
   const ax = a.x + a.width / 2;
   const ay = a.y + a.height / 2;
@@ -1130,26 +701,17 @@ function assignTrackIds(
   }
 }
 
-function sweepFrameAt(state: SweepState, frame: number): boolean {
-  const time = frame / state.video.fps;
-  resetRecorder(state.recorder);
-  try {
-    renderFrame(state.video, state.ctxSweep, time, { record: false });
-  } catch (error) {
-    state.ctx.issues.push(renderIssue(time, error));
-    return false;
-  }
-  const runs = state.recorder.runs.slice();
+function applySweepObservation(state: AnalysisState, obs: FrameObservation): void {
+  const runs = obs.runs.map((run) => ({ ...run }));
   assignTrackIds(state.snapshots.at(-1), runs, state.recorder);
   if (state.options.contrast !== false) {
     checkContrastRuns(
-      state.ctx,
-      { time, pixels: state.canvas.data(), width: state.width, height: state.height },
+      state.contrast,
+      { time: obs.time, pixels: obs.pixels, width: obs.width, height: obs.height },
       runs,
     );
   }
-  state.snapshots.push({ time, runs });
-  return true;
+  state.snapshots.push({ time: obs.time, runs });
 }
 
 function sweepRange(video: VideoSpec, options: VerifyOptions): { from: number; to: number } {
@@ -1185,34 +747,6 @@ function sweepFrameNumbers(video: VideoSpec, options: VerifyOptions): number[] {
     Math.max(0, Math.min(total - 1, Math.round(time * video.fps))),
   );
   return [...new Set(frames)].sort((a, b) => a - b);
-}
-
-function sweepFrames(video: VideoSpec, options: VerifyOptions, ctx: ContrastContext): number {
-  const width = video.width;
-  const height = video.height;
-  const canvas = createCanvas(width, height);
-  const plain = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const recorder = createTextRecorder();
-  const state: SweepState = {
-    video,
-    options,
-    ctx,
-    canvas,
-    recorder,
-    ctxSweep: instrument(plain, new Set<string>(), undefined, recorder),
-    snapshots: [],
-    width,
-    height,
-  };
-  for (const frame of sweepFrameNumbers(video, options)) {
-    if (!sweepFrameAt(state, frame)) {
-      break;
-    }
-  }
-  if (options.temporal !== false) {
-    evaluateSweepTemporal(video, ctx, state.snapshots);
-  }
-  return state.snapshots.length;
 }
 
 function collectLayerSources(video: VideoSpec): AttributedSource[] {
@@ -1252,9 +786,9 @@ function cameraFields(camera: Camera): string {
   return `x=${String(camera.x)}, y=${String(camera.y)}, zoom=${String(camera.zoom)}, rotation=${String(camera.rotation)}`;
 }
 
-function resolveFrameCamera(video: VideoSpec, time: number, frame: Frame): Camera | undefined {
+function resolveFrameCamera(video: VideoSpec, time: number, camera?: Camera): Camera | undefined {
   if (typeof video.camera === 'function') {
-    return frame.camera;
+    return camera;
   }
   if (Array.isArray(video.camera)) {
     try {
@@ -1266,28 +800,23 @@ function resolveFrameCamera(video: VideoSpec, time: number, frame: Frame): Camer
   return undefined;
 }
 
-function checkRuntimeCamera(
-  state: VerifyContext,
-  time: number,
-  frame: Frame,
-  issues: VerifyIssue[],
-): void {
+function checkRuntimeCamera(state: AnalysisState, time: number, camera?: Camera): void {
   const { video, runtime } = state;
   if (runtime.cameraReported) {
     return;
   }
-  const camera = resolveFrameCamera(video, time, frame);
-  if (!camera || !cameraIsNonFinite(camera)) {
+  const resolved = resolveFrameCamera(video, time, camera);
+  if (!resolved || !cameraIsNonFinite(resolved)) {
     return;
   }
   runtime.cameraReported = true;
-  issues.push({
+  state.issues.push({
     severity: 'error',
     kind: 'camera-non-finite',
     video: video.name,
     subject: 'camera',
     time,
-    message: `Camera is non-finite at t=${formatSeconds(time)}s (${cameraFields(camera)}); check camera keys or the follow-camera function.`,
+    message: `Camera is non-finite at t=${formatSeconds(time)}s (${cameraFields(resolved)}); check camera keys or the follow-camera function.`,
     hint: 'Check camera keys or the follow-camera function for divisions by zero or unresolved markers.',
   });
 }
@@ -1429,10 +958,16 @@ function safeAreaIssue(video: VideoSpec, label: LabelRecord, hit: SafeHit): Veri
   };
 }
 
+interface LabelFrameView {
+  width: number;
+  height: number;
+  safe: Frame['safe'];
+}
+
 function checkSingleLabel(
   runtime: RuntimeState,
   video: VideoSpec,
-  frame: Frame,
+  frame: LabelFrameView,
   label: LabelRecord,
 ): void {
   const { rect } = label;
@@ -1525,26 +1060,32 @@ function checkLabelOverlaps(
   }
 }
 
-function collectLabelChecks(state: VerifyContext, frame: Frame): void {
-  for (const label of frame.labels) {
-    checkSingleLabel(state.runtime, state.video, frame, label);
+function collectLabelChecks(state: AnalysisState, obs: FrameObservation): void {
+  const labels = obs.labels ?? [];
+  const view: LabelFrameView = {
+    width: obs.width,
+    height: obs.height,
+    safe: obs.safe ?? { left: 0, top: 0, right: 0, bottom: 0 },
+  };
+  for (const label of labels) {
+    checkSingleLabel(state.runtime, state.video, view, label);
   }
-  checkLabelOverlaps(state.runtime, state.video, frame.labels);
+  checkLabelOverlaps(state.runtime, state.video, labels);
 }
 
-function collectRuntime(
-  state: VerifyContext,
-  time: number,
-  frame: Frame,
-  issues: VerifyIssue[],
-): void {
-  checkRuntimeCamera(state, time, frame, issues);
-  collectTimeUses(state.runtime, frame.timeUses);
-  if (state.labels) {
-    collectLabelChecks(state, frame);
+function observeRuntime(state: AnalysisState, obs: FrameObservation): void {
+  if (state.options.diagnostics !== false) {
+    checkRuntimeCamera(state, obs.time, obs.camera);
+    collectTimeUses(state.runtime, obs.timeUses ?? []);
+    if (state.options.labels !== false) {
+      collectLabelChecks(state, obs);
+    }
+    for (const credit of obs.credits ?? []) {
+      state.runtime.credits.add(credit);
+    }
   }
-  for (const credit of frame.credits) {
-    state.runtime.credits.add(credit.text);
+  for (const entry of obs.smallText ?? []) {
+    recordSmallText(state, entry.text, entry.size, obs.time);
   }
 }
 
@@ -1629,87 +1170,12 @@ function pushNonFiniteIssues(time: number, where: Set<string>, issues: VerifyIss
   }
 }
 
-function checkDeterminism(
-  state: VerifyContext,
-  time: number,
-  dataA: Buffer,
-  issues: VerifyIssue[],
-): void {
-  try {
-    renderFrame(state.video, state.ctxB, time);
-    if (!framesMatch(dataA, state.canvasB.data())) {
-      issues.push({
-        severity: 'error',
-        time,
-        kind: 'nondeterministic',
-        message: 'Frame differed between two identical renders',
-      });
-    }
-  } catch (error) {
-    issues.push(renderIssue(time, error));
-  }
-}
-
-function blankIssue(time: number): VerifyIssue {
-  return {
-    severity: 'warning',
-    time,
-    kind: 'blank',
-    message: 'Frame is a single uniform color',
-  };
-}
-
-function verifyFrame(
-  state: VerifyContext,
-  time: number,
-  issues: VerifyIssue[],
-  determinism: boolean,
-): Buffer | undefined {
-  state.nonFinite.clear();
-  state.currentTime = time;
-  resetRecorder(state.recorder);
-  let frame: Frame;
-  let dataA: Buffer;
-  try {
-    frame = renderFrame(state.video, state.ctxA, time, { record: state.record });
-    dataA = state.canvasA.data();
-  } catch (error) {
-    issues.push(renderIssue(time, error));
-    return undefined;
-  }
-  pushNonFiniteIssues(time, state.nonFinite, issues);
-  if (state.record) {
-    collectRuntime(state, time, frame, issues);
-  }
-  if (state.contrastEnabled && state.contrastCtx) {
-    checkContrastRuns(
-      state.contrastCtx,
-      { time, pixels: dataA, width: state.canvasA.width, height: state.canvasA.height },
-      state.recorder.runs,
-    );
-  }
-  if (determinism) {
-    checkDeterminism(state, time, dataA, issues);
-  }
-  if (isUniform(dataA)) {
-    issues.push(blankIssue(time));
-  }
-  state.onFrame?.(time, state.canvasA);
-  return dataA;
-}
-
 const DEFAULT_START_MOTION_WINDOW = 0.5;
 const DEFAULT_START_MOTION_SAMPLES = 3;
 
 interface RenderedFrame {
   time: number;
-  data: Buffer;
-}
-
-interface MotionOptions {
-  window: number;
-  samples: number;
-  rendered: readonly RenderedFrame[];
+  data: Uint8Array;
 }
 
 function startMotionTimes(video: VideoSpec, window: number, samples: number): number[] {
@@ -1723,79 +1189,17 @@ function findRendered(rendered: readonly RenderedFrame[], time: number): Rendere
   return rendered.find((entry) => Math.abs(entry.time - time) < 1e-6);
 }
 
-function sampleFrameData(
-  video: VideoSpec,
-  time: number,
-  rendered: readonly RenderedFrame[],
-  scratch: { canvas: Canvas; ctx: CanvasRenderingContext2D },
-): Buffer | undefined {
-  const existing = findRendered(rendered, time);
-  if (existing) {
-    return existing.data;
-  }
-  renderFrame(video, scratch.ctx, time);
-  return scratch.canvas.data();
-}
-
 function startWindowHeld(holds: readonly HoldSpan[] | undefined, end: number): boolean {
   return holds?.some((hold) => hold.start <= 0 && hold.end >= end - 1e-6) ?? false;
 }
 
-interface MotionScratch {
-  canvas: Canvas;
-  ctx: CanvasRenderingContext2D;
-}
-
-interface MotionScan {
-  video: VideoSpec;
-  times: readonly number[];
-  rendered: readonly RenderedFrame[];
-  scratch: MotionScratch;
-  issues: VerifyIssue[];
-}
-
-function framesMoved(scan: MotionScan): boolean | undefined {
-  let previous: Buffer | undefined;
-  let moved = false;
-  for (const time of scan.times) {
-    let data: Buffer | undefined;
-    try {
-      data = sampleFrameData(scan.video, time, scan.rendered, scan.scratch);
-    } catch (error) {
-      scan.issues.push(renderIssue(time, error));
-      return undefined;
-    }
-    if (previous && data && !framesMatch(previous, data)) {
-      moved = true;
-    }
-    previous = data;
-  }
-  return moved;
-}
-
-function motionIssues(video: VideoSpec, options: MotionOptions, issues: VerifyIssue[]): void {
-  const windowFrames = options.rendered
-    .filter((entry) => entry.time <= options.window + 1e-6)
-    .map((entry) => entry.time);
-  const samples = startMotionTimes(video, options.window, options.samples);
-  const times = [...new Set([...windowFrames, ...samples])].sort((a, b) => a - b);
-  if (startWindowHeld(video.holds, times.at(-1) ?? options.window)) {
-    return;
-  }
-  const scratchCanvas = createCanvas(video.width, video.height);
-  const scratch = {
-    canvas: scratchCanvas,
-    ctx: scratchCanvas.getContext('2d') as unknown as CanvasRenderingContext2D,
+function blankIssue(time: number): VerifyIssue {
+  return {
+    severity: 'warning',
+    time,
+    kind: 'blank',
+    message: 'Frame is a single uniform color',
   };
-  const moved = framesMoved({ video, times, rendered: options.rendered, scratch, issues });
-  if (moved === false) {
-    issues.push({
-      severity: 'error',
-      time: 0,
-      kind: 'no-motion-start',
-      message: `No motion at the start: frames from 0.00s to ${times.at(-1)!.toFixed(2)}s are identical`,
-    });
-  }
 }
 
 function diagnosticsToIssues(diagnostics: readonly Diagnostic[]): VerifyIssue[] {
@@ -1805,78 +1209,244 @@ function diagnosticsToIssues(diagnostics: readonly Diagnostic[]): VerifyIssue[] 
   }));
 }
 
-function createVerifyContext(
-  video: VideoSpec,
-  options: VerifyOptions,
-  runtime: RuntimeState,
-  onFrame?: FrameObserver,
-): VerifyContext {
-  const width = video.width;
-  const height = video.height;
-  const canvasA = createCanvas(width, height);
-  const canvasB = createCanvas(width, height);
-  const nonFinite = new Set<string>();
-  const plainA = canvasA.getContext('2d') as unknown as CanvasRenderingContext2D;
-  const recorder = createTextRecorder();
-  const state: VerifyContext = {
+function createAnalysisState(video: VideoSpec, options: VerifyOptions): AnalysisState {
+  const issues = options.diagnostics === false ? [] : diagnosticsToIssues(validateVideo(video));
+  const sweep = options.sweep ?? true;
+  return {
     video,
-    canvasA,
-    ctxA: plainA,
-    canvasB,
-    ctxB: canvasB.getContext('2d') as unknown as CanvasRenderingContext2D,
-    nonFinite,
-    onFrame,
-    record: options.diagnostics !== false,
-    labels: options.labels !== false,
+    options,
+    issues,
+    runtime: createRuntimeState(video),
+    contrast: { video, issues, seen: new Map<string, VerifyIssue>(), count: 0 },
+    contrastEnabled: options.contrast !== false && !sweep,
+    recorder: createTextRecorder(),
+    snapshots: [],
     currentTime: 0,
-    runtime,
-    recorder,
-    contrastEnabled: false,
   };
-  state.ctxA = instrument(
-    plainA,
-    nonFinite,
-    (text, size) => recordSmallText(state, text, size),
-    recorder,
-  );
-  return state;
 }
 
-function verifyTimes(
-  state: VerifyContext,
-  times: readonly number[],
-  issues: VerifyIssue[],
-): RenderedFrame[] {
-  const rendered: RenderedFrame[] = [];
-  for (let index = 0; index < times.length; index++) {
-    const time = times[index]!;
-    const data = verifyFrame(state, time, issues, index === 0);
-    if (data) {
-      rendered.push({ time, data });
-    }
+function applyObservation(state: AnalysisState, obs: FrameObservation): void {
+  pushNonFiniteIssues(obs.time, new Set(obs.nonFinite ?? []), state.issues);
+  observeRuntime(state, obs);
+  if (state.contrastEnabled) {
+    checkContrastRuns(
+      state.contrast,
+      { time: obs.time, pixels: obs.pixels, width: obs.width, height: obs.height },
+      obs.runs,
+    );
   }
-  return rendered;
+  if (obs.determinism === false) {
+    state.issues.push({
+      severity: 'error',
+      time: obs.time,
+      kind: 'nondeterministic',
+      message: 'Frame differed between two identical renders',
+    });
+  }
+  if (isUniform(obs.pixels)) {
+    state.issues.push(blankIssue(obs.time));
+  }
 }
 
-function motionCheck(
+function pushRuntimeIssues(state: AnalysisState): void {
+  if (state.options.diagnostics !== false) {
+    state.issues.push(...runtimeIssues(state.video, state.runtime));
+  }
+}
+
+function finishSweep(state: AnalysisState): number {
+  if (state.options.temporal !== false) {
+    evaluateSweepTemporal(state.video, state.contrast, state.snapshots);
+  }
+  return state.snapshots.length;
+}
+
+function buildReport(state: AnalysisState, times: number[], sweptFrames: number): VerifyReport {
+  return {
+    ok: !state.issues.some((issue) => issue.severity === 'error'),
+    frames: times.length,
+    times,
+    issues: state.issues,
+    sweptFrames,
+  };
+}
+
+function motionTimes(
   video: VideoSpec,
   options: VerifyOptions,
   rendered: readonly RenderedFrame[],
-  issues: VerifyIssue[],
-): void {
+): number[] {
   const window = options.startMotionWindow ?? DEFAULT_START_MOTION_WINDOW;
   if (window <= 0) {
+    return [];
+  }
+  const windowFrames = rendered
+    .filter((entry) => entry.time <= window + 1e-6)
+    .map((entry) => entry.time);
+  const samples = startMotionTimes(
+    video,
+    window,
+    options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
+  );
+  const times = [...new Set([...windowFrames, ...samples])].sort((a, b) => a - b);
+  return startWindowHeld(video.holds, times.at(-1) ?? window) ? [] : times;
+}
+
+function pushMotionIssues(
+  issues: VerifyIssue[],
+  times: readonly number[],
+  datas: readonly (Uint8Array | undefined)[],
+): void {
+  let previous: Uint8Array | undefined;
+  let moved = false;
+  for (const data of datas) {
+    if (previous && data && !framesMatch(previous, data)) {
+      moved = true;
+    }
+    previous = data;
+  }
+  if (!moved) {
+    issues.push({
+      severity: 'error',
+      time: 0,
+      kind: 'no-motion-start',
+      message: `No motion at the start: frames from 0.00s to ${times.at(-1)!.toFixed(2)}s are identical`,
+    });
+  }
+}
+
+interface BunProbe {
+  video: VideoSpec;
+  canvas: Canvas;
+  canvasB: Canvas;
+  onFrame?: FrameObserver;
+}
+
+interface ProbeOptions {
+  record: boolean;
+  smallText: boolean;
+  determinism: boolean;
+}
+
+function createBunProbe(video: VideoSpec, onFrame?: FrameObserver): BunProbe {
+  return {
+    video,
+    canvas: createCanvas(video.width, video.height),
+    canvasB: createCanvas(video.width, video.height),
+    onFrame,
+  };
+}
+
+function plainCtx(canvas: Canvas): CanvasRenderingContext2D {
+  return canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+}
+
+function bunDeterminism(
+  state: AnalysisState,
+  bun: BunProbe,
+  time: number,
+  pixels: Uint8Array,
+): boolean {
+  try {
+    renderFrame(bun.video, plainCtx(bun.canvasB), time);
+    return framesMatch(pixels, bun.canvasB.data());
+  } catch (error) {
+    state.issues.push(renderIssue(time, error));
+    return true;
+  }
+}
+
+function probeWrap(
+  state: AnalysisState,
+  time: number,
+  opts: ProbeOptions,
+  nonFinite: Set<string>,
+): (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D {
+  const onText = opts.smallText
+    ? (text: string, size: number) => recordSmallText(state, text, size, time)
+    : undefined;
+  return (ctx) => instrument(ctx, nonFinite, onText, state.recorder);
+}
+
+function bunProbe(
+  state: AnalysisState,
+  bun: BunProbe,
+  time: number,
+  opts: ProbeOptions,
+): FrameObservation | undefined {
+  const nonFinite = new Set<string>();
+  resetRecorder(state.recorder);
+  state.currentTime = time;
+  let frame: Frame;
+  try {
+    frame = renderFrame(bun.video, plainCtx(bun.canvas), time, {
+      record: opts.record,
+      wrapContext: probeWrap(state, time, opts, nonFinite),
+    });
+  } catch (error) {
+    state.issues.push(renderIssue(time, error));
+    return undefined;
+  }
+  const pixels = bun.canvas.data();
+  bun.onFrame?.(time, bun.canvas);
+  return {
+    time,
+    width: bun.video.width,
+    height: bun.video.height,
+    pixels,
+    runs: state.recorder.runs.slice(),
+    nonFinite: [...nonFinite],
+    labels: frame.labels,
+    timeUses: frame.timeUses,
+    credits: frame.credits.map((credit) => credit.text),
+    camera: frame.camera,
+    safe: frame.safe,
+    determinism: opts.determinism ? bunDeterminism(state, bun, time, pixels) : undefined,
+  };
+}
+
+function motionFramesSync(
+  state: AnalysisState,
+  bun: BunProbe,
+  rendered: readonly RenderedFrame[],
+): void {
+  const times = motionTimes(state.video, state.options, rendered);
+  if (times.length === 0) {
     return;
   }
-  motionIssues(
-    video,
-    {
-      window,
-      samples: options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
-      rendered,
-    },
-    issues,
-  );
+  const scratch = createCanvas(state.video.width, state.video.height);
+  const datas: (Uint8Array | undefined)[] = [];
+  for (const time of times) {
+    const existing = findRendered(rendered, time);
+    if (existing) {
+      datas.push(existing.data);
+      continue;
+    }
+    try {
+      renderFrame(bun.video, plainCtx(scratch), time);
+      datas.push(scratch.data());
+    } catch (error) {
+      state.issues.push(renderIssue(time, error));
+      return;
+    }
+  }
+  pushMotionIssues(state.issues, times, datas);
+}
+
+function sweepFramesSync(state: AnalysisState, bun: BunProbe): number {
+  for (const frame of sweepFrameNumbers(state.video, state.options)) {
+    const time = frame / state.video.fps;
+    const obs = bunProbe(state, bun, time, {
+      record: false,
+      smallText: false,
+      determinism: false,
+    });
+    if (!obs) {
+      break;
+    }
+    applySweepObservation(state, obs);
+  }
+  return finishSweep(state);
 }
 
 function runVerification(
@@ -1886,32 +1456,147 @@ function runVerification(
 ): VerifyRun {
   registerBundledFonts();
   registerHostPlatform();
-  const runtime = createRuntimeState(video);
-  const state = createVerifyContext(video, options, runtime, onFrame);
+  const state = createAnalysisState(video, options);
+  const bun = createBunProbe(video, onFrame);
   const times = sampleTimes(video, options);
-  const issues: VerifyIssue[] =
-    options.diagnostics === false ? [] : diagnosticsToIssues(validateVideo(video));
-  const sweep = options.sweep ?? true;
-  state.contrastCtx = { video, issues, seen: new Map<string, VerifyIssue>(), count: 0 };
-  state.contrastEnabled = options.contrast !== false && !sweep;
-  const rendered = verifyTimes(state, times, issues);
-  if (state.record) {
-    issues.push(...runtimeIssues(video, runtime));
-  }
-  motionCheck(video, options, rendered, issues);
-  const sweptFrames = sweep ? sweepFrames(video, options, state.contrastCtx) : 0;
-  const report: VerifyReport = {
-    ok: !issues.some((issue) => issue.severity === 'error'),
-    frames: times.length,
-    times,
-    issues,
-    sweptFrames,
-  };
-  return { report, times };
+  const rendered: RenderedFrame[] = [];
+  times.forEach((time, index) => {
+    const obs = bunProbe(state, bun, time, {
+      record: options.diagnostics !== false,
+      smallText: true,
+      determinism: index === 0,
+    });
+    if (!obs) {
+      return;
+    }
+    applyObservation(state, obs);
+    rendered.push({ time, data: obs.pixels });
+  });
+  pushRuntimeIssues(state);
+  motionFramesSync(state, bun, rendered);
+  const sweptFrames = (options.sweep ?? true) ? sweepFramesSync(state, bun) : 0;
+  return { report: buildReport(state, times, sweptFrames), times };
 }
 
 export function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport {
   return runVerification(video, options).report;
+}
+
+interface HostProbeOptions {
+  instrument: boolean;
+  runtime: boolean;
+  determinism: boolean;
+  tile?: { width: number; height: number };
+}
+
+type HostProber = (time: number, options: HostProbeOptions) => Promise<FrameProbeResult>;
+
+function observationFromProbe(result: FrameProbeResult): FrameObservation {
+  const runtime = result.runtime;
+  return {
+    time: result.time,
+    width: result.width,
+    height: result.height,
+    pixels: result.pixels,
+    runs: result.runs ?? [],
+    nonFinite: result.nonFinite,
+    smallText: result.smallText,
+    labels: runtime?.labels,
+    timeUses: runtime?.timeUses,
+    credits: runtime?.credits,
+    camera: runtime?.camera,
+    safe: runtime?.safe,
+    determinism: result.determinism,
+    tile: result.tile,
+  };
+}
+
+async function motionFramesHost(
+  state: AnalysisState,
+  probe: HostProber,
+  rendered: readonly RenderedFrame[],
+): Promise<void> {
+  const times = motionTimes(state.video, state.options, rendered);
+  if (times.length === 0) {
+    return;
+  }
+  const datas: (Uint8Array | undefined)[] = [];
+  for (const time of times) {
+    const existing = findRendered(rendered, time);
+    if (existing) {
+      datas.push(existing.data);
+      continue;
+    }
+    try {
+      const result = await probe(time, {
+        instrument: false,
+        runtime: false,
+        determinism: false,
+      });
+      datas.push(result.pixels);
+    } catch (error) {
+      state.issues.push(renderIssue(time, error));
+      return;
+    }
+  }
+  pushMotionIssues(state.issues, times, datas);
+}
+
+async function sweepFramesHost(state: AnalysisState, probe: HostProber): Promise<number> {
+  for (const frame of sweepFrameNumbers(state.video, state.options)) {
+    const time = frame / state.video.fps;
+    let result: FrameProbeResult;
+    try {
+      result = await probe(time, { instrument: true, runtime: false, determinism: false });
+    } catch (error) {
+      state.issues.push(renderIssue(time, error));
+      break;
+    }
+    applySweepObservation(state, observationFromProbe(result));
+  }
+  return finishSweep(state);
+}
+
+async function runHostVerification(
+  video: VideoSpec,
+  options: VerifyOptions,
+  probe: HostProber,
+  onObservation?: (time: number, obs: FrameObservation) => void,
+): Promise<VerifyReport> {
+  const state = createAnalysisState(video, options);
+  const times = sampleTimes(video, options);
+  const rendered: RenderedFrame[] = [];
+  for (let index = 0; index < times.length; index++) {
+    const time = times[index]!;
+    let result: FrameProbeResult;
+    try {
+      result = await probe(time, {
+        instrument: true,
+        runtime: options.diagnostics !== false,
+        determinism: index === 0,
+      });
+    } catch (error) {
+      state.issues.push(renderIssue(time, error));
+      continue;
+    }
+    const obs = observationFromProbe(result);
+    applyObservation(state, obs);
+    onObservation?.(time, obs);
+    rendered.push({ time, data: obs.pixels });
+  }
+  pushRuntimeIssues(state);
+  await motionFramesHost(state, probe, rendered);
+  const sweptFrames = (options.sweep ?? true) ? await sweepFramesHost(state, probe) : 0;
+  return buildReport(state, times, sweptFrames);
+}
+
+export async function verifyVideoOnHost(
+  video: VideoSpec,
+  host: BrowserFrameHost,
+  options: VerifyOptions = {},
+): Promise<VerifyReport> {
+  const probe: HostProber = (time, request) => host.probe({ ...request, time });
+  return runHostVerification(video, options, probe);
 }
 
 interface SheetLayout {
@@ -1971,12 +1656,17 @@ function createSheet(video: VideoSpec, options: ContactSheetOptions): SheetState
   return { sheet, canvas, markers: video.markers ?? {}, times, layout };
 }
 
-function drawTile(state: SheetState, frameCanvas: Canvas, time: number, index: number): void {
+function tilePosition(layout: SheetLayout, index: number): { x: number; y: number } {
+  return {
+    x: layout.gutter + (index % layout.columns) * layout.cellWidth,
+    y: layout.gutter + Math.floor(index / layout.columns) * layout.cellHeight,
+  };
+}
+
+function drawTileLabel(state: SheetState, time: number, index: number): void {
   const { sheet, layout, markers } = state;
-  const { gutter, labelHeight, tileWidth, tileHeight, cellWidth, cellHeight, columns } = layout;
-  const x = gutter + (index % columns) * cellWidth;
-  const y = gutter + Math.floor(index / columns) * cellHeight;
-  sheet.drawImage(frameCanvas, x, y + labelHeight, tileWidth, tileHeight);
+  const { labelHeight, tileWidth, tileHeight } = layout;
+  const { x, y } = tilePosition(layout, index);
   sheet.fillStyle = '#1e293b';
   sheet.fillRect(x, y, tileWidth, labelHeight);
   const cue = cueAt(markers, time);
@@ -1987,6 +1677,22 @@ function drawTile(state: SheetState, frameCanvas: Canvas, time: number, index: n
   sheet.strokeStyle = '#334155';
   sheet.lineWidth = 1;
   sheet.strokeRect(x + 0.5, y + labelHeight + 0.5, tileWidth - 1, tileHeight - 1);
+}
+
+function drawTile(state: SheetState, frameCanvas: Canvas, time: number, index: number): void {
+  const { sheet, layout } = state;
+  const { x, y } = tilePosition(layout, index);
+  sheet.drawImage(frameCanvas, x, y + layout.labelHeight, layout.tileWidth, layout.tileHeight);
+  drawTileLabel(state, time, index);
+}
+
+function drawTilePixels(state: SheetState, pixels: Uint8Array, time: number, index: number): void {
+  const { sheet, layout } = state;
+  const { x, y } = tilePosition(layout, index);
+  const image = sheet.createImageData(layout.tileWidth, layout.tileHeight);
+  image.data.set(pixels);
+  sheet.putImageData(image, x, y + layout.labelHeight);
+  drawTileLabel(state, time, index);
 }
 
 function writeSheet(state: SheetState, projectDir: string, out?: string): string {
@@ -2005,11 +1711,33 @@ export function contactSheet(
   registerHostPlatform();
   const state = createSheet(video, options);
   const scratch = createCanvas(video.width, video.height);
-  const scratchCtx = scratch.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const scratchCtx = plainCtx(scratch);
   state.times.forEach((time, index) => {
     renderFrame(video, scratchCtx, time);
     drawTile(state, scratch, time, index);
   });
+  return { path: writeSheet(state, projectDir, options.out), times: state.times };
+}
+
+export async function contactSheetOnHost(
+  video: VideoSpec,
+  host: BrowserFrameHost,
+  projectDir: string,
+  options: ContactSheetOptions = {},
+): Promise<{ path: string; times: number[] }> {
+  const state = createSheet(video, options);
+  const { tileWidth, tileHeight } = state.layout;
+  for (let index = 0; index < state.times.length; index++) {
+    const time = state.times[index]!;
+    const result = await host.probe({
+      time,
+      pixels: false,
+      tile: { width: tileWidth, height: tileHeight },
+    });
+    if (result.tile) {
+      drawTilePixels(state, result.tile, time, index);
+    }
+  }
   return { path: writeSheet(state, projectDir, options.out), times: state.times };
 }
 
@@ -2029,4 +1757,25 @@ export function verifyWithSheet(
   };
   const { report, times } = runVerification(video, options, draw);
   return { report, path: writeSheet(state, projectDir, options.out), times };
+}
+
+export async function verifyWithSheetOnHost(
+  video: VideoSpec,
+  host: BrowserFrameHost,
+  projectDir: string,
+  options: VerifySheetOptions = {},
+): Promise<VerifySheetResult> {
+  const state = createSheet(video, options);
+  const { tileWidth, tileHeight } = state.layout;
+  const probe: HostProber = (time, request) => {
+    const tile = state.times.includes(time) ? { width: tileWidth, height: tileHeight } : undefined;
+    return host.probe({ ...request, time, tile });
+  };
+  const report = await runHostVerification(video, options, probe, (time, obs) => {
+    const index = state.times.indexOf(time);
+    if (index >= 0 && obs.tile) {
+      drawTilePixels(state, obs.tile, time, index);
+    }
+  });
+  return { report, path: writeSheet(state, projectDir, options.out), times: state.times };
 }
