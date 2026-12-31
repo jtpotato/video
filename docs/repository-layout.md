@@ -32,7 +32,7 @@ video/
 │   │   └── scenes.json
 │   ├── hello/
 │   │   ├── src/
-│   │   │   └── video.ts                     # Demo: hello — minimal data-free scene with a title, orbit ring, and animated circle
+│   │   │   └── video.ts                     # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
 │   │   └── package.json
 │   ├── map-styles/
 │   │   ├── src/
@@ -340,6 +340,7 @@ video/
 │   ├── check-agents-lines.ts
 │   ├── check-agents-tokens.ts
 │   ├── command-docs.ts                      # Descriptions for root package.json scripts, checked against package.json
+│   ├── demo-cache.ts                        # Copies gitignored demo data caches from the main checkout into this worktree
 │   ├── docs.ts                              # Generates docs/ from source metadata, package exports, and runnable examples
 │   ├── examples-docs.ts                     # Generates docs/examples pages from runnable integration examples
 │   ├── generate-layout.ts                   # Generates the repository layout doc from optional @layout header comments

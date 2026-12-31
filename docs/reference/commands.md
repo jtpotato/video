@@ -39,6 +39,7 @@ straight from `package.json`.
 | `verify` | Check sampled frames and write a contact sheet | `bun scripts/time.ts verify -- bun scripts/run-videos.ts verify` |
 | `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |
 | `demo:list` | List demo projects from demos.json | `bun scripts/run-videos.ts --list --demos` |
+| `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree | `bun scripts/demo-cache.ts` |
 | `demo:dev` | Serve a live preview for a demo project | `bun scripts/run-videos.ts dev --demos` |
 | `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
 | `demo:verify` | Check demo frames and write contact sheets | `bun scripts/time.ts demo:verify -- bun scripts/run-videos.ts verify --demos` |
