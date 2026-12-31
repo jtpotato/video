@@ -53,6 +53,7 @@ interface Args {
   progress: boolean;
   sheetOptions: ContactSheetOptions;
   verifyScale?: number;
+  sweep?: boolean | 'samples';
 }
 
 function numberArg(value: string, flag: string): number {
@@ -135,7 +136,14 @@ const FLAG_HANDLERS: Record<string, FlagHandler> = {
   }),
 };
 
-const BOOLEAN_FLAGS = new Set(['--sheet', '--check', '--json', '--progress']);
+const BOOLEAN_FLAGS = new Set([
+  '--sheet',
+  '--check',
+  '--json',
+  '--progress',
+  '--no-sweep',
+  '--sweep-samples',
+]);
 
 function applyBooleanFlag(args: Args, flag: string): boolean {
   if (flag === '--sheet') {
@@ -152,6 +160,14 @@ function applyBooleanFlag(args: Args, flag: string): boolean {
   }
   if (flag === '--progress') {
     args.progress = true;
+    return true;
+  }
+  if (flag === '--no-sweep') {
+    args.sweep = false;
+    return true;
+  }
+  if (flag === '--sweep-samples') {
+    args.sweep = 'samples';
     return true;
   }
   return false;
@@ -358,7 +374,11 @@ function runVerify(context: SceneContext): void {
   if (!args.check) {
     return;
   }
-  const options = { ...args.sheetOptions, scale: args.verifyScale };
+  const options = {
+    ...args.sheetOptions,
+    scale: args.verifyScale,
+    ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
+  };
   if (!args.sheet) {
     recordReport(context, verifyVideo(video, options), paths.sheet);
     return;

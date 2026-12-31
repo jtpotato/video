@@ -288,6 +288,42 @@ function checkDeclarations(): void {
   expectIssue(verifyVideo(cut, options), 'cut-out-of-range', 'cut range');
 }
 
+function checkSweepModes(): void {
+  const base = { width: 320, height: 180, fps: 60, duration: 1 };
+  const still = video({
+    ...base,
+    name: 'static-start',
+    render: [(f: Frame) => f.clear('#0b0f19')],
+  });
+  const motionOptions = {
+    labels: false,
+    sweep: false,
+    startMotionWindow: 0.5,
+    startMotionSamples: 3,
+  };
+  expectIssue(verifyVideo(still, motionOptions), 'no-motion-start', 'undeclared static start');
+  const held = video({
+    ...base,
+    name: 'held-start',
+    holds: [[0, 1]],
+    render: [(f: Frame) => f.clear('#0b0f19')],
+  });
+  expectNoIssue(verifyVideo(held, motionOptions), 'no-motion-start', 'declared hold start');
+  const sampled = verifyVideo(
+    tiny('sampled-sweep', (f) => textAt(f.time < 0.5 ? 20 : 400, 1)(f), 1, 640),
+    {
+      sweep: 'samples',
+      samples: 4,
+      labels: false,
+      startMotionWindow: 0,
+      diagnostics: false,
+    },
+  );
+  if (sampled.sweptFrames === undefined || sampled.sweptFrames === 0 || sampled.sweptFrames >= 60) {
+    throw new Error(`sampled sweep: expected <60 swept frames, got ${sampled.sweptFrames}`);
+  }
+}
+
 function checkLuma(): void {
   const dark = (f: Frame): void => f.clear('#000000');
   expectIssue(qa('low-luma', dark, 0.6), 'low-luma', 'low-luma');
@@ -311,6 +347,7 @@ function runRuleChecks(): void {
   checkShimmer();
   checkLuma();
   checkDeclarations();
+  checkSweepModes();
 }
 
 runRuleChecks();
