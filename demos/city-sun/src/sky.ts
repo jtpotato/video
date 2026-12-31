@@ -1,4 +1,4 @@
-/** @layout Sky, sun, haze, and far-skyline atmosphere for city-sun */
+/** @layout Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun */
 
 import {
   clamp01,
@@ -10,13 +10,16 @@ import {
 } from '@video/renderer';
 
 import { hash01, mixHex, rgba } from './color.ts';
-import type { FarBox, Road } from './model.ts';
+import type { CityModel, FarBox, Road } from './model.ts';
 
 export interface SkyPalette {
   zenith: string;
   mid: string;
+  mauve: string;
+  rose: string;
   horizon: string;
   glow: string;
+  gold: string;
   haze: string;
   ground: string;
   sun: string;
@@ -31,17 +34,20 @@ export interface Look {
   sunHeading: number;
   sunElevation: number;
   palette: SkyPalette;
-  lit: number;
   warmth: number;
+  step: number;
 }
 
 const GOLDEN: SkyPalette = {
-  zenith: '#1c3458',
-  mid: '#5b81b4',
+  zenith: '#1b3154',
+  mid: '#5478ab',
+  mauve: '#8a7a9f',
+  rose: '#d58f86',
   horizon: '#f2b678',
   glow: '#ffd9a0',
+  gold: '#ffe3b4',
   haze: '#e7ac74',
-  ground: '#43444f',
+  ground: '#3f4250',
   sun: '#ffd18c',
   sunCore: '#fff6e2',
   cloud: '#ffd9b2',
@@ -51,12 +57,15 @@ const GOLDEN: SkyPalette = {
 };
 
 const SUNSET: SkyPalette = {
-  zenith: '#152747',
-  mid: '#465e93',
+  zenith: '#142543',
+  mid: '#43598c',
+  mauve: '#6c5e8a',
+  rose: '#cd7668',
   horizon: '#f18b4e',
   glow: '#ffb067',
+  gold: '#ffc680',
   haze: '#da8c59',
-  ground: '#3b3a45',
+  ground: '#383844',
   sun: '#ff9f57',
   sunCore: '#fff0d0',
   cloud: '#f6a676',
@@ -79,16 +88,6 @@ const SUN_KEYS: SunKey[] = [
   { t: 17.4, heading: -50, elev: 1.35 },
 ];
 
-const CLOUDS: CloudSpec[] = Array.from({ length: 26 }, (_, i) => ({
-  az: -122 + i * 4.6 + hash01(i * 2.1) * 4,
-  el: 4.5 + hash01(i * 3.7 + 1) * 17,
-  wide: 5 + hash01(i * 5.3 + 2) * 15,
-  tall: 0.55 + hash01(i * 7.9 + 3) * 1.5,
-  alpha: 0.16 + hash01(i * 11.3) * 0.26,
-  tone: hash01(i * 13.7 + 5),
-  tilt: (hash01(i * 17.1 + 7) - 0.5) * 0.12,
-}));
-
 interface CloudSpec {
   az: number;
   el: number;
@@ -99,14 +98,32 @@ interface CloudSpec {
   tilt: number;
 }
 
+const CLOUDS: CloudSpec[] = Array.from({ length: 26 }, (_, i) => ({
+  az: -122 + i * 4.6 + hash01(i * 2.1) * 4,
+  el: 4.5 + hash01(i * 3.7 + 1) * 17,
+  wide: 5 + hash01(i * 5.3 + 2) * 15,
+  tall: 0.55 + hash01(i * 7.9 + 3) * 1.5,
+  alpha: 0.16 + hash01(i * 11.3) * 0.26,
+  tone: hash01(i * 13.7 + 5),
+  tilt: (hash01(i * 17.1 + 7) - 0.5) * 0.12,
+}));
+
 type Rgba = [number, number, number, number];
 type Stop = readonly [number, Rgba];
 
-const WIDTH = 1920;
 const BAND_WIDTH = 48;
 const STRIP_PAD = 24;
 const PALETTE_STEPS = 32;
+const SPRITE_STEPS = 4;
 const FMT_MAX = 40000;
+const SKY_TOP_FRACTION = 0.58;
+const SKY_MAP_FRACTION = 0.46;
+const GLOW_TOP = -260;
+const GLOW_SPAN = 400;
+const HAZE_TOP = -280;
+const HAZE_SPAN = 400;
+const LAYER_TOP = -230;
+const LAYER_BOTTOM = 90;
 let fmtTable: string[] | undefined;
 
 function fmt(v: number): string {
@@ -157,16 +174,24 @@ function mixPalette(a: SkyPalette, b: SkyPalette, t: number): SkyPalette {
   return out;
 }
 
+function paletteStep(warmth: number): number {
+  return Math.round(clamp01(warmth) * (PALETTE_STEPS - 1));
+}
+
+function stepPalette(step: number): SkyPalette {
+  return mixPalette(GOLDEN, SUNSET, step / (PALETTE_STEPS - 1));
+}
+
 export function lookAt(time: number): Look {
   const sun = sunAt(time);
-  const warmth = clamp01((10.4 - sun.elev) / 8.9);
-  const lit = Math.pow(clamp01((time - 7.2) / 9.6), 2.0) * 0.13;
+  const warmth = clamp01((10.4 - sun.elev) / 8.65);
+  const step = paletteStep(warmth);
   return {
     sunHeading: sun.heading,
     sunElevation: sun.elev,
-    palette: mixPalette(GOLDEN, SUNSET, warmth),
-    lit,
+    palette: stepPalette(step),
     warmth,
+    step,
   };
 }
 
@@ -293,97 +318,198 @@ function tinted(color: string, alpha: number): Rgba {
 function skyStops(pal: SkyPalette): Stop[] {
   return [
     [0, opaque(pal.zenith)],
-    [0.4, opaque(mixHex(pal.zenith, pal.mid, 0.82))],
-    [0.72, opaque(pal.mid)],
-    [1, opaque(pal.horizon)],
+    [0.34, opaque(mixHex(pal.zenith, pal.mid, 0.6))],
+    [0.52, opaque(pal.mid)],
+    [0.66, opaque(mixHex(pal.mid, pal.mauve, 0.62))],
+    [0.76, opaque(pal.mauve)],
+    [0.85, opaque(mixHex(pal.mauve, pal.rose, 0.8))],
+    [0.915, opaque(pal.rose)],
+    [0.96, opaque(mixHex(pal.rose, pal.horizon, 0.72))],
+    [0.987, opaque(pal.horizon)],
+    [1, opaque(mixHex(pal.horizon, pal.glow, 0.55))],
+  ];
+}
+
+function layerStops(pal: SkyPalette): Stop[] {
+  return [
+    [0, tinted(pal.mauve, 0)],
+    [0.14, tinted(pal.mauve, 0.12)],
+    [0.27, tinted(pal.rose, 0.17)],
+    [0.38, tinted(pal.rose, 0.07)],
+    [0.47, tinted(pal.rose, 0.15)],
+    [0.6, tinted(pal.horizon, 0.26)],
+    [0.72, tinted(pal.glow, 0.34)],
+    [0.83, tinted(pal.gold, 0.48)],
+    [0.92, tinted(pal.horizon, 0.3)],
+    [1, tinted(pal.haze, 0)],
   ];
 }
 
 function groundStops(pal: SkyPalette): Stop[] {
   return [
-    [0, opaque(mixHex(pal.horizon, pal.glow, 0.18))],
-    [0.03, opaque(mixHex(pal.haze, pal.horizon, 0.45))],
-    [0.09, opaque(mixHex(pal.ground, pal.haze, 0.5))],
-    [0.2, opaque(pal.ground)],
-    [1, opaque(mixHex(pal.ground, '#0a0e18', 0.32))],
+    [0, opaque(mixHex(pal.horizon, pal.glow, 0.35))],
+    [0.025, opaque(mixHex(pal.haze, pal.horizon, 0.42))],
+    [0.09, opaque(mixHex(pal.ground, pal.haze, 0.46))],
+    [0.24, opaque(pal.ground)],
+    [0.7, opaque(mixHex(pal.ground, '#070b14', 0.5))],
+    [1, opaque(mixHex(pal.ground, '#05080f', 0.68))],
   ];
 }
 
-function bandStops(pal: SkyPalette): Stop[] {
+function glowBandStops(pal: SkyPalette): Stop[] {
   return [
     [0, tinted(pal.horizon, 0)],
-    [0.55, tinted(pal.horizon, 0.3)],
-    [0.66, tinted(mixHex(pal.horizon, pal.glow, 0.45), 0.68)],
-    [0.82, tinted(pal.haze, 0.36)],
-    [1, tinted(pal.haze, 0)],
+    [0.58, tinted(pal.horizon, 0.26)],
+    [0.77, tinted(pal.glow, 0.56)],
+    [0.9, tinted(pal.gold, 0.4)],
+    [1, tinted(pal.glow, 0)],
   ];
 }
 
 function hazeStops(pal: SkyPalette): Stop[] {
   return [
     [0, tinted(pal.haze, 0)],
-    [0.62, tinted(pal.haze, 0.12)],
-    [0.88, tinted(pal.haze, 0.26)],
-    [1, tinted(pal.haze, 0.2)],
+    [0.62, tinted(pal.haze, 0.1)],
+    [0.88, tinted(pal.haze, 0.24)],
+    [1, tinted(pal.haze, 0.16)],
   ];
 }
 
-interface StripCache {
+interface StripEntry {
   surface: OffscreenSurface;
-  height: number;
-  image: ImageData | undefined;
+  span: number;
 }
 
-const stripCache = new Map<string, StripCache>();
+const stripEntries = new Map<string, StripEntry | undefined>();
+const filledStrips = new Set<string>();
 
-function stripSurface(key: string, height: number): StripCache | undefined {
-  const hit = stripCache.get(key);
-  if (hit !== undefined && hit.height >= height) {
-    return hit;
+function stripSurface(key: string, span: number): OffscreenSurface | undefined {
+  const hit = stripEntries.get(key);
+  if (hit !== undefined) {
+    return hit.surface;
   }
-  const surface = createOffscreenSurface(BAND_WIDTH, height);
+  const surface = createOffscreenSurface(BAND_WIDTH, span + STRIP_PAD * 2);
   if (surface === undefined) {
+    stripEntries.set(key, undefined);
     return undefined;
   }
-  const entry: StripCache = { surface, height, image: undefined };
-  stripCache.set(key, entry);
-  return entry;
+  stripEntries.set(key, { surface, span });
+  return surface;
 }
 
-function writeStrip(entry: StripCache, colors: Uint32Array, count: number): void {
-  const ctx = entry.surface.ctx;
-  if (entry.image === undefined || entry.image.height < count) {
-    entry.image = ctx.createImageData(BAND_WIDTH, entry.height);
-  }
-  const data = new Uint32Array(entry.image.data.buffer);
-  for (let row = 0; row < count; row++) {
-    const color = colors[row]!;
+interface StripInput {
+  surface: OffscreenSurface;
+  dyStart: number;
+  span: number;
+  sample: (dy: number) => number;
+}
+
+function fillStrip(input: StripInput): void {
+  const { surface, dyStart, span, sample } = input;
+  const ctx = surface.ctx;
+  const height = span + STRIP_PAD * 2;
+  const image = ctx.createImageData(BAND_WIDTH, height);
+  const data = new Uint32Array(image.data.buffer);
+  for (let row = 0; row < height; row++) {
+    const dy = dyStart + row - STRIP_PAD + 0.5;
+    const color = sample(dy);
     const base = row * BAND_WIDTH;
     for (let col = 0; col < BAND_WIDTH; col++) {
       data[base + col] = color;
     }
   }
-  ctx.putImageData(entry.image, 0, 0);
+  ctx.putImageData(image, 0, 0);
 }
 
-interface BandDraw {
+function relativeStrip(
+  key: string,
+  dyStart: number,
+  span: number,
+  sample: (dy: number) => number,
+): OffscreenSurface | undefined {
+  const surface = stripSurface(key, span);
+  if (surface === undefined) {
+    return undefined;
+  }
+  if (!filledStrips.has(key)) {
+    fillStrip({ surface, dyStart, span, sample });
+    filledStrips.add(key);
+  }
+  return surface;
+}
+
+interface StripBlit {
+  f: Frame;
   surface: OffscreenSurface;
-  stripYMin: number;
-  y0: number;
-  y1: number;
+  horizon: number;
+  dyStart: number;
   roll: Roll;
+  blend?: GlobalCompositeOperation;
 }
 
-function drawBands(ctx: CanvasRenderingContext2D, band: BandDraw): void {
-  const { surface, stripYMin, y0, y1, roll } = band;
+function blitStrip(blit: StripBlit): void {
+  const { f, surface, horizon, dyStart, roll, blend } = blit;
+  const yBase = Math.floor(horizon) + dyStart;
+  const y0 = Math.max(0, yBase);
+  const surfaceHeight = (surface.canvas as unknown as { height: number }).height;
+  const y1 = Math.min(f.height, yBase + surfaceHeight - STRIP_PAD * 2);
   if (y1 <= y0) {
     return;
   }
   const height = y1 - y0;
-  for (let x = 0; x < WIDTH; x += BAND_WIDTH) {
-    const bw = Math.min(BAND_WIDTH, WIDTH - x);
-    const shift = Math.round(-(x + bw / 2 - roll.cx) * roll.sin);
-    ctx.drawImage(surface.canvas, 0, y0 - stripYMin + shift, bw, height, x, y0, bw, height);
+  const ctx = f.ctx;
+  ctx.save();
+  if (blend !== undefined) {
+    ctx.globalCompositeOperation = blend;
+  }
+  const shiftScale = roll.sin;
+  for (let x = 0; x < f.width; x += BAND_WIDTH) {
+    const bw = Math.min(BAND_WIDTH, f.width - x);
+    const shift = Math.round(-(x + bw / 2 - roll.cx) * shiftScale);
+    const srcY = STRIP_PAD + (y0 - yBase) + shift;
+    ctx.drawImage(surface.canvas, 0, srcY, bw, height, x, y0, bw, height);
+  }
+  ctx.restore();
+}
+
+export function drawSkyGradient(f: Frame, look: Look, horizon: number, roll: number): void {
+  const pal = look.palette;
+  const span = Math.ceil(f.height * SKY_TOP_FRACTION);
+  const sky = skyStops(pal);
+  const layers = layerStops(pal);
+  const mapSpan = f.height * SKY_MAP_FRACTION;
+  const surface = relativeStrip(`sky|${look.step}|${f.height}`, -span, span, (dy) => {
+    let px = sampleStops(sky, clamp01((dy + mapSpan) / (mapSpan + 2)));
+    if (dy >= LAYER_TOP && dy <= LAYER_BOTTOM) {
+      px = overPixel(px, sampleStops(layers, (dy - LAYER_TOP) / (LAYER_BOTTOM - LAYER_TOP)));
+    }
+    return packPixel(px);
+  });
+  if (surface !== undefined) {
+    blitStrip({ f, surface, horizon, dyStart: -span, roll: rollOf(f, roll) });
+  }
+}
+
+export function drawGroundGradient(f: Frame, look: Look, horizon: number, roll: number): void {
+  const pal = look.palette;
+  const span = f.height + 60;
+  const stops = groundStops(pal);
+  const denominator = f.height * 0.66;
+  const surface = relativeStrip(`ground|${look.step}|${f.height}`, -4, span, (dy) =>
+    packPixel(sampleStops(stops, clamp01(dy / denominator))),
+  );
+  if (surface !== undefined) {
+    blitStrip({ f, surface, horizon, dyStart: -4, roll: rollOf(f, roll) });
+  }
+}
+
+export function drawHaze(f: Frame, look: Look, horizon: number, roll: number): void {
+  const stops = hazeStops(look.palette);
+  const surface = relativeStrip(`haze|${look.step}|${f.height}`, HAZE_TOP, HAZE_SPAN, (dy) =>
+    packAlpha(sampleStops(stops, (dy - HAZE_TOP) / HAZE_SPAN)),
+  );
+  if (surface !== undefined) {
+    blitStrip({ f, surface, horizon, dyStart: HAZE_TOP, roll: rollOf(f, roll) });
   }
 }
 
@@ -392,108 +518,16 @@ function packAlpha(px: Rgba): number {
   return (a << 24) | (Math.round(px[2]) << 16) | (Math.round(px[1]) << 8) | Math.round(px[0]);
 }
 
-interface StripResult {
-  surface: OffscreenSurface;
-  stripYMin: number;
-}
-
-function paintStrip(
-  key: string,
-  yStart: number,
-  yEnd: number,
-  sample: (y: number) => number,
-): StripResult | undefined {
-  const count = yEnd - yStart;
-  if (count <= 0) {
-    return undefined;
-  }
-  const entry = stripSurface(key, count + STRIP_PAD * 2 + 2);
-  if (entry === undefined) {
-    return undefined;
-  }
-  const colors = new Uint32Array(count + STRIP_PAD * 2 + 2);
-  const offset = STRIP_PAD;
-  for (let i = 0; i < count; i++) {
-    colors[offset + i] = sample(yStart + i + 0.5);
-  }
-  const padColor = colors[offset]!;
-  for (let i = 0; i < STRIP_PAD; i++) {
-    colors[i] = padColor;
-    colors[offset + count + i] = colors[offset + count - 1]!;
-  }
-  writeStrip(entry, colors, count + STRIP_PAD * 2);
-  return { surface: entry.surface, stripYMin: yStart - STRIP_PAD };
-}
-
-export function drawSkyGradient(f: Frame, look: Look, horizon: number, roll: number): void {
-  const pal = look.palette;
-  const yStart = -80;
-  const yEnd = Math.min(f.height, Math.ceil(horizon + 3));
-  const sky = skyStops(pal);
-  const band = bandStops(pal);
-  const bandTop = horizon - 190;
-  const bandBottom = horizon + 110;
-  const bottom = horizon + 3;
-  const strip = paintStrip('sky', yStart, yEnd, (y) => {
-    let px = sampleStops(sky, (y + 80) / (bottom + 80));
-    if (y >= Math.max(0, bandTop) && y < bandBottom + 1) {
-      px = overPixel(px, sampleStops(band, (y - bandTop) / (bandBottom - bandTop)));
-    }
-    return packPixel(px);
-  });
-  if (strip !== undefined) {
-    drawBands(f.ctx, { ...strip, y0: yStart, y1: yEnd, roll: rollOf(f, roll) });
-  }
-}
-
-export function drawGroundGradient(f: Frame, look: Look, horizon: number, roll: number): void {
-  const pal = look.palette;
-  const yStart = Math.max(0, Math.floor(Math.max(0, horizon) - 2));
-  const yEnd = f.height;
-  const ground = groundStops(pal);
-  const band = bandStops(pal);
-  const bandTop = horizon - 190;
-  const bandBottom = horizon + 110;
-  const strip = paintStrip('ground', yStart, yEnd, (y) => {
-    let px = sampleStops(ground, (y - horizon) / (f.height + 80 - horizon));
-    if (y >= Math.max(0, bandTop) && y < bandBottom + 1) {
-      px = overPixel(px, sampleStops(band, (y - bandTop) / (bandBottom - bandTop)));
-    }
-    return packPixel(px);
-  });
-  if (strip !== undefined) {
-    drawBands(f.ctx, { ...strip, y0: yStart, y1: yEnd, roll: rollOf(f, roll) });
-  }
-}
-
-export function drawHaze(f: Frame, look: Look, horizon: number, roll: number): void {
-  const top = horizon - 280;
-  const bottom = horizon + 100;
-  const yStart = Math.max(0, Math.floor(Math.max(0, top)));
-  const yEnd = Math.min(f.height, Math.ceil(Math.max(0, top) + bottom - Math.max(0, top) + 1));
-  const stops = hazeStops(look.palette);
-  const strip = paintStrip('haze', yStart, yEnd, (y) =>
-    packAlpha(sampleStops(stops, (y - top) / (bottom - top))),
-  );
-  if (strip !== undefined) {
-    drawBands(f.ctx, { ...strip, y0: yStart, y1: yEnd, roll: rollOf(f, roll) });
-  }
-}
-
 interface RadialSprite {
   surface: OffscreenSurface;
   size: number;
 }
 
 const radialSprites = new Map<string, RadialSprite | undefined>();
-const RADIAL_LIMIT = 6;
+const RADIAL_LIMIT = 48;
 
-function paletteStep(warmth: number): number {
-  return Math.round(clamp01(warmth) * (PALETTE_STEPS - 1));
-}
-
-function stepPalette(step: number): SkyPalette {
-  return mixPalette(GOLDEN, SUNSET, step / (PALETTE_STEPS - 1));
+function spriteStep(warmth: number): number {
+  return Math.round(clamp01(warmth) * (SPRITE_STEPS - 1));
 }
 
 function radialSprite(
@@ -527,61 +561,14 @@ function radialSprite(
   return sprite;
 }
 
-function glowSprite(look: Look, reach: number): RadialSprite | undefined {
-  const step = paletteStep(look.warmth);
-  const pal = stepPalette(step);
-  return radialSprite(`glow|${step}|${reach}`, reach * 2, [
-    [0, rgba(pal.glow, 0.7)],
-    [0.18, rgba(pal.glow, 0.42)],
-    [0.5, rgba(pal.mid, 0.2)],
-    [1, rgba(pal.mid, 0)],
-  ]);
-}
-
-function glowBandStops(pal: SkyPalette): Stop[] {
-  return [
-    [0, tinted(pal.horizon, 0)],
-    [0.6, tinted(pal.horizon, 0.32)],
-    [0.79, tinted(pal.glow, 0.6)],
-    [1, tinted(pal.glow, 0)],
-  ];
-}
-
-function drawGlowBand(f: Frame, look: Look, horizon: number, r: Roll): void {
-  const top = horizon - 260;
-  const bottom = horizon + 132;
-  const yStart = Math.max(0, Math.floor(top));
-  const yEnd = Math.min(f.height, Math.ceil(bottom));
-  const stops = glowBandStops(look.palette);
-  const strip = paintStrip('glowband', yStart, yEnd, (y) =>
-    packAlpha(sampleStops(stops, (y - top) / (bottom - top))),
-  );
-  if (strip === undefined) {
-    return;
-  }
-  const ctx = f.ctx;
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  drawBands(ctx, { ...strip, y0: yStart, y1: yEnd, roll: r });
-  ctx.restore();
-}
-
 export function drawSkyGlow(f: Frame, look: Look, horizon: number, roll: number): void {
-  const point = sunPoint(f, look, horizon);
-  const x = point ? point[0] : f.width / 2;
-  const r = rollOf(f, roll);
-  const gx = rotateX(r, x, horizon);
-  const gy = rotateY(r, x, horizon);
-  const reach = Math.ceil(f.width * 0.9);
-  const sprite = glowSprite(look, reach);
-  const ctx = f.ctx;
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  if (sprite !== undefined) {
-    ctx.drawImage(sprite.surface.canvas, Math.round(gx) - reach, Math.round(gy) - reach);
+  const stops = glowBandStops(look.palette);
+  const surface = relativeStrip(`glow|${look.step}|${f.height}`, GLOW_TOP, GLOW_SPAN, (dy) =>
+    packAlpha(sampleStops(stops, (dy - GLOW_TOP) / GLOW_SPAN)),
+  );
+  if (surface !== undefined) {
+    blitStrip({ f, surface, horizon, dyStart: GLOW_TOP, roll: rollOf(f, roll), blend: 'screen' });
   }
-  ctx.restore();
-  drawGlowBand(f, look, horizon, r);
 }
 
 interface CloudMask {
@@ -591,8 +578,7 @@ interface CloudMask {
 }
 
 const cloudMasks: (CloudMask | undefined)[] = [];
-const cloudTints = new Map<string, OffscreenSurface | undefined>();
-const CLOUD_TINT_LIMIT = 80;
+const cloudTones = new Map<string, OffscreenSurface | undefined>();
 
 function cloudMask(index: number, rx: number, ry: number): CloudMask | undefined {
   const hit = cloudMasks[index];
@@ -623,15 +609,16 @@ function cloudMask(index: number, rx: number, ry: number): CloudMask | undefined
   return mask;
 }
 
-function cloudTint(
-  index: number,
-  mask: CloudMask,
-  step: number,
-  colour: string,
-): OffscreenSurface | undefined {
-  const key = `${index}|${step}|${colour}`;
-  if (cloudTints.has(key)) {
-    return cloudTints.get(key);
+function cloudToneColour(index: number, bucket: number): string {
+  const pal = stepPalette(Math.round((bucket / (SPRITE_STEPS - 1)) * (PALETTE_STEPS - 1)));
+  const cloud = CLOUDS[index]!;
+  return mixHex(mixHex(pal.cloud, pal.horizon, 0.35), pal.mid, cloud.tone * 0.4);
+}
+
+function cloudTint(index: number, mask: CloudMask, bucket: number): OffscreenSurface | undefined {
+  const key = `${index}|${bucket}`;
+  if (cloudTones.has(key)) {
+    return cloudTones.get(key);
   }
   const surface = createOffscreenSurface(mask.width, mask.height);
   if (surface === undefined) {
@@ -640,24 +627,17 @@ function cloudTint(
   const ctx = surface.ctx;
   ctx.drawImage(mask.surface.canvas, 0, 0);
   ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = colour;
+  ctx.fillStyle = cloudToneColour(index, bucket);
   ctx.fillRect(0, 0, mask.width, mask.height);
-  cloudTints.set(key, surface);
-  if (cloudTints.size > CLOUD_TINT_LIMIT) {
-    const oldest = cloudTints.keys().next().value;
-    if (oldest !== undefined) {
-      cloudTints.delete(oldest);
-    }
-  }
+  cloudTones.set(key, surface);
   return surface;
 }
 
 export function drawClouds(f: Frame, look: Look, horizon: number, roll: number): void {
-  const pal = stepPalette(paletteStep(look.warmth));
   const focal = focalOf(f);
   const r = rollOf(f, roll);
   const ctx = f.ctx;
-  const step = paletteStep(look.warmth);
+  const bucket = spriteStep(look.warmth);
   for (let i = 0; i < CLOUDS.length; i++) {
     const cloud = CLOUDS[i]!;
     const point = skyPoint(f, horizon, cloud.az, cloud.el);
@@ -670,13 +650,12 @@ export function drawClouds(f: Frame, look: Look, horizon: number, roll: number):
     if (mask === undefined) {
       continue;
     }
-    const cx = rotateX(r, point[0], point[1]);
-    const cy = rotateY(r, point[0], point[1]);
-    const colour = mixHex(mixHex(pal.cloud, pal.horizon, 0.35), pal.mid, cloud.tone * 0.4);
-    const tint = cloudTint(i, mask, step, colour);
+    const tint = cloudTint(i, mask, bucket);
     if (tint === undefined) {
       continue;
     }
+    const cx = rotateX(r, point[0], point[1]);
+    const cy = rotateY(r, point[0], point[1]);
     ctx.globalAlpha = cloud.alpha;
     ctx.drawImage(tint.canvas, cx - mask.width / 2, cy - mask.height / 2);
   }
@@ -688,9 +667,9 @@ function sunRadius(look: Look): number {
 }
 
 function bloomSprite(look: Look, size: number): RadialSprite | undefined {
-  const step = paletteStep(look.warmth);
-  const pal = stepPalette(step);
-  return radialSprite(`sunbloom|${step}|${size}`, size, [
+  const bucket = spriteStep(look.warmth);
+  const pal = stepPalette(Math.round((bucket / (SPRITE_STEPS - 1)) * (PALETTE_STEPS - 1)));
+  return radialSprite(`sunbloom|${bucket}|${size}`, size, [
     [0, rgba(pal.sunCore, 0.98)],
     [0.06, rgba(pal.sun, 0.9)],
     [0.22, rgba(pal.sun, 0.42)],
@@ -700,9 +679,9 @@ function bloomSprite(look: Look, size: number): RadialSprite | undefined {
 }
 
 function coreSprite(look: Look, size: number): RadialSprite | undefined {
-  const step = paletteStep(look.warmth);
-  const pal = stepPalette(step);
-  return radialSprite(`suncore|${step}|${size}`, size, [
+  const bucket = spriteStep(look.warmth);
+  const pal = stepPalette(Math.round((bucket / (SPRITE_STEPS - 1)) * (PALETTE_STEPS - 1)));
+  return radialSprite(`suncore|${bucket}|${size}`, size, [
     [0, pal.sunCore],
     [0.55, pal.sunCore],
     [0.85, pal.sun],
@@ -720,7 +699,7 @@ export function drawSunDisc(f: Frame, look: Look, horizon: number, roll: number)
   const sy = rotateY(r, point[0], point[1]);
   const radius = Math.max(1, Math.round(sunRadius(look)));
   const ctx = f.ctx;
-  const bloomReach = radius * 17;
+  const bloomReach = radius * 10;
   const bloom = bloomSprite(look, bloomReach * 2);
   const core = coreSprite(look, radius * 2);
   const cx = Math.round(sx);
@@ -736,6 +715,17 @@ export function drawSunDisc(f: Frame, look: Look, horizon: number, roll: number)
   ctx.restore();
 }
 
+function bloomOverlaySprite(look: Look, reach: number): RadialSprite | undefined {
+  const bucket = spriteStep(look.warmth);
+  const pal = stepPalette(Math.round((bucket / (SPRITE_STEPS - 1)) * (PALETTE_STEPS - 1)));
+  return radialSprite(`bloom|${bucket}`, reach * 2, [
+    [0, rgba(pal.sunCore, 0.5)],
+    [0.22, rgba(pal.glow, 0.26)],
+    [0.55, rgba(pal.sun, 0.1)],
+    [1, rgba(pal.sun, 0)],
+  ]);
+}
+
 export function drawBloom(f: Frame, look: Look, horizon: number, roll: number): void {
   const point = sunPoint(f, look, horizon);
   if (point === undefined || look.sunElevation < -0.6) {
@@ -744,7 +734,7 @@ export function drawBloom(f: Frame, look: Look, horizon: number, roll: number): 
   const r = rollOf(f, roll);
   const sx = rotateX(r, point[0], point[1]);
   const sy = rotateY(r, point[0], point[1]);
-  const reach = 420;
+  const reach = 360;
   const sprite = bloomOverlaySprite(look, reach);
   if (sprite === undefined) {
     return;
@@ -756,25 +746,6 @@ export function drawBloom(f: Frame, look: Look, horizon: number, roll: number): 
   ctx.restore();
 }
 
-function bloomOverlaySprite(look: Look, reach: number): RadialSprite | undefined {
-  const step = paletteStep(look.warmth);
-  const pal = stepPalette(step);
-  return radialSprite(`bloom|${step}`, reach * 2, [
-    [0, rgba(pal.sunCore, 0.5)],
-    [0.22, rgba(pal.glow, 0.26)],
-    [0.55, rgba(pal.sun, 0.1)],
-    [1, rgba(pal.sun, 0)],
-  ]);
-}
-
-interface SkylineGroups {
-  paths: Map<string, string>;
-}
-
-function skylineGroups(): SkylineGroups {
-  return { paths: new Map() };
-}
-
 interface SkyBox {
   x0: number;
   y0: number;
@@ -783,7 +754,7 @@ interface SkyBox {
   fill: string;
 }
 
-function addBoxQuad(groups: SkylineGroups, roll: Roll, box: SkyBox): void {
+function addBoxQuad(groups: Map<string, string>, roll: Roll, box: SkyBox): void {
   const { x0, y0, x1, y1, fill } = box;
   const ax = rotateX(roll, x0, y0);
   const ay = rotateY(roll, x0, y0);
@@ -793,8 +764,8 @@ function addBoxQuad(groups: SkylineGroups, roll: Roll, box: SkyBox): void {
   const cy = rotateY(roll, x1, y1);
   const dx = rotateX(roll, x0, y1);
   const dy = rotateY(roll, x0, y1);
-  const prev = groups.paths.get(fill) ?? '';
-  groups.paths.set(
+  const prev = groups.get(fill) ?? '';
+  groups.set(
     fill,
     `${prev}M${fmt(ax)} ${fmt(ay)}L${fmt(bx)} ${fmt(by)}L${fmt(cx)} ${fmt(cy)}L${fmt(dx)} ${fmt(dy)}z`,
   );
@@ -805,7 +776,7 @@ function farBoxVisible(
   width: number,
   base: { x: number; y: number; depth: number },
 ): boolean {
-  if (width > 70 || base.depth < 0.045 || base.x < -width || base.x > f.width + width) {
+  if (width > 56 || base.depth < 0.045 || base.x < -width || base.x > f.width + width) {
     return false;
   }
   return base.y > -40 && base.y < f.height + 40;
@@ -828,15 +799,16 @@ function skylineBox(f: Frame, box: FarBox, pal: SkyPalette): SkyBox | undefined 
   if (x1 < -20 || x0 > f.width + 20 || y1 < -20 || y0 > f.height + 20) {
     return undefined;
   }
-  const body = mixHex(mixHex(pal.haze, '#2c3a56', 0.58), pal.zenith, box.haze * 0.35);
-  const alpha = Math.round((0.94 - box.haze * 0.22) * 100) / 100;
+  const hazeBucket = Math.round(box.haze * 5) / 5;
+  const body = mixHex(mixHex(pal.haze, '#2c3a56', 0.58), pal.zenith, hazeBucket * 0.35);
+  const alpha = Math.round((0.94 - hazeBucket * 0.22) * 4) / 4;
   return { x0, y0, x1, y1, fill: rgba(body, alpha) };
 }
 
 export function drawSkyline(f: Frame, far: FarBox[], look: Look, roll: number): void {
   const pal = look.palette;
   const r = rollOf(f, roll);
-  const groups = skylineGroups();
+  const groups = new Map<string, string>();
   for (const box of far) {
     const quad = skylineBox(f, box, pal);
     if (quad !== undefined) {
@@ -844,7 +816,7 @@ export function drawSkyline(f: Frame, far: FarBox[], look: Look, roll: number): 
     }
   }
   const ctx = f.ctx;
-  for (const [fill, svg] of groups.paths) {
+  for (const [fill, svg] of groups) {
     const Ctor = pathCtor();
     if (Ctor === undefined) {
       break;
@@ -890,7 +862,7 @@ export function drawGreens(f: Frame, greens: [number, number][][], look: Look, r
   }
   const pal = look.palette;
   const r = rollOf(f, roll);
-  const green = mixHex(mixHex(pal.ground, '#3c523e', 0.72), pal.haze, 0.12);
+  const green = mixHex(mixHex(pal.ground, '#3f7a4a', 0.9), pal.haze, 0.12);
   const parts: string[] = [];
   for (const ring of greens) {
     const d = ringSvg(f, ring, r);
@@ -903,8 +875,16 @@ export function drawGreens(f: Frame, greens: [number, number][][], look: Look, r
     return;
   }
   const ctx = f.ctx;
-  ctx.fillStyle = rgba(green, 0.85);
+  ctx.fillStyle = rgba(green, 0.9);
   ctx.fill(new Ctor(parts.join('')));
+}
+
+function moveMetres(from: [number, number], heading: number, metres: number): [number, number] {
+  const rad = (heading * Math.PI) / 180;
+  const dx = Math.sin(rad) * metres;
+  const dy = -Math.cos(rad) * metres;
+  const mLon = 111320 * Math.cos((from[1] * Math.PI) / 180);
+  return [from[0] + dx / mLon, from[1] - dy / 110574];
 }
 
 export function roadWidth(f: Frame, road: Road): number {
@@ -918,12 +898,23 @@ export function roadWidth(f: Frame, road: Road): number {
   return Math.min(80, (road.major ? 21 : 11) * pxPerMetre);
 }
 
-function moveMetres(from: [number, number], heading: number, metres: number): [number, number] {
-  const rad = (heading * Math.PI) / 180;
-  const dx = Math.sin(rad) * metres;
-  const dy = -Math.cos(rad) * metres;
-  const mLon = 111320 * Math.cos((from[1] * Math.PI) / 180);
-  return [from[0] + dx / mLon, from[1] - dy / 110574];
+function polylineSvg(f: Frame, lines: [number, number][][], r: Roll): string {
+  let d = '';
+  for (const line of lines) {
+    let open = false;
+    for (const point of line) {
+      const p = f.screen3d(point);
+      if (!p.visible) {
+        open = false;
+        continue;
+      }
+      const x = rotateX(r, p.x, p.y);
+      const y = rotateY(r, p.x, p.y);
+      d += `${open ? 'L' : 'M'}${fmt(x)} ${fmt(y)}`;
+      open = true;
+    }
+  }
+  return d;
 }
 
 function roadSvg(f: Frame, roads: Road[], r: Roll): string {
@@ -956,7 +947,7 @@ interface RoadStroke {
 
 function strokeRoad(stroke: RoadStroke): void {
   const { ctx, Ctor, svg, colour, width, alpha } = stroke;
-  ctx.lineCap = 'round';
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
   ctx.lineWidth = width;
   ctx.strokeStyle = colour;
@@ -967,25 +958,22 @@ function strokeRoad(stroke: RoadStroke): void {
 
 interface RoadBuckets {
   minor: Map<number, Road[]>;
-  major: [Road, number][];
+  major: Map<number, Road[]>;
 }
 
 function bucketRoads(f: Frame, roads: Road[]): RoadBuckets {
   const minor = new Map<number, Road[]>();
-  const major: [Road, number][] = [];
+  const major = new Map<number, Road[]>();
   for (const road of roads) {
     const width = roadWidth(f, road);
     if (width < 1.2) {
       continue;
     }
-    if (road.major) {
-      major.push([road, width]);
-      continue;
-    }
-    const bucket = Math.round(width * 2) / 2;
-    const list = minor.get(bucket);
+    const bucket = Math.max(1, Math.round(width));
+    const map = road.major ? major : minor;
+    const list = map.get(bucket);
     if (list === undefined) {
-      minor.set(bucket, [road]);
+      map.set(bucket, [road]);
     } else {
       list.push(road);
     }
@@ -993,35 +981,72 @@ function bucketRoads(f: Frame, roads: Road[]): RoadBuckets {
   return { minor, major };
 }
 
-function strokeMajor(
-  f: Frame,
-  road: [Road, number],
-  roll: Roll,
-  stroke: Omit<RoadStroke, 'svg' | 'width' | 'alpha'> & { pal: SkyPalette },
-): void {
-  const [item, width] = road;
-  const svg = roadSvg(f, [item], roll);
+function avenueWidth(f: Frame, avenues: [number, number][][]): number {
+  let best = 0;
+  let mid: [number, number] | undefined;
+  for (const line of avenues) {
+    if (line.length > best) {
+      best = line.length;
+      mid = line[Math.floor(line.length / 2)]!;
+    }
+  }
+  if (mid === undefined) {
+    return 20;
+  }
+  const a = f.screen3d(mid);
+  const b = f.screen3d(moveMetres(mid, 90, 20));
+  if (!a.visible || !b.visible) {
+    return 20;
+  }
+  const pxPerMetre = Math.hypot(b.x - a.x, b.y - a.y) / 20;
+  return Math.max(8, Math.min(90, 21 * pxPerMetre));
+}
+
+interface AvenueInput {
+  f: Frame;
+  avenues: [number, number][][];
+  look: Look;
+  roll: Roll;
+}
+
+function drawAvenueLight(input: AvenueInput): void {
+  const { f, avenues, look, roll } = input;
+  const Ctor = pathCtor();
+  if (Ctor === undefined || avenues.length === 0) {
+    return;
+  }
+  const svg = polylineSvg(f, avenues, roll);
   if (svg.length === 0) {
     return;
   }
-  const { ctx, Ctor, colour, pal } = stroke;
-  strokeRoad({ ctx, Ctor, svg, colour, width, alpha: 0.94 });
-  if (width <= 7) {
-    return;
-  }
-  ctx.setLineDash([width * 1.3, width * 2.6]);
-  strokeRoad({
-    ctx,
-    Ctor,
-    svg,
-    colour: rgba(mixHex(pal.haze, '#fff1c8', 0.55), 0.5),
-    width: Math.max(1, width * 0.06),
-    alpha: 1,
-  });
-  ctx.setLineDash([]);
+  const ctx = f.ctx;
+  const path = new Ctor(svg);
+  const width = avenueWidth(f, avenues);
+  const pal = look.palette;
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = rgba(mixHex(pal.haze, '#e08a3e', 0.55), 0.34);
+  ctx.lineWidth = Math.min(58, width * 0.84);
+  ctx.stroke(path);
+  ctx.globalCompositeOperation = 'screen';
+  ctx.strokeStyle = rgba(mixHex(pal.glow, '#ff9f4a', 0.45), 0.12);
+  ctx.lineWidth = Math.min(80, width * 1.9);
+  ctx.stroke(path);
+  ctx.strokeStyle = rgba(mixHex(pal.glow, '#ffa95c', 0.4), 0.24);
+  ctx.lineWidth = Math.min(30, width * 0.66);
+  ctx.stroke(path);
+  ctx.strokeStyle = rgba(mixHex(pal.gold, '#ffc47c', 0.5), 0.55);
+  ctx.lineWidth = Math.max(1.2, Math.min(2.6, width * 0.07));
+  ctx.stroke(path);
+  ctx.setLineDash([Math.max(3, width * 0.08), Math.max(8, width * 0.46)]);
+  ctx.strokeStyle = rgba('#ffe6b0', 0.9);
+  ctx.lineWidth = Math.max(1.2, Math.min(2.2, width * 0.06));
+  ctx.stroke(path);
+  ctx.restore();
 }
 
-export function drawRoads(f: Frame, roads: Road[], look: Look, roll: number): void {
+export function drawRoads(f: Frame, model: CityModel, look: Look, roll: number): void {
   const pal = look.palette;
   const r = rollOf(f, roll);
   const ctx = f.ctx;
@@ -1030,15 +1055,31 @@ export function drawRoads(f: Frame, roads: Road[], look: Look, roll: number): vo
     return;
   }
   const colour = mixHex(mixHex(pal.ground, '#141a26', 0.32), pal.haze, 0.28);
-  const buckets = bucketRoads(f, roads);
+  const buckets = bucketRoads(f, model.roads);
   for (const [width, list] of buckets.minor) {
     const svg = roadSvg(f, list, r);
     if (svg.length > 0) {
       strokeRoad({ ctx, Ctor, svg, colour, width, alpha: 0.86 });
     }
   }
-  const base = { ctx, Ctor, colour, pal };
-  for (const road of buckets.major) {
-    strokeMajor(f, road, r, base);
+  for (const [width, list] of buckets.major) {
+    const svg = roadSvg(f, list, r);
+    if (svg.length === 0) {
+      continue;
+    }
+    strokeRoad({ ctx, Ctor, svg, colour, width, alpha: 0.94 });
+    if (width > 7) {
+      ctx.setLineDash([width * 1.3, width * 2.6]);
+      strokeRoad({
+        ctx,
+        Ctor,
+        svg,
+        colour: rgba(mixHex(pal.haze, '#fff1c8', 0.55), 0.42),
+        width: Math.max(1, width * 0.06),
+        alpha: 1,
+      });
+      ctx.setLineDash([]);
+    }
   }
+  drawAvenueLight({ f, avenues: model.avenues, look, roll: r });
 }
