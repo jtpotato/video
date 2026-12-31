@@ -13,6 +13,9 @@ video/
 │   │   ├── src/
 │   │   │   ├── data/
 │   │   │   │   └── city.ts                    # Demo dataset: declared OSM basemap for one dense Midtown Manhattan block
+│   │   │   ├── city-geometry.ts               # City-sun 3D geometry: origin-relative meshes, perspective camera, sun light matrix, world-space window grid
+│   │   │   ├── city-gl.ts                     # City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite
+│   │   │   ├── city-shader.ts                 # City-sun WebGL2 shaders: sun shadow depth pass and perspective building pass with world-space window grid
 │   │   │   ├── city.ts                        # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
 │   │   │   ├── color.ts                       # Colour helpers for the city-sun grade
 │   │   │   ├── model.ts                       # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field

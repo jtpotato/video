@@ -39,6 +39,28 @@ export function mat4Perspective(
   return m;
 }
 
+export interface OrthoOptions {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+  near: number;
+  far: number;
+}
+
+export function mat4Ortho(options: OrthoOptions): Mat4 {
+  const { left, right, bottom, top, near, far } = options;
+  const m = new Float64Array(16);
+  m[0] = 2 / (right - left);
+  m[5] = 2 / (top - bottom);
+  m[10] = -2 / (far - near);
+  m[12] = -(right + left) / (right - left);
+  m[13] = -(top + bottom) / (top - bottom);
+  m[14] = -(far + near) / (far - near);
+  m[15] = 1;
+  return m;
+}
+
 export function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
   const m = new Float64Array(16);
   for (let col = 0; col < 4; col++) {
