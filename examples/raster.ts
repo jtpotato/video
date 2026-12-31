@@ -4,7 +4,7 @@ import { type Dataset, datasets, type RasterData, type WithAttribution } from '@
 import { fixture, hasCaches } from '@video/data/testing';
 import {
   defineScene,
-  globeRaster,
+  earth,
   keys,
   type LoadedRaster,
   loadRaster,
@@ -20,7 +20,7 @@ import {
 
 export const title = 'Satellite imagery';
 export const summary =
-  'datasets().raster() caches NASA GIBS tiles; globeRaster() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors.';
+  'datasets().raster() caches NASA GIBS tiles; earth() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors.';
 
 const data = datasets(import.meta.url, { dir: new URL('./.cache/', import.meta.url) });
 const sources = {
@@ -61,17 +61,16 @@ const SPIN = keys<number>([
 const GLOBE_SUN = {
   at: '2026-12-30T08:30:00Z',
   speed: 1800,
-  softness: 6,
-  dayGain: 1.05,
-  ambient: 0.022,
+  softness: 4,
 };
 const ROUTE_STOPS: readonly { at: [number, number]; name: string }[] = [
   { at: [126.98, 37.57], name: 'Seoul' },
   { at: [139.69, 35.69], name: 'Tokyo' },
 ];
 
-function globeScreen(earth: LoadedRaster, night: LoadedRaster) {
-  return globeRaster(earth, {
+function globeScreen(day: LoadedRaster, night: LoadedRaster) {
+  return earth({
+    day,
     night,
     sun: GLOBE_SUN,
     center: [8, 22],
@@ -80,9 +79,10 @@ function globeScreen(earth: LoadedRaster, night: LoadedRaster) {
     radius: 292,
     x: 880,
     y: 368,
-    nightGain: 1.8,
-    atmosphere: '#4f8dff',
-    atmosphereStrength: 0.55,
+    nightGain: 1.5,
+    dayGain: 1.05,
+    ambient: 0.022,
+    atmosphere: 0.55,
     at: 'intro',
     until: 'map',
     exit: { type: 'fade', duration: 0.45 },

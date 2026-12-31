@@ -49,10 +49,9 @@ video/
 │   │   │   │   └── quakes.ts                # Declared USGS earthquake dataset for the quake-film demo
 │   │   │   ├── film.ts                      # Quake film: shared timeline, frame geometry, palette, and per-frame shot state
 │   │   │   ├── overlay.ts                   # Quake glow cores, great-circle ripple fronts, and a quiet starfield
-│   │   │   ├── planet.ts                    # Real Earth imagery graded to ink and amber, shaded onto an orthographic globe
 │   │   │   ├── quakes.ts                    # Earthquake beats: when each quake strikes, how far its ripple spreads, and its depth tone
 │   │   │   ├── type.ts                      # Quake film typography: title block, running date, largest-quake ledger, callout, end card
-│   │   │   └── video.ts                     # Demo: quake-film — thirty days of earthquakes playing out on a real, ink-graded Earth
+│   │   │   └── video.ts                     # Demo: quake-film — thirty days of earthquakes playing out on the real Earth
 │   │   ├── package.json
 │   │   └── scenes.json
 │   ├── quake-pulse/
@@ -238,10 +237,9 @@ video/
 │       │   │   ├── cache.ts                 # Cached gradients, patterns, and Path2D geometry
 │       │   │   ├── chart.ts                 # Chart drawing: bars, bar race, line/area charts, donut, color scales, and choropleth styles
 │       │   │   ├── dots.ts                  # Deterministic seeded dot clouds for decorative scatter
-│       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with limb glow
+│       │   │   ├── earth.ts                 # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
 │       │   │   ├── effects.ts               # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts               # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
-│       │   │   ├── globe-raster.ts          # Photoreal orthographic globe: day/night rasters shaded by the live sun
 │       │   │   ├── globe.ts                 # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts         # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label.ts                 # Unified symbol label placement and drawing (strings and frosted plates)
@@ -283,7 +281,7 @@ video/
 │       │   │   ├── audio.ts                 # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
 │       │   │   ├── camera.ts                # Camera track and framing helpers: cameraTrack, fit, focus, follow
 │       │   │   ├── chart.ts                 # Declarative chart layers: bars, bar race, line/area charts, donut, color scales, choropleth
-│       │   │   ├── earth.ts                 # Declarative textured Earth layer driven by day and night equirectangular rasters
+│       │   │   ├── earth.ts                 # Declarative photoreal Earth layer driven by day and night equirectangular rasters
 │       │   │   ├── effects.ts               # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
 │       │   │   ├── extrude.ts               # Declarative extruded 3D building and prism layers over the perspective camera
 │       │   │   ├── globe.ts                 # Declarative orthographic globe layer
@@ -291,7 +289,7 @@ video/
 │       │   │   ├── map.ts                   # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
 │       │   │   ├── particles.ts             # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts            # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
-│       │   │   ├── raster.ts                # Declarative raster imagery layers: world-space imagery and photoreal globe
+│       │   │   ├── raster.ts                # Declarative raster imagery layer: world-space equirectangular imagery
 │       │   │   ├── terminator.ts            # Declarative solar terminator layer
 │       │   │   ├── transition.ts            # Transition presets for declarative enter and exit timings
 │       │   │   └── typography.ts            # Declarative typography layers: title cards, counters, and kinetic titles

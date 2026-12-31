@@ -60,7 +60,7 @@ const VIEW = { center: [20, 16] as [number, number], radius: 214, distance: 4.2,
 
 const cues = timeline({ intro: 0, spin: 0.2, label: 0.8, outro: 4.2 });
 
-const spin = (f: Frame): number => f.tween('spin', 3.2) * 24;
+const spin = (f: Frame): number => f.tween('spin', 3.2) * 10;
 
 export default video({
   name: 'earth-textures',
@@ -76,9 +76,9 @@ export default video({
       ...VIEW,
       tilt: 14,
       rotation: spin,
-      sun: { at: '2026-06-21T18:00:00Z', speed: 1800 },
-      nightGain: 1.3,
-      bloom: 1.4,
+      sun: { at: '2026-06-21T16:21:00Z', speed: -120 },
+      nightGain: 1.1,
+      bloom: 0.3,
     }),
     (f) => {
       const alpha = f.tween('label', 0.6);

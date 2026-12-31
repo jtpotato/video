@@ -1,39 +1,80 @@
-/** @layout Demo: quake-film — thirty days of earthquakes playing out on a real, ink-graded Earth */
+/** @layout Demo: quake-film — thirty days of earthquakes playing out on the real Earth */
 
-import { defineScene, easeOutCubic, type Frame, video } from '@video/renderer';
+import {
+  defineScene,
+  earth,
+  easeOutCubic,
+  type Frame,
+  type Layer,
+  loadRasterImage,
+  type RasterPixels,
+  video,
+} from '@video/renderer';
 
 import { quakes } from './data/quakes.ts';
 import { cues, CX, CY, END, FPS, H, INK, RADIUS, ROLL, shotAt, viewOf, W } from './film.ts';
 import { drawBeats, drawStars } from './overlay.ts';
-import { drawPlanet, loadEarth } from './planet.ts';
 import { buildReel, type QuakeReel } from './quakes.ts';
 import { drawClock, drawHighlight, drawLedger, drawOutro, drawTitle } from './type.ts';
 
-function drawWorld(f: Frame, reel: QuakeReel, earth: Awaited<ReturnType<typeof loadEarth>>): void {
-  const shot = shotAt(reel, f.time);
-  const rise = 0.18 + 0.82 * f.tween(0, 1.8, easeOutCubic);
-  f.withAlpha(rise, () =>
-    drawPlanet(f, earth, {
-      cx: CX,
-      cy: CY,
-      radius: RADIUS,
-      center: [shot.lon, shot.lat],
-      roll: ROLL,
-      sun: [shot.sunLon, shot.sunLat],
-    }),
-  );
-  if (f.time >= cues.sweep - 0.02) {
-    drawBeats(f, viewOf(f, shot), reel.beats);
+interface EarthTextures {
+  day: RasterPixels;
+  night: RasterPixels;
+}
+
+async function loadEarth(metaUrl: string): Promise<EarthTextures | undefined> {
+  try {
+    const [day, night] = await Promise.all([
+      loadRasterImage(new URL('../assets/earth/day.jpg', metaUrl)),
+      loadRasterImage(new URL('../assets/earth/night.jpg', metaUrl)),
+    ]);
+    return { day, night };
+  } catch (error) {
+    console.warn('Earth imagery unavailable; drawing without the globe', error);
+    return undefined;
   }
+}
+
+function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer[] {
+  const shot = (f: Frame) => shotAt(reel, f.time);
+  return [
+    (f: Frame) => f.clear(INK),
+    (f: Frame) => drawStars(f, 0.55 + 0.45 * f.tween(0.2, 1.6)),
+    earth({
+      day: textures?.day,
+      night: textures?.night,
+      center: (f: Frame) => [shot(f).lon, shot(f).lat],
+      radius: RADIUS,
+      x: CX,
+      y: CY,
+      tilt: ROLL,
+      sun: (f: Frame) => [shot(f).sunLon, shot(f).sunLat],
+      alpha: (f: Frame) => 0.18 + 0.82 * f.tween(0, 1.8, easeOutCubic),
+      nightGain: 1.05,
+      bloom: 0.3,
+    }),
+    (f: Frame) => {
+      if (f.time >= cues.sweep - 0.02) {
+        drawBeats(f, viewOf(f, shot(f)), reel.beats);
+      }
+    },
+    [cues.intro, cues.sweep - 0.15, (f: Frame) => drawTitle(f, shot(f)), [0.3, 0.5]],
+    [cues.sweep + 0.12, cues.outro + 0.1, (f: Frame) => drawClock(f, shot(f)), [0.45, 0.4]],
+    [cues.sweep, cues.top + 0.65, (f: Frame) => drawLedger(f, shot(f)), [0.4, 0.4]],
+    [cues.top + 1.2, cues.outro, (f: Frame) => drawHighlight(f, shot(f)), [0.3, 0.35]],
+    [cues.outro + 0.1, END, (f: Frame) => drawOutro(f, shot(f)), [0.5, 0]],
+    (f: Frame) => {
+      f.vignette({ strength: 0.42 });
+      f.grain({ amount: 0.05, fps: 24 });
+    },
+  ];
 }
 
 export default defineScene({
   name: 'quake-film',
   data: { quakes, earth: () => loadEarth(import.meta.url) },
-  build: ({ quakes: rows, earth }) => {
-    const reel = buildReel(rows, cues.sweep, cues.top);
-    const shot = (f: Frame) => shotAt(reel, f.time);
-    return video({
+  build: ({ quakes: rows, earth: textures }) =>
+    video({
       name: 'quake-film',
       width: W,
       height: H,
@@ -41,20 +82,6 @@ export default defineScene({
       markers: cues,
       duration: END,
       theme: { background: INK, foreground: '#f5f0e6', accent: '#ffb703' },
-      render: [
-        (f) => f.clear(INK),
-        (f) => drawStars(f, 0.55 + 0.45 * f.tween(0.2, 1.6)),
-        (f) => drawWorld(f, reel, earth),
-        [cues.intro, cues.sweep - 0.15, (f) => drawTitle(f, shot(f)), [0.3, 0.5]],
-        [cues.sweep + 0.12, cues.outro + 0.1, (f) => drawClock(f, shot(f)), [0.45, 0.4]],
-        [cues.sweep, cues.top + 0.65, (f) => drawLedger(f, shot(f)), [0.4, 0.4]],
-        [cues.top + 1.2, cues.outro, (f) => drawHighlight(f, shot(f)), [0.3, 0.35]],
-        [cues.outro + 0.1, END, (f) => drawOutro(f, shot(f)), [0.5, 0]],
-        (f) => {
-          f.vignette({ strength: 0.42 });
-          f.grain({ amount: 0.05, fps: 24 });
-        },
-      ],
-    });
-  },
+      render: filmLayers(buildReel(rows, cues.sweep, cues.top), textures),
+    }),
 });
