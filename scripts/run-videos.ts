@@ -355,10 +355,58 @@ export function parseCliArgs(argv: string[]): CliArgs {
   return result;
 }
 
+function scriptTokens(command: string): string[] {
+  return command
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+}
+
+function flagName(token: string): string | undefined {
+  if (!token.startsWith('-')) {
+    return undefined;
+  }
+  const equals = token.indexOf('=');
+  return equals === -1 ? token : token.slice(0, equals);
+}
+
+function dropOverriddenFlags(tokens: readonly string[], passthrough: readonly string[]): string[] {
+  const overridden = new Set(
+    passthrough.map(flagName).filter((name): name is string => name !== undefined),
+  );
+  if (overridden.size === 0) {
+    return [...tokens];
+  }
+  const kept: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const flag = flagName(tokens[i]!);
+    if (!flag || !overridden.has(flag)) {
+      kept.push(tokens[i]!);
+      continue;
+    }
+    const next = tokens[i + 1];
+    if (next !== undefined && !next.startsWith('-')) {
+      i++;
+    }
+  }
+  return kept;
+}
+
+function projectScript(run: PlannedRun, root: string, dir: ProjectDir): string {
+  const project =
+    dir === 'demos' ? loadDemoProject(root) : loadVideoProjects(root, dir).get(run.project);
+  const command = project?.scripts[run.script];
+  if (!command) {
+    throw new Error(`Missing "${run.script}" script for ${run.project}`);
+  }
+  return command;
+}
+
 function spawnRun(run: PlannedRun, root: string, dir: ProjectDir): Bun.Subprocess {
   const cwd = dir === 'demos' ? demosDir(root) : resolve(root, dir, run.project);
   console.log(`▶ ${run.project}: ${run.script}`);
-  return Bun.spawn(['bun', 'run', run.script, ...run.args], {
+  const base = dropOverriddenFlags(scriptTokens(projectScript(run, root, dir)), run.args);
+  return Bun.spawn([...base, ...run.args], {
     cwd,
     stdio: ['inherit', 'inherit', 'inherit'],
   });

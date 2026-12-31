@@ -40,15 +40,15 @@ straight from `package.json`.
 | `data:cache` | Seed the shared data cache store from a checkout | `bun packages/data/src/host/cli.ts cache` |
 | `dev` | Serve a live browser preview for a project | `bun scripts/run-videos.ts dev` |
 | `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
-| `smoke` | Fast render smoke for named or changed scenes (no sweep or probe) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |
+| `smoke` | Fast render smoke for projects, demo scenes, or entry paths (no sweep or probe) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |
 | `verify` | Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke | `bun scripts/time.ts verify -- bun scripts/verify.ts` |
 | `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |
 | `demo:list` | List demo scenes from demos/scenes.json | `bun scripts/run-videos.ts --list --demos` |
 | `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree (all demos or named ones) | `bun scripts/demo-cache.ts` |
 | `demo:dev` | Serve the live preview for the demos project (optionally starting on a scene) | `bun scripts/run-videos.ts dev --demos` |
 | `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
-| `demo:smoke` | Fast render smoke for demo scenes (default: all active demos) | `bun scripts/time.ts demo:smoke -- bun scripts/smoke.ts --demos` |
-| `demo:verify` | Fast render smoke for demo scenes (--audit runs legacy verify rules) | `bun scripts/time.ts demo:verify -- bun scripts/smoke.ts --demos` |
+| `demo:smoke` | Shortcut for smoke --demos: fast render smoke for demo scenes (default: all active demos) | `bun scripts/time.ts demo:smoke -- bun scripts/smoke.ts --demos` |
+| `demo:verify` | Shortcut for verify --demos: fast render smoke for demo scenes (--audit runs legacy verify rules) | `bun scripts/time.ts demo:verify -- bun scripts/smoke.ts --demos` |
 | `demo:render` | Export every demo scene to MP4 | `bun scripts/run-videos.ts render --demos` |
 | `bench` | Benchmark renderer workloads and compare baselines | `bun packages/renderer/src/host/bench-cli.ts` |
 | `bench:suite` | Benchmark the representative heavy demos and enforce the 60 fps floor | `bun scripts/time.ts bench:suite -- bun scripts/bench-suite.ts` |

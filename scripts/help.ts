@@ -22,12 +22,12 @@ const WORKFLOW: readonly WorkflowEntry[] = [
   {
     scripts: ['smoke'],
     usage:
-      'bun run smoke <project|entry.ts>  |  bun run smoke --changed [base]  |  bun run smoke --all',
+      'bun run smoke <project|demo-scene|entry.ts>  |  bun run smoke --changed [base]  |  bun run smoke --all',
   },
-  { scripts: ['verify'], usage: 'bun run verify [same args as smoke]' },
+  { scripts: ['verify'], usage: 'bun run verify [same targets and args as smoke]' },
   {
     scripts: ['demo:smoke', 'demo:verify'],
-    usage: 'bun run demo:smoke <name...>  |  bun run demo:verify <name...> [--audit]',
+    usage: 'bun run demo:smoke <demo-scene...>  |  bun run demo:verify <demo-scene...> [--audit]',
   },
   {
     scripts: ['bench:suite', 'bench'],
