@@ -611,7 +611,12 @@ prefix? })` formats `[severity] kind (video, t=…s): message — hint`.
 
 The preview control bar's **Render** button exports the active scene to
 `output/<scene>.mp4` with live progress, a Cancel button, and playback/download
-links; **Still** downloads the current frame as a PNG.
+links; **Still** downloads the current frame as a PNG. **Open in VS Code** asks the
+dev server's `/__preview/open` endpoint to open the active scene's entry file from
+`scenes.json` in VS Code on the machine running `bun run dev`: it launches
+`code -r <file>`, falls back to `open -a "Visual Studio Code" <file>` on macOS, and
+disables itself with a tooltip when no launcher is available. Scene names are
+resolved server-side against `scenes.json`, so the browser never supplies a path.
 
 ## 12. Error messages → fixes
 

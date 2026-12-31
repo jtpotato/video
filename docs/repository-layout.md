@@ -306,6 +306,7 @@ video/
 │       │   │   ├── page.ts                    # Generate the default browser preview page for a video project
 │       │   │   ├── platform.ts                # Headless Skia platform registration for Path2D and offscreen canvases
 │       │   │   ├── preview-actions.ts         # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
+│       │   │   ├── preview-open.ts            # Dev preview endpoint that opens the active scene's entry file in VS Code
 │       │   │   ├── preview-render.ts          # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
 │       │   │   ├── preview-styles.ts          # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
 │       │   │   ├── preview.ts                 # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
