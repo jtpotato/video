@@ -1,4 +1,4 @@
-/** @layout Photographic push camera for earth-at-night: a long lens closing on the lit hemisphere */
+/** @layout Constant-FOV dolly camera for earth-at-night: fixed lens pushing in on the lit hemisphere */
 
 import {
   clamp01,
@@ -14,10 +14,8 @@ import {
 const DEG = Math.PI / 180;
 const SENSOR_HEIGHT = 24;
 const STOP = 4;
-const START_FOCAL = 66.4;
-const ORBIT_FOCAL = 69.3;
-const PUSH_FOCAL = 34.8;
-const START_DISTANCE = 6;
+const FOCAL = 34.8;
+const START_DISTANCE = 4.2;
 const END_DISTANCE = 2.8;
 
 export interface EarthCues {
@@ -38,7 +36,7 @@ export interface PushShot {
 }
 
 export const PUSH_LENS: PhotoLens = {
-  focal: PUSH_FOCAL,
+  focal: FOCAL,
   sensorHeight: SENSOR_HEIGHT,
   stop: STOP,
   focus: END_DISTANCE - 1,
@@ -77,10 +75,6 @@ function aim(phases: Phases): LonLat {
   return [lon, lat];
 }
 
-function focalOf(phases: Phases): number {
-  return lerp(lerp(START_FOCAL, ORBIT_FOCAL, phases.drift), PUSH_FOCAL, phases.push);
-}
-
 function shotAt(f: Frame, cues: EarthCues): PushShot {
   const phases = phasesAt(f.time, cues);
   const center = aim(phases);
@@ -90,7 +84,7 @@ function shotAt(f: Frame, cues: EarthCues): PushShot {
   const lens = photograph({
     eye,
     target: direction,
-    focal: focalOf(phases),
+    focal: FOCAL,
     sensorHeight: SENSOR_HEIGHT,
     stop: STOP,
     focus: distance - 1,

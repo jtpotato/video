@@ -34,7 +34,7 @@ video/
 │   │   └── scenes.json
 │   ├── earth-at-night/
 │   │   ├── src/
-│   │   │   ├── camera.ts                      # Photographic push camera for earth-at-night: a long lens closing on the lit hemisphere
+│   │   │   ├── camera.ts                      # Constant-FOV dolly camera for earth-at-night: fixed lens pushing in on the lit hemisphere
 │   │   │   ├── labels.ts                      # De-collided night-city chips and leaders for earth-at-night
 │   │   │   └── video.ts                       # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
 │   │   ├── package.json
