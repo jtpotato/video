@@ -1,10 +1,27 @@
 /** @layout Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain */
 
 import type { Vec2 } from '../core/camera.ts';
-import { circleOfConfusion, type DepthField, type PhotoLens } from '../core/photo.ts';
-import { type FilmFrame, type FilmLook, filmLook } from './film.ts';
+import {
+  type DepthField,
+  type MapShutter,
+  type SceneShutter,
+  SHUTTER_SAMPLE_COUNT,
+  shutterTaps,
+} from '../core/photo.ts';
+import {
+  bokehPattern,
+  DOF_SAMPLE_COUNT,
+  dofLocalDirs,
+  type DofPlan,
+  dofPlanFor,
+  type FilmFrame,
+  type FilmLook,
+  filmLook,
+  type ShutterPlan,
+  shutterPlanFor,
+} from './film.ts';
 
-export type FilmGradeRequest = Pick<FilmFrame, 'depth' | 'targetDepth' | 'motion'> & {
+export type FilmGradeRequest = Pick<FilmFrame, 'depth' | 'targetDepth' | 'motion' | 'shutter'> & {
   look?: FilmLook;
 };
 
@@ -20,13 +37,29 @@ interface Target {
   height: number;
 }
 
-interface GraderState {
+interface ShutterBuffers {
+  shutterA: Float32Array;
+  shutterT: Float32Array;
+  centerFwd: Float32Array;
+  centerRight: Float32Array;
+  centerUp: Float32Array;
+  centerTarget: Float32Array;
+  sampFwd: Float32Array;
+  sampRight: Float32Array;
+  sampUp: Float32Array;
+  sampTarget: Float32Array;
+  pattern: Float32Array;
+  dirs: Float32Array;
+}
+
+interface GraderState extends ShutterBuffers {
   gl: WebGL2RenderingContext;
   width: number;
   height: number;
   programs: {
-    dof: WebGLProgram;
-    plate: WebGLProgram;
+    shutter: WebGLProgram;
+    dofGather: WebGLProgram;
+    dofComposite: WebGLProgram;
     glow: WebGLProgram;
     mid: WebGLProgram;
     optics: WebGLProgram;
@@ -35,8 +68,13 @@ interface GraderState {
   vao: WebGLVertexArrayObject;
   source: WebGLTexture;
   plate: Target;
+  plate2: Target;
   dofSmall: Target;
-  mask: WebGLTexture;
+  depth: WebGLTexture;
+  depthWidth: number;
+  depthHeight: number;
+  depthScale: number;
+  depthData: Float32Array;
   glow: Target;
   mid: Target;
   optics: Target;
@@ -50,47 +88,149 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-const DOF_FRAGMENT = `#version 300 es
+const SHUTTER_FRAGMENT = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uSrc;
+uniform highp sampler2D uDepth;
 uniform vec2 uSize;
-uniform vec2 uSmall;
 uniform vec2 uWeave;
-out vec4 o;
-void main() {
-  vec2 uv = gl_FragCoord.xy / uSmall - uWeave / uSize;
-  o = vec4(texture(uSrc, uv).rgb, 1.0);
-}`;
-
-const PLATE_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform sampler2D uDof;
-uniform sampler2D uMask;
-uniform vec2 uSize;
-uniform vec2 uSmall;
-uniform vec2 uWeave;
-uniform float uDofOn;
-uniform float uDofDiv;
-uniform float uTapCount;
-uniform vec2 uTaps[6];
+uniform float uDepthScale;
+uniform float uMode;
+uniform vec4 uMapA[${SHUTTER_SAMPLE_COUNT}];
+uniform vec4 uMapT[${SHUTTER_SAMPLE_COUNT}];
+uniform vec4 uCenterFwd;
+uniform vec4 uCenterRight;
+uniform vec4 uCenterUp;
+uniform vec4 uCenterTarget;
+uniform vec4 uSampFwd[${SHUTTER_SAMPLE_COUNT}];
+uniform vec4 uSampRight[${SHUTTER_SAMPLE_COUNT}];
+uniform vec4 uSampUp[${SHUTTER_SAMPLE_COUNT}];
+uniform vec4 uSampTarget[${SHUTTER_SAMPLE_COUNT}];
 out vec4 o;
 
-vec3 plateAt(vec2 q) {
-  vec3 base = texture(uSrc, (q - uWeave) / uSize).rgb;
-  if (uDofOn < 0.5) return base;
-  vec2 suv = (floor(q / uDofDiv) + 0.5) / uSmall;
-  return mix(base, texture(uDof, suv).rgb, texture(uMask, suv).r);
+float depthAt(vec2 p) {
+  return min(texture(uDepth, p / uSize).r * uDepthScale, 1e9);
+}
+
+vec3 sampleSrc(vec2 p) {
+  return texture(uSrc, (p - uWeave) / uSize).rgb;
 }
 
 void main() {
+  vec2 q = gl_FragCoord.xy;
   vec3 sum = vec3(0.0);
-  int count = int(uTapCount);
-  for (int i = 0; i < 6; i++) {
-    if (i >= count) break;
-    sum += plateAt(gl_FragCoord.xy - uTaps[i]);
+  float wsum = 0.0;
+  if (uMode < 0.5) {
+    for (int i = 0; i < ${SHUTTER_SAMPLE_COUNT}; i++) {
+      vec4 a = uMapA[i];
+      vec4 t = uMapT[i];
+      vec2 ps = vec2(a.x * q.x + a.y * q.y + t.x, a.z * q.x + a.w * q.y + t.y);
+      sum += sampleSrc(ps) * t.z;
+      wsum += t.z;
+    }
+  } else {
+    float d = clamp(depthAt(q), 0.0, 1e9);
+    float ux = (q.x - uSize.x * 0.5) / uCenterFwd.w;
+    float uy = (uSize.y * 0.5 - q.y) / uCenterFwd.w;
+    vec3 dir = uCenterFwd.xyz + uCenterRight.xyz * ux + uCenterUp.xyz * uy;
+    vec3 camPos = uCenterTarget.xyz - uCenterFwd.xyz * uCenterRight.w;
+    vec3 P = camPos + (d * uCenterUp.w) * dir;
+    for (int i = 0; i < ${SHUTTER_SAMPLE_COUNT}; i++) {
+      vec3 rx = P - uSampTarget[i].xyz;
+      float depth = dot(rx, uSampFwd[i].xyz) + uSampRight[i].w;
+      float weight = uSampUp[i].w;
+      if (depth > 1e-4 && weight > 0.0) {
+        float cx = dot(rx, uSampRight[i].xyz);
+        float cy = dot(rx, uSampUp[i].xyz);
+        float focal = uSampFwd[i].w;
+        vec2 ps = vec2(uSize.x * 0.5 + focal * cx / depth, uSize.y * 0.5 - focal * cy / depth);
+        sum += sampleSrc(ps) * weight;
+        wsum += weight;
+      }
+    }
   }
-  o = vec4(sum / float(count), 1.0);
+  o = vec4(sum / max(wsum, 1e-4), 1.0);
+}`;
+
+const DOF_GATHER_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uSrc;
+uniform highp sampler2D uDepth;
+uniform vec2 uFull;
+uniform vec2 uWeave;
+uniform float uFocus;
+uniform float uMaxBlur;
+uniform float uTerm;
+uniform float uMaxRadius;
+uniform vec2 uPattern[${DOF_SAMPLE_COUNT}];
+uniform vec2 uDirs[8];
+out vec4 o;
+
+float depthAt(vec2 p) {
+  return texture(uDepth, p / uFull).r * uFocus;
+}
+
+float signedCoc(float d) {
+  float dd = clamp(d, 0.0, 1e9);
+  float rel = abs(dd - uFocus) / max(dd, 1e-6);
+  float mag = min(uMaxBlur, uTerm * rel);
+  return dd < uFocus ? -mag : mag;
+}
+
+vec3 srcAt(vec2 p) {
+  return texture(uSrc, (p - uWeave) / uFull).rgb;
+}
+
+void main() {
+  vec2 p = clamp(gl_FragCoord.xy * 2.0, vec2(0.5), uFull - 0.5);
+  float d0 = depthAt(p);
+  float c0 = signedCoc(d0);
+  float maxAbs = abs(c0);
+  float minNear = min(c0, 0.0);
+  for (int i = 0; i < 8; i++) {
+    float c = signedCoc(depthAt(p + uDirs[i] * uMaxRadius));
+    maxAbs = max(maxAbs, abs(c));
+    minNear = min(minNear, c);
+  }
+  float radius = min(uMaxRadius, maxAbs);
+  float blend = clamp(max(abs(c0), -minNear), 0.0, 1.0);
+  if (radius < 0.5) {
+    o = vec4(srcAt(p), blend);
+    return;
+  }
+  vec3 sum = vec3(0.0);
+  float wsum = 0.0;
+  for (int i = 0; i < ${DOF_SAMPLE_COUNT}; i++) {
+    vec2 off = uPattern[i] * radius;
+    vec2 q = p + off;
+    float r = length(off);
+    float ds = depthAt(q);
+    float cs = signedCoc(ds);
+    float w = clamp(abs(cs) + 0.5 - r, 0.0, 1.0);
+    if (ds > d0 && r > abs(c0) + 0.5) w = 0.0;
+    if (w > 0.0) {
+      sum += srcAt(q) * w;
+      wsum += w;
+    }
+  }
+  vec3 col = wsum > 1e-5 ? sum / wsum : srcAt(p);
+  o = vec4(col, blend);
+}`;
+
+const DOF_COMPOSITE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform sampler2D uBokeh;
+uniform vec2 uFull;
+uniform vec2 uWeave;
+out vec4 o;
+void main() {
+  vec2 q = gl_FragCoord.xy;
+  vec3 sharp = texture(uSrc, (q - uWeave) / uFull).rgb;
+  vec4 soft = texture(uBokeh, q / uFull);
+  o = vec4(mix(sharp, soft.rgb, soft.a), 1.0);
 }`;
 
 const GLOW_FRAGMENT = `#version 300 es
@@ -296,15 +436,15 @@ function freeTarget(gl: WebGL2RenderingContext, target: Target): void {
   gl.deleteFramebuffer(target.framebuffer);
 }
 
-function createMask(gl: WebGL2RenderingContext): WebGLTexture {
+function createDepthTexture(gl: WebGL2RenderingContext): WebGLTexture {
   const texture = gl.createTexture();
   if (!texture) {
-    throw new Error('WebGL film grader: could not create mask texture');
+    throw new Error('WebGL film grader: could not create depth texture');
   }
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([1e9]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return texture;
@@ -312,12 +452,55 @@ function createMask(gl: WebGL2RenderingContext): WebGLTexture {
 
 function createPrograms(gl: WebGL2RenderingContext): GraderState['programs'] {
   return {
-    dof: link(gl, DOF_FRAGMENT),
-    plate: link(gl, PLATE_FRAGMENT),
+    shutter: link(gl, SHUTTER_FRAGMENT),
+    dofGather: link(gl, DOF_GATHER_FRAGMENT),
+    dofComposite: link(gl, DOF_COMPOSITE_FRAGMENT),
     glow: link(gl, GLOW_FRAGMENT),
     mid: link(gl, MID_FRAGMENT),
     optics: link(gl, OPTICS_FRAGMENT),
     pixels: link(gl, PIXELS_FRAGMENT),
+  };
+}
+
+interface TargetSet {
+  plate: Target;
+  plate2: Target;
+  dofSmall: Target;
+  glow: Target;
+  mid: Target;
+  optics: Target;
+}
+
+function createTargets(gl: WebGL2RenderingContext, width: number, height: number): TargetSet {
+  const glowW = Math.max(8, Math.ceil(width / 8));
+  const glowH = Math.max(8, Math.ceil(height / 8));
+  const midW = Math.max(4, Math.ceil(width / 2));
+  const midH = Math.max(4, Math.ceil(height / 2));
+  return {
+    plate: createTarget(gl, width, height, gl.LINEAR),
+    plate2: createTarget(gl, width, height, gl.LINEAR),
+    dofSmall: createTarget(gl, 1, 1, gl.LINEAR),
+    glow: createTarget(gl, glowW, glowH, gl.LINEAR),
+    mid: createTarget(gl, midW, midH, gl.LINEAR),
+    optics: createTarget(gl, width, height, gl.NEAREST),
+  };
+}
+
+function createShutterBuffers(): ShutterBuffers {
+  const count = SHUTTER_SAMPLE_COUNT * 4;
+  return {
+    shutterA: new Float32Array(count),
+    shutterT: new Float32Array(count),
+    centerFwd: new Float32Array(4),
+    centerRight: new Float32Array(4),
+    centerUp: new Float32Array(4),
+    centerTarget: new Float32Array(4),
+    sampFwd: new Float32Array(count),
+    sampRight: new Float32Array(count),
+    sampUp: new Float32Array(count),
+    sampTarget: new Float32Array(count),
+    pattern: bokehPattern(),
+    dirs: dofLocalDirs(),
   };
 }
 
@@ -334,22 +517,19 @@ function createState(gl: WebGL2RenderingContext, width: number, height: number):
   for (const [key, program] of Object.entries(programs)) {
     programKeys.set(program, key);
   }
-  const glowW = Math.max(8, Math.ceil(width / 8));
-  const glowH = Math.max(8, Math.ceil(height / 8));
-  const midW = Math.max(4, Math.ceil(width / 2));
-  const midH = Math.max(4, Math.ceil(height / 2));
   return {
     gl,
     width,
     height,
     vao,
     source,
-    plate: createTarget(gl, width, height, gl.LINEAR),
-    dofSmall: createTarget(gl, 1, 1, gl.NEAREST),
-    mask: createMask(gl),
-    glow: createTarget(gl, glowW, glowH, gl.LINEAR),
-    mid: createTarget(gl, midW, midH, gl.LINEAR),
-    optics: createTarget(gl, width, height, gl.NEAREST),
+    ...createTargets(gl, width, height),
+    depth: createDepthTexture(gl),
+    depthWidth: 1,
+    depthHeight: 1,
+    depthScale: 1,
+    depthData: new Float32Array(1),
+    ...createShutterBuffers(),
     programs,
     programKeys,
     uniforms: new Map(),
@@ -421,177 +601,186 @@ function weaveOf(look: FilmLook, seed: number, scale: number): Weave {
   return { x: active ? x : 0, y: active ? y : 0, flicker: flicker * 255 };
 }
 
-interface DepthBlur {
-  lens: PhotoLens;
-  depth: DepthField;
-  focus: number;
-  maxBlur: number;
-}
-
-function depthBlurOf(
-  look: FilmLook,
-  optics: FilmGradeRequest,
-  scale: number,
-): DepthBlur | undefined {
-  const lens = look.lens;
-  const depth = optics.depth;
-  if (!lens || !depth || !(lens.stop > 0)) {
-    return undefined;
-  }
-  const focus = lens.focus ?? optics.targetDepth;
-  const maxBlur = (lens.maxBlur ?? 10) * scale;
-  return focus === undefined || !(maxBlur > 0.2) ? undefined : { lens, depth, focus, maxBlur };
-}
-
-interface DofPlan {
-  div: number;
-  sw: number;
-  sh: number;
-  cols: number;
-  rows: number;
-  mask: Uint8Array;
-}
-
-function planDof(
-  look: FilmLook,
-  optics: FilmGradeRequest,
-  width: number,
-  height: number,
-): DofPlan | undefined {
-  const scale = height / 1080;
-  const blur = depthBlurOf(look, optics, scale);
-  if (!blur) {
-    return undefined;
-  }
-  const cols = Math.floor(blur.depth.cols);
-  const rows = Math.floor(blur.depth.rows);
-  if (!(cols > 0 && rows > 0)) {
-    return undefined;
-  }
-  const field = blur.depth.field;
-  const mask = new Uint8Array(cols * rows);
-  let any = false;
-  for (let i = 0; i < Math.min(field.length, mask.length); i++) {
-    const coc = circleOfConfusion(blur.lens, field[i]!, blur.focus, blur.maxBlur);
-    const alpha = Math.max(0, Math.min(1, coc / blur.maxBlur));
-    any = any || alpha > 0.08;
-    mask[i] = Math.round(alpha * 255);
-  }
-  if (!any) {
-    return undefined;
-  }
-  const div = blur.maxBlur > 6 * scale ? 4 : 2;
-  return {
-    div,
-    cols,
-    rows,
-    mask,
-    sw: Math.max(4, Math.ceil(width / div)),
-    sh: Math.max(4, Math.ceil(height / div)),
-  };
-}
-
-interface ShutterPlan {
-  offsets: Vec2[];
-}
-
-function shutterOffsets(motion: Vec2): Vec2[] | undefined {
-  const length = Math.hypot(motion[0], motion[1]);
-  const reach = Math.round(length);
-  if (!Number.isFinite(reach) || reach < 1) {
-    return undefined;
-  }
-  const taps = Math.max(2, Math.min(6, reach + 1));
-  const ux = motion[0] / length;
-  const uy = motion[1] / length;
-  const offsets: Vec2[] = [];
-  let moved = false;
-  for (let i = 0; i < taps; i++) {
-    const t = i / (taps - 1) - 0.5;
-    const ox = Math.round(t * reach * ux);
-    const oy = Math.round(t * reach * uy);
-    moved = moved || ox !== 0 || oy !== 0;
-    offsets.push([ox, oy]);
-  }
-  return moved ? offsets : undefined;
-}
-
-function planShutter(optics: FilmGradeRequest): ShutterPlan | undefined {
-  const motion = optics.motion;
-  if (!motion || !Number.isFinite(motion[0]) || !Number.isFinite(motion[1])) {
-    return undefined;
-  }
-  const offsets = shutterOffsets(motion);
-  return offsets ? { offsets } : undefined;
-}
-
-function uploadMask(state: GraderState, plan: DofPlan): void {
-  const { gl } = state;
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, state.mask);
-  gl.texImage2D(
-    gl.TEXTURE_2D,
-    0,
-    gl.R8,
-    plan.cols,
-    plan.rows,
-    0,
-    gl.RED,
-    gl.UNSIGNED_BYTE,
-    plan.mask,
-  );
+function clamp(value: number, low: number, high: number): number {
+  return value < low ? low : value > high ? high : value;
 }
 
 function ensureDofSmall(state: GraderState, width: number, height: number): Target {
   if (state.dofSmall.width !== width || state.dofSmall.height !== height) {
     freeTarget(state.gl, state.dofSmall);
-    state.dofSmall = createTarget(state.gl, width, height, state.gl.NEAREST);
+    state.dofSmall = createTarget(state.gl, width, height, state.gl.LINEAR);
   }
   return state.dofSmall;
 }
 
-function drawDof(state: GraderState, weave: Weave, plan: DofPlan): void {
+function depthRatio(value: number | undefined, scale: number): number {
+  const finite = value === undefined || !Number.isFinite(value) ? 1e9 : clamp(value, 1e-6, 1e9);
+  return clamp(finite / scale, 1e-5, 60000);
+}
+
+function fillDepthRatios(data: Float32Array, field: Float32Array, scale: number): void {
+  const count = Math.min(data.length, field.length);
+  for (let i = 0; i < count; i++) {
+    data[i] = depthRatio(field[i], scale);
+  }
+  for (let i = count; i < data.length; i++) {
+    data[i] = depthRatio(undefined, scale);
+  }
+}
+
+function uploadDepth(state: GraderState, depth: DepthField | undefined, scale: number): void {
+  if (!depth || !(scale > 0) || !Number.isFinite(scale)) {
+    return;
+  }
+  const cols = Math.max(1, Math.floor(depth.cols));
+  const rows = Math.max(1, Math.floor(depth.rows));
+  const count = cols * rows;
+  if (state.depthData.length !== count) {
+    state.depthData = new Float32Array(count);
+  }
+  fillDepthRatios(state.depthData, depth.field, scale);
+  state.depthScale = scale;
+  const { gl } = state;
+  gl.activeTexture(gl.TEXTURE0 + 2);
+  gl.bindTexture(gl.TEXTURE_2D, state.depth);
+  if (state.depthWidth !== cols || state.depthHeight !== rows) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, cols, rows, 0, gl.RED, gl.FLOAT, state.depthData);
+    state.depthWidth = cols;
+    state.depthHeight = rows;
+    return;
+  }
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RED, gl.FLOAT, state.depthData);
+}
+
+function setVec4(array: Float32Array, index: number, v: readonly number[], w: number): void {
+  const o = index * 4;
+  array[o] = v[0]!;
+  array[o + 1] = v[1]!;
+  array[o + 2] = v[2]!;
+  array[o + 3] = w;
+}
+
+function packMapShutter(state: GraderState, shutter: MapShutter): void {
+  const n = Math.min(shutter.count, SHUTTER_SAMPLE_COUNT);
+  state.shutterA.fill(0);
+  state.shutterT.fill(0);
+  for (let i = 0; i < n; i++) {
+    state.shutterA[i * 4] = shutter.a[i * 4]!;
+    state.shutterA[i * 4 + 1] = shutter.a[i * 4 + 1]!;
+    state.shutterA[i * 4 + 2] = shutter.a[i * 4 + 2]!;
+    state.shutterA[i * 4 + 3] = shutter.a[i * 4 + 3]!;
+    state.shutterT[i * 4] = shutter.b[i * 3]!;
+    state.shutterT[i * 4 + 1] = shutter.b[i * 3 + 1]!;
+    state.shutterT[i * 4 + 2] = shutter.b[i * 3 + 2]!;
+  }
+}
+
+function packMotionShutter(state: GraderState, motion: Vec2): void {
+  const taps = shutterTaps();
+  const n = Math.min(taps.u.length, SHUTTER_SAMPLE_COUNT);
+  state.shutterA.fill(0);
+  state.shutterT.fill(0);
+  for (let i = 0; i < n; i++) {
+    state.shutterA[i * 4] = 1;
+    state.shutterA[i * 4 + 3] = 1;
+    state.shutterT[i * 4] = taps.u[i]! * motion[0] * 0.5;
+    state.shutterT[i * 4 + 1] = taps.u[i]! * motion[1] * 0.5;
+    state.shutterT[i * 4 + 2] = taps.weights[i]!;
+  }
+}
+
+function packSceneShutter(state: GraderState, shutter: SceneShutter): void {
+  const center = shutter.center;
+  setVec4(state.centerFwd, 0, center.forward, center.focal);
+  setVec4(state.centerRight, 0, center.right, center.distance);
+  setVec4(state.centerUp, 0, center.up, shutter.upm);
+  setVec4(state.centerTarget, 0, center.target, 0);
+  state.sampFwd.fill(0);
+  state.sampRight.fill(0);
+  state.sampUp.fill(0);
+  state.sampTarget.fill(0);
+  const n = Math.min(shutter.samples.length, SHUTTER_SAMPLE_COUNT);
+  for (let i = 0; i < n; i++) {
+    const sample = shutter.samples[i]!;
+    setVec4(state.sampFwd, i, sample.forward, sample.focal);
+    setVec4(state.sampRight, i, sample.right, sample.distance);
+    setVec4(state.sampUp, i, sample.up, shutter.weights[i]!);
+    setVec4(state.sampTarget, i, sample.target, 0);
+  }
+}
+
+function drawShutterScene(state: GraderState, p: WebGLProgram, scene: SceneShutter): void {
+  const { gl } = state;
+  packSceneShutter(state, scene);
+  gl.uniform4fv(uniform(state, p, 'uCenterFwd'), state.centerFwd);
+  gl.uniform4fv(uniform(state, p, 'uCenterRight'), state.centerRight);
+  gl.uniform4fv(uniform(state, p, 'uCenterUp'), state.centerUp);
+  gl.uniform4fv(uniform(state, p, 'uCenterTarget'), state.centerTarget);
+  gl.uniform4fv(uniform(state, p, 'uSampFwd[0]'), state.sampFwd);
+  gl.uniform4fv(uniform(state, p, 'uSampRight[0]'), state.sampRight);
+  gl.uniform4fv(uniform(state, p, 'uSampUp[0]'), state.sampUp);
+  gl.uniform4fv(uniform(state, p, 'uSampTarget[0]'), state.sampTarget);
+}
+
+function drawShutterAffine(state: GraderState, p: WebGLProgram, plan: ShutterPlan): void {
+  const { gl } = state;
+  if (plan.kind === 'field' && plan.shutter.kind === 'map') {
+    packMapShutter(state, plan.shutter);
+  } else if (plan.kind === 'motion') {
+    packMotionShutter(state, plan.motion);
+  }
+  gl.uniform4fv(uniform(state, p, 'uMapA[0]'), state.shutterA);
+  gl.uniform4fv(uniform(state, p, 'uMapT[0]'), state.shutterT);
+}
+
+function drawShutter(state: GraderState, weave: Weave, plan: ShutterPlan): void {
   const { gl, programs } = state;
-  const small = ensureDofSmall(state, plan.sw, plan.sh);
-  const p = programs.dof;
+  const p = programs.shutter;
+  const scene = plan.kind === 'field' && plan.shutter.kind === 'scene' ? plan.shutter : undefined;
   gl.useProgram(p);
   bindUnit(gl, 0, state.source, uniform(state, p, 'uSrc'));
+  bindUnit(gl, 1, state.depth, uniform(state, p, 'uDepth'));
   gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
-  gl.uniform2f(uniform(state, p, 'uSmall'), small.width, small.height);
   gl.uniform2f(uniform(state, p, 'uWeave'), weave.x, weave.y);
+  gl.uniform1f(uniform(state, p, 'uDepthScale'), state.depthScale);
+  gl.uniform1f(uniform(state, p, 'uMode'), scene ? 1 : 0);
+  if (scene) {
+    drawShutterScene(state, p, scene);
+  } else {
+    drawShutterAffine(state, p, plan);
+  }
+  draw(state, state.plate, p);
+}
+
+function drawDofGather(state: GraderState, weave: Vec2, plan: DofPlan, source: WebGLTexture): void {
+  const { gl, programs } = state;
+  const width = Math.max(1, Math.ceil(state.width / 2));
+  const height = Math.max(1, Math.ceil(state.height / 2));
+  const small = ensureDofSmall(state, width, height);
+  const p = programs.dofGather;
+  gl.useProgram(p);
+  bindUnit(gl, 0, source, uniform(state, p, 'uSrc'));
+  bindUnit(gl, 1, state.depth, uniform(state, p, 'uDepth'));
+  gl.uniform2f(uniform(state, p, 'uFull'), state.width, state.height);
+  gl.uniform2f(uniform(state, p, 'uWeave'), weave[0], weave[1]);
+  gl.uniform1f(uniform(state, p, 'uFocus'), plan.model.focus);
+  gl.uniform1f(uniform(state, p, 'uMaxBlur'), plan.model.maxBlur);
+  gl.uniform1f(uniform(state, p, 'uTerm'), plan.model.term);
+  gl.uniform1f(uniform(state, p, 'uMaxRadius'), plan.radius);
+  gl.uniform2fv(uniform(state, p, 'uPattern[0]'), state.pattern);
+  gl.uniform2fv(uniform(state, p, 'uDirs[0]'), state.dirs);
   draw(state, small, p);
 }
 
-function tapOffsets(plan: ShutterPlan | undefined): Float32Array {
-  const offsets = plan ? plan.offsets : [[0, 0] as Vec2];
-  const flat = new Float32Array(12);
-  offsets.forEach((offset, i) => {
-    flat[i * 2] = offset[0];
-    flat[i * 2 + 1] = offset[1];
-  });
-  return flat;
-}
-
-function drawPlate(
-  state: GraderState,
-  weave: Weave,
-  dof: DofPlan | undefined,
-  shutter: ShutterPlan | undefined,
-): void {
+function drawDofComposite(state: GraderState, weave: Vec2, source: WebGLTexture): void {
   const { gl, programs } = state;
-  const p = programs.plate;
+  const p = programs.dofComposite;
   gl.useProgram(p);
-  bindUnit(gl, 0, state.source, uniform(state, p, 'uSrc'));
-  bindUnit(gl, 1, state.dofSmall.texture, uniform(state, p, 'uDof'));
-  bindUnit(gl, 2, state.mask, uniform(state, p, 'uMask'));
-  gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
-  gl.uniform2f(uniform(state, p, 'uSmall'), dof ? dof.sw : 1, dof ? dof.sh : 1);
-  gl.uniform2f(uniform(state, p, 'uWeave'), weave.x, weave.y);
-  gl.uniform1f(uniform(state, p, 'uDofOn'), dof ? 1 : 0);
-  gl.uniform1f(uniform(state, p, 'uDofDiv'), dof ? dof.div : 2);
-  gl.uniform1f(uniform(state, p, 'uTapCount'), shutter ? shutter.offsets.length : 1);
-  gl.uniform2fv(uniform(state, p, 'uTaps[0]'), tapOffsets(shutter));
-  draw(state, state.plate, p);
+  bindUnit(gl, 0, source, uniform(state, p, 'uSrc'));
+  bindUnit(gl, 1, state.dofSmall.texture, uniform(state, p, 'uBokeh'));
+  gl.uniform2f(uniform(state, p, 'uFull'), state.width, state.height);
+  gl.uniform2f(uniform(state, p, 'uWeave'), weave[0], weave[1]);
+  draw(state, state.plate2, p);
 }
 
 function drawGlow(state: GraderState, look: FilmLook, texture: WebGLTexture, shift: Vec2): void {
@@ -665,11 +854,18 @@ function drawPixels(state: GraderState, look: FilmLook, weave: Weave, seed: numb
 
 function freeState(state: GraderState): void {
   const { gl } = state;
-  for (const target of [state.plate, state.dofSmall, state.glow, state.mid, state.optics]) {
+  for (const target of [
+    state.plate,
+    state.plate2,
+    state.dofSmall,
+    state.glow,
+    state.mid,
+    state.optics,
+  ]) {
     freeTarget(gl, target);
   }
   gl.deleteTexture(state.source);
-  gl.deleteTexture(state.mask);
+  gl.deleteTexture(state.depth);
   gl.deleteVertexArray(state.vao);
   for (const program of Object.values(state.programs)) {
     gl.deleteProgram(program);
@@ -681,21 +877,52 @@ interface PassOptions {
   seed: number;
   dof?: DofPlan;
   shutter?: ShutterPlan;
+  depth?: DepthField;
+}
+
+function maxFiniteDepth(depth: DepthField | undefined): number {
+  let max = 0;
+  const field = depth?.field;
+  if (!field) {
+    return 0;
+  }
+  for (let i = 0; i < field.length; i++) {
+    const value = field[i];
+    if (value !== undefined && Number.isFinite(value) && value > max) {
+      max = value;
+    }
+  }
+  return max;
+}
+
+function depthScaleFor(depth: DepthField | undefined, dof: DofPlan | undefined): number {
+  if (dof) {
+    return dof.model.focus;
+  }
+  const max = maxFiniteDepth(depth);
+  return max > 0 ? max : 1;
 }
 
 function renderPasses(state: GraderState, options: PassOptions): void {
   const { gl } = state;
-  const { look, seed, dof, shutter } = options;
+  const { look, seed, dof, shutter, depth } = options;
   const weave = weaveOf(look, seed, state.height / 1080);
-  if (dof) {
-    uploadMask(state, dof);
-    drawDof(state, weave, dof);
+  const sceneShutter = shutter?.kind === 'field' && shutter.shutter.kind === 'scene';
+  if (dof || sceneShutter) {
+    uploadDepth(state, depth, depthScaleFor(depth, dof));
   }
   let texture = state.source;
   let shift: Vec2 = [weave.x, weave.y];
-  if (dof || shutter) {
-    drawPlate(state, weave, dof, shutter);
+  if (shutter) {
+    drawShutter(state, weave, shutter);
     texture = state.plate.texture;
+    shift = [0, 0];
+  }
+  if (dof) {
+    const gatherShift: Vec2 = shutter ? [0, 0] : [weave.x, weave.y];
+    drawDofGather(state, gatherShift, dof, texture);
+    drawDofComposite(state, gatherShift, texture);
+    texture = state.plate2.texture;
     shift = [0, 0];
   }
   drawGlow(state, look, texture, shift);
@@ -736,12 +963,14 @@ interface GradeCall {
 function renderFrame(state: GraderState, call: GradeCall): void {
   const { gl } = state;
   const look = call.frame.look ?? call.boundLook;
-  const dof = planDof(look, call.frame, state.width, state.height);
-  const shutter = planShutter(call.frame);
+  const dof = dofPlanFor(look, call.frame.depth, call.frame.targetDepth, state.height / 1080);
+  const planned = shutterPlanFor(call.frame.shutter, call.frame.motion);
+  const needsDepth = planned?.kind === 'field' && planned.shutter.kind === 'scene';
+  const shutter = needsDepth && !call.frame.depth ? undefined : planned;
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, state.source);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, call.source);
-  renderPasses(state, { look, seed: call.seed, dof, shutter });
+  renderPasses(state, { look, seed: call.seed, dof, shutter, depth: call.frame.depth });
 }
 
 function resizeState(

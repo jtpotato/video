@@ -32,7 +32,16 @@ import {
 } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
 import { compileLayer, type Layer } from './layer.ts';
-import { cameraFocusDistance, photoDepthField } from './photo.ts';
+import {
+  cameraFocusDistance,
+  type DepthField,
+  mapShutter,
+  photoDepthField,
+  sceneShutter,
+  type ShutterField,
+  shutterReachPixels,
+  shutterTaps,
+} from './photo.ts';
 import { cameraBasis } from './projector3d.ts';
 import { type SceneLayer, sequence, validateSceneTimes, walkSceneTree } from './scene.ts';
 import {
@@ -614,13 +623,13 @@ interface MotionSample {
   frame?: Frame;
 }
 
-function mapMotion(sample: MotionSample): Vec2 | undefined {
-  const { video, time, half, viewport, frame } = sample;
-  const before = cameraAt(video, time - half, { viewport, frame: frameAtTime(frame, time - half) });
-  const after = cameraAt(video, time + half, { viewport, frame: frameAtTime(frame, time + half) });
-  if (!before || !after) {
-    return undefined;
-  }
+function cameraViewAt(video: VideoSpec, frame: Frame | undefined, time: number): Frame | undefined {
+  const functionCamera =
+    typeof video.camera === 'function' || typeof (video.camera3d as unknown) === 'function';
+  return functionCamera ? frameAtTime(frame, time) : undefined;
+}
+
+function mapMotionBetween(before: Camera, after: Camera, viewport: Size): Vec2 | undefined {
   const probes = mapProbe(before, viewport);
   return averageMotion(
     probes.map((point) => worldToScreen(point, before, viewport)),
@@ -641,19 +650,7 @@ function sceneProbe(camera: Camera3D, viewport: Size): Vec3[] {
   ];
 }
 
-function sceneMotion(sample: MotionSample): Vec2 | undefined {
-  const { video, time, half, viewport, frame } = sample;
-  const before = camera3dAt(video, time - half, {
-    viewport,
-    frame: frameAtTime(frame, time - half),
-  });
-  const after = camera3dAt(video, time + half, {
-    viewport,
-    frame: frameAtTime(frame, time + half),
-  });
-  if (!before || !after) {
-    return undefined;
-  }
+function sceneMotionBetween(before: Camera3D, after: Camera3D, viewport: Size): Vec2 | undefined {
   const probes = sceneProbe(before, viewport);
   const project = (camera: Camera3D) =>
     probes.map((point) => {
@@ -661,6 +658,57 @@ function sceneMotion(sample: MotionSample): Vec2 | undefined {
       return [p.x, p.y] as Vec2;
     });
   return averageMotion(project(before), project(after));
+}
+
+interface ShutterSampleResult {
+  motion?: Vec2;
+  shutter?: ShutterField;
+}
+
+function mapShutterAt(options: MotionSample): ShutterSampleResult {
+  const { video, time, half, viewport, frame } = options;
+  const taps = shutterTaps();
+  const at = (t: number) => cameraAt(video, t, { viewport, frame: cameraViewAt(video, frame, t) });
+  const center = at(time);
+  if (!center) {
+    return {};
+  }
+  const samples: Camera[] = [];
+  for (let i = 0; i < taps.u.length; i++) {
+    const camera = at(time + taps.u[i]! * half);
+    if (!camera) {
+      return {};
+    }
+    samples.push(camera);
+  }
+  const motion = mapMotionBetween(samples[0]!, samples[samples.length - 1]!, viewport);
+  const shutter = mapShutter(center, samples, taps.weights, viewport);
+  const active = shutter && shutterReachPixels(shutter, viewport) >= 0.5 ? shutter : undefined;
+  return { motion, shutter: active };
+}
+
+function sceneShutterAt(options: MotionSample, depth: DepthField): ShutterSampleResult {
+  const { video, time, half, viewport, frame } = options;
+  const taps = shutterTaps();
+  const at = (t: number) =>
+    camera3dAt(video, t, { viewport, frame: cameraViewAt(video, frame, t) });
+  const center = at(time);
+  if (!center) {
+    return {};
+  }
+  const samples: Camera3D[] = [];
+  for (let i = 0; i < taps.u.length; i++) {
+    const camera = at(time + taps.u[i]! * half);
+    if (!camera) {
+      return {};
+    }
+    samples.push(camera);
+  }
+  const motion = sceneMotionBetween(samples[0]!, samples[samples.length - 1]!, viewport);
+  const shutter = sceneShutter(center, samples, taps.weights, viewport);
+  const active =
+    shutter && shutterReachPixels(shutter, viewport, depth) >= 0.5 ? shutter : undefined;
+  return { motion, shutter: active };
 }
 
 function assertFrameForFunctionCamera(
@@ -689,26 +737,30 @@ export function filmRequest(video: VideoSpec, time: number, frame?: Frame): Film
   const viewport = frame?.size ?? { width: video.width, height: video.height };
   const half = Math.max(0, look.shutterAngle) / 360 / video.fps / 2;
   const seed = Math.floor(time * video.fps + 1e-6);
+  const sampleOptions = { video, time, half, viewport, frame };
   if (video.camera3d !== undefined) {
-    const camera = camera3dAt(video, time, { viewport, frame: frameAtTime(frame, time) });
+    const camera = camera3dAt(video, time, {
+      viewport,
+      frame: cameraViewAt(video, frame, time),
+    });
     if (!camera) {
       return { look, seed, fps: video.fps };
     }
+    const depth = photoDepthField(camera, viewport);
+    const targetDepth = cameraFocusDistance(camera, viewport);
+    const sampled = half > 0 ? sceneShutterAt(sampleOptions, depth) : {};
     return {
       look,
       seed,
       fps: video.fps,
-      depth: photoDepthField(camera, viewport),
-      targetDepth: cameraFocusDistance(camera, viewport),
-      motion: half > 0 ? sceneMotion({ video, time, half, viewport, frame }) : undefined,
+      depth,
+      targetDepth,
+      motion: sampled.motion,
+      shutter: sampled.shutter,
     };
   }
-  return {
-    look,
-    seed,
-    fps: video.fps,
-    motion: half > 0 ? mapMotion({ video, time, half, viewport, frame }) : undefined,
-  };
+  const sampled = half > 0 ? mapShutterAt(sampleOptions) : {};
+  return { look, seed, fps: video.fps, motion: sampled.motion, shutter: sampled.shutter };
 }
 
 function manualAttribution(video: VideoSpec): readonly AttributionItem[] {
