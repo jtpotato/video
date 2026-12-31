@@ -212,8 +212,11 @@ async function submitFrame(
 
 function graderFor(grade: GradeState, look: FilmLook): FilmGrader {
   if (grade.look !== look) {
+    const canvas = createCanvas(grade.canvas.width, grade.canvas.height);
+    const grader = createFilmGrader(canvas, look);
     grade.grader.dispose();
-    grade.grader = createFilmGrader(grade.canvas, look);
+    grade.canvas = canvas;
+    grade.grader = grader;
     grade.look = look;
   }
   return grade.grader;
@@ -244,33 +247,45 @@ function frameVideoFrame(
   });
 }
 
-async function exportFrames(context: ExportContext): Promise<ExportResult> {
+async function exportFrame(
+  context: ExportContext,
+  index: number,
+  times: ExportTimes,
+): Promise<void> {
   const { request, runtime, encoder, sink, keyInterval } = context;
-  const times: ExportTimes = { render: [], grade: [], encode: [], wait: [], transfer: [] };
-  for (let index = 0; index < request.frameCount; index++) {
-    const frameTime = request.start + index / request.fps;
-    const mark = performance.now();
-    const rendered = renderFrame(runtime.video, runtime.ctx, frameTime, { look: false });
-    const afterRender = performance.now();
-    const frame = frameVideoFrame(frameSource(runtime, frameTime, rendered), request, index);
-    const afterGrade = performance.now();
-    const wait = await submitFrame(encoder, sink, frame, index % keyInterval === 0);
-    const afterEncode = performance.now();
-    const transfer = await sink.flush(false);
-    const after = performance.now();
-    times.render.push(afterRender - mark);
-    times.grade.push(afterGrade - afterRender);
-    times.encode.push(afterEncode - afterGrade - wait);
-    times.wait.push(wait);
-    times.transfer.push(transfer + (after - afterEncode - transfer));
-    if ((index + 1) % PROGRESS_FRAMES === 0) {
-      void fetch(`/__export/progress?segment=${request.segment}&rendered=${index + 1}`);
-    }
+  const frameTime = request.start + index / request.fps;
+  const mark = performance.now();
+  const rendered = renderFrame(runtime.video, runtime.ctx, frameTime, { look: false });
+  const afterRender = performance.now();
+  const frame = frameVideoFrame(frameSource(runtime, frameTime, rendered), request, index);
+  const afterGrade = performance.now();
+  const wait = await submitFrame(encoder, sink, frame, index % keyInterval === 0);
+  const afterEncode = performance.now();
+  const transfer = await sink.flush(false);
+  const after = performance.now();
+  times.render.push(afterRender - mark);
+  times.grade.push(afterGrade - afterRender);
+  times.encode.push(afterEncode - afterGrade - wait);
+  times.wait.push(wait);
+  times.transfer.push(transfer + (after - afterEncode - transfer));
+  if ((index + 1) % PROGRESS_FRAMES === 0) {
+    void fetch(`/__export/progress?segment=${request.segment}&rendered=${index + 1}`);
   }
-  await encoder.flush();
-  times.transfer.push(await sink.flush(true));
-  encoder.close();
-  runtime.grade?.grader.dispose();
+}
+
+async function exportFrames(context: ExportContext): Promise<ExportResult> {
+  const { request, runtime, encoder, sink } = context;
+  const times: ExportTimes = { render: [], grade: [], encode: [], wait: [], transfer: [] };
+  try {
+    for (let index = 0; index < request.frameCount; index++) {
+      await exportFrame(context, index, times);
+    }
+    await encoder.flush();
+    times.transfer.push(await sink.flush(true));
+  } finally {
+    encoder.close();
+    runtime.grade?.grader.dispose();
+  }
   return { frames: request.frameCount, chunks: sink.chunks, bytes: sink.bytes, times };
 }
 

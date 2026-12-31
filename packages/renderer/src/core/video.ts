@@ -14,6 +14,7 @@ import {
   type CameraKey,
   cameraKeyframes,
   type CameraTimedKey,
+  identityCamera,
   resolveCameraTimedKeys,
   type Size,
   type Vec2,
@@ -24,6 +25,7 @@ import {
   type Camera3DKey,
   camera3DKeyframes,
   type Camera3DTimedKey,
+  identityCamera3D,
   project3D,
   resolveCamera3DTimedKeys,
   type Vec3,
@@ -486,7 +488,13 @@ function frameAtTime(frame: Frame | undefined, time: number): Frame | undefined 
     return undefined;
   }
   const view = Object.create(frame) as Frame;
-  Object.defineProperty(view, 'time', { value: time, enumerable: true });
+  Object.defineProperties(view, {
+    time: { value: time, enumerable: true },
+    camera: { value: { ...identityCamera }, writable: true, enumerable: true },
+    camera3d: { value: { ...identityCamera3D }, writable: true, enumerable: true },
+    timeUses: { value: [], enumerable: true },
+    labels: { value: [], enumerable: true },
+  });
   return view;
 }
 
@@ -547,16 +555,34 @@ function sceneMotion(sample: MotionSample): Vec2 | undefined {
   return averageMotion(project(before), project(after));
 }
 
+function assertFrameForFunctionCamera(
+  video: VideoSpec,
+  time: number,
+  frame: Frame | undefined,
+): void {
+  if (frame !== undefined) {
+    return;
+  }
+  const functionCamera =
+    typeof video.camera === 'function' || typeof (video.camera3d as unknown) === 'function';
+  if (functionCamera) {
+    throw new Error(
+      `filmRequest("${video.name}") needs the rendered frame to sample a function camera at t=${time}s`,
+    );
+  }
+}
+
 export function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined {
   const look = video.look;
   if (look === undefined) {
     return undefined;
   }
+  assertFrameForFunctionCamera(video, time, frame);
   const viewport = frame?.size ?? { width: video.width, height: video.height };
   const half = Math.max(0, look.shutterAngle) / 360 / video.fps / 2;
   const seed = Math.floor(time * video.fps + 1e-6);
   if (video.camera3d !== undefined) {
-    const camera = camera3dAt(video, time, { viewport, frame });
+    const camera = camera3dAt(video, time, { viewport, frame: frameAtTime(frame, time) });
     if (!camera) {
       return { look, seed, fps: video.fps };
     }
