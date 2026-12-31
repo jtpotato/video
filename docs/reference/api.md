@@ -485,21 +485,48 @@ Entry: `packages/renderer/src/index.ts`
 - `function drawDotCloud( ctx: CanvasRenderingContext2D, options: DotCloudOptions, defaultColor = '#ffffff'): void` — [src](../../packages/renderer/src/draw/dots.ts#L55)
 - `function mulberry32(seed: number): () => number` — [src](../../packages/renderer/src/draw/dots.ts#L25)
 
+### `packages/renderer/src/draw/earth-webgl.ts`
+
+- `function createEarthRenderer(canvas: HTMLCanvasElement): EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L965)
+- `function drawEarthWebgl(frame: Frame, scene: EarthGpuScene): boolean` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L1003)
+- `const EARTH_AIR_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L50)
+- `const EARTH_DEFAULT_GLINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L53)
+- `const EARTH_DEFAULT_SOFTNESS` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L52)
+- `const EARTH_FRAGMENT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L477)
+- `const EARTH_NIGHT_TINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L51)
+- `const EARTH_SUN_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L48)
+- `const EARTH_SUN_WARM` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L49)
+- `const EARTH_VERTEX` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L467)
+- `function earthFocalLength(view: EarthView): number` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L127)
+- `interface EarthGpuBox` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L68)
+- `interface EarthGpuScene` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L75)
+- `interface EarthGpuStyle` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L55)
+- `function earthLighting(cosSun: number, soft: number): EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L178)
+- `interface EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L94)
+- `function earthLonLatToNormal(view: EarthView, lonLat: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L159)
+- `function earthNormalToLonLat(view: EarthView, normal: Vec3): LonLat` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L168)
+- `interface EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L109)
+- `function earthRayHit(view: EarthView, x: number, y: number): EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L131)
+- `interface EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L86)
+- `interface EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L121)
+- `interface EarthShadeInputs` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L101)
+- `function shadeEarthPixel(input: EarthShadeInputs, x: number, y: number): EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L186)
+
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1540)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L66)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L81)
-- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L48)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L46)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L40)
-- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L47)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L54)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L50)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L339)
-- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L368)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L323)
-- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L372)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1654)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L78)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L94)
+- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L56)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L54)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L48)
+- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L55)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L64)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L370)
+- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L397)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L349)
+- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L401)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -760,7 +787,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/layers/earth.ts`
 
-- `function earth<K extends string = string>(options: EarthLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/earth.ts#L63)
+- `function earth<K extends string = string>(options: EarthLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/earth.ts#L76)
 - `type EarthLayerOptions` — [src](../../packages/renderer/src/layers/earth.ts#L17)
 
 ### `packages/renderer/src/layers/effects.ts`
