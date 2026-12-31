@@ -66,13 +66,13 @@ export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
     flag: '--preset',
     value: 'name',
     description:
-      'x264 speed/compression preset, e.g. `ultrafast`, `veryfast`, `fast`, `medium` (default `fast`). `veryfast` encodes ~30% faster with slightly smaller files and lower fidelity; `fast` is the quality default.',
+      'Legacy x264 preset; the browser host uses hardware H.264 rate control and ignores it (non-default values warn).',
   },
   {
     flag: '--workers',
     value: 'n',
     description:
-      'Worker processes for parallel export (default auto: CPU cores minus one, capped at 8; 0 = auto, 1 = single-process). Renders under 48 frames always use one process.',
+      'Headless Chrome pages rendering in parallel during browser export (default auto: 2 pages; 0 = auto, 1 = single page).',
   },
   {
     flag: '--audio',

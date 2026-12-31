@@ -283,6 +283,7 @@ video/
 │       │   │   ├── bench-cli.ts             # CLI wrapper for renderer benchmarks and baseline comparison
 │       │   │   ├── benchmark-cases.ts       # Synthetic benchmark workloads
 │       │   │   ├── benchmark.ts             # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── browser-export.ts        # Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host
 │       │   │   ├── build.ts                 # Build a video's preview page into a static dist bundle
 │       │   │   ├── cli-flags.ts             # CLI flag metadata shared by the host scripts and the generated API reference
 │       │   │   ├── cli.ts                   # CLI entry point: still PNG, checks, contact sheets, and MP4 export
@@ -301,7 +302,8 @@ video/
 │       │   │   ├── render-worker.ts         # Child-process worker: renders one frame range and encodes an H.264 segment
 │       │   │   ├── render.ts                # Headless Skia rendering piped as RGBA into ffmpeg (H.264 + AAC)
 │       │   │   ├── scenes.ts                # Load a video project's scene registry (scenes.json) for preview and CLI hosts
-│       │   │   └── verify.ts                # Frame verification and labeled contact-sheet generation
+│       │   │   ├── verify.ts                # Frame verification and labeled contact-sheet generation
+│       │   │   └── web-render.ts            # Browser export host: headless Chrome runs the scene, WebGL grade, and WebCodecs H.264, ffmpeg muxes
 │       │   ├── layers/
 │       │   │   ├── audio.ts                 # Declarative audio-envelope layers (stubs for the Wave 2 audio thread)
 │       │   │   ├── camera.ts                # Camera track and framing helpers: cameraTrack, fit, focus, follow
