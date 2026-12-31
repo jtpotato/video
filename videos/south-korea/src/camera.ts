@@ -51,7 +51,18 @@ export function lensCameraForBounds(bounds: GeoBounds, lens: PhotoLens = MAP_LEN
 export function printLook(overrides: Partial<FilmLook> = {}): FilmLook {
   return filmLook({
     bloomThreshold: 1.15,
+    bloomIntensity: 0.016,
     halationThreshold: 1.05,
+    halationIntensity: 0.024,
+    halationSpread: 0.28,
+    diffusion: 0.02,
+    vignette: 0.13,
+    grain: 0.02,
+    toeLift: 0.012,
+    printWarmth: 0.09,
+    toeWarmth: 0.14,
+    logContrast: 1.04,
+    shutterAngle: 180,
     lens: MAP_LENS,
     ...overrides,
   });

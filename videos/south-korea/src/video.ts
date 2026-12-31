@@ -2,6 +2,7 @@
 
 import {
   arrivalLeg,
+  type CameraKey,
   defineScene,
   journeyLayer,
   loadPrintPinKit,
@@ -13,6 +14,7 @@ import {
 import { lensCameraForBounds, printLook } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
+import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
 import { creditOptions, theme } from './theme.ts';
 
@@ -30,7 +32,13 @@ export default defineScene({
   build: ({ map, pins }) => {
     const start = lensCameraForBounds(lonLatBounds(map.line4.line4, 0.13));
     const end = lensCameraForBounds(arrivalView);
-    const layers = createMapLayers(map, [start, end]);
+    const duration = cues.end(1.4);
+    const keys: CameraKey[] = [
+      [0, start],
+      [cues.trainArrives, end],
+    ];
+    const cameraAtTime = keyedCameraAt(keys, cues, duration);
+    const layers = createMapLayers(map, [start, end], cameraAtTime, duration);
     const arrival = arrivalLeg({
       points: map.line4.line4,
       start: 'trainApproach',
@@ -41,16 +49,13 @@ export default defineScene({
     });
     return video({
       name: 'south-korea',
-      duration: cues.end(1.4),
+      duration,
       markers: cues,
       theme,
       look: printLook(),
       attribution: creditOptions,
-      camera: [
-        [0, start],
-        ['trainArrives', end],
-      ],
-      render: [layers.basemap, layers.line4, journeyLayer(arrival)],
+      camera: keys,
+      render: [layers.basemap, layers.line4, layers.stations, journeyLayer(arrival)],
     });
   },
 });

@@ -6,14 +6,12 @@ import {
   basemapLayer,
   type BBox,
   type Camera,
-  createOffscreenSurface,
   type Draw,
-  Frame,
+  type Frame,
   isAttributed,
   lonLatToWorld,
   type Size,
   type Vec2,
-  type WorldMapData,
   worldToLonLat,
 } from '@video/renderer';
 
@@ -104,39 +102,5 @@ export function createBasemapPlate(
       return;
     }
     fallback?.(frame);
-  };
-}
-
-export interface WorldPlateColors {
-  land: string;
-  border: string;
-}
-
-export function bakeWorldPlate(
-  world: WorldMapData,
-  region: BBox,
-  zoom: number,
-  colors: WorldPlateColors,
-): WorldPlate | undefined {
-  const extent = worldExtent(region);
-  const width = Math.max(1, Math.round(extent.width * zoom));
-  const height = Math.max(1, Math.round(extent.height * zoom));
-  const surface = createOffscreenSurface(width, height);
-  if (!surface) {
-    return undefined;
-  }
-  const camera: Camera = {
-    x: extent.minX + extent.width / 2,
-    y: extent.minY + extent.height / 2,
-    zoom: width / extent.width,
-    rotation: 0,
-  };
-  const frame = new Frame(surface.ctx, { width, height, time: 0, camera });
-  frame.geo(world.land ?? world.countries, { fill: colors.land, cull: false });
-  frame.geo(world.borders, { stroke: colors.border, lineWidth: 1.3, alpha: 0.85, cull: false });
-  return {
-    image: surface.canvas,
-    at: [extent.minX, extent.minY],
-    size: { width: extent.width, height: extent.height },
   };
 }
