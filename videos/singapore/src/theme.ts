@@ -22,4 +22,4 @@ export const attribution = {
   alpha: 0.9,
 } as const;
 
-export const { theme, stationStyle, basemapOptions, codeStyle } = kit;
+export const { theme, stationStyle, basemapOptions, codeStyle, pinStyle } = kit;

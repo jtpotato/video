@@ -4,6 +4,7 @@ import {
   defineScene,
   journeyLayer,
   type JourneySpec,
+  type LonLat,
   lonLatBounds,
   timeline,
   video,
@@ -14,14 +15,45 @@ import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
 import { design } from './design.ts';
-import { lineStrip } from './devices.ts';
+import { featuredStopCallout, lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
-import { attribution, busAmber } from './theme.ts';
+import { attribution, busAmber, ewlGreen } from './theme.ts';
 
 const cues = timeline({ depart: 0.15, arrive: ['depart', design.motion.duration.arrival] });
 const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
 const ARRIVE_PAD = 0.16;
+
+function busTrip(points: LonLat[]): JourneySpec {
+  return {
+    legs: [
+      {
+        mode: 'bus',
+        points,
+        start: 'depart',
+        end: 'arrive',
+        path: { color: busAmber, casing: design.components.track.casing },
+        marker: { kind: 'bus', bus: { color: busAmber } },
+        stop: {
+          symbol: 'bus',
+          label: { primary: 'Nanyang Technological University' },
+        },
+      },
+    ],
+    origin: pioneerStop(1),
+  };
+}
+
+function busCallout(referenceZoom: number) {
+  return featuredStopCallout({
+    at: pioneerStation,
+    name: 'Pioneer',
+    code: 'EW28',
+    colour: ewlGreen,
+    referenceZoom,
+    revealAt: 0.35,
+  });
+}
 
 export default defineScene({
   name: 'singapore-bus',
@@ -32,24 +64,8 @@ export default defineScene({
     const START = cameraAtBounds(frameBounds, ROUTE_PAD);
     const LAND = cameraAtBounds(frameBounds, ARRIVE_PAD);
     const layers = createWestLayers({ basemap, lines, plate: plateFor([START, LAND]) });
-    const trip: JourneySpec = {
-      legs: [
-        {
-          mode: 'bus',
-          points: route.points,
-          start: 'depart',
-          end: 'arrive',
-          path: { color: busAmber, casing: design.components.track.casing },
-          marker: { kind: 'bus', bus: { color: busAmber } },
-          stop: {
-            symbol: 'bus',
-            label: { primary: 'Nanyang Technological University' },
-          },
-        },
-      ],
-      origin: pioneerStop(START.zoom),
-    };
-    const busJourney = journeyLayer(trip);
+    const trip = busTrip(route.points);
+    trip.origin = pioneerStop(START.zoom);
     return video({
       name: 'singapore-bus',
       duration: cues.end(0.8),
@@ -60,7 +76,13 @@ export default defineScene({
         [0, START, design.motion.ease.camera],
         ['arrive', LAND],
       ],
-      render: [layers.basemap, layers.ewl, lineStrip(['ewl', 'bus']), busJourney],
+      render: [
+        layers.basemap,
+        layers.ewl,
+        lineStrip(['ewl', 'bus']),
+        journeyLayer(trip),
+        busCallout(START.zoom),
+      ],
     });
   },
 });
