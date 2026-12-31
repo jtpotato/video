@@ -185,7 +185,6 @@ interface DataPlans {
 }
 
 const planCache = new WeakMap<object, DataPlans>();
-const pathCaches = new WeakMap<object, Map<string, BatchedPaths>>();
 
 function project(position: Position): Vec2 {
   return lonLatToWorld([position[0] as number, position[1] as number]);
@@ -740,15 +739,6 @@ function buildItems(features: PlannedFeature[]): PlannedItem[] {
   return items;
 }
 
-function pathsFor(data: GeoJSON): Map<string, BatchedPaths> {
-  let cache = pathCaches.get(data);
-  if (!cache) {
-    cache = new Map();
-    pathCaches.set(data, cache);
-  }
-  return cache;
-}
-
 function spatialIndexFor(items: PlannedItem[]): SpatialIndex {
   return buildSpatialIndex(items.map((item) => item.bounds));
 }
@@ -783,7 +773,7 @@ function compilePlan(
     hasPoints: features.some((feature) => feature.geometry.pointOnly),
     styleSignature: styleSignature(features),
     visible: new Map(),
-    paths: pathsFor(data),
+    paths: new Map(),
   };
 }
 

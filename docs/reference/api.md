@@ -780,15 +780,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geojson.ts`
 
-- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1562)
-- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1736)
+- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1552)
+- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1726)
 - `type GeoJSON` — [src](../../packages/renderer/src/map/geojson.ts#L41)
 - `interface GeoJSONFeature` — [src](../../packages/renderer/src/map/geojson.ts#L29)
 - `interface GeoJSONFeatureCollection` — [src](../../packages/renderer/src/map/geojson.ts#L36)
 - `type GeoJSONGeometry` — [src](../../packages/renderer/src/map/geojson.ts#L20)
 - `interface GeoJSONLod` — [src](../../packages/renderer/src/map/geojson.ts#L43)
 - `interface GeoJSONStyle` — [src](../../packages/renderer/src/map/geojson.ts#L49)
-- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1592)
+- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1582)
 - `type Position` — [src](../../packages/renderer/src/map/geojson.ts#L19)
 
 ### `packages/renderer/src/map/geology-story.ts`
@@ -878,7 +878,7 @@ Entry: `packages/renderer/src/index.ts`
 - `function basemapLayer(data: BasemapSource, options: BasemapLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L44)
 - `interface BasemapLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L26)
 - `type BasemapSource` — [src](../../packages/renderer/src/map/layers.ts#L21)
-- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L171)
+- `function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw` — [src](../../packages/renderer/src/map/layers.ts#L209)
 - `interface WorldLayerOptions` — [src](../../packages/renderer/src/map/layers.ts#L76)
 - `interface WorldMapData` — [src](../../packages/renderer/src/map/layers.ts#L68)
 - `type WorldStyleValue` — [src](../../packages/renderer/src/map/layers.ts#L74)

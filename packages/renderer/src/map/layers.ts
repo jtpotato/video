@@ -142,20 +142,40 @@ function drawWorldData(
   }
 }
 
+const styleFunctionIds = new WeakMap<object, number>();
+let nextStyleFunctionId = 1;
+
+function styleFunctionId(fn: object): number {
+  const existing = styleFunctionIds.get(fn);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const id = nextStyleFunctionId++;
+  styleFunctionIds.set(fn, id);
+  return id;
+}
+
+function worldStyleKey(style: GeoJSONStyle | undefined): string {
+  if (!style) {
+    return 'null';
+  }
+  return JSON.stringify(style, (_key, value) =>
+    typeof value === 'function' ? `fn:${styleFunctionId(value)}` : value,
+  );
+}
+
 function worldCacheSignature(
   world: WorldMapData,
-  frame: Frame,
   options: WorldLayerOptions,
   styles: ResolvedWorldStyles,
 ): string {
   const grid = options.grid === false ? false : (options.grid ?? null);
   return JSON.stringify([
     dataId(world),
-    dataId(frame.theme),
     grid,
-    styles.land ?? null,
-    styles.countries ?? null,
-    styles.borders ?? null,
+    worldStyleKey(styles.land),
+    worldStyleKey(styles.countries),
+    worldStyleKey(styles.borders),
   ]);
 }
 
@@ -168,8 +188,26 @@ function worldAlpha(alpha: WorldLayerOptions['alpha'], frame: Frame): number {
 
 const WORLD_GRID_DEFAULTS: GraticuleOptions = { step: 10, alpha: 0.55, labels: true };
 
+interface WorldCacheState {
+  signature: string | undefined;
+  stable: number;
+}
+
+function shouldWarmWorld(state: WorldCacheState, signature: string): boolean {
+  if (signature !== state.signature) {
+    state.signature = signature;
+    state.stable = 0;
+    return true;
+  }
+  if (state.stable < 2) {
+    state.stable++;
+    return true;
+  }
+  return false;
+}
+
 export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {}): SourcedDraw {
-  let lastSignature: string | undefined;
+  const state: WorldCacheState = { signature: undefined, stable: 0 };
   const layer = (frame: Frame): void => {
     const alpha = worldAlpha(options.alpha, frame);
     if (alpha <= 0) {
@@ -179,7 +217,7 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
       frame.credit(world);
     }
     const styles = resolveWorldStyles(world, frame, options);
-    const signature = worldCacheSignature(world, frame, options, styles);
+    const signature = worldCacheSignature(world, options, styles);
     const draw = (target: Frame = frame): void => {
       if (options.grid !== false) {
         target.grid({ ...WORLD_GRID_DEFAULTS, ...options.grid });
@@ -187,8 +225,7 @@ export function worldLayer(world: WorldMapData, options: WorldLayerOptions = {})
       drawWorldData(world, target, options, styles);
     };
     const render = (): void => {
-      if (signature !== lastSignature) {
-        lastSignature = signature;
+      if (shouldWarmWorld(state, signature)) {
         draw();
         return;
       }
