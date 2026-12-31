@@ -3,6 +3,7 @@
 import {
   clamp01,
   defineScene,
+  filmLook,
   type Frame,
   smoothstep,
   video,
@@ -15,14 +16,16 @@ import { route, world } from './data/route.ts';
 import { palette, theme } from './theme.ts';
 import { createTrip, cues, type Trip } from './trip.ts';
 import {
+  drawCalls,
   drawFinale,
-  drawHeadTrail,
+  drawHead,
+  drawHeadlight,
+  drawMapLabels,
   drawOpening,
+  drawOutro,
   drawProgressRule,
   drawReadout,
   drawRoute,
-  drawStationLabels,
-  drawStations,
 } from './type.ts';
 
 interface Stage {
@@ -32,15 +35,17 @@ interface Stage {
 
 function compose(f: Frame, stage: Stage): void {
   stage.map(f);
-  drawHeadTrail(f, stage.trip);
+  drawHeadlight(f, stage.trip);
   drawRoute(f, stage.trip);
-  drawStationLabels(f, stage.trip);
-  drawStations(f, stage.trip);
+  drawHead(f, stage.trip);
+  drawMapLabels(f, stage.trip);
+  drawCalls(f, stage.trip);
   drawProgressRule(f, stage.trip);
   drawReadout(f, stage.trip);
   drawOpening(f, stage.trip);
   drawFinale(f, stage.trip);
-  f.drawCredits({ alpha: 0.7, fontSize: 24 });
+  f.drawCredits({ alpha: 0.65, fontSize: 24 });
+  drawOutro(f, VIEWPORT.width, VIEWPORT.height);
 }
 
 function buildVideo(trip: Trip, map: (f: Frame) => void): VideoSpec {
@@ -51,6 +56,7 @@ function buildVideo(trip: Trip, map: (f: Frame) => void): VideoSpec {
     duration: cues.end(1),
     markers: cues,
     theme,
+    look: filmLook(),
     camera: (f) => cameraAt(f.time, trip),
     render: [(f) => f.clear(palette.ink), (f) => compose(f, { trip, map })],
   });

@@ -1,13 +1,12 @@
-/** @layout Seoul–Busan typography: opening lockup, map labels, readout, and finale */
+/** @layout Seoul–Busan typography: opening lockup, glowing route, map labels, station plates, readout, and finale */
 
 import {
   clamp01,
+  easeInOutCubic,
+  easeOutCubic,
+  type Easing,
   type Frame,
-  layoutPlaceLabels,
-  type PlaceLabelCandidate,
-  type PlaceLabelPlacement,
   pointAlongRoute,
-  smoothstep,
   type TextStyle,
   type Vec2,
 } from '@video/renderer';
@@ -28,14 +27,17 @@ const MARGIN_X = 120;
 const RIGHT_X = 1800;
 const RULE_Y = 992;
 const RULE_WIDTH = 1920 - MARGIN_X * 2;
+const PLATE_GAP = 24;
+const PLATE_PAD = 28;
+const PLATE_HEIGHT = 112;
 
-const DISPLAY = {
+const DISPLAY: TextStyle = {
   font: fonts.display,
   color: palette.paper,
   baseline: 'alphabetic',
   align: 'left',
-} as const;
-const EYEBROW = {
+};
+const EYEBROW: TextStyle = {
   font: fonts.mono,
   size: 28,
   weight: 500,
@@ -43,35 +45,65 @@ const EYEBROW = {
   color: palette.accent,
   align: 'left',
   baseline: 'alphabetic',
-} as const;
-const CAPTION = {
+};
+const CAPTION: TextStyle = {
   font: fonts.mono,
   size: 28,
   letterSpacing: 1.5,
   color: palette.muted,
   baseline: 'alphabetic',
-} as const;
-const KOREAN = {
-  font: fonts.korean,
-  size: 52,
+};
+const MAP_LABEL: TextStyle = {
+  font: fonts.mono,
+  size: 24,
   weight: 500,
+  letterSpacing: 3,
+  color: palette.paper,
+  baseline: 'middle',
+  strokeColor: palette.ink,
+  strokeWidth: 6,
+};
+const PLATE_KOREAN: TextStyle = {
+  font: fonts.korean,
+  size: 44,
+  weight: 500,
+  align: 'left',
   baseline: 'alphabetic',
   color: palette.paper,
-} as const;
-const LATIN = {
+};
+const PLATE_LATIN: TextStyle = {
   font: fonts.mono,
-  size: 28,
+  size: 24,
   weight: 500,
-  letterSpacing: 4,
+  letterSpacing: 5,
+  align: 'left',
   baseline: 'alphabetic',
   color: palette.muted,
-} as const;
+};
+const HEADLIGHT_RADIUS = 660;
 
 interface RevealSpec {
   text: string;
   at: Vec2;
   style: TextStyle;
   progress: number;
+}
+
+function ramp(time: number, start: number, duration: number, ease: Easing = easeOutCubic): number {
+  return ease(clamp01((time - start) / duration));
+}
+
+function drawReveal(f: Frame, spec: RevealSpec): void {
+  if (spec.progress <= 0) {
+    return;
+  }
+  const size = spec.style.size ?? 64;
+  const width = f.measureText(spec.text, spec.style) + 64;
+  const clipH = size * 1.42 * spec.progress;
+  const bottom = spec.at[1] + size * 0.38;
+  f.withClip({ rect: [spec.at[0] - 28, bottom - clipH, width, clipH] }, () => {
+    f.text(spec.text, spec.at[0], spec.at[1], spec.style);
+  });
 }
 
 interface RuleSpec {
@@ -81,48 +113,29 @@ interface RuleSpec {
   progress: number;
 }
 
-interface StationLabel {
-  stop: TripStop;
-  origin: Vec2;
-  normal: Vec2;
+interface CaptionSpec {
+  text: string;
+  x: number;
+  y: number;
   alpha: number;
 }
 
-function ramp(time: number, start: number, duration: number): number {
-  return smoothstep(clamp01((time - start) / duration));
-}
-
-function drawReveal(f: Frame, spec: RevealSpec): void {
-  if (spec.progress <= 0) {
-    return;
-  }
-  const size = spec.style.size ?? 64;
-  const width = f.measureText(spec.text, spec.style) + 64;
-  const height = size * 1.42;
-  const clipH = height * spec.progress;
-  const bottom = spec.at[1] + size * 0.38;
-  f.withClip({ rect: [spec.at[0] - 28, bottom - clipH, width, clipH] }, () => {
-    f.text(spec.text, spec.at[0], spec.at[1], spec.style);
-  });
-}
-
 function drawRule(f: Frame, spec: RuleSpec): void {
-  const width = spec.width * spec.progress;
-  f.rect([spec.x, spec.y, width, 1.5], { fill: palette.paper, alpha: 0.22 });
+  f.rect([spec.x, spec.y, spec.width * spec.progress, 1.5], { fill: palette.paper, alpha: 0.22 });
   f.rect([spec.x, spec.y - 1, 96 * spec.progress, 3.5], { fill: palette.accent });
 }
 
-function drawCaption(f: Frame, spec: { text: string; x: number; y: number; alpha: number }): void {
+function drawCaption(f: Frame, spec: CaptionSpec): void {
   f.text(spec.text, spec.x, spec.y, { ...CAPTION, align: 'left', alpha: spec.alpha });
 }
 
 export function drawOpening(f: Frame, trip: Trip): void {
-  const out = f.tween(cues.push, 0.5);
+  const out = ramp(f.time, cues.titleOut, 0.4, easeInOutCubic);
   if (out >= 1) {
     return;
   }
   f.withAlpha(1 - out, () => {
-    f.withTransform({ translate: [-24 * out, 0] }, () => drawOpeningCopy(f, trip));
+    f.withTransform({ translate: [-28 * out, 0] }, () => drawOpeningCopy(f, trip));
   });
 }
 
@@ -150,135 +163,122 @@ function drawOpeningCopy(f: Frame, trip: Trip): void {
   });
 }
 
-export function drawRoute(f: Frame, trip: Trip): void {
+export function drawHeadlight(f: Frame, trip: Trip): void {
   const progress = tripProgress(f.time);
-  f.route(trip.path, { color: palette.paper, width: 1.5, alpha: 0.22 });
   if (progress <= 0) {
     return;
   }
-  f.route(trip.path, { color: palette.accent, width: 3, progress });
-  f.circle(f.screen(pointAlongRoute(trip.path, progress)), 6.5, {
-    fill: palette.accent,
-    stroke: palette.ink,
-    width: 2.5,
-  });
+  const [x, y] = f.screen(pointAt(trip, f.time));
+  const ctx = f.ctx;
+  const reach = HEADLIGHT_RADIUS;
+  const pool = ctx.createRadialGradient(x, y, 0, x, y, reach);
+  pool.addColorStop(0, 'rgba(255, 183, 3, 0.12)');
+  pool.addColorStop(0.32, 'rgba(255, 170, 20, 0.045)');
+  pool.addColorStop(1, 'rgba(255, 150, 30, 0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = pool;
+  ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+  ctx.restore();
 }
 
-function stationAlpha(f: Frame, stop: TripStop): number {
-  return ramp(f.time, stop.time - 1.25, 0.45) * (1 - ramp(f.time, stop.time + 0.45, 0.55));
-}
-
-function stationNormal(trip: Trip, stop: TripStop): Vec2 {
-  const before = pointAlongRoute(trip.path, Math.max(0, stop.fraction - 0.004));
-  const after = pointAlongRoute(trip.path, Math.min(1, stop.fraction + 0.004));
-  const dx = after[0] - before[0];
-  const dy = -(after[1] - before[1]);
-  const length = Math.hypot(dx, dy) || 1;
-  return [dy / length, dx / length];
-}
-
-function drawStation(f: Frame, label: StationLabel): void {
-  const { stop, origin, normal } = label;
-  const align: 'left' | 'right' = normal[0] >= 0 ? 'left' : 'right';
-  const push = stop.key === 'daejeon' ? 24 : 0;
-  const textX = origin[0] + normal[0] * 60 + push;
-  const textY = origin[1] + normal[1] * 60;
-  const korean = { ...KOREAN, align };
-  const latin = { ...LATIN, align };
-  const width = Math.max(f.measureText(stop.korean, korean), f.measureText(stop.latin, latin));
-  const plateX = align === 'left' ? textX - 20 : textX - width - 20;
-  const inner: Vec2 = [origin[0] + normal[0] * 14, origin[1] + normal[1] * 14];
-  const outer: Vec2 = [origin[0] + normal[0] * 48, origin[1] + normal[1] * 48];
-  f.withAlpha(label.alpha, () => {
-    f.circle(origin, 5.5, { fill: palette.ink, stroke: palette.paper, width: 2 });
-    f.line(inner, outer, { stroke: palette.paper, lineWidth: 1.5, alpha: 0.55 });
-    f.plate([plateX, textY - 52, width + 40, 122], {
-      radius: 12,
-      blur: 14,
-      tint: '#0b0c0f',
-      tintAlpha: 0.8,
-      border: 'rgba(243, 238, 228, 0.14)',
-      borderWidth: 1.5,
-    });
-    f.text(stop.korean, textX, textY + 8, korean);
-    f.text(stop.latin, textX + (normal[0] >= 0 ? 2 : -2), textY + 48, latin);
-  });
-}
-
-export function drawStations(f: Frame, trip: Trip): void {
-  for (const stop of trip.stops) {
-    if (stop.key === 'seoul' || stop.key === 'busan') {
-      continue;
-    }
-    const alpha = stationAlpha(f, stop);
-    if (alpha <= 0) {
-      continue;
-    }
-    drawStation(f, { stop, origin: f.screen(stop.at), normal: stationNormal(trip, stop), alpha });
+export function drawRoute(f: Frame, trip: Trip): void {
+  const reveal = ramp(f.time, cues.trace - 0.55, 1.1, easeInOutCubic);
+  if (reveal > 0) {
+    f.route(trip.path, { color: palette.paper, width: 2, alpha: 0.26 * reveal });
   }
-}
-
-const STOP_LABEL_STYLE = { font: fonts.mono, size: 26, weight: 500, letterSpacing: 3 } as const;
-const stopLabelWidths = new Map<string, number>();
-
-function stopLabelWidth(f: Frame, text: string): number {
-  const cached = stopLabelWidths.get(text);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const width = f.measureText(text, STOP_LABEL_STYLE);
-  stopLabelWidths.set(text, width);
-  return width;
-}
-
-function stopLabelCandidate(f: Frame, stop: TripStop): PlaceLabelCandidate<TripStop> {
-  const rank = stop.key === 'busan' ? 3 : stop.key === 'seoul' ? 2 : 1;
-  return {
-    text: stop.latin,
-    at: f.screen(stop.at),
-    priority: rank,
-    width: stopLabelWidth(f, stop.latin),
-    data: stop,
-  };
-}
-
-function drawStationLabel(f: Frame, placement: PlaceLabelPlacement<TripStop>): void {
-  const { rect } = placement;
-  const align = placement.side === 'left' ? 'right' : 'left';
-  const x = placement.side === 'left' ? rect.x + rect.width : rect.x;
-  f.text(placement.text, x, rect.y + rect.height / 2, {
-    ...STOP_LABEL_STYLE,
-    color: palette.paper,
-    align,
-    baseline: 'middle',
-    strokeColor: palette.ink,
-    strokeWidth: 6,
-  });
-}
-
-export function drawStationLabels(f: Frame, trip: Trip): void {
-  const alpha = ramp(f.time, cues.trace, 0.8) * (1 - ramp(f.time, cues.finale, 0.5));
-  if (alpha <= 0) {
+  const progress = tripProgress(f.time);
+  if (progress <= 0) {
     return;
   }
-  const placements = layoutPlaceLabels(
-    f,
-    trip.stops
-      .filter((stop) => stop.key === 'seoul' || stop.key === 'busan')
-      .map((stop) => stopLabelCandidate(f, stop)),
-    {
-      style: STOP_LABEL_STYLE,
-      paddingX: 0,
-      height: 26,
-      gap: 10,
-      inset: { left: 60, top: 60, right: 60, bottom: 140 },
-    },
-  );
-  f.withAlpha(alpha, () => {
-    for (const placement of placements) {
-      drawStationLabel(f, placement);
-    }
+  f.route(trip.path, { color: palette.accent, width: 10, alpha: 0.09, progress });
+  f.route(trip.path, { color: palette.glow, width: 4.6, alpha: 0.3, progress });
+  f.route(trip.path, { color: palette.accent, width: 2.6, progress });
+}
+
+export function drawHead(f: Frame, trip: Trip): void {
+  const progress = tripProgress(f.time);
+  if (progress <= 0) {
+    return;
+  }
+  const at = f.screen(pointAlongRoute(trip.path, progress));
+  f.circle(at, 9, {
+    fill: palette.paper,
+    stroke: palette.accent,
+    width: 3,
+    shadowColor: palette.accent,
+    shadowBlur: 26,
   });
+}
+
+function callAlpha(f: Frame, stop: TripStop): number {
+  if (!stop.call) {
+    return 0;
+  }
+  const arrive = ramp(f.time, stop.time - 1.25, 0.45);
+  const leave = ramp(f.time, stop.time + 0.45, 0.55, easeInOutCubic);
+  return arrive * (1 - leave);
+}
+
+function labelAlpha(f: Frame, stop: TripStop): number {
+  const base = ramp(f.time, cues.trace, 0.8) * (1 - ramp(f.time, cues.finale, 0.5));
+  return base * (1 - callAlpha(f, stop));
+}
+
+function edgeFade(x: number, y: number): number {
+  const bottom = 1 - ramp(y, 880, 80, easeInOutCubic);
+  const top = ramp(y, 40, 60, easeInOutCubic);
+  const left = ramp(x, 40, 60, easeInOutCubic);
+  const right = 1 - ramp(x, 1920 - 100, 60, easeInOutCubic);
+  return bottom * top * left * right;
+}
+
+function drawMapLabel(f: Frame, stop: TripStop, origin: Vec2, alpha: number): void {
+  const fade = alpha * edgeFade(origin[0], origin[1]);
+  if (fade <= 0) {
+    return;
+  }
+  const width = f.measureText(stop.label, MAP_LABEL);
+  const flip = origin[0] + width + 46 > 1920 - 40;
+  const x = flip ? origin[0] - 16 : origin[0] + 16;
+  f.circle(origin, 5, { fill: palette.ink, stroke: palette.paper, width: 2, alpha: fade });
+  f.text(stop.label, x, origin[1], { ...MAP_LABEL, align: flip ? 'right' : 'left', alpha: fade });
+}
+
+export function drawMapLabels(f: Frame, trip: Trip): void {
+  for (const stop of trip.stops) {
+    drawMapLabel(f, stop, f.screen(stop.at), labelAlpha(f, stop));
+  }
+}
+
+function drawCall(f: Frame, stop: TripStop, origin: Vec2, alpha: number): void {
+  const width =
+    Math.max(f.measureText(stop.korean, PLATE_KOREAN), f.measureText(stop.latin, PLATE_LATIN)) +
+    PLATE_PAD * 2;
+  const x = origin[0] + PLATE_GAP + (1 - alpha) * 16;
+  const y = origin[1] - PLATE_HEIGHT / 2;
+  f.withAlpha(alpha, () => {
+    f.circle(origin, 6.5, { fill: palette.ink, stroke: palette.paper, width: 2.5 });
+    f.plate([x, y, width, PLATE_HEIGHT], {
+      radius: 14,
+      blur: 0,
+      tint: '#0b0c0f',
+      tintAlpha: 0.88,
+      border: 'rgba(243, 238, 228, 0.18)',
+      borderWidth: 1.5,
+    });
+    f.text(stop.korean, x + PLATE_PAD, y + 58, PLATE_KOREAN);
+    f.text(stop.latin, x + PLATE_PAD + 1, y + 95, PLATE_LATIN);
+  });
+}
+
+export function drawCalls(f: Frame, trip: Trip): void {
+  for (const stop of trip.stops) {
+    const alpha = callAlpha(f, stop);
+    if (alpha > 0) {
+      drawCall(f, stop, f.screen(stop.at), alpha);
+    }
+  }
 }
 
 function clockText(minutes: number): string {
@@ -286,23 +286,25 @@ function clockText(minutes: number): string {
 }
 
 export function drawReadout(f: Frame, trip: Trip): void {
-  const alpha = ramp(f.time, cues.push + 0.5, 0.5) * (1 - ramp(f.time, cues.arrive - 0.5, 0.5));
+  const enter = ramp(f.time, cues.readout, 0.5);
+  const leave = ramp(f.time, cues.arrive + 0.1, 0.5, easeInOutCubic);
+  const alpha = enter * (1 - leave);
   if (alpha <= 0) {
     return;
   }
   const progress = tripProgress(f.time);
   const clock = clockText(Math.round(clockMinutes(progress)));
   const speed = `${Math.round(speedKmh(trip, progress))} km/h`;
-  f.text(`${(trip.km * progress).toFixed(1)} km`, RIGHT_X, 124, {
+  f.text(`${(trip.km * progress).toFixed(1)} km`, RIGHT_X, 148, {
     font: fonts.mono,
-    size: 42,
+    size: 68,
     weight: 500,
     align: 'right',
     baseline: 'alphabetic',
     color: palette.paper,
     alpha,
   });
-  f.text(`${clock} · ${speed}`, RIGHT_X, 166, {
+  f.text(`${clock} · ${speed}`, RIGHT_X, 196, {
     font: fonts.mono,
     size: 28,
     letterSpacing: 1.5,
@@ -314,12 +316,12 @@ export function drawReadout(f: Frame, trip: Trip): void {
 }
 
 export function drawProgressRule(f: Frame, trip: Trip): void {
-  const alpha = ramp(f.time, cues.push + 0.9, 0.6) * (1 - ramp(f.time, cues.finale, 0.6));
+  const alpha = ramp(f.time, cues.readout + 0.1, 0.6) * (1 - ramp(f.time, cues.finale, 0.6));
   if (alpha <= 0) {
     return;
   }
   const progress = tripProgress(f.time);
-  f.rect([MARGIN_X, RULE_Y, RULE_WIDTH, 1.5], { fill: palette.paper, alpha: alpha * 0.2 });
+  f.rect([MARGIN_X, RULE_Y, RULE_WIDTH, 1.5], { fill: palette.paper, alpha: alpha * 0.22 });
   f.rect([MARGIN_X, RULE_Y - 0.75, RULE_WIDTH * progress, 3], { fill: palette.accent, alpha });
   for (const stop of trip.stops.slice(1)) {
     const x = MARGIN_X + RULE_WIDTH * stop.fraction;
@@ -346,15 +348,14 @@ export function drawFinale(f: Frame, trip: Trip): void {
       text: `${tripSummary(trip)} · ${trip.stops.length} stops`,
       x: x + 4,
       y: 776,
-      alpha: f.tween(cues.finale + 0.45, 0.7),
+      alpha,
     });
   });
 }
 
-export function drawHeadTrail(f: Frame, trip: Trip): void {
-  const progress = tripProgress(f.time);
-  if (progress <= 0) {
-    return;
+export function drawOutro(f: Frame, width: number, height: number): void {
+  const fade = ramp(f.time, cues.outro + 0.2, 0.8, easeInOutCubic);
+  if (fade > 0) {
+    f.rect([0, 0, width, height], { fill: palette.ink, alpha: fade });
   }
-  f.circle(f.screen(pointAt(trip, f.time)), 22, { fill: palette.accent, alpha: 0.14 });
 }

@@ -7,6 +7,7 @@ export const palette = {
   paper: '#f3eee4',
   muted: '#99978e',
   accent: '#ffb703',
+  glow: '#ffd27a',
   land: '#1e232e',
   line: '#3b4759',
   grid: '#1a1c22',
