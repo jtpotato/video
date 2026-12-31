@@ -12,7 +12,6 @@ import {
   demoTheme,
   easeInCubic,
   easeOutCubic,
-  type Easing,
   filmLook,
   fitText,
   type Frame,
@@ -45,6 +44,9 @@ const RING_DELAY = 0.3;
 const FLASH_LIFE = 0.34;
 const IGNITE = 0.22;
 const ROLL_TIME = 1.4;
+const TICK = 0.25;
+const PUNCH_DECAY = 0.6;
+const PUNCH_ENERGY = 7;
 const END_FADE_AT = 1.9;
 const END_FADE_TIME = 0.4;
 const END_VEIL = 0.82;
@@ -77,7 +79,7 @@ const PLATE_H = 1184;
 const PLATE_OFFSET: Vec2 = [(PLATE_W - WIDTH) / 2, (PLATE_H - HEIGHT) / 2];
 const DRIFT_FROM: Vec2 = [PLATE_W - WIDTH, PLATE_H - HEIGHT];
 const DRIFT_TO: Vec2 = [8, 12];
-const DRIFT_SPAN = END + 6;
+const DRIFT_SPAN = END;
 const TOP_REGION = { x: 0, y: 0, width: WIDTH, height: 300 };
 const COUNTER_REGION = { x: 1000, y: 140, width: 920, height: 940 };
 const COUNTER_AVOID = { x: 1230, y: 596 };
@@ -131,33 +133,15 @@ interface Region {
   height: number;
 }
 
-function bezierAxis(t: number, p1: number, p2: number): number {
-  const inv = 1 - t;
-  return 3 * inv * inv * t * p1 + 3 * inv * t * t * p2 + t * t * t;
+function driftEase(t: number): number {
+  return t - (0.15 / (Math.PI * 2)) * Math.sin(Math.PI * 2 * t);
 }
-
-function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
-  return (t: number) => {
-    let u = t;
-    for (let i = 0; i < 8; i++) {
-      const x = bezierAxis(u, x1, x2) - t;
-      const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
-      if (Math.abs(x) < 1e-4 || Math.abs(dx) < 1e-6) {
-        break;
-      }
-      u -= x / dx;
-    }
-    return bezierAxis(Math.max(0, Math.min(1, u)), y1, y2);
-  };
-}
-
-const DRIFT_EASE = cubicBezier(0.33, 0.02, 0.3, 1);
 
 function driftOffset(f: Frame): Vec2 {
-  const k = DRIFT_EASE(clamp01(f.time / DRIFT_SPAN));
+  const k = driftEase(clamp01(f.time / DRIFT_SPAN));
   return [
-    Math.round(DRIFT_FROM[0] + (DRIFT_TO[0] - DRIFT_FROM[0]) * k),
-    Math.round(DRIFT_FROM[1] + (DRIFT_TO[1] - DRIFT_FROM[1]) * k),
+    DRIFT_FROM[0] + (DRIFT_TO[0] - DRIFT_FROM[0]) * k,
+    DRIFT_FROM[1] + (DRIFT_TO[1] - DRIFT_FROM[1]) * k,
   ];
 }
 
@@ -351,9 +335,6 @@ let cacheLayout: QuakeLayout | undefined;
 let topChrome: OffscreenSurface | undefined;
 let counterChrome: OffscreenSurface | undefined;
 let chromeTried = false;
-let counterStatic: OffscreenSurface | undefined;
-let counterStaticReady = false;
-let counterStaticFailed = false;
 let endCard: OffscreenSurface | undefined;
 let endCardReady = false;
 let endCardFailed = false;
@@ -371,8 +352,6 @@ function syncLayout(layout: QuakeLayout): void {
   plateFailed = false;
   bakedCount = 0;
   chromeTried = false;
-  counterStaticReady = false;
-  counterStaticFailed = false;
   endCardReady = false;
   endCardFailed = false;
   cardSurfaces.length = 0;
@@ -486,6 +465,32 @@ function countBorn(pulses: QuakePulse[], time: number): number {
     count++;
   }
   return count;
+}
+
+function displayedCount(layout: QuakeLayout, time: number): number {
+  if (time >= cues.sweep) {
+    return layout.pulses.length;
+  }
+  const span = cues.sweep - cues.quakes;
+  const ticks = Math.max(1, Math.round(span / TICK));
+  const step = span / ticks;
+  const index = Math.floor((time - cues.quakes) / step);
+  const at = Math.min(cues.sweep, cues.quakes + (index + 1) * step);
+  return countBorn(layout.pulses, at);
+}
+
+function rolledCount(layout: QuakeLayout, time: number): number {
+  const elapsed = time - cues.outro;
+  if (elapsed <= 0) {
+    return 0;
+  }
+  if (elapsed >= ROLL_TIME) {
+    return layout.pulses.length;
+  }
+  const ticks = Math.max(1, Math.round(ROLL_TIME / TICK));
+  const step = ROLL_TIME / ticks;
+  const index = Math.floor(elapsed / step);
+  return Math.round((layout.pulses.length * (index + 1)) / ticks);
 }
 
 function bakeDots(
@@ -764,19 +769,27 @@ function drawChrome(f: Frame, layout: QuakeLayout): void {
   });
 }
 
+function punchWeight(age: number): number {
+  if (age <= 0 || age >= PUNCH_DECAY) {
+    return 0;
+  }
+  const wave = Math.sin(Math.PI * (age / PUNCH_DECAY));
+  return wave * wave;
+}
+
 function recentPunch(f: Frame, pulses: QuakePulse[]): number {
-  let best = 0;
-  for (const pulse of pulses) {
+  let energy = 0;
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const pulse = pulses[i]!;
     const age = f.time - pulse.born;
-    if (age < 0 || age > 0.45) {
-      continue;
+    if (age >= PUNCH_DECAY) {
+      break;
     }
-    const value = (1 - age / 0.45) * (0.22 + pulse.heat * 0.78);
-    if (value > best) {
-      best = value;
+    if (age > 0) {
+      energy += (0.22 + pulse.heat * 0.78) * punchWeight(age);
     }
   }
-  return best;
+  return clamp01(energy / PUNCH_ENERGY);
 }
 
 function sweepDate(layout: QuakeLayout, now: number): string {
@@ -815,33 +828,6 @@ function drawCounterDate(f: Frame, layout: QuakeLayout): void {
   });
 }
 
-function drawCounterStaticContent(f: Frame, layout: QuakeLayout, seen: number): void {
-  drawCounterChromeContent(f);
-  drawCounterNumber(f, seen, 0);
-  drawCounterDate(f, layout);
-}
-
-function ensureCounterStatic(f: Frame, layout: QuakeLayout, seen: number): boolean {
-  if (counterStaticReady && counterStatic) {
-    return true;
-  }
-  if (counterStaticFailed) {
-    return false;
-  }
-  if (!counterStatic) {
-    counterStatic = createOffscreenSurface(COUNTER_REGION.width, COUNTER_REGION.height);
-  }
-  if (!counterStatic) {
-    counterStaticFailed = true;
-    return false;
-  }
-  bakeRegion(f, counterStatic, COUNTER_REGION, (layer) =>
-    drawCounterStaticContent(layer, layout, seen),
-  );
-  counterStaticReady = true;
-  return true;
-}
-
 function blitAlpha(f: Frame, surface: OffscreenSurface, region: Region, alpha: number): void {
   f.ctx.save();
   f.ctx.globalAlpha *= alpha;
@@ -856,12 +842,8 @@ function drawCounter(f: Frame, layout: QuakeLayout): void {
   if (alpha <= 0) {
     return;
   }
-  const seen = countBorn(layout.pulses, f.time);
+  const seen = displayedCount(layout, f.time);
   const punch = recentPunch(f, layout.pulses);
-  if (f.time >= cues.sweep && punch <= 0 && ensureCounterStatic(f, layout, seen)) {
-    blitAlpha(f, counterStatic!, COUNTER_REGION, alpha);
-    return;
-  }
   f.withAlpha(alpha, () => {
     if (counterChrome) {
       f.ctx.drawImage(counterChrome.canvas, COUNTER_REGION.x, COUNTER_REGION.y);
@@ -1077,8 +1059,7 @@ function drawEndCard(f: Frame, layout: QuakeLayout): void {
   if (fadeIn <= 0) {
     return;
   }
-  const roll = easeOutCubic(clamp01((f.time - start) / ROLL_TIME));
-  const seen = Math.round(layout.pulses.length * roll);
+  const seen = rolledCount(layout, f.time);
   const alpha = fadeIn * END_VEIL;
   if (ensureEndCard(f, layout)) {
     blitAlpha(f, endCard!, { x: 0, y: 0, width: WIDTH, height: HEIGHT }, alpha);
@@ -1134,6 +1115,7 @@ export default defineScene({
       height: HEIGHT,
       markers: cues,
       duration: END,
+      holds: ['outro'],
       theme: plateTheme(),
       look: filmLook({ mtfSoftness: 0, logContrast: 1 }),
       camera: [[cues.intro, WORLD_CAMERA]],
