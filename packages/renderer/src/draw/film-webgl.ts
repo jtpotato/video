@@ -367,12 +367,10 @@ void main() {
 const GLOW_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
-uniform vec2 uSrcSize;
 uniform vec2 uSmall;
-uniform vec2 uWeave;
 uniform float uBloomThreshold;
-uniform float uBloomAmt;
 uniform float uHalationThreshold;
+uniform float uBloomAmt;
 uniform float uHalationAmt;
 uniform float uDiffusion;
 out vec4 o;
@@ -384,17 +382,7 @@ float weight(float v, float t) {
 }
 
 void main() {
-  vec2 cell = uSrcSize / uSmall;
-  vec2 base = floor((gl_FragCoord.xy - 0.5) * cell);
-  vec3 c = vec3(0.0);
-  for (int j = 0; j < 8; j++) {
-    for (int i = 0; i < 8; i++) {
-      vec2 offset = (vec2(float(i), float(j)) + 0.5) * cell / 8.0;
-      vec2 sp = min(base + offset - uWeave, uSrcSize - 0.5);
-      c += texture(uSrc, max(sp, vec2(0.5)) / uSrcSize).rgb;
-    }
-  }
-  c /= 64.0;
+  vec3 c = texture(uSrc, gl_FragCoord.xy / uSmall).rgb;
   float peak = max(c.r, max(c.g, c.b));
   float bw = weight(peak, uBloomThreshold) * uBloomAmt;
   float hw = weight(peak, uHalationThreshold) * uHalationAmt;
@@ -926,14 +914,12 @@ function drawDofComposite(state: GraderState, weave: Vec2, source: WebGLTexture)
   draw(state, state.plate2, p);
 }
 
-function drawGlow(state: GraderState, look: FilmLook, texture: WebGLTexture, shift: Vec2): void {
+function drawGlow(state: GraderState, look: FilmLook, texture: WebGLTexture): void {
   const { gl, programs } = state;
   const p = programs.glow;
   gl.useProgram(p);
   bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
-  gl.uniform2f(uniform(state, p, 'uSrcSize'), state.width, state.height);
   gl.uniform2f(uniform(state, p, 'uSmall'), state.glow.width, state.glow.height);
-  gl.uniform2f(uniform(state, p, 'uWeave'), shift[0], shift[1]);
   gl.uniform1f(uniform(state, p, 'uBloomThreshold'), look.bloomThreshold);
   gl.uniform1f(uniform(state, p, 'uBloomAmt'), look.bloomIntensity * 9);
   gl.uniform1f(uniform(state, p, 'uHalationThreshold'), look.halationThreshold);
@@ -1102,7 +1088,7 @@ function renderPasses(state: GraderState, options: PassOptions): void {
     texture = state.plate2.texture;
     shift = [0, 0];
   }
-  drawGlow(state, look, texture, shift);
+  drawGlow(state, look, texture);
   drawOptics(state, look, texture, shift);
   drawPixels(state, look, weave, seed);
   if (options.overlay) {
