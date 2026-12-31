@@ -4,11 +4,12 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Camera3D } from '../core/camera3d.ts';
 import type { Frame } from '../core/frame.ts';
 import {
-  cameraBasis,
-  createProjector3D,
-  type ProjectedPoint3D,
-  type Projector3D,
-} from '../core/projector3d.ts';
+  createOffscreenSurface,
+  createPath2D,
+  type OffscreenSurface,
+  platformEpoch,
+} from '../core/platform.ts';
+import { cameraBasis } from '../core/projector3d.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry, Position } from '../map/geojson.ts';
 import { type LonLat, lonLatToWorld, worldUnitsPerMetre } from '../map/projection.ts';
 
@@ -67,6 +68,7 @@ export interface ExtrudeOptions {
   wallAlpha?: number;
   stroke?: string;
   lineWidth?: number;
+  roll?: number;
   shadows?: ExtrudeShadowOptions | false;
   fog?: ExtrudeFogOptions;
   lighting?: ExtrudeLightingOptions;
@@ -83,12 +85,41 @@ export interface PrismOptions {
   wallAlpha?: number;
   stroke?: string;
   lineWidth?: number;
+  roll?: number;
   shadows?: ExtrudeShadowOptions | false;
   fog?: ExtrudeFogOptions;
   camera3d?: ExtrudeCamera;
 }
 
 type Rgb = [number, number, number];
+
+interface RingGeom {
+  points: Float64Array;
+  count: number;
+  normals: Float64Array;
+  mids: Float64Array;
+  unit: number;
+  toMetres: number;
+  cx: number;
+  cy: number;
+}
+
+interface FacadeState {
+  seed: number;
+  rows: number;
+  cols: number;
+  paneKey: string;
+  sorted: Float32Array;
+  order: Uint16Array;
+}
+
+interface WallCache {
+  states: FacadeState[];
+}
+
+interface RingCache {
+  walls: (WallCache | undefined)[];
+}
 
 interface Sun {
   light: Vec2;
@@ -120,118 +151,173 @@ interface Facade {
   amount: number;
   seed: number;
   pane: readonly [number, number, number, number];
+  paneKey: string;
   minPixels: number;
 }
 
 interface SolidStyle {
-  roof: string;
-  wall?: string;
+  roof: Rgb;
+  wall: Rgb | undefined;
   wallAlpha: number;
-  stroke?: string;
+  stroke: Rgb | undefined;
   lineWidth: number;
 }
 
 interface Fog {
   color: string;
+  rgb: Rgb;
   near: number;
   far: number;
   strength: number;
 }
 
-interface WallDetail {
-  strips: number[][];
-  unlit: number[][];
-  lit: number[][];
-  litAlt: number[][];
+interface ShadeSet {
+  lit: Rgb;
+  shade: Rgb;
+  warm: Rgb;
+}
+
+interface DetailRec {
+  start: number;
+  rows: number;
+  cols: number;
+  pane: readonly [number, number, number, number];
+  litCount: number;
+  totalCount: number;
+  order: Uint16Array;
+  affine: boolean;
+  x0: number;
+  y0: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  g: number;
+  h: number;
+  a: number;
+  b: number;
+  d: number;
+  e: number;
   unlitTop: Rgb;
   unlitBottom: Rgb;
-  litFill: Rgb;
-  litAltFill: Rgb;
+  lit: Rgb;
+  litAlt: Rgb;
   stripFill: Rgb;
   stripAlpha: number;
-  top: Vec2;
-  bottom: Vec2;
+  runs: number[];
+  glassGradient: CanvasGradient | undefined;
+  mullion: Rgb;
 }
 
-interface ExtrudeFace {
-  points: number[];
+interface FaceRec {
+  start: number;
+  count: number;
   depth: number;
-  fill: string;
-  fillEnd?: string;
-  stroke?: string;
+  fill: Rgb;
+  fillEnd: Rgb | null;
+  stroke: Rgb | null;
   lineWidth: number;
   alpha: number;
-  fog: number;
-  detail?: WallDetail;
+  detail: DetailRec | null;
 }
 
-interface ExtrudeContext {
-  frame: Frame;
-  projector: Projector3D;
-  point: ProjectedPoint3D;
-  faces: ExtrudeFace[];
-  shadows: ExtrudeFace[];
-  cameraPos: Vec2;
-  sun?: Sun;
-  fog?: Fog;
-  lighting?: Lighting;
-  facade?: Facade;
-  occlusion?: ExtrudeOcclusion;
-  variant: number;
+interface ShadowRec {
+  start: number;
+  count: number;
 }
 
-interface WorldRing {
-  points: Vec2[];
-  clockwise: boolean;
-}
-
-interface Point3 {
+interface Projected {
   x: number;
   y: number;
-  z: number;
+  depth: number;
 }
 
-interface PushSolidInput {
-  context: ExtrudeContext;
-  rings: LonLat[][];
-  style: SolidStyle;
-  base: number;
+interface BuildState {
+  ctx: CanvasRenderingContext2D;
+  width: number;
   height: number;
+  tx: number;
+  ty: number;
+  fx: number;
+  fy: number;
+  fz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  ux: number;
+  uy: number;
+  uz: number;
+  distance: number;
+  focal: number;
+  halfW: number;
+  halfH: number;
+  rollCos: number;
+  rollSin: number;
+  rcx: number;
+  rcy: number;
+  cameraX: number;
+  cameraY: number;
+  sun: Sun | undefined;
+  fog: Fog | undefined;
+  lighting: Lighting | undefined;
+  facade: Facade | undefined;
+  occlusion: ExtrudeOcclusion | undefined;
+  variant: number;
+  points: Float64Array;
+  pointCount: number;
+  faces: FaceRec[];
+  faceCount: number;
+  shadows: ShadowRec[];
+  shadowCount: number;
+  shadowPoints: Float64Array;
+  shadowPointCount: number;
+  detailPool: DetailRec[];
+  detailCount: number;
+  order: FaceRec[];
+  depthAcc: number;
 }
 
-interface SolidInput {
-  context: ExtrudeContext;
-  style: SolidStyle;
+interface Span {
   zBase: number;
   zTop: number;
-  toMetres: number;
 }
 
 interface WallInput {
-  a: Vec2;
-  b: Vec2;
-  clockwise: boolean;
+  state: BuildState;
+  ring: RingGeom;
+  style: SolidStyle;
+  edge: number;
+  zBase: number;
+  zTop: number;
 }
 
-interface WallPaint {
-  solid: SolidInput;
-  wall: WallInput;
-  normal: Vec2;
-  mid: Vec2;
-  projected: { points: number[]; depth: number };
-  albedo: Rgb;
-}
-
-interface WallDetailInput {
-  context: ExtrudeContext;
-  wall: WallInput;
-  normal: Vec2;
-  mid: Vec2;
-  solid: SolidInput;
-  points: number[];
+interface DetailInput {
+  state: BuildState;
+  face: FaceRec;
+  ring: RingGeom;
+  edge: number;
+  zBase: number;
+  zTop: number;
+  normalX: number;
+  normalY: number;
+  midX: number;
+  midY: number;
   colours: ShadeSet;
-  top: Rgb;
+  topColour: Rgb;
   lambert: number;
+  fog: number;
+}
+
+interface FacePush {
+  state: BuildState;
+  start: number;
+  count: number;
+  depth: number;
+  fill: Rgb;
+  fillEnd: Rgb | null;
+  stroke: Rgb | null;
+  lineWidth: number;
+  alpha: number;
 }
 
 const DEFAULT_HEIGHT = 12;
@@ -241,6 +327,54 @@ const MIN_SUN_ELEVATION = 5;
 const MAX_SUN_ELEVATION = 85;
 const CELL_PIXELS = 3;
 const FACADE_OFFSET_M = 1.4;
+const MAX_FACADE_STATES = 3;
+const FMT_MAX = 40000;
+const EMPTY_ORDER = new Uint16Array(0);
+
+const featureGeoms = new WeakMap<GeoJSONFeature, RingGeom[][]>();
+const footprintGeoms = new WeakMap<object, RingGeom[][]>();
+const ringCaches = new WeakMap<RingGeom, RingCache>();
+const out: Projected = { x: 0, y: 0, depth: 0 };
+const hullPoints: number[] = [];
+const hullSorted: number[] = [];
+const hullLower: number[] = [];
+const hullUpper: number[] = [];
+let fmtTable: string[] | undefined;
+let pathCtor: (new (svg: string) => Path2D) | undefined;
+let pathEpoch = -1;
+
+function pathCtorOf(): (new (svg: string) => Path2D) | undefined {
+  const epoch = platformEpoch();
+  if (pathEpoch === epoch) {
+    return pathCtor;
+  }
+  pathEpoch = epoch;
+  const probe = createPath2D();
+  pathCtor = probe === undefined ? undefined : (probe.constructor as new (svg: string) => Path2D);
+  return pathCtor;
+}
+
+function fmt(v: number): string {
+  const a = v < 0 ? -v : v;
+  if (a < 4000) {
+    let table = fmtTable;
+    if (table === undefined) {
+      table = buildFmtTable();
+      fmtTable = table;
+    }
+    const i = (a * 10 + 0.5) | 0;
+    return v < 0 ? `-${table[i]}` : table[i]!;
+  }
+  return String(Math.round(v * 10) / 10);
+}
+
+function buildFmtTable(): string[] {
+  const table = new Array<string>(FMT_MAX + 1);
+  for (let i = 0; i <= FMT_MAX; i++) {
+    table[i] = i % 10 === 0 ? String(i / 10) : `${(i / 10) | 0}.${i % 10}`;
+  }
+  return table;
+}
 
 function isLonLat(value: unknown): value is LonLat {
   return Array.isArray(value) && typeof value[0] === 'number';
@@ -354,19 +488,23 @@ function mixRgbArr(from: Rgb, to: Rgb, t: number): Rgb {
   ];
 }
 
-function mixRgb(from: string, to: string, t: number): string {
-  if (t <= 0) {
-    return from;
-  }
-  if (t >= 1) {
-    return to;
-  }
-  return rgbString(mixRgbArr(rgbOf(from), rgbOf(to), t));
+function rounded(rgb: Rgb): Rgb {
+  return [channel(rgb[0]), channel(rgb[1]), channel(rgb[2])];
 }
 
-function shade(color: string, factor: number): string {
-  const rgb = rgbOf(color);
-  return rgbString([rgb[0] * factor, rgb[1] * factor, rgb[2] * factor]);
+function fogged(rgb: Rgb, fog: Fog | undefined, amount: number): Rgb {
+  const base = rounded(rgb);
+  if (fog === undefined || amount <= 0) {
+    return base;
+  }
+  if (amount >= 1) {
+    return fog.rgb;
+  }
+  return rounded(mixRgbArr(base, fog.rgb, amount));
+}
+
+function shadeRgb(rgb: Rgb, factor: number): Rgb {
+  return rounded([rgb[0] * factor, rgb[1] * factor, rgb[2] * factor]);
 }
 
 function ringArea(points: Vec2[]): number {
@@ -379,25 +517,105 @@ function ringArea(points: Vec2[]): number {
   return area;
 }
 
-function averageLat(ring: LonLat[]): number {
-  let sum = 0;
-  for (const point of ring) {
-    sum += point[1];
+function buildRingGeom(ring: LonLat[]): RingGeom {
+  const count = ring.length;
+  const points = new Float64Array(count * 2);
+  const world: Vec2[] = new Array(count);
+  let latSum = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < count; i++) {
+    const point = ring[i]!;
+    const w = lonLatToWorld(point);
+    world[i] = w;
+    points[i * 2] = w[0];
+    points[i * 2 + 1] = w[1];
+    latSum += point[1];
+    cx += w[0];
+    cy += w[1];
   }
-  return sum / ring.length;
+  const unit = worldUnitsPerMetre(latSum / count);
+  const normals = new Float64Array(count * 2);
+  const mids = new Float64Array(count * 2);
+  fillEdges(world, ringArea(world) >= 0, normals, mids);
+  return {
+    points,
+    count,
+    normals,
+    mids,
+    unit,
+    toMetres: 1 / unit,
+    cx: cx / count,
+    cy: cy / count,
+  };
 }
 
-function toWorldRing(ring: LonLat[]): WorldRing {
-  const points = ring.map(lonLatToWorld);
-  return { points, clockwise: ringArea(points) >= 0 };
+function fillEdges(
+  world: Vec2[],
+  clockwise: boolean,
+  normals: Float64Array,
+  mids: Float64Array,
+): void {
+  for (let i = 0; i < world.length; i++) {
+    const a = world[i]!;
+    const b = world[(i + 1) % world.length]!;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const length = Math.hypot(ex, ey);
+    normals[i * 2] = length < 1e-9 ? 0 : (clockwise ? ey : -ey) / length;
+    normals[i * 2 + 1] = length < 1e-9 ? 0 : (clockwise ? -ex : ex) / length;
+    mids[i * 2] = (a[0] + b[0]) / 2;
+    mids[i * 2 + 1] = (a[1] + b[1]) / 2;
+  }
 }
 
-function edgeNormal(edge: Vec2, clockwise: boolean): Vec2 {
-  const length = Math.hypot(edge[0], edge[1]);
-  if (length < 1e-9) {
-    return [0, 0];
+function toLonLatRing(ring: Position[]): LonLat[] {
+  return ring.map((position): LonLat => [position[0], position[1]]);
+}
+
+function polygonRings(rings: Position[][]): LonLat[][] {
+  return rings.flatMap((ring) => footprintRings(toLonLatRing(ring)));
+}
+
+function featurePolygons(feature: GeoJSONFeature): LonLat[][][] {
+  const geometry: GeoJSONGeometry | null = feature.geometry;
+  if (geometry === null) {
+    return [];
   }
-  return clockwise ? [edge[1] / length, -edge[0] / length] : [-edge[1] / length, edge[0] / length];
+  if (geometry.type === 'Polygon') {
+    return [polygonRings(geometry.coordinates)];
+  }
+  if (geometry.type === 'MultiPolygon') {
+    return geometry.coordinates.map(polygonRings);
+  }
+  return [];
+}
+
+function featureGeomsOf(feature: GeoJSONFeature): RingGeom[][] {
+  const hit = featureGeoms.get(feature);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const built = featurePolygons(feature).map((rings) => rings.map(buildRingGeom));
+  featureGeoms.set(feature, built);
+  return built;
+}
+
+function footprintGeomsOf(footprint: Footprint): RingGeom[][] {
+  if (typeof footprint !== 'object' || footprint === null) {
+    return [footprintRings(footprint).map(buildRingGeom)];
+  }
+  const hit = footprintGeoms.get(footprint);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const built = [footprintRings(footprint).map(buildRingGeom)];
+  footprintGeoms.set(footprint, built);
+  return built;
+}
+
+function pick<T>(value: T | undefined, fallback: T): T {
+  return value ?? fallback;
 }
 
 function createSun(options: ExtrudeShadowOptions | false | undefined): Sun | undefined {
@@ -437,19 +655,30 @@ function createLighting(options: ExtrudeLightingOptions | undefined): Lighting |
   };
 }
 
-function pick<T>(value: T | undefined, fallback: T): T {
-  return value ?? fallback;
-}
-
 function resolveLitAmount(frame: Frame, amount: ExtrudeFacadeOptions['litAmount']): number {
   const value = typeof amount === 'function' ? amount(frame) : (amount ?? 0);
   return Math.max(0, Math.min(1, value));
+}
+
+function paneFor(
+  base: readonly [number, number, number, number],
+  variant: number,
+): readonly [number, number, number, number] {
+  const style = variant % 4;
+  if (style === 1) {
+    return [0.05, 0.95, 0.34, 0.88];
+  }
+  if (style === 2) {
+    return [0.22, 0.78, 0.18, 0.8];
+  }
+  return base;
 }
 
 function createFacade(frame: Frame, options: ExtrudeFacadeOptions | undefined): Facade | undefined {
   if (options === undefined) {
     return undefined;
   }
+  const pane = pick(options.pane, [0.18, 0.82, 0.22, 0.78]);
   return {
     floorHeight: pick(options.floorHeight, 3.5),
     bayWidth: pick(options.bayWidth, 3.4),
@@ -458,7 +687,8 @@ function createFacade(frame: Frame, options: ExtrudeFacadeOptions | undefined): 
     litAlt: rgbOf(pick(options.litAlt, '#ffb45e')),
     amount: resolveLitAmount(frame, options.litAmount),
     seed: pick(options.seed, 7),
-    pane: pick(options.pane, [0.18, 0.82, 0.22, 0.78]),
+    pane,
+    paneKey: pane.join(','),
     minPixels: pick(options.minPixels, 18),
   };
 }
@@ -476,538 +706,202 @@ function createFog(options: ExtrudeFogOptions | undefined): Fog | undefined {
   }
   return {
     color: options.color,
+    rgb: rgbOf(options.color),
     near: options.near,
     far: options.far,
     strength: Math.max(0, Math.min(1, options.strength ?? 1)),
   };
 }
 
-function fogAt(context: ExtrudeContext, at: Vec2, toMetres: number): number {
-  const { fog, cameraPos } = context;
-  if (fog === undefined) {
-    return 0;
-  }
-  const distance = Math.hypot(at[0] - cameraPos[0], at[1] - cameraPos[1]) * toMetres;
-  const t = (distance - fog.near) / (fog.far - fog.near);
-  return Math.max(0, Math.min(1, t)) * fog.strength;
-}
-
-function createContext(options: {
-  frame: Frame;
-  camera: Camera3D;
-  sun: Sun | undefined;
-  fog: Fog | undefined;
-  lighting: Lighting | undefined;
-  facade: Facade | undefined;
-  occlusion: ExtrudeOcclusion | undefined;
-}): ExtrudeContext {
-  const viewport = options.frame.size;
-  const basis = cameraBasis(options.camera, viewport);
-  return {
-    frame: options.frame,
-    projector: createProjector3D(options.camera, viewport),
-    point: { x: 0, y: 0, depth: 0 },
-    faces: [],
-    shadows: [],
-    cameraPos: [
-      basis.target[0] - basis.forward[0] * basis.distance,
-      basis.target[1] - basis.forward[1] * basis.distance,
-    ],
-    sun: options.sun,
-    fog: options.fog,
-    lighting: options.lighting,
-    facade: options.facade,
-    occlusion: options.occlusion,
-    variant: 0,
-  };
-}
-
-function projectFace(
-  corners: readonly Point3[],
-  context: ExtrudeContext,
-): { points: number[]; depth: number } | null {
-  const points: number[] = [];
-  let depthSum = 0;
-  for (const corner of corners) {
-    if (!context.projector.project(corner.x, corner.y, corner.z, context.point)) {
-      return null;
-    }
-    points.push(context.point.x, context.point.y);
-    depthSum += context.point.depth;
-  }
-  return { points, depth: depthSum / corners.length };
-}
-
 function styleFor(
   options: ExtrudeOptions | PrismOptions,
-  roof: string,
-  wall: string | undefined,
+  roofText: string,
+  wallText: string | undefined,
 ): SolidStyle {
+  const roof = rgbOf(roofText);
   return {
     roof,
-    wall,
+    wall: wallText === undefined ? undefined : rgbOf(wallText),
     wallAlpha: options.wallAlpha ?? 1,
-    stroke: options.stroke ?? shade(roof, 0.45),
+    stroke: options.stroke === undefined ? shadeRgb(roof, 0.45) : rgbOf(options.stroke),
     lineWidth: options.lineWidth ?? 1,
   };
 }
 
-function wallFactor(sun: Sun, normal: Vec2): number {
-  const dot = normal[0] * sun.light[0] + normal[1] * sun.light[1];
+function wallFactor(sun: Sun, nx: number, ny: number): number {
+  const dot = nx * sun.light[0] + ny * sun.light[1];
   return 0.58 + 0.42 * Math.max(0, dot);
 }
 
-function wallFill(style: SolidStyle, sun: Sun | undefined, normal: Vec2): string {
-  const base = style.wall ?? style.roof;
+function wallFillLegacy(style: SolidStyle, sun: Sun | undefined, nx: number, ny: number): Rgb {
   if (sun === undefined) {
-    return style.wall === undefined ? shade(base, 0.78) : base;
+    return style.wall === undefined ? shadeRgb(style.roof, 0.78) : style.wall;
   }
-  return shade(base, wallFactor(sun, normal));
+  return shadeRgb(style.wall ?? style.roof, wallFactor(sun, nx, ny));
 }
 
-interface ShadeSet {
-  lit: Rgb;
-  shade: Rgb;
-  warm: Rgb;
-}
-
-function mixAt(albedo: Rgb, lighting: Lighting, index: number, terms: [number, number]): number {
-  const skyK = terms[0];
-  const bounceK = terms[1];
-  return albedo[index]! * ((lighting.sky[index]! * skyK + lighting.bounce[index]! * bounceK) / 255);
+function shadeTriple(albedo: Rgb, lighting: Lighting, skyK: number, bounceK: number): Rgb {
+  const out: Rgb = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    out[i] = albedo[i]! * ((lighting.sky[i]! * skyK + lighting.bounce[i]! * bounceK) / 255);
+  }
+  return out;
 }
 
 function litShade(albedo: Rgb, lighting: Lighting, lambert: number): ShadeSet {
-  const term = lighting.gain * Math.max(0, lambert);
-  const sunK = lighting.ambient + term;
+  const sunK = lighting.ambient + lighting.gain * Math.max(0, lambert);
   const amb = lighting.ambient;
   const warmK = lighting.bounceAmount;
   return {
-    lit: [
-      mixAt(albedo, lighting, 0, [sunK, warmK * 0.3]),
-      mixAt(albedo, lighting, 1, [sunK, warmK * 0.3]),
-      mixAt(albedo, lighting, 2, [sunK, warmK * 0.3]),
-    ],
-    shade: [
-      mixAt(albedo, lighting, 0, [amb, 0]),
-      mixAt(albedo, lighting, 1, [amb, 0]),
-      mixAt(albedo, lighting, 2, [amb, 0]),
-    ],
-    warm: [
-      mixAt(albedo, lighting, 0, [amb * 0.55, warmK]),
-      mixAt(albedo, lighting, 1, [amb * 0.55, warmK]),
-      mixAt(albedo, lighting, 2, [amb * 0.55, warmK]),
-    ],
+    lit: shadeTriple(albedo, lighting, sunK, warmK * 0.3),
+    shade: shadeTriple(albedo, lighting, amb, 0),
+    warm: shadeTriple(albedo, lighting, amb * 0.55, warmK),
   };
 }
 
-function lambertOf(lighting: Lighting, normal: Vec2): number {
-  return Math.max(0, normal[0] * lighting.light[0] + normal[1] * lighting.light[1]);
+function fogAt(state: BuildState, x: number, y: number, toMetres: number): number {
+  const fog = state.fog;
+  if (fog === undefined) {
+    return 0;
+  }
+  const distance = Math.hypot(x - state.cameraX, y - state.cameraY) * toMetres;
+  const t = (distance - fog.near) / (fog.far - fog.near);
+  return Math.max(0, Math.min(1, t)) * fog.strength;
 }
 
-function ringCentre(points: readonly Vec2[]): Vec2 {
-  let x = 0;
-  let y = 0;
-  for (const point of points) {
-    x += point[0];
-    y += point[1];
-  }
-  return [x / points.length, y / points.length];
+function isShaded(state: BuildState, x: number, y: number, z: number): boolean {
+  return state.occlusion !== undefined && state.occlusion.shadowed(x, y, z);
 }
 
-function isShaded(context: ExtrudeContext, at: Vec2, z: number): boolean {
-  return context.occlusion !== undefined && context.occlusion.shadowed(at[0], at[1], z);
+function projectPoint(state: BuildState, x: number, y: number, z: number): boolean {
+  const dx = x - state.tx;
+  const dy = y - state.ty;
+  const depth = dx * state.fx + dy * state.fy + z * state.fz + state.distance;
+  if (!(depth > 1e-4)) {
+    out.depth = depth;
+    return false;
+  }
+  const cx = dx * state.rx + dy * state.ry + z * state.rz;
+  const cy = dx * state.ux + dy * state.uy + z * state.uz;
+  const scale = state.focal / depth;
+  const ox = state.halfW + cx * scale - state.rcx;
+  const oy = state.halfH - cy * scale - state.rcy;
+  out.x = state.rcx + ox * state.rollCos - oy * state.rollSin;
+  out.y = state.rcy + ox * state.rollSin + oy * state.rollCos;
+  out.depth = depth;
+  return true;
 }
 
-function pushRoof(solid: SolidInput, ring: WorldRing): void {
-  const corners = ring.points.map((point): Point3 => ({ x: point[0], y: point[1], z: solid.zTop }));
-  const projected = projectFace(corners, solid.context);
-  if (projected === null) {
-    return;
+function pushPoint(state: BuildState, x: number, y: number): void {
+  if (state.pointCount + 2 > state.points.length) {
+    const grown = new Float64Array(state.points.length * 2);
+    grown.set(state.points);
+    state.points = grown;
   }
-  const { style, context } = solid;
-  const centre = ringCentre(ring.points);
-  const fog = fogAt(context, centre, solid.toMetres);
-  const fill = roofFill(solid, centre);
-  context.faces.push({
-    ...projected,
-    fill,
-    stroke: style.stroke,
-    lineWidth: style.lineWidth,
-    alpha: 1,
-    fog,
-  });
+  state.points[state.pointCount++] = x;
+  state.points[state.pointCount++] = y;
 }
 
-function roofFill(solid: SolidInput, centre: Vec2): string {
-  const { style, context } = solid;
-  const lighting = context.lighting;
-  if (lighting === undefined) {
-    return style.roof;
+function pushShadowPoint(state: BuildState, x: number, y: number): void {
+  if (state.shadowPointCount + 2 > state.shadowPoints.length) {
+    const grown = new Float64Array(state.shadowPoints.length * 2);
+    grown.set(state.shadowPoints);
+    state.shadowPoints = grown;
   }
-  const { lit, shade } = litShade(rgbOf(style.roof), lighting, lighting.roof);
-  const shaded = isShaded(context, centre, solid.zTop);
-  return rgbString(shaded ? shade : lit);
+  state.shadowPoints[state.shadowPointCount++] = x;
+  state.shadowPoints[state.shadowPointCount++] = y;
 }
 
-function pushLegacyWall(solid: SolidInput, paint: WallPaint): void {
-  const { style, context } = solid;
-  const fill = wallFill(style, context.sun, paint.normal);
-  context.faces.push({
-    ...paint.projected,
-    fill,
-    stroke: style.lineWidth > 0 ? fill : undefined,
-    lineWidth: Math.min(style.lineWidth, 1),
-    alpha: style.wallAlpha,
-    fog: fogAt(context, paint.mid, solid.toMetres),
-  });
-}
-
-function pushWall(solid: SolidInput, wall: WallInput): void {
-  const edge: Vec2 = [wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]];
-  const normal = edgeNormal(edge, wall.clockwise);
-  const mid: Vec2 = [(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2];
-  const { cameraPos } = solid.context;
-  if ((cameraPos[0] - mid[0]) * normal[0] + (cameraPos[1] - mid[1]) * normal[1] <= 0) {
-    return;
+function allocFace(state: BuildState): FaceRec {
+  if (state.faceCount < state.faces.length) {
+    return state.faces[state.faceCount++]!;
   }
-  const { a, b } = wall;
-  const { zBase, zTop } = solid;
-  const projected = projectFace(
-    [
-      { x: a[0], y: a[1], z: zBase },
-      { x: b[0], y: b[1], z: zBase },
-      { x: b[0], y: b[1], z: zTop },
-      { x: a[0], y: a[1], z: zTop },
-    ],
-    solid.context,
-  );
-  if (projected === null) {
-    return;
-  }
-  const albedo = rgbOf(solid.style.wall ?? solid.style.roof);
-  const paint: WallPaint = { solid, wall, normal, mid, projected, albedo };
-  if (solid.context.lighting === undefined) {
-    pushLegacyWall(solid, paint);
-    return;
-  }
-  pushLitWall(paint);
-}
-
-function pushLitWall(paint: WallPaint): void {
-  const { solid, normal, mid, projected, albedo } = paint;
-  const { context, style } = solid;
-  const lighting = context.lighting!;
-  const lambert = lambertOf(lighting, normal);
-  const colours = litShade(albedo, lighting, lambert);
-  const offset = FACADE_OFFSET_M / solid.toMetres;
-  const shaded = isShaded(
-    context,
-    [mid[0] + normal[0] * offset, mid[1] + normal[1] * offset],
-    (solid.zBase + solid.zTop) / 2,
-  );
-  const top = shaded ? colours.shade : colours.lit;
-  const bottom = shaded ? colours.warm : mixRgbArr(top, colours.shade, lighting.ao);
-  const fog = fogAt(context, mid, solid.toMetres);
-  const detail = buildWallDetail({
-    context,
-    wall: paint.wall,
-    normal,
-    mid,
-    solid,
-    points: projected.points,
-    colours,
-    top,
-    lambert,
-  });
-  const fill = rgbString(top);
-  context.faces.push({
-    ...projected,
-    fill,
-    fillEnd: rgbString(bottom),
-    stroke: style.lineWidth > 0 ? fill : undefined,
-    lineWidth: Math.min(style.lineWidth, 1),
-    alpha: style.wallAlpha,
-    fog,
-    detail,
-  });
-}
-
-function pushWalls(solid: SolidInput, ring: WorldRing): void {
-  const { points, clockwise } = ring;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i]!;
-    const b = points[(i + 1) % points.length]!;
-    pushWall(solid, { a, b, clockwise });
-  }
-}
-
-function cross(o: Vec2, a: Vec2, b: Vec2): number {
-  return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-}
-
-function keepTurn(stack: Vec2[], point: Vec2): void {
-  while (
-    stack.length >= 2 &&
-    cross(stack[stack.length - 2]!, stack[stack.length - 1]!, point) <= 0
-  ) {
-    stack.pop();
-  }
-  stack.push(point);
-}
-
-function convexHull(points: Vec2[]): Vec2[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (sorted.length <= 2) {
-    return sorted;
-  }
-  const lower: Vec2[] = [];
-  for (const point of sorted) {
-    keepTurn(lower, point);
-  }
-  const upper: Vec2[] = [];
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    keepTurn(upper, sorted[i]!);
-  }
-  lower.pop();
-  upper.pop();
-  return [...lower, ...upper];
-}
-
-function pushShadow(solid: SolidInput, ring: WorldRing, sun: Sun): void {
-  const offset = (solid.zTop - solid.zBase) * sun.stretch;
-  const shifted = ring.points.map((point): Vec2 => [
-    point[0] + sun.shadow[0] * offset,
-    point[1] + sun.shadow[1] * offset,
-  ]);
-  const hull = convexHull([...ring.points, ...shifted]);
-  if (hull.length < 3) {
-    return;
-  }
-  const corners = hull.map((point): Point3 => ({ x: point[0], y: point[1], z: solid.zBase }));
-  const projected = projectFace(corners, solid.context);
-  if (projected === null) {
-    return;
-  }
-  solid.context.shadows.push({
-    ...projected,
-    fill: sun.color,
+  const face: FaceRec = {
+    start: 0,
+    count: 0,
+    depth: 0,
+    fill: [0, 0, 0],
+    fillEnd: null,
+    stroke: null,
     lineWidth: 0,
-    alpha: sun.alpha,
-    fog: fogAt(solid.context, ringCentre(hull), solid.toMetres),
-  });
-}
-
-function pushRing(solid: SolidInput, ring: WorldRing): void {
-  pushRoof(solid, ring);
-  pushWalls(solid, ring);
-  const { sun } = solid.context;
-  if (sun !== undefined && solid.zTop > solid.zBase) {
-    pushShadow(solid, ring, sun);
-  }
-}
-
-function pushSolid(input: PushSolidInput): void {
-  if (input.rings.length === 0 || input.height <= 1e-6) {
-    return;
-  }
-  const unit = worldUnitsPerMetre(averageLat(input.rings[0]!));
-  const solid: SolidInput = {
-    context: input.context,
-    style: input.style,
-    zBase: input.base * unit,
-    zTop: (input.base + input.height) * unit,
-    toMetres: 1 / unit,
+    alpha: 1,
+    detail: null,
   };
-  for (const ring of input.rings) {
-    pushRing(solid, toWorldRing(ring));
-  }
+  state.faces.push(face);
+  state.faceCount++;
+  return face;
 }
 
-function traceFace(canvas: CanvasRenderingContext2D, points: number[]): void {
-  canvas.beginPath();
-  canvas.moveTo(points[0]!, points[1]!);
-  for (let i = 2; i < points.length; i += 2) {
-    canvas.lineTo(points[i]!, points[i + 1]!);
+function allocDetail(state: BuildState): DetailRec {
+  if (state.detailCount < state.detailPool.length) {
+    return state.detailPool[state.detailCount++]!;
   }
-  canvas.closePath();
-}
-
-function paintFace(
-  canvas: CanvasRenderingContext2D,
-  face: ExtrudeFace,
-  baseAlpha: number,
-  fog: Fog | undefined,
-): void {
-  traceFace(canvas, face.points);
-  canvas.globalAlpha = baseAlpha * face.alpha;
-  canvas.fillStyle = faceFill(canvas, face, fog);
-  canvas.fill();
-  if (face.stroke !== undefined && face.lineWidth > 0) {
-    canvas.strokeStyle = fog === undefined ? face.stroke : mixRgb(face.stroke, fog.color, face.fog);
-    canvas.lineWidth = face.lineWidth;
-    canvas.stroke();
-  }
-  if (face.detail !== undefined) {
-    canvas.save();
-    traceFace(canvas, face.points);
-    canvas.clip();
-    paintWallDetail(canvas, face.detail);
-    canvas.restore();
-  }
-}
-
-function faceFill(
-  canvas: CanvasRenderingContext2D,
-  face: ExtrudeFace,
-  fog: Fog | undefined,
-): string | CanvasGradient {
-  const first = fog === undefined ? face.fill : mixRgb(face.fill, fog.color, face.fog);
-  if (face.fillEnd === undefined) {
-    return first;
-  }
-  const p = face.points;
-  const topMid: Vec2 = [(p[6]! + p[4]!) / 2, (p[7]! + p[5]!) / 2];
-  const bottomMid: Vec2 = [(p[0]! + p[2]!) / 2, (p[1]! + p[3]!) / 2];
-  const gradient = canvas.createLinearGradient(topMid[0], topMid[1], bottomMid[0], bottomMid[1]);
-  const second = fog === undefined ? face.fillEnd : mixRgb(face.fillEnd, fog.color, face.fog);
-  gradient.addColorStop(0, first);
-  gradient.addColorStop(1, second);
-  return gradient;
-}
-
-function paintPass(
-  canvas: CanvasRenderingContext2D,
-  faces: ExtrudeFace[],
-  baseAlpha: number,
-  fog: Fog | undefined,
-): void {
-  if (faces.length === 0) {
-    return;
-  }
-  faces.sort((a, b) => b.depth - a.depth);
-  for (const face of faces) {
-    paintFace(canvas, face, baseAlpha, fog);
-  }
-}
-
-function paintShadows(context: ExtrudeContext, baseAlpha: number): void {
-  const shadows = context.shadows;
-  const sun = context.sun;
-  if (shadows.length === 0 || sun === undefined) {
-    return;
-  }
-  const canvas = context.frame.ctx;
-  canvas.save();
-  if (sun.blur > 0) {
-    canvas.filter = `blur(${sun.blur}px)`;
-  }
-  canvas.globalAlpha = baseAlpha * sun.alpha;
-  canvas.fillStyle = sun.color;
-  canvas.beginPath();
-  for (const face of shadows) {
-    canvas.moveTo(face.points[0]!, face.points[1]!);
-    for (let i = 2; i < face.points.length; i += 2) {
-      canvas.lineTo(face.points[i]!, face.points[i + 1]!);
-    }
-    canvas.closePath();
-  }
-  canvas.fill();
-  canvas.restore();
-}
-
-function paint(context: ExtrudeContext): void {
-  const canvas = context.frame.ctx;
-  const baseAlpha = canvas.globalAlpha;
-  paintShadows(context, baseAlpha);
-  paintPass(canvas, context.faces, baseAlpha, context.fog);
-}
-
-interface QuadRange {
-  u0: number;
-  u1: number;
-  v0: number;
-  v1: number;
-}
-
-function quadOf(map: (u: number, v: number) => Vec2, range: QuadRange): number[] {
-  const a = map(range.u0, range.v1);
-  const b = map(range.u1, range.v1);
-  const c = map(range.u1, range.v0);
-  const d = map(range.u0, range.v0);
-  return [a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]];
-}
-
-function wallMap(points: number[]): (u: number, v: number) => Vec2 {
-  const x0 = points[0]!;
-  const y0 = points[1]!;
-  const x1 = points[2]!;
-  const y1 = points[3]!;
-  const x2 = points[4]!;
-  const y2 = points[5]!;
-  const x3 = points[6]!;
-  const y3 = points[7]!;
-  const dx1 = x1 - x2;
-  const dx2 = x3 - x2;
-  const dx3 = x0 - x1 + x2 - x3;
-  const dy1 = y1 - y2;
-  const dy2 = y3 - y2;
-  const dy3 = y0 - y1 + y2 - y3;
-  const den = dx1 * dy2 - dx2 * dy1;
-  if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) {
-    return (u, v) => [x0 + (x1 - x0) * u + (x3 - x0) * v, y0 + (y1 - y0) * u + (y3 - y0) * v];
-  }
-  if (Math.abs(den) < 1e-9) {
-    return (u, v) => [x0 + (x1 - x0) * u + (x3 - x0) * v, y0 + (y1 - y0) * u + (y3 - y0) * v];
-  }
-  const g = (dx3 * dy2 - dx2 * dy3) / den;
-  const h = (dx1 * dy3 - dx3 * dy1) / den;
-  const a = x1 - x0 + g * x1;
-  const b = x3 - x0 + h * x3;
-  const d = y1 - y0 + g * y1;
-  const e = y3 - y0 + h * y3;
-  return (u, v) => {
-    const w = g * u + h * v + 1;
-    return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w];
+  const detail: DetailRec = {
+    start: 0,
+    rows: 1,
+    cols: 1,
+    pane: [0.18, 0.82, 0.22, 0.78],
+    litCount: 0,
+    totalCount: 0,
+    order: EMPTY_ORDER,
+    affine: true,
+    x0: 0,
+    y0: 0,
+    ax: 0,
+    ay: 0,
+    bx: 0,
+    by: 0,
+    g: 0,
+    h: 0,
+    a: 0,
+    b: 0,
+    d: 0,
+    e: 0,
+    unlitTop: [0, 0, 0],
+    unlitBottom: [0, 0, 0],
+    lit: [0, 0, 0],
+    litAlt: [0, 0, 0],
+    stripFill: [0, 0, 0],
+    stripAlpha: 0,
+    runs: [],
+    glassGradient: undefined,
+    mullion: [0, 0, 0],
   };
+  state.detailPool.push(detail);
+  state.detailCount++;
+  return detail;
 }
 
-function facadeGrid(
-  input: WallDetailInput,
-  facade: Facade,
-  size: { width: number; height: number },
-): { rows: number; cols: number } | undefined {
-  const span = input.solid.zTop - input.solid.zBase;
-  const heightM = span * input.solid.toMetres;
-  const lengthM =
-    Math.hypot(input.wall.b[0] - input.wall.a[0], input.wall.b[1] - input.wall.a[1]) *
-    input.solid.toMetres;
-  if (heightM <= 0 || lengthM <= 0) {
+function pushFace(input: FacePush): FaceRec | undefined {
+  const { state, start, count } = input;
+  const pts = state.points;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const x = pts[start + i * 2]!;
+    const y = pts[start + i * 2 + 1]!;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  if (maxX < -1 || minX > state.width + 1 || maxY < -1 || minY > state.height + 1) {
+    state.pointCount = start;
     return undefined;
   }
-  const rows = Math.min(
-    Math.max(1, Math.round(heightM / facade.floorHeight)),
-    Math.floor(size.height / CELL_PIXELS),
-  );
-  const cols = Math.min(
-    Math.max(1, Math.round(lengthM / facade.bayWidth)),
-    Math.floor(size.width / CELL_PIXELS),
-  );
-  return rows < 1 ? undefined : { rows, cols: Math.max(1, cols) };
-}
-
-function paneFor(
-  base: readonly [number, number, number, number],
-  variant: number,
-): readonly [number, number, number, number] {
-  const style = variant % 4;
-  if (style === 1) {
-    return [0.05, 0.95, 0.34, 0.88];
-  }
-  if (style === 2) {
-    return [0.22, 0.78, 0.18, 0.8];
-  }
-  return base;
+  const face = allocFace(state);
+  face.start = start;
+  face.count = count;
+  face.depth = input.depth;
+  face.fill = input.fill;
+  face.fillEnd = input.fillEnd;
+  face.stroke = input.stroke;
+  face.lineWidth = input.lineWidth;
+  face.alpha = input.alpha;
+  face.detail = null;
+  return face;
 }
 
 function facadeHash(seed: number, row: number, col: number): number {
@@ -1015,194 +909,957 @@ function facadeHash(seed: number, row: number, col: number): number {
   return raw - Math.floor(raw);
 }
 
-function rowStrips(
-  map: (u: number, v: number) => Vec2,
-  input: WallDetailInput,
-  rows: number,
-  facade: Facade,
-): { strips: number[][]; alpha: number } {
-  const { occlusion, lighting } = input.context;
-  const strips: number[][] = [];
-  if (occlusion === undefined || lighting === undefined || input.lambert <= 0) {
-    return { strips, alpha: 0 };
-  }
-  const span = input.solid.zTop - input.solid.zBase;
-  const offset = FACADE_OFFSET_M / input.solid.toMetres;
-  const nx = input.normal[0] * offset;
-  const ny = input.normal[1] * offset;
-  for (let row = 0; row < rows; row++) {
-    const v = (row + 0.5) / rows;
-    const mx = (input.wall.a[0] + input.wall.b[0]) / 2 + nx;
-    const my = (input.wall.a[1] + input.wall.b[1]) / 2 + ny;
-    if (occlusion.shadowed(mx, my, input.solid.zBase + span * v)) {
-      strips.push(quadOf(map, { u0: 0, u1: 1, v0: row / rows, v1: (row + 1) / rows }));
+function lowerBound(sorted: Float32Array, value: number): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sorted[mid]! < value) {
+      low = mid + 1;
+    } else {
+      high = mid;
     }
   }
-  void facade;
-  return { strips, alpha: 0.72 };
+  return low;
 }
 
-function buildWallDetail(input: WallDetailInput): WallDetail | undefined {
-  const { context } = input;
-  const facade = context.facade;
-  if (facade === undefined) {
-    return undefined;
+interface FacadeKey {
+  seed: number;
+  rows: number;
+  cols: number;
+  paneKey: string;
+}
+
+function matchesState(state: FacadeState, key: FacadeKey): boolean {
+  return (
+    state.seed === key.seed &&
+    state.rows === key.rows &&
+    state.cols === key.cols &&
+    state.paneKey === key.paneKey
+  );
+}
+
+function buildFacadeState(seed: number, rows: number, cols: number, paneKey: string): FacadeState {
+  const total = rows * cols;
+  const hashes = new Float32Array(total);
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      hashes[row * cols + col] = facadeHash(seed, row, col);
+    }
   }
-  const p = input.points;
-  const height = Math.max(Math.abs(p[7]! - p[1]!), Math.abs(p[5]! - p[3]!));
-  const width = Math.max(Math.abs(p[2]! - p[0]!), Math.abs(p[4]! - p[6]!));
-  if (height < facade.minPixels || width < 2) {
-    return undefined;
+  const indices: number[] = new Array(total);
+  for (let i = 0; i < total; i++) {
+    indices[i] = i;
   }
-  const grid = facadeGrid(input, facade, { width, height });
-  if (grid === undefined) {
-    return undefined;
+  indices.sort((a, b) => hashes[a]! - hashes[b]!);
+  const sorted = new Float32Array(total);
+  const order = new Uint16Array(total);
+  for (let i = 0; i < total; i++) {
+    const idx = indices[i]!;
+    sorted[i] = hashes[idx]!;
+    order[i] = idx;
   }
-  const map = wallMap(p);
-  const pane = paneFor(facade.pane, context.variant);
-  const unlit: number[][] = [];
-  const lit: number[][] = [];
-  const litAlt: number[][] = [];
-  const seed = facade.seed + context.variant * 17.31;
-  const amount = Math.min(1, facade.amount * (0.3 + 1.1 * facadeHash(seed, 0.5, 0.5)));
-  for (let row = 0; row < grid.rows; row++) {
-    assignRow({ input, facade, grid, row, pane, map, unlit, lit, litAlt, seed, amount });
+  return { seed, rows, cols, paneKey, sorted, order };
+}
+
+function wallCacheFor(ring: RingGeom, edge: number): WallCache {
+  let cache = ringCaches.get(ring);
+  if (cache === undefined) {
+    cache = { walls: new Array<WallCache | undefined>(ring.count) };
+    ringCaches.set(ring, cache);
   }
-  const bands = rowStrips(map, input, grid.rows, facade);
-  return assembleDetail(input, {
-    unlit,
-    lit,
-    litAlt,
-    strips: bands.strips,
-    stripAlpha: bands.alpha,
+  let wall = cache.walls[edge];
+  if (wall === undefined) {
+    wall = { states: [] };
+    cache.walls[edge] = wall;
+  }
+  return wall;
+}
+
+function facadeStateFor(ring: RingGeom, edge: number, key: FacadeKey): FacadeState {
+  const wall = wallCacheFor(ring, edge);
+  for (const state of wall.states) {
+    if (matchesState(state, key)) {
+      return state;
+    }
+  }
+  const state = buildFacadeState(key.seed, key.rows, key.cols, key.paneKey);
+  wall.states.push(state);
+  if (wall.states.length > MAX_FACADE_STATES) {
+    wall.states.shift();
+  }
+  return state;
+}
+
+function setupDetailMap(detail: DetailRec, pts: Float64Array, start: number): void {
+  const x0 = pts[start]!;
+  const y0 = pts[start + 1]!;
+  const x1 = pts[start + 2]!;
+  const y1 = pts[start + 3]!;
+  const x2 = pts[start + 4]!;
+  const y2 = pts[start + 5]!;
+  const x3 = pts[start + 6]!;
+  const y3 = pts[start + 7]!;
+  detail.x0 = x0;
+  detail.y0 = y0;
+  detail.ax = x1 - x0;
+  detail.ay = y1 - y0;
+  detail.bx = x3 - x0;
+  detail.by = y3 - y0;
+  const dx1 = x1 - x2;
+  const dx2 = x3 - x2;
+  const dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2;
+  const dy2 = y3 - y2;
+  const dy3 = y0 - y1 + y2 - y3;
+  const den = dx1 * dy2 - dx2 * dy1;
+  if ((Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) || Math.abs(den) < 1e-9) {
+    detail.affine = true;
+    return;
+  }
+  detail.affine = false;
+  const g = (dx3 * dy2 - dx2 * dy3) / den;
+  const h = (dx1 * dy3 - dx3 * dy1) / den;
+  detail.g = g;
+  detail.h = h;
+  detail.a = x1 - x0 + g * x1;
+  detail.b = x3 - x0 + h * x3;
+  detail.d = y1 - y0 + g * y1;
+  detail.e = y3 - y0 + h * y3;
+}
+
+function mapX(detail: DetailRec, u: number, v: number): number {
+  if (detail.affine) {
+    return detail.x0 + detail.ax * u + detail.bx * v;
+  }
+  const w = detail.g * u + detail.h * v + 1;
+  return (detail.a * u + detail.b * v + detail.x0) / w;
+}
+
+function mapY(detail: DetailRec, u: number, v: number): number {
+  if (detail.affine) {
+    return detail.y0 + detail.ay * u + detail.by * v;
+  }
+  const w = detail.g * u + detail.h * v + 1;
+  return (detail.d * u + detail.e * v + detail.y0) / w;
+}
+
+function appendQuad(
+  d: string,
+  detail: DetailRec,
+  box: readonly [number, number, number, number],
+): string {
+  const [u0, u1, v0, v1] = box;
+  const ax = mapX(detail, u0, v1);
+  const ay = mapY(detail, u0, v1);
+  const bx = mapX(detail, u1, v1);
+  const by = mapY(detail, u1, v1);
+  const cx = mapX(detail, u1, v0);
+  const cy = mapY(detail, u1, v0);
+  const dx = mapX(detail, u0, v0);
+  const dy = mapY(detail, u0, v0);
+  return `${d}M${fmt(ax)} ${fmt(ay)}L${fmt(bx)} ${fmt(by)}L${fmt(cx)} ${fmt(cy)}L${fmt(dx)} ${fmt(dy)}z`;
+}
+
+function hullCross(o: number, a: number, b: number): number {
+  return (
+    (hullPoints[a * 2]! - hullPoints[o * 2]!) * (hullPoints[b * 2 + 1]! - hullPoints[o * 2 + 1]!) -
+    (hullPoints[a * 2 + 1]! - hullPoints[o * 2 + 1]!) * (hullPoints[b * 2]! - hullPoints[o * 2]!)
+  );
+}
+
+function hullPush(stack: number[], point: number): void {
+  while (
+    stack.length >= 2 &&
+    hullCross(stack[stack.length - 2]!, stack[stack.length - 1]!, point) <= 0
+  ) {
+    stack.pop();
+  }
+  stack.push(point);
+}
+
+function buildHull(ring: RingGeom, sun: Sun, zBase: number, zTop: number): number {
+  const offset = (zTop - zBase) * sun.stretch;
+  const ox = sun.shadow[0] * offset;
+  const oy = sun.shadow[1] * offset;
+  const count = ring.count;
+  const pts = ring.points;
+  hullPoints.length = 0;
+  for (let i = 0; i < count; i++) {
+    hullPoints.push(pts[i * 2]!, pts[i * 2 + 1]!);
+  }
+  for (let i = 0; i < count; i++) {
+    hullPoints.push(pts[i * 2]! + ox, pts[i * 2 + 1]! + oy);
+  }
+  const total = count * 2;
+  hullSorted.length = 0;
+  for (let i = 0; i < total; i++) {
+    hullSorted.push(i);
+  }
+  hullSorted.sort(
+    (a, b) =>
+      hullPoints[a * 2]! - hullPoints[b * 2]! || hullPoints[a * 2 + 1]! - hullPoints[b * 2 + 1]!,
+  );
+  hullLower.length = 0;
+  for (let i = 0; i < total; i++) {
+    hullPush(hullLower, hullSorted[i]!);
+  }
+  hullUpper.length = 0;
+  for (let i = total - 2; i >= 0; i--) {
+    hullPush(hullUpper, hullSorted[i]!);
+  }
+  hullLower.pop();
+  hullUpper.pop();
+  return hullLower.length + hullUpper.length;
+}
+
+function pushHullStack(state: BuildState, stack: number[], zBase: number): boolean {
+  for (const idx of stack) {
+    if (!projectPoint(state, hullPoints[idx * 2]!, hullPoints[idx * 2 + 1]!, zBase)) {
+      return false;
+    }
+    pushShadowPoint(state, out.x, out.y);
+  }
+  return true;
+}
+
+function shadowInView(state: BuildState, start: number, count: number): boolean {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const x = state.shadowPoints[start + i * 2]!;
+    const y = state.shadowPoints[start + i * 2 + 1]!;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  return maxX >= -2 && minX <= state.width + 2 && maxY >= -2 && minY <= state.height + 2;
+}
+
+function pushShadow(state: BuildState, ring: RingGeom, sun: Sun, span: Span): void {
+  if (buildHull(ring, sun, span.zBase, span.zTop) < 3) {
+    return;
+  }
+  const start = state.shadowPointCount;
+  const stacked =
+    pushHullStack(state, hullLower, span.zBase) && pushHullStack(state, hullUpper, span.zBase);
+  const count = state.shadowPointCount - start;
+  if (!stacked || !shadowInView(state, start, count)) {
+    state.shadowPointCount = start;
+    return;
+  }
+  const shadow = state.shadows[state.shadowCount] ?? { start: 0, count: 0 };
+  shadow.start = start;
+  shadow.count = count / 2;
+  if (state.shadowCount === state.shadows.length) {
+    state.shadows.push(shadow);
+  }
+  state.shadowCount++;
+}
+
+function pushRoof(state: BuildState, ring: RingGeom, style: SolidStyle, zTop: number): void {
+  const start = state.pointCount;
+  let depth = 0;
+  for (let i = 0; i < ring.count; i++) {
+    if (!projectPoint(state, ring.points[i * 2]!, ring.points[i * 2 + 1]!, zTop)) {
+      state.pointCount = start;
+      return;
+    }
+    pushPoint(state, out.x, out.y);
+    depth += out.depth;
+  }
+  depth /= ring.count;
+  const fog = fogAt(state, ring.cx, ring.cy, ring.toMetres);
+  let fill = style.roof;
+  const lighting = state.lighting;
+  if (lighting !== undefined) {
+    const shades = litShade(style.roof, lighting, lighting.roof);
+    fill = rounded(isShaded(state, ring.cx, ring.cy, zTop) ? shades.shade : shades.lit);
+  }
+  pushFace({
+    state,
+    start,
+    count: ring.count,
+    depth,
+    fill: fogged(fill, state.fog, fog),
+    fillEnd: null,
+    stroke: style.stroke === undefined ? null : fogged(style.stroke, state.fog, fog),
+    lineWidth: style.lineWidth,
+    alpha: 1,
   });
 }
 
-interface RowInput {
-  input: WallDetailInput;
-  facade: Facade;
-  grid: { rows: number; cols: number };
-  row: number;
-  pane: readonly [number, number, number, number];
-  map: (u: number, v: number) => Vec2;
-  unlit: number[][];
-  lit: number[][];
-  litAlt: number[][];
-  seed: number;
-  amount: number;
+function projectWall(state: BuildState, ring: RingGeom, edge: number, span: Span): number {
+  const { zBase, zTop } = span;
+  const a = edge;
+  const b = (edge + 1) % ring.count;
+  const pts = ring.points;
+  const ax = pts[a * 2]!;
+  const ay = pts[a * 2 + 1]!;
+  const bx = pts[b * 2]!;
+  const by = pts[b * 2 + 1]!;
+  state.depthAcc = 0;
+  const corners: [number, number, number][] = [
+    [ax, ay, zBase],
+    [bx, by, zBase],
+    [bx, by, zTop],
+    [ax, ay, zTop],
+  ];
+  for (const corner of corners) {
+    if (!projectPoint(state, corner[0], corner[1], corner[2])) {
+      return 0;
+    }
+    pushPoint(state, out.x, out.y);
+    state.depthAcc += out.depth;
+  }
+  return state.depthAcc / 4;
 }
 
-function assignRow(row: RowInput): void {
-  const { grid, row: rowIndex, pane, map, seed, amount } = row;
-  const v0 = (rowIndex + pane[2]) / grid.rows;
-  const v1 = (rowIndex + pane[3]) / grid.rows;
-  for (let col = 0; col < grid.cols; col++) {
-    const u0 = (col + pane[0]) / grid.cols;
-    const u1 = (col + pane[1]) / grid.cols;
-    const quad = quadOf(map, { u0, u1, v0, v1 });
-    const pick = facadeHash(seed, rowIndex, col);
-    if (pick < amount) {
-      (pick < amount * 0.62 ? row.lit : row.litAlt).push(quad);
-    } else {
-      row.unlit.push(quad);
+function wallVisible(state: BuildState, ring: RingGeom, edge: number): boolean {
+  const nx = ring.normals[edge * 2]!;
+  const ny = ring.normals[edge * 2 + 1]!;
+  const mx = ring.mids[edge * 2]!;
+  const my = ring.mids[edge * 2 + 1]!;
+  return (state.cameraX - mx) * nx + (state.cameraY - my) * ny > 0;
+}
+
+function pushLegacyWall(input: WallInput): void {
+  const { state, ring, style, edge, zBase, zTop } = input;
+  if (!wallVisible(state, ring, edge)) {
+    return;
+  }
+  const start = state.pointCount;
+  const depth = projectWall(state, ring, edge, { zBase, zTop });
+  if (depth === 0) {
+    state.pointCount = start;
+    return;
+  }
+  const mx = ring.mids[edge * 2]!;
+  const my = ring.mids[edge * 2 + 1]!;
+  const fog = fogAt(state, mx, my, ring.toMetres);
+  const fill = fogged(
+    wallFillLegacy(style, state.sun, ring.normals[edge * 2]!, ring.normals[edge * 2 + 1]!),
+    state.fog,
+    fog,
+  );
+  pushFace({
+    state,
+    start,
+    count: 4,
+    depth,
+    fill,
+    fillEnd: null,
+    stroke: style.lineWidth > 0 ? fill : null,
+    lineWidth: Math.min(style.lineWidth, 1),
+    alpha: style.wallAlpha,
+  });
+}
+
+interface GridInput {
+  face: FaceRec;
+  ring: RingGeom;
+  edge: number;
+  span: Span;
+  facade: Facade;
+  pts: Float64Array;
+}
+
+function detailGridFor(input: GridInput): { rows: number; cols: number } | undefined {
+  const { face, ring, edge, span, facade, pts } = input;
+  const heightSpan = span.zTop - span.zBase;
+  const heightM = heightSpan * ring.toMetres;
+  const next = (edge + 1) % ring.count;
+  const lengthM =
+    Math.hypot(
+      ring.points[next * 2]! - ring.points[edge * 2]!,
+      ring.points[next * 2 + 1]! - ring.points[edge * 2 + 1]!,
+    ) * ring.toMetres;
+  if (heightM <= 0 || lengthM <= 0) {
+    return undefined;
+  }
+  const s = face.start;
+  const height = Math.max(Math.abs(pts[s + 7]! - pts[s + 1]!), Math.abs(pts[s + 5]! - pts[s + 3]!));
+  const width = Math.max(Math.abs(pts[s + 2]! - pts[s]!), Math.abs(pts[s + 4]! - pts[s + 6]!));
+  if (height < facade.minPixels || width < 2) {
+    return undefined;
+  }
+  const rows = Math.min(
+    Math.max(1, Math.round(heightM / facade.floorHeight)),
+    Math.floor(height / CELL_PIXELS),
+  );
+  const cols = Math.min(
+    Math.max(1, Math.round(lengthM / facade.bayWidth)),
+    Math.floor(width / CELL_PIXELS),
+  );
+  return rows < 1 ? undefined : { rows, cols: Math.max(1, cols) };
+}
+
+function stripsEnabled(state: BuildState, lambert: number): boolean {
+  return state.occlusion !== undefined && state.lighting !== undefined && lambert > 0;
+}
+
+function recordRun(runs: number[], runStart: number, row: number, shadowed: boolean): number {
+  if (shadowed) {
+    return runStart < 0 ? row : runStart;
+  }
+  if (runStart < 0) {
+    return runStart;
+  }
+  runs.push(runStart, row);
+  return -1;
+}
+
+function detailStrips(detail: DetailRec, input: DetailInput): void {
+  const { state, ring, zBase, zTop, normalX, normalY, midX, midY, lambert } = input;
+  detail.runs.length = 0;
+  if (!stripsEnabled(state, lambert)) {
+    return;
+  }
+  const offset = FACADE_OFFSET_M / ring.toMetres;
+  const mx = midX + normalX * offset;
+  const my = midY + normalY * offset;
+  const span = zTop - zBase;
+  const rows = detail.rows;
+  const occlusion = state.occlusion!;
+  let runStart = -1;
+  for (let row = 0; row < rows; row++) {
+    const z = zBase + span * ((row + 0.5) / rows);
+    runStart = recordRun(detail.runs, runStart, row, occlusion.shadowed(mx, my, z));
+  }
+  if (runStart >= 0) {
+    detail.runs.push(runStart, rows);
+  }
+}
+
+function detailColours(detail: DetailRec, input: DetailInput): void {
+  const { state, colours, topColour, fog } = input;
+  const facade = state.facade!;
+  const fogRgb = state.fog === undefined ? undefined : state.fog.rgb;
+  const blend = (c: Rgb): Rgb => (fogRgb === undefined ? c : mixRgbArr(c, fogRgb, fog));
+  detail.unlitTop = rounded(blend(mixRgbArr(facade.glass, topColour, 0.1)));
+  detail.unlitBottom = rounded(blend(mixRgbArr(facade.glass, colours.shade, 0.26)));
+  detail.lit = rounded(blend(facade.lit));
+  detail.litAlt = rounded(blend(facade.litAlt));
+  detail.stripFill = rounded(blend(mixRgbArr(colours.shade, [8, 12, 22], 0.35)));
+  detail.stripAlpha = 0.72 * (1 - fog * 0.85);
+}
+
+function detailLitState(detail: DetailRec, input: DetailInput): void {
+  const { state, ring, edge } = input;
+  const facade = state.facade!;
+  const seed = facade.seed + state.variant * 17.31;
+  const amount = Math.min(1, facade.amount * (0.3 + 1.1 * facadeHash(seed, 0.5, 0.5)));
+  if (amount <= 0) {
+    detail.order = EMPTY_ORDER;
+    detail.litCount = 0;
+    detail.totalCount = 0;
+    return;
+  }
+  const facadeState = facadeStateFor(ring, edge, {
+    seed,
+    rows: detail.rows,
+    cols: detail.cols,
+    paneKey: facade.paneKey,
+  });
+  detail.order = facadeState.order;
+  detail.litCount = lowerBound(facadeState.sorted, amount * 0.62);
+  detail.totalCount = lowerBound(facadeState.sorted, amount);
+}
+
+function detailGradients(detail: DetailRec, face: FaceRec, input: DetailInput): void {
+  const pts = input.state.points;
+  const s = face.start;
+  const topX = (pts[s + 6]! + pts[s + 4]!) / 2;
+  const topY = (pts[s + 7]! + pts[s + 5]!) / 2;
+  const bottomX = (pts[s]! + pts[s + 2]!) / 2;
+  const bottomY = (pts[s + 1]! + pts[s + 3]!) / 2;
+  const ctx = input.state.ctx;
+  const glass = ctx.createLinearGradient(topX, topY, bottomX, bottomY);
+  glass.addColorStop(0, rgbString(detail.unlitTop));
+  glass.addColorStop(1, rgbString(detail.unlitBottom));
+  detail.glassGradient = glass;
+  const end = face.fillEnd ?? face.fill;
+  detail.mullion = rounded([
+    (face.fill[0] + end[0]) / 2,
+    (face.fill[1] + end[1]) / 2,
+    (face.fill[2] + end[2]) / 2,
+  ]);
+}
+
+function buildDetail(face: FaceRec, input: DetailInput): DetailRec | undefined {
+  const { state, ring, edge, zBase, zTop } = input;
+  const facade = state.facade;
+  if (facade === undefined) {
+    return undefined;
+  }
+  const geometry = detailGridFor({
+    face,
+    ring,
+    edge,
+    span: { zBase, zTop },
+    facade,
+    pts: state.points,
+  });
+  if (geometry === undefined) {
+    return undefined;
+  }
+  const detail = allocDetail(state);
+  detail.start = face.start;
+  detail.rows = geometry.rows;
+  detail.cols = geometry.cols;
+  detail.pane = paneFor(facade.pane, state.variant);
+  setupDetailMap(detail, state.points, face.start);
+  detailColours(detail, input);
+  detailStrips(detail, input);
+  detailLitState(detail, input);
+  detailGradients(detail, face, input);
+  return detail;
+}
+
+interface WallPaint {
+  nx: number;
+  ny: number;
+  mx: number;
+  my: number;
+  colours: ShadeSet;
+  top: Rgb;
+  bottom: Rgb;
+  lambert: number;
+  fog: number;
+}
+
+function litWallPaint(input: WallInput): WallPaint {
+  const { state, ring, style, edge, zBase, zTop } = input;
+  const nx = ring.normals[edge * 2]!;
+  const ny = ring.normals[edge * 2 + 1]!;
+  const mx = ring.mids[edge * 2]!;
+  const my = ring.mids[edge * 2 + 1]!;
+  const lighting = state.lighting!;
+  const lambert = Math.max(0, nx * lighting.light[0] + ny * lighting.light[1]);
+  const colours = litShade(style.wall ?? style.roof, lighting, lambert);
+  const offset = FACADE_OFFSET_M / ring.toMetres;
+  const shaded = isShaded(state, mx + nx * offset, my + ny * offset, (zBase + zTop) / 2);
+  const top = shaded ? colours.shade : colours.lit;
+  const bottom = shaded ? colours.warm : mixRgbArr(top, colours.shade, lighting.ao);
+  const fog = fogAt(state, mx, my, ring.toMetres);
+  return { nx, ny, mx, my, colours, top, bottom, lambert, fog };
+}
+
+function attachDetail(face: FaceRec, input: WallInput, paint: WallPaint): void {
+  const { state, ring, edge, zBase, zTop } = input;
+  face.detail =
+    buildDetail(face, {
+      state,
+      face,
+      ring,
+      edge,
+      zBase,
+      zTop,
+      normalX: paint.nx,
+      normalY: paint.ny,
+      midX: paint.mx,
+      midY: paint.my,
+      colours: paint.colours,
+      topColour: paint.top,
+      lambert: paint.lambert,
+      fog: paint.fog,
+    }) ?? null;
+}
+
+function pushLitWall(input: WallInput): void {
+  const { state, ring, style, edge, zBase, zTop } = input;
+  if (!wallVisible(state, ring, edge)) {
+    return;
+  }
+  const start = state.pointCount;
+  const depth = projectWall(state, ring, edge, { zBase, zTop });
+  if (depth === 0) {
+    state.pointCount = start;
+    return;
+  }
+  const paint = litWallPaint(input);
+  const fill = fogged(paint.top, state.fog, paint.fog);
+  const face = pushFace({
+    state,
+    start,
+    count: 4,
+    depth,
+    fill,
+    fillEnd: fogged(paint.bottom, state.fog, paint.fog),
+    stroke: style.lineWidth > 0 ? fill : null,
+    lineWidth: Math.min(style.lineWidth, 1),
+    alpha: style.wallAlpha,
+  });
+  if (face !== undefined) {
+    attachDetail(face, input, paint);
+  }
+}
+
+interface SolidPush {
+  state: BuildState;
+  rings: RingGeom[];
+  style: SolidStyle;
+  base: number;
+  height: number;
+}
+
+function pushSolid(input: SolidPush): void {
+  const { state, rings, style, base, height } = input;
+  if (rings.length === 0 || height <= 1e-6) {
+    return;
+  }
+  for (const ring of rings) {
+    const span: Span = { zBase: base * ring.unit, zTop: (base + height) * ring.unit };
+    pushRoof(state, ring, style, span.zTop);
+    for (let edge = 0; edge < ring.count; edge++) {
+      const wall: WallInput = { state, ring, style, edge, zBase: span.zBase, zTop: span.zTop };
+      if (state.lighting === undefined) {
+        pushLegacyWall(wall);
+      } else {
+        pushLitWall(wall);
+      }
+    }
+    if (state.sun !== undefined && span.zTop > span.zBase) {
+      pushShadow(state, ring, state.sun, span);
     }
   }
 }
 
-function assembleDetail(
-  input: WallDetailInput,
-  parts: {
-    unlit: number[][];
-    lit: number[][];
-    litAlt: number[][];
-    strips: number[][];
-    stripAlpha: number;
-  },
-): WallDetail {
-  const { context, colours, points, top: topColour } = input;
-  const facade = context.facade!;
-  const fog = fogAt(context, input.mid, input.solid.toMetres);
-  const fogRgb = context.fog === undefined ? undefined : rgbOf(context.fog.color);
-  const blend = (c: Rgb): Rgb => (fogRgb === undefined ? c : mixRgbArr(c, fogRgb, fog));
-  const top: Vec2 = [(points[6]! + points[4]!) / 2, (points[7]! + points[5]!) / 2];
-  const bottom: Vec2 = [(points[0]! + points[2]!) / 2, (points[1]! + points[3]!) / 2];
-  const unlitTop = mixRgbArr(facade.glass, topColour, 0.1);
-  const unlitBottom = mixRgbArr(facade.glass, colours.shade, 0.26);
+function faceSvg(state: BuildState, face: FaceRec): string {
+  const pts = state.points;
+  const s = face.start;
+  let d = `M${fmt(pts[s]!)} ${fmt(pts[s + 1]!)}`;
+  for (let i = 1; i < face.count; i++) {
+    d += `L${fmt(pts[s + i * 2]!)} ${fmt(pts[s + i * 2 + 1]!)}`;
+  }
+  return `${d}z`;
+}
+
+function glassSvg(detail: DetailRec): string {
+  const { rows, cols, pane } = detail;
+  const u0 = pane[0] / cols;
+  const u1 = (cols - 1 + pane[1]) / cols;
+  let d = '';
+  for (let row = 0; row < rows; row++) {
+    d = appendQuad(d, detail, [u0, u1, (row + pane[2]) / rows, (row + pane[3]) / rows]);
+  }
+  return d;
+}
+
+function mullionSvg(detail: DetailRec): string {
+  const { rows, cols, pane } = detail;
+  if (cols < 2) {
+    return '';
+  }
+  const v0 = pane[2] / rows;
+  const v1 = (rows - 1 + pane[3]) / rows;
+  let d = '';
+  for (let col = 1; col < cols; col++) {
+    d = appendQuad(d, detail, [(col - 1 + pane[1]) / cols, (col + pane[0]) / cols, v0, v1]);
+  }
+  return d;
+}
+
+function stripGaps(d: string, detail: DetailRec, r0: number, r1: number): string {
+  const { rows, pane } = detail;
+  d = appendQuad(d, detail, [0, 1, r0 / rows, (r0 + pane[2]) / rows]);
+  for (let row = r0; row < r1 - 1; row++) {
+    d = appendQuad(d, detail, [0, 1, (row + pane[3]) / rows, (row + 1 + pane[2]) / rows]);
+  }
+  return appendQuad(d, detail, [0, 1, (r1 - 1 + pane[3]) / rows, r1 / rows]);
+}
+
+function stripColumns(d: string, detail: DetailRec, r0: number, r1: number): string {
+  const { rows, cols, pane } = detail;
+  const v0 = r0 / rows;
+  const v1 = r1 / rows;
+  d = appendQuad(d, detail, [0, pane[0] / cols, v0, v1]);
+  for (let col = 1; col < cols; col++) {
+    d = appendQuad(d, detail, [(col - 1 + pane[1]) / cols, (col + pane[0]) / cols, v0, v1]);
+  }
+  return appendQuad(d, detail, [(cols - 1 + pane[1]) / cols, 1, v0, v1]);
+}
+
+function stripsSvg(detail: DetailRec): string {
+  let d = '';
+  for (let r = 0; r < detail.runs.length; r += 2) {
+    const r0 = detail.runs[r]!;
+    const r1 = detail.runs[r + 1]!;
+    d = stripGaps(d, detail, r0, r1);
+    d = stripColumns(d, detail, r0, r1);
+  }
+  return d;
+}
+
+function litSvg(detail: DetailRec, from: number, to: number): string {
+  const { rows, cols, pane } = detail;
+  let d = '';
+  for (let i = from; i < to; i++) {
+    const idx = detail.order[i]!;
+    const row = (idx / cols) | 0;
+    const col = idx - row * cols;
+    d = appendQuad(d, detail, [
+      (col + pane[0]) / cols,
+      (col + pane[1]) / cols,
+      (row + pane[2]) / rows,
+      (row + pane[3]) / rows,
+    ]);
+  }
+  return d;
+}
+
+function fillSvg(ctx: CanvasRenderingContext2D, svg: string, fill: string | CanvasGradient): void {
+  if (svg.length === 0) {
+    return;
+  }
+  const Ctor = pathCtorOf();
+  if (Ctor === undefined) {
+    return;
+  }
+  ctx.fillStyle = fill;
+  ctx.fill(new Ctor(svg));
+}
+
+function paintDetail(state: BuildState, face: FaceRec, detail: DetailRec, baseAlpha: number): void {
+  const ctx = state.ctx;
+  fillSvg(ctx, glassSvg(detail), detail.glassGradient!);
+  fillSvg(ctx, mullionSvg(detail), rgbString(detail.mullion));
+  if (detail.runs.length > 0) {
+    ctx.globalAlpha = baseAlpha * face.alpha * detail.stripAlpha;
+    fillSvg(ctx, stripsSvg(detail), rgbString(detail.stripFill));
+    ctx.globalAlpha = baseAlpha * face.alpha;
+  }
+  if (detail.litCount > 0) {
+    fillSvg(ctx, litSvg(detail, 0, detail.litCount), rgbString(detail.lit));
+  }
+  if (detail.totalCount > detail.litCount) {
+    fillSvg(ctx, litSvg(detail, detail.litCount, detail.totalCount), rgbString(detail.litAlt));
+  }
+}
+
+function faceFill(
+  ctx: CanvasRenderingContext2D,
+  state: BuildState,
+  face: FaceRec,
+): string | CanvasGradient {
+  if (face.fillEnd === null) {
+    return rgbString(face.fill);
+  }
+  const pts = state.points;
+  const s = face.start;
+  const gradient = ctx.createLinearGradient(
+    (pts[s + 6]! + pts[s + 4]!) / 2,
+    (pts[s + 7]! + pts[s + 5]!) / 2,
+    (pts[s]! + pts[s + 2]!) / 2,
+    (pts[s + 1]! + pts[s + 3]!) / 2,
+  );
+  gradient.addColorStop(0, rgbString(face.fill));
+  gradient.addColorStop(1, rgbString(face.fillEnd));
+  return gradient;
+}
+
+function paintFace(state: BuildState, face: FaceRec, baseAlpha: number): void {
+  const ctx = state.ctx;
+  const Ctor = pathCtorOf();
+  if (Ctor === undefined) {
+    return;
+  }
+  const path = new Ctor(faceSvg(state, face));
+  ctx.globalAlpha = baseAlpha * face.alpha;
+  ctx.fillStyle = faceFill(ctx, state, face);
+  ctx.fill(path);
+  if (face.stroke !== null && face.lineWidth > 0) {
+    ctx.strokeStyle = rgbString(face.stroke);
+    ctx.lineWidth = face.lineWidth;
+    ctx.stroke(path);
+  }
+  if (face.detail !== null) {
+    paintDetail(state, face, face.detail, baseAlpha);
+  }
+}
+
+const SHADOW_SCALE = 4;
+let shadowMask: { surface: OffscreenSurface; width: number; height: number } | undefined;
+
+function shadowMaskFor(
+  width: number,
+  height: number,
+): { surface: OffscreenSurface; width: number; height: number } | undefined {
+  const w = Math.max(1, Math.ceil(width / SHADOW_SCALE));
+  const h = Math.max(1, Math.ceil(height / SHADOW_SCALE));
+  if (shadowMask !== undefined && shadowMask.width === w && shadowMask.height === h) {
+    return shadowMask;
+  }
+  const surface = createOffscreenSurface(w, h);
+  if (surface === undefined) {
+    return undefined;
+  }
+  shadowMask = { surface, width: w, height: h };
+  return shadowMask;
+}
+
+function shadowSvg(state: BuildState, scale: number): string {
+  const pts = state.shadowPoints;
+  let d = '';
+  for (let k = 0; k < state.shadowCount; k++) {
+    const shadow = state.shadows[k]!;
+    const s = shadow.start;
+    d += `M${fmt(pts[s]! * scale)} ${fmt(pts[s + 1]! * scale)}`;
+    for (let i = 1; i < shadow.count; i++) {
+      d += `L${fmt(pts[s + i * 2]! * scale)} ${fmt(pts[s + i * 2 + 1]! * scale)}`;
+    }
+    d += 'z';
+  }
+  return d;
+}
+
+function paintShadows(state: BuildState, baseAlpha: number): void {
+  const sun = state.sun;
+  const Ctor = pathCtorOf();
+  if (state.shadowCount === 0 || sun === undefined || Ctor === undefined) {
+    return;
+  }
+  const scale = 1 / SHADOW_SCALE;
+  const path = new Ctor(shadowSvg(state, scale));
+  const mask = shadowMaskFor(state.width, state.height);
+  if (mask === undefined) {
+    return;
+  }
+  const mctx = mask.surface.ctx;
+  mctx.clearRect(0, 0, mask.width, mask.height);
+  mctx.save();
+  if (sun.blur > 0) {
+    mctx.filter = `blur(${sun.blur * scale}px)`;
+  }
+  mctx.globalAlpha = sun.alpha;
+  mctx.fillStyle = sun.color;
+  mctx.fill(path);
+  mctx.restore();
+  const ctx = state.ctx;
+  ctx.save();
+  ctx.globalAlpha = baseAlpha;
+  ctx.drawImage(
+    mask.surface.canvas,
+    0,
+    0,
+    mask.width,
+    mask.height,
+    0,
+    0,
+    state.width,
+    state.height,
+  );
+  ctx.restore();
+}
+
+function paint(state: BuildState, baseAlpha: number): void {
+  paintShadows(state, baseAlpha);
+  const order = state.order;
+  order.length = state.faceCount;
+  for (let i = 0; i < state.faceCount; i++) {
+    order[i] = state.faces[i]!;
+  }
+  order.sort((a, b) => b.depth - a.depth);
+  for (const face of order) {
+    paintFace(state, face, baseAlpha);
+  }
+  state.ctx.globalAlpha = baseAlpha;
+}
+
+interface ViewState {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  tx: number;
+  ty: number;
+  fx: number;
+  fy: number;
+  fz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  ux: number;
+  uy: number;
+  uz: number;
+  distance: number;
+  focal: number;
+  halfW: number;
+  halfH: number;
+  rollCos: number;
+  rollSin: number;
+  rcx: number;
+  rcy: number;
+  cameraX: number;
+  cameraY: number;
+}
+
+function projectionState(
+  frame: Frame,
+  basis: ReturnType<typeof cameraBasis>,
+  roll: number,
+): ViewState {
   return {
-    strips: parts.strips,
-    unlit: parts.unlit,
-    lit: parts.lit,
-    litAlt: parts.litAlt,
-    unlitTop: blend(unlitTop),
-    unlitBottom: blend(unlitBottom),
-    litFill: blend(facade.lit),
-    litAltFill: blend(facade.litAlt),
-    stripFill: blend(mixRgbArr(colours.shade, [8, 12, 22], 0.35)),
-    stripAlpha: parts.stripAlpha * (1 - fog * 0.85),
-    top,
-    bottom,
+    ctx: frame.ctx,
+    width: frame.width,
+    height: frame.height,
+    tx: basis.target[0],
+    ty: basis.target[1],
+    fx: basis.forward[0],
+    fy: basis.forward[1],
+    fz: basis.forward[2],
+    rx: basis.right[0],
+    ry: basis.right[1],
+    rz: basis.right[2],
+    ux: basis.up[0],
+    uy: basis.up[1],
+    uz: basis.up[2],
+    distance: basis.distance,
+    focal: basis.focal,
+    halfW: frame.width / 2,
+    halfH: frame.height / 2,
+    rollCos: Math.cos(roll),
+    rollSin: Math.sin(roll),
+    rcx: frame.width / 2,
+    rcy: frame.height / 2,
+    cameraX: basis.target[0] - basis.forward[0] * basis.distance,
+    cameraY: basis.target[1] - basis.forward[1] * basis.distance,
   };
 }
 
-function fillQuads(
-  canvas: CanvasRenderingContext2D,
-  quads: number[][],
-  fill: string | CanvasGradient,
-  alpha: number,
-): void {
-  if (quads.length === 0) {
-    return;
-  }
-  canvas.beginPath();
-  for (const q of quads) {
-    canvas.moveTo(q[0]!, q[1]!);
-    canvas.lineTo(q[2]!, q[3]!);
-    canvas.lineTo(q[4]!, q[5]!);
-    canvas.lineTo(q[6]!, q[7]!);
-    canvas.closePath();
-  }
-  canvas.save();
-  canvas.globalAlpha *= alpha;
-  canvas.fillStyle = fill;
-  canvas.fill();
-  canvas.restore();
+function viewState(frame: Frame, camera: Camera3D, roll: number): ViewState {
+  return projectionState(frame, cameraBasis(camera, frame.size), roll);
 }
 
-function paintWallDetail(canvas: CanvasRenderingContext2D, detail: WallDetail): void {
-  fillQuads(canvas, detail.strips, rgbString(detail.stripFill), detail.stripAlpha);
-  const gradient = canvas.createLinearGradient(
-    detail.top[0],
-    detail.top[1],
-    detail.bottom[0],
-    detail.bottom[1],
-  );
-  gradient.addColorStop(0, rgbString(detail.unlitTop));
-  gradient.addColorStop(1, rgbString(detail.unlitBottom));
-  fillQuads(canvas, detail.unlit, gradient, 1);
-  fillQuads(canvas, detail.lit, rgbString(detail.litFill), 1);
-  fillQuads(canvas, detail.litAlt, rgbString(detail.litAltFill), 1);
-}
-
-function toLonLatRing(ring: Position[]): LonLat[] {
-  return ring.map((position): LonLat => [position[0], position[1]]);
-}
-
-function polygonRings(rings: Position[][]): LonLat[][] {
-  return rings.flatMap((ring) => footprintRings(toLonLatRing(ring)));
-}
-
-function featurePolygons(feature: GeoJSONFeature): LonLat[][][] {
-  const geometry: GeoJSONGeometry | null = feature.geometry;
-  if (geometry === null) {
-    return [];
-  }
-  if (geometry.type === 'Polygon') {
-    return [polygonRings(geometry.coordinates)];
-  }
-  if (geometry.type === 'MultiPolygon') {
-    return geometry.coordinates.map(polygonRings);
-  }
-  return [];
+function createState(
+  frame: Frame,
+  camera: Camera3D,
+  options: ExtrudeOptions | PrismOptions,
+): BuildState {
+  const roll = 'roll' in options && typeof options.roll === 'number' ? options.roll : 0;
+  return {
+    ...viewState(frame, camera, roll),
+    sun: createSun(options.shadows),
+    fog: createFog(options.fog),
+    lighting: 'lighting' in options ? createLighting(options.lighting) : undefined,
+    facade: 'facade' in options ? createFacade(frame, options.facade) : undefined,
+    occlusion: 'occlusion' in options ? options.occlusion : undefined,
+    variant: 0,
+    points: new Float64Array(4096),
+    pointCount: 0,
+    faces: [],
+    faceCount: 0,
+    shadows: [],
+    shadowCount: 0,
+    shadowPoints: new Float64Array(1024),
+    shadowPointCount: 0,
+    detailPool: [],
+    detailCount: 0,
+    order: [],
+    depthAcc: 0,
+  };
 }
 
 function toFeatures(data: GeoJSON): GeoJSONFeature[] {
@@ -1217,40 +1874,23 @@ function toFeatures(data: GeoJSON): GeoJSONFeature[] {
 
 export function drawPrism(frame: Frame, options: PrismOptions): void {
   const camera = resolveCamera(frame, options.camera3d);
-  const context = createContext({
-    frame,
-    camera,
-    sun: createSun(options.shadows),
-    fog: createFog(options.fog),
-    lighting: undefined,
-    facade: undefined,
-    occlusion: undefined,
-  });
-  pushSolid({
-    context,
-    rings: footprintRings(options.base),
-    style: styleFor(options, options.roof ?? frame.theme.accent, options.wall),
-    base: 0,
-    height: options.height,
-  });
-  paint(context);
+  const state = createState(frame, camera, options);
+  const baseAlpha = frame.ctx.globalAlpha;
+  const style = styleFor(options, options.roof ?? frame.theme.accent, options.wall);
+  for (const rings of footprintGeomsOf(options.base)) {
+    pushSolid({ state, rings, style, base: 0, height: options.height });
+  }
+  paint(state, baseAlpha);
 }
 
 export function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void {
   const camera = resolveCamera(frame, options.camera3d);
-  const context = createContext({
-    frame,
-    camera,
-    sun: createSun(options.shadows),
-    fog: createFog(options.fog),
-    lighting: createLighting(options.lighting),
-    facade: createFacade(frame, options.facade),
-    occlusion: options.occlusion,
-  });
+  const state = createState(frame, camera, options);
+  const baseAlpha = frame.ctx.globalAlpha;
   let index = 0;
   for (const feature of toFeatures(data)) {
     index++;
-    context.variant = index;
+    state.variant = index;
     const height = resolveHeight(feature, options.height);
     const base = resolveBase(feature, options.base);
     const style = styleFor(
@@ -1258,9 +1898,9 @@ export function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions
       resolveRoof(frame, feature, options.roof),
       resolveWall(feature, options.wall),
     );
-    for (const rings of featurePolygons(feature)) {
-      pushSolid({ context, rings, style, base, height });
+    for (const rings of featureGeomsOf(feature)) {
+      pushSolid({ state, rings, style, base, height });
     }
   }
-  paint(context);
+  paint(state, baseAlpha);
 }

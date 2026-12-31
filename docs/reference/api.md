@@ -462,18 +462,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/extrude.ts`
 
-- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1239)
-- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1218)
-- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L60)
-- `interface ExtrudeFacadeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L44)
-- `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L25)
-- `interface ExtrudeLightingOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L32)
-- `interface ExtrudeOcclusion` — [src](../../packages/renderer/src/draw/extrude.ts#L56)
-- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L62)
-- `interface ExtrudeShadowOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L17)
-- `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L15)
-- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L258)
-- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L78)
+- `function drawExtrude(frame: Frame, data: GeoJSON, options: ExtrudeOptions = {}): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1886)
+- `function drawPrism(frame: Frame, options: PrismOptions): void` — [src](../../packages/renderer/src/draw/extrude.ts#L1875)
+- `type ExtrudeCamera` — [src](../../packages/renderer/src/draw/extrude.ts#L61)
+- `interface ExtrudeFacadeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L45)
+- `interface ExtrudeFogOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L26)
+- `interface ExtrudeLightingOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L33)
+- `interface ExtrudeOcclusion` — [src](../../packages/renderer/src/draw/extrude.ts#L57)
+- `interface ExtrudeOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L63)
+- `interface ExtrudeShadowOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L18)
+- `type Footprint` — [src](../../packages/renderer/src/draw/extrude.ts#L16)
+- `function footprintRings(footprint: Footprint): LonLat[][]` — [src](../../packages/renderer/src/draw/extrude.ts#L392)
+- `interface PrismOptions` — [src](../../packages/renderer/src/draw/extrude.ts#L80)
 
 ### `packages/renderer/src/draw/globe-raster.ts`
 
@@ -580,7 +580,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/sunfield.ts`
 
-- `function buildHeightField( buildings: HeightFieldBuilding[], options: HeightFieldOptions = {}): HeightField` — [src](../../packages/renderer/src/draw/sunfield.ts#L192)
+- `function buildHeightField( buildings: HeightFieldBuilding[], options: HeightFieldOptions = {}): HeightField` — [src](../../packages/renderer/src/draw/sunfield.ts#L247)
 - `interface HeightField` — [src](../../packages/renderer/src/draw/sunfield.ts#L24)
 - `interface HeightFieldBuilding` — [src](../../packages/renderer/src/draw/sunfield.ts#L6)
 - `interface HeightFieldOptions` — [src](../../packages/renderer/src/draw/sunfield.ts#L11)
