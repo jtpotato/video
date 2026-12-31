@@ -27,6 +27,7 @@ straight from `package.json`.
 | `test:renderer` | Run fixture tests (no Skia or video caches) | `bun test --parallel tests` |
 | `check` | Parallel lint, typecheck, and tests | `bun scripts/time.ts check -- bun run --parallel lint typecheck test` |
 | `check:changed` | Fast check limited to changed files | `bun run --parallel lint typecheck test:changed` |
+| `help` | Print repo scripts, workflow commands, CLI --help paths, and references | `bun scripts/help.ts` |
 | `ci:github` | GitHub CI: build packages, lint, typecheck, fixture tests | `bun scripts/time.ts ci:github -- "bun run build:renderer && bun run --parallel lint:renderer typecheck:renderer test:renderer"` |
 | `ci:local` | Full local CI: build, lint, typecheck, tests | `bun scripts/time.ts ci:local -- "bun run build && bun run --parallel lint typecheck test"` |
 | `new` | Scaffold videos/<name> with package, scenes.json, starter scene | `bun packages/renderer/src/host/cli.ts init` |
@@ -36,13 +37,16 @@ straight from `package.json`.
 | `data:clean` | Remove gitignored dataset caches under src/data/ | `bun packages/data/src/host/cli.ts clean` |
 | `dev` | Serve a live browser preview for a project | `bun scripts/run-videos.ts dev` |
 | `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
-| `verify` | Check sampled frames and write a contact sheet | `bun scripts/time.ts verify -- bun scripts/run-videos.ts verify` |
+| `smoke` | Fast render smoke for named or changed scenes (no sweep, probe, or QA) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |
+| `verify` | Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke | `bun scripts/time.ts verify -- bun scripts/verify.ts` |
 | `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |
 | `demo:list` | List demo projects from demos.json | `bun scripts/run-videos.ts --list --demos` |
 | `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree | `bun scripts/demo-cache.ts` |
 | `demo:dev` | Serve a live preview for a demo project | `bun scripts/run-videos.ts dev --demos` |
 | `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
-| `demo:verify` | Check demo frames and write contact sheets | `bun scripts/time.ts demo:verify -- bun scripts/run-videos.ts verify --demos` |
+| `demo:smoke` | Fast render smoke for demo scenes (default: all active demos) | `bun scripts/time.ts demo:smoke -- bun scripts/smoke.ts --demos` |
+| `demo:verify` | Fast render smoke for demo scenes (--audit runs legacy verify rules) | `bun scripts/time.ts demo:verify -- bun scripts/smoke.ts --demos` |
 | `demo:qa` | Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos | `bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts` |
 | `demo:render` | Export every demo scene to MP4 | `bun scripts/run-videos.ts render --demos` |
 | `bench` | Benchmark renderer workloads and compare baselines | `bun packages/renderer/src/host/bench-cli.ts` |
+| `bench:suite` | Benchmark the representative heavy demos and enforce the 60 fps floor | `bun scripts/time.ts bench:suite -- bun scripts/bench-suite.ts` |

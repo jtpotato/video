@@ -339,7 +339,8 @@ function startServer(params: {
 }
 
 function chromeArgs(userDir: string): string[] {
-  const gpu = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+  const gpu =
+    process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'];
   return [
     '--headless=new',
     ...gpu,

@@ -55,25 +55,18 @@ runs only `ci:github`.
 
 ## Commands
 
-From the repository root:
-
-```bash
-bun install                 # install workspaces + build package dist bundles
-bun run new <name>          # scaffold videos/<name> (package.json, scenes.json, src/video.ts)
-bun run ci:local            # full local/agent check: build, lint, typecheck, test
-bun run ci:github           # GitHub tier: renderer/data build, lint, typecheck, fixture tests
-bun run lint                # lint:code + lint:agents + lint:docs
-bun run docs                # regenerate every page under docs/ from code
-bun run lint:fix            # lint --fix + fmt + regenerate docs
-bun run typecheck / test / build / verify / bench / dev   # individual steps
-```
+Run `bun run help` for every root script, the demo/video workflow commands, each CLI's
+`--help` path, and generated references; it is built from `package.json` and
+`scripts/command-docs.ts`, so it stays current. Reference:
+[docs/reference/commands.md](docs/reference/commands.md),
+[docs/reference/cli.md](docs/reference/cli.md),
+[docs/reference/api.md](docs/reference/api.md).
 
 Root scripts touch only `videos.json`'s `active` projects; `bun run <action> <project>`
-runs one, `--all` runs all. GitHub runs `ci:github` (no videos); `ci:local` covers active
-videos. Commands are project-level (all scenes); `dev` serves one preview with a
-scene switcher, while `still`/`render`/`verify` process every scene. Direct CLI (from a
-video directory): `bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every
-scene in `scenes.json` or `src/video.ts`); `--help` lists every flag.
+runs one, `--all` runs all. Commands are project-level (all scenes); `dev` serves one
+preview with a scene switcher. Direct CLI (from a video directory):
+`bun ../../packages/renderer/src/host/cli.ts --still 8` (no entry = every scene in
+`scenes.json` or `src/video.ts`); `--help` lists every flag.
 
 ### Lint rules (Power of 10 in spirit)
 
@@ -84,17 +77,21 @@ scene in `scenes.json` or `src/video.ts`); `--help` lists every flag.
 
 ### Verifying a video (preferred agent workflow)
 
-Always verify with `--check --sheet` before considering a visual change done:
-`bun run verify <project>`. `--sheet` renders samples **plus every named timeline marker**
-into a labeled `output/contact-sheet.png` grid (`--samples`, `--cols`, `--tile`, `--times`,
-`--sheet-out`). `--check` renders sampled frames twice through an instrumented context,
-reporting render errors, non-finite numbers, non-determinism (fail), blank frames (warn),
-static `validateVideo()` diagnostics, and recorded label issues (`diagnostics`/`labels` on
-`verifyVideo()` toggle them); `--verify-scale 0.5` is faster; `--still <seconds>` inspects
-one moment. Fixture tests use `@video/renderer/testing` (`createMockContext`,
-`captureFrame`, `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, `pinTip`) with
-fixtures under `tests/fixtures/`; data-backed tests skip without caches. See
-`packages/renderer/src/testing/index.ts` and `examples/`.
+Default loop: `bun run verify [target...] [--changed [base]]` = cheap gates
+(`bun run check`: lint incl. docs, typecheck, tests) + fast render smoke on the scenes
+affected by `git diff` vs base (project files → that project's scenes; `packages/`,
+`scripts/`, root configs → representative demos in `demos.json`). Smoke renders 5
+full-res sampled frames per scene through the browser host and asserts each renders
+without error, finite size, non-blank (`bun run smoke <target>`, `bun run demo:smoke
+<name>`, `--all`, `--list`). Legacy probe/sweep/label rules are opt-in via `--audit`
+(writes contact sheets); pixel QA stays `bun run demo:qa`. Before main moves run
+`bun run bench:suite` (city-sun, earth-at-night, quake-film, map-styles browser export,
+
+> =60 fps). CI runs cheap gates only (no browser). `--still <seconds>` inspects one
+> moment. Fixture tests use `@video/renderer/testing` (`createMockContext`,
+> `captureFrame`, `captureScene`, `frameAt`, `sceneCameraAt`, `drawnTexts`, `pinTip`) with
+> fixtures under `tests/fixtures/`; data-backed tests skip without caches. See
+> `packages/renderer/src/testing/index.ts` and `examples/`.
 
 ### Benchmarking renderer performance
 

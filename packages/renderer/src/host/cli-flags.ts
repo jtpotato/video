@@ -17,7 +17,15 @@ export const INIT_CLI_USAGE =
   '       Creates videos/<name>/ with a package, scene registry, and starter scene, and adds it to videos.json.';
 
 export const BENCH_CLI_USAGE =
-  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--filter name,name] [--video video.ts] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]';
+  'Usage: bun packages/renderer/src/host/bench-cli.ts [--save path] [--baseline path] [--max-regression pct] [--min-fps n] [--filter name,name] [--video video.ts ...] [--iterations n] [--warmup n] [--samples n] [--scale n] [--no-lock] [--json]';
+
+export const SMOKE_CLI_USAGE = [
+  'Usage: bun scripts/smoke.ts [target...] [--changed [base]] [--all] [--demos] [--samples n] [--audit] [--list] [--help]',
+  '       bun scripts/smoke.ts --changed [base] --projects',
+  '       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).',
+  '       Library changes (packages/, scripts/, configs) smoke the representative demos in demos.json.',
+  '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet); QA stays demo:qa.',
+].join('\n');
 
 export const VIDEO_CLI_FLAGS: readonly CliFlag[] = [
   {
@@ -212,7 +220,14 @@ export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--video',
     value: 'video.ts',
-    description: 'Also benchmark a real video entry point.',
+    description:
+      'Also benchmark a real video entry point and its browser export pipeline (repeatable).',
+  },
+  {
+    flag: '--min-fps',
+    value: 'n',
+    description:
+      'Fail when any measured browser export pipeline is below this fps floor (used by `bench:suite` with 60).',
   },
   {
     flag: '--iterations',
@@ -237,6 +252,52 @@ export const BENCH_CLI_FLAGS: readonly CliFlag[] = [
   {
     flag: '--json',
     description: 'Print the report and comparison as JSON.',
+  },
+];
+
+export const SMOKE_CLI_FLAGS: readonly CliFlag[] = [
+  {
+    flag: '--changed',
+    value: '[base]',
+    description:
+      'Resolve affected scenes from `git diff` against `base` (default: upstream, origin/main, main, then HEAD~1); library changes select the representative demos in demos.json.',
+  },
+  {
+    flag: '--base',
+    value: 'ref',
+    description: 'Explicit base ref for `--changed` (same as `--changed=<ref>`).',
+  },
+  {
+    flag: '--all',
+    value: undefined,
+    description: 'Smoke every scene of every demo and video project.',
+  },
+  {
+    flag: '--demos',
+    description:
+      'Target demos/<name> projects only; with no targets, smoke every active demo in demos.json.',
+  },
+  {
+    flag: '--samples',
+    value: 'n',
+    description: 'Full-resolution sampled frames rendered per scene (default 5).',
+  },
+  {
+    flag: '--audit',
+    description:
+      'Run the legacy verify rules (instrumented probe, temporal/contrast sweep, labels, contact sheet) instead of the fast render smoke.',
+  },
+  {
+    flag: '--list',
+    description: 'Print the resolved scene entries instead of rendering.',
+  },
+  {
+    flag: '--projects',
+    description: 'With `--list`, print unique project names (for `data:fetch`).',
+  },
+  {
+    flag: '--help',
+    description: 'Print usage and exit (also `-h`).',
   },
 ];
 

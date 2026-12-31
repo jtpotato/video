@@ -25,6 +25,10 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'test:renderer', description: 'Run fixture tests (no Skia or video caches)' },
   { name: 'check', description: 'Parallel lint, typecheck, and tests' },
   { name: 'check:changed', description: 'Fast check limited to changed files' },
+  {
+    name: 'help',
+    description: 'Print repo scripts, workflow commands, CLI --help paths, and references',
+  },
   { name: 'ci:github', description: 'GitHub CI: build packages, lint, typecheck, fixture tests' },
   { name: 'ci:local', description: 'Full local CI: build, lint, typecheck, tests' },
   { name: 'new', description: 'Scaffold videos/<name> with package, scenes.json, starter scene' },
@@ -37,7 +41,14 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'data:clean', description: 'Remove gitignored dataset caches under src/data/' },
   { name: 'dev', description: 'Serve a live browser preview for a project' },
   { name: 'still', description: 'Render one PNG frame per scene' },
-  { name: 'verify', description: 'Check sampled frames and write a contact sheet' },
+  {
+    name: 'smoke',
+    description: 'Fast render smoke for named or changed scenes (no sweep, probe, or QA)',
+  },
+  {
+    name: 'verify',
+    description: 'Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke',
+  },
   { name: 'render', description: 'Export every scene to MP4' },
   { name: 'demo:list', description: 'List demo projects from demos.json' },
   {
@@ -46,11 +57,22 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   },
   { name: 'demo:dev', description: 'Serve a live preview for a demo project' },
   { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
-  { name: 'demo:verify', description: 'Check demo frames and write contact sheets' },
+  {
+    name: 'demo:smoke',
+    description: 'Fast render smoke for demo scenes (default: all active demos)',
+  },
+  {
+    name: 'demo:verify',
+    description: 'Fast render smoke for demo scenes (--audit runs legacy verify rules)',
+  },
   {
     name: 'demo:qa',
     description: 'Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos',
   },
   { name: 'demo:render', description: 'Export every demo scene to MP4' },
   { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },
+  {
+    name: 'bench:suite',
+    description: 'Benchmark the representative heavy demos and enforce the 60 fps floor',
+  },
 ];
