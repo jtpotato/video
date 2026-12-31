@@ -108,21 +108,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/diagnostics.ts`
 
-- `function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L131)
-- `interface Auditable` — [src](../../packages/renderer/src/core/diagnostics.ts#L69)
-- `interface AuditContext` — [src](../../packages/renderer/src/core/diagnostics.ts#L61)
-- `function buildDiagnostics(video: VideoSpec): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L135)
-- `function collectDiagnostics<T>(fn: () => T):` — [src](../../packages/renderer/src/core/diagnostics.ts#L105)
-- `interface Diagnostic` — [src](../../packages/renderer/src/core/diagnostics.ts#L51)
+- `function attachBuildDiagnostics(video: VideoSpec, diagnostics: Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L155)
+- `interface Auditable` — [src](../../packages/renderer/src/core/diagnostics.ts#L93)
+- `interface AuditContext` — [src](../../packages/renderer/src/core/diagnostics.ts#L85)
+- `function buildDiagnostics(video: VideoSpec): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L159)
+- `function collectDiagnostics<T>(fn: () => T):` — [src](../../packages/renderer/src/core/diagnostics.ts#L129)
+- `interface Diagnostic` — [src](../../packages/renderer/src/core/diagnostics.ts#L73)
 - `type DiagnosticKind` — [src](../../packages/renderer/src/core/diagnostics.ts#L17)
 - `type DiagnosticSeverity` — [src](../../packages/renderer/src/core/diagnostics.ts#L15)
-- `function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string` — [src](../../packages/renderer/src/core/diagnostics.ts#L155)
-- `interface LabelRecord` — [src](../../packages/renderer/src/core/diagnostics.ts#L84)
-- `function registerVideoAudit( video: VideoSpec, audit: (context: AuditContext) => Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L139)
-- `function reportDiagnostic(diagnostic: Diagnostic): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L116)
-- `interface TimeRefUse` — [src](../../packages/renderer/src/core/diagnostics.ts#L77)
-- `function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L881)
-- `interface ValidateVideoOptions` — [src](../../packages/renderer/src/core/diagnostics.ts#L73)
+- `function formatDiagnostic(diagnostic: Diagnostic, options?: { prefix?: string }): string` — [src](../../packages/renderer/src/core/diagnostics.ts#L187)
+- `interface IssueBBox` — [src](../../packages/renderer/src/core/diagnostics.ts#L66)
+- `interface LabelRecord` — [src](../../packages/renderer/src/core/diagnostics.ts#L108)
+- `function registerVideoAudit( video: VideoSpec, audit: (context: AuditContext) => Diagnostic[]): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L163)
+- `function reportDiagnostic(diagnostic: Diagnostic): void` — [src](../../packages/renderer/src/core/diagnostics.ts#L140)
+- `interface TimeRefUse` — [src](../../packages/renderer/src/core/diagnostics.ts#L101)
+- `function validateVideo(video: VideoSpec, options: ValidateVideoOptions = {}): Diagnostic[]` — [src](../../packages/renderer/src/core/diagnostics.ts#L979)
+- `interface ValidateVideoOptions` — [src](../../packages/renderer/src/core/diagnostics.ts#L97)
 
 ### `packages/renderer/src/core/frame.ts`
 
@@ -346,19 +347,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L643)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L406)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L387)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L54)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L631)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L604)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L577)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L49)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L635)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L639)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L320)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L76)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L60)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L751)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L514)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L495)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L55)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L739)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L66)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L61)
+- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L712)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L685)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L50)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L743)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L747)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L426)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L86)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L68)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -1186,19 +1189,37 @@ Entry: `packages/renderer/src/host/verify.ts`
 
 ### `packages/renderer/src/host/verify.ts`
 
-- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1006)
-- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L54)
-- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L257)
-- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L259)
-- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L29)
-- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L68)
-- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L35)
-- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L46)
-- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L39)
-- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L60)
-- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L62)
-- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L920)
-- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1023)
+- `function contactSheet( video: VideoSpec, projectDir: string, options: ContactSheetOptions = {}):` — [src](../../packages/renderer/src/host/verify.ts#L1963)
+- `interface ContactSheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L63)
+- `const MIN_TYPE_PX` — [src](../../packages/renderer/src/host/verify.ts#L624)
+- `function minTextSize(height: number): number` — [src](../../packages/renderer/src/host/verify.ts#L626)
+- `interface SampleOptions` — [src](../../packages/renderer/src/host/verify.ts#L32)
+- `function sampleTimes(video: VideoSpec, options: SampleOptions = {}): number[]` — [src](../../packages/renderer/src/host/verify.ts#L77)
+- `interface VerifyIssue` — [src](../../packages/renderer/src/host/verify.ts#L38)
+- `interface VerifyOptions` — [src](../../packages/renderer/src/host/verify.ts#L50)
+- `interface VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L42)
+- `interface VerifySheetOptions` — [src](../../packages/renderer/src/host/verify.ts#L69)
+- `interface VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L71)
+- `function verifyVideo(video: VideoSpec, options: VerifyOptions = {}): VerifyReport` — [src](../../packages/renderer/src/host/verify.ts#L1877)
+- `function verifyWithSheet( video: VideoSpec, projectDir: string, options: VerifySheetOptions = {}): VerifySheetResult` — [src](../../packages/renderer/src/host/verify.ts#L1980)
+
+## `@video/renderer/qa`
+
+Entry: `packages/renderer/src/host/qa.ts`
+
+### `packages/renderer/src/host/qa.ts`
+
+- `function linearChannel(value: number): number` — [src](../../packages/renderer/src/host/qa.ts#L39)
+- `function parseCssColor(value: string): RgbaColor | undefined` — [src](../../packages/renderer/src/host/qa.ts#L119)
+- `interface QaFlashHit` — [src](../../packages/renderer/src/host/qa.ts#L185)
+- `interface QaFrameMetric` — [src](../../packages/renderer/src/host/qa.ts#L193)
+- `interface QaOptions` — [src](../../packages/renderer/src/host/qa.ts#L228)
+- `interface QaReport` — [src](../../packages/renderer/src/host/qa.ts#L207)
+- `interface QaSpan` — [src](../../packages/renderer/src/host/qa.ts#L176)
+- `function qaVideo(video: VideoSpec, options: QaOptions = {}): QaReport` — [src](../../packages/renderer/src/host/qa.ts#L1300)
+- `interface RgbaColor` — [src](../../packages/renderer/src/host/qa.ts#L18)
+- `function srgbLuminance(r: number, g: number, b: number): number` — [src](../../packages/renderer/src/host/qa.ts#L43)
+- `function wcagContrast(a: number, b: number): number` — [src](../../packages/renderer/src/host/qa.ts#L47)
 
 ## `@video/renderer/cli`
 

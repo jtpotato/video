@@ -10,5 +10,9 @@ runnable examples. Hand-written guides cover workflows and rationale only.
 - [CLI reference](reference/cli.md) — option tables for `video-renderer` and `video-data`
 - [API reference](reference/api.md) — exported symbols and function signatures
 - [OSM basemap layers](reference/osm.md) — layers, queries, and default styles
+<<<<<<< HEAD
 - [Examples](examples/index.md) — 25 runnable scenes and their source
+=======
+- [Examples](examples/index.md) — 24 runnable scenes and their source
+>>>>>>> w3/qa
 - [Repository layout](repository-layout.md) — generated file tree

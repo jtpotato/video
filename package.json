@@ -48,6 +48,7 @@
     "demo:still": "bun scripts/run-videos.ts still --demos",
     "demo:cache": "bun scripts/demo-cache.ts",
     "demo:verify": "bun scripts/time.ts demo:verify -- bun scripts/run-videos.ts verify --demos",
+    "demo:qa": "bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts",
     "demo:render": "bun scripts/run-videos.ts render --demos",
     "bench": "bun packages/renderer/src/host/bench-cli.ts"
   },

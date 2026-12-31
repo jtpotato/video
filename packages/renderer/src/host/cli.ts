@@ -277,8 +277,9 @@ function printCheck(report: VerifyReport, prefix: string, sheet?: string): void 
   const errors = report.issues.filter((issue) => issue.severity === 'error').length;
   const warnings = report.issues.length - errors;
   const sheetNote = sheet ? ` · sheet: ${sheet}` : '';
+  const sweptNote = report.sweptFrames ? ` (${report.sweptFrames} swept)` : '';
   console.log(
-    `${prefix}Checked ${report.frames} frames: ${errors} error(s), ${warnings} warning(s)${sheetNote}`,
+    `${prefix}Checked ${report.frames} frames${sweptNote}: ${errors} error(s), ${warnings} warning(s)${sheetNote}`,
   );
 }
 

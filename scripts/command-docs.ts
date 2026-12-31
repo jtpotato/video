@@ -47,6 +47,10 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'demo:dev', description: 'Serve a live preview for a demo project' },
   { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
   { name: 'demo:verify', description: 'Check demo frames and write contact sheets' },
+  {
+    name: 'demo:qa',
+    description: 'Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos',
+  },
   { name: 'demo:render', description: 'Export every demo scene to MP4' },
   { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },
 ];

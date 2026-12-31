@@ -10,6 +10,8 @@ import { type Canvas, createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { Camera } from '../core/camera.ts';
 import {
   type Diagnostic,
+  type DiagnosticKind,
+  type IssueBBox,
   type LabelRecord,
   type TimeRefUse,
   validateVideo,
@@ -25,6 +27,7 @@ import {
 } from '../draw/attribution.ts';
 import { registerBundledFonts } from './fonts.ts';
 import { registerHostPlatform } from './platform.ts';
+import { parseCssColor, type RgbaColor, srgbLuminance, wcagContrast } from './qa.ts';
 
 export interface SampleOptions {
   times?: number[];
@@ -41,6 +44,7 @@ export interface VerifyReport {
   frames: number;
   times: number[];
   issues: VerifyIssue[];
+  sweptFrames?: number;
 }
 
 export interface VerifyOptions extends SampleOptions {
@@ -49,6 +53,11 @@ export interface VerifyOptions extends SampleOptions {
   startMotionSamples?: number;
   diagnostics?: boolean;
   labels?: boolean;
+  sweep?: boolean;
+  from?: number;
+  to?: number;
+  temporal?: boolean;
+  contrast?: boolean;
 }
 
 export interface ContactSheetOptions extends SampleOptions {
@@ -109,9 +118,359 @@ function observeText(
   }
 }
 
+interface TextMetricsBox {
+  left: number;
+  right: number;
+  ascent: number;
+  descent: number;
+}
+
+interface StrokeRecord {
+  text: string;
+  x: number;
+  y: number;
+  color?: RgbaColor;
+  alpha: number;
+}
+
+interface TextRunRecord {
+  id: number;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  size: number;
+  alpha: number;
+  clipped: boolean;
+  color?: RgbaColor;
+  stroke?: RgbaColor;
+}
+
+interface TextRecorder {
+  runs: TextRunRecord[];
+  counts: Map<string, number>;
+  metrics: Map<string, TextMetricsBox>;
+  clipStack: (IssueBBox | undefined)[];
+  pathBox?: IssueBBox;
+  nextId: number;
+  pendingStroke?: StrokeRecord;
+}
+
+function createTextRecorder(): TextRecorder {
+  return {
+    runs: [],
+    counts: new Map(),
+    metrics: new Map(),
+    clipStack: [undefined],
+    nextId: 1,
+  };
+}
+
+function resetRecorder(recorder: TextRecorder): void {
+  recorder.runs.length = 0;
+  recorder.counts.clear();
+  recorder.pendingStroke = undefined;
+  recorder.clipStack.length = 0;
+  recorder.clipStack.push(undefined);
+  recorder.pathBox = undefined;
+}
+
+function finiteMetric(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) ? value : fallback;
+}
+
+function textMetricsFor(
+  target: CanvasRenderingContext2D,
+  text: string,
+  recorder: TextRecorder,
+): TextMetricsBox {
+  const key = `${target.font}\u0000${text}`;
+  const cached = recorder.metrics.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const measured = target.measureText(text);
+  const size = parseFontSize(target.font) ?? 24;
+  const box: TextMetricsBox = {
+    left: finiteMetric(measured.actualBoundingBoxLeft, 0),
+    right: finiteMetric(measured.actualBoundingBoxRight, measured.width),
+    ascent: finiteMetric(measured.actualBoundingBoxAscent, size * 0.8),
+    descent: finiteMetric(measured.actualBoundingBoxDescent, size * 0.2),
+  };
+  if (recorder.metrics.size > 16384) {
+    const oldest = recorder.metrics.keys().next().value;
+    if (oldest !== undefined) {
+      recorder.metrics.delete(oldest);
+    }
+  }
+  recorder.metrics.set(key, box);
+  return box;
+}
+
+interface MatrixLike {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+function currentMatrix(target: CanvasRenderingContext2D): MatrixLike {
+  const getTransform = (target as unknown as { getTransform?: () => MatrixLike }).getTransform;
+  if (typeof getTransform !== 'function') {
+    return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  }
+  return getTransform.call(target);
+}
+
+function transformedBox(
+  matrix: MatrixLike,
+  corners: readonly [number, number, number, number],
+): IssueBBox {
+  const [x0, y0, x1, y1] = corners;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [px, py] of [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ] as const) {
+    xs.push(matrix.a * px + matrix.c * py + matrix.e);
+    ys.push(matrix.b * px + matrix.d * py + matrix.f);
+  }
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
+}
+
+function parseStyleColor(style: unknown): RgbaColor | undefined {
+  return typeof style === 'string' ? parseCssColor(style) : undefined;
+}
+
+function recordStrokeCall(
+  target: CanvasRenderingContext2D,
+  text: string,
+  at: readonly [number, number],
+  recorder: TextRecorder,
+): void {
+  const color = parseStyleColor(target.strokeStyle);
+  recorder.pendingStroke = {
+    text,
+    x: at[0],
+    y: at[1],
+    ...(color === undefined ? {} : { color }),
+    alpha: (color?.a ?? 1) * target.globalAlpha,
+  };
+}
+
+function optionalField<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
+  return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
+}
+
+function takeStrokeColor(
+  recorder: TextRecorder,
+  text: string,
+  at: readonly [number, number],
+): RgbaColor | undefined {
+  const pending = recorder.pendingStroke;
+  recorder.pendingStroke = undefined;
+  if (pending === undefined || pending.text !== text) {
+    return undefined;
+  }
+  return pending.x === at[0] && pending.y === at[1] ? pending.color : undefined;
+}
+
+function intersectBox(a: IssueBBox | undefined, b: IssueBBox): IssueBBox | undefined {
+  const x0 = a === undefined ? b.x : Math.max(a.x, b.x);
+  const y0 = a === undefined ? b.y : Math.max(a.y, b.y);
+  const x1 = a === undefined ? b.x + b.width : Math.min(a.x + a.width, b.x + b.width);
+  const y1 = a === undefined ? b.y + b.height : Math.min(a.y + a.height, b.y + b.height);
+  if (x1 <= x0 || y1 <= y0) {
+    return undefined;
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+function currentClip(recorder: TextRecorder): IssueBBox | undefined {
+  return recorder.clipStack[recorder.clipStack.length - 1];
+}
+
+function unionBox(a: IssueBBox | undefined, b: IssueBBox): IssueBBox {
+  if (a === undefined) {
+    return b;
+  }
+  const x0 = Math.min(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  const x1 = Math.max(a.x + a.width, b.x + b.width);
+  const y1 = Math.max(a.y + a.height, b.y + b.height);
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+function pathBoxFor(matrix: MatrixLike, name: string, args: unknown[]): IssueBBox | undefined {
+  if (name === 'rect') {
+    const x = Number(args[0]);
+    const y = Number(args[1]);
+    return transformedBox(matrix, [x, y, x + Number(args[2]), y + Number(args[3])]);
+  }
+  if (name === 'arc') {
+    const cx = Number(args[0]);
+    const cy = Number(args[1]);
+    const radius = Number(args[2]);
+    return transformedBox(matrix, [cx - radius, cy - radius, cx + radius, cy + radius]);
+  }
+  if (name === 'moveTo' || name === 'lineTo') {
+    const x = Number(args[0]);
+    const y = Number(args[1]);
+    return transformedBox(matrix, [x, y, x, y]);
+  }
+  return undefined;
+}
+
+function updateClipPath(
+  target: CanvasRenderingContext2D,
+  name: string,
+  args: unknown[],
+  recorder: TextRecorder,
+): void {
+  if (name === 'beginPath') {
+    recorder.pathBox = undefined;
+    return;
+  }
+  const box = pathBoxFor(currentMatrix(target), name, args);
+  if (box !== undefined) {
+    recorder.pathBox = unionBox(recorder.pathBox, box);
+  }
+}
+
+function applyClip(
+  target: CanvasRenderingContext2D,
+  name: string,
+  args: unknown[],
+  recorder: TextRecorder,
+): void {
+  if (name === 'save') {
+    recorder.clipStack.push(currentClip(recorder));
+    return;
+  }
+  if (name === 'restore') {
+    if (recorder.clipStack.length > 1) {
+      recorder.clipStack.pop();
+    }
+    return;
+  }
+  if (name === 'clip' && recorder.pathBox !== undefined) {
+    recorder.clipStack[recorder.clipStack.length - 1] = intersectBox(
+      currentClip(recorder),
+      recorder.pathBox,
+    );
+    return;
+  }
+  updateClipPath(target, name, args, recorder);
+}
+
+interface VisibleBox {
+  box: IssueBBox;
+  clipped: boolean;
+}
+
+function rawTextBox(
+  target: CanvasRenderingContext2D,
+  text: string,
+  at: readonly [number, number],
+  recorder: TextRecorder,
+): IssueBBox | undefined {
+  const metrics = textMetricsFor(target, text, recorder);
+  const box = transformedBox(currentMatrix(target), [
+    at[0] - metrics.left,
+    at[1] - metrics.ascent,
+    at[0] + metrics.right,
+    at[1] + metrics.descent,
+  ]);
+  return box.width > 0 && box.height > 0 ? box : undefined;
+}
+
+function visibleTextBox(
+  target: CanvasRenderingContext2D,
+  text: string,
+  at: readonly [number, number],
+  recorder: TextRecorder,
+): VisibleBox | undefined {
+  const raw = rawTextBox(target, text, at, recorder);
+  if (raw === undefined) {
+    return undefined;
+  }
+  const clip = currentClip(recorder);
+  const clipped = clip === undefined ? raw : intersectBox(clip, raw);
+  if (clipped === undefined) {
+    return undefined;
+  }
+  const viewport = {
+    x: 0,
+    y: 0,
+    width: target.canvas.width,
+    height: target.canvas.height,
+  };
+  const box = intersectBox(clipped, viewport);
+  if (box === undefined) {
+    return undefined;
+  }
+  return { box, clipped: box.width < raw.width - 0.5 || box.height < raw.height - 0.5 };
+}
+
+function recordFillCall(
+  target: CanvasRenderingContext2D,
+  text: string,
+  at: readonly [number, number],
+  recorder: TextRecorder,
+): void {
+  const visible = visibleTextBox(target, text, at, recorder);
+  if (visible === undefined) {
+    return;
+  }
+  const color = parseStyleColor(target.fillStyle);
+  const count = recorder.counts.get(text) ?? 0;
+  recorder.counts.set(text, count + 1);
+  const stroke = takeStrokeColor(recorder, text, at);
+  recorder.runs.push({
+    id: 0,
+    text,
+    ...visible.box,
+    size: parseFontSize(target.font) ?? 0,
+    alpha: (color?.a ?? 1) * target.globalAlpha,
+    clipped: visible.clipped,
+    ...optionalField('color', color),
+    ...optionalField('stroke', stroke),
+  });
+}
+
+function recordTextCall(
+  target: CanvasRenderingContext2D,
+  name: string,
+  args: unknown[],
+  recorder: TextRecorder,
+): void {
+  if (!TEXT_DRAW_CALLS.has(name) || typeof args[0] !== 'string') {
+    return;
+  }
+  const x = Number(args[1]);
+  const y = Number(args[2]);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return;
+  }
+  if (name === 'strokeText') {
+    recordStrokeCall(target, args[0], [x, y], recorder);
+    return;
+  }
+  recordFillCall(target, args[0], [x, y], recorder);
+}
+
 interface InstrumentHooks {
   sink: Set<string>;
   onText?: TextObserver;
+  recorder?: TextRecorder;
 }
 
 function instrumentMethod(
@@ -128,6 +487,10 @@ function instrumentMethod(
       }
     }
     observeText(target, name, args[0], hooks.onText);
+    if (hooks.recorder) {
+      applyClip(target, name, args, hooks.recorder);
+      recordTextCall(target, name, args, hooks.recorder);
+    }
     return call.apply(target, args);
   };
 }
@@ -136,9 +499,10 @@ function instrument(
   ctx: CanvasRenderingContext2D,
   sink: Set<string>,
   onText?: TextObserver,
+  recorder?: TextRecorder,
 ): CanvasRenderingContext2D {
   const cache = new Map<string | symbol, unknown>();
-  const hooks: InstrumentHooks = { sink, onText };
+  const hooks: InstrumentHooks = { sink, onText, recorder };
   return new Proxy(ctx, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
@@ -252,6 +616,9 @@ interface VerifyContext {
   labels: boolean;
   currentTime: number;
   runtime: RuntimeState;
+  recorder: TextRecorder;
+  contrastEnabled: boolean;
+  contrastCtx?: ContrastContext;
 }
 
 export const MIN_TYPE_PX = 24;
@@ -275,6 +642,566 @@ function formatSeconds(value: number): string {
     return String(value);
   }
   return value.toFixed(2).replace(/\.?0+$/, '');
+}
+
+interface ContrastContext {
+  video: VideoSpec;
+  issues: VerifyIssue[];
+  seen: Map<string, VerifyIssue>;
+  count: number;
+}
+
+const MAX_CONTRAST = 6;
+
+interface ContrastFrame {
+  time: number;
+  pixels: Uint8Array;
+  width: number;
+  height: number;
+}
+
+interface PixelSize {
+  width: number;
+  height: number;
+}
+
+function sampleLumaAt(pixels: Uint8Array, size: PixelSize, x: number, y: number): number {
+  const offset = (y * size.width + x) * 4;
+  return srgbLuminance(pixels[offset]!, pixels[offset + 1]!, pixels[offset + 2]!);
+}
+
+function clampIndex(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function backgroundLuma(pixels: Uint8Array, size: PixelSize, bbox: IssueBBox): number | undefined {
+  if (pixels.length < size.width * size.height * 4) {
+    return undefined;
+  }
+  const pad = Math.max(2, Math.min(8, Math.round(Math.min(bbox.width, bbox.height) * 0.2)));
+  const x0 = clampIndex(Math.floor(bbox.x - pad), 0, size.width - 1);
+  const y0 = clampIndex(Math.floor(bbox.y - pad), 0, size.height - 1);
+  const x1 = clampIndex(Math.ceil(bbox.x + bbox.width + pad), 1, size.width);
+  const y1 = clampIndex(Math.ceil(bbox.y + bbox.height + pad), 1, size.height);
+  if (x1 <= x0 || y1 <= y0) {
+    return undefined;
+  }
+  const cols = Math.max(2, Math.min(32, Math.round((x1 - x0) / 6)));
+  const rows = Math.max(2, Math.min(16, Math.round((y1 - y0) / 6)));
+  const samples: number[] = [];
+  for (let col = 0; col < cols; col++) {
+    const px = x0 + Math.floor(((col + 0.5) * (x1 - x0)) / cols);
+    samples.push(sampleLumaAt(pixels, size, px, y0));
+    samples.push(sampleLumaAt(pixels, size, px, y1 - 1));
+  }
+  for (let row = 1; row < rows - 1; row++) {
+    const py = y0 + Math.floor(((row + 0.5) * (y1 - y0)) / rows);
+    samples.push(sampleLumaAt(pixels, size, x0, py));
+    samples.push(sampleLumaAt(pixels, size, x1 - 1, py));
+  }
+  samples.sort((a, b) => a - b);
+  return samples[samples.length >> 1];
+}
+
+function runBackgroundLuma(frame: ContrastFrame, run: TextRunRecord): number | undefined {
+  if (run.stroke !== undefined && run.stroke.a >= 0.85) {
+    return srgbLuminance(run.stroke.r, run.stroke.g, run.stroke.b);
+  }
+  return backgroundLuma(frame.pixels, frame, run);
+}
+
+function contrastIssue(
+  ctx: ContrastContext,
+  run: TextRunRecord,
+  spec: { time: number; ratio: number; required: number },
+): VerifyIssue {
+  return {
+    severity: 'warning',
+    kind: 'contrast-low',
+    rule: 'contrast-low',
+    video: ctx.video.name,
+    subject: textSample(run.text),
+    time: spec.time,
+    bbox: { x: run.x, y: run.y, width: run.width, height: run.height },
+    message: `Text "${textSample(run.text)}" contrast ${spec.ratio.toFixed(2)}:1 is below ${spec.required}:1 at ${formatSeconds(run.size)}px (t=${formatSeconds(spec.time)}s).`,
+    hint: 'Raise text/background contrast, add a scrim or plate, or shrink the bright area behind it.',
+  };
+}
+
+function checkRunContrast(ctx: ContrastContext, frame: ContrastFrame, run: TextRunRecord): void {
+  if (run.alpha < 0.85 || run.color === undefined) {
+    return;
+  }
+  const background = runBackgroundLuma(frame, run);
+  if (background === undefined) {
+    return;
+  }
+  const foreground = srgbLuminance(run.color.r, run.color.g, run.color.b);
+  const effective = foreground * run.alpha + background * (1 - run.alpha);
+  const required = run.size >= (32 * ctx.video.height) / 1080 ? 3 : 4.5;
+  const ratio = wcagContrast(effective, background);
+  if (ratio + 1e-6 >= required) {
+    return;
+  }
+  const key = `contrast\u0000${run.text}`;
+  if (ctx.seen.has(key) || ctx.count >= MAX_CONTRAST) {
+    return;
+  }
+  ctx.count++;
+  const issue = contrastIssue(ctx, run, { time: frame.time, ratio, required });
+  ctx.seen.set(key, issue);
+  ctx.issues.push(issue);
+}
+
+function checkContrastRuns(
+  ctx: ContrastContext,
+  frame: ContrastFrame,
+  runs: readonly TextRunRecord[],
+): void {
+  for (const run of runs) {
+    checkRunContrast(ctx, frame, run);
+  }
+}
+
+const TEMPORAL = {
+  stepPx: 14,
+  speedPxPerS: 2400,
+  teleportPx: 300,
+  snapPxPerS: 2800,
+  popAlpha: 0.95,
+  fadeCutAlpha: 0.001,
+  minAlpha: 0.05,
+  oscMinPx: 0.5,
+  oscMaxPx: 8,
+  replaceOverlap: 0.3,
+} as const;
+
+interface RunSnapshot {
+  time: number;
+  runs: TextRunRecord[];
+}
+
+interface TemporalContext {
+  video: VideoSpec;
+  issues: VerifyIssue[];
+  seen: Map<string, VerifyIssue>;
+  counts: Map<DiagnosticKind, number>;
+  cuts: readonly number[];
+}
+
+const MAX_TEMPORAL_PER_RULE = 6;
+
+function rectOverlapRatio(a: TextRunRecord, b: TextRunRecord): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  if (width <= 0 || height <= 0) {
+    return 0;
+  }
+  const smaller = Math.min(a.width * a.height, b.width * b.height);
+  return smaller <= 0 ? 0 : (width * height) / smaller;
+}
+
+function replacedBy(run: TextRunRecord, others: readonly TextRunRecord[]): boolean {
+  return others.some(
+    (other) => other.id !== run.id && rectOverlapRatio(run, other) > TEMPORAL.replaceOverlap,
+  );
+}
+
+function pushTemporal(
+  ctx: TemporalContext,
+  rule: DiagnosticKind,
+  run: TextRunRecord,
+  spec: { time: number; message: string; hint: string },
+): void {
+  const key = `${rule}\u0000${run.text}`;
+  if (ctx.seen.has(key) || (ctx.counts.get(rule) ?? 0) >= MAX_TEMPORAL_PER_RULE) {
+    return;
+  }
+  ctx.counts.set(rule, (ctx.counts.get(rule) ?? 0) + 1);
+  const issue: VerifyIssue = {
+    severity: 'warning',
+    kind: rule,
+    rule,
+    video: ctx.video.name,
+    subject: textSample(run.text),
+    time: spec.time,
+    bbox: { x: run.x, y: run.y, width: run.width, height: run.height },
+    message: spec.message,
+    hint: spec.hint,
+  };
+  ctx.seen.set(key, issue);
+  ctx.issues.push(issue);
+}
+
+function cutBetween(cuts: readonly number[], from: number, to: number): boolean {
+  return cuts.some((cut) => cut > from + 1e-6 && cut <= to + 1e-6);
+}
+
+interface PopInFrame {
+  prev: RunSnapshot;
+  next?: RunSnapshot;
+  time: number;
+  prevMap: Map<number, TextRunRecord>;
+}
+
+function checkPopIn(ctx: TemporalContext, run: TextRunRecord, frame: PopInFrame): void {
+  const before = frame.prevMap.get(run.id);
+  if (before !== undefined && before.alpha > 0.004) {
+    return;
+  }
+  if (run.alpha < TEMPORAL.popAlpha || run.clipped || replacedBy(run, frame.prev.runs)) {
+    return;
+  }
+  if (frame.next !== undefined && replacedBy(run, frame.next.runs)) {
+    return;
+  }
+  pushTemporal(ctx, 'pop-in', run, {
+    time: frame.time,
+    message: `Text "${textSample(run.text)}" pops in at alpha ${run.alpha.toFixed(2)} at t=${formatSeconds(frame.time)}s.`,
+    hint: 'Fade the text in over at least 0.2s, or declare a cut.',
+  });
+}
+
+function checkPopOut(ctx: TemporalContext, run: TextRunRecord, cur: RunSnapshot): void {
+  if (run.alpha <= 0.15 || run.clipped || replacedBy(run, cur.runs)) {
+    return;
+  }
+  pushTemporal(ctx, 'pop-out', run, {
+    time: cur.time,
+    message: `Text "${textSample(run.text)}" disappears at alpha ${run.alpha.toFixed(2)} at t=${formatSeconds(cur.time)}s.`,
+    hint: 'Fade the text out, or declare a cut.',
+  });
+}
+
+function checkRunMotion(
+  ctx: TemporalContext,
+  before: TextRunRecord,
+  after: TextRunRecord,
+  step: { dt: number; time: number },
+): void {
+  if (before.alpha > 0.5 && after.alpha <= TEMPORAL.fadeCutAlpha) {
+    pushTemporal(ctx, 'fade-cut', after, {
+      time: step.time,
+      message: `Text "${textSample(after.text)}" alpha cuts from ${before.alpha.toFixed(2)} to ${after.alpha.toFixed(2)}.`,
+      hint: 'Fade the text out smoothly.',
+    });
+  }
+  if (before.alpha <= TEMPORAL.minAlpha || after.alpha <= TEMPORAL.minAlpha) {
+    return;
+  }
+  const dx = after.x - before.x;
+  const dy = after.y - before.y;
+  const distance = Math.max(Math.abs(dx), Math.abs(dy));
+  if (distance > TEMPORAL.teleportPx) {
+    pushTemporal(ctx, 'teleport', after, {
+      time: step.time,
+      message: `Text "${textSample(after.text)}" teleports ${distance.toFixed(1)}px in one frame.`,
+      hint: 'Keep the label anchored; avoid layout flips or discontinuous easing.',
+    });
+    return;
+  }
+  const allowance = TEMPORAL.stepPx + TEMPORAL.speedPxPerS * step.dt;
+  if (distance > allowance) {
+    pushTemporal(ctx, 'jump', after, {
+      time: step.time,
+      message: `Text "${textSample(after.text)}" jumps ${distance.toFixed(1)}px in ${(step.dt * 1000).toFixed(0)}ms (limit ${allowance.toFixed(1)}px).`,
+      hint: 'Check for an un-eased position change or a camera key snap.',
+    });
+  }
+}
+
+function checkTransitions(
+  ctx: TemporalContext,
+  ring: { prev: RunSnapshot; cur: RunSnapshot; next?: RunSnapshot },
+): void {
+  const { prev, cur, next } = ring;
+  const dt = cur.time - prev.time;
+  if (dt <= 0 || cutBetween(ctx.cuts, prev.time, cur.time)) {
+    return;
+  }
+  const prevMap = new Map(prev.runs.map((run) => [run.id, run]));
+  const curMap = new Map(cur.runs.map((run) => [run.id, run]));
+  for (const run of cur.runs) {
+    checkPopIn(ctx, run, { prev, next, time: cur.time, prevMap });
+    const before = prevMap.get(run.id);
+    if (before !== undefined) {
+      checkRunMotion(ctx, before, run, { dt, time: cur.time });
+    }
+  }
+  for (const run of prev.runs) {
+    if (!curMap.has(run.id)) {
+      checkPopOut(ctx, run, cur);
+    }
+  }
+}
+
+function snapVelocity(
+  before: TextRunRecord,
+  run: TextRunRecord,
+  after: TextRunRecord,
+  dt: { dt1: number; dt2: number },
+): number {
+  const dvx = (after.x - run.x) / dt.dt2 - (run.x - before.x) / dt.dt1;
+  const dvy = (after.y - run.y) / dt.dt2 - (run.y - before.y) / dt.dt1;
+  return Math.max(Math.abs(dvx), Math.abs(dvy));
+}
+
+function checkSnap(
+  ctx: TemporalContext,
+  ring: { prev: RunSnapshot; cur: RunSnapshot; next: RunSnapshot },
+): void {
+  const { prev, cur, next } = ring;
+  if (cutBetween(ctx.cuts, prev.time, next.time)) {
+    return;
+  }
+  const dt = { dt1: cur.time - prev.time, dt2: next.time - cur.time };
+  const prevMap = new Map(prev.runs.map((run) => [run.id, run]));
+  const nextMap = new Map(next.runs.map((run) => [run.id, run]));
+  for (const run of cur.runs) {
+    const before = prevMap.get(run.id);
+    const after = nextMap.get(run.id);
+    if (!before || !after) {
+      continue;
+    }
+    const faintest = Math.min(before.alpha, run.alpha, after.alpha);
+    if (faintest <= TEMPORAL.minAlpha) {
+      continue;
+    }
+    const velocity = snapVelocity(before, run, after, dt);
+    if (velocity > TEMPORAL.snapPxPerS) {
+      pushTemporal(ctx, 'snap', run, {
+        time: cur.time,
+        message: `Text "${textSample(run.text)}" snaps velocity (${velocity.toFixed(0)}px/s discontinuity).`,
+        hint: 'Check easing continuity or a camera key discontinuity.',
+      });
+    }
+  }
+}
+
+interface OscRange {
+  min: number;
+  max: number;
+}
+
+function isOscTriplet(deltas: readonly number[], range: OscRange): boolean {
+  const within = deltas.every(
+    (delta) => Math.abs(delta) >= range.min && Math.abs(delta) <= range.max,
+  );
+  return within && deltas[0]! * deltas[1]! < 0 && deltas[1]! * deltas[2]! < 0;
+}
+
+interface OscRing {
+  r0: TextRunRecord;
+  r1: TextRunRecord;
+  cur: TextRunRecord;
+  r3: TextRunRecord;
+}
+
+function oscillationRun(ring: OscRing, range: OscRange): boolean {
+  const faintest = Math.min(ring.r0.alpha, ring.r1.alpha, ring.cur.alpha, ring.r3.alpha);
+  if (faintest <= 0.15) {
+    return false;
+  }
+  const xs = [ring.r1.x - ring.r0.x, ring.cur.x - ring.r1.x, ring.r3.x - ring.cur.x];
+  const ys = [ring.r1.y - ring.r0.y, ring.cur.y - ring.r1.y, ring.r3.y - ring.cur.y];
+  return isOscTriplet(xs, range) || isOscTriplet(ys, range);
+}
+
+function checkOscillation(
+  ctx: TemporalContext,
+  ring: { prev2: RunSnapshot; prev: RunSnapshot; cur: RunSnapshot; next: RunSnapshot },
+): void {
+  const { prev2, prev, cur, next } = ring;
+  if (cutBetween(ctx.cuts, prev2.time, next.time)) {
+    return;
+  }
+  const map2 = new Map(prev2.runs.map((run) => [run.id, run]));
+  const map1 = new Map(prev.runs.map((run) => [run.id, run]));
+  const map3 = new Map(next.runs.map((run) => [run.id, run]));
+  const range: OscRange = { min: TEMPORAL.oscMinPx, max: TEMPORAL.oscMaxPx };
+  for (const run of cur.runs) {
+    const r0 = map2.get(run.id);
+    const r1 = map1.get(run.id);
+    const r3 = map3.get(run.id);
+    if (!r0 || !r1 || !r3) {
+      continue;
+    }
+    if (!oscillationRun({ r0, r1, cur: run, r3 }, range)) {
+      continue;
+    }
+    pushTemporal(ctx, 'oscillation', run, {
+      time: cur.time,
+      message: `Text "${textSample(run.text)}" oscillates (velocity reverses twice across 4 frames).`,
+      hint: 'Remove conflicting animations or seed jitter deterministically.',
+    });
+  }
+}
+
+function evaluateTemporal(ctx: TemporalContext, snapshots: readonly RunSnapshot[]): void {
+  for (let i = 0; i < snapshots.length; i++) {
+    const cur = snapshots[i]!;
+    const prev = snapshots[i - 1];
+    const prev2 = snapshots[i - 2];
+    const next = snapshots[i + 1];
+    if (prev) {
+      checkTransitions(ctx, { prev, cur, next });
+    }
+    if (prev && next) {
+      checkSnap(ctx, { prev, cur, next });
+    }
+    if (prev2 && prev && next) {
+      checkOscillation(ctx, { prev2, prev, cur, next });
+    }
+  }
+}
+
+interface SweepState {
+  video: VideoSpec;
+  options: VerifyOptions;
+  ctx: ContrastContext;
+  canvas: Canvas;
+  recorder: TextRecorder;
+  ctxSweep: CanvasRenderingContext2D;
+  snapshots: RunSnapshot[];
+  width: number;
+  height: number;
+}
+
+function runDistance(a: TextRunRecord, b: TextRunRecord): number {
+  const ax = a.x + a.width / 2;
+  const ay = a.y + a.height / 2;
+  const bx = b.x + b.width / 2;
+  const by = b.y + b.height / 2;
+  return Math.hypot(ax - bx, ay - by);
+}
+
+function nearestRun(run: TextRunRecord, candidates: readonly TextRunRecord[]): TextRunRecord {
+  let best = candidates[0]!;
+  let bestDistance = runDistance(run, best);
+  for (let i = 1; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    const distance = runDistance(run, candidate);
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function groupRunsByText(runs: readonly TextRunRecord[]): Map<string, TextRunRecord[]> {
+  const groups = new Map<string, TextRunRecord[]>();
+  for (const run of runs) {
+    const list = groups.get(run.text);
+    if (list === undefined) {
+      groups.set(run.text, [run]);
+    } else {
+      list.push(run);
+    }
+  }
+  return groups;
+}
+
+function matchRun(
+  prevByText: Map<string, TextRunRecord[]>,
+  used: Set<number>,
+  run: TextRunRecord,
+): TextRunRecord | undefined {
+  if (run.text.length < 2) {
+    return undefined;
+  }
+  const candidates = (prevByText.get(run.text) ?? []).filter((c) => !used.has(c.id));
+  return candidates.length > 0 ? nearestRun(run, candidates) : undefined;
+}
+
+function assignTrackIds(
+  prev: RunSnapshot | undefined,
+  runs: TextRunRecord[],
+  recorder: TextRecorder,
+): void {
+  const prevByText = groupRunsByText(prev?.runs ?? []);
+  const used = new Set<number>();
+  for (const run of runs) {
+    const match = matchRun(prevByText, used, run);
+    if (match !== undefined) {
+      used.add(match.id);
+    }
+    run.id = match === undefined ? recorder.nextId++ : match.id;
+  }
+}
+
+function sweepFrameAt(state: SweepState, frame: number): boolean {
+  const time = frame / state.video.fps;
+  resetRecorder(state.recorder);
+  try {
+    renderFrame(state.video, state.ctxSweep, time, { record: false });
+  } catch (error) {
+    state.ctx.issues.push(renderIssue(time, error));
+    return false;
+  }
+  const runs = state.recorder.runs.slice();
+  assignTrackIds(state.snapshots.at(-1), runs, state.recorder);
+  if (state.options.contrast !== false) {
+    checkContrastRuns(
+      state.ctx,
+      { time, pixels: state.canvas.data(), width: state.width, height: state.height },
+      runs,
+    );
+  }
+  state.snapshots.push({ time, runs });
+  return true;
+}
+
+function sweepRange(video: VideoSpec, options: VerifyOptions): { from: number; to: number } {
+  const total = Math.max(1, Math.round(video.duration * video.fps));
+  return {
+    from: Math.max(0, Math.floor((options.from ?? 0) * video.fps)),
+    to: Math.min(total, Math.ceil((options.to ?? video.duration) * video.fps)),
+  };
+}
+
+function evaluateSweepTemporal(
+  video: VideoSpec,
+  ctx: ContrastContext,
+  snapshots: readonly RunSnapshot[],
+): void {
+  const temporalCtx: TemporalContext = {
+    video,
+    issues: ctx.issues,
+    seen: ctx.seen,
+    counts: new Map(),
+    cuts: video.cuts ?? [],
+  };
+  evaluateTemporal(temporalCtx, snapshots);
+}
+
+function sweepFrames(video: VideoSpec, options: VerifyOptions, ctx: ContrastContext): number {
+  const width = video.width;
+  const height = video.height;
+  const canvas = createCanvas(width, height);
+  const plain = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const recorder = createTextRecorder();
+  const state: SweepState = {
+    video,
+    options,
+    ctx,
+    canvas,
+    recorder,
+    ctxSweep: instrument(plain, new Set<string>(), undefined, recorder),
+    snapshots: [],
+    width,
+    height,
+  };
+  const range = sweepRange(video, options);
+  for (let frame = range.from; frame < range.to; frame++) {
+    if (!sweepFrameAt(state, frame)) {
+      break;
+    }
+  }
+  if (options.temporal !== false) {
+    evaluateSweepTemporal(video, ctx, state.snapshots);
+  }
+  return state.snapshots.length;
 }
 
 function collectLayerSources(video: VideoSpec): AttributedSource[] {
@@ -729,6 +1656,7 @@ function verifyFrame(
 ): Buffer | undefined {
   state.nonFinite.clear();
   state.currentTime = time;
+  resetRecorder(state.recorder);
   let frame: Frame;
   let dataA: Buffer;
   try {
@@ -741,6 +1669,13 @@ function verifyFrame(
   pushNonFiniteIssues(time, state.nonFinite, issues);
   if (state.record) {
     collectRuntime(state, time, frame, issues);
+  }
+  if (state.contrastEnabled && state.contrastCtx) {
+    checkContrastRuns(
+      state.contrastCtx,
+      { time, pixels: dataA, width: state.canvasA.width, height: state.canvasA.height },
+      state.recorder.runs,
+    );
   }
   if (determinism) {
     checkDeterminism(state, time, dataA, issues);
@@ -840,13 +1775,13 @@ function createVerifyContext(
   runtime: RuntimeState,
   onFrame?: FrameObserver,
 ): VerifyContext {
-  const scale = options.scale ?? 1;
-  const width = Math.max(1, Math.round(video.width * scale));
-  const height = Math.max(1, Math.round(video.height * scale));
+  const width = video.width;
+  const height = video.height;
   const canvasA = createCanvas(width, height);
   const canvasB = createCanvas(width, height);
   const nonFinite = new Set<string>();
   const plainA = canvasA.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const recorder = createTextRecorder();
   const state: VerifyContext = {
     video,
     canvasA,
@@ -859,8 +1794,15 @@ function createVerifyContext(
     labels: options.labels !== false,
     currentTime: 0,
     runtime,
+    recorder,
+    contrastEnabled: false,
   };
-  state.ctxA = instrument(plainA, nonFinite, (text, size) => recordSmallText(state, text, size));
+  state.ctxA = instrument(
+    plainA,
+    nonFinite,
+    (text, size) => recordSmallText(state, text, size),
+    recorder,
+  );
   return state;
 }
 
@@ -880,6 +1822,27 @@ function verifyTimes(
   return rendered;
 }
 
+function motionCheck(
+  video: VideoSpec,
+  options: VerifyOptions,
+  rendered: readonly RenderedFrame[],
+  issues: VerifyIssue[],
+): void {
+  const window = options.startMotionWindow ?? DEFAULT_START_MOTION_WINDOW;
+  if (window <= 0) {
+    return;
+  }
+  motionIssues(
+    video,
+    {
+      window,
+      samples: options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
+      rendered,
+    },
+    issues,
+  );
+}
+
 function runVerification(
   video: VideoSpec,
   options: VerifyOptions,
@@ -892,27 +1855,21 @@ function runVerification(
   const times = sampleTimes(video, options);
   const issues: VerifyIssue[] =
     options.diagnostics === false ? [] : diagnosticsToIssues(validateVideo(video));
+  const sweep = options.sweep ?? true;
+  state.contrastCtx = { video, issues, seen: new Map<string, VerifyIssue>(), count: 0 };
+  state.contrastEnabled = options.contrast !== false && !sweep;
   const rendered = verifyTimes(state, times, issues);
   if (state.record) {
     issues.push(...runtimeIssues(video, runtime));
   }
-  const window = options.startMotionWindow ?? DEFAULT_START_MOTION_WINDOW;
-  if (window > 0) {
-    motionIssues(
-      video,
-      {
-        window,
-        samples: options.startMotionSamples ?? DEFAULT_START_MOTION_SAMPLES,
-        rendered,
-      },
-      issues,
-    );
-  }
+  motionCheck(video, options, rendered, issues);
+  const sweptFrames = sweep ? sweepFrames(video, options, state.contrastCtx) : 0;
   const report: VerifyReport = {
     ok: !issues.some((issue) => issue.severity === 'error'),
     frames: times.length,
     times,
     issues,
+    sweptFrames,
   };
   return { report, times };
 }

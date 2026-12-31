@@ -44,6 +44,7 @@ import {
   resolveDuration,
   resolveMarkerTime,
   type TimedLayer,
+  type TimeRef,
 } from './timeline.ts';
 
 export interface RenderFrameOptions {
@@ -56,6 +57,13 @@ export interface CameraAtOptions {
   frame?: Frame;
   markers?: MarkerSource;
 }
+
+export interface HoldSpan {
+  start: number;
+  end: number;
+}
+
+export type HoldRef<K extends string = string> = TimeRef<K> | readonly [TimeRef<K>, TimeRef<K>];
 
 export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   name: string;
@@ -70,12 +78,24 @@ export interface VideoSpec<M extends MarkerSource = MarkerSource> {
   camera?: CameraKey[] | ((frame: Frame) => Camera);
   camera3d?: Camera3DKey[];
   look?: FilmLook;
+  holds?: readonly HoldSpan[];
+  cuts?: readonly number[];
   render: SceneLayer;
 }
 
 export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   VideoSpec<M>,
-  'name' | 'width' | 'height' | 'fps' | 'duration' | 'markers' | 'camera' | 'camera3d' | 'look'
+  | 'name'
+  | 'width'
+  | 'height'
+  | 'fps'
+  | 'duration'
+  | 'markers'
+  | 'camera'
+  | 'camera3d'
+  | 'look'
+  | 'holds'
+  | 'cuts'
 > & {
   name?: string;
   width?: number;
@@ -86,6 +106,8 @@ export type VideoOptions<M extends MarkerSource = MarkerSource> = Omit<
   camera?: CameraTimedKey<MarkerName<M>>[] | ((frame: Frame) => Camera);
   camera3d?: Camera3DTimedKey<MarkerName<M>>[];
   look?: Partial<FilmLook>;
+  holds?: readonly HoldRef<MarkerName<M>>[];
+  cuts?: readonly TimeRef<MarkerName<M>>[];
   tail?: number;
 };
 
@@ -290,10 +312,68 @@ interface VideoResolution<M extends MarkerSource> {
   camera: VideoSpec['camera'];
   camera3d: Camera3DKey[] | undefined;
   look: FilmLook | undefined;
+  holds: HoldSpan[] | undefined;
+  cuts: number[] | undefined;
+}
+
+function resolveHoldRef(
+  ref: HoldRef,
+  markers: MarkerSource | undefined,
+  duration: number,
+  label: string,
+): HoldSpan {
+  if (Array.isArray(ref)) {
+    const [startRef, endRef] = ref as readonly [TimeRef, TimeRef];
+    return {
+      start: resolveMarkerTime(startRef, markers, label),
+      end: resolveMarkerTime(endRef, markers, label),
+    };
+  }
+  return { start: resolveMarkerTime(ref as TimeRef, markers, label), end: duration };
+}
+
+function normalizeHolds(
+  holds: readonly HoldRef[] | undefined,
+  markers: MarkerSource | undefined,
+  duration: number,
+  videoName: string,
+): HoldSpan[] | undefined {
+  if (holds === undefined) {
+    return undefined;
+  }
+  return holds.map((ref, index) =>
+    resolveHoldRef(ref, markers, duration, `holds[${index}] in ${videoName}`),
+  );
+}
+
+function normalizeCuts(
+  cuts: readonly TimeRef[] | undefined,
+  markers: MarkerSource | undefined,
+  videoName: string,
+): number[] | undefined {
+  if (cuts === undefined) {
+    return undefined;
+  }
+  return cuts.map((ref, index) =>
+    resolveMarkerTime(ref, markers, `cuts[${index}] in ${videoName}`),
+  );
+}
+
+function setSpecField(
+  spec: VideoSpec,
+  key: 'camera' | 'camera3d' | 'look' | 'holds' | 'cuts',
+  value: unknown,
+): void {
+  const target = spec as unknown as Record<string, unknown>;
+  if (value === undefined) {
+    delete target[key];
+    return;
+  }
+  target[key] = value;
 }
 
 function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): VideoSpec<M> {
-  const { options, name, duration, render, camera, camera3d, look } = resolved;
+  const { options, name, duration, render } = resolved;
   const spec = {
     ...options,
     name,
@@ -303,18 +383,44 @@ function buildVideoSpec<M extends MarkerSource>(resolved: VideoResolution<M>): V
     duration,
     render,
   } as VideoSpec<M>;
-  if (camera !== undefined) {
-    spec.camera = camera;
-  }
-  if (camera3d !== undefined) {
-    spec.camera3d = camera3d;
-  }
-  if (look !== undefined) {
-    spec.look = look;
-  } else {
-    delete spec.look;
-  }
+  setSpecField(spec, 'camera', resolved.camera);
+  setSpecField(spec, 'camera3d', resolved.camera3d);
+  setSpecField(spec, 'look', resolved.look);
+  setSpecField(spec, 'holds', resolved.holds);
+  setSpecField(spec, 'cuts', resolved.cuts);
   return spec;
+}
+
+interface ResolvedCameras {
+  camera: VideoSpec['camera'];
+  camera3d: Camera3DKey[] | undefined;
+}
+
+function resolveCameras(
+  options: VideoOptions,
+  markers: MarkerSource | undefined,
+  name: string,
+): ResolvedCameras {
+  return {
+    camera: normalizeCamera(
+      options.camera as CameraTimedKey[] | ((frame: Frame) => Camera) | undefined,
+      markers,
+      name,
+    ),
+    camera3d: normalizeCamera3d(options.camera3d as Camera3DTimedKey[] | undefined, markers, name),
+  };
+}
+
+function resolveDeclarations(
+  options: VideoOptions,
+  markers: MarkerSource | undefined,
+  duration: number,
+  name: string,
+): { holds: HoldSpan[] | undefined; cuts: number[] | undefined } {
+  return {
+    holds: normalizeHolds(options.holds as readonly HoldRef[] | undefined, markers, duration, name),
+    cuts: normalizeCuts(options.cuts as readonly TimeRef[] | undefined, markers, name),
+  };
 }
 
 export function video<const M extends MarkerSource | undefined = undefined>(
@@ -329,16 +435,7 @@ export function video<const M extends MarkerSource | undefined = undefined>(
   validateSceneTimes(render, markerSource, name);
   const duration = resolveVideoDuration(options, render, markers, name);
   validateMarkerRange(markers, duration, name);
-  const camera = normalizeCamera(
-    options.camera as CameraTimedKey[] | ((frame: Frame) => Camera) | undefined,
-    markers,
-    name,
-  );
-  const camera3d = normalizeCamera3d(
-    options.camera3d as Camera3DTimedKey[] | undefined,
-    markers,
-    name,
-  );
+  const { camera, camera3d } = resolveCameras(options, markers, name);
   validateTimedLayers({
     render,
     camera,
@@ -347,7 +444,18 @@ export function video<const M extends MarkerSource | undefined = undefined>(
     videoName: name,
   });
   const look = options.look === undefined ? undefined : filmLook(options.look);
-  return buildVideoSpec({ options, name, duration, render, camera, camera3d, look });
+  const { holds, cuts } = resolveDeclarations(options, markers, duration, name);
+  return buildVideoSpec({
+    options,
+    name,
+    duration,
+    render,
+    camera,
+    camera3d,
+    look,
+    holds,
+    cuts,
+  });
 }
 
 function viewportOf(video: VideoSpec, options: CameraAtOptions): Size {

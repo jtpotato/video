@@ -151,7 +151,7 @@ const PLACES: PlacesData = { resolution: '50m', places: CITIES };
 const fixturePlaces = fixture(PLACES, [NATURAL_EARTH_ATTRIBUTION]);
 const LABELS = new Set(topPlaces(CITIES, 10).map((place) => place.name));
 const MAX_POPULATION = Math.max(...CITIES.map((place) => place.population));
-const cues = timeline({ intro: 0, cities: 0.5, labels: 1.5, outro: 3.8 });
+const cues = timeline({ intro: 0, cities: 0.25, labels: 1.5, outro: 3.8 });
 
 function radiusOf(place: Place): number {
   return 3 + 11 * Math.sqrt(place.population / MAX_POPULATION);
