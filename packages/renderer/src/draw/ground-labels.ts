@@ -3,8 +3,13 @@
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { drawPeakMarker } from '../map/overlay.ts';
-import type { LonLat } from '../map/projection.ts';
-import { drawPlaceLabel } from './place-label.ts';
+import { type LonLat, lonLatToWorld } from '../map/projection.ts';
+import {
+  drawPlaceLabel,
+  isWorldLabel,
+  type LabelWorldOptions,
+  worldLabelHeight,
+} from './place-label.ts';
 
 export interface GroundLabel {
   at: LonLat;
@@ -15,9 +20,10 @@ export interface GroundLabel {
   primary?: boolean;
   major?: boolean;
   offset?: Vec2;
+  height?: number;
 }
 
-export interface GroundLabelsOptions {
+export interface GroundLabelsOptions extends LabelWorldOptions {
   active?: string;
   weight?: number;
   dim?: number;
@@ -37,9 +43,25 @@ interface LabelState {
   primary: boolean;
 }
 
-function anchorFor(frame: Frame, location: LonLat): Anchor | undefined {
-  const projected = frame.screen3d(location, 0);
-  const scale = frame.scale3d(location, 0);
+function anchorFor(
+  frame: Frame,
+  label: GroundLabel,
+  options: GroundLabelsOptions,
+): Anchor | undefined {
+  if (isWorldLabel(options)) {
+    const height = worldLabelHeight({ mode: options.mode, height: label.height ?? options.height });
+    const billboard = frame.mapBillboard(lonLatToWorld(label.at), height);
+    if (!billboard.visible) {
+      return undefined;
+    }
+    const scale = frame.mapLabelScale(height, options.referenceZoom);
+    if (!(scale > 0)) {
+      return undefined;
+    }
+    return { at: [billboard.x, billboard.y], scale };
+  }
+  const projected = frame.screen3d(label.at, 0);
+  const scale = frame.scale3d(label.at, 0);
   if (!projected.visible || !(scale > 0)) {
     return undefined;
   }
@@ -368,7 +390,7 @@ function collectCandidates(
   const overview = options.active === undefined || (options.weight ?? 1) <= 0.05;
   const candidates: Candidate[] = [];
   labels.forEach((label, index) => {
-    const anchor = anchorFor(frame, label.at);
+    const anchor = anchorFor(frame, label, options);
     if (!anchor) {
       return;
     }

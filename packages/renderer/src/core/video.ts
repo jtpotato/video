@@ -34,6 +34,7 @@ import {
 } from './camera3d.ts';
 import { Frame, type SafeInsets } from './frame.ts';
 import { compileLayer, type Layer } from './layer.ts';
+import { mapCamera3D } from './map-camera.ts';
 import {
   cameraFocusDistance,
   type DepthField,
@@ -565,6 +566,7 @@ function createRenderFrame(video: VideoSpec, context: RenderFrameContext): Frame
     time,
     theme: video.theme,
     markers: video.markers,
+    lens: video.look?.lens,
     safe: attributionSafe(video),
     collectCredits: creditsEnabled,
     record,
@@ -736,6 +738,64 @@ function assertFrameForFunctionCamera(
   }
 }
 
+interface MapOpticsRequest {
+  video: VideoSpec;
+  time: number;
+  viewport: Size;
+  frame?: Frame;
+  look: FilmLook;
+}
+
+function mapFilmOptics(request: MapOpticsRequest): Pick<FilmFrame, 'depth' | 'targetDepth'> {
+  const { video, time, viewport, frame, look } = request;
+  if (look.lens === undefined) {
+    return {};
+  }
+  const camera = cameraAt(video, time, { viewport, frame: cameraViewAt(video, frame, time) });
+  if (camera === undefined) {
+    return {};
+  }
+  const camera3d = mapCamera3D(camera, viewport, look.lens);
+  return {
+    depth: photoDepthField(camera3d, viewport),
+    targetDepth: cameraFocusDistance(camera3d, viewport),
+  };
+}
+
+interface SceneFilmRequest {
+  video: VideoSpec;
+  time: number;
+  viewport: Size;
+  frame?: Frame;
+  look: FilmLook;
+  seed: number;
+  half: number;
+}
+
+function sceneFilmRequest(request: SceneFilmRequest): FilmFrame | undefined {
+  const { video, time, viewport, frame, look, seed, half } = request;
+  const camera = camera3dAt(video, time, {
+    viewport,
+    frame: cameraViewAt(video, frame, time),
+  });
+  if (!camera) {
+    return { look, seed, fps: video.fps };
+  }
+  const depth = photoDepthField(camera, viewport);
+  const targetDepth = cameraFocusDistance(camera, viewport);
+  const sampleOptions = { video, time, half, viewport, frame };
+  const sampled = half > 0 ? sceneShutterAt(sampleOptions, depth) : {};
+  return {
+    look,
+    seed,
+    fps: video.fps,
+    depth,
+    targetDepth,
+    motion: sampled.motion,
+    shutter: sampled.shutter,
+  };
+}
+
 export function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined {
   const look = video.look;
   if (look === undefined) {
@@ -745,30 +805,19 @@ export function filmRequest(video: VideoSpec, time: number, frame?: Frame): Film
   const viewport = frame?.size ?? { width: video.width, height: video.height };
   const half = Math.max(0, look.shutterAngle) / 360 / video.fps / 2;
   const seed = Math.floor(time * video.fps + 1e-6);
-  const sampleOptions = { video, time, half, viewport, frame };
   if (video.camera3d !== undefined) {
-    const camera = camera3dAt(video, time, {
-      viewport,
-      frame: cameraViewAt(video, frame, time),
-    });
-    if (!camera) {
-      return { look, seed, fps: video.fps };
-    }
-    const depth = photoDepthField(camera, viewport);
-    const targetDepth = cameraFocusDistance(camera, viewport);
-    const sampled = half > 0 ? sceneShutterAt(sampleOptions, depth) : {};
-    return {
-      look,
-      seed,
-      fps: video.fps,
-      depth,
-      targetDepth,
-      motion: sampled.motion,
-      shutter: sampled.shutter,
-    };
+    return sceneFilmRequest({ video, time, viewport, frame, look, seed, half });
   }
+  const sampleOptions = { video, time, half, viewport, frame };
   const sampled = half > 0 ? mapShutterAt(sampleOptions) : {};
-  return { look, seed, fps: video.fps, motion: sampled.motion, shutter: sampled.shutter };
+  return {
+    look,
+    seed,
+    fps: video.fps,
+    ...mapFilmOptics({ video, time, viewport, frame, look }),
+    motion: sampled.motion,
+    shutter: sampled.shutter,
+  };
 }
 
 function manualAttribution(video: VideoSpec): readonly AttributionItem[] {

@@ -9,6 +9,8 @@ export * from './core/frame.ts';
 export * from './core/image.ts';
 export * from './core/interpolate.ts';
 export * from './core/layer.ts';
+export * from './core/map-camera.ts';
+export * from './core/matrix.ts';
 export * from './core/photo.ts';
 export * from './core/platform.ts';
 export * from './core/raster.ts';

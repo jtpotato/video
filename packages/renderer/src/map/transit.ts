@@ -12,6 +12,7 @@ import {
   type PlateLabelOptions,
 } from '../draw/label.ts';
 import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
+import { isWorldLabel } from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
@@ -283,18 +284,21 @@ export interface StationLabelAnchorOptions extends StationBadge {
   camera?: Camera;
 }
 
-export function stationLabelAnchor(
-  frame: Frame,
-  at: Vec2,
-  options: StationLabelAnchorOptions = {},
-): LabelAnchor {
-  const scale = mapScale(options.camera ?? frame.camera);
+function stationAnchor(options: StationBadge, at: Vec2, scale: number): LabelAnchor {
   const radius = (options.radius ?? 13) * scale;
   const codeHeight = options.code
     ? Math.round((options.codeStyle?.fontSize ?? 20) * scale * 1.7)
     : 0;
   const top = options.code ? Math.max(radius, radius * 0.7 + codeHeight) : radius;
   return { at, top };
+}
+
+export function stationLabelAnchor(
+  frame: Frame,
+  at: Vec2,
+  options: StationLabelAnchorOptions = {},
+): LabelAnchor {
+  return stationAnchor(options, at, mapScale(options.camera ?? frame.camera));
 }
 
 export function busStopLabelAnchor(
@@ -341,13 +345,17 @@ function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale
   if (options.label === undefined) {
     return;
   }
-  const anchor = stationLabelAnchor(frame, at, options);
+  const world = isWorldLabel(options);
+  const anchor = stationAnchor(options, at, scale);
   drawLabel(frame, anchor, options.label, {
     labelOffset: options.labelOffset,
     labelSpace: options.labelSpace,
     labelStyle: options.labelStyle,
     labelOptions: options.labelOptions,
-    scale,
+    mode: options.mode,
+    height: options.height,
+    referenceZoom: options.referenceZoom,
+    scale: world ? undefined : scale,
     labelKind: 'station',
   });
 }
@@ -356,7 +364,8 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
   const color = options.color ?? frame.theme.accent;
-  const scale = mapScale(camera);
+  const world = isWorldLabel(options);
+  const scale = world ? frame.mapLabelScale(0, options.referenceZoom, camera) : mapScale(camera);
   const radius = (options.radius ?? 13) * scale;
   const draw: StationDraw = { at, radius, color, options, scale };
   frame.withAlpha(options.alpha ?? 1, () => {

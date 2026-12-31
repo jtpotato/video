@@ -4,7 +4,14 @@ import { type Camera, mapScale, type Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { isAttributed } from '../draw/attribution.ts';
 import { drawLabel, type PlateLabelOptions } from '../draw/label.ts';
-import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
+import {
+  isWorldLabel,
+  type LabelSpace,
+  type LabelWorldOptions,
+  type StopLabel,
+  worldLabelHeight,
+  worldLabelLift,
+} from '../draw/place-label.ts';
 import { strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import {
@@ -13,7 +20,13 @@ import {
   trimmedScreenPolyline,
 } from './geometry-cache.ts';
 import { sampleAtLength } from './path.ts';
-import { type LonLat, lonLatToWorld, pixelsPerMetre, worldToLonLat } from './projection.ts';
+import {
+  type LonLat,
+  lonLatToWorld,
+  pixelsPerMetre,
+  worldToLonLat,
+  worldUnitsPerMetre,
+} from './projection.ts';
 
 export function locationToScreen(
   location: LonLat,
@@ -23,7 +36,7 @@ export function locationToScreen(
   return frame.worldToScreen(lonLatToWorld(location), camera);
 }
 
-export interface MarkerOptions {
+export interface MarkerOptions extends LabelWorldOptions {
   location: LonLat;
   camera?: Camera;
   label?: StopLabel;
@@ -41,13 +54,17 @@ export interface MarkerOptions {
 }
 
 function drawMarkerLabel(frame: Frame, at: Vec2, options: MarkerOptions, scale: number): void {
+  const world = isWorldLabel(options);
   const radius = (options.radius ?? options.size ?? 10) * scale;
   drawLabel(frame, { at, top: radius }, options.label, {
     labelOffset: options.labelOffset,
     labelSpace: options.labelSpace,
     labelStyle: options.labelStyle,
     labelOptions: options.labelOptions,
-    scale,
+    scale: world ? undefined : scale,
+    mode: options.mode,
+    height: options.height,
+    referenceZoom: options.referenceZoom,
     labelKind: 'marker',
   });
 }
@@ -56,7 +73,8 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
   const color = options.color ?? options.fill ?? frame.theme.accent;
-  const scale = mapScale(camera);
+  const world = isWorldLabel(options);
+  const scale = world ? frame.mapLabelScale(0, options.referenceZoom, camera) : mapScale(camera);
   const radius = (options.radius ?? options.size ?? 10) * scale;
   const alpha = options.alpha ?? 1;
 
@@ -119,7 +137,7 @@ export interface PinShadow {
   offsetY?: number;
 }
 
-export interface PinOptions {
+export interface PinOptions extends LabelWorldOptions {
   location: LonLat;
   camera?: Camera;
   size?: number;
@@ -147,6 +165,23 @@ function pinHeight(options: PinOptions, camera: Camera): number {
     return options.metres * pixelsPerMetre(camera, options.location[1]);
   }
   return options.size ?? 64;
+}
+
+function pinWorldHeight(frame: Frame, options: PinOptions): number {
+  if (options.height !== undefined) {
+    return options.height;
+  }
+  if (options.metres !== undefined) {
+    return options.metres * worldUnitsPerMetre(options.location[1]);
+  }
+  const pixels = options.size ?? 64;
+  const reference = options.referenceZoom;
+  if (reference === undefined) {
+    return pixels;
+  }
+  return options.mode === 'world'
+    ? frame.mapHeightForScreen(pixels, reference)
+    : pixels / reference;
 }
 
 function tracePin(ctx: CanvasRenderingContext2D, [x, y]: Vec2, height: number): void {
@@ -283,12 +318,18 @@ function drawPinPulse(frame: Frame, at: Vec2, height: number, options: PinOption
 }
 
 function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOptions): void {
-  drawLabel(frame, { at, top: height }, options.label, {
+  const world = isWorldLabel(options);
+  const lifted = world && options.mode === 'world';
+  const worldHeight = lifted ? pinWorldHeight(frame, options) : undefined;
+  drawLabel(frame, { at, top: lifted ? 0 : height }, options.label, {
     labelOffset: options.labelOffset,
     labelSpace: options.labelSpace,
     labelStyle: options.labelStyle,
     labelOptions: options.labelOptions,
-    scale: 1,
+    mode: options.mode,
+    height: worldHeight,
+    referenceZoom: options.referenceZoom,
+    scale: world ? undefined : 1,
     labelKind: 'marker',
   });
 }
@@ -296,9 +337,14 @@ function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOption
 export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const origin = locationToScreen(options.location, frame, camera);
+  const world = isWorldLabel(options);
+  const offsetScale = world ? frame.mapLabelScale(0, options.referenceZoom, camera) : 1;
   const [ox, oy] = options.screenOffset ?? [0, 0];
-  const at: Vec2 = [origin[0] + ox, origin[1] + oy];
-  const height = pinHeight(options, camera);
+  const at: Vec2 = [origin[0] + ox * offsetScale, origin[1] + oy * offsetScale];
+  const worldHeight = world ? pinWorldHeight(frame, options) : 0;
+  const height = world
+    ? worldHeight * frame.mapScaleAt(options.mode === 'world' ? worldHeight : 0, camera)
+    : pinHeight(options, camera);
   frame.withAlpha(options.alpha ?? 1, () => {
     drawPinPulse(frame, at, height, options);
     drawPinBody(frame, at, height, options);
@@ -309,13 +355,14 @@ export function drawPin(frame: Frame, options: PinOptions): Vec2 {
 
 type ChipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-export interface ChipOptions {
+export interface ChipOptions extends LabelWorldOptions {
   position?: ChipPosition;
   margin?: number;
   color?: string;
   fontSize?: number;
   alpha?: number;
   dot?: boolean;
+  anchor?: Vec2;
 }
 
 interface CalloutRect {
@@ -331,17 +378,34 @@ function noteCallout(frame: Frame, text: string, rect: CalloutRect, alpha: numbe
   }
 }
 
+function chipBox(frame: Frame, options: ChipOptions, layout: ChipLayout): { x: number; y: number } {
+  if (!isWorldLabel(options) || options.anchor === undefined) {
+    return { x: layout.x, y: layout.y };
+  }
+  const billboard = frame.mapBillboard(options.anchor, worldLabelHeight(options));
+  return { x: billboard.x - layout.width / 2, y: billboard.y - layout.height };
+}
+
 export function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void {
-  const layout = chipLayout(frame, text, options);
+  const world = isWorldLabel(options);
+  const scale = world ? frame.mapLabelScale(worldLabelHeight(options), options.referenceZoom) : 1;
+  const layout = chipLayout(frame, text, options, scale);
+  const box = chipBox(frame, options, layout);
+  const placed: ChipLayout = { ...layout, x: box.x, y: box.y };
   const alpha = options.alpha ?? 1;
   frame.withAlpha(alpha, () => {
     frame.plate(
-      [layout.x, layout.y, layout.width, layout.height],
-      { radius: layout.height / 2, tintAlpha: 0.8, shadowBlur: 12, shadowOffsetY: 3 },
-      () => drawChipContent(frame, text, layout, options),
+      [placed.x, placed.y, placed.width, placed.height],
+      {
+        radius: placed.height / 2,
+        tintAlpha: 0.8,
+        shadowBlur: 12 * scale,
+        shadowOffsetY: 3 * scale,
+      },
+      () => drawChipContent(frame, text, placed, options),
     );
   });
-  noteCallout(frame, text, layout, alpha);
+  noteCallout(frame, text, placed, alpha);
 }
 
 interface ChipLayout {
@@ -356,15 +420,15 @@ interface ChipLayout {
   fontSize: number;
 }
 
-function chipLayout(frame: Frame, text: string, options: ChipOptions): ChipLayout {
-  const fontSize = options.fontSize ?? 26;
-  const margin = options.margin ?? 40;
+function chipLayout(frame: Frame, text: string, options: ChipOptions, scale: number): ChipLayout {
+  const fontSize = (options.fontSize ?? 26) * scale;
+  const margin = (options.margin ?? 40) * scale;
   const position = options.position ?? 'top-left';
   const dot = options.dot !== false;
-  const dotRadius = 7;
-  const gap = 14;
-  const padX = 22;
-  const height = fontSize + 24;
+  const dotRadius = 7 * scale;
+  const gap = 14 * scale;
+  const padX = 22 * scale;
+  const height = fontSize + 24 * scale;
   const textWidth = frame.measureText(text, { fontSize, weight: 600 });
   const width = padX * 2 + (dot ? dotRadius * 2 + gap : 0) + textWidth;
   return {
@@ -517,7 +581,7 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
   });
 }
 
-export interface CalloutOptions {
+export interface CalloutOptions extends LabelWorldOptions {
   at: Vec2;
   text: string;
   offset?: Vec2;
@@ -527,32 +591,64 @@ export interface CalloutOptions {
   size?: number;
 }
 
-export function drawCallout(frame: Frame, options: CalloutOptions): void {
-  const [ax, ay] = options.at;
-  const [ox, oy] = options.offset ?? [0, -110];
-  const fontSize = options.fontSize ?? options.size ?? frame.theme.fontSize.label;
-  const color = options.color ?? frame.theme.accent;
-  const paddingX = 18;
-  const paddingY = 12;
-  const width = frame.measureText(options.text, { fontSize }) + paddingX * 2;
-  const height = fontSize + paddingY * 2;
-  const cx = ax + ox;
-  const cy = ay + oy;
-  const x = cx - width / 2;
-  const y = cy - height / 2;
-  const alpha = options.alpha ?? 1;
+interface CalloutLayout {
+  scale: number;
+  ax: number;
+  ay: number;
+  oy: number;
+  fontSize: number;
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
+  x: number;
+  y: number;
+}
 
+function calloutLayout(frame: Frame, options: CalloutOptions): CalloutLayout {
+  const world = isWorldLabel(options);
+  const scale = world ? frame.mapLabelScale(worldLabelHeight(options), options.referenceZoom) : 1;
+  const [ax, ay] = options.at;
+  const baseY = ay - (world ? worldLabelLift(frame, options) : 0);
+  const [rawOx, rawOy] = options.offset ?? [0, -110];
+  const oy = rawOy * scale;
+  const size = options.fontSize ?? options.size ?? frame.theme.fontSize.label;
+  const fontSize = size * scale;
+  const width = frame.measureText(options.text, { fontSize }) + 36 * scale;
+  const height = fontSize + 24 * scale;
+  const cx = ax + rawOx * scale;
+  const cy = baseY + oy;
+  return {
+    scale,
+    ax,
+    ay,
+    oy,
+    fontSize,
+    width,
+    height,
+    cx,
+    cy,
+    x: cx - width / 2,
+    y: cy - height / 2,
+  };
+}
+
+export function drawCallout(frame: Frame, options: CalloutOptions): void {
+  const layout = calloutLayout(frame, options);
+  const { scale, ax, ay, oy, cx, cy, x, y, width, height, fontSize } = layout;
+  const color = options.color ?? frame.theme.accent;
+  const alpha = options.alpha ?? 1;
   frame.withAlpha(alpha, () => {
     frame.line([ax, ay], [cx, oy < 0 ? y + height : y], {
       stroke: color,
-      lineWidth: 2,
+      lineWidth: 2 * scale,
       alpha: 0.8,
     });
-    frame.circle([ax, ay], 4, { fill: color });
-    frame.roundedRect({ x, y, width, height }, 10, {
+    frame.circle([ax, ay], 4 * scale, { fill: color });
+    frame.roundedRect({ x, y, width, height }, 10 * scale, {
       fill: frame.theme.background,
       stroke: color,
-      lineWidth: 2,
+      lineWidth: 2 * scale,
       alpha: 0.94,
     });
     frame.text(options.text, cx, cy, {
