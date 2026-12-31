@@ -23,9 +23,9 @@ video/
 │   │       ├── city-geometry.ts                 # City-sun 3D geometry: origin-relative meshes, perspective camera, sun light matrix, world-space window grid
 │   │       ├── city-gl.ts                       # City-sun WebGL2 renderer: cached VBO/IBO, sun shadow map, perspective building pass, one drawImage composite
 │   │       ├── city-shader.ts                   # City-sun WebGL2 shader sources: generated GLSL files for the shadow and perspective passes
-│   │       ├── city.ts                          # Fast material-aware city renderer: flat lit solids, varied facades, cast shadows, tower clutter
 │   │       ├── color.ts                         # Colour helpers for the city-sun grade
 │   │       ├── model.ts                         # City model: OSM footprints, material tiers, lit patterns, avenue selection, tower clutter, skyline, shadow field
+│   │       ├── shadows.ts                       # Ground shadow hulls cast by city-sun buildings onto the ground plane
 │   │       ├── sky.ts                           # Sky, layered horizon, clouds, sun, haze, skyline and warm avenue light for city-sun
 │   │       └── video.ts                         # Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film
 │   ├── code-to-video/
@@ -113,7 +113,6 @@ video/
 │   │   ├── particles.md
 │   │   ├── photo-look.md
 │   │   ├── places.md
-│   │   ├── qa-rules.md
 │   │   ├── raster.md
 │   │   ├── scene-definition.md
 │   │   ├── style.md
@@ -283,11 +282,11 @@ video/
 │       │   │   ├── contrast.ts                  # Dark-theme contrast floors and colour legibility helpers
 │       │   │   ├── dots.ts                      # Deterministic seeded dot clouds for decorative scatter
 │       │   │   ├── earth-webgl.ts               # GPU Earth: perspective ray-sphere WebGL2 globe with twilight lighting, atmosphere, and a JS shader mirror
-│       │   │   ├── earth.ts                     # Textured perspective Earth: day/night rasters on the real terminator with a sunlit atmosphere limb
+│       │   │   ├── earth.ts                     # Textured perspective Earth: view/sun helpers and the WebGL2 globe dispatch
 │       │   │   ├── effects.ts                   # Frame effects: gradients, glow, vignette, grain, backdrop, masks
 │       │   │   ├── extrude.ts                   # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
 │       │   │   ├── film-webgl.ts                # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
-│       │   │   ├── film.ts                      # Film-stock pass: optics, depth of field, shutter, glow, weave, grade, grain
+│       │   │   ├── film.ts                      # Film-look parameters and the cached clean-type overlay surface
 │       │   │   ├── globe.ts                     # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts             # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label-layout.ts              # Priority-ordered place-label layout with plate collision avoidance

@@ -1,14 +1,7 @@
 /** @layout VideoSpec, video() factory, and renderFrame entry point */
 
 import { ATTRIBUTION_STRIP, type AttributionItem, drawAttribution } from '../draw/attribution.ts';
-import {
-  drawFilmLook,
-  drawFilmOptics,
-  type FilmFrame,
-  type FilmLook,
-  filmLook,
-  textOverlaySurface,
-} from '../draw/film.ts';
+import { type FilmFrame, type FilmLook, filmLook, textOverlaySurface } from '../draw/film.ts';
 import { resetTextOverlay } from '../draw/text-layer.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import {
@@ -64,7 +57,6 @@ import {
 
 export interface RenderFrameOptions {
   record?: boolean;
-  look?: boolean;
   typeOverlay?: boolean;
   wrapContext?: (ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D;
 }
@@ -838,15 +830,8 @@ function drawVideoCredits(frame: Frame, video: VideoSpec): void {
   }
 }
 
-function finishFrame(frame: Frame, video: VideoSpec, time: number, showLook: boolean): void {
+function finishFrame(frame: Frame, video: VideoSpec): void {
   drawVideoCredits(frame, video);
-  if (!showLook) {
-    return;
-  }
-  const request = filmRequest(video, time, frame);
-  if (request !== undefined) {
-    drawFilmLook(frame, request);
-  }
 }
 
 function typeOverlayFor(video: VideoSpec, enabled: boolean): OffscreenSurface | undefined {
@@ -880,7 +865,7 @@ export function renderFrame(
   const draw = typeof render === 'function' ? render : sequence(render);
   try {
     draw(frame);
-    finishFrame(frame, video, time, options.look !== false);
+    finishFrame(frame, video);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to render "${video.name}" at t=${time.toFixed(3)}s: ${message}`, {
@@ -888,23 +873,6 @@ export function renderFrame(
     });
   }
   return frame;
-}
-
-export function prepareFilmFrame(
-  video: VideoSpec,
-  ctx: CanvasRenderingContext2D,
-  time: number,
-): FilmFrame | undefined {
-  if (video.look === undefined) {
-    return undefined;
-  }
-  const frame = createRenderFrame(video, { ctx, time, creditsEnabled: false, record: false });
-  const request = filmRequest(video, time, frame);
-  if (request === undefined) {
-    return undefined;
-  }
-  drawFilmOptics(frame, request);
-  return request;
 }
 
 function attributionSafe(video: VideoSpec): Partial<SafeInsets> | undefined {

@@ -134,7 +134,7 @@ function renderScene(
   time: number,
   options: Parameters<typeof renderFrame>[3],
 ): Frame {
-  return renderFrame(video, pipeline.sceneCtx, time, { ...options, look: false });
+  return renderFrame(video, pipeline.sceneCtx, time, options);
 }
 
 function gradedSource(

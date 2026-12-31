@@ -424,22 +424,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L935)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L531)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L512)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L72)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L800)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L923)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L83)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L78)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L893)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L863)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L65)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L927)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L931)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L443)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L103)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L85)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L903)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L523)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L504)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L64)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L792)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L891)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L75)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L70)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L848)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L58)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L895)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L899)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L435)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L95)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L77)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -571,19 +570,19 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1654)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L78)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L94)
-- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L56)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L54)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L48)
-- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L55)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L64)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L370)
-- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L397)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L349)
-- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L401)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L252)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L74)
+- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L36)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L34)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L28)
+- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L35)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L44)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L38)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L132)
+- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L159)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L111)
+- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L163)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -625,18 +624,11 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film.ts`
 
-- `function compositeTextOverlay(frame: Frame): void` — [src](../../packages/renderer/src/draw/film.ts#L1120)
-- `function drawFilmLook(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L1136)
-- `function drawFilmOptics(frame: Frame, request: FilmFrame): void` — [src](../../packages/renderer/src/draw/film.ts#L300)
-- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L45)
-- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L83)
-- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L17)
-- `function filmOpticsNeeded(request: FilmFrame, scale: number): boolean` — [src](../../packages/renderer/src/draw/film.ts#L296)
-- `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L15)
-- `function gradeFilmPixels( request: FilmFrame, data: Uint8ClampedArray, width: number, height: number): void` — [src](../../packages/renderer/src/draw/film.ts#L1107)
-- `function gradeFilmPixelsTo(options: GradePixelsOptions): void` — [src](../../packages/renderer/src/draw/film.ts#L1086)
-- `interface GradePixelsOptions` — [src](../../packages/renderer/src/draw/film.ts#L1078)
-- `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L1116)
+- `interface FilmFrame` — [src](../../packages/renderer/src/draw/film.ts#L37)
+- `function filmLook(overrides: Partial<FilmLook> = {}): FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L75)
+- `interface FilmLook` — [src](../../packages/renderer/src/draw/film.ts#L9)
+- `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L7)
+- `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L95)
 
 ### `packages/renderer/src/draw/globe.ts`
 

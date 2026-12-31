@@ -258,7 +258,7 @@ async function exportFrame(
   const { request, runtime, encoder, sink, keyInterval } = context;
   const frameTime = request.start + index / request.fps;
   const mark = performance.now();
-  const rendered = renderFrame(runtime.video, runtime.ctx, frameTime, { look: false });
+  const rendered = renderFrame(runtime.video, runtime.ctx, frameTime);
   const afterRender = performance.now();
   const frame = frameVideoFrame(frameSource(runtime, frameTime, rendered), request, index);
   const afterGrade = performance.now();
