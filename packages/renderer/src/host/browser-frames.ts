@@ -2,7 +2,7 @@
 
 import './font-env.ts';
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,7 @@ import type { Camera } from '../core/camera.ts';
 import type { TextRunRecord } from '../core/canvas-probe.ts';
 import type { LabelRecord, TimeRefUse } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
+import { browserBundleSource, buildBrowserBundle } from './browser-bundle.ts';
 import {
   type Cdp,
   type ChromeHost,
@@ -134,26 +135,14 @@ function framePageHtml(): string {
 `;
 }
 
-async function buildBundle(entry: string, projectDir: string): Promise<string> {
-  const cacheDir = resolve(projectDir, 'node_modules/.cache/@video/renderer/frames');
-  mkdirSync(cacheDir, { recursive: true });
-  const entryPath = resolve(cacheDir, 'entry.ts');
-  const source = `import { installFrameRuntime } from ${JSON.stringify(runtimePath())};\nimport scene from ${JSON.stringify(entry)};\ninstallFrameRuntime(scene);\n`;
-  writeFileSync(entryPath, source);
-  const result = await Bun.build({
-    entrypoints: [entryPath],
-    outdir: cacheDir,
-    target: 'browser',
-    conditions: ['development'],
+function buildBundle(entry: string, projectDir: string): Promise<string> {
+  return buildBrowserBundle({
+    cache: 'frames',
+    entry,
+    projectDir,
+    source: browserBundleSource({ entry, runtime: runtimePath(), install: 'installFrameRuntime' }),
+    label: 'Browser frames bundle',
   });
-  if (!result.success) {
-    throw new Error(`Browser frames bundle failed:\n${result.logs.map(String).join('\n')}`);
-  }
-  const output = result.outputs[0];
-  if (!output) {
-    throw new Error('Browser frames bundle produced no output');
-  }
-  return output.text();
 }
 
 function staticResponse(projectDir: string, pathname: string): Response {

@@ -302,6 +302,7 @@ video/
 │       │   │   ├── bench-cli.ts               # CLI wrapper for renderer benchmarks and baseline comparison
 │       │   │   ├── benchmark-cases.ts         # Synthetic benchmark workloads
 │       │   │   ├── benchmark.ts               # Benchmark runner, statistics, and baseline reports
+│       │   │   ├── browser-bundle.ts          # Per-entry browser bundle cache shared by the export and frame hosts
 │       │   │   ├── browser-export.ts          # Browser export runtime: Canvas2D scene, WebGL film grade, WebCodecs H.264 streamed to the host
 │       │   │   ├── browser-frames-runtime.ts  # Browser frame runtime: Canvas2D scene, WebGL film grade, and pixel transport to the host
 │       │   │   ├── browser-frames.ts          # Browser frame host: headless Chrome renders scenes through the WebGL grade and posts pixels back

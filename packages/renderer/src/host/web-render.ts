@@ -2,11 +2,12 @@
 
 import './font-env.ts';
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { browserBundleSource, buildBrowserBundle } from './browser-bundle.ts';
 import type { ExportRequest, ExportResult } from './browser-export.ts';
 
 interface WebProgress {
@@ -249,26 +250,14 @@ function exportPageHtml(): string {
 `;
 }
 
-async function buildBundle(entry: string, projectDir: string): Promise<string> {
-  const cacheDir = resolve(projectDir, 'node_modules/.cache/@video/renderer/web');
-  mkdirSync(cacheDir, { recursive: true });
-  const entryPath = resolve(cacheDir, 'entry.ts');
-  const source = `import { installExportRuntime } from ${JSON.stringify(clientPath())};\nimport scene from ${JSON.stringify(entry)};\ninstallExportRuntime(scene);\n`;
-  writeFileSync(entryPath, source);
-  const result = await Bun.build({
-    entrypoints: [entryPath],
-    outdir: cacheDir,
-    target: 'browser',
-    conditions: ['development'],
+function buildBundle(entry: string, projectDir: string): Promise<string> {
+  return buildBrowserBundle({
+    cache: 'web',
+    entry,
+    projectDir,
+    source: browserBundleSource({ entry, runtime: clientPath(), install: 'installExportRuntime' }),
+    label: 'Browser export bundle',
   });
-  if (!result.success) {
-    throw new Error(`Browser export bundle failed:\n${result.logs.map(String).join('\n')}`);
-  }
-  const output = result.outputs[0];
-  if (!output) {
-    throw new Error('Browser export bundle produced no output');
-  }
-  return output.text();
 }
 
 function staticResponse(projectDir: string, pathname: string): Response {

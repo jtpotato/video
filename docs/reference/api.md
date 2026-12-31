@@ -1287,21 +1287,21 @@ Entry: `packages/renderer/src/host/web-render.ts`
 
 ### `packages/renderer/src/host/web-render.ts`
 
-- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L205)
-- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L66)
-- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L71)
-- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L493)
-- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L519)
-- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L91)
-- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L142)
-- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L54)
-- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L472)
-- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L17)
-- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L842)
-- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L174)
-- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L160)
-- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L37)
-- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L23)
+- `function buildMuxArgs(params: { input: string; fps: number; duration: number; audioPath?: string; out: string; }): string[]` — [src](../../packages/renderer/src/host/web-render.ts#L206)
+- `interface Cdp` — [src](../../packages/renderer/src/host/web-render.ts#L67)
+- `interface ChromeHost` — [src](../../packages/renderer/src/host/web-render.ts#L72)
+- `async function closeChrome(host: ChromeHost): Promise<void>` — [src](../../packages/renderer/src/host/web-render.ts#L482)
+- `async function evaluate( cdp: Cdp, sessionId: string, expression: string, timeoutMs: number): Promise<unknown>` — [src](../../packages/renderer/src/host/web-render.ts#L508)
+- `interface EvaluationResponse` — [src](../../packages/renderer/src/host/web-render.ts#L92)
+- `function findChrome(): string | undefined` — [src](../../packages/renderer/src/host/web-render.ts#L143)
+- `interface FrameRange` — [src](../../packages/renderer/src/host/web-render.ts#L55)
+- `async function launchChrome(executable: string): Promise<ChromeHost>` — [src](../../packages/renderer/src/host/web-render.ts#L461)
+- `interface PhaseStats` — [src](../../packages/renderer/src/host/web-render.ts#L18)
+- `async function renderWebVideo(options: WebRenderOptions): Promise<WebRenderStats>` — [src](../../packages/renderer/src/host/web-render.ts#L831)
+- `function resolvePageCount(requested: number | undefined, frameCount: number): number` — [src](../../packages/renderer/src/host/web-render.ts#L175)
+- `function splitRanges(frameCount: number, pages: number): FrameRange[]` — [src](../../packages/renderer/src/host/web-render.ts#L161)
+- `interface WebRenderOptions` — [src](../../packages/renderer/src/host/web-render.ts#L38)
+- `interface WebRenderStats` — [src](../../packages/renderer/src/host/web-render.ts#L24)
 
 ## `@video/renderer/verify`
 
