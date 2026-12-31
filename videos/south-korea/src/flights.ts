@@ -3,6 +3,7 @@
 import { loadWorldMap } from '@video/data';
 import {
   defineScene,
+  type Frame,
   journeyCamera,
   journeyLayer,
   type JourneySpec,
@@ -14,8 +15,9 @@ import {
   worldLayer,
 } from '@video/renderer';
 
+import { lensCameraFor, printLook } from './camera.ts';
 import { flightTracks } from './data/flight-tracks.ts';
-import { theme, walkAmber } from './theme.ts';
+import { creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departMel: 0.15,
@@ -23,6 +25,9 @@ const cues = timeline({
   departTpe: ['arriveTpe', 0.8],
   arriveIcn: ['departTpe', 4.2],
 });
+
+const PIN_REFERENCE_ZOOM = 4;
+const SHUTTER_ANGLE = 90;
 
 const legStyle = {
   color: walkAmber,
@@ -36,19 +41,27 @@ const stops = {
     label: { primary: 'Taipei', secondary: 'RCTP' },
     labelReveal: -1.4,
     labelFade: 0.7,
+    labelOptions: stopLabelOptions,
   }),
   incheon: stationStop({
     label: { primary: 'Incheon', secondary: 'RKSI' },
     labelReveal: -1.2,
     labelFade: 0.7,
+    labelOptions: stopLabelOptions,
   }),
   melbourne: stationStop({
     label: { primary: 'Melbourne', secondary: 'YMML' },
     labelOffset: [0, 88],
+    labelOptions: stopLabelOptions,
   }),
 };
 
 function createTrip(pins: PrintPinStyles): JourneySpec {
+  const flightPin = {
+    ...pins.flightPinStyle,
+    mode: 'world' as const,
+    referenceZoom: PIN_REFERENCE_ZOOM,
+  };
   return {
     legs: [
       {
@@ -57,7 +70,7 @@ function createTrip(pins: PrintPinStyles): JourneySpec {
         start: 'departMel',
         end: 'arriveTpe',
         path: legStyle,
-        marker: { pin: pins.flightPinStyle },
+        marker: { pin: flightPin },
         stop: stops.taipei,
       },
       {
@@ -66,7 +79,7 @@ function createTrip(pins: PrintPinStyles): JourneySpec {
         start: 'departTpe',
         end: 'arriveIcn',
         path: legStyle,
-        marker: { pin: pins.flightPinStyle },
+        marker: { pin: flightPin },
         stop: stops.incheon,
       },
     ],
@@ -82,7 +95,7 @@ export default defineScene({
   },
   build: ({ world, pins }) => {
     const trip = createTrip(pins);
-    const camera = journeyCamera(trip, {
+    const follow = journeyCamera(trip, {
       span: [
         [36, 28],
         [22, 17],
@@ -95,10 +108,12 @@ export default defineScene({
       duration: cues.end(0.8),
       markers: cues,
       theme,
+      look: printLook({ shutterAngle: SHUTTER_ANGLE }),
       attribution: [
         { text: 'Flight tracks: FlightAware ADS-B', url: 'https://www.flightaware.com' },
+        creditOptions,
       ],
-      camera,
+      camera: (f: Frame) => lensCameraFor(follow(f)),
       render: [
         (f) => f.clear(f.theme.water),
         worldLayer(world, { grid: { labels: false } }),

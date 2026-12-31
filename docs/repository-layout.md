@@ -413,10 +413,13 @@ video/
 │   │   │   │   ├── ktx-scene.ts               # Lazy KTX scene data loader: route, world, city/region basemaps, and optional terrain
 │   │   │   │   ├── ktx.ts                     # Lazy KTX route loader: Gyeongbu high-speed alignment, stations, and labels
 │   │   │   │   └── line4.ts                   # Lazy OSM route loader for Line 4 alignment, stations, and credits
+│   │   │   ├── camera.ts                      # Photographic lens camera and film look for the south-korea print scenes
 │   │   │   ├── flights.ts                     # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
+│   │   │   ├── geology-layer.ts               # Batched flat geology map layer: category fills, holes, and target boundary outlines
 │   │   │   ├── geology.ts                     # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │   │   │   ├── ktx.ts                         # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
-│   │   │   ├── map.ts                         # Shared basemap, Line 4 track, and arrival framing for the south-korea scenes
+│   │   │   ├── map.ts                         # Shared basemap plate, Line 4 track, and arrival framing for the south-korea scenes
+│   │   │   ├── plate.ts                       # Cached world-space plates, view-union bounds, and screen-space blits
 │   │   │   ├── theme.ts                       # Shared light print theme, palette, and station styling for the south-korea scenes
 │   │   │   ├── video.ts                       # Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map
 │   │   │   └── walk.ts                        # Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak

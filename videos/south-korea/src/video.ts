@@ -10,10 +10,11 @@ import {
   video,
 } from '@video/renderer';
 
+import { lensCameraForBounds, printLook } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { theme } from './theme.ts';
+import { creditOptions, theme } from './theme.ts';
 
 const cues = timeline({
   trainApproach: 0.15,
@@ -27,7 +28,9 @@ export default defineScene({
     pins: () => loadPrintPinKit('joels-notes.jpg', import.meta.url),
   },
   build: ({ map, pins }) => {
-    const layers = createMapLayers(map);
+    const start = lensCameraForBounds(lonLatBounds(map.line4.line4, 0.13));
+    const end = lensCameraForBounds(arrivalView);
+    const layers = createMapLayers(map, [start, end]);
     const arrival = arrivalLeg({
       points: map.line4.line4,
       start: 'trainApproach',
@@ -41,9 +44,11 @@ export default defineScene({
       duration: cues.end(1.4),
       markers: cues,
       theme,
+      look: printLook(),
+      attribution: creditOptions,
       camera: [
-        [0, lonLatBounds(map.line4.line4, 0.13)],
-        ['trainArrives', arrivalView],
+        [0, start],
+        ['trainArrives', end],
       ],
       render: [layers.basemap, layers.line4, journeyLayer(arrival)],
     });

@@ -1,10 +1,11 @@
-/** @layout Shared basemap, Line 4 track, and arrival framing for the south-korea scenes */
+/** @layout Shared basemap plate, Line 4 track, and arrival framing for the south-korea scenes */
 
-import { basemapLayer, type BBox, type Draw, stationStop, transitLine } from '@video/renderer';
+import { type BBox, type Camera, type Draw, stationStop, transitLine } from '@video/renderer';
 
 import type { BasemapData } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
-import { line4Blue } from './theme.ts';
+import { createBasemapPlate, maxZoom } from './plate.ts';
+import { line4Blue, stationStyle } from './theme.ts';
 
 /** Arrival camera framing shared by the arrival and walk scenes. */
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
@@ -13,6 +14,7 @@ export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 export const byeollaeStop = stationStop({
   code: '408',
   label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
+  codeStyle: { ...stationStyle.codeStyle, fontSize: 22 },
 });
 
 /** Loaded data needed to build the shared south-korea map layers. */
@@ -21,13 +23,16 @@ export interface SouthKoreaMapData {
   line4: Line4Data;
 }
 
-/** Build the shared OSM basemap and Line 4 transit layers from loaded data. */
-export function createMapLayers({ basemap, line4 }: SouthKoreaMapData): {
+/** Build the shared baked OSM basemap plate and Line 4 transit layers from loaded data. */
+export function createMapLayers(
+  { basemap, line4 }: SouthKoreaMapData,
+  cameras: readonly Camera[],
+): {
   basemap: Draw;
   line4: Draw;
 } {
   return {
-    basemap: basemapLayer(basemap),
+    basemap: createBasemapPlate(basemap, cameras, maxZoom(cameras)),
     line4: transitLine({
       points: line4.line4Full,
       color: line4Blue,
@@ -39,6 +44,7 @@ export function createMapLayers({ basemap, line4 }: SouthKoreaMapData): {
           code: '409',
           label: { primary: '불암산', secondary: 'Buramsan' },
           alpha: 0.9,
+          codeStyle: { fontSize: 22 },
         },
       ],
     }),

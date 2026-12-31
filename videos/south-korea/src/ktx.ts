@@ -2,8 +2,14 @@
 
 import {
   type BasemapPlace,
+  type Camera,
+  createHillshade,
+  createTheme,
   defineScene,
+  type Draw,
   type Frame,
+  isAttributed,
+  type JourneyCamera,
   journeyCamera,
   type JourneyLayer,
   journeyLayer,
@@ -11,13 +17,12 @@ import {
   type MultiScaleBasemap,
   multiScaleBasemap,
   stationStop,
-  terrainLayer,
   timeline,
   video,
   type VideoSpec,
-  worldLayer,
 } from '@video/renderer';
 
+import { lensCameraFor, printLook, VIEWPORT } from './camera.ts';
 import {
   KTX_BBOX,
   KTX_DETAIL_LAYERS,
@@ -26,7 +31,8 @@ import {
   loadKtxSceneData,
 } from './data/ktx-scene.ts';
 import type { KtxData } from './data/ktx.ts';
-import { basemapOptions, theme, walkAmber } from './theme.ts';
+import { bakeWorldPlate, drawPlate, viewUnion, type WorldPlate } from './plate.ts';
+import { basemapOptions, creditOptions, stopLabelOptions, theme, walkAmber } from './theme.ts';
 
 const cues = timeline({
   departSeoul: 0.15,
@@ -37,6 +43,8 @@ const CLOSE_SPAN = 0.075;
 const WIDE_SPAN = 2.6;
 const BASEMAP_EDGE_FADE = 0.035;
 const TERRAIN_OPACITY = 0.35;
+const BASEMAP_OPAQUE_ZOOM = 496;
+const BACKDROP_DENSITY = 110;
 
 type CityKey = 'seoul' | 'busan';
 
@@ -67,10 +75,10 @@ function city(key: CityKey, ktx: KtxSceneData): BasemapPlace<CityKey> {
 
 function createTrip(ktx: KtxData): JourneySpec {
   const stops = {
-    seoul: stationStop({ label: ktx.stops.seoul.label }),
-    daejeon: stationStop({ label: ktx.stops.daejeon.label }),
-    dongdaegu: stationStop({ label: ktx.stops.dongdaegu.label }),
-    busan: stationStop({ label: ktx.stops.busan.label }),
+    seoul: stationStop({ label: ktx.stops.seoul.label, labelOptions: stopLabelOptions }),
+    daejeon: stationStop({ label: ktx.stops.daejeon.label, labelOptions: stopLabelOptions }),
+    dongdaegu: stationStop({ label: ktx.stops.dongdaegu.label, labelOptions: stopLabelOptions }),
+    busan: stationStop({ label: ktx.stops.busan.label, labelOptions: stopLabelOptions }),
   };
   const routeStyle = {
     color: walkAmber,
@@ -121,29 +129,80 @@ function createBasemap(
   });
 }
 
-function createBackdrop(world: KtxSceneData['world']) {
-  return worldLayer(world, {
-    grid: { step: 1, alpha: 0.45, labels: true },
-    countries: (f) => ({ fill: f.theme.land }),
-    borders: (f) => ({ stroke: f.theme.border, width: 1.3, alpha: 0.85 }),
-  });
+function backdropCameras(follow: JourneyCamera, duration: number): Camera[] {
+  const cameras: Camera[] = [];
+  for (let time = 0; time <= duration; time += 0.05) {
+    const camera = follow.at(time, VIEWPORT, cues);
+    if (camera.zoom < BASEMAP_OPAQUE_ZOOM) {
+      cameras.push(camera);
+    }
+  }
+  return cameras.length > 0 ? cameras : [follow.at(duration / 2, VIEWPORT, cues)];
+}
+
+function createBackdrop(world: KtxSceneData['world'], follow: JourneyCamera): Draw {
+  const region = viewUnion(backdropCameras(follow, cues.end(0.8)));
+  const palette = createTheme(theme);
+  const colors = { land: palette.land, border: palette.border };
+  let tried = false;
+  let plate: WorldPlate | undefined;
+  return (frame: Frame): void => {
+    frame.credit(world);
+    frame.grid({ step: 1, alpha: 0.45, labels: true });
+    if (!tried) {
+      tried = true;
+      plate = bakeWorldPlate(world, region, BACKDROP_DENSITY, colors);
+    }
+    if (plate) {
+      drawPlate(frame, plate);
+    }
+  };
+}
+
+function createTerrain(
+  terrain: KtxSceneData['terrain'],
+  basemap: MultiScaleBasemap<CityKey>,
+): Draw {
+  const grid = terrain;
+  if (!grid) {
+    return () => {};
+  }
+  const hillshade = createHillshade(grid);
+  return (frame: Frame): void => {
+    const alpha = (1 - basemap.scaleAlpha(frame)) * TERRAIN_OPACITY;
+    if (alpha <= 0) {
+      return;
+    }
+    if (isAttributed(grid)) {
+      frame.credit(grid);
+    }
+    const raster = hillshade.get();
+    if (raster) {
+      drawPlate(frame, raster, alpha);
+    }
+  };
 }
 
 function buildKtxVideo(ktx: KtxSceneData): VideoSpec {
   const trip = createTrip(ktx.ktx);
   const journey = journeyLayer(trip);
-  const camera = createCamera(trip);
+  const follow = createCamera(trip);
   const basemap = createBasemap(ktx, journey, ktx.ktx.stops.daejeon.fraction);
-  const terrain = terrainLayer(ktx.terrain, {
-    alpha: (f) => (1 - basemap.scaleAlpha(f)) * TERRAIN_OPACITY,
-  });
   return video({
     name: 'south-korea-ktx',
     duration: cues.end(0.8),
     markers: cues,
     theme,
-    camera,
-    render: [(f) => f.clear(f.theme.water), createBackdrop(ktx.world), terrain, basemap, journey],
+    look: printLook({ shutterAngle: 0 }),
+    attribution: creditOptions,
+    camera: (f: Frame) => lensCameraFor(follow(f)),
+    render: [
+      (f) => f.clear(f.theme.water),
+      createBackdrop(ktx.world, follow),
+      createTerrain(ktx.terrain, basemap),
+      basemap,
+      journey,
+    ],
   });
 }
 
