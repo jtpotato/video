@@ -156,18 +156,21 @@ export function drawOpening(f: Frame, trip: Trip): void {
 
 function drawOpeningCopy(f: Frame, trip: Trip): void {
   const x = MARGIN_X;
-  f.text('GYEONGBU HIGH-SPEED LINE', x + 4, 340, { ...EYEBROW, alpha: f.tween(cues.title, 0.7) });
+  f.text('GYEONGBU HIGH-SPEED LINE', x + 4, 340, {
+    ...EYEBROW,
+    alpha: f.tween(cues.title - 0.2, 0.35),
+  });
   drawReveal(f, {
     text: 'Seoul',
     at: [x - 4, 588],
     style: { ...DISPLAY, size: 208 },
-    progress: f.tween(cues.title + 0.06, 0.9),
+    progress: f.tween(cues.title - 0.2, 0.4),
   });
   drawReveal(f, {
     text: 'Busan',
     at: [x - 4, 766],
     style: { ...DISPLAY, size: 208 },
-    progress: f.tween(cues.title + 0.2, 0.9),
+    progress: f.tween(cues.title - 0.08, 0.55),
   });
   drawRule(f, { x: x + 4, y: 810, width: 620, progress: f.tween(cues.rule, 0.7) });
   drawCaption(f, {
@@ -315,7 +318,7 @@ function clockText(minutes: number): string {
 
 export function drawReadout(f: Frame, trip: Trip): void {
   const enter = ramp(f.time, cues.readout, 0.5);
-  const leave = ramp(f.time, cues.arrive + 0.1, 0.5, easeInOutCubic);
+  const leave = ramp(f.time, cues.finale, 0.3, easeInOutCubic);
   const alpha = enter * (1 - leave);
   if (alpha <= 0) {
     return;

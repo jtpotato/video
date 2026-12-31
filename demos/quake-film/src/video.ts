@@ -66,7 +66,7 @@ function filmLayers(reel: QuakeReel, textures: EarthTextures | undefined): Layer
       y: CY,
       tilt: ROLL,
       sun: (f: Frame) => [shot(f).sunLon, shot(f).sunLat],
-      alpha: (f: Frame) => 0.18 + 0.82 * f.tween(0, 1.0, easeOutQuad),
+      alpha: (f: Frame) => 0.78 + 0.22 * f.tween(0, 1.0, easeOutQuad),
       nightGain: 1.05,
       bloom: 0.3,
     }),
