@@ -48,7 +48,7 @@ const COOL = '#8fb4e8';
 const GUTTER = '#9aa4b5';
 const CAPTION = 28;
 const FADE = 0.24;
-const TOKEN_FADE = 0.22;
+const TOKEN_FADE = 0.26;
 
 const KEYWORDS = new Set([
   'import',
@@ -228,8 +228,9 @@ function drawTokenSpans(f: Frame, { spec, chars, alpha }: TokenDraw): void {
       continue;
     }
     const slice = token.text.slice(0, chars - token.col);
+    const drawn = slice.length === 1 ? `${slice} ` : slice;
     f.withAlpha(tokenAlpha, () => {
-      f.text(slice, CODE_X + token.col * spec.charW, spec.row + LINE_H * 0.55, {
+      f.text(drawn, CODE_X + token.col * spec.charW, spec.row + LINE_H * 0.55, {
         align: 'left',
         font: MONO,
         size: spec.size,
