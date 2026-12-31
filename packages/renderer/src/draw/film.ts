@@ -671,6 +671,9 @@ export function drawFilmLook(frame: Frame, request: FilmFrame): void {
     return;
   }
   const image = ctx.getImageData(0, 0, frame.width, frame.height);
+  if (!image || !image.data) {
+    return;
+  }
   gradeFilmPixels(request, image.data, frame.width, frame.height);
   ctx.putImageData(image, 0, 0);
 }
