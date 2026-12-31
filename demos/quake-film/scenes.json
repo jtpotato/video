@@ -1,6 +1,0 @@
-{
-  "default": "quake-film",
-  "scenes": {
-    "quake-film": "src/video.ts"
-  }
-}

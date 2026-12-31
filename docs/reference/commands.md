@@ -22,7 +22,7 @@ straight from `package.json`.
 | `build` | Build package dist bundles and active video previews | `bun scripts/time.ts build -- "bun --filter @video/renderer build && bun scripts/run-videos.ts build"` |
 | `build:renderer` | Build only the renderer and data packages | `bun --filter @video/renderer build && bun --filter @video/data build` |
 | `lint:renderer` | GitHub-tier lint: code, agents, and docs | `bun run --parallel lint:code:renderer lint:agents lint:docs` |
-| `lint:code:renderer` | Code lint and format check for renderer-tier paths | `bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json demos.json .github/workflows/ci.yml` |
+| `lint:code:renderer` | Code lint and format check for renderer-tier paths | `bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml` |
 | `typecheck:renderer` | Typecheck renderer and data without videos | `tsc --noEmit -p tsconfig.renderer.json` |
 | `test:renderer` | Run fixture tests (no Skia or video caches) | `bun test --parallel tests` |
 | `check` | Parallel lint, typecheck, and tests | `bun scripts/time.ts check -- bun run --parallel lint typecheck test` |
@@ -38,11 +38,11 @@ straight from `package.json`.
 | `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
 | `verify` | Check sampled frames and write a contact sheet | `bun scripts/time.ts verify -- bun scripts/run-videos.ts verify` |
 | `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |
-| `demo:list` | List demo projects from demos.json | `bun scripts/run-videos.ts --list --demos` |
-| `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree | `bun scripts/demo-cache.ts` |
-| `demo:dev` | Serve a live preview for a demo project | `bun scripts/run-videos.ts dev --demos` |
+| `demo:list` | List demo scenes from demos/scenes.json | `bun scripts/run-videos.ts --list --demos` |
+| `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree (all demos or named ones) | `bun scripts/demo-cache.ts` |
+| `demo:dev` | Serve the live preview for the demos project (optionally starting on a scene) | `bun scripts/run-videos.ts dev --demos` |
 | `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
 | `demo:verify` | Check demo frames and write contact sheets | `bun scripts/time.ts demo:verify -- bun scripts/run-videos.ts verify --demos` |
-| `demo:qa` | Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos | `bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts` |
+| `demo:qa` | Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demo scenes | `bun scripts/time.ts demo:qa -- bun packages/renderer/src/host/qa.ts` |
 | `demo:render` | Export every demo scene to MP4 | `bun scripts/run-videos.ts render --demos` |
 | `bench` | Benchmark renderer workloads and compare baselines | `bun packages/renderer/src/host/bench-cli.ts` |

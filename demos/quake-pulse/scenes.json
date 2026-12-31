@@ -1,6 +1,0 @@
-{
-  "default": "quake-pulse",
-  "scenes": {
-    "quake-pulse": "src/video.ts"
-  }
-}

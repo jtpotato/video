@@ -160,12 +160,35 @@ export async function prefetchScenes(
   }
 }
 
+function optionalRegistry(root: string): SceneRegistry | undefined {
+  return existsSync(resolve(root, REGISTRY_FILE)) ? loadSceneRegistry(root) : undefined;
+}
+
+function resolveRegistryScene(
+  root: string,
+  registry: SceneRegistry | undefined,
+  requested: string,
+): ResolvedSceneEntry | undefined {
+  const byName = registry?.scenes.find((scene) => scene.name === requested);
+  if (byName) {
+    return { ...byName, path: resolve(root, byName.entry) };
+  }
+  const path = resolve(root, requested);
+  const byEntry = registry?.scenes.find((scene) => resolve(root, scene.entry) === path);
+  return byEntry ? { ...byEntry, path } : undefined;
+}
+
 export function resolveCliScenes(root: string, entries: string[]): ResolvedSceneEntry[] {
   if (entries.length === 0) {
     const registry = loadSceneRegistry(root);
     return registry.scenes.map((scene) => ({ ...scene, path: resolve(root, scene.entry) }));
   }
+  const registry = optionalRegistry(root);
   return entries.map((entry) => {
+    const resolved = resolveRegistryScene(root, registry, entry);
+    if (resolved) {
+      return resolved;
+    }
     const path = resolve(root, entry);
     if (!existsSync(path)) {
       throw new Error(`Missing video entry: ${path}`);

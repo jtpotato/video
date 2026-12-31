@@ -1,0 +1,14 @@
+{
+  "default": "hello",
+  "scenes": {
+    "hello": "hello/src/video.ts",
+    "code-to-video": "code-to-video/src/video.ts",
+    "map-styles": "map-styles/src/video.ts",
+    "quake-pulse": "quake-pulse/src/video.ts",
+    "city-sun": "city-sun/src/video.ts",
+    "seoul-busan": "seoul-busan/src/video.ts",
+    "world-cities": "world-cities/src/video.ts",
+    "earth-at-night": "earth-at-night/src/video.ts",
+    "quake-film": "quake-film/src/video.ts"
+  }
+}

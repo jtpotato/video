@@ -8,6 +8,8 @@ import { captureScene } from '@video/renderer/testing';
 
 import {
   loadActiveVideos,
+  loadDemoProject,
+  loadDemoScenes,
   loadVideoProjects,
   parseCliArgs,
   parseTarget,
@@ -35,16 +37,21 @@ function tempWorkspace(active: unknown, videos: Record<string, Record<string, st
 }
 
 function tempDemosWorkspace(
-  active: unknown,
-  demos: Record<string, Record<string, string>>,
+  scripts: Record<string, string>,
+  scenes: string[] = ['hello', 'extra'],
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'video-demos-'));
   dirs.push(root);
-  writeJson(join(root, 'package.json'), { workspaces: ['videos/*', 'demos/*', '!demos/legacy'] });
-  writeJson(join(root, 'demos.json'), { active });
-  for (const [name, scripts] of Object.entries(demos)) {
-    writeJson(join(root, 'demos', name, 'package.json'), { scripts });
+  writeJson(join(root, 'package.json'), { workspaces: ['videos/*', 'demos'] });
+  writeJson(join(root, 'demos', 'package.json'), { name: '@video/demos', scripts });
+  const entries: Record<string, string> = {};
+  for (const name of scenes) {
+    entries[name] = `${name}/src/video.ts`;
+    const entry = join(root, 'demos', name, 'src', 'video.ts');
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(entry, 'export {};\n');
   }
+  writeJson(join(root, 'demos', 'scenes.json'), { default: scenes[0], scenes: entries });
   return root;
 }
 
@@ -222,71 +229,71 @@ describe('runner demo CLI args', () => {
   });
 });
 
-describe('demo workspace discovery', () => {
-  test('discovers demos separately from videos and skips excluded folders', () => {
-    const root = tempWorkspace(['alpha'], { alpha: { dev: 'dev' } });
-    writeJson(join(root, 'package.json'), {
-      workspaces: ['videos/*', 'demos/*', '!demos/legacy'],
-    });
-    writeJson(join(root, 'demos.json'), { active: ['hello'] });
-    writeJson(join(root, 'demos', 'hello', 'package.json'), {
-      name: '@video/demo-hello',
-      scripts: { verify: 'verify' },
-    });
-    writeJson(join(root, 'demos', 'legacy', 'package.json'), {
-      name: '@video/demo-legacy',
-      scripts: { verify: 'verify' },
-    });
-    const demos = loadVideoProjects(root, 'demos');
-    expect([...demos.keys()]).toEqual(['hello']);
-    expect(demos.get('hello')?.packageName).toBe('@video/demo-hello');
-    expect(demos.get('hello')?.dir).toBe(join(root, 'demos', 'hello'));
-    expect([...loadVideoProjects(root).keys()]).toEqual(['alpha']);
-    expect(loadActiveVideos(root, demos, 'demos.json')).toEqual(['hello']);
-  });
-
-  test('defaults demo package names and rejects unknown active demos', () => {
-    const root = tempDemosWorkspace(['hello', 'hello'], { hello: { dev: 'dev' } });
-    const demos = loadVideoProjects(root, 'demos');
-    expect(demos.get('hello')?.packageName).toBe('@video/demo-hello');
-    expect(loadActiveVideos(root, demos, 'demos.json')).toEqual(['hello']);
-    const unknown = tempDemosWorkspace(['missing'], { hello: { dev: 'dev' } });
-    const unknownDemos = loadVideoProjects(unknown, 'demos');
-    expect(() => loadActiveVideos(unknown, unknownDemos, 'demos.json')).toThrow(
-      'Unknown active demo "missing" in demos.json',
-    );
-    const malformed = tempDemosWorkspace('hello', { hello: { dev: 'dev' } });
-    const malformedDemos = loadVideoProjects(malformed, 'demos');
-    expect(() => loadActiveVideos(malformed, malformedDemos, 'demos.json')).toThrow(
-      'demos.json must contain an "active" array of demo names',
-    );
+describe('demo project discovery', () => {
+  test('loads the single demos project and its scenes registry', () => {
+    const root = tempDemosWorkspace({ verify: 'verify' });
+    const project = loadDemoProject(root);
+    expect(project.name).toBe('demos');
+    expect(project.packageName).toBe('@video/demos');
+    expect(project.dir).toBe(join(root, 'demos'));
+    const scenes = loadDemoScenes(root);
+    expect([...scenes.keys()]).toEqual(['hello', 'extra']);
+    expect(scenes.get('hello')?.entry).toBe('hello/src/video.ts');
+    expect(scenes.get('hello')?.path).toBe(join(root, 'demos', 'hello', 'src', 'video.ts'));
+    expect(loadVideoProjects(root, 'demos').size).toBe(0);
   });
 });
 
-describe('demo target selection', () => {
-  test('defaults to active demos and runs explicit or --all demo targets', () => {
-    const root = tempDemosWorkspace(['hello'], {
-      hello: { dev: 'dev', verify: 'verify' },
-      extra: { dev: 'dev' },
-    });
+describe('demo scene targets', () => {
+  test('plans one demos project run with scene targets or all scenes', () => {
+    const root = tempDemosWorkspace({ dev: 'dev', verify: 'verify', still: 'still' });
     expect(planRuns({ root, action: 'verify', targets: [], dir: 'demos' })).toEqual([
-      { project: 'hello', script: 'verify', args: [] },
+      { project: 'demos', script: 'verify', args: [] },
+    ]);
+    expect(planRuns({ root, action: 'verify', targets: ['hello'], dir: 'demos' })).toEqual([
+      { project: 'demos', script: 'verify', args: ['hello'] },
     ]);
     expect(planRuns({ root, action: 'dev', targets: ['hello'], dir: 'demos' })).toEqual([
-      { project: 'hello', script: 'dev', args: [] },
+      { project: 'demos', script: 'dev', args: ['--scene', 'hello'] },
     ]);
-    const all = planRuns({ root, action: 'dev', targets: [], all: true, dir: 'demos' });
-    expect(all.map((run) => run.project)).toEqual(['extra', 'hello']);
-    expect(() => planRuns({ root, action: 'verify', targets: ['extra'], dir: 'demos' })).toThrow(
-      'Demo "extra" has no "verify" script',
-    );
+  });
+
+  test('forwards extra args and runs every scene with --all', () => {
+    const root = tempDemosWorkspace({ still: 'still', dev: 'dev' });
+    expect(
+      planRuns({
+        root,
+        action: 'still',
+        targets: ['extra', 'hello'],
+        extraArgs: ['--still', '8'],
+        dir: 'demos',
+      }),
+    ).toEqual([{ project: 'demos', script: 'still', args: ['extra', 'hello', '--still', '8'] }]);
+    expect(planRuns({ root, action: 'dev', targets: [], all: true, dir: 'demos' })).toEqual([
+      { project: 'demos', script: 'dev', args: [] },
+    ]);
+  });
+});
+
+describe('demo target errors', () => {
+  test('rejects unknown scenes, missing scripts, and conflicting dev targets', () => {
+    const root = tempDemosWorkspace({ dev: 'dev' });
     expect(() => planRuns({ root, action: 'dev', targets: ['nope'], dir: 'demos' })).toThrow(
-      'Unknown demo "nope"',
+      'Unknown demo scene "nope"',
+    );
+    expect(() =>
+      planRuns({ root, action: 'dev', targets: ['hello', 'extra'], dir: 'demos' }),
+    ).toThrow('demo:dev accepts at most one scene');
+    expect(() =>
+      planRuns({ root, action: 'dev', targets: ['hello'], all: true, dir: 'demos' }),
+    ).toThrow('Cannot combine --all with explicit demo scene targets');
+    expect(() => planRuns({ root, action: 'verify', targets: [], dir: 'demos' })).toThrow(
+      'Demo project "demos" has no "verify" script',
     );
   });
 
   test('keeps video planning unaffected when demos exist', () => {
-    const root = tempDemosWorkspace(['hello'], { hello: { dev: 'dev' } });
+    const root = tempDemosWorkspace({ dev: 'dev' });
     writeJson(join(root, 'videos.json'), { active: ['alpha'] });
     writeJson(join(root, 'videos', 'alpha', 'package.json'), {
       name: '@video/alpha',
@@ -312,30 +319,45 @@ describe('repository active videos', () => {
 });
 
 describe('repository demos', () => {
-  test('discovers demos separately from videos with demo root scripts', () => {
+  test('is one @video/demos workspace with demo root scripts', () => {
     const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as {
       workspaces: string[];
       scripts: Record<string, string>;
     };
-    expect(pkg.workspaces).toContain('demos/*');
+    expect(pkg.workspaces).toContain('demos');
+    expect(pkg.workspaces).not.toContain('demos/*');
     for (const action of ['dev', 'still', 'verify', 'render', 'list']) {
       expect(pkg.scripts[`demo:${action}`]).toContain('--demos');
     }
-    const demos = loadVideoProjects(REPO_ROOT, 'demos');
-    expect(demos.has('hello')).toBe(true);
-    expect(demos.get('hello')?.packageName).toBe('@video/demo-hello');
+    const project = loadDemoProject(REPO_ROOT);
+    expect(project.packageName).toBe('@video/demos');
+    expect(project.scripts).toHaveProperty('dev');
     expect(loadVideoProjects(REPO_ROOT).has('hello')).toBe(false);
-    const active = loadActiveVideos(REPO_ROOT, demos, 'demos.json');
-    expect(active).toContain('hello');
-    expect(active.every((name) => demos.has(name))).toBe(true);
-    expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual(
-      active.map((project) => ({ project, script: 'verify', args: [] })),
-    );
-    expect(
-      planRuns({ root: REPO_ROOT, action: 'verify', targets: ['hello'], dir: 'demos' }),
-    ).toEqual([{ project: 'hello', script: 'verify', args: [] }]);
   });
 
+  test('registers all nine demos as scenes and plans scene targets', () => {
+    const scenes = loadDemoScenes(REPO_ROOT);
+    expect([...scenes.keys()]).toEqual([
+      'hello',
+      'code-to-video',
+      'map-styles',
+      'quake-pulse',
+      'city-sun',
+      'seoul-busan',
+      'world-cities',
+      'earth-at-night',
+      'quake-film',
+    ]);
+    expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual([
+      { project: 'demos', script: 'verify', args: [] },
+    ]);
+    expect(
+      planRuns({ root: REPO_ROOT, action: 'verify', targets: ['hello'], dir: 'demos' }),
+    ).toEqual([{ project: 'demos', script: 'verify', args: ['hello'] }]);
+  });
+});
+
+describe('repository demo scenes', () => {
   test('hello demo scene renders deterministically with a title and circle', async () => {
     const entry = await import('../demos/hello/src/video.ts');
     const first = await captureScene(entry, 2);

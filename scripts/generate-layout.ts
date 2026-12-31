@@ -26,8 +26,8 @@ const NOTES: Record<string, string> = {
   'tsconfig.json': 'Single root typecheck across active packages, videos, demos, and tests',
   'tsconfig.renderer.json': 'GitHub-tier typecheck (excludes videos)',
   'videos.json': 'Active video projects included in root scripts and ci:local',
-  'demos.json': 'Active demo projects included in root demo:* scripts',
-  demos: 'Marketing demo samples, separate from videos/* (see demos.json)',
+  demos: 'Single @video/demos project: marketing demo scenes in demos/scenes.json',
+  'demos/scenes.json': 'Scene registry for the nine demos served by one preview server',
   'videos/south-korea/scenes.json':
     'Scene registry: named video entries and the default preview scene',
   'videos/map-starter/package.json': 'Reference video scripts and dependencies',

@@ -10,7 +10,7 @@
     "packages/*",
     "videos/*",
     "!videos/genshin-visions",
-    "demos/*"
+    "demos"
   ],
   "scripts": {
     "postinstall": "bun --filter @video/renderer build && bun --filter @video/data build",
@@ -27,7 +27,7 @@
     "build": "bun scripts/time.ts build -- \"bun --filter @video/renderer build && bun scripts/run-videos.ts build\"",
     "build:renderer": "bun --filter @video/renderer build && bun --filter @video/data build",
     "lint:renderer": "bun run --parallel lint:code:renderer lint:agents lint:docs",
-    "lint:code:renderer": "bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json demos.json .github/workflows/ci.yml",
+    "lint:code:renderer": "bun lint --no-script packages/renderer packages/data scripts tests examples demos && bun fmt --check packages/renderer packages/data scripts tests examples demos README.md AGENTS.md package.json tsconfig.json tsconfig.renderer.json .github/workflows/ci.yml",
     "typecheck:renderer": "tsc --noEmit -p tsconfig.renderer.json",
     "test:renderer": "bun test --parallel tests",
     "check": "bun scripts/time.ts check -- bun run --parallel lint typecheck test",

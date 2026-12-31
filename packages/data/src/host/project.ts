@@ -55,7 +55,7 @@ export function resolveProject(cwd: string, target?: string): ResolvedProject {
     if (isProjectDir(cwd)) {
       return { root: cwd, rel: displayRel(cwd, cwd) };
     }
-    throw new Error('Provide a project path or name, e.g. bun run data:fetch demos/quake-pulse');
+    throw new Error('Provide a project path or name, e.g. bun run data:fetch demos');
   }
   const candidates = [
     resolve(cwd, target),

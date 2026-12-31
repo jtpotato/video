@@ -39,17 +39,21 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'still', description: 'Render one PNG frame per scene' },
   { name: 'verify', description: 'Check sampled frames and write a contact sheet' },
   { name: 'render', description: 'Export every scene to MP4' },
-  { name: 'demo:list', description: 'List demo projects from demos.json' },
+  { name: 'demo:list', description: 'List demo scenes from demos/scenes.json' },
   {
     name: 'demo:cache',
-    description: 'Copy gitignored demo caches from the main checkout into this worktree',
+    description:
+      'Copy gitignored demo caches from the main checkout into this worktree (all demos or named ones)',
   },
-  { name: 'demo:dev', description: 'Serve a live preview for a demo project' },
+  {
+    name: 'demo:dev',
+    description: 'Serve the live preview for the demos project (optionally starting on a scene)',
+  },
   { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
   { name: 'demo:verify', description: 'Check demo frames and write contact sheets' },
   {
     name: 'demo:qa',
-    description: 'Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demos',
+    description: 'Run pixel-domain QA (frozen spans, flash, shimmer, luma/clip) over demo scenes',
   },
   { name: 'demo:render', description: 'Export every demo scene to MP4' },
   { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },

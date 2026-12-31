@@ -39,7 +39,16 @@ bun run render south-korea      # export every scene to output/*.mp4
 
 Root commands act on the projects listed under `active` in [videos.json](videos.json).
 Pass a folder name to target any project, or `--all` for every project. The same
-commands take `--demos` for the marketing demo projects in [demos.json](demos.json).
+commands take `--demos` for the marketing demo scenes in the single `demos/` project
+(`@video/demos`, registry in `demos/scenes.json`), so one preview server shows all nine:
+
+```bash
+bun run demo:dev [scene]      # one preview server with every demo in the scene switcher
+bun run demo:still [scene]    # stills under demos/output/
+bun run demo:verify [scene]   # checks + contact sheets under demos/output/
+bun run demo:render [scene]   # demos/output/<scene>.mp4
+bun run demo:cache [demo]     # copy gitignored demo caches from the main checkout
+```
 
 **Data fetching is a CLI step.** Scenes declare their datasets with
 `datasets(import.meta.url)` and renders reuse the gitignored caches under
@@ -104,8 +113,10 @@ decisions and link to the generated reference instead of repeating it.
 ## Layout
 
 `packages/renderer` (drawing, animation, camera, maps, charts), `packages/data`
-(datasets, OSM, geology, terrain, world map), video projects in `videos/<name>`, demos
-in `demos/<name>`, runnable scenes in `examples/`, and generated reference in `docs/`.
+(datasets, OSM, geology, terrain, world map), video projects in `videos/<name>`, the
+single `demos/` project (one `@video/demos` package whose nine scenes live in
+`demos/scenes.json` with code and caches under `demos/<name>/src/`), runnable scenes in
+`examples/`, and generated reference in `docs/`.
 See the generated [repository layout](docs/repository-layout.md) for every file.
 
 Always run `verify` before calling a visual change done. Data caches under
