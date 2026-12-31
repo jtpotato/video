@@ -463,19 +463,19 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1408)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L64)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L79)
-- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L46)
-- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L44)
-- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L38)
-- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L45)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L52)
-- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L48)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L328)
-- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L357)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L312)
-- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L361)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L1540)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L66)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L81)
+- `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L48)
+- `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L46)
+- `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L40)
+- `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L47)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L54)
+- `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L50)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L339)
+- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L368)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L323)
+- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L372)
 
 ### `packages/renderer/src/draw/effects.ts`
 
