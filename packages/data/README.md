@@ -14,9 +14,13 @@ bun run data:status <project>    # cache state, worktree/store hits, size, sourc
 bun run data:cache --from <checkout>  # seed the shared store from a checkout
 ```
 
-Fetched caches write through to a shared machine store at `~/.cache/video/data`
-(`VIDEO_DATA_CACHE` overrides), so every worktree sees them; a worktree's
-`src/data/<file>` stays an optional local override.
+Dataset descriptors default to content-addressed cache filenames
+(`<kind>-<paramsHash>.json`). Writes go to both the worktree's `src/data/<file>` and the
+shared machine store at `~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so every
+worktree sees them; reads prefer the worktree override, then the store. Scene assets
+live under `demos/<scene>/assets/` and `videos/<name>/assets/` (gitignored). The dev and
+render hosts serve `/src/data/<file>` and `/assets/<file>` from the active scene's base
+directory with store fallback for `/src/data/`.
 
 The same commands ship as the `video-data` binary (`src/host/cli.ts`). Every flag and
 command is listed in the generated [CLI reference](../../docs/reference/cli.md), and the
@@ -50,7 +54,8 @@ hardcode a credits list.
   `src/data/` cache paths; `fetchOsm`, `fetchOsmRoute`, `overpassToGeoJSON`,
   `searchOsmRoutes`, `routeSegment`, `joinRoutes`, `routeStops`, and the `video-data osm`
   CLI cover manual fetches and route derivation. Credited to © OpenStreetMap contributors
-  (ODbL 1.0). See [guides/osm.md](../../guides/osm.md).
+  (ODbL 1.0). Layer and style tables are in the generated
+  [OSM reference](../../docs/reference/osm.md).
 - **Geology** — `loadGeology()` fetches the KIGAM 1:50,000 digital geologic map
   (lithology polygons + fault lines) from the Geo Big Data Open Platform WFS, compacts the
   Korean attributes, simplifies geometry, and caches the result. `GRANITE_UNIT_CODES` /
@@ -79,5 +84,4 @@ until? })` fetches a grapher CSV (e.g. `population`, `life-expectancy`) and cach
 - **Future sources** (flight tracks) reuse `loadCachedJson()` and return the same
   renderer-compatible shapes with `withAttribution()`.
 
-See [guides/geology-terrain.md](../../guides/geology-terrain.md) for the geology and terrain
-workflow. Runnable data examples live in [examples/](../../examples).
+Runnable data examples live in [examples/](../../examples).

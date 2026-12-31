@@ -41,7 +41,7 @@ export interface ExplicitTargetOptions {
 
 export const REPRESENTATIVE_DEMOS = ['city-sun', 'earth-at-night', 'quake-film', 'map-styles'];
 
-const IGNORED_PREFIXES = ['docs/', 'guides/', 'examples/', 'tests/', '.github/'];
+const IGNORED_PREFIXES = ['docs/', 'examples/', 'tests/', '.github/'];
 const IGNORED_FILES = new Set(['README.md', 'AGENTS.md', '.gitignore', 'LICENSE']);
 
 function git(root: string, args: string[]): string {

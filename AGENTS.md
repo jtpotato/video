@@ -7,9 +7,6 @@ Bun workspace monorepo for YouTube visualisations: a custom Canvas2D renderer
 A video that needs a new capability changes the library in the same commit and uses it
 immediately.
 
-**Guides:** [guides/walkthrough-map-scene.md](guides/walkthrough-map-scene.md),
-[guides/authoring.md](guides/authoring.md), [guides/osm.md](guides/osm.md),
-[guides/geology-terrain.md](guides/geology-terrain.md).
 **Reference:** [docs/index.md](docs/index.md) is generated from code and examples — commands,
 CLI flags, API signatures, OSM layers, and the layout tree. Never hand-edit `docs/`;
 regenerate with `bun run docs`.
@@ -17,7 +14,7 @@ regenerate with `bun run docs`.
 ## Why this stack
 
 - **One draw path, one host**: `Frame` wraps Canvas2D — the browser page for preview,
-  stills, verify, QA, and export (headless Chrome + WebGL grade + WebCodecs H.264,
+  stills, smoke checks, and export (headless Chrome + WebGL grade + WebCodecs H.264,
   muxed by `ffmpeg`); video code is host-agnostic and tests use the mock context.
 - **Pure function of time**: `render(frame)` draws from `frame.time` statelessly, so any
   frame renders in isolation (scrub, stills, deterministic export).
@@ -38,8 +35,8 @@ mechanical is generated so it cannot drift:
 
 When adding code, add the `@layout` note, the CLI flag metadata, or the script description
 at the source; then run `bun run docs`. `bun run lint:docs` fails on stale output. Hand-written
-docs (`README.md`, `AGENTS.md`, `guides/`, package READMEs) link to the generated reference
-instead of copying tables, flags, signatures, or layer lists.
+docs (`README.md`, `AGENTS.md`, package READMEs) link to the generated reference instead
+of copying tables, flags, signatures, or layer lists.
 
 Distribution is **clone and edit the source** —
 `@video/renderer` is not on npm (consume a local checkout via `file:`); `"bun"`/
@@ -74,7 +71,7 @@ preview with a scene switcher. Direct CLI (from a video directory):
 `bunfig.toml` configures Bun's built-in linter with `curly`, `no-else-return`, `eqeqeq`
 (`null: ignore`), `no-throw-literal`, `max-params` (4), `max-lines-per-function` (39), and
 `complexity` (8): prefer options objects and small helpers; refactor over `eslint-disable`.
-`bun run lint` also checks budgets, layout, and generated docs (see [guides/linting.md](guides/linting.md)).
+`bun run lint` also checks budgets, layout, and generated docs.
 
 ### Verifying a video (preferred agent workflow)
 
@@ -106,11 +103,13 @@ comparison exits non-zero past `--max-regression <pct>`.
 
 - **No docstrings/JSDoc** — encode decisions in types, tests, and runnable `examples/`.
 - **Commit directly to main**; no pull requests unless Joel asks.
-- **Never commit image assets** (`.gitignore` ignores every `assets/` folder); code falls
-  back gracefully when an asset is absent.
-- **Never commit regenerable data** (`videos/*/src/data/*.json`): fetch with the data CLI
-  (`bun run data:fetch <project>`). Fetched caches also live in the shared store at
-  `~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so every worktree sees them.
+- **Never commit image assets** (`.gitignore` ignores every `assets/` folder, including
+  `demos/<scene>/assets/` and `videos/<name>/assets/`); code falls back when absent.
+- **Never commit regenerable data** (`src/data/*.json` under `videos/` and `demos/`):
+  fetch with the data CLI (`bun run data:fetch <project>`). Writes go to both the
+  gitignored worktree `src/data/` file and the shared store at `~/.cache/video/data`
+  (`VIDEO_DATA_CACHE` overrides); reads prefer the worktree override, then the store.
+  Cache filenames are content-addressed (`<kind>-<paramsHash>.json`).
 - **Benchmark renderer changes when quiet** (`bun run bench --save baseline.json`, then
   `--baseline baseline.json --max-regression 10`).
 - **Engine changes: change the renderer directly** — the API needn't stay stable
@@ -210,19 +209,23 @@ tint, border, shadow; fill fallback). Presets: `lightPrintTheme`/`lightPrintPale
 Data lives in `@video/data`; **fetching is a CLI step**.
 Declare lazy `datasets(import.meta.url)` descriptors in `defineScene({ data })`, then
 run `bun run data:fetch <project>` (or `video-data fetch <project>`) to download and
-adapt them into gitignored caches and the shared store (`~/.cache/video/data`, or
-`VIDEO_DATA_CACHE`). Reads prefer the worktree's `src/data/<file>` override, then the
-store. `data:status` / `data:adapt` / `data:clean` inspect, re-adapt, or clear caches
+adapt them into content-addressed cache files (`<kind>-<paramsHash>.json`). Writes go to
+both the gitignored worktree `src/data/<file>` and the shared store
+(`~/.cache/video/data`, or `VIDEO_DATA_CACHE`); reads prefer the worktree override, then
+the store. `data:status` / `data:adapt` / `data:clean` inspect, re-adapt, or clear caches
 (`data:clean --store` clears the shared store); `data:cache --from <checkout>` seeds the
-store. Flags are in [docs/reference/cli.md](docs/reference/cli.md). Renders read cache
-only; missing-data errors name the command to populate the store.
+store. Scene assets live under `demos/<scene>/assets/` and `videos/<name>/assets/`
+(gitignored); dev and render hosts serve `/src/data/<file>` and `/assets/<file>` from the
+active scene's base dir with store fallback. Flags are in
+[docs/reference/cli.md](docs/reference/cli.md). Renders read cache only; missing-data
+errors name the command to populate the store.
 Legacy loaders (`loadOsmBasemap`, `loadOsmRoute`, `loadGeology`, `loadTerrain`,
 `loadWorldMap`, route helpers) still auto-fetch and cache with `attribution`;
 `dataFile`/`dataDir` resolve `src/data/` paths.
 Attributed data drawn through `basemapLayer`, `worldLayer`, `transitLine`,
 `journeyLayer`, `geologyVideo`, `createBakedBasemap`, `f.osm`, `f.geo`, `f.points` is
 credited automatically; `f.credit()`/`f.drawCredits()` and `credit` cover manual credits.
-See [guides/osm.md](guides/osm.md), [guides/geology-terrain.md](guides/geology-terrain.md).
+Layer and style tables are in [docs/reference/osm.md](docs/reference/osm.md).
 
 Geology: `kigamStoryData(geology)` spreads `data`, `categories`, `classify`, `attribution`
 into `geologyStory()`; declare `targets` (`select`, `around`, `radiusKm`, `pitch`,
@@ -264,8 +267,7 @@ muxes `video.audio` (or `--audio`) when present, else silent video with a warnin
    switcher. Add `src/main.ts` only for preview options (e.g. `audioUrl`).
 3. Export `defineScene({ name, data, build })` (or `video({ duration, markers, render })`
    when data-free) from each scene file; shared helpers live in `src/` (`src/data/`).
-   Project scripts run every scene. Follow
-   [guides/walkthrough-map-scene.md](guides/walkthrough-map-scene.md).
+   Project scripts run every scene; [`videos/map-starter`](videos/map-starter) is the reference scene.
 4. Add the folder to `active` in `videos.json`, then `bun install`, `bun run ci:local`,
    `bun run verify <name>`.
 

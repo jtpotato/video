@@ -155,13 +155,13 @@ video/
 │   ├── theme-presets.ts                         # Example: mapStylePresets palettes and mixTheme interpolation
 │   └── typography.ts                            # Example: titleCard, counter, and kineticTitle typography layers
 ├── guides/
-│   ├── authoring.md                             # Authoring checklist, errors, and helper reference
-│   ├── geology-terrain.md                       # Geology and terrain data loaders and rendering
-│   ├── installation.md                          # Installation guide: prerequisites, clone/template, local checkout
-│   ├── linting.md                               # Linting, formatting, generated docs, and verification workflow
-│   ├── osm.md                                   # OSM basemaps, routes, caching, and layer reference
-│   ├── rendering-engine-research.md             # Rendering engine research notes and alternative backends
-│   └── walkthrough-map-scene.md                 # Worked walkthrough: build a map scene from scratch
+│   ├── authoring.md
+│   ├── geology-terrain.md
+│   ├── installation.md
+│   ├── linting.md
+│   ├── osm.md
+│   ├── rendering-engine-research.md
+│   └── walkthrough-map-scene.md
 ├── packages/
 │   ├── data/
 │   │   ├── src/
@@ -398,7 +398,7 @@ video/
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
-│   │   │   └── video.ts                         # Reference map scene: defineScene, world map, camera track, route, markers (walkthrough: guides/walkthrough-map-scene.md)
+│   │   │   └── video.ts                         # Reference map scene: defineScene, world map, camera track, route, markers
 │   │   └── package.json                         # Reference video scripts and dependencies
 │   ├── singapore/
 │   │   ├── src/

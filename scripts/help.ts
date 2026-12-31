@@ -55,7 +55,6 @@ const REFERENCES: readonly string[] = [
   'docs/reference/api.md        exported API signatures',
   'docs/reference/osm.md        OSM layers and styles',
   'docs/examples/index.md       runnable examples',
-  'guides/authoring.md          authoring and verification workflow',
 ];
 
 function readScripts(): Record<string, string> {

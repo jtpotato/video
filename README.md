@@ -26,14 +26,15 @@ flowchart LR
 
 ## Quick start
 
-Needs [Bun](https://bun.sh) and `ffmpeg` for MP4 export. See
-[guides/installation.md](guides/installation.md) for details.
+Needs [Bun](https://bun.sh), `ffmpeg` for MP4 export, and a Chrome or Chromium binary
+for stills, verification, and export (set `VIDEO_CHROME` if it is not in a standard
+location).
 
 ```bash
 bun install
 bun run data:fetch south-korea  # download + adapt the project's declared datasets
 bun run dev south-korea         # live preview in the browser
-bun run verify south-korea      # frame checks + labeled contact sheet
+bun run verify south-korea      # lint, typecheck, tests + render smoke
 bun run render south-korea      # export every scene to output/*.mp4
 ```
 
@@ -45,21 +46,38 @@ commands take `--demos` for the marketing demo scenes in the single `demos/` pro
 ```bash
 bun run demo:dev [scene]      # one preview server with every demo in the scene switcher
 bun run demo:still [scene]    # stills under demos/output/
-bun run demo:verify [scene]   # checks + contact sheets under demos/output/
+bun run demo:verify [scene]   # fast render smoke for demo scenes
 bun run demo:render [scene]   # demos/output/<scene>.mp4
 bun run demo:cache [demo]     # copy gitignored demo caches from the main checkout
 ```
 
-**Data fetching is a CLI step.** Scenes declare their datasets with
-`datasets(import.meta.url)` and renders reuse the gitignored caches under
-`videos/<name>/src/data/`, which write through to a shared machine store at
-`~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides) so every worktree sees them. Run
-`bun run data:fetch <project>` to download and adapt them, `data:status` to inspect
-cache state (size, source, attribution, worktree/store hits), `data:adapt` to re-run
-adapters, `data:clean` to clear worktree caches (`--store` clears the shared store),
-and `data:cache --from <checkout>` to seed the store. The same commands are exposed by
-the `video-data` binary (`packages/data/src/host/cli.ts`); see the generated
+### How a scene renders and where caches live
+
+A scene module default-exports a `defineScene({ name, data, build })` definition (or a
+plain `video()` spec when data-free). `defineScene()` keeps data loaders lazy: the host
+resolves the scene in Bun, fetches/reads declared data, then calls `build()` once to get
+a `VideoSpec`. `renderFrame(video, ctx, time)` draws from `frame.time` alone, so the
+browser preview, stills, smoke checks, and exports share one deterministic draw path;
+preview and export run in headless Chrome with a WebGL film grade and WebCodecs H.264,
+muxed by `ffmpeg`. Tests, examples, and docs use the mock context.
+
+**Data fetching is a CLI step.** Scenes declare datasets with
+`datasets(import.meta.url)`; each descriptor defaults to a content-addressed cache
+filename (`<kind>-<paramsHash>.json`). The shared data store lives at
+`~/.cache/video/data` (`VIDEO_DATA_CACHE` overrides), so every worktree sees the same
+caches. A worktree's `src/data/<file>` is an optional local override read first; writes
+go to both the worktree file and the shared store. Run `bun run data:fetch <project>` to
+download and adapt declared datasets, `data:status` to inspect cache state (size, source,
+attribution, worktree/store hits), `data:adapt` to re-run adapters, `data:cache --from
+<checkout>` to seed the shared store from a checkout, and `data:clean` to clear worktree
+caches (`--store` clears the shared store). The same commands are exposed by the
+`video-data` binary (`packages/data/src/host/cli.ts`); see the generated
 [CLI reference](docs/reference/cli.md).
+
+**Assets** live under `demos/<scene>/assets/` and `videos/<name>/assets/` (gitignored;
+code falls back gracefully when an asset is absent). The dev preview server and the
+render hosts serve `/src/data/<file>` and `/assets/<file>` from the active scene's base
+directory, falling back to the shared data store for `/src/data/` files.
 
 ## Writing a video
 
@@ -110,8 +128,8 @@ written by hand:
 - [Repository layout](docs/repository-layout.md) — generated file tree
 
 Run `bun run docs` after changing code that these pages describe; `bun run lint:docs`
-fails when they are stale. The hand-written [guides/](guides/) cover workflows and
-decisions and link to the generated reference instead of repeating it.
+fails when they are stale. Hand-written READMEs link to the generated reference instead
+of repeating it.
 
 ## Layout
 
@@ -122,9 +140,8 @@ single `demos/` project (one `@video/demos` package whose nine scenes live in
 `examples/`, and generated reference in `docs/`.
 See the generated [repository layout](docs/repository-layout.md) for every file.
 
-Always run `verify` before calling a visual change done. Data caches under
-`videos/*/src/data/` are gitignored and populated by `bun run data:fetch <project>`,
-which writes through to the shared store at `~/.cache/video/data`.
+Always run `verify` before calling a visual change done. Data caches and assets are
+gitignored and populated as described in [How a scene renders and where caches live](#how-a-scene-renders-and-where-caches-live).
 
 ## Looking at examples
 
@@ -138,9 +155,8 @@ bun packages/renderer/src/host/cli.ts examples/effects.ts --check --sheet
 ```
 
 [docs/examples/index.md](docs/examples/index.md) lists every example with a short
-summary; the full source sits right beside it in `examples/`. For a longer worked scene, start with
-[guides/walkthrough-map-scene.md](guides/walkthrough-map-scene.md) and
-[`videos/map-starter`](videos/map-starter).
+summary; the full source sits right beside it in `examples/`. For a longer worked scene,
+start with [`videos/map-starter`](videos/map-starter).
 
 ## Modifying the renderer
 

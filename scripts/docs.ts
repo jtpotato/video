@@ -222,7 +222,7 @@ function renderHome(examplesIndex: string): string {
     '',
     'Code is the only source of truth in this repository. Every reference page here is',
     'generated from package scripts, CLI metadata, package exports, OSM layer data, and',
-    'runnable examples. Hand-written guides cover workflows and rationale only.',
+    'runnable examples. Hand-written READMEs link here instead of copying tables or flags.',
     '',
     '- [Root commands](reference/commands.md) — every `package.json` script',
     '- [CLI reference](reference/cli.md) — option tables for `video-renderer` and `video-data`',
