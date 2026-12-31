@@ -9,27 +9,54 @@ import {
 } from '@video/renderer';
 
 export const cues = timeline({
-  title: 0.5,
-  rule: 1.05,
-  trace: 1.7,
+  title: 0.2,
+  rule: 0.75,
+  trace: 1.45,
   push: 3.4,
+  titleOut: 3.8,
+  readout: 4.2,
   arrive: 13.5,
   finale: 14.05,
   outro: 17.4,
 });
 
 export interface StopSpec {
-  key: string;
+  label: string;
   korean: string;
   latin: string;
+  call: boolean;
   at: LonLat;
 }
 
 export const STOP_SPECS: readonly StopSpec[] = [
-  { key: 'seoul', korean: '서울', latin: 'SEOUL', at: [126.97116, 37.55377] },
-  { key: 'daejeon', korean: '대전', latin: 'DAEJEON', at: [127.43611, 36.33054] },
-  { key: 'dongdaegu', korean: '동대구', latin: 'DONGDAEGU', at: [128.63003, 35.87993] },
-  { key: 'busan', korean: '부산', latin: 'BUSAN', at: [129.04196, 35.1138] },
+  {
+    label: 'SEOUL',
+    korean: '서울',
+    latin: 'SEOUL',
+    call: false,
+    at: [126.97116, 37.55377],
+  },
+  {
+    label: 'DAEJEON',
+    korean: '대전',
+    latin: 'DAEJEON',
+    call: true,
+    at: [127.43611, 36.33054],
+  },
+  {
+    label: 'DAEGU',
+    korean: '동대구',
+    latin: 'DONGDAEGU',
+    call: true,
+    at: [128.63003, 35.87993],
+  },
+  {
+    label: 'BUSAN',
+    korean: '부산',
+    latin: 'BUSAN',
+    call: false,
+    at: [129.04196, 35.1138],
+  },
 ];
 
 export interface TripStop extends StopSpec {
