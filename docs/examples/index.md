@@ -22,6 +22,7 @@ example, then run `bun run docs`.
 | [Earth at night](night-lights.md) | Dark orthographic globe with additive city-light sprites that glow on the night side and dim in daylight, under the live solar terminator. |
 | [Our World in Data](owid.md) | adaptOwid() parses grapher CSV rows, filters them, and draws bars. |
 | [Particles and ripples](particles.md) | A seeded gravity burst and ambient motes over a world map with staggered ripple rings on cities. |
+| [Photographic camera and film look](photo-look.md) | photograph() derives FOV from focal length and sensor, photoMapCamera() and photoCamera3D() frame the subject, and filmLook() grades the finished frame. |
 | [Populated places](places.md) | A places() fixture renders as population-scaled points and labels over the bundled world map. |
 | [Satellite imagery](raster.md) | datasets().raster() caches NASA GIBS tiles; globeRaster() drapes Blue Marble and Black Marble under the live terminator, and raster() lays true-colour imagery under map vectors. |
 | [Lazy scene definitions](scene-definition.md) | defineScene() loads data lazily, then build() returns a marker-timed video. |
