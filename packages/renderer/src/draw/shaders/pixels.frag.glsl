@@ -21,19 +21,30 @@ uint hashU(uint x) {
 float rnd(uint x, uint y, uint s) {
   return float(hashU(x + y * 8192u + s * 2654435761u)) / 4294967295.0;
 }
+vec3 sampleBilinear(vec2 pos) {
+  vec2 base = floor(pos);
+  vec2 f = pos - base;
+  vec2 lo = clamp(base, vec2(0.0), uSize - 1.0);
+  vec2 hi = clamp(base + 1.0, vec2(0.0), uSize - 1.0);
+  vec3 p00 = texture(uSrc, (vec2(lo.x, lo.y) + 0.5) / uSize).rgb;
+  vec3 p10 = texture(uSrc, (vec2(hi.x, lo.y) + 0.5) / uSize).rgb;
+  vec3 p01 = texture(uSrc, (vec2(lo.x, hi.y) + 0.5) / uSize).rgb;
+  vec3 p11 = texture(uSrc, (vec2(hi.x, hi.y) + 0.5) / uSize).rgb;
+  return mix(mix(p00, p10, f.x), mix(p01, p11, f.x), f.y);
+}
 
 void main() {
   vec2 ip = floor(gl_FragCoord.xy);
   if (uFlipY > 0.5) ip.y = uSize.y - 1.0 - ip.y;
   vec2 uvc = ip / uSize * 2.0 - 1.0;
   float factor = 1.0 + uDistortion * dot(uvc, uvc);
-  vec2 s = clamp(floor(((uvc * factor + 1.0) * 0.5) * uSize), vec2(0.0), uSize - 1.0);
-  vec3 p = texture(uSrc, (s + 0.5) / uSize).rgb * 255.0;
-  vec2 qs = s + vec2(1.0, 0.0);
-  if (qs.x >= uSize.x) {
-    qs = s.y < uSize.y - 1.0 ? vec2(0.0, s.y + 1.0) : s;
+  vec2 raw = ((uvc * factor + 1.0) * 0.5) * uSize;
+  vec3 p = sampleBilinear(raw) * 255.0;
+  vec2 qraw = raw + vec2(1.0, 0.0);
+  if (qraw.x >= uSize.x) {
+    qraw = raw.y < uSize.y - 1.0 ? vec2(0.0, raw.y + 1.0) : raw;
   }
-  vec3 q = texture(uSrc, (qs + 0.5) / uSize).rgb * 255.0;
+  vec3 q = sampleBilinear(qraw) * 255.0;
   float halfDiag = length(uSize * 0.5);
   vec2 d2 = (ip - uSize * 0.5) / halfDiag;
   float r2 = dot(d2, d2);
