@@ -137,6 +137,19 @@ import {
   resolveCamera3DTimedKeys,
 } from './camera3d.ts';
 import type { LabelRecord, TimeRefUse } from './diagnostics.ts';
+import {
+  billboardOnMapCamera,
+  DEFAULT_MAP_LENS,
+  type MapBillboardPoint,
+  type MapCameraMatrices,
+  mapCameraMatrices,
+  type MapCameraPoint,
+  mapHeightForScreen as heightForScreen,
+  mapLabelFactor,
+  mapSizeForScreen as sizeForScreen,
+  projectOnMapCamera,
+} from './map-camera.ts';
+import type { PhotoLens } from './photo.ts';
 import type { OffscreenSurface } from './platform.ts';
 import type { LoadedRaster } from './raster.ts';
 import { revealAlpha, type RevealOptions } from './scene.ts';
@@ -226,6 +239,7 @@ export interface FrameOptions {
   theme?: ThemeOverrides;
   camera?: Camera;
   camera3d?: Camera3D;
+  lens?: PhotoLens;
   markers?: MarkerSource;
   safe?: Partial<SafeInsets>;
   collectCredits?: boolean;
@@ -301,12 +315,14 @@ export class Frame {
   readonly markers: MarkerSource;
   camera: Camera;
   camera3d: Camera3D;
+  readonly lens: PhotoLens;
   readonly safe: SafeInsets;
   readonly record: boolean;
   readonly timeUses: TimeRefUse[];
   readonly labels: LabelRecord[];
   private alphaDepth = 0;
   private creditSink: CreditSink;
+  private mapCache?: { camera: Camera; lens: PhotoLens; matrices: MapCameraMatrices };
 
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.rawCtx = ctx;
@@ -319,6 +335,7 @@ export class Frame {
     this.markers = options.markers ?? {};
     this.camera = options.camera ?? { ...identityCamera };
     this.camera3d = options.camera3d ?? { ...identityCamera3D };
+    this.lens = options.lens ?? DEFAULT_MAP_LENS;
     this.safe = resolveSafeInsets(options.safe);
     this.record = options.record ?? false;
     this.timeUses = [];
@@ -346,6 +363,7 @@ export class Frame {
       theme: this.theme,
       camera,
       camera3d: this.camera3d,
+      lens: this.lens,
       markers: this.markers,
       safe: this.safe,
       record: this.record,
@@ -353,6 +371,49 @@ export class Frame {
     child.creditSink = this.creditSink;
     shareRecording(child, this);
     return child;
+  }
+
+  mapMatrices(camera: Camera = this.camera): MapCameraMatrices {
+    const cached = this.mapCache;
+    if (
+      cached &&
+      cached.lens === this.lens &&
+      cached.camera.x === camera.x &&
+      cached.camera.y === camera.y &&
+      cached.camera.zoom === camera.zoom &&
+      cached.camera.rotation === camera.rotation
+    ) {
+      return cached.matrices;
+    }
+    const matrices = mapCameraMatrices(camera, this.size, { lens: this.lens });
+    this.mapCache = { camera: { ...camera }, lens: this.lens, matrices };
+    return matrices;
+  }
+
+  mapPoint(point: Vec2, height = 0, camera: Camera = this.camera): MapCameraPoint {
+    return projectOnMapCamera(this.mapMatrices(camera), this.size, point, height);
+  }
+
+  mapBillboard(point: Vec2, height = 0, camera: Camera = this.camera): MapBillboardPoint {
+    return billboardOnMapCamera(this.mapMatrices(camera), this.size, point, height);
+  }
+
+  mapScaleAt(height = 0, camera: Camera = this.camera): number {
+    const matrices = this.mapMatrices(camera);
+    const depth = matrices.height - height;
+    return depth > 1e-4 ? matrices.focal / depth : 0;
+  }
+
+  mapLabelScale(height: number, referenceZoom?: number, camera: Camera = this.camera): number {
+    return mapLabelFactor(this.mapMatrices(camera), height, referenceZoom);
+  }
+
+  mapHeightForScreen(pixels: number, referenceZoom: number): number {
+    return heightForScreen(this.mapMatrices(), pixels, referenceZoom);
+  }
+
+  mapSizeForScreen(pixels: number, height: number, referenceZoom: number): number {
+    return sizeForScreen(this.mapMatrices(), pixels, height, referenceZoom);
   }
 
   at(ref: TimeRef): number {

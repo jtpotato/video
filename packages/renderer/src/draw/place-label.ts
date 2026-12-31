@@ -15,9 +15,34 @@ export type LabelSpace = 'screen' | 'map';
 
 export type LabelOffsetSpace = LabelSpace;
 
+export type LabelMode = 'screen' | 'camera' | 'world';
+
+export interface LabelWorldOptions {
+  mode?: LabelMode;
+  height?: number;
+  referenceZoom?: number;
+}
+
+export function isWorldLabel(options: LabelWorldOptions): boolean {
+  return options.mode === 'world' || options.mode === 'camera';
+}
+
+export function worldLabelHeight(options: LabelWorldOptions): number {
+  return options.mode === 'world' ? (options.height ?? 0) : 0;
+}
+
+export function worldLabelLift(frame: Frame, options: LabelWorldOptions): number {
+  const height = worldLabelHeight(options);
+  return height === 0 ? 0 : height * frame.mapScaleAt(height);
+}
+
+export function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number {
+  return frame.mapLabelScale(worldLabelHeight(options), options.referenceZoom);
+}
+
 export type StopLabel = string | PlaceLabel;
 
-export interface PlaceLabelOptions {
+export interface PlaceLabelOptions extends LabelWorldOptions {
   offset?: Vec2;
   offsetSpace?: LabelSpace;
   offsetGap?: number;
@@ -120,7 +145,7 @@ function isOnScreen(frame: Frame, at: Vec2): boolean {
 }
 
 function offsetFactor(options: PlaceLabelOptions, scale: number): number {
-  return options.offsetSpace === 'map' ? scale : 1;
+  return options.offsetSpace === 'map' || isWorldLabel(options) ? scale : 1;
 }
 
 function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height: number): Vec2 {
@@ -128,7 +153,8 @@ function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height
     const factor = offsetFactor(options, scale);
     return [at[0] + options.offset[0] * factor, at[1] + options.offset[1] * factor];
   }
-  return [at[0], at[1] - (options.offsetGap ?? 12) - height / 2];
+  const gap = (options.offsetGap ?? 12) * (isWorldLabel(options) ? scale : 1);
+  return [at[0], at[1] - gap - height / 2];
 }
 
 interface PlateDraw {
@@ -167,20 +193,33 @@ function plateLabelText(label: PlaceLabel): string {
   return hasSecondary(label) ? `${label.primary} / ${label.secondary}` : label.primary;
 }
 
+function placeLabelScale(frame: Frame, options: PlaceLabelOptions, world: boolean): number {
+  if (options.scale !== undefined) {
+    return options.scale;
+  }
+  return world ? worldLabelFactor(frame, options) : frame.mapScale;
+}
+
+function placeLabelAnchorY(frame: Frame, at: Vec2, options: PlaceLabelOptions): number {
+  return at[1] - (isWorldLabel(options) ? worldLabelLift(frame, options) : 0);
+}
+
 export function drawPlaceLabel(
   frame: Frame,
   at: Vec2,
   label: StopLabel,
   options: PlaceLabelOptions = {},
 ): LabelRecord['rect'] | undefined {
-  if (!isOnScreen(frame, at)) {
+  const world = isWorldLabel(options);
+  const anchor: Vec2 = [at[0], placeLabelAnchorY(frame, at, options)];
+  if (!isOnScreen(frame, anchor)) {
     return undefined;
   }
   const resolved: PlaceLabel = typeof label === 'string' ? { primary: label } : label;
-  const scale = options.scale ?? frame.mapScale;
+  const scale = placeLabelScale(frame, options, world);
   const styles = labelStyles(frame, options, scale);
   const { width, height, gap } = labelSize(frame, resolved, { styles, options, scale });
-  const [cx, cy] = clampToSafe(frame, labelCenter(at, options, scale, height), width, height);
+  const [cx, cy] = clampToSafe(frame, labelCenter(anchor, options, scale, height), width, height);
   const rect = { x: cx - width / 2, y: cy - height / 2, width, height };
   const alpha = options.alpha ?? 1;
   const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };

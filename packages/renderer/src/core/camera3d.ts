@@ -12,6 +12,7 @@ import {
 } from '../map/projection.ts';
 import { clamp01, type Easing, type Keyframe, lerp, MOTION_EASE, tween } from './animation.ts';
 import type { Size, Vec2 } from './camera.ts';
+import { type Mat4, perspectiveView } from './matrix.ts';
 import { cameraBasis } from './projector3d.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from './timeline.ts';
 
@@ -95,6 +96,76 @@ export function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): n
   const depth =
     rx * basis.forward[0] + ry * basis.forward[1] + rz * basis.forward[2] + basis.distance;
   return depth > 1e-4 ? basis.focal / depth : 0;
+}
+
+export interface CameraMatrices {
+  eye: Vec3;
+  target: Vec3;
+  up: Vec3;
+  right: Vec3;
+  forward: Vec3;
+  distance: number;
+  focal: number;
+  fov: number;
+  near: number;
+  far: number;
+  view: Mat4;
+  projection: Mat4;
+  viewProjection: Mat4;
+}
+
+export interface CameraMatrixOptions {
+  near?: number;
+  far?: number;
+  origin?: Vec3;
+}
+
+function relativeTarget(basisTarget: Vec3, origin: Vec3): Vec3 {
+  return [basisTarget[0] - origin[0], basisTarget[1] - origin[1], basisTarget[2] - origin[2]];
+}
+
+function eyeBehindTarget(target: Vec3, forward: Vec3, distance: number): Vec3 {
+  return [
+    target[0] - forward[0] * distance,
+    target[1] - forward[1] * distance,
+    target[2] - forward[2] * distance,
+  ];
+}
+
+export function camera3DMatrices(
+  camera: Camera3D,
+  viewport: Size,
+  options: CameraMatrixOptions = {},
+): CameraMatrices {
+  const basis = cameraBasis(camera, viewport);
+  const target = relativeTarget(basis.target, options.origin ?? [0, 0, 0]);
+  const forward = basis.forward;
+  const eye = eyeBehindTarget(target, forward, basis.distance);
+  const near = options.near ?? Math.max(1e-5, basis.distance * 0.01);
+  const far = options.far ?? Math.max(near * 100, basis.distance * 100);
+  const matrices = perspectiveView({
+    eye,
+    right: basis.right,
+    up: basis.up,
+    forward,
+    fov: camera.fov,
+    viewport,
+    near,
+    far,
+  });
+  return {
+    eye,
+    target,
+    up: basis.up,
+    right: basis.right,
+    forward,
+    distance: basis.distance,
+    focal: basis.focal,
+    fov: camera.fov,
+    near,
+    far,
+    ...matrices,
+  };
 }
 
 export function locationScale3D(

@@ -22,6 +22,7 @@ example, then run `bun run docs`.
 | [Globe and solar terminator](globe.md) | Rotating orthographic globe with land, graticule, a great-circle arc, city markers, and the live day/night terminator. |
 | [Layers and transitions](layers.md) | Primitive layers grouped with staggered enter/exit transitions. |
 | [Dark slate legibility](legibility.md) | Contrast floor for dark basemaps, priority-ordered place labels, and shrink-then-truncate caption text. |
+| [Map camera and world labels](map-camera.md) | Map scenes use the photo lens as a perspective camera: world-anchored pins and plates scale and lift with the push-in while the map plane stays exact. |
 | [World map layers](map-layers.md) | worldLayer over bundled world-atlas data with a route, markers, and a callout. |
 | [Timeline markers](markers.md) | timeline() declares named cues with relative offsets for layers, camera, and tweens. |
 | [Earth at night](night-lights.md) | Dark orthographic globe with additive city-light sprites that glow on the night side and dim in daylight, under the live solar terminator. |

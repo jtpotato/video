@@ -4,10 +4,14 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import {
   drawPlaceLabel,
+  isWorldLabel,
   type LabelSpace,
+  type LabelWorldOptions,
   type PlaceLabel,
   type PlaceLabelOptions,
   type StopLabel,
+  worldLabelFactor,
+  worldLabelLift,
 } from './place-label.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
 
@@ -16,7 +20,7 @@ export type PlateLabelOptions = Omit<
   'offset' | 'offsetSpace' | 'offsetGap' | 'alpha' | 'scale'
 >;
 
-export interface LabelPlacement {
+export interface LabelPlacement extends LabelWorldOptions {
   labelOffset?: Vec2;
   labelSpace?: LabelSpace;
   labelStyle?: TextStyle;
@@ -61,18 +65,31 @@ function stringStyle(frame: Frame, options: LabelDrawOptions, scale: number): Te
   };
 }
 
+function labelScale(frame: Frame, options: LabelDrawOptions): number {
+  if (options.scale !== undefined) {
+    return options.scale;
+  }
+  return isWorldLabel(options) ? worldLabelFactor(frame, options) : frame.mapScale;
+}
+
+function labelBase(frame: Frame, anchor: LabelAnchor, options: LabelDrawOptions): Vec2 {
+  const lift = isWorldLabel(options) ? worldLabelLift(frame, options) : 0;
+  return [anchor.at[0], anchor.at[1] - anchor.top - lift];
+}
+
 function stringPosition(
-  anchor: LabelAnchor,
+  base: Vec2,
   options: LabelDrawOptions,
   fontSize: number,
   scale: number,
 ): Vec2 {
   const offset = options.labelOffset;
   if (offset !== undefined) {
-    const factor = options.labelSpace === 'map' ? scale : 1;
-    return [anchor.at[0] + offset[0] * factor, anchor.at[1] + offset[1] * factor];
+    const factor = options.labelSpace === 'map' || isWorldLabel(options) ? scale : 1;
+    return [base[0] + offset[0] * factor, base[1] + offset[1] * factor];
   }
-  return [anchor.at[0], anchor.at[1] - anchor.top - LABEL_GAP - fontSize / 2];
+  const gap = LABEL_GAP * (isWorldLabel(options) ? scale : 1);
+  return [base[0], base[1] - gap - fontSize / 2];
 }
 
 function horizontalStart(align: CanvasTextAlign, x: number, width: number): number {
@@ -122,9 +139,14 @@ function drawStringLabel(
   label: string,
   options: LabelDrawOptions,
 ): void {
-  const scale = options.scale ?? frame.mapScale;
+  const scale = labelScale(frame, options);
   const style = stringStyle(frame, options, scale);
-  const [x, y] = stringPosition(anchor, options, style.fontSize ?? 0, scale);
+  const [x, y] = stringPosition(
+    labelBase(frame, anchor, options),
+    options,
+    style.fontSize ?? 0,
+    scale,
+  );
   const width = frame.measureText(label, style);
   const height = (style.fontSize ?? 0) * 1.2;
   const rect = stringLabelRect({ x, y, width, height }, style);
@@ -150,17 +172,24 @@ function drawPlateLabel(
   label: PlaceLabel,
   options: LabelDrawOptions,
 ): void {
-  const scale = options.scale ?? frame.mapScale;
-  const base = { ...options.labelOptions, scale };
+  const scale = labelScale(frame, options);
+  const ground: Vec2 = [anchor.at[0], anchor.at[1] - anchor.top];
+  const base = {
+    ...options.labelOptions,
+    scale,
+    mode: options.mode,
+    height: options.height,
+    referenceZoom: options.referenceZoom,
+  };
   const rect =
     options.labelOffset !== undefined
-      ? drawPlaceLabel(frame, anchor.at, label, {
+      ? drawPlaceLabel(frame, ground, label, {
           ...base,
           offset: options.labelOffset,
           offsetSpace: options.labelSpace ?? 'screen',
           recordLabel: false,
         })
-      : drawPlaceLabel(frame, [anchor.at[0], anchor.at[1] - anchor.top], label, {
+      : drawPlaceLabel(frame, ground, label, {
           ...base,
           offsetGap: LABEL_GAP,
           recordLabel: false,

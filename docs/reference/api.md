@@ -84,30 +84,33 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/camera3d.ts`
 
-- `interface Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L24)
-- `interface Camera3DFitOptions` — [src](../../packages/renderer/src/core/camera3d.ts#L116)
-- `type Camera3DKey` — [src](../../packages/renderer/src/core/camera3d.ts#L114)
-- `type Camera3DKeyframe` — [src](../../packages/renderer/src/core/camera3d.ts#L112)
-- `function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L279)
-- `type Camera3DTimedKey` — [src](../../packages/renderer/src/core/camera3d.ts#L303)
-- `type Camera3DValue` — [src](../../packages/renderer/src/core/camera3d.ts#L110)
-- `function cameraTargetDepth(camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L321)
-- `function createCamera3D(overrides: Partial<Camera3D> = {}): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L42)
-- `const DEFAULT_FOV_3D` — [src](../../packages/renderer/src/core/camera3d.ts#L20)
-- `function depthToLocation( location: LonLat, camera: Camera3D, viewport: Size, elevation = 0): number` — [src](../../packages/renderer/src/core/camera3d.ts#L326)
-- `type Elevation` — [src](../../packages/renderer/src/core/camera3d.ts#L46)
-- `function fitCamera3DBounds( bounds: LonLatBounds, viewport: Size, options: Camera3DFitOptions = {}): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L228)
-- `function groundDepthField( camera: Camera3D, viewport: Size, columns: number, rows: number): Float32Array` — [src](../../packages/renderer/src/core/camera3d.ts#L339)
-- `const identityCamera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L33)
-- `function lerpCamera3D(a: Camera3D, b: Camera3D, t: number): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L123)
-- `function locationScale3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L100)
-- `function locationToWorld3D(location: LonLat, elevation: Elevation = 0): Vec3` — [src](../../packages/renderer/src/core/camera3d.ts#L48)
-- `function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L60)
-- `interface Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L53)
-- `function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size): Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L81)
-- `function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L90)
-- `function resolveCamera3DTimedKeys<K extends string = string>( keys: readonly Camera3DTimedKey<K>[], markers: MarkerSource = {}, context?: string): Camera3DKey[]` — [src](../../packages/renderer/src/core/camera3d.ts#L307)
-- `type Vec3` — [src](../../packages/renderer/src/core/camera3d.ts#L18)
+- `interface Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L25)
+- `interface Camera3DFitOptions` — [src](../../packages/renderer/src/core/camera3d.ts#L187)
+- `type Camera3DKey` — [src](../../packages/renderer/src/core/camera3d.ts#L185)
+- `type Camera3DKeyframe` — [src](../../packages/renderer/src/core/camera3d.ts#L183)
+- `function camera3DKeyframes( time: number, frames: Camera3DKey[], defaultEase: Easing = MOTION_EASE, viewport: Size = { width: 1920, height: 1080 }): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L350)
+- `function camera3DMatrices( camera: Camera3D, viewport: Size, options: CameraMatrixOptions = {}): CameraMatrices` — [src](../../packages/renderer/src/core/camera3d.ts#L135)
+- `type Camera3DTimedKey` — [src](../../packages/renderer/src/core/camera3d.ts#L374)
+- `type Camera3DValue` — [src](../../packages/renderer/src/core/camera3d.ts#L181)
+- `interface CameraMatrices` — [src](../../packages/renderer/src/core/camera3d.ts#L101)
+- `interface CameraMatrixOptions` — [src](../../packages/renderer/src/core/camera3d.ts#L117)
+- `function cameraTargetDepth(camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L392)
+- `function createCamera3D(overrides: Partial<Camera3D> = {}): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L43)
+- `const DEFAULT_FOV_3D` — [src](../../packages/renderer/src/core/camera3d.ts#L21)
+- `function depthToLocation( location: LonLat, camera: Camera3D, viewport: Size, elevation = 0): number` — [src](../../packages/renderer/src/core/camera3d.ts#L397)
+- `type Elevation` — [src](../../packages/renderer/src/core/camera3d.ts#L47)
+- `function fitCamera3DBounds( bounds: LonLatBounds, viewport: Size, options: Camera3DFitOptions = {}): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L299)
+- `function groundDepthField( camera: Camera3D, viewport: Size, columns: number, rows: number): Float32Array` — [src](../../packages/renderer/src/core/camera3d.ts#L410)
+- `const identityCamera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L34)
+- `function lerpCamera3D(a: Camera3D, b: Camera3D, t: number): Camera3D` — [src](../../packages/renderer/src/core/camera3d.ts#L194)
+- `function locationScale3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L171)
+- `function locationToWorld3D(location: LonLat, elevation: Elevation = 0): Vec3` — [src](../../packages/renderer/src/core/camera3d.ts#L49)
+- `function project3D(point: Vec3, camera: Camera3D, viewport: Size): Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L61)
+- `interface Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L54)
+- `function projectLocation3D( location: LonLat, elevation: Elevation, camera: Camera3D, viewport: Size): Projection3D` — [src](../../packages/renderer/src/core/camera3d.ts#L82)
+- `function projectScale3D(point: Vec3, camera: Camera3D, viewport: Size): number` — [src](../../packages/renderer/src/core/camera3d.ts#L91)
+- `function resolveCamera3DTimedKeys<K extends string = string>( keys: readonly Camera3DTimedKey<K>[], markers: MarkerSource = {}, context?: string): Camera3DKey[]` — [src](../../packages/renderer/src/core/camera3d.ts#L378)
+- `type Vec3` — [src](../../packages/renderer/src/core/camera3d.ts#L19)
 
 ### `packages/renderer/src/core/diagnostics.ts`
 
@@ -130,12 +133,19 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L178)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L164)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L293)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L191)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L177)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L307)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
+  - `mapMatrices(camera: Camera = this.camera): MapCameraMatrices`
+  - `mapPoint(point: Vec2, height = 0, camera: Camera = this.camera): MapCameraPoint`
+  - `mapBillboard(point: Vec2, height = 0, camera: Camera = this.camera): MapBillboardPoint`
+  - `mapScaleAt(height = 0, camera: Camera = this.camera): number`
+  - `mapLabelScale(height: number, referenceZoom?: number, camera: Camera = this.camera): number`
+  - `mapHeightForScreen(pixels: number, referenceZoom: number): number`
+  - `mapSizeForScreen(pixels: number, height: number, referenceZoom: number): number`
   - `at(ref: TimeRef): number`
   - `recordTimeUse(use: TimeRefUse): void`
   - `noteLabel(record: Omit<LabelRecord, 'time'>): void`
@@ -208,10 +218,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L222)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L218)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L147)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L170)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L235)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L231)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L160)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L183)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -245,6 +255,48 @@ Entry: `packages/renderer/src/index.ts`
 - `interface TransitionSpec` — [src](../../packages/renderer/src/core/layer.ts#L39)
 - `type TransitionType` — [src](../../packages/renderer/src/core/layer.ts#L27)
 - `function withTransition<K extends string = string>( draw: Draw, timing: LayerTimingOptions<K>): Draw` — [src](../../packages/renderer/src/core/layer.ts#L518)
+
+### `packages/renderer/src/core/map-camera.ts`
+
+- `function billboardOnMapCamera( matrices: MapCameraMatrices, viewport: Size, point: Vec2, height = 0): MapBillboardPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L147)
+- `const DEFAULT_MAP_LENS` — [src](../../packages/renderer/src/core/map-camera.ts#L25)
+- `interface MapBillboardPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L117)
+- `function mapCamera3D(camera: Camera, viewport: Size, lens?: PhotoLens): Camera3D` — [src](../../packages/renderer/src/core/map-camera.ts#L239)
+- `function mapCameraBillboard( camera: Camera, viewport: Size, point: Vec2, options: MapSampleOptions = {}): MapBillboardPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L219)
+- `function mapCameraDepthField(camera: Camera, viewport: Size, lens?: PhotoLens): DepthField` — [src](../../packages/renderer/src/core/map-camera.ts#L251)
+- `function mapCameraElementDepth( camera: Camera, viewport: Size, options: MapSampleOptions = {}): number` — [src](../../packages/renderer/src/core/map-camera.ts#L259)
+- `function mapCameraFocusDepth(camera: Camera, viewport: Size, lens?: PhotoLens): number` — [src](../../packages/renderer/src/core/map-camera.ts#L255)
+- `function mapCameraMatrices( camera: Camera, viewport: Size, options: MapCameraOptions = {}): MapCameraMatrices` — [src](../../packages/renderer/src/core/map-camera.ts#L71)
+- `interface MapCameraMatrices` — [src](../../packages/renderer/src/core/map-camera.ts#L53)
+- `interface MapCameraOptions` — [src](../../packages/renderer/src/core/map-camera.ts#L59)
+- `function mapCameraPoint( camera: Camera, viewport: Size, point: Vec2, options: MapSampleOptions = {}): MapCameraPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L209)
+- `interface MapCameraPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L109)
+- `function mapCameraScale( camera: Camera, viewport: Size, options: MapSampleOptions = {}): number` — [src](../../packages/renderer/src/core/map-camera.ts#L229)
+- `function mapFocalPixels(viewport: Size, lens?: PhotoLens): number` — [src](../../packages/renderer/src/core/map-camera.ts#L48)
+- `function mapHeightForScreen( matrices: MapCameraMatrices, pixels: number, referenceZoom: number): number` — [src](../../packages/renderer/src/core/map-camera.ts#L186)
+- `function mapLabelFactor( matrices: MapCameraMatrices, height: number, referenceZoom?: number): number` — [src](../../packages/renderer/src/core/map-camera.ts#L169)
+- `interface MapLens` — [src](../../packages/renderer/src/core/map-camera.ts#L19)
+- `function mapLensFov(lens?: PhotoLens): number` — [src](../../packages/renderer/src/core/map-camera.ts#L43)
+- `function mapLensOf(lens?: PhotoLens): MapLens` — [src](../../packages/renderer/src/core/map-camera.ts#L35)
+- `interface MapSampleOptions` — [src](../../packages/renderer/src/core/map-camera.ts#L66)
+- `function mapSizeForScreen( matrices: MapCameraMatrices, pixels: number, height: number, referenceZoom: number): number` — [src](../../packages/renderer/src/core/map-camera.ts#L197)
+- `function projectOnMapCamera( matrices: MapCameraMatrices, viewport: Size, point: Vec2, height = 0): MapCameraPoint` — [src](../../packages/renderer/src/core/map-camera.ts#L126)
+
+### `packages/renderer/src/core/matrix.ts`
+
+- `type Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L6)
+- `function mat4Identity(): Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L17)
+- `function mat4LookAt(eye: Vec3, target: Vec3, up: Vec3): Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L83)
+- `function mat4Multiply(a: Mat4, b: Mat4): Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L42)
+- `function mat4Perspective( fovYDegrees: number, aspect: number, near: number, far: number): Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L26)
+- `function mat4ProjectPoint(m: Mat4, point: Vec3, viewport: Size): ProjectedPoint` — [src](../../packages/renderer/src/core/matrix.ts#L125)
+- `function mat4ToFloat32(m: Mat4): Float32Array` — [src](../../packages/renderer/src/core/matrix.ts#L141)
+- `function mat4TransformPoint(m: Mat4, point: Vec3): [number, number, number, number]` — [src](../../packages/renderer/src/core/matrix.ts#L115)
+- `function mat4View(eye: Vec3, right: Vec3, up: Vec3, forward: Vec3): Mat4` — [src](../../packages/renderer/src/core/matrix.ts#L56)
+- `interface MatrixBundle` — [src](../../packages/renderer/src/core/matrix.ts#L90)
+- `function perspectiveView(options: PerspectiveViewOptions): MatrixBundle` — [src](../../packages/renderer/src/core/matrix.ts#L107)
+- `interface PerspectiveViewOptions` — [src](../../packages/renderer/src/core/matrix.ts#L96)
+- `interface ProjectedPoint` — [src](../../packages/renderer/src/core/matrix.ts#L8)
 
 ### `packages/renderer/src/core/photo.ts`
 
@@ -367,22 +419,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L885)
-- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L529)
-- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L510)
-- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L70)
-- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L739)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L873)
-- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L81)
-- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L76)
-- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L843)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L813)
-- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L64)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L877)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L881)
-- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L441)
-- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L101)
-- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L83)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L934)
+- `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L530)
+- `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L511)
+- `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L71)
+- `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L799)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L922)
+- `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L82)
+- `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L77)
+- `function prepareFilmFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L892)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L862)
+- `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L65)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L926)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L930)
+- `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L442)
+- `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L102)
+- `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L84)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
@@ -605,9 +657,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/ground-labels.ts`
 
-- `function drawGroundLabels( frame: Frame, labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void` — [src](../../packages/renderer/src/draw/ground-labels.ts#L392)
-- `interface GroundLabel` — [src](../../packages/renderer/src/draw/ground-labels.ts#L9)
-- `interface GroundLabelsOptions` — [src](../../packages/renderer/src/draw/ground-labels.ts#L20)
+- `function drawGroundLabels( frame: Frame, labels: readonly GroundLabel[], options: GroundLabelsOptions = {}): void` — [src](../../packages/renderer/src/draw/ground-labels.ts#L414)
+- `interface GroundLabel` — [src](../../packages/renderer/src/draw/ground-labels.ts#L14)
+- `interface GroundLabelsOptions` — [src](../../packages/renderer/src/draw/ground-labels.ts#L26)
 
 ### `packages/renderer/src/draw/label-layout.ts`
 
@@ -625,14 +677,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/label.ts`
 
-- `function drawLabel( frame: Frame, anchor: LabelAnchor, label: StopLabel | undefined, options: LabelDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/label.ts#L173)
-- `const LABEL_GAP` — [src](../../packages/renderer/src/draw/label.ts#L46)
-- `interface LabelAnchor` — [src](../../packages/renderer/src/draw/label.ts#L35)
-- `interface LabelConfig` — [src](../../packages/renderer/src/draw/label.ts#L26)
-- `interface LabelDrawOptions` — [src](../../packages/renderer/src/draw/label.ts#L40)
-- `interface LabelPlacement` — [src](../../packages/renderer/src/draw/label.ts#L19)
-- `type PlateLabelOptions` — [src](../../packages/renderer/src/draw/label.ts#L14)
-- `interface StopLabelTiming` — [src](../../packages/renderer/src/draw/label.ts#L30)
+- `function drawLabel( frame: Frame, anchor: LabelAnchor, label: StopLabel | undefined, options: LabelDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/label.ts#L202)
+- `const LABEL_GAP` — [src](../../packages/renderer/src/draw/label.ts#L50)
+- `interface LabelAnchor` — [src](../../packages/renderer/src/draw/label.ts#L39)
+- `interface LabelConfig` — [src](../../packages/renderer/src/draw/label.ts#L30)
+- `interface LabelDrawOptions` — [src](../../packages/renderer/src/draw/label.ts#L44)
+- `interface LabelPlacement` — [src](../../packages/renderer/src/draw/label.ts#L23)
+- `type PlateLabelOptions` — [src](../../packages/renderer/src/draw/label.ts#L18)
+- `interface StopLabelTiming` — [src](../../packages/renderer/src/draw/label.ts#L34)
 
 ### `packages/renderer/src/draw/layer-cache.ts`
 
@@ -657,12 +709,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/place-label.ts`
 
-- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L170)
+- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L207)
+- `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L26)
+- `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
 - `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L16)
 - `type LabelSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L14)
+- `interface LabelWorldOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L20)
 - `interface PlaceLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L9)
-- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L20)
-- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
+- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L45)
+- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L43)
+- `function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L39)
+- `function worldLabelHeight(options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L30)
+- `function worldLabelLift(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L34)
 
 ### `packages/renderer/src/draw/plate.ts`
 
@@ -1034,22 +1092,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/overlay.ts`
 
-- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L520)
-- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L312)
-- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L530)
-- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L334)
-- `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L55)
-- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L94)
-- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L296)
-- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L494)
-- `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L18)
-- `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L26)
-- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L84)
-- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L122)
-- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L116)
-- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L143)
-- `function pointAlongRoute(points: LonLat[], progress: number): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L420)
-- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L409)
+- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L584)
+- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L358)
+- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L636)
+- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L389)
+- `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L72)
+- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L112)
+- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L337)
+- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L558)
+- `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L31)
+- `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L39)
+- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L102)
+- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L140)
+- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L134)
+- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L161)
+- `function pointAlongRoute(points: LonLat[], progress: number): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L484)
+- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L473)
 
 ### `packages/renderer/src/map/path.ts`
 
@@ -1134,29 +1192,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L569)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L475)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L300)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L655)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L536)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L562)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L355)
-- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L156)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L455)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L272)
-- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L188)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L258)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L286)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L282)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L276)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L274)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L260)
-- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L66)
-- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L71)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L410)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L825)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L685)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L680)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L578)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L484)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L304)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L664)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L545)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L571)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L363)
+- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L157)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L464)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L273)
+- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L189)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L259)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L296)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L283)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L277)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L275)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L261)
+- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L67)
+- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L72)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L419)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L834)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L694)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L689)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
