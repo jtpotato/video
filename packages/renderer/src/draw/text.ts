@@ -51,10 +51,12 @@ const SINGLE_IDENTIFIER = /^[A-Za-z_-][A-Za-z0-9_-]*$/;
 const MEASURE_CACHE_LIMIT = 8192;
 const FONT_CACHE_LIMIT = 4096;
 let measureCaches = new WeakMap<CanvasRenderingContext2D, Map<string, number>>();
+let inkCaches = new WeakMap<CanvasRenderingContext2D, Map<string, TextInkMetrics>>();
 const fontStrings = new Map<string, string>();
 
 export function clearMeasureCache(): void {
   measureCaches = new WeakMap();
+  inkCaches = new WeakMap();
   fontStrings.clear();
 }
 
@@ -486,4 +488,77 @@ export function measureText(ctx: CanvasRenderingContext2D, text: string, style: 
   ctx.restore();
   storeMeasure(ctx, key, text, width);
   return width;
+}
+
+export interface TextInkMetrics {
+  width: number;
+  ascent: number;
+  descent: number;
+  height: number;
+}
+
+function inkCacheFor(ctx: CanvasRenderingContext2D): Map<string, TextInkMetrics> {
+  let cache = inkCaches.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    inkCaches.set(ctx, cache);
+  }
+  return cache;
+}
+
+function storeInk(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  text: string,
+  metrics: TextInkMetrics,
+): void {
+  const cache = inkCacheFor(ctx);
+  if (cache.size >= MEASURE_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) {
+      cache.delete(oldest);
+    }
+  }
+  cache.set(`${key}\u0000${text}`, metrics);
+}
+
+function finiteMetric(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function inkBounds(measure: TextMetrics, fontSize: number): { ascent: number; descent: number } {
+  const ascent = finiteMetric(measure.actualBoundingBoxAscent, Number.NaN);
+  const descent = finiteMetric(measure.actualBoundingBoxDescent, Number.NaN);
+  if (Number.isFinite(ascent) && Number.isFinite(descent) && ascent + descent > 0) {
+    return { ascent, descent };
+  }
+  return {
+    ascent: finiteMetric(measure.fontBoundingBoxAscent, fontSize * 0.8),
+    descent: finiteMetric(measure.fontBoundingBoxDescent, fontSize * 0.2),
+  };
+}
+
+export function measureTextInk(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  style: Text = {},
+): TextInkMetrics {
+  const resolved = resolveTextStyle(style);
+  const key = textStateKey(resolved);
+  const cached = inkCacheFor(ctx).get(`${key}\u0000${text}`);
+  if (cached !== undefined) {
+    return cached;
+  }
+  ctx.save();
+  const native = applyTextState(ctx, resolved);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const measure = ctx.measureText(text);
+  const spacing = resolved.letterSpacing ?? 0;
+  const width = native ? measure.width : measure.width + spacing * Array.from(text).length;
+  const { ascent, descent } = inkBounds(measure, resolved.fontSize ?? 48);
+  ctx.restore();
+  const metrics: TextInkMetrics = { width, ascent, descent, height: ascent + descent };
+  storeInk(ctx, key, text, metrics);
+  return metrics;
 }

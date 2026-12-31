@@ -1,6 +1,15 @@
 /** @layout Singapore signature devices: frosted line-pill strip and compact featured-stop callout */
 
-import type { Draw, Frame, LonLat } from '@video/renderer';
+import {
+  type Draw,
+  drawFitBox,
+  type FitBoxOptions,
+  type Frame,
+  inkBaseline,
+  type LonLat,
+  measureFitBox,
+  type TextStyle,
+} from '@video/renderer';
 
 import { design } from './design.ts';
 
@@ -13,10 +22,12 @@ const CALLOUT_PAD_X = 14;
 const CALLOUT_PAD_Y = 10;
 const CALLOUT_PIN_CLEARANCE = 40;
 const CALLOUT_NAME_SIZE = 30;
-const CHIP_FONT_SIZE = 18;
-const CHIP_HEIGHT = 28;
-const CHIP_PAD_X = 9;
 const CHIP_GAP = 10;
+const CHIP_CODE = design.components.code;
+const CHIP_FONT_SIZE = CHIP_CODE.fontSize ?? 18;
+const CHIP_HEIGHT = Math.round(CHIP_FONT_SIZE * (CHIP_CODE.heightRatio ?? 1.6));
+const CHIP_PAD_X = CHIP_CODE.paddingX ?? 9;
+const CHIP_RADIUS = CHIP_CODE.radius ?? 14;
 
 const LINE_NAMES: Readonly<Record<string, string>> = {
   nsl: 'NSL',
@@ -33,27 +44,23 @@ function ramp(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function pillWidth(frame: Frame, name: string): number {
-  const style = { ...design.type.role.code, fontSize: 20 };
-  return frame.measureText(name, style) + PILL_PAD_X * 2;
+function pillStyle(): TextStyle {
+  return { ...design.type.role.code, fontSize: 20, color: '#ffffff' };
 }
 
-function drawPills(frame: Frame, names: readonly string[]): void {
-  const style = { ...design.type.role.code, fontSize: 20, color: '#ffffff' };
-  let x = design.space.margin + CARD_PAD;
-  const y = design.space.margin + CARD_PAD;
-  for (const key of names) {
-    const label = LINE_NAMES[key] ?? key.toUpperCase();
-    const colour = design.colour.role.line[key] ?? design.colour.role.muted;
-    const width = pillWidth(frame, label);
-    frame.roundedRect([x, y, width, PILL_HEIGHT], PILL_RADIUS, { fill: colour });
-    frame.text(label, x + width / 2, y + PILL_HEIGHT / 2, {
-      ...style,
-      align: 'center',
-      baseline: 'middle',
-    });
-    x += width + PILL_GAP;
-  }
+function pillOptions(colour: string): FitBoxOptions {
+  return { paddingX: PILL_PAD_X, minHeight: PILL_HEIGHT, radius: PILL_RADIUS, fill: colour };
+}
+
+function pillWidth(frame: Frame, label: string, colour: string): number {
+  return measureFitBox(frame, { text: label, style: pillStyle() }, pillOptions(colour)).width;
+}
+
+function lineEntries(names: readonly string[]): { label: string; colour: string }[] {
+  return names.map((key) => ({
+    label: LINE_NAMES[key] ?? key.toUpperCase(),
+    colour: design.colour.role.line[key] ?? design.colour.role.muted,
+  }));
 }
 
 const STRIP_PLATE = {
@@ -70,14 +77,25 @@ const STRIP_PLATE = {
 
 export function lineStrip(names: readonly string[]): Draw {
   return (frame: Frame): void => {
+    const entries = lineEntries(names);
     const total =
-      names.reduce((sum, key) => sum + pillWidth(frame, LINE_NAMES[key] ?? key.toUpperCase()), 0) +
-      PILL_GAP * Math.max(0, names.length - 1);
+      entries.reduce((sum, entry) => sum + pillWidth(frame, entry.label, entry.colour), 0) +
+      PILL_GAP * Math.max(0, entries.length - 1);
     const width = total + CARD_PAD * 2;
     const height = PILL_HEIGHT + CARD_PAD * 2;
-    frame.plate([design.space.margin, design.space.margin, width, height], STRIP_PLATE, () =>
-      drawPills(frame, names),
-    );
+    frame.plate([design.space.margin, design.space.margin, width, height], STRIP_PLATE, () => {
+      let cursor = design.space.margin + CARD_PAD;
+      const y = design.space.margin + CARD_PAD;
+      for (const entry of entries) {
+        const layout = drawFitBox(
+          frame,
+          [cursor, y],
+          { text: entry.label, style: pillStyle() },
+          pillOptions(entry.colour),
+        );
+        cursor += layout.width + PILL_GAP;
+      }
+    });
   };
 }
 
@@ -90,22 +108,31 @@ export interface FeaturedStopOptions {
   revealAt?: number;
 }
 
-function chipStyle() {
+function chipStyle(): TextStyle {
   return {
     ...design.type.role.code,
     fontSize: CHIP_FONT_SIZE,
-    fontWeight: 700,
-    color: '#ffffff',
+    fontWeight: CHIP_CODE.fontWeight ?? 700,
+    fontFamily: CHIP_CODE.fontFamily ?? design.type.family.mono,
+    color: CHIP_CODE.color ?? '#ffffff',
   };
+}
+
+function chipOptions(colour: string): FitBoxOptions {
+  return { paddingX: CHIP_PAD_X, minHeight: CHIP_HEIGHT, radius: CHIP_RADIUS, fill: colour };
 }
 
 function calloutMetrics(frame: Frame, options: FeaturedStopOptions) {
   const nameStyle = { ...design.type.role.labelPrimary, fontSize: CALLOUT_NAME_SIZE };
-  const nameWidth = frame.measureText(options.name, nameStyle);
-  const chipWidth = frame.measureText(options.code, chipStyle()) + CHIP_PAD_X * 2;
-  const width = nameWidth + CHIP_GAP + chipWidth + CALLOUT_PAD_X * 2;
-  const height = Math.max(CALLOUT_NAME_SIZE, CHIP_HEIGHT) + CALLOUT_PAD_Y * 2;
-  return { nameStyle, nameWidth, chipWidth, width, height };
+  const nameInk = frame.measureTextInk(options.name, nameStyle);
+  const chip = measureFitBox(
+    frame,
+    { text: options.code, style: chipStyle() },
+    chipOptions(options.colour),
+  );
+  const width = nameInk.width + CHIP_GAP + chip.width + CALLOUT_PAD_X * 2;
+  const height = Math.max(nameInk.height, chip.height) + CALLOUT_PAD_Y * 2;
+  return { nameStyle, nameInk, chip, width, height };
 }
 
 const CALLOUT_PLATE = {
@@ -122,23 +149,18 @@ function drawCalloutContent(
   metrics: ReturnType<typeof calloutMetrics>,
 ): void {
   const cy = box.y + box.height / 2;
-  frame.text(options.name, box.x + CALLOUT_PAD_X, cy, {
+  frame.text(options.name, box.x + CALLOUT_PAD_X, inkBaseline(metrics.nameInk, cy), {
     ...metrics.nameStyle,
-    baseline: 'middle',
+    align: 'left',
+    baseline: 'alphabetic',
   });
-  const chipX = box.x + CALLOUT_PAD_X + metrics.nameWidth + CHIP_GAP;
-  frame.roundedRect(
-    [chipX, cy - CHIP_HEIGHT / 2, metrics.chipWidth, CHIP_HEIGHT],
-    CHIP_HEIGHT / 2,
-    {
-      fill: options.colour,
-    },
+  const chipX = box.x + CALLOUT_PAD_X + metrics.nameInk.width + CHIP_GAP;
+  drawFitBox(
+    frame,
+    [chipX, cy - metrics.chip.height / 2],
+    { text: options.code, style: chipStyle() },
+    chipOptions(options.colour),
   );
-  frame.text(options.code, chipX + metrics.chipWidth / 2, cy, {
-    ...chipStyle(),
-    align: 'center',
-    baseline: 'middle',
-  });
 }
 
 export function featuredStopCallout(options: FeaturedStopOptions): Draw {

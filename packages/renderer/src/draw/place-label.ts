@@ -3,6 +3,7 @@
 import type { Vec2 } from '../core/camera.ts';
 import type { LabelRecord } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
+import { drawFitBox, type FitBoxLine, type FitBoxOptions, measureFitBox } from './fit-box.ts';
 import type { PlateOptions } from './plate.ts';
 import { resolveTextStyle, type TextStyle } from './text.ts';
 
@@ -121,25 +122,35 @@ function labelMetric(
   return (value ?? designed ?? fallback) * scale;
 }
 
-function labelSize(
-  frame: Frame,
-  label: PlaceLabel,
-  layout: LabelLayout,
-): { width: number; height: number; gap: number } {
+function labelContent(frame: Frame, label: PlaceLabel, layout: LabelLayout): FitBoxLine[] {
   const { styles, options, scale } = layout;
-  const designed = frame.design?.components.label;
-  const gap = labelMetric(options.gap, designed?.gap, 6, scale);
-  const padX = labelMetric(options.paddingX, designed?.paddingX, 26, scale);
-  const padY = labelMetric(options.paddingY, designed?.paddingY, 16, scale);
-  const primarySize = styles.primary.fontSize ?? 40 * scale;
-  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
-  const primaryWidth = frame.measureText(label.primary, styles.primary);
-  if (!hasSecondary(label)) {
-    return { width: primaryWidth + padX * 2, height: primarySize + padY * 2, gap: 0 };
+  const gap = labelMetric(options.gap, frame.design?.components.label.gap, 6, scale);
+  const lines: FitBoxLine[] = [{ text: label.primary, style: styles.primary }];
+  if (hasSecondary(label)) {
+    lines.push({ text: label.secondary, style: styles.secondary, gap });
   }
-  const width =
-    Math.max(primaryWidth, frame.measureText(label.secondary, styles.secondary)) + padX * 2;
-  return { width, height: primarySize + gap + secondarySize + padY * 2, gap };
+  return lines;
+}
+
+function labelPadding(
+  frame: Frame,
+  options: PlaceLabelOptions,
+  scale: number,
+): { padX: number; padY: number } {
+  const designed = frame.design?.components.label;
+  return {
+    padX: labelMetric(options.paddingX, designed?.paddingX, 26, scale),
+    padY: labelMetric(options.paddingY, designed?.paddingY, 16, scale),
+  };
+}
+
+function labelFitOptions(frame: Frame, options: PlaceLabelOptions, scale: number): FitBoxOptions {
+  const { padX, padY } = labelPadding(frame, options, scale);
+  return {
+    paddingX: padX,
+    paddingY: padY,
+    plate: plateOptions(options, scale, frame),
+  };
 }
 
 function clampToSafe(frame: Frame, centre: Vec2, width: number, height: number): Vec2 {
@@ -170,17 +181,6 @@ function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height
   return [at[0], at[1] - gap - height / 2];
 }
 
-interface PlateDraw {
-  frame: Frame;
-  label: PlaceLabel;
-  styles: { primary: TextStyle; secondary: TextStyle };
-  options: PlaceLabelOptions;
-  scale: number;
-  cx: number;
-  cy: number;
-  gap: number;
-}
-
 function plateOptions(options: PlaceLabelOptions, scale: number, frame: Frame): PlateOptions {
   return {
     radius: 16 * scale,
@@ -190,17 +190,6 @@ function plateOptions(options: PlaceLabelOptions, scale: number, frame: Frame): 
     ...frame.design?.components.label.plate,
     ...options.plate,
   };
-}
-
-function drawPlateContent(draw: PlateDraw): void {
-  const { frame, label, styles, scale, cx, cy, gap } = draw;
-  const primarySize = styles.primary.fontSize ?? 40 * scale;
-  const secondarySize = styles.secondary.fontSize ?? 22 * scale;
-  const twoLines = hasSecondary(label);
-  frame.text(label.primary, cx, twoLines ? cy - (secondarySize + gap) / 2 : cy, styles.primary);
-  if (twoLines) {
-    frame.text(label.secondary, cx, cy + (primarySize + gap) / 2, styles.secondary);
-  }
 }
 
 function plateLabelText(label: PlaceLabel): string {
@@ -232,18 +221,21 @@ export function drawPlaceLabel(
   const resolved: PlaceLabel = typeof label === 'string' ? { primary: label } : label;
   const scale = placeLabelScale(frame, options, world);
   const styles = labelStyles(frame, options, scale);
-  const { width, height, gap } = labelSize(frame, resolved, { styles, options, scale });
-  const [cx, cy] = clampToSafe(frame, labelCenter(anchor, options, scale, height), width, height);
-  const rect = { x: cx - width / 2, y: cy - height / 2, width, height };
+  const content = labelContent(frame, resolved, { styles, options, scale });
+  const fitOptions = labelFitOptions(frame, options, scale);
+  const measured = measureFitBox(frame, content, fitOptions);
+  const [cx, cy] = clampToSafe(
+    frame,
+    labelCenter(anchor, options, scale, measured.height),
+    measured.width,
+    measured.height,
+  );
   const alpha = options.alpha ?? 1;
-  const draw: PlateDraw = { frame, label: resolved, styles, options, scale, cx, cy, gap };
-  frame.withAlpha(alpha, () => {
-    frame.plate(
-      [rect.x, rect.y, rect.width, rect.height],
-      plateOptions(options, scale, frame),
-      () => drawPlateContent(draw),
-    );
+  const layout = drawFitBox(frame, [cx - measured.width / 2, cy - measured.height / 2], content, {
+    ...fitOptions,
+    alpha,
   });
+  const rect = { x: layout.x, y: layout.y, width: layout.width, height: layout.height };
   if (alpha > 0 && options.recordLabel !== false) {
     frame.noteLabel({ text: plateLabelText(resolved), kind: 'plate', rect });
   }

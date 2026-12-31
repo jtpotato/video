@@ -2,6 +2,7 @@
 
 import type { Frame } from '../core/frame.ts';
 import type { Draw } from '../core/scene.ts';
+import { drawFitBox, type FitBoxLine, type FitBoxOptions, measureFitBox } from './fit-box.ts';
 import type { TextStyle } from './text.ts';
 
 export interface Attribution {
@@ -166,15 +167,6 @@ function wrapCredit(frame: Frame, text: string, maxWidth: number, style: TextSty
   return lines;
 }
 
-interface CreditAnchor {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  step: number;
-  align: CanvasTextAlign;
-}
-
 function creditText(entries: Attribution[], options: AttributionOptions): string {
   const showLicence = options.showLicence ?? true;
   const separator = options.separator ?? ' · ';
@@ -217,41 +209,6 @@ function creditStyle(frame: Frame, options: AttributionOptions): TextStyle {
   return style;
 }
 
-function creditAnchor(
-  frame: Frame,
-  options: AttributionOptions,
-  lines: string[],
-  style: TextStyle,
-): CreditAnchor {
-  const fontSize = style.fontSize ?? ATTRIBUTION_FONT_SIZE;
-  const position = options.position ?? 'bottom-right';
-  const margin = options.margin ?? ATTRIBUTION_MARGIN;
-  const align: CanvasTextAlign = position.endsWith('left') ? 'left' : 'right';
-  const step = Math.round(fontSize * 1.3);
-  const textWidth = Math.max(...lines.map((line) => frame.measureText(line, style)));
-  const width = textWidth;
-  const height = (lines.length - 1) * step + fontSize;
-  const x = align === 'left' ? margin : frame.width - margin - width;
-  const y = position.startsWith('top') ? margin : frame.height - margin - height;
-  return { x, y, width, height, step, align };
-}
-
-function drawCreditLines(
-  frame: Frame,
-  lines: string[],
-  style: TextStyle,
-  anchor: CreditAnchor,
-): void {
-  const x = anchor.align === 'left' ? anchor.x : anchor.x + anchor.width;
-  lines.forEach((line, index) => {
-    frame.text(line, x, anchor.y + index * anchor.step, {
-      ...style,
-      align: anchor.align,
-      baseline: 'top',
-    });
-  });
-}
-
 const CREDIT_PLATE = {
   radius: 10,
   blur: 14,
@@ -262,6 +219,21 @@ const CREDIT_PLATE = {
 const PLATE_PAD_X = 14;
 const PLATE_PAD_Y = 9;
 
+function creditFitOptions(options: AttributionOptions, style: TextStyle): FitBoxOptions {
+  const fontSize = style.fontSize ?? ATTRIBUTION_FONT_SIZE;
+  const base: FitBoxOptions = { lineGap: fontSize * 0.5 };
+  if (options.plate !== true) {
+    return base;
+  }
+  return {
+    ...base,
+    paddingX: PLATE_PAD_X,
+    paddingY: PLATE_PAD_Y,
+    radius: CREDIT_PLATE.radius,
+    plate: CREDIT_PLATE,
+  };
+}
+
 export function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void {
   const { entries, options } = splitItems(items);
   if (entries.length === 0) {
@@ -271,16 +243,11 @@ export function drawAttribution(frame: Frame, items: readonly AttributionItem[])
   const margin = options.margin ?? ATTRIBUTION_MARGIN;
   const maxWidth = options.maxWidth ?? frame.width - margin * 2 - 28;
   const lines = wrapCredit(frame, creditText(entries, options), maxWidth, style);
-  const anchor = creditAnchor(frame, options, lines, style);
-  if (options.plate !== true) {
-    drawCreditLines(frame, lines, style, anchor);
-    return;
-  }
-  const rect: [number, number, number, number] = [
-    anchor.x - PLATE_PAD_X,
-    anchor.y - PLATE_PAD_Y,
-    anchor.width + PLATE_PAD_X * 2,
-    anchor.height + PLATE_PAD_Y * 2,
-  ];
-  frame.plate(rect, { ...CREDIT_PLATE }, () => drawCreditLines(frame, lines, style, anchor));
+  const content: FitBoxLine[] = lines.map((text) => ({ text, style }));
+  const fitOptions = creditFitOptions(options, style);
+  const layout = measureFitBox(frame, content, fitOptions);
+  const position = options.position ?? 'bottom-right';
+  const x = position.endsWith('left') ? margin : frame.width - margin - layout.width;
+  const y = position.startsWith('top') ? margin : frame.height - margin - layout.height;
+  drawFitBox(frame, [x, y], content, fitOptions);
 }

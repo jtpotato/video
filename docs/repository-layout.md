@@ -287,6 +287,7 @@ video/
 │       │   │   ├── extrude.ts                   # Extruded 3D building and prism solids with sun lighting, facades, shadows, and fog
 │       │   │   ├── film-webgl.ts                # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
 │       │   │   ├── film.ts                      # Film-look parameters and the cached clean-type overlay surface
+│       │   │   ├── fit-box.ts                   # Auto-fitting content box with ink-centred text
 │       │   │   ├── globe.ts                     # Orthographic globe projection, great-circle arcs, and sphere rendering
 │       │   │   ├── ground-labels.ts             # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label-layout.ts              # Priority-ordered place-label layout with plate collision avoidance

@@ -134,9 +134,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L192)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L178)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L310)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L206)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L192)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L324)
   - `get size(): Size`
   - `get mapScale(): number`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
@@ -181,6 +181,9 @@ Entry: `packages/renderer/src/index.ts`
   - `arrow(from: Vec2, to: Vec2, style: Shape = {}, headSize = 16): void`
   - `text(text: string, x: number, y: number, style: Text = {}): void`
   - `measureText(text: string, style: Text = {}): number`
+  - `measureTextInk(text: string, style: Text = {}): TextInkMetrics`
+  - `measureFitBox(content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout`
+  - `fitBox(at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout`
   - `plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void`
   - `placeLabel(at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): void`
   - `credit(...items: (AttributionItem | AttributedSource)[]): void`
@@ -219,10 +222,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L236)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L232)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L161)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L184)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L250)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L246)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L175)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L198)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -470,17 +473,17 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/attribution.ts`
 
-- `function attachSources<T extends Draw>( layer: T, sources: readonly (unknown | undefined)[] = []): T & SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L111)
-- `interface AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L33)
-- `interface Attribution` — [src](../../packages/renderer/src/draw/attribution.ts#L7)
-- `const ATTRIBUTION_STRIP` — [src](../../packages/renderer/src/draw/attribution.ts#L15)
-- `type AttributionItem` — [src](../../packages/renderer/src/draw/attribution.ts#L37)
-- `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L19)
-- `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L13)
-- `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L87)
-- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L265)
-- `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L40)
-- `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L93)
+- `function attachSources<T extends Draw>( layer: T, sources: readonly (unknown | undefined)[] = []): T & SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L112)
+- `interface AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L34)
+- `interface Attribution` — [src](../../packages/renderer/src/draw/attribution.ts#L8)
+- `const ATTRIBUTION_STRIP` — [src](../../packages/renderer/src/draw/attribution.ts#L16)
+- `type AttributionItem` — [src](../../packages/renderer/src/draw/attribution.ts#L38)
+- `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L20)
+- `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L14)
+- `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L88)
+- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L237)
+- `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L41)
+- `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L94)
 
 ### `packages/renderer/src/draw/blur.ts`
 
@@ -658,6 +661,17 @@ Entry: `packages/renderer/src/index.ts`
 - `type FilmTextMode` — [src](../../packages/renderer/src/draw/film.ts#L7)
 - `function textOverlaySurface(width: number, height: number): OffscreenSurface | undefined` — [src](../../packages/renderer/src/draw/film.ts#L95)
 
+### `packages/renderer/src/draw/fit-box.ts`
+
+- `function drawFitBox( frame: Frame, at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L200)
+- `type FitBoxContent` — [src](../../packages/renderer/src/draw/fit-box.ts#L16)
+- `interface FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L43)
+- `interface FitBoxLine` — [src](../../packages/renderer/src/draw/fit-box.ts#L10)
+- `interface FitBoxLineLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L33)
+- `interface FitBoxOptions` — [src](../../packages/renderer/src/draw/fit-box.ts#L18)
+- `function inkBaseline(ink: TextInkMetrics, centreY: number): number` — [src](../../packages/renderer/src/draw/fit-box.ts#L142)
+- `function measureFitBox( frame: Frame, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L146)
+
 ### `packages/renderer/src/draw/globe.ts`
 
 - `interface CapBand` — [src](../../packages/renderer/src/draw/globe.ts#L110)
@@ -734,18 +748,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/place-label.ts`
 
-- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L221)
-- `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L26)
-- `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
-- `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L16)
-- `type LabelSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L14)
-- `interface LabelWorldOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L20)
-- `interface PlaceLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L9)
-- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L45)
-- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L43)
-- `function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L39)
-- `function worldLabelHeight(options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L30)
-- `function worldLabelLift(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L34)
+- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L210)
+- `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L27)
+- `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L19)
+- `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L17)
+- `type LabelSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L15)
+- `interface LabelWorldOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L21)
+- `interface PlaceLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L10)
+- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L46)
+- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L44)
+- `function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L40)
+- `function worldLabelHeight(options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L31)
+- `function worldLabelLift(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L35)
 
 ### `packages/renderer/src/draw/plate.ts`
 
@@ -819,14 +833,16 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/text.ts`
 
-- `function clearMeasureCache(): void` — [src](../../packages/renderer/src/draw/text.ts#L56)
-- `function drawText( ctx: CanvasRenderingContext2D, text: string, at: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L453)
-- `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L201)
-- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L474)
-- `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L139)
+- `function clearMeasureCache(): void` — [src](../../packages/renderer/src/draw/text.ts#L57)
+- `function drawText( ctx: CanvasRenderingContext2D, text: string, at: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L455)
+- `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L203)
+- `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L476)
+- `function measureTextInk( ctx: CanvasRenderingContext2D, text: string, style: Text = {}): TextInkMetrics` — [src](../../packages/renderer/src/draw/text.ts#L541)
+- `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L141)
 - `type Text` — [src](../../packages/renderer/src/draw/text.ts#L32)
+- `interface TextInkMetrics` — [src](../../packages/renderer/src/draw/text.ts#L493)
 - `interface TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L6)
-- `function wrapText( ctx: CanvasRenderingContext2D, text: string, maxWidth: number, letterSpacing = 0): string[]` — [src](../../packages/renderer/src/draw/text.ts#L244)
+- `function wrapText( ctx: CanvasRenderingContext2D, text: string, maxWidth: number, letterSpacing = 0): string[]` — [src](../../packages/renderer/src/draw/text.ts#L246)
 
 ### `packages/renderer/src/draw/theme-presets.ts`
 
@@ -1227,29 +1243,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L613)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L519)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L327)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L699)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L580)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L606)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L397)
-- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L157)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L499)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L296)
-- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L189)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L282)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L319)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L306)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L300)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L298)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L284)
-- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L67)
-- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L72)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L454)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L873)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L729)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L724)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L629)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L535)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L343)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L715)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L596)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L622)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L413)
+- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L158)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L515)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L313)
+- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L190)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L299)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L335)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L323)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L317)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L315)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L301)
+- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L68)
+- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L73)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L470)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L889)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L745)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L740)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 

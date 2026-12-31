@@ -28,6 +28,13 @@ import {
 } from '../draw/effects.ts';
 import { drawExtrude, drawPrism, type ExtrudeOptions, type PrismOptions } from '../draw/extrude.ts';
 import {
+  drawFitBox,
+  type FitBoxContent,
+  type FitBoxLayout,
+  type FitBoxOptions,
+  measureFitBox,
+} from '../draw/fit-box.ts';
+import {
   drawGroundLabels,
   type GroundLabel,
   type GroundLabelsOptions,
@@ -48,7 +55,14 @@ import {
   tracePolyline,
 } from '../draw/shapes.ts';
 import { createTextRouter } from '../draw/text-layer.ts';
-import { drawText, measureText, resolveTextStyle, type Text } from '../draw/text.ts';
+import {
+  drawText,
+  measureText,
+  measureTextInk,
+  resolveTextStyle,
+  type Text,
+  type TextInkMetrics,
+} from '../draw/text.ts';
 import { createTheme, defaultTheme, type Theme, type ThemeOverrides } from '../draw/theme.ts';
 import {
   drawGeoJSON,
@@ -717,6 +731,21 @@ export class Frame {
       fontFamily: this.theme.fontSans,
       ...resolveTextStyle(style),
     });
+  }
+
+  measureTextInk(text: string, style: Text = {}): TextInkMetrics {
+    return measureTextInk(this.ctx, text, {
+      fontFamily: this.theme.fontSans,
+      ...resolveTextStyle(style),
+    });
+  }
+
+  measureFitBox(content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout {
+    return measureFitBox(this, content, options);
+  }
+
+  fitBox(at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout {
+    return drawFitBox(this, at, content, options);
   }
 
   plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void {
