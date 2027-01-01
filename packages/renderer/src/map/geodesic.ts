@@ -83,3 +83,35 @@ export function greatCircleRoute(
   }
   return points;
 }
+
+export type RouteCurve = 'greatCircle' | 'line';
+
+const DEFAULT_CURVE_STEPS = 64;
+const curveCache = new WeakMap<readonly LonLat[], readonly LonLat[]>();
+
+function appendArc(out: LonLat[], from: LonLat, to: LonLat): void {
+  const arc = greatCircleRoute(from, to, { steps: DEFAULT_CURVE_STEPS });
+  const start = out.length === 0 ? 0 : 1;
+  for (let i = start; i < arc.length; i++) {
+    out.push(arc[i]!);
+  }
+}
+
+export function curveRoute(
+  points: readonly LonLat[],
+  curve: RouteCurve | undefined,
+): readonly LonLat[] {
+  if (curve !== 'greatCircle' || points.length < 2) {
+    return points;
+  }
+  const hit = curveCache.get(points);
+  if (hit) {
+    return hit;
+  }
+  const out: LonLat[] = [];
+  for (let i = 1; i < points.length; i++) {
+    appendArc(out, points[i - 1]!, points[i]!);
+  }
+  curveCache.set(points, out);
+  return out;
+}

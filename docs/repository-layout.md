@@ -105,6 +105,7 @@ video/
 │   │   ├── film-webgl.md
 │   │   ├── globe.md
 │   │   ├── index.md
+│   │   ├── jetlag-map.md
 │   │   ├── layers.md
 │   │   ├── legibility.md
 │   │   ├── map-camera.md
@@ -143,6 +144,7 @@ video/
 │   ├── film-text.ts                             # Example: filmLook() composites type over the film grade unless text is graded
 │   ├── film-webgl.ts                            # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
 │   ├── globe.ts                                 # Example: rotating orthographic globe with an arc and the solar terminator
+│   ├── jetlag-map.ts                            # Example: Jet Lag-style region fills, great-circle arcs, and focusOn camera with label stagger
 │   ├── layers.ts                                # Example: primitive layers, groups, and enter/exit transitions
 │   ├── legibility.ts                            # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
 │   ├── map-camera.ts                            # Example: perspective map camera with world-anchored labels
@@ -365,6 +367,7 @@ video/
 │       │   │   ├── particles.ts                 # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts                # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── raster.ts                    # Declarative raster imagery layer: world-space equirectangular imagery
+│       │   │   ├── region-fill.ts               # Animated translucent region fills with centroid wipe reveal and team borders
 │       │   │   ├── terminator.ts                # Declarative solar terminator layer
 │       │   │   ├── transition.ts                # Transition presets for declarative enter and exit timings
 │       │   │   └── typography.ts                # Declarative typography layers: title cards, counters, and kinetic titles
@@ -403,6 +406,7 @@ video/
 │       │   │   │   ├── ktx.ts                   # Library-owned KTX template: multi-scale basemap switching, follow camera, rail marker, via-stop labels
 │       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, callout, credit
 │       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, journey
+│       │   │   ├── camera-focus.ts              # focusOn camera push helper with staggered label reveal windows
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
 │       │   │   ├── ledger.ts                    # Layout ledger: component footprints recorded per frame and checked for safe area and overlap
 │       │   │   ├── slots.ts                     # HUD slot vocabulary resolved from design tokens and safe insets

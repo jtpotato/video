@@ -1,5 +1,6 @@
 /** @layout Declarative scene layer: film spec, slots, and library-owned templates */
 
+export * from './camera-focus.ts';
 export * from './ledger.ts';
 export * from './slots.ts';
 export {

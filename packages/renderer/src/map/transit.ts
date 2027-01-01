@@ -23,6 +23,7 @@ import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
 import { type LayoutFootprint, mapLabelFootprint } from '../scene/ledger.ts';
+import { curveRoute, type RouteCurve } from './geodesic.ts';
 import {
   cachedPolylinePath,
   cachedTieSegments,
@@ -94,6 +95,7 @@ export interface TrackOptions extends LabelWorldOptions {
   alpha?: number;
   lineDash?: number[];
   glow?: boolean;
+  curve?: RouteCurve;
 }
 
 function resolveCasing(
@@ -173,16 +175,17 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   }
   const camera = options.camera ?? frame.camera;
   const progress = options.progress ?? 1;
-  const visible = trimmedScreenPolyline(options.points, frame, camera, progress);
+  const route = curveRoute(options.points, options.curve);
+  const visible = trimmedScreenPolyline(route, frame, camera, progress);
   if (visible.length < 2) {
     return [];
   }
-  const geometry = cachedWorldGeometry(options.points);
+  const geometry = cachedWorldGeometry(route);
   const color = options.color ?? frame.theme.border;
   const scale = mapDrawScale(frame, options, camera);
   const width = (options.width ?? 12) * scale;
   const casing = resolveCasing(frame, options, width, scale);
-  const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
+  const path = cachedPolylinePath({ points: route, frame, camera, progress, visible });
   frame.withAlpha(options.alpha ?? 1, () => {
     strokeTrackUnder(frame, { visible, path, color, width, casing, glow: options.glow ?? false });
     if (options.ties) {
