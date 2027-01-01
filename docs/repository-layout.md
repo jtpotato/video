@@ -103,7 +103,6 @@ video/
 │   │   ├── film-spec.md
 │   │   ├── film-text.md
 │   │   ├── film-webgl.md
-│   │   ├── globe.md
 │   │   ├── index.md
 │   │   ├── jetlag-map.md
 │   │   ├── layers.md
@@ -111,7 +110,6 @@ video/
 │   │   ├── map-camera.md
 │   │   ├── map-layers.md
 │   │   ├── markers.md
-│   │   ├── night-lights.md
 │   │   ├── owid.md
 │   │   ├── particles.md
 │   │   ├── photo-look.md
@@ -143,14 +141,12 @@ video/
 │   ├── film-spec.ts                             # Example: declarative film spec compiled to a video by the route template
 │   ├── film-text.ts                             # Example: filmLook() composites type over the film grade unless text is graded
 │   ├── film-webgl.ts                            # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
-│   ├── globe.ts
 │   ├── jetlag-map.ts                            # Example: Jet Lag-style region fills, great-circle arcs, and focusOn camera with label stagger
 │   ├── layers.ts                                # Example: primitive layers, groups, and enter/exit transitions
 │   ├── legibility.ts                            # Example: dark map contrast floor, collision-free place labels, and text-fit clamp
 │   ├── map-camera.ts                            # Example: perspective map camera with world-anchored labels
 │   ├── map-layers.ts                            # Example: world map, route, markers, and callout over bundled world-atlas data
 │   ├── markers.ts                               # Example: named timeline markers with relative offsets
-│   ├── night-lights.ts
 │   ├── owid.ts                                  # Example: Our World in Data CSV fixture filtered and drawn as population bars
 │   ├── particles.ts                             # Example: seeded particle bursts and expanding map ripple rings
 │   ├── photo-look.ts                            # Example: photographic camera framing, depth of field, and Kodak 5219 film look
@@ -317,7 +313,6 @@ video/
 │       │   │   ├── film-webgl.ts                # Browser WebGL2 film-stock grade: glow, weave, depth of field, shutter, vignette, distortion, CA, grain
 │       │   │   ├── film.ts                      # Film-look parameters and the cached clean-type overlay surface
 │       │   │   ├── fit-box.ts                   # Auto-fitting content box with ink-centred text
-│       │   │   ├── globe.ts
 │       │   │   ├── ground-labels.ts             # Ground-anchored 3D labels for towns and peaks
 │       │   │   ├── label-layout.ts              # Priority-ordered place-label layout with plate collision avoidance
 │       │   │   ├── label.ts                     # Unified symbol label placement and drawing (strings and frosted plates)
@@ -367,14 +362,12 @@ video/
 │       │   │   ├── earth.ts                     # Declarative photoreal Earth layer driven by day and night equirectangular rasters
 │       │   │   ├── effects.ts                   # Declarative effect layers: gradients, glow, vignette, grain, backdrop, blend, mask
 │       │   │   ├── extrude.ts                   # Declarative extruded 3D building and prism layers over the perspective camera
-│       │   │   ├── globe.ts
 │       │   │   ├── index.ts                     # Re-exports every declarative layer family module
 │       │   │   ├── map.ts                       # Declarative map layers mirroring Frame route, marker, pin, callout, transit, journey, and geology
 │       │   │   ├── particles.ts                 # Declarative particle fields and map ripple layers
 │       │   │   ├── primitives.ts                # Declarative primitive layers mirroring Frame shape, text, plate, and image methods
 │       │   │   ├── raster.ts                    # Declarative raster imagery layer: world-space equirectangular imagery
 │       │   │   ├── region-fill.ts               # Animated translucent region fills with centroid wipe reveal and team borders
-│       │   │   ├── terminator.ts
 │       │   │   ├── transition.ts                # Transition presets for declarative enter and exit timings
 │       │   │   └── typography.ts                # Declarative typography layers: title cards, counters, and kinetic titles
 │       │   ├── map/
