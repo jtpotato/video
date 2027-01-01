@@ -3,10 +3,10 @@
 import {
   defineScene,
   film,
-  type FilmSpec,
   type LonLat,
   lonLatBounds,
   resolveColour,
+  type RouteContent,
   timeline,
   walkPath,
 } from '@video/renderer';
@@ -25,11 +25,7 @@ const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
 const ARRIVE_PAD = 0.16;
 
-function content(
-  lines: SingaporeLines,
-  basemap: WestBasemap,
-  route: LonLat[],
-): FilmSpec['content'] {
+function content(lines: SingaporeLines, basemap: WestBasemap, route: LonLat[]): RouteContent {
   return {
     basemap: { data: basemap },
     lines: [

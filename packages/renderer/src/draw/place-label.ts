@@ -156,10 +156,15 @@ function labelFitOptions(frame: Frame, options: PlaceLabelOptions, scale: number
 
 function clampToSafe(frame: Frame, centre: Vec2, width: number, height: number): Vec2 {
   const { safe } = frame;
-  const minX = safe.left + width / 2;
-  const maxX = frame.width - safe.right - width / 2;
-  const minY = safe.top + height / 2;
-  const maxY = frame.height - safe.bottom - height / 2;
+  const margin = frame.design?.space.margin ?? 0;
+  const left = Math.max(safe.left, margin);
+  const right = Math.max(safe.right, margin);
+  const top = Math.max(safe.top, margin);
+  const bottom = Math.max(safe.bottom, margin);
+  const minX = left + width / 2;
+  const maxX = frame.width - right - width / 2;
+  const minY = top + height / 2;
+  const maxY = frame.height - bottom - height / 2;
   const clamp = (value: number, lo: number, hi: number) =>
     lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, value));
   return [clamp(centre[0], minX, maxX), clamp(centre[1], minY, maxY)];

@@ -154,6 +154,7 @@ export const design = defineDesignSystem({
       shadow: { color: 'rgba(10, 13, 18, 0.22)', blur: 16, offsetY: 5 },
     },
     track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    path: { width: 7, casing: { color: '#ffffff', width: 13 }, underlay: 0.2 },
     marker: { tickColor: LINE4, surveyGridAlpha: 0.35 },
   },
   motion: {

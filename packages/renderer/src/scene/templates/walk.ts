@@ -9,9 +9,7 @@ import type { Draw } from '../../core/scene.ts';
 import { type MarkerSource, type TimeRef } from '../../core/timeline.ts';
 import { video } from '../../core/video.ts';
 import { designKit } from '../../design/define.ts';
-import { resolveColour } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
-import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
 import { isAttributed } from '../../draw/attribution.ts';
 import type { FilmLook } from '../../draw/film.ts';
 import type { GeoJSONFeatureCollection } from '../../map/geojson.ts';
@@ -33,7 +31,8 @@ import {
 } from '../../map/projection.ts';
 import type { JourneyStop } from '../../map/stop.ts';
 import { transitLine } from '../../map/transit.ts';
-import type { SlotName } from '../slots.ts';
+import type { CreditSlots } from '../slots.ts';
+import { creditAttribution, resolveEase } from './common.ts';
 import {
   drawFadedStations,
   exitTime,
@@ -41,7 +40,6 @@ import {
   fadeWindow,
   keyedCameraAt,
 } from './fade.ts';
-import type { HudSlot } from './route.ts';
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
 const DEFAULT_FOCAL = 50;
@@ -100,7 +98,7 @@ export interface WalkCompileInput {
   readonly beats: MarkerSource;
   readonly camera: readonly WalkCameraKey[];
   readonly content: WalkContent;
-  readonly slots: Partial<Record<SlotName, HudSlot>>;
+  readonly slots: CreditSlots;
   readonly template: WalkTemplate;
 }
 
@@ -119,18 +117,6 @@ function lensCamera(bounds: LonLatBounds | BBox, design: DesignSystem): Camera {
     focus,
   });
   return photoMapCamera(photo, VIEWPORT);
-}
-
-function resolveEase(design: DesignSystem, token: string | undefined): Easing | undefined {
-  if (token === undefined) {
-    return undefined;
-  }
-  const key = token.replace(/^ease\./, '') as keyof DesignSystem['motion']['ease'];
-  const ease = design.motion.ease[key];
-  if (ease === undefined) {
-    throw new Error(`Unknown ease token "${token}"`);
-  }
-  return ease;
 }
 
 function viewUnion(cameras: readonly Camera[], margin: number): BBox {
@@ -226,27 +212,6 @@ function journeyLayerFor(content: WalkJourneyContent): Draw {
   const spec =
     content.origin === undefined ? { legs: [leg] } : { legs: [leg], origin: content.origin };
   return journeyLayer(spec);
-}
-
-function creditAttribution(
-  design: DesignSystem,
-  slots: Partial<Record<SlotName, HudSlot>>,
-): AttributionItem | readonly AttributionItem[] {
-  const options: AttributionOptions = {
-    position: 'bottom-right',
-    fontSize: design.type.role.credit.fontSize ?? 24,
-    color: resolveColour(design, 'credit'),
-    alpha: 1,
-  };
-  const credit = slots.credit;
-  if (credit?.kind === 'credit' && credit.text !== undefined) {
-    const entry =
-      credit.licence === undefined
-        ? { text: credit.text }
-        : { text: credit.text, licence: credit.licence };
-    return [entry, options];
-  }
-  return options;
 }
 
 export function compileWalk(input: WalkCompileInput) {

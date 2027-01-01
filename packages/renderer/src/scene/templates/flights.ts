@@ -17,7 +17,7 @@ import {
 import { worldLayer, type WorldMapData } from '../../map/layers.ts';
 import { type LonLat } from '../../map/projection.ts';
 import { stationStop } from '../../map/stop.ts';
-import type { SlotName } from '../slots.ts';
+import type { CreditSlots } from '../slots.ts';
 import {
   creditOptionsFor,
   drawFadedLabels,
@@ -27,7 +27,6 @@ import {
   lensMapCamera,
   withoutLabel,
 } from './fade.ts';
-import type { HudSlot } from './route.ts';
 
 const PIN_REFERENCE_ZOOM = 4;
 const DEFAULT_SPAN: readonly JourneySpan[] = [
@@ -80,7 +79,7 @@ export interface FlightsCompileInput {
   readonly duration: number;
   readonly beats: MarkerSource;
   readonly content: FlightsContent;
-  readonly slots: Partial<Record<SlotName, HudSlot>>;
+  readonly slots: CreditSlots;
   readonly template: FlightsTemplate;
 }
 

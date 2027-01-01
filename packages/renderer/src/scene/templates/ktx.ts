@@ -25,7 +25,7 @@ import {
 import { pointAlongRoute } from '../../map/overlay.ts';
 import { type BBox, type LonLat } from '../../map/projection.ts';
 import { stationStop } from '../../map/stop.ts';
-import type { SlotName } from '../slots.ts';
+import type { CreditSlots } from '../slots.ts';
 import {
   creditAttribution,
   drawFadedLabels,
@@ -35,7 +35,6 @@ import {
   lensMapCamera,
   withoutLabel,
 } from './fade.ts';
-import type { HudSlot } from './route.ts';
 
 const CLOSE_SPAN = 0.075;
 const WIDE_SPAN = 2.6;
@@ -111,7 +110,7 @@ export interface KtxCompileInput<K extends string = string> {
   readonly duration: number;
   readonly beats: MarkerSource;
   readonly content: KtxContent<K>;
-  readonly slots: Partial<Record<SlotName, HudSlot>>;
+  readonly slots: CreditSlots;
   readonly template: KtxTemplate;
 }
 

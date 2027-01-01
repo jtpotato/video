@@ -3,7 +3,7 @@
 import type { Size } from '../core/camera.ts';
 
 export type LayoutFootprintRole =
-  'title' | 'label' | 'callout' | 'legend' | 'pill' | 'credit' | 'map' | 'other';
+  'title' | 'label' | 'callout' | 'legend' | 'pill' | 'credit' | 'map' | 'map-label' | 'other';
 
 export interface LayoutFootprint {
   readonly x: number;
@@ -11,6 +11,7 @@ export interface LayoutFootprint {
   readonly width: number;
   readonly height: number;
   readonly role: LayoutFootprintRole;
+  readonly anchor?: readonly [number, number];
 }
 
 export function isHudLayoutFootprint(footprint: LayoutFootprint): boolean {
@@ -74,6 +75,34 @@ export function overlappingLayoutFootprints(
   return pairs;
 }
 
+const PIN_CLEARANCE = 8;
+
+function anchorCovered(footprint: LayoutFootprint): boolean {
+  if (footprint.anchor === undefined) {
+    return false;
+  }
+  const [ax, ay] = footprint.anchor;
+  return (
+    ax >= footprint.x - PIN_CLEARANCE &&
+    ax <= footprint.x + footprint.width + PIN_CLEARANCE &&
+    ay >= footprint.y - PIN_CLEARANCE &&
+    ay <= footprint.y + footprint.height + PIN_CLEARANCE
+  );
+}
+
+export function mapLabelFootprint(
+  viewport: Size,
+  rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  anchor: readonly [number, number],
+): LayoutFootprint | undefined {
+  const visible =
+    rect.x + rect.width > 0 &&
+    rect.x < viewport.width &&
+    rect.y + rect.height > 0 &&
+    rect.y < viewport.height;
+  return visible ? { ...rect, role: 'map-label', anchor } : undefined;
+}
+
 export function layoutIssues(
   footprints: readonly LayoutFootprint[],
   viewport: Size,
@@ -92,6 +121,11 @@ export function layoutIssues(
   for (const [a, b] of overlappingLayoutFootprints(hud)) {
     issues.push(
       `HUD footprints overlap: ${formatLayoutFootprint(a)} and ${formatLayoutFootprint(b)}`,
+    );
+  }
+  for (const footprint of hud.filter(anchorCovered)) {
+    issues.push(
+      `map-label covers its own pin/stop: ${formatLayoutFootprint(footprint)} anchor ${footprint.anchor}`,
     );
   }
   return issues;

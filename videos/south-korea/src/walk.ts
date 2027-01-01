@@ -52,7 +52,7 @@ function content(
       points,
       start: 'walkStart',
       end: 'walkArrives',
-      path: { color: amber, width: 7, casing: { color: '#ffffff', width: 13 }, underlay: 0.2 },
+      path: { color: amber, ...design.components.path },
       marker: { pin: pins.pinStyle },
       stop: {
         symbol: 'peak',

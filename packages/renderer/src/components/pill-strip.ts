@@ -2,6 +2,7 @@
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
+import { resolveColour } from '../design/tokens.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, measureFitBox } from '../draw/fit-box.ts';
 import type { PlateOptions } from '../draw/plate.ts';
@@ -94,7 +95,7 @@ function resolveEntries(
     }
     return {
       label: line.toUpperCase(),
-      colour: design.colour.role.line[line] ?? design.colour.role.muted,
+      colour: resolveColour(design, `line.${line}`),
     };
   });
 }
@@ -140,7 +141,7 @@ function resolveAt(
   if (Array.isArray(at)) {
     return at;
   }
-  return slotPoint(design, frame.size, at ?? 'center', size);
+  return slotPoint(design, frame, at ?? 'center', size);
 }
 
 export function drawPillStrip(

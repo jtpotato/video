@@ -18,8 +18,8 @@ import {
   type JourneyStop,
   type StopDrawContext,
 } from '../../map/stop.ts';
-import type { SlotName } from '../slots.ts';
-import type { HudSlot } from './route.ts';
+import type { HudSlot, SlotName } from '../slots.ts';
+import { creditAttribution as sharedCreditAttribution } from './common.ts';
 
 export interface LabelWindow {
   inAt: number;
@@ -151,16 +151,7 @@ export function creditAttribution(
   slots: Partial<Record<SlotName, HudSlot>>,
   alpha = 1,
 ): AttributionItem | readonly AttributionItem[] {
-  const options = creditOptionsFor(design, alpha);
-  const credit = slots.credit;
-  if (credit?.kind === 'credit' && credit.text !== undefined) {
-    const entry =
-      credit.licence === undefined
-        ? { text: credit.text }
-        : { text: credit.text, licence: credit.licence };
-    return [entry, options];
-  }
-  return options;
+  return sharedCreditAttribution(design, slots, { alpha });
 }
 
 const LENS_FOCAL = 50;

@@ -117,6 +117,7 @@ export const printDesign: DesignSystem = defineDesignSystem({
     code: printCodeStyle,
     pin: printPinStyle,
     track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    path: { width: 6, casing: { color: '#ffffff', width: 12 }, underlay: 0.2 },
     marker: { pinMetres: 160, flightPinSize: 88 },
   },
   motion: {

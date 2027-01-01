@@ -17,6 +17,7 @@ import { isWorldLabel } from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
+import { mapLabelFootprint } from '../scene/ledger.ts';
 import {
   cachedPolylinePath,
   cachedTieSegments,
@@ -386,7 +387,7 @@ function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale
   }
   const world = isWorldLabel(options);
   const anchor = stationAnchor(options, at, scale);
-  drawLabel(frame, anchor, options.label, {
+  const result = drawLabel(frame, anchor, options.label, {
     labelOffset: options.labelOffset,
     labelSpace: options.labelSpace,
     labelStyle: options.labelStyle,
@@ -397,6 +398,12 @@ function drawStationLabel(frame: Frame, options: StationOptions, at: Vec2, scale
     scale: world ? undefined : scale,
     labelKind: 'station',
   });
+  if (result !== undefined) {
+    const footprint = mapLabelFootprint(frame.size, result.rect, result.anchor);
+    if (footprint !== undefined) {
+      frame.recordFootprint(footprint);
+    }
+  }
 }
 
 function resolveStationOptions(frame: Frame, options: StationOptions): StationOptions {

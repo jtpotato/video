@@ -106,11 +106,16 @@ function verticalStart(baseline: CanvasTextBaseline, y: number, height: number):
   return baseline === 'top' || baseline === 'hanging' ? y : y - height;
 }
 
-interface LabelBox {
+export interface LabelBox {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+export interface LabelDrawResult {
+  readonly rect: LabelBox;
+  readonly anchor: Vec2;
 }
 
 function stringLabelRect(box: LabelBox, style: TextStyle): LabelBox {
@@ -138,7 +143,7 @@ function drawStringLabel(
   anchor: LabelAnchor,
   label: string,
   options: LabelDrawOptions,
-): void {
+): LabelBox {
   const scale = labelScale(frame, options);
   const style = stringStyle(frame, options, scale);
   const [x, y] = stringPosition(
@@ -158,6 +163,7 @@ function drawStringLabel(
       rect,
     });
   }
+  return rect;
 }
 
 function plateLabelText(label: PlaceLabel): string {
@@ -171,7 +177,7 @@ function drawPlateLabel(
   anchor: LabelAnchor,
   label: PlaceLabel,
   options: LabelDrawOptions,
-): void {
+): LabelBox | undefined {
   const scale = labelScale(frame, options);
   const ground: Vec2 = [anchor.at[0], anchor.at[1] - anchor.top];
   const base = {
@@ -197,6 +203,7 @@ function drawPlateLabel(
   if (rect !== undefined) {
     frame.noteLabel({ text: plateLabelText(label), kind: 'plate', rect });
   }
+  return rect;
 }
 
 export function drawLabel(
@@ -204,19 +211,20 @@ export function drawLabel(
   anchor: LabelAnchor,
   label: StopLabel | undefined,
   options: LabelDrawOptions = {},
-): void {
+): LabelDrawResult | undefined {
   if (label === undefined) {
-    return;
+    return undefined;
   }
   const alpha = options.alpha ?? 1;
   if (alpha <= 0) {
-    return;
+    return undefined;
   }
+  let rect: LabelBox | undefined;
   frame.withAlpha(alpha, () => {
-    if (typeof label === 'string') {
-      drawStringLabel(frame, anchor, label, options);
-    } else {
-      drawPlateLabel(frame, anchor, label, options);
-    }
+    rect =
+      typeof label === 'string'
+        ? drawStringLabel(frame, anchor, label, options)
+        : drawPlateLabel(frame, anchor, label, options);
   });
+  return rect === undefined ? undefined : { rect, anchor: anchor.at };
 }

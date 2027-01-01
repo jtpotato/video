@@ -1,6 +1,6 @@
 /** @layout Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line */
 
-import { defineScene, film, type FilmSpec, resolveColour, timeline } from '@video/renderer';
+import { defineScene, film, resolveColour, type RouteContent, timeline } from '@video/renderer';
 
 import type { WestBasemap } from './data/basemap.ts';
 import { loadWestBasemap } from './data/basemap.ts';
@@ -25,7 +25,7 @@ const camera = [
   },
 ] as const;
 
-function content(lines: SingaporeLines, basemap: WestBasemap): FilmSpec['content'] {
+function content(lines: SingaporeLines, basemap: WestBasemap): RouteContent {
   return {
     basemap: { data: basemap },
     lines: [

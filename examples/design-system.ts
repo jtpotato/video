@@ -98,6 +98,7 @@ const design = defineDesignSystem({
     },
     pin: { color: '#dc241f', ring: '#ffffff', ringWidth: 5, glow: false },
     track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    path: { width: 6, casing: { color: '#ffffff', width: 12 }, underlay: 0.2 },
     marker: { pillHeight: 40 },
   },
   motion: {

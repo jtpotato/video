@@ -244,7 +244,7 @@ function creditOrigin(
   margin: number,
 ): [number, number] {
   if (options.slot !== undefined) {
-    const placed = slotPlacement(frame.design ?? printDesign, frame.size, options.slot, layout);
+    const placed = slotPlacement(frame.design ?? printDesign, frame, options.slot, layout);
     return [placed.x, placed.y];
   }
   const designMargin = frame.design?.space.margin ?? 0;

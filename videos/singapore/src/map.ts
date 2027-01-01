@@ -7,6 +7,9 @@ import {
   type Draw,
   type LonLat,
   type LonLatBounds,
+  resolveColour,
+  resolveSpace,
+  resolveText,
   screenToWorld,
   type Size,
   stationStop,
@@ -21,7 +24,11 @@ import { basemapOptions, codeStyle, ewlGreen, nslRed, stationStyle, telBrown } f
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
 const PLATE_MARGIN = 0.03;
-const lineLabelStyle = { fontSize: 24, color: design.colour.role.ink, strokeWidth: 4 };
+const lineLabelStyle = {
+  fontSize: resolveText(design, 'text-caption').fontSize ?? 24,
+  color: resolveColour(design, 'ink'),
+  strokeWidth: resolveSpace(design, 'space.1'),
+};
 const stationOverride = {
   radius: stationStyle.radius,
   fill: stationStyle.fill,

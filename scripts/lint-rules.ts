@@ -1,20 +1,31 @@
 /** @layout Cheap lint checks for project rules that were previously prose-only */
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+function projectDirs(): string[] {
+  const videos = join(ROOT, 'videos');
+  if (!existsSync(videos)) {
+    return [];
+  }
+  return readdirSync(videos)
+    .filter((name) => existsSync(join(videos, name, 'package.json')))
+    .sort()
+    .map((name) => `videos/${name}`);
+}
+
+const PROJECT_DIRS = projectDirs();
 
 const SCAN_DIRS = [
   'packages/renderer/src',
   'packages/data/src',
   'scripts',
   'demos',
-  'videos/south-korea',
-  'videos/singapore',
-  'videos/map-starter',
+  ...PROJECT_DIRS,
   'examples',
   'tests',
 ];
@@ -24,9 +35,7 @@ const LAYOUT_DIRS = [
   'packages/data/src',
   'scripts',
   'demos',
-  'videos/south-korea',
-  'videos/singapore',
-  'videos/map-starter',
+  ...PROJECT_DIRS,
   'examples',
 ];
 
@@ -40,9 +49,7 @@ const RENDER_DIRS = [
   'packages/renderer/src/design',
   'packages/renderer/src/presets',
   'demos',
-  'videos/south-korea',
-  'videos/singapore',
-  'videos/map-starter',
+  ...PROJECT_DIRS,
   'examples',
 ];
 
@@ -189,6 +196,7 @@ function forbiddenIssues(files: readonly string[]): Issue[] {
 
 const SCENE_SOURCE_PATTERN = /^(?:videos|demos)\/[^/]+\/src\//;
 const SCENE_TS_PATTERN = /^(?:videos|demos)\/[^/]+\/src\/.*\.ts$/;
+const VIDEO_TS_PATTERN = /^videos\/[^/]+\/src\/.*\.ts$/;
 const DESIGN_MODULE_PATTERN = /\/design\.ts$/;
 
 const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
@@ -208,26 +216,65 @@ const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
     pattern: /\bpadding[XY]\s*:\s*\d/,
     message: 'numeric paddingX/paddingY in scene source; use design.space.* tokens',
   },
+  {
+    pattern: /\bwidth\s*:\s*(?:[0-9]{1,2}(?:\.[0-9]+)?|0?\.[0-9]+)\b/,
+    message: 'numeric width in scene source; use design.components.track.width / path tokens',
+  },
+  {
+    pattern: /\bstroke\s*:\s*\d/,
+    message: 'numeric stroke in scene source; use design.colour.role.* / design.components tokens',
+  },
+  {
+    pattern: /\bshadowBlur\s*:\s*\d/,
+    message: 'numeric shadowBlur in scene source; use design.components.*.plate shadow tokens',
+  },
+  {
+    pattern: /\bunderlay\s*:\s*\d/,
+    message: 'numeric underlay in scene source; use design.components.path.underlay',
+  },
 ];
 
-const TOKEN_ALLOWLIST = new Set(['videos/south-korea/src/walk.ts', 'videos/singapore/src/map.ts']);
+const LEGACY_TOKEN_ALLOWLIST = new Set(['videos/map-starter/src/video.ts']);
+
+function lineIssuesFromSource(
+  file: string,
+  source: string,
+  pattern: RegExp,
+  message: string,
+): Issue[] {
+  const issues: Issue[] = [];
+  source.split('\n').forEach((line, index) => {
+    if (pattern.test(line)) {
+      issues.push({ file: `${file}:${index + 1}`, message });
+    }
+  });
+  return issues;
+}
+
+export function tokenViolations(file: string, source: string): Issue[] {
+  if (!VIDEO_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
+    return [];
+  }
+  if (LEGACY_TOKEN_ALLOWLIST.has(file)) {
+    return [];
+  }
+  const issues: Issue[] = [];
+  for (const rule of TOKEN_RULES) {
+    issues.push(...lineIssuesFromSource(file, source, rule.pattern, rule.message));
+  }
+  return issues;
+}
 
 function tokenIssues(files: readonly string[]): Issue[] {
   const issues: Issue[] = [];
   for (const file of files) {
-    if (!SCENE_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
+    if (!VIDEO_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
       continue;
     }
-    if (TOKEN_ALLOWLIST.has(file)) {
+    if (LEGACY_TOKEN_ALLOWLIST.has(file)) {
       continue;
     }
-    const source = read(file);
-    if (!/from ['"]\.\/design\.ts['"]/.test(source)) {
-      continue;
-    }
-    for (const rule of TOKEN_RULES) {
-      issues.push(...lineIssues(file, rule.pattern, rule.message));
-    }
+    issues.push(...tokenViolations(file, read(file)));
   }
   return issues;
 }
@@ -418,4 +465,6 @@ function main(): number {
   return 0;
 }
 
-process.exit(main());
+if (import.meta.main) {
+  process.exit(main());
+}
