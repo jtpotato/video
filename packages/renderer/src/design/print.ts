@@ -1,5 +1,6 @@
 /** @layout Built-in neutral print design system matching the legacy printMapKit values */
 
+import { concentricRadius } from '../components/radius.ts';
 import { easeInCubic, easeInOutCubic, easeOutCubic } from '../core/animation.ts';
 import {
   printBasemapStyles,
@@ -86,14 +87,14 @@ export const printDesign: DesignSystem = defineDesignSystem({
       paddingY: 16,
       gap: 6,
       plate: {
-        radius: 16,
+        radius: concentricRadius(8, 16),
         shadowColor: 'rgba(28, 36, 48, 0.18)',
         shadowBlur: 16,
         shadowOffsetY: 5,
       },
     },
     plate: {
-      radius: 16,
+      radius: concentricRadius(8, 8),
       blur: 16,
       tint: '#ffffff',
       tintAlpha: 0.55,

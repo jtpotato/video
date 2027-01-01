@@ -1,6 +1,7 @@
 /** @layout Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills */
 
 import {
+  concentricRadius,
   cubicBezier,
   defineDesignSystem,
   easeInCubic,
@@ -119,7 +120,7 @@ export const design = defineDesignSystem({
       paddingY: 14,
       gap: 4,
       plate: {
-        radius: 16,
+        radius: concentricRadius(8, 14),
         blur: 16,
         tint: '#ffffff',
         tintAlpha: 0.72,
@@ -131,7 +132,7 @@ export const design = defineDesignSystem({
       },
     },
     plate: {
-      radius: 16,
+      radius: concentricRadius(8, 8),
       blur: 16,
       tint: '#ffffff',
       tintAlpha: 0.72,
