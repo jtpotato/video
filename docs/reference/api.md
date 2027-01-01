@@ -28,8 +28,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/kit.ts`
 
-- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L21)
-- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L47)
+- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L22)
+- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L62)
 
 ### `packages/renderer/src/components/legend-card.ts`
 
@@ -233,6 +233,8 @@ Entry: `packages/renderer/src/index.ts`
 - `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L203)
 - `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L189)
 - `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L326)
+  - `get ctx(): CanvasRenderingContext2D`
+  - `withCleanLayer(draw: () => void): void`
   - `get size(): Size`
   - `get mapScale(): number`
   - `get components(): ComponentKit`
@@ -527,18 +529,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L933)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L936)
 - `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L549)
 - `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L530)
 - `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L66)
 - `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L819)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L921)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L924)
 - `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L77)
 - `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L72)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L878)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L881)
 - `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L60)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L925)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L929)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L928)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L932)
 - `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L457)
 - `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L98)
 - `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L79)
@@ -1409,15 +1411,16 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/ledger.ts`
 
-- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L46)
-- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L32)
+- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L56)
+- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L42)
+- `function isCleanLayerRole(role: LayoutFootprintRole): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L32)
 - `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L28)
 - `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L19)
 - `type LayoutFootprintRole` — [src](../../packages/renderer/src/scene/ledger.ts#L5)
-- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L139)
-- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L126)
-- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L53)
-- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L68)
+- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L149)
+- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L136)
+- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L63)
+- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L78)
 
 ### `packages/renderer/src/scene/slots.ts`
 

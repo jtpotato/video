@@ -324,7 +324,6 @@ function shareRecording(child: Frame, parent: Frame): void {
 }
 
 export class Frame {
-  readonly ctx: CanvasRenderingContext2D;
   readonly rawCtx: CanvasRenderingContext2D;
   readonly typeOverlay?: OffscreenSurface;
   readonly width: number;
@@ -341,7 +340,9 @@ export class Frame {
   readonly timeUses: TimeRefUse[];
   readonly labels: LabelRecord[];
   readonly layout: LayoutFootprint[];
-  hasType = false;
+  hasOverlay = false;
+  private readonly gradedCtx: CanvasRenderingContext2D;
+  private cleanDepth = 0;
   private alphaDepth = 0;
   private spaceDepth = 0;
   private componentKit?: ComponentKit;
@@ -351,8 +352,8 @@ export class Frame {
   constructor(ctx: CanvasRenderingContext2D, options: FrameOptions) {
     this.rawCtx = ctx;
     this.typeOverlay = options.textOverlay;
-    this.ctx = routeContext(ctx, options, () => {
-      this.hasType = true;
+    this.gradedCtx = routeContext(ctx, options, () => {
+      this.hasOverlay = true;
     });
     this.width = options.width;
     this.height = options.height;
@@ -373,6 +374,32 @@ export class Frame {
       drawn: [],
       enabled: options.collectCredits ?? true,
     };
+  }
+
+  get ctx(): CanvasRenderingContext2D {
+    if (this.cleanDepth > 0 && this.typeOverlay !== undefined) {
+      return this.typeOverlay.ctx;
+    }
+    return this.gradedCtx;
+  }
+
+  withCleanLayer(draw: () => void): void {
+    const overlay = this.typeOverlay;
+    if (overlay === undefined) {
+      draw();
+      return;
+    }
+    this.hasOverlay = true;
+    const previous = this.cleanDepth;
+    this.cleanDepth = previous + 1;
+    const ctx = overlay.ctx;
+    ctx.save();
+    try {
+      draw();
+    } finally {
+      ctx.restore();
+      this.cleanDepth = previous;
+    }
   }
 
   get size(): Size {

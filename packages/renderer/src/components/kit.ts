@@ -2,6 +2,7 @@
 
 import type { Draw } from '../core/scene.ts';
 import type { DesignSystem } from '../design/types.ts';
+import { isCleanLayerRole, type LayoutFootprintRole } from '../scene/ledger.ts';
 import { creditLine, type CreditLineProps } from './credit-line.ts';
 import { featuredCallout, type FeaturedCalloutProps } from './featured-callout.ts';
 import { legendCard, type LegendCardProps } from './legend-card.ts';
@@ -35,9 +36,23 @@ export interface ComponentKit {
   textLabel(props: TextLabelProps): Draw;
 }
 
-function bind<Props>(design: DesignSystem, component: Component<Props>): (props: Props) => Draw {
+type ComponentRole = LayoutFootprintRole | 'grid';
+
+function bind<Props>(
+  design: DesignSystem,
+  component: Component<Props>,
+  role: ComponentRole,
+): (props: Props) => Draw {
+  const clean = role === 'grid' || isCleanLayerRole(role);
   return (props) => (frame) => {
-    const footprint = component({ frame, design }, props);
+    let footprint: ReturnType<Component<Props>>;
+    if (clean) {
+      frame.withCleanLayer(() => {
+        footprint = component({ frame, design }, props);
+      });
+    } else {
+      footprint = component({ frame, design }, props);
+    }
     if (footprint !== undefined) {
       frame.recordFootprint(footprint);
     }
@@ -46,19 +61,19 @@ function bind<Props>(design: DesignSystem, component: Component<Props>): (props:
 
 export function componentsFor(design: DesignSystem): ComponentKit {
   return {
-    pillStrip: bind(design, pillStrip),
-    featuredCallout: bind(design, featuredCallout),
-    placeLabel: bind(design, placeLabel),
-    stationChip: bind(design, stationChip),
-    stationMarker: bind(design, stationMarker),
-    creditLine: bind(design, creditLine),
-    titleBlock: bind(design, titleBlock),
-    legendCard: bind(design, legendCard),
-    pin: bind(design, pin),
-    track: bind(design, track),
-    marker: bind(design, marker),
-    tick: bind(design, tick),
-    surveyGrid: bind(design, surveyGrid),
-    textLabel: bind(design, textLabel),
+    pillStrip: bind(design, pillStrip, 'pill'),
+    featuredCallout: bind(design, featuredCallout, 'callout'),
+    placeLabel: bind(design, placeLabel, 'map-label'),
+    stationChip: bind(design, stationChip, 'chip'),
+    stationMarker: bind(design, stationMarker, 'marker'),
+    creditLine: bind(design, creditLine, 'credit'),
+    titleBlock: bind(design, titleBlock, 'title'),
+    legendCard: bind(design, legendCard, 'legend'),
+    pin: bind(design, pin, 'pin'),
+    track: bind(design, track, 'map'),
+    marker: bind(design, marker, 'marker'),
+    tick: bind(design, tick, 'title'),
+    surveyGrid: bind(design, surveyGrid, 'grid'),
+    textLabel: bind(design, textLabel, 'map'),
   };
 }
