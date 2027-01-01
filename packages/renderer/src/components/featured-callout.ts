@@ -21,7 +21,6 @@ export interface FeaturedCalloutProps {
 const PAD_X = 14;
 const PAD_Y = 10;
 const PIN_CLEARANCE = 40;
-const NAME_SIZE = 30;
 const CHIP_GAP = 10;
 const DEFAULT_CHIP_SIZE = 18;
 const DEFAULT_HEIGHT_RATIO = 1.6;
@@ -74,7 +73,7 @@ function calloutMetrics(
   design: DesignSystem,
   options: FeaturedCalloutProps,
 ): CalloutMetrics {
-  const nameStyle = { ...design.type.role.labelPrimary, fontSize: NAME_SIZE };
+  const nameStyle = design.type.role.h3;
   const nameInk = frame.measureTextInk(options.name, nameStyle);
   const chip = measureFitBox(
     frame,

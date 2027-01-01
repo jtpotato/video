@@ -2,6 +2,8 @@
 
 import type { Frame } from '../core/frame.ts';
 import type { Draw } from '../core/scene.ts';
+import { printDesign } from '../design/print.ts';
+import { type SlotName, slotPlacement } from '../scene/slots.ts';
 import { drawFitBox, type FitBoxLine, type FitBoxOptions, measureFitBox } from './fit-box.ts';
 import type { TextStyle } from './text.ts';
 
@@ -19,6 +21,7 @@ const ATTRIBUTION_FONT_SIZE = 17;
 
 export interface AttributionOptions {
   position?: AttributionPosition;
+  slot?: SlotName;
   margin?: number;
   fontSize?: number;
   color?: string;
@@ -234,6 +237,22 @@ function creditFitOptions(options: AttributionOptions, style: TextStyle): FitBox
   };
 }
 
+function creditOrigin(
+  frame: Frame,
+  options: AttributionOptions,
+  layout: { width: number; height: number },
+  margin: number,
+): [number, number] {
+  if (options.slot !== undefined) {
+    const placed = slotPlacement(frame.design ?? printDesign, frame.size, options.slot, layout);
+    return [placed.x, placed.y];
+  }
+  const position = options.position ?? 'bottom-right';
+  const x = position.endsWith('left') ? margin : frame.width - margin - layout.width;
+  const y = position.startsWith('top') ? margin : frame.height - margin - layout.height;
+  return [x, y];
+}
+
 export function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void {
   const { entries, options } = splitItems(items);
   if (entries.length === 0) {
@@ -246,8 +265,6 @@ export function drawAttribution(frame: Frame, items: readonly AttributionItem[])
   const content: FitBoxLine[] = lines.map((text) => ({ text, style }));
   const fitOptions = creditFitOptions(options, style);
   const layout = measureFitBox(frame, content, fitOptions);
-  const position = options.position ?? 'bottom-right';
-  const x = position.endsWith('left') ? margin : frame.width - margin - layout.width;
-  const y = position.startsWith('top') ? margin : frame.height - margin - layout.height;
+  const [x, y] = creditOrigin(frame, options, layout, margin);
   drawFitBox(frame, [x, y], content, fitOptions);
 }

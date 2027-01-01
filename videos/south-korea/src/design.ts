@@ -81,20 +81,25 @@ export const design = defineDesignSystem({
     family: { display: KOREAN, text: SANS, korean: KOREAN, mono: MONO },
     role: {
       display: { fontSize: 72, weight: 800, fontFamily: KOREAN, color: INK, letterSpacing: -1 },
-      title: { fontSize: 84, weight: 800, fontFamily: KOREAN, color: INK, letterSpacing: -1 },
-      eyebrow: { fontSize: 24, weight: 500, fontFamily: MONO, color: MUTED, letterSpacing: 4 },
-      caption: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
-      labelPrimary: { fontSize: 44, weight: 800, fontFamily: KOREAN, color: INK },
-      labelSecondary: {
+      h1: { fontSize: 84, weight: 800, fontFamily: KOREAN, color: INK, letterSpacing: -1 },
+      h2: { fontSize: 44, weight: 800, fontFamily: KOREAN, color: INK },
+      h3: { fontSize: 30, weight: 700, fontFamily: SANS, color: INK },
+      body: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
+      caption: {
         fontSize: 24,
         weight: 500,
         fontFamily: MONO,
         color: MUTED,
         letterSpacing: 1.5,
       },
+      eyebrow: { fontSize: 24, weight: 500, fontFamily: MONO, color: MUTED, letterSpacing: 4 },
       code: { fontSize: 24, weight: 700, fontFamily: MONO, color: INK },
       credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: '#1c2430' },
     },
+  },
+  scale: {
+    space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
+    radius: { sm: 4, md: 12, lg: 22, full: 9999 },
   },
   space: { base: 8, margin: 56, gutter: 16, platePadding: [20, 12], ruleHeight: 1.5 },
   components: {

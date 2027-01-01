@@ -40,12 +40,43 @@ function validateColours(ds: DesignSystem): void {
   }
 }
 
+const TYPE_ROLES = [
+  'display',
+  'h1',
+  'h2',
+  'h3',
+  'body',
+  'caption',
+  'eyebrow',
+  'code',
+  'credit',
+] as const;
+
+const RADIUS_STEPS = ['sm', 'md', 'lg', 'full'] as const;
+
 function validateType(ds: DesignSystem): void {
   requireText(ds.type.family.text, 'type.family.text');
   requireText(ds.type.family.mono, 'type.family.mono');
-  for (const [name, style] of Object.entries(ds.type.role)) {
+  for (const name of TYPE_ROLES) {
+    const style = ds.type.role[name];
+    if (style === undefined) {
+      throw new Error(`defineDesignSystem() type.role.${name} is missing`);
+    }
     if (style.fontSize === undefined || !(style.fontSize > 0)) {
       throw new Error(`defineDesignSystem() type.role.${name} needs a positive fontSize`);
+    }
+  }
+}
+
+function validateScale(ds: DesignSystem): void {
+  for (const [step, value] of Object.entries(ds.scale.space)) {
+    if (!(value > 0)) {
+      throw new Error(`defineDesignSystem() scale.space.${step} must be positive`);
+    }
+  }
+  for (const step of RADIUS_STEPS) {
+    if (!(ds.scale.radius[step] >= 0)) {
+      throw new Error(`defineDesignSystem() scale.radius.${step} must be non-negative`);
     }
   }
 }
@@ -65,6 +96,7 @@ function validateDesign(ds: DesignSystem): void {
   requireText(ds.name, 'name');
   validateColours(ds);
   validateType(ds);
+  validateScale(ds);
   validateMotion(ds);
   if (ds.signature.length === 0) {
     throw new Error('defineDesignSystem() needs at least one signature device');
@@ -93,9 +125,9 @@ function themeOf(ds: DesignSystem): ThemeOverrides {
     fontSans: family.text,
     fontMono: family.mono,
     fontSize: {
-      title: type.title.fontSize ?? DEFAULT_SIZE.title,
+      title: type.h1.fontSize ?? DEFAULT_SIZE.title,
       heading: type.display.fontSize ?? DEFAULT_SIZE.heading,
-      body: type.caption.fontSize ?? DEFAULT_SIZE.body,
+      body: type.body.fontSize ?? DEFAULT_SIZE.body,
       label: type.eyebrow.fontSize ?? DEFAULT_SIZE.label,
     },
     mapVariant: ds.map.variant,

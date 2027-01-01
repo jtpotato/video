@@ -6,6 +6,7 @@ import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, measureFitBox } from '../draw/fit-box.ts';
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { type SlotName, slotPoint } from '../scene/slots.ts';
 import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
 
@@ -16,7 +17,7 @@ export interface PillStripEntry {
 
 export interface PillStripProps {
   readonly lines: readonly string[] | readonly PillStripEntry[];
-  readonly at?: 'top-left' | 'top-right' | Vec2;
+  readonly at?: SlotName | Vec2;
   readonly scale?: number;
 }
 
@@ -136,16 +137,10 @@ function resolveAt(
   at: PillStripProps['at'],
   size: { width: number; height: number },
 ): Vec2 {
-  if (at === 'top-left') {
-    return [design.space.margin, design.space.margin];
-  }
-  if (at === 'top-right') {
-    return [frame.width - design.space.margin - size.width, design.space.margin];
-  }
   if (Array.isArray(at)) {
     return at;
   }
-  return [(frame.width - size.width) / 2, (frame.height - size.height) / 2];
+  return slotPoint(design, frame.size, at ?? 'center', size);
 }
 
 export function drawPillStrip(

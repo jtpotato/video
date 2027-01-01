@@ -46,16 +46,17 @@ const design = defineDesignSystem({
     family: { text: '"Noto Sans", sans-serif', mono: '"Noto Sans Mono", monospace' },
     role: {
       display: { fontSize: 56, weight: 800, color: '#10151c' },
-      title: { fontSize: 84, weight: 800, color: '#10151c' },
+      h1: { fontSize: 84, weight: 800, color: '#10151c' },
+      h2: { fontSize: 38, weight: 700, color: '#10151c' },
+      h3: { fontSize: 30, weight: 700, color: '#10151c' },
+      body: { fontSize: 36, weight: 500, color: '#5a626d' },
+      caption: { fontSize: 24, weight: 500, color: '#5a626d' },
       eyebrow: {
         fontSize: 22,
         weight: 700,
         fontFamily: '"Noto Sans Mono", monospace',
         color: '#5a626d',
       },
-      caption: { fontSize: 36, weight: 500, color: '#5a626d' },
-      labelPrimary: { fontSize: 38, weight: 700, color: '#10151c' },
-      labelSecondary: { fontSize: 24, weight: 500, color: '#5a626d' },
       code: {
         fontSize: 24,
         weight: 700,
@@ -64,6 +65,10 @@ const design = defineDesignSystem({
       },
       credit: { fontSize: 24, weight: 500, color: '#3a424e' },
     },
+  },
+  scale: {
+    space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
+    radius: { sm: 8, md: 14, lg: 22, full: 9999 },
   },
   space: { base: 8, margin: 48, gutter: 16, platePadding: [22, 14], ruleHeight: 2 },
   components: {
@@ -150,7 +155,7 @@ export default video({
   render: [
     (f) => {
       f.clear();
-      f.text('Design systems', 120, 160, design.type.role.title);
+      f.text('Design systems', 120, 160, design.type.role.h1);
       f.text('one token bundle derives theme, labels, stations and grade', 120, 240, {
         size: 28,
         color: design.colour.role.muted,

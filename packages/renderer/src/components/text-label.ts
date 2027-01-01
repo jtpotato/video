@@ -14,7 +14,7 @@ export interface TextLabelProps {
 export const textLabel: Component<TextLabelProps> = ({ frame, design }, props) => {
   frame.screenSpace(() => {
     frame.text(props.text, props.at[0], props.at[1], {
-      ...design.type.role.labelPrimary,
+      ...design.type.role.h2,
       ...props.style,
       ...(props.alpha === undefined ? {} : { alpha: props.alpha }),
     });
