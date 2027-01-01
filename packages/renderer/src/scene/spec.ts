@@ -1,17 +1,18 @@
 /** @layout Declarative FilmSpec compiled to a VideoSpec through library-owned templates */
 
-import { type MarkerSource, resolveMarkerTime } from '../core/timeline.ts';
+import type { MarkerSource } from '../core/timeline.ts';
 import type { VideoSpec } from '../core/video.ts';
 import { video } from '../core/video.ts';
+import { resolveColour } from '../design/tokens.ts';
 import type { DesignSystem } from '../design/types.ts';
-import type { SlotName } from './slots.ts';
+import type { CreditSlots, HudSlot, RouteSlots, SlotKind, SlotName } from './slots.ts';
+import { durationSeconds } from './templates/common.ts';
 import { compileFlights, type FlightsContent, type FlightsTemplate } from './templates/flights.ts';
 import { compileGeology, type GeologyContent, type GeologyTemplate } from './templates/geology.ts';
 import { compileKtx, type KtxContent, type KtxTemplate } from './templates/ktx.ts';
 import {
   compileRoute,
   type FilmCameraKey,
-  type HudSlot,
   type RouteContent,
   type RouteTemplate,
 } from './templates/route.ts';
@@ -28,7 +29,7 @@ export type WithDesign<T extends VideoSpec = VideoSpec> = T & {
   readonly design: DesignSystem;
 };
 
-export interface FilmSpec {
+interface FilmCommon {
   readonly name: string;
   readonly design: DesignSystem;
   readonly width?: number;
@@ -36,73 +37,74 @@ export interface FilmSpec {
   readonly fps?: number;
   readonly duration: FilmDuration;
   readonly beats: MarkerSource;
-  readonly camera: readonly FilmCameraKey[];
-  readonly content: RouteContent;
-  readonly slots?: Partial<Record<SlotName, HudSlot>>;
-  readonly template?: RouteTemplate;
 }
 
-export interface WalkFilmSpec {
-  readonly name: string;
-  readonly design: DesignSystem;
-  readonly width?: number;
-  readonly height?: number;
-  readonly fps?: number;
-  readonly duration: FilmDuration;
-  readonly beats: MarkerSource;
+export interface RouteFilmSpec extends FilmCommon {
+  readonly camera: readonly FilmCameraKey[];
+  readonly content: RouteContent;
+  readonly slots?: RouteSlots;
+  readonly template: RouteTemplate;
+}
+
+export interface WalkFilmSpec extends FilmCommon {
   readonly camera: readonly WalkCameraKey[];
   readonly content: WalkContent;
-  readonly slots?: Partial<Record<SlotName, HudSlot>>;
+  readonly slots?: CreditSlots;
   readonly template: WalkTemplate;
 }
 
-export interface FlightsFilmSpec {
-  readonly name: string;
-  readonly design: DesignSystem;
-  readonly width?: number;
-  readonly height?: number;
-  readonly fps?: number;
-  readonly duration: FilmDuration;
-  readonly beats: MarkerSource;
+export interface FlightsFilmSpec extends FilmCommon {
   readonly content: FlightsContent;
-  readonly slots?: Partial<Record<SlotName, HudSlot>>;
+  readonly slots?: CreditSlots;
   readonly template: FlightsTemplate;
 }
 
-export interface KtxFilmSpec<K extends string = string> {
-  readonly name: string;
-  readonly design: DesignSystem;
-  readonly width?: number;
-  readonly height?: number;
-  readonly fps?: number;
-  readonly duration: FilmDuration;
-  readonly beats: MarkerSource;
+export interface KtxFilmSpec<K extends string = string> extends FilmCommon {
   readonly content: KtxContent<K>;
-  readonly slots?: Partial<Record<SlotName, HudSlot>>;
+  readonly slots?: CreditSlots;
   readonly template: KtxTemplate;
 }
 
-export interface GeologyFilmSpec {
-  readonly name: string;
-  readonly design: DesignSystem;
-  readonly width?: number;
-  readonly height?: number;
-  readonly fps?: number;
-  readonly duration: FilmDuration;
-  readonly beats: MarkerSource;
+export interface GeologyFilmSpec extends FilmCommon {
   readonly content: GeologyContent;
-  readonly slots?: Partial<Record<SlotName, HudSlot>>;
+  readonly slots?: CreditSlots;
   readonly template: GeologyTemplate;
 }
 
-export type FilmSpecInput =
-  FilmSpec | WalkFilmSpec | FlightsFilmSpec | KtxFilmSpec<string> | GeologyFilmSpec;
+export type FilmSpec =
+  RouteFilmSpec | WalkFilmSpec | FlightsFilmSpec | KtxFilmSpec<string> | GeologyFilmSpec;
 
-function durationSeconds(duration: FilmDuration, beats: MarkerSource, name: string): number {
-  if (typeof duration === 'number') {
-    return duration;
+type TemplateKind = FilmSpec['template']['kind'];
+
+const ALLOWED_SLOT_KINDS: Readonly<Record<TemplateKind, readonly SlotKind[]>> = {
+  route: ['pills', 'title', 'credit'],
+  walk: ['credit'],
+  flights: ['credit'],
+  ktx: ['credit'],
+  geology: ['credit'],
+};
+
+function validateSlots(
+  design: DesignSystem,
+  kind: TemplateKind,
+  slots: Partial<Record<SlotName, HudSlot>>,
+): void {
+  const allowed = ALLOWED_SLOT_KINDS[kind];
+  for (const [slotName, slot] of Object.entries(slots)) {
+    if (slot === undefined) {
+      continue;
+    }
+    if (!allowed.includes(slot.kind)) {
+      throw new Error(
+        `Template "${kind}" does not render slot kind "${slot.kind}" at "${slotName}"`,
+      );
+    }
+    if (slot.kind === 'pills') {
+      for (const line of slot.lines) {
+        resolveColour(design, `line.${line}`);
+      }
+    }
   }
-  return resolveMarkerTime(duration.beat, beats, name) + (duration.plus ?? 0);
 }
 
 interface FilmBase {
@@ -112,7 +114,7 @@ interface FilmBase {
   readonly duration: number;
 }
 
-function baseFor(spec: FilmSpecInput): FilmBase {
+function baseFor(spec: FilmSpec): FilmBase {
   return {
     width: spec.width ?? 1920,
     height: spec.height ?? 1080,
@@ -121,15 +123,15 @@ function baseFor(spec: FilmSpecInput): FilmBase {
   };
 }
 
-function routeFilm(spec: FilmSpec, base: FilmBase, template: RouteTemplate): WithDesign<VideoSpec> {
+function routeFilm(spec: RouteFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
   const compiled = compileRoute({
     design: spec.design,
     viewport: { width: base.width, height: base.height },
     beats: spec.beats,
     camera: spec.camera,
     content: spec.content,
-    slots: base.slots,
-    template,
+    slots: base.slots as RouteSlots,
+    template: spec.template,
   });
   return video({
     name: spec.name,
@@ -145,11 +147,7 @@ function routeFilm(spec: FilmSpec, base: FilmBase, template: RouteTemplate): Wit
   }) as WithDesign<VideoSpec>;
 }
 
-function walkFilm(
-  spec: WalkFilmSpec,
-  base: FilmBase,
-  template: WalkTemplate,
-): WithDesign<VideoSpec> {
+function walkFilm(spec: WalkFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
   return compileWalk({
     name: spec.name,
     design: spec.design,
@@ -160,16 +158,12 @@ function walkFilm(
     beats: spec.beats,
     camera: spec.camera,
     content: spec.content,
-    slots: base.slots,
-    template,
+    slots: base.slots as CreditSlots,
+    template: spec.template,
   }) as WithDesign<VideoSpec>;
 }
 
-function flightsFilm(
-  spec: FlightsFilmSpec,
-  base: FilmBase,
-  template: FlightsTemplate,
-): WithDesign<VideoSpec> {
+function flightsFilm(spec: FlightsFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
   return compileFlights({
     name: spec.name,
     design: spec.design,
@@ -179,16 +173,12 @@ function flightsFilm(
     duration: base.duration,
     beats: spec.beats,
     content: spec.content,
-    slots: base.slots,
-    template,
+    slots: base.slots as CreditSlots,
+    template: spec.template,
   }) as WithDesign<VideoSpec>;
 }
 
-function ktxFilm(
-  spec: KtxFilmSpec<string>,
-  base: FilmBase,
-  template: KtxTemplate,
-): WithDesign<VideoSpec> {
+function ktxFilm(spec: KtxFilmSpec<string>, base: FilmBase): WithDesign<VideoSpec> {
   return compileKtx({
     name: spec.name,
     design: spec.design,
@@ -198,16 +188,12 @@ function ktxFilm(
     duration: base.duration,
     beats: spec.beats,
     content: spec.content,
-    slots: base.slots,
-    template,
+    slots: base.slots as CreditSlots,
+    template: spec.template,
   }) as WithDesign<VideoSpec>;
 }
 
-function geologyFilm(
-  spec: GeologyFilmSpec,
-  base: FilmBase,
-  template: GeologyTemplate,
-): WithDesign<VideoSpec> {
+function geologyFilm(spec: GeologyFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
   return compileGeology({
     name: spec.name,
     design: spec.design,
@@ -217,32 +203,24 @@ function geologyFilm(
     duration: base.duration,
     beats: spec.beats,
     content: spec.content,
-    slots: base.slots,
-    template,
+    slots: base.slots as CreditSlots,
+    template: spec.template,
   }) as WithDesign<VideoSpec>;
 }
 
-type TemplateKind = 'route' | 'walk' | 'flights' | 'ktx' | 'geology';
-
-const COMPILERS: Record<
-  TemplateKind,
-  (spec: FilmSpecInput, base: FilmBase) => WithDesign<VideoSpec>
-> = {
-  route: (spec, base) =>
-    routeFilm(
-      spec as FilmSpec,
-      base,
-      (spec.template as RouteTemplate | undefined) ?? { kind: 'route' },
-    ),
-  walk: (spec, base) => walkFilm(spec as WalkFilmSpec, base, spec.template as WalkTemplate),
-  flights: (spec, base) =>
-    flightsFilm(spec as FlightsFilmSpec, base, spec.template as FlightsTemplate),
-  ktx: (spec, base) => ktxFilm(spec as KtxFilmSpec<string>, base, spec.template as KtxTemplate),
-  geology: (spec, base) =>
-    geologyFilm(spec as GeologyFilmSpec, base, spec.template as GeologyTemplate),
-};
-
-export function film(spec: FilmSpecInput): WithDesign<VideoSpec> {
-  const kind = spec.template?.kind ?? 'route';
-  return COMPILERS[kind](spec, baseFor(spec));
+export function film(spec: FilmSpec): WithDesign<VideoSpec> {
+  const base = baseFor(spec);
+  validateSlots(spec.design, spec.template.kind, base.slots);
+  switch (spec.template.kind) {
+    case 'route':
+      return routeFilm(spec as RouteFilmSpec, base);
+    case 'walk':
+      return walkFilm(spec as WalkFilmSpec, base);
+    case 'flights':
+      return flightsFilm(spec as FlightsFilmSpec, base);
+    case 'ktx':
+      return ktxFilm(spec as KtxFilmSpec<string>, base);
+    case 'geology':
+      return geologyFilm(spec as GeologyFilmSpec, base);
+  }
 }

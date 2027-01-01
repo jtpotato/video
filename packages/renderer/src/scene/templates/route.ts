@@ -8,7 +8,6 @@ import { type MarkerSource, resolveMarkerTime, type TimeRef } from '../../core/t
 import { designKit } from '../../design/define.ts';
 import { resolveColour, resolveSpace, resolveText } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
-import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
 import type { GeoJSONFeatureCollection } from '../../map/geojson.ts';
 import { arrivalLeg, journeyLayer, type JourneyLeg } from '../../map/journey.ts';
 import { createBakedBasemap } from '../../map/osm.ts';
@@ -20,11 +19,11 @@ import {
 } from '../../map/projection.ts';
 import { type JourneyStop, type JourneyStopSymbol, stationStop } from '../../map/stop.ts';
 import { transitLine } from '../../map/transit.ts';
-import type { SlotName } from '../slots.ts';
+import type { RouteSlots, SlotName } from '../slots.ts';
+import { creditAttribution, creditMargin, resolveEase } from './common.ts';
 
 const PLATE_MARGIN = 0.03;
 const REVEAL_BEFORE = 0.1;
-const MAX_LINE_LABELS = 2;
 const CORNERS: readonly (readonly [number, number])[] = [
   [0, 0],
   [1, 0],
@@ -78,8 +77,6 @@ export interface RouteContent {
 
 export interface RouteTemplate {
   readonly kind: 'route';
-  readonly maxLineLabels?: number;
-  readonly plateMargin?: number;
 }
 
 export interface FilmCameraKey {
@@ -89,18 +86,13 @@ export interface FilmCameraKey {
   readonly ease?: string;
 }
 
-export type HudSlot =
-  | { readonly kind: 'pills'; readonly lines: readonly string[] }
-  | { readonly kind: 'title'; readonly eyebrow: string; readonly title: string }
-  | { readonly kind: 'credit'; readonly text?: string; readonly licence?: string };
-
 export interface RouteCompileInput {
   readonly design: DesignSystem;
   readonly viewport: Size;
   readonly beats: MarkerSource;
   readonly camera: readonly FilmCameraKey[];
   readonly content: RouteContent;
-  readonly slots: Partial<Record<SlotName, HudSlot>>;
+  readonly slots: RouteSlots;
   readonly template: RouteTemplate;
 }
 
@@ -133,45 +125,8 @@ function plateFor(cameras: readonly Camera[], viewport: Size, margin: number) {
   };
 }
 
-function resolveEase(design: DesignSystem, token: string | undefined) {
-  if (token === undefined) {
-    return undefined;
-  }
-  const key = token.replace(/^ease\./, '') as keyof DesignSystem['motion']['ease'];
-  const ease = design.motion.ease[key];
-  if (ease === undefined) {
-    throw new Error(`Unknown ease token "${token}"`);
-  }
-  return ease;
-}
-
-function creditAttribution(
-  design: DesignSystem,
-  slots: Partial<Record<SlotName, HudSlot>>,
-): AttributionItem | readonly AttributionItem[] {
-  const options: AttributionOptions = {
-    position: 'bottom-right',
-    margin: resolveSpace(design, 'space.6'),
-    fontSize: design.type.role.credit.fontSize ?? 24,
-    color: resolveColour(design, 'credit'),
-    alpha: 0.9,
-  };
-  const credit = slots.credit;
-  if (credit?.kind === 'credit' && credit.text !== undefined) {
-    const entry =
-      credit.licence === undefined
-        ? { text: credit.text }
-        : { text: credit.text, licence: credit.licence };
-    return [entry, options];
-  }
-  return options;
-}
-
-function pillsLayerFor(
-  design: DesignSystem,
-  slots: Partial<Record<SlotName, HudSlot>>,
-): Draw | undefined {
-  const entries = Object.entries(slots) as [SlotName, HudSlot | undefined][];
+function pillsLayerFor(design: DesignSystem, slots: RouteSlots): Draw | undefined {
+  const entries = Object.entries(slots) as [SlotName, RouteSlots[SlotName] | undefined][];
   const found = entries.find(([, slot]) => slot?.kind === 'pills');
   if (found === undefined || found[1]?.kind !== 'pills') {
     return undefined;
@@ -181,7 +136,7 @@ function pillsLayerFor(
   return componentsFor(design).pillStrip({ lines: pills.lines, at: slot });
 }
 
-function lineLayers(design: DesignSystem, content: RouteContent, maxLabels: number): Draw[] {
+function lineLayers(design: DesignSystem, content: RouteContent): Draw[] {
   const kit = designKit(design);
   const station = kit.stationStyle;
   const stationOverride = {
@@ -204,7 +159,7 @@ function lineLayers(design: DesignSystem, content: RouteContent, maxLabels: numb
       casing: design.components.track.casing,
       stationStyle: stationOverride,
       labelStyle,
-      stations: (line.stations ?? []).slice(0, maxLabels).map((entry) => ({
+      stations: (line.stations ?? []).map((entry) => ({
         at: entry.at,
         label: entry.label,
         ...(entry.code === undefined ? {} : { code: entry.code }),
@@ -299,22 +254,25 @@ function cameraKeysFor(
 }
 
 export function compileRoute(input: RouteCompileInput) {
-  const { design, viewport, beats, camera, content, slots, template } = input;
+  const { design, viewport, beats, camera, content, slots } = input;
   const cameras = camera.map((key) => cameraFor(key, viewport));
-  const plate = plateFor(cameras, viewport, template.plateMargin ?? PLATE_MARGIN);
+  const plate = plateFor(cameras, viewport, PLATE_MARGIN);
   const referenceZoom = cameras[0]!.zoom;
   const journey = content.journey;
   const pills = pillsLayerFor(design, slots);
   const render: Draw[] = [
     basemapLayer(design, content.basemap.data, plate),
-    ...lineLayers(design, content, template.maxLineLabels ?? MAX_LINE_LABELS),
+    ...lineLayers(design, content),
     ...(pills === undefined ? [] : [pills]),
     arrivalLayer(design, journey, referenceZoom),
     calloutLayer(design, journey, beats, referenceZoom),
   ];
   return {
     render,
-    attribution: creditAttribution(design, slots),
+    attribution: creditAttribution(design, slots, {
+      alpha: 0.9,
+      margin: creditMargin(design),
+    }),
     camera: cameraKeysFor(design, camera, cameras),
   };
 }

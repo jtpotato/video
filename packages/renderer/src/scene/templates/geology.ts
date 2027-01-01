@@ -19,11 +19,10 @@ import {
 } from '../../map/geology-story.ts';
 import type { GeologyCategory } from '../../map/geology.ts';
 import type { BBox } from '../../map/projection.ts';
-import type { SlotName } from '../slots.ts';
+import type { CreditSlots } from '../slots.ts';
 import { creditOptionsFor } from './fade.ts';
 import { createGeologyLabels } from './geology-labels.ts';
 import { createGeologyLayer } from './geology-layer.ts';
-import type { HudSlot } from './route.ts';
 
 const HIGHLIGHT = { dim: 0.5, stroke: '#ffffff', lineWidth: 4 } as const;
 const LEGEND_TITLE = 'Bedrock geology';
@@ -64,7 +63,7 @@ export interface GeologyCompileInput {
   readonly duration: number;
   readonly beats: MarkerSource;
   readonly content: GeologyContent;
-  readonly slots: Partial<Record<SlotName, HudSlot>>;
+  readonly slots: CreditSlots;
   readonly template: GeologyTemplate;
 }
 

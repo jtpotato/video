@@ -1,6 +1,6 @@
 /** @layout Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18) */
 
-import { defineScene, film, type FilmSpec, resolveColour, timeline } from '@video/renderer';
+import { defineScene, film, resolveColour, type RouteContent, timeline } from '@video/renderer';
 
 import type { MaxwellBasemap } from './data/basemap.ts';
 import { loadMaxwellBasemap } from './data/basemap.ts';
@@ -26,7 +26,7 @@ const camera = [
   },
 ] as const;
 
-function content(lines: SingaporeLines, basemap: MaxwellBasemap): FilmSpec['content'] {
+function content(lines: SingaporeLines, basemap: MaxwellBasemap): RouteContent {
   return {
     basemap: { data: basemap },
     lines: [

@@ -394,6 +394,7 @@ video/
 │       │   │   └── demoKit.ts                   # House style kit: demo palette, type scale, theme, and composed title/label layers
 │       │   ├── scene/
 │       │   │   ├── templates/
+│       │   │   │   ├── common.ts                # Shared template helpers: ease resolution, credit attribution, and duration resolution
 │       │   │   │   ├── fade.ts                  # Edge-aware fade windows and fading stop labels shared by map templates
 │       │   │   │   ├── flights.ts               # Library-owned flights template: world map, flight tracks, follow camera, faded stop labels
 │       │   │   │   ├── geology-labels.ts        # Screen-space geology labels: place names, peak markers, and highlighted peak plates

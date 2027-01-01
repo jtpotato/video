@@ -170,6 +170,7 @@ export const design = defineDesignSystem({
       shadow: { color: 'rgba(16, 21, 28, 0.18)', blur: 14, offsetY: 4 },
     },
     track: { width: 12, casing: { color: '#ffffff', width: 18 } },
+    path: { width: 7, casing: { color: '#ffffff', width: 13 }, underlay: 0.2 },
     marker: { pillHeight: 44, pillRadius: 22, exitYellow: EXIT },
   },
   motion: {

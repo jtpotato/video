@@ -83,6 +83,7 @@ export interface DesignComponents {
   code: StationCodeStyle;
   pin: PinStyle;
   track: { width: number; casing?: TrackCasing };
+  path: { width: number; casing?: TrackCasing; underlay?: number };
   marker: Readonly<Record<string, unknown>>;
 }
 

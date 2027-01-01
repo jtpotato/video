@@ -1,6 +1,7 @@
 /** @layout HUD slot vocabulary resolved from design tokens and safe insets */
 
 import type { Size, Vec2 } from '../core/camera.ts';
+import type { SafeInsets } from '../core/frame.ts';
 import { resolveSpace } from '../design/tokens.ts';
 import type { DesignSystem } from '../design/types.ts';
 
@@ -18,6 +19,32 @@ export const SLOT_NAMES = [
 
 export type SlotName = (typeof SLOT_NAMES)[number];
 
+export interface HudSlotPills {
+  readonly kind: 'pills';
+  readonly lines: readonly string[];
+}
+
+export interface HudSlotTitle {
+  readonly kind: 'title';
+  readonly eyebrow: string;
+  readonly title: string;
+}
+
+export interface HudSlotCredit {
+  readonly kind: 'credit';
+  readonly text?: string;
+  readonly licence?: string;
+}
+
+export type HudSlot = HudSlotPills | HudSlotTitle | HudSlotCredit;
+
+export type SlotKind = HudSlot['kind'];
+
+export type SlotsFor<K extends SlotKind> = Partial<Record<SlotName, Extract<HudSlot, { kind: K }>>>;
+
+export type RouteSlots = SlotsFor<'pills' | 'title' | 'credit'>;
+export type CreditSlots = SlotsFor<'credit'>;
+
 export interface SlotPlacement {
   readonly x: number;
   readonly y: number;
@@ -25,13 +52,24 @@ export interface SlotPlacement {
 }
 
 export interface SlotInsets {
-  readonly title: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
   readonly action: number;
 }
 
-export function slotInsets(design: DesignSystem): SlotInsets {
+function insetFor(base: number, edge: number | undefined): number {
+  return Math.max(base, edge ?? 0);
+}
+
+export function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets {
+  const base = design.space.margin;
   return {
-    title: design.space.margin,
+    left: insetFor(base, safe?.left),
+    right: insetFor(base, safe?.right),
+    top: insetFor(base, safe?.top),
+    bottom: insetFor(base, safe?.bottom),
     action: resolveSpace(design, 'space.6'),
   };
 }
@@ -53,19 +91,19 @@ const SLOT_AXES: Readonly<Record<SlotName, { x: Horizontal; y: Vertical; align: 
 
 export function slotPlacement(
   design: DesignSystem,
-  frame: Size,
+  frame: Size & { readonly safe?: Partial<SafeInsets> },
   slot: SlotName,
   size: Size,
 ): SlotPlacement {
-  const inset = slotInsets(design);
+  const inset = slotInsets(design, frame.safe);
   const x: Record<Horizontal, number> = {
-    left: inset.title,
-    right: frame.width - inset.title - size.width,
+    left: inset.left,
+    right: frame.width - inset.right - size.width,
     center: Math.round((frame.width - size.width) / 2),
   };
   const y: Record<Vertical, number> = {
-    top: inset.title,
-    bottom: frame.height - inset.action - size.height,
+    top: inset.top,
+    bottom: frame.height - inset.bottom - size.height,
     center: Math.round((frame.height - size.height) / 2),
     third: Math.round((frame.height * 2) / 3 - size.height / 2),
   };
@@ -73,7 +111,12 @@ export function slotPlacement(
   return { x: x[axes.x], y: y[axes.y], align: axes.align };
 }
 
-export function slotPoint(design: DesignSystem, frame: Size, slot: SlotName, size: Size): Vec2 {
+export function slotPoint(
+  design: DesignSystem,
+  frame: Size & { readonly safe?: Partial<SafeInsets> },
+  slot: SlotName,
+  size: Size,
+): Vec2 {
   const placement = slotPlacement(design, frame, slot, size);
   return [placement.x, placement.y];
 }

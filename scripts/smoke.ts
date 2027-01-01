@@ -240,7 +240,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function layoutErrors(result: FrameProbeResult, time: number, video: VideoSpec): string[] {
+export function layoutErrors(result: FrameProbeResult, time: number, video: VideoSpec): string[] {
   const margin = video.design?.space.margin ?? 40;
   return layoutIssues(
     result.layout ?? [],

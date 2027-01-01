@@ -5,10 +5,10 @@ export * from './slots.ts';
 export {
   type FilmDuration,
   type FilmSpec,
-  type FilmSpecInput,
   type FlightsFilmSpec,
   type GeologyFilmSpec,
   type KtxFilmSpec,
+  type RouteFilmSpec,
   type WalkFilmSpec,
   type WithDesign,
   film,
