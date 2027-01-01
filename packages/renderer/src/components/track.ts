@@ -13,6 +13,7 @@ export interface TrackProps {
   readonly width?: number;
   readonly casing?: boolean | TrackCasing;
   readonly progress?: number;
+  readonly dashed?: boolean;
   readonly camera?: Camera;
   readonly scale?: number;
 }
@@ -44,12 +45,14 @@ export const track: Component<TrackProps> = ({ frame, design }, props) => {
   const factor = props.scale ?? 1;
   let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
+    const dash = props.dashed ? design.components.track.dash : undefined;
     frame.track([...props.points], {
       ...(props.camera === undefined ? {} : { camera: props.camera }),
       color: props.colour ?? lineColour(design),
       width: (props.width ?? design.components.track.width) * factor,
       casing: casingOf(design, props.casing, factor),
       progress: props.progress ?? 1,
+      ...(dash === undefined ? {} : { lineDash: [...dash] }),
     });
     const screen = props.points.map((point) => frame.screen(point, props.camera ?? frame.camera));
     if (screen.length > 0) {

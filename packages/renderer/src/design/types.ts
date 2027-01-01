@@ -108,6 +108,7 @@ export interface DesignTrack {
   width: number;
   casing?: { color: string; width: number };
   underlay?: number;
+  dash?: readonly number[];
 }
 
 export interface DesignMarker {
@@ -215,6 +216,10 @@ export interface DesignStamp {
   sublabelGap: number;
   shakePixels: number;
   shakeDecay: number;
+  outlineWidth?: number;
+  outlineStrokeWidth?: number;
+  outlineLineHeight?: number;
+  outlineFontSize?: number;
 }
 
 export interface DesignScoreboard {
@@ -249,6 +254,13 @@ export interface DesignCardReveal {
   exit: number;
   rotate: number;
   envelopeDrop: number;
+  paperFrame?: string;
+  paperAccent?: string;
+  paperFill?: string;
+  paperPadding?: number;
+  paperRadius?: number;
+  stripeWidth?: number;
+  stripeAngle?: number;
 }
 
 export interface DesignScribble {
@@ -256,6 +268,84 @@ export interface DesignScribble {
   amplitude: number;
   segments: number;
   overshoot: number;
+}
+
+export interface DesignAvatarPin {
+  radius: number;
+  ringWidth: number;
+  ribbonFontSize: number;
+  ribbonWeight: number;
+  ribbonPaddingX: number;
+  ribbonHeight: number;
+  ribbonGap: number;
+  ribbonRadius: number;
+  initialsFontSize: number;
+  initialsWeight: number;
+  fontFamily: string;
+}
+
+export interface DesignHexBadge {
+  radius: number;
+  borderWidth: number;
+  innerRatio: number;
+  labelFontSize: number;
+  labelWeight: number;
+  labelPaddingX: number;
+  labelHeight: number;
+  labelGap: number;
+  labelRadius: number;
+  fontFamily: string;
+}
+
+export interface DesignIconRow {
+  size: number;
+  gap: number;
+  radius: number;
+  borderWidth: number;
+  glyphRatio: number;
+}
+
+export interface DesignRadiusRing {
+  radius: number;
+  ringWidth: number;
+  ringAlpha: number;
+  sectorAlpha: number;
+  iconScale: number;
+}
+
+export interface DesignShopRow {
+  icon: string;
+  label: string;
+  cost: string;
+}
+
+export interface DesignShopStrip {
+  margin: number;
+  padding: number;
+  radius: number;
+  titleFontSize: number;
+  titleWeight: number;
+  titlePaddingX: number;
+  titleHeight: number;
+  titleRadius: number;
+  headerFontSize: number;
+  headerWeight: number;
+  headerHeight: number;
+  headerRadius: number;
+  rowHeight: number;
+  rowGap: number;
+  columnGap: number;
+  costFontSize: number;
+  costWeight: number;
+  costPaddingX: number;
+  costHeight: number;
+  costRadius: number;
+  bodyFontSize: number;
+  bodyWeight: number;
+  iconSize: number;
+  iconRadius: number;
+  darkAlpha: number;
+  fontFamily: string;
 }
 
 export interface DesignKtx {
@@ -294,6 +384,12 @@ export interface DesignComponents {
   scoreboard: DesignScoreboard;
   cardReveal: DesignCardReveal;
   scribble: DesignScribble;
+  avatarPin?: DesignAvatarPin;
+  hexBadge?: DesignHexBadge;
+  iconRow?: DesignIconRow;
+  radiusRing?: DesignRadiusRing;
+  shopStrip?: DesignShopStrip;
+  regionFill?: { fillAlpha: number; borderWidth: number };
   geo?: { borderWidth: number; strokeWidth: number };
   ktx: DesignKtx;
   flight: DesignFlight;

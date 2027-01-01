@@ -1,6 +1,7 @@
 /** @layout Card reveal component: team-coloured envelope card flipping in over a dimmed map scrim */
 
 import { easeOutCubic } from '../core/animation.ts';
+import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import { type ColourToken, resolveColour } from '../design/tokens.ts';
 import type { DesignSystem, DesignTextStyle } from '../design/types.ts';
@@ -17,6 +18,7 @@ export interface CardRevealProps {
   readonly at?: SlotName;
   readonly progress: number;
   readonly scale?: number;
+  readonly variant?: 'envelope' | 'paper';
 }
 
 interface CardPose {
@@ -91,6 +93,7 @@ interface CardSpec {
   readonly factor: number;
   readonly width: number;
   readonly height: number;
+  readonly centre: Vec2;
 }
 
 function drawArtwork(frame: Frame, spec: CardSpec, colour: string, top: number): void {
@@ -171,6 +174,125 @@ function drawCard(frame: Frame, spec: CardSpec, colour: string): void {
   drawCardText(frame, spec, textTop, width - pad * 2 - tokens.bodyGap * factor * 2);
 }
 
+function paperCornerBands(width: number, height: number, band: number): Vec2[][] {
+  const hw = width / 2;
+  const hh = height / 2;
+  const s = band;
+  return [
+    [
+      [-hw, -hh + s],
+      [-hw + s, -hh],
+      [-hw + s * 2.2, -hh],
+      [-hw, -hh + s * 2.2],
+    ],
+    [
+      [hw, hh - s],
+      [hw - s, hh],
+      [hw - s * 2.2, hh],
+      [hw, hh - s * 2.2],
+    ],
+  ];
+}
+
+function drawPaperFrame(frame: Frame, spec: CardSpec): void {
+  const { design, factor, width, height } = spec;
+  const tokens = design.components.cardReveal;
+  const paperPad = (tokens.paperPadding ?? tokens.padding) * factor;
+  frame.roundedRect(
+    [-width / 2, -height / 2, width, height],
+    concentricRadius(tokens.paperRadius ?? tokens.innerRadius, paperPad),
+    { fill: tokens.paperFrame ?? resolveColour(design, 'ink') },
+  );
+  for (const band of paperCornerBands(width, height, (tokens.stripeWidth ?? paperPad) * factor)) {
+    frame.polygon([band], { fill: tokens.paperAccent ?? resolveColour(design, 'emphasis') });
+  }
+  frame.roundedRect(
+    [-width / 2 + paperPad, -height / 2 + paperPad, width - paperPad * 2, height - paperPad * 2],
+    concentricRadius(tokens.innerRadius * factor, 0),
+    { fill: tokens.paperFill ?? resolveColour(design, 'plate') },
+  );
+}
+
+interface PaperTextBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+}
+
+function drawPaperText(
+  frame: Frame,
+  design: DesignSystem,
+  spec: CardSpec,
+  box: PaperTextBox,
+): void {
+  const { props, factor } = spec;
+  const { left, top, width: contentWidth } = box;
+  const tokens = design.components.cardReveal;
+  const titleStyle = {
+    ...scaledStyle(design.type.role.display, factor * tokens.titleFactor * 0.62),
+    color: resolveColour(design, 'ink'),
+    weight: 900,
+  };
+  let cursor = top;
+  const titleLines = wrapLines(frame, props.title, titleStyle, contentWidth);
+  titleLines.forEach((line, index) => {
+    frame.text(line, left, cursor + index * titleStyle.fontSize * 1.02, {
+      ...titleStyle,
+      align: 'left',
+      baseline: 'top',
+    });
+  });
+  cursor += titleLines.length * titleStyle.fontSize * 1.02 + tokens.bodyGap * factor;
+  if (props.body !== undefined) {
+    const bodyStyle = {
+      ...scaledStyle(design.type.role.body, factor * 0.92),
+      color: resolveColour(design, 'ink'),
+    };
+    const lineHeight = bodyStyle.fontSize * tokens.bodyLineHeight;
+    wrapLines(frame, props.body, bodyStyle, contentWidth).forEach((line, index) => {
+      frame.text(line, left, cursor + index * lineHeight, {
+        ...bodyStyle,
+        align: 'left',
+        baseline: 'top',
+      });
+    });
+  }
+}
+
+function drawPaperCard(frame: Frame, spec: CardSpec): void {
+  const { design, factor, width, height } = spec;
+  const tokens = design.components.cardReveal;
+  const paperPad = (tokens.paperPadding ?? tokens.padding) * factor;
+  drawPaperFrame(frame, spec);
+  drawPaperText(frame, design, spec, {
+    left: -width / 2 + paperPad * 1.8,
+    top: -height / 2 + paperPad * 1.8,
+    width: width - paperPad * 3.6,
+  });
+}
+
+function drawCardPose(frame: Frame, spec: CardSpec, colour: string, pose: CardPose): void {
+  const centreX = spec.centre[0];
+  const centreY = spec.centre[1] + pose.drop;
+  frame.withAlpha(pose.alpha, () => {
+    frame.withTransform(
+      {
+        translate: [centreX, centreY],
+        scale: [pose.scaleX * pose.scaleY, pose.scaleY],
+        rotate: pose.rotate,
+        origin: [0, 0],
+      },
+      () => {
+        if (spec.props.variant === 'paper') {
+          drawPaperCard(frame, spec);
+        } else {
+          drawCard(frame, spec, colour);
+        }
+      },
+    );
+  });
+}
+
 export const cardReveal: Component<CardRevealProps> = ({ frame, design }, props) => {
   const factor = props.scale ?? 1;
   const tokens = design.components.cardReveal;
@@ -187,20 +309,16 @@ export const cardReveal: Component<CardRevealProps> = ({ frame, design }, props)
     const width = tokens.width * factor;
     const height = tokens.height * factor;
     const placed = slotPlacement(design, frame.size, props.at ?? 'center', { width, height });
-    const centreX = placed.x + width / 2;
-    const centreY = placed.y + height / 2 + pose.drop;
-    const spec: CardSpec = { frame, design, props, factor, width, height };
-    frame.withAlpha(pose.alpha, () => {
-      frame.withTransform(
-        {
-          translate: [centreX, centreY],
-          scale: [pose.scaleX * pose.scaleY, pose.scaleY],
-          rotate: pose.rotate,
-          origin: [0, 0],
-        },
-        () => drawCard(frame, spec, colour),
-      );
-    });
+    const spec: CardSpec = {
+      frame,
+      design,
+      props,
+      factor,
+      width,
+      height,
+      centre: [placed.x + width / 2, placed.y + height / 2],
+    };
+    drawCardPose(frame, spec, colour, pose);
     footprint = { x: placed.x, y: placed.y, width, height, role: 'callout' };
   });
   return footprint;

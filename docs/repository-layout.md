@@ -46,6 +46,12 @@ video/
 │   ├── hello/
 │   │   └── src/
 │   │       └── video.ts                         # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
+│   ├── jet-lag/
+│   │   └── src/
+│   │       ├── content.ts                       # Jet Lag demo content: routes, pins, radius ring, penalty stamp, challenge card and shop
+│   │       ├── design.ts                        # Jet Lag design system: deep navy ground, team primaries, heavy caps, paper cards, light film grade
+│   │       ├── map.ts                           # Jet Lag demo geography: synthetic Benelux-style basemap and team region polygons
+│   │       └── video.ts                         # Demo: jet-lag — a race leg across the low countries as a Jet Lag film beat
 │   ├── map-styles/
 │   │   └── src/
 │   │       ├── data/
@@ -235,6 +241,7 @@ video/
 │       │   │   ├── credit-line.ts               # Credit line component: design-bound attribution text with optional plate
 │       │   │   ├── featured-callout.ts          # Featured callout component: plate with stop name and design-bound code chip above a pin
 │       │   │   ├── index.ts                     # Component library exports and specimen registry
+│       │   │   ├── jetlag.ts                    # Jet Lag map graphics: avatar pin, hex badge, icon row, radius ring and shop strip
 │       │   │   ├── kit.ts                       # Component kit: design-bound factories returning draw layers for each component
 │       │   │   ├── legend-card.ts               # Legend card component: frosted plate with colour swatches and design-bound row type
 │       │   │   ├── marker.ts                    # Marker component: design-bound dot marker with optional pulse
@@ -402,6 +409,7 @@ video/
 │       │   │   │   ├── geology-labels.ts        # Screen-space geology labels: place names, peak markers, and highlighted peak plates
 │       │   │   │   ├── geology-layer.ts         # Batched flat geology map layer: cached fills, holes, and target boundary outlines
 │       │   │   │   ├── geology.ts               # Library-owned geology template: live 3D geology layer, labels, highlight timing, legend, credit
+│       │   │   │   ├── jetlag.ts                # Library-owned Jet Lag template: basemap, team regions, dotted routes, avatar pins, overlays
 │       │   │   │   ├── ktx.ts                   # Library-owned KTX template: multi-scale basemap switching, follow camera, rail marker, via-stop labels
 │       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, callout, credit
 │       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, journey
