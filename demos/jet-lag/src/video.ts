@@ -66,7 +66,7 @@ export default defineScene({
       slots: {
         credit: {
           kind: 'credit',
-          text: '© OpenStreetMap contributors (ODbL 1.0) · Kansai, Japan · Prefectures: Natural Earth',
+          text: 'Kansai, Japan · Prefectures: Natural Earth',
         },
         'top-right': {
           kind: 'scoreboard',
