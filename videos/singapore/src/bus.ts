@@ -48,7 +48,11 @@ function content(lines: SingaporeLines, basemap: WestBasemap, route: LonLat[]): 
       revealOffset: 0,
       marker: 'bus',
       calloutColour: ewl,
-      stop: { symbol: 'bus', label: { primary: 'Nanyang Technological University' } },
+      stop: {
+        symbol: 'bus',
+        label: { primary: 'NTU', secondary: 'Nanyang Technological University' },
+        labelOptions: design.components.stopLabel,
+      },
       origin: { colour: ewl },
     },
   };
@@ -72,7 +76,6 @@ export default defineScene({
       ],
       content: trip,
       slots: {
-        'top-left': { kind: 'pills', lines: ['ewl', 'bus'] },
         credit: { kind: 'credit' },
       },
       template: { kind: 'route' },

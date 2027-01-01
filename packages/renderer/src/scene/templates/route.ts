@@ -51,6 +51,7 @@ export interface RouteLineContent {
 export interface RouteStopContent {
   readonly symbol?: JourneyStopSymbol;
   readonly label?: JourneyStop['label'];
+  readonly labelOptions?: JourneyStop['labelOptions'];
 }
 
 export interface RouteJourneyContent {
@@ -181,6 +182,20 @@ function basemapLayer(
   });
 }
 
+function busPath(design: DesignSystem, journey: RouteJourneyContent) {
+  const route = design.components.route;
+  return {
+    color: journey.colour,
+    casing: route?.casing ?? design.components.track.casing,
+    ...(route === undefined
+      ? {}
+      : {
+          width: route.width,
+          ...(route.underlay === undefined ? {} : { underlay: route.underlay }),
+        }),
+  };
+}
+
 function journeyLegFor(
   design: DesignSystem,
   journey: RouteJourneyContent,
@@ -192,7 +207,7 @@ function journeyLegFor(
       points: [...journey.points],
       start: journey.start,
       end: journey.end,
-      path: { color: journey.colour, casing: design.components.track.casing },
+      path: busPath(design, journey),
       marker: { kind: 'bus', bus: { color: journey.colour } },
       stop: journey.stop ?? { symbol: 'bus' },
     };

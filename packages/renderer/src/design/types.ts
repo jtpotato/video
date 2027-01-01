@@ -78,11 +78,14 @@ export interface DesignSpace {
 
 export interface DesignComponents {
   label: PlaceLabelOptions;
+  stopLabel?: PlaceLabelOptions;
   plate: PlateOptions;
   station: StationStyle;
   code: StationCodeStyle;
   pin: PinStyle;
   track: { width: number; casing?: TrackCasing };
+  contextTrack?: { width?: number; casing?: TrackCasing; alpha?: number };
+  route?: { width: number; casing?: TrackCasing; underlay?: number };
   path: { width: number; casing?: TrackCasing; underlay?: number };
   marker: Readonly<Record<string, unknown>>;
 }

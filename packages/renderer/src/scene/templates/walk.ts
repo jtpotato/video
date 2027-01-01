@@ -1,4 +1,4 @@
-/** @layout Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, tick, journey */
+/** @layout Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, journey */
 
 import { componentsFor } from '../../components/kit.ts';
 import type { Easing } from '../../core/animation.ts';
@@ -30,7 +30,7 @@ import {
   worldToLonLat,
 } from '../../map/projection.ts';
 import type { JourneyStop } from '../../map/stop.ts';
-import { transitLine } from '../../map/transit.ts';
+import { type TrackCasing, transitLine } from '../../map/transit.ts';
 import type { CreditSlots } from '../slots.ts';
 import { creditAttribution, resolveEase } from './common.ts';
 import {
@@ -57,10 +57,17 @@ export interface WalkStationContent {
   readonly stop: JourneyStop;
 }
 
+export interface WalkLineStyle {
+  readonly width?: number;
+  readonly casing?: TrackCasing;
+  readonly alpha?: number;
+}
+
 export interface WalkLineContent {
   readonly colour: string;
   readonly points: readonly LonLat[];
   readonly stations?: readonly WalkStationContent[];
+  readonly style?: WalkLineStyle;
 }
 
 export interface WalkJourneyContent {
@@ -79,7 +86,6 @@ export interface WalkContent {
   readonly basemap: GeoJSONFeatureCollection;
   readonly line: WalkLineContent;
   readonly journey: WalkJourneyContent;
-  readonly tick: string;
 }
 
 export interface WalkTemplate {
@@ -179,8 +185,9 @@ function lineLayer(design: DesignSystem, line: WalkLineContent): Draw {
   return transitLine({
     points: [...line.points],
     color: line.colour,
-    width: design.components.track.width,
-    casing: design.components.track.casing,
+    width: line.style?.width ?? design.components.track.width,
+    casing: line.style?.casing ?? design.components.track.casing,
+    ...(line.style?.alpha === undefined ? {} : { alpha: line.style.alpha }),
   });
 }
 
@@ -231,7 +238,6 @@ export function compileWalk(input: WalkCompileInput) {
     ...(template.surveyGrid === false ? [] : [ui.surveyGrid({})]),
     lineLayer(design, content.line),
     stationsLayer(content.line, cameraAtTime, duration, fadeOut),
-    ui.tick({ label: content.tick }),
     journeyLayerFor(content.journey),
   ];
   return video({

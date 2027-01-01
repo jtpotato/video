@@ -109,7 +109,6 @@ describe('film() validation', () => {
             marker: { pin: printDesign.components.pin },
             stop: { label: 'Peak' },
           },
-          tick: 'TICK',
         },
         slots: { 'top-left': { kind: 'pills', lines: ['accent'] } } as never,
         template: { kind: 'walk' },
