@@ -8,6 +8,7 @@ uniform highp sampler2D uDepth;
 uniform vec2 uResolution;
 uniform vec3 uCameraPos;
 uniform mat4 uInvViewProjection;
+uniform mat4 uViewInverse;
 uniform vec3 uLightDir[4];
 uniform vec3 uLightColor[4];
 uniform int uDirCount;
@@ -19,6 +20,7 @@ uniform highp sampler2D uShadowMap0;
 uniform highp sampler2D uShadowMap1;
 uniform int uShadowCount;
 uniform float uShadowTexel;
+uniform float uShadowNormalOffset;
 uniform sampler2D uIrradiance;
 uniform float uEnvIntensity;
 out vec4 o;
@@ -96,7 +98,7 @@ void main() {
   float metalness = albedoMetal.a;
   float roughness = normalRough.a;
   vec3 viewNormal = normalize(normalRough.xyz * 2.0 - 1.0);
-  vec3 N = normalize(mat3(uInvViewProjection) * viewNormal);
+  vec3 N = normalize(mat3(uViewInverse) * viewNormal);
   vec3 V = normalize(uCameraPos - worldPos);
   vec3 F0 = mix(vec3(0.04), albedo, metalness);
   vec3 color = vec3(0.0);
@@ -104,14 +106,15 @@ void main() {
     if (i >= uDirCount) {
       break;
     }
-    vec3 L = normalize(uLightDir[i]);
+    vec3 L = normalize(-uLightDir[i]);
     float shadow = 1.0;
     if (i < uShadowCount) {
-      float bias = max(0.0012 * (1.0 - max(dot(N, L), 0.0)), 0.0004);
+      float bias = max(0.0016 * (1.0 - max(dot(N, L), 0.0)), 0.0005);
+      vec3 shadowPos = worldPos + N * uShadowNormalOffset;
       if (i == 0) {
-        shadow = shadowTap(worldPos, uShadowViewProjection[0], uShadowMap0, bias);
+        shadow = shadowTap(shadowPos, uShadowViewProjection[0], uShadowMap0, bias);
       } else {
-        shadow = shadowTap(worldPos, uShadowViewProjection[1], uShadowMap1, bias);
+        shadow = shadowTap(shadowPos, uShadowViewProjection[1], uShadowMap1, bias);
       }
     }
     color += directLight(N, V, L, uLightColor[i] * shadow, albedo, F0, roughness, metalness);

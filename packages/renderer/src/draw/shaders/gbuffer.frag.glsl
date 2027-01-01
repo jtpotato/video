@@ -21,12 +21,12 @@ vec3 perturbNormal(vec3 N, vec3 worldPos, vec2 uv) {
   vec2 duvdx = dFdx(uv);
   vec2 duvdy = dFdy(uv);
   vec3 T = dpdx * duvdy.y - dpdy * duvdx.y;
-  float tLen = length(T);
-  if (tLen < 1e-8) {
+  vec3 B = dpdy * duvdx.x - dpdx * duvdy.x;
+  if (length(T) < 1e-8 || length(B) < 1e-8) {
     return N;
   }
-  T = T / tLen;
-  vec3 B = normalize(cross(N, T));
+  T = normalize(T - N * dot(N, T));
+  B = normalize(B - N * dot(N, B) - T * dot(T, B));
   vec3 mapN = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
   return normalize(T * mapN.x * uNormalStrength + B * mapN.y * uNormalStrength + N * mapN.z);
 }
