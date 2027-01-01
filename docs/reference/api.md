@@ -12,7 +12,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/card-reveal.ts`
 
-- `const cardReveal` — [src](../../packages/renderer/src/components/card-reveal.ts#L296)
+- `const cardReveal` — [src](../../packages/renderer/src/components/card-reveal.ts#L330)
 - `interface CardRevealProps` — [src](../../packages/renderer/src/components/card-reveal.ts#L13)
 
 ### `packages/renderer/src/components/credit-line.ts`
@@ -1450,8 +1450,8 @@ Entry: `packages/renderer/src/index.ts`
 - `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L28)
 - `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L19)
 - `type LayoutFootprintRole` — [src](../../packages/renderer/src/scene/ledger.ts#L5)
-- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L149)
-- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L136)
+- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L167)
+- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L154)
 - `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L63)
 - `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L78)
 
@@ -1504,24 +1504,24 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/jetlag.ts`
 
-- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L699)
-- `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L41)
-- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L115)
-- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L165)
-- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L146)
-- `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L65)
-- `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L57)
-- `interface JetlagPlaceContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L79)
-- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L85)
-- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L98)
-- `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L72)
-- `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L48)
-- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L138)
-- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L131)
-- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L92)
-- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L124)
-- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L107)
-- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L161)
+- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L663)
+- `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L25)
+- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L99)
+- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L149)
+- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L130)
+- `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L49)
+- `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L41)
+- `interface JetlagPlaceContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L63)
+- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L69)
+- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L82)
+- `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L56)
+- `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L32)
+- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L122)
+- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L115)
+- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L76)
+- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L108)
+- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L91)
+- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L145)
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 

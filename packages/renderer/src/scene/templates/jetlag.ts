@@ -4,17 +4,10 @@ import type { ShopColumn } from '../../components/jetlag.ts';
 import { componentsFor } from '../../components/kit.ts';
 import { stampShake } from '../../components/stamp.ts';
 import { clamp01, easeOutCubic, type Easing } from '../../core/animation.ts';
-import {
-  type Camera,
-  type CameraKey,
-  type CameraValue,
-  screenToWorld,
-  type Size,
-} from '../../core/camera.ts';
+import type { Camera, CameraKey, CameraValue, Size } from '../../core/camera.ts';
 import type { Frame } from '../../core/frame.ts';
 import type { Draw } from '../../core/scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from '../../core/timeline.ts';
-import { designKit } from '../../design/define.ts';
 import { type ColourToken, resolveColour, resolveSpace } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
 import { drawRegionFill } from '../../layers/region-fill.ts';
@@ -24,19 +17,10 @@ import {
   type GeoBounds,
   type LonLat,
   type LonLatBounds,
-  worldToLonLat,
 } from '../../map/projection.ts';
 import { focusOn, type FocusOnOptions } from '../camera-focus.ts';
 import type { JetlagSlots, SlotName } from '../slots.ts';
 import { creditAttribution, creditMargin, resolveEase } from './common.ts';
-
-const PLATE_MARGIN = 0.03;
-const CORNERS: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-];
 
 export interface JetlagCameraKey {
   readonly at: TimeRef;
@@ -248,42 +232,22 @@ function focusTrack(
   return { keys, cameras };
 }
 
-function plateFor(cameras: readonly Camera[], viewport: Size, margin: number) {
-  let west = Infinity;
-  let south = Infinity;
-  let east = -Infinity;
-  let north = -Infinity;
-  let zoom = 0;
-  for (const camera of cameras) {
-    zoom = Math.max(zoom, camera.zoom);
-    for (const corner of CORNERS) {
-      const point: [number, number] = [corner[0] * viewport.width, corner[1] * viewport.height];
-      const [lon, lat] = worldToLonLat(screenToWorld(point, camera, viewport));
-      west = Math.min(west, lon);
-      south = Math.min(south, lat);
-      east = Math.max(east, lon);
-      north = Math.max(north, lat);
-    }
-  }
-  const padX = (east - west) * margin;
-  const padY = (north - south) * margin;
-  return {
-    bounds: { west: west - padX, south: south - padY, east: east + padX, north: north + padY },
-    zoom,
-  };
-}
+const BASEMAP_BASE_LAYERS = new Set(['ocean', 'green', 'water', 'building']);
+const BASEMAP_ROAD_LAYERS = new Set(['road_major', 'road_minor', 'road_path', 'rail']);
 
 function basemapLayer(
   design: DesignSystem,
   data: GeoJSONFeatureCollection,
-  _plate: { bounds: LonLatBounds; zoom: number },
+  layers: ReadonlySet<string>,
 ): Draw | undefined {
-  if (data.features.length === 0) {
+  const features = data.features.filter((feature) => layers.has(String(feature.properties?.layer)));
+  if (features.length === 0) {
     return undefined;
   }
+  const subset: GeoJSONFeatureCollection = { type: 'FeatureCollection', features };
   const styles = design.map.styles;
   return (frame: Frame) => {
-    drawGeoJSON(frame, data, {
+    drawGeoJSON(frame, subset, {
       featureStyle: (feature) => {
         const layer = feature.properties?.layer;
         if (typeof layer !== 'string') {
@@ -640,10 +604,10 @@ interface JetlagPrepared extends JetlagCompileInput {
 
 function mapDraws(design: DesignSystem, input: JetlagPrepared): Draw[] {
   const { content, beats } = input;
-  const plate = plateFor(input.cameras, { width: input.width, height: input.height }, PLATE_MARGIN);
   const optional: (Draw | undefined)[] = [
-    basemapLayer(design, content.basemap.data, plate),
+    basemapLayer(design, content.basemap.data, BASEMAP_BASE_LAYERS),
     content.regions === undefined ? undefined : regionLayer(design, content.regions, beats),
+    basemapLayer(design, content.basemap.data, BASEMAP_ROAD_LAYERS),
     ...content.routes.map((route) => routeLayer(design, route, beats)),
     ...(content.pulses ?? []).map((pulse) => pulseLayer(design, pulse, beats)),
     content.radius === undefined ? undefined : radiusLayer(design, content.radius, beats),
@@ -713,6 +677,7 @@ export function compileJetlag(input: JetlagCompileInput) {
     attribution: creditAttribution(design, input.slots, {
       alpha: 0.9,
       margin: creditMargin(design),
+      position: 'top-left',
     }),
     camera: track.keys,
   };

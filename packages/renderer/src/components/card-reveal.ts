@@ -86,6 +86,24 @@ function wrapLines(frame: Frame, text: string, style: DesignTextStyle, maxWidth:
   return lines;
 }
 
+interface PaperTextBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+}
+
+interface PaperLayout {
+  readonly height: number;
+  readonly box: PaperTextBox;
+  readonly titleStyle: DesignTextStyle;
+  readonly titleLines: readonly string[];
+  readonly bodyStyle: DesignTextStyle;
+  readonly bodyLines: readonly string[];
+  readonly titleLineHeight: number;
+  readonly bodyLineHeight: number;
+  readonly gap: number;
+}
+
 interface CardSpec {
   readonly frame: Frame;
   readonly design: DesignSystem;
@@ -94,6 +112,7 @@ interface CardSpec {
   readonly width: number;
   readonly height: number;
   readonly centre: Vec2;
+  readonly paper?: PaperLayout;
 }
 
 function drawArtwork(frame: Frame, spec: CardSpec, colour: string, top: number): void {
@@ -213,62 +232,77 @@ function drawPaperFrame(frame: Frame, spec: CardSpec): void {
   );
 }
 
-interface PaperTextBox {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
+function paperTextStyles(design: DesignSystem, factor: number) {
+  const tokens = design.components.cardReveal;
+  return {
+    title: {
+      ...scaledStyle(design.type.role.display, factor * tokens.titleFactor * 0.62),
+      color: resolveColour(design, 'ink'),
+      weight: 900,
+    },
+    body: {
+      ...scaledStyle(design.type.role.body, factor * 0.92),
+      color: resolveColour(design, 'ink'),
+    },
+  };
 }
 
-function drawPaperText(
+function measurePaper(
   frame: Frame,
   design: DesignSystem,
-  spec: CardSpec,
-  box: PaperTextBox,
-): void {
-  const { props, factor } = spec;
-  const { left, top, width: contentWidth } = box;
+  props: CardRevealProps,
+  factor: number,
+): PaperLayout {
   const tokens = design.components.cardReveal;
-  const titleStyle = {
-    ...scaledStyle(design.type.role.display, factor * tokens.titleFactor * 0.62),
-    color: resolveColour(design, 'ink'),
-    weight: 900,
-  };
-  let cursor = top;
+  const pad = (tokens.paperPadding ?? tokens.padding) * factor;
+  const width = tokens.width * factor;
+  const contentWidth = width - pad * 3.6;
+  const { title: titleStyle, body: bodyStyle } = paperTextStyles(design, factor);
   const titleLines = wrapLines(frame, props.title, titleStyle, contentWidth);
+  const titleLineHeight = titleStyle.fontSize * 1.02;
+  const bodyLines =
+    props.body === undefined ? [] : wrapLines(frame, props.body, bodyStyle, contentWidth);
+  const bodyLineHeight = bodyStyle.fontSize * tokens.bodyLineHeight;
+  const gap = bodyLines.length === 0 ? 0 : tokens.bodyGap * factor;
+  const height =
+    titleLines.length * titleLineHeight + gap + bodyLines.length * bodyLineHeight + pad * 1.8 * 2;
+  return {
+    height,
+    box: { left: -width / 2 + pad * 1.8, top: -height / 2 + pad * 1.8, width: contentWidth },
+    titleStyle,
+    titleLines,
+    bodyStyle,
+    bodyLines,
+    titleLineHeight,
+    bodyLineHeight,
+    gap,
+  };
+}
+
+function drawPaperText(frame: Frame, layout: PaperLayout): void {
+  const { box, titleStyle, titleLines, bodyStyle, bodyLines } = layout;
   titleLines.forEach((line, index) => {
-    frame.text(line, left, cursor + index * titleStyle.fontSize * 1.02, {
+    frame.text(line, box.left, box.top + index * layout.titleLineHeight, {
       ...titleStyle,
       align: 'left',
       baseline: 'top',
     });
   });
-  cursor += titleLines.length * titleStyle.fontSize * 1.02 + tokens.bodyGap * factor;
-  if (props.body !== undefined) {
-    const bodyStyle = {
-      ...scaledStyle(design.type.role.body, factor * 0.92),
-      color: resolveColour(design, 'ink'),
-    };
-    const lineHeight = bodyStyle.fontSize * tokens.bodyLineHeight;
-    wrapLines(frame, props.body, bodyStyle, contentWidth).forEach((line, index) => {
-      frame.text(line, left, cursor + index * lineHeight, {
-        ...bodyStyle,
-        align: 'left',
-        baseline: 'top',
-      });
+  const bodyTop = box.top + titleLines.length * layout.titleLineHeight + layout.gap;
+  bodyLines.forEach((line, index) => {
+    frame.text(line, box.left, bodyTop + index * layout.bodyLineHeight, {
+      ...bodyStyle,
+      align: 'left',
+      baseline: 'top',
     });
-  }
+  });
 }
 
 function drawPaperCard(frame: Frame, spec: CardSpec): void {
-  const { design, factor, width, height } = spec;
-  const tokens = design.components.cardReveal;
-  const paperPad = (tokens.paperPadding ?? tokens.padding) * factor;
   drawPaperFrame(frame, spec);
-  drawPaperText(frame, design, spec, {
-    left: -width / 2 + paperPad * 1.8,
-    top: -height / 2 + paperPad * 1.8,
-    width: width - paperPad * 3.6,
-  });
+  if (spec.paper !== undefined) {
+    drawPaperText(frame, spec.paper);
+  }
 }
 
 function drawCardPose(frame: Frame, spec: CardSpec, colour: string, pose: CardPose): void {
@@ -307,7 +341,9 @@ export const cardReveal: Component<CardRevealProps> = ({ frame, design }, props)
       frame.rect([0, 0, frame.width, frame.height], { fill: resolveColour(design, 'ink') });
     });
     const width = tokens.width * factor;
-    const height = tokens.height * factor;
+    const paper =
+      props.variant === 'paper' ? measurePaper(frame, design, props, factor) : undefined;
+    const height = paper === undefined ? tokens.height * factor : paper.height;
     const placed = slotPlacement(design, frame.size, props.at ?? 'center', { width, height });
     const spec: CardSpec = {
       frame,
@@ -317,6 +353,7 @@ export const cardReveal: Component<CardRevealProps> = ({ frame, design }, props)
       width,
       height,
       centre: [placed.x + width / 2, placed.y + height / 2],
+      ...(paper === undefined ? {} : { paper }),
     };
     drawCardPose(frame, spec, colour, pose);
     footprint = { x: placed.x, y: placed.y, width, height, role: 'callout' };
