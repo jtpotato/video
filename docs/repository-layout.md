@@ -45,6 +45,7 @@ video/
 │   │       └── video.ts                         # Demo: Earth at night — NASA Black Marble night lights and Blue Marble day on the real terminator
 │   ├── hello/
 │   │   └── src/
+│   │       ├── design.ts                        # Hello design system: ink ground, amber orb, paper serif type, Kodak film grade
 │   │       └── video.ts                         # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
 │   ├── jet-lag/
 │   │   └── src/

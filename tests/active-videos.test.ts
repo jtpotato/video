@@ -384,11 +384,11 @@ describe('repository demos', () => {
 });
 
 describe('repository demo scenes', () => {
-  test('hello demo scene renders deterministically with a title and circle', async () => {
+  test('hello demo scene renders deterministically with its title and orb', async () => {
     const entry = await import('../demos/hello/src/video.ts');
     const first = await captureScene(entry, 2);
     const second = await captureScene(entry, 2);
-    expect(first.texts).toContain('Hello from @video/renderer');
+    expect(first.texts.join('')).toContain('Films are data.');
     expect(first.calls.some((call) => call.name === 'arc')).toBe(true);
     expect(second.calls).toEqual(first.calls);
     expect(second.writes).toEqual(first.writes);
