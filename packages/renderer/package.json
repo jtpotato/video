@@ -109,5 +109,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "bench": "bun src/host/bench-cli.ts"
+  },
+  "dependencies": {
+    "preact": "^10.27.2"
   }
 }

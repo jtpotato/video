@@ -1,15 +1,21 @@
-/** @layout Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher */
+/** @layout Interactive browser preview: scrub, step, timeline tracks, scene switcher */
 
 import { type Diagnostic, validateVideo } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import { resolveScene, type SceneValue } from '../core/scene-definition.ts';
-import { markerEntries, type MarkerSource } from '../core/timeline.ts';
-import { filmRequest, renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
+import type { MarkerSource } from '../core/timeline.ts';
+import { filmRequest, renderFrame, type VideoSpec } from '../core/video.ts';
 import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
 import type { FilmLook } from '../draw/film.ts';
 import { clearMeasureCache } from '../draw/text.ts';
-import { createPreviewActions } from './preview-actions.ts';
 import { PREVIEW_STYLES } from './preview-styles.ts';
+import {
+  buildPreviewTimeline,
+  mountPreviewUi,
+  type PreviewSceneTab,
+  type PreviewUiHandle,
+  type PreviewUiPatch,
+} from './preview-ui.ts';
 
 export interface PreviewOptions {
   audioUrl?: string;
@@ -17,6 +23,8 @@ export interface PreviewOptions {
   controlsContainer?: HTMLElement;
   scene?: string;
   diagnostics?: boolean;
+  scenes?: PreviewSceneTab[];
+  onSelectScene?: (name: string) => void;
 }
 
 export interface PreviewHandle {
@@ -98,8 +106,6 @@ const FONT_FACES = [
 
 const SCENE_PARAM = 'scene';
 const STYLES_ID = 'video-renderer-styles';
-const OPEN_ENDPOINT = '/__preview/open';
-const OPEN_STATUS_MS = 3200;
 
 function injectPreviewStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLES_ID)) {
@@ -169,21 +175,14 @@ interface PreviewRenderer {
   dispose(): void;
 }
 
-interface PlaybackParams {
-  video: VideoSpec;
-  renderer: PreviewRenderer;
-  scrub: HTMLInputElement;
-  readout: HTMLSpanElement;
-  fpsReadout: HTMLSpanElement;
-  audio?: HTMLAudioElement;
-}
-
 function prepareCanvas(canvas: HTMLCanvasElement, video: VideoSpec): CanvasRenderingContext2D {
   canvas.width = video.width;
   canvas.height = video.height;
   canvas.style.width = '100%';
   canvas.style.height = 'auto';
   canvas.style.display = 'block';
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Preview canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Could not acquire 2D canvas context');
@@ -276,99 +275,6 @@ function createPreviewRenderer(canvas: HTMLCanvasElement, video: VideoSpec): Pre
   return renderer;
 }
 
-function createButton(label: string, onClick: () => void, hint?: string): HTMLButtonElement {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.className = 'vp-btn';
-  el.textContent = label;
-  if (hint) {
-    el.dataset.hint = hint;
-  }
-  el.addEventListener('click', onClick);
-  return el;
-}
-
-function textSpan(className: string, text: string): HTMLSpanElement {
-  const span = document.createElement('span');
-  span.className = className;
-  span.textContent = text;
-  return span;
-}
-
-function createControlBar(
-  buttons: HTMLButtonElement[],
-  scrub: HTMLInputElement,
-  readout: HTMLSpanElement,
-  fpsReadout: HTMLSpanElement,
-): HTMLDivElement {
-  const bar = document.createElement('div');
-  bar.className = 'vp-bar';
-  bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'Playback controls');
-  const group = document.createElement('div');
-  group.className = 'vp-group';
-  group.append(...buttons);
-  const readouts = document.createElement('div');
-  readouts.className = 'vp-readouts';
-  readouts.append(readout, fpsReadout);
-  bar.append(group, scrub, readouts);
-  return bar;
-}
-
-function createScrubber(video: VideoSpec): HTMLInputElement {
-  const scrub = document.createElement('input');
-  scrub.type = 'range';
-  scrub.className = 'vp-scrub';
-  scrub.min = '0';
-  scrub.max = String(totalFrames(video) - 1);
-  scrub.step = '1';
-  scrub.setAttribute('aria-label', 'Timeline');
-  return scrub;
-}
-
-function createMarkerBar(markers: MarkerSource, seek: (time: number) => void): HTMLDivElement {
-  const bar = document.createElement('div');
-  bar.className = 'vp-markers';
-  bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', 'Timeline markers');
-  for (const [name, at] of markerEntries(markers)) {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'vp-chip';
-    el.title = `Jump to ${name} at ${at.toFixed(2)}s`;
-    el.append(textSpan('vp-chip-name', name), textSpan('vp-chip-time', `${at.toFixed(2)}s`));
-    el.addEventListener('click', () => seek(at));
-    bar.append(el);
-  }
-  return bar;
-}
-
-function createHints(): HTMLDivElement {
-  const hints = document.createElement('div');
-  hints.className = 'vp-hints';
-  const entries: [string[], string][] = [
-    [['Space'], 'Play / pause'],
-    [['←', '→'], 'Step frame'],
-  ];
-  for (const [keys, label] of entries) {
-    const hint = document.createElement('span');
-    hint.className = 'vp-hint';
-    for (const key of keys) {
-      const kbd = document.createElement('kbd');
-      kbd.textContent = key;
-      hint.append(kbd);
-    }
-    hint.append(document.createTextNode(label));
-    hints.append(hint);
-  }
-  return hints;
-}
-
-function updateScrubProgress(scrub: HTMLInputElement, time: number, duration: number): void {
-  const ratio = duration > 0 ? Math.max(0, Math.min(1, time / duration)) : 0;
-  scrub.style.setProperty('--vp-progress', `${(ratio * 100).toFixed(2)}%`);
-}
-
 function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void {
   if (!audio) {
     return;
@@ -378,89 +284,6 @@ function syncAudio(audio: HTMLAudioElement | undefined, playing: boolean): void 
   } else {
     audio.pause();
   }
-}
-
-function drawPlaybackFrame(params: PlaybackParams, clock: Clock, meter: FpsMeter): void {
-  const { video, renderer, scrub, readout, fpsReadout } = params;
-  const started = performance.now();
-  renderer.draw(clock.time);
-  if (clock.playing) {
-    const sample = meter.record(started, performance.now() - started);
-    if (sample) {
-      fpsReadout.textContent = formatFpsReadout(sample);
-    }
-  }
-  scrub.value = String(Math.round(clock.time * video.fps));
-  updateScrubProgress(scrub, clock.time, video.duration);
-  readout.textContent = `${clock.time.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
-}
-
-function setFpsStatus(fpsReadout: HTMLSpanElement, meter: FpsMeter, playing: boolean): void {
-  meter.reset();
-  fpsReadout.textContent = playing ? formatFpsReadout(undefined) : 'paused';
-}
-
-function createPlayback(params: PlaybackParams): { clock: Clock; playButton: HTMLButtonElement } {
-  const { video, audio, fpsReadout } = params;
-  const meter = new FpsMeter();
-  const clock: Clock = {
-    time: 0,
-    playing: false,
-    lastTick: 0,
-    audio,
-    draw: () => {},
-    seek: () => {},
-    togglePlay: () => {},
-  };
-  clock.draw = () => drawPlaybackFrame(params, clock, meter);
-  clock.seek = (next: number) => {
-    clock.time = Math.max(0, Math.min(video.duration, next));
-    if (audio) {
-      audio.currentTime = Math.min(clock.time, audio.duration || clock.time);
-    }
-    clock.draw();
-  };
-  const playButton = createButton('Play', () => clock.togglePlay(), 'Space');
-  playButton.classList.add('vp-btn-primary');
-  playButton.title = 'Play / pause (Space)';
-  clock.togglePlay = () => {
-    clock.playing = !clock.playing;
-    playButton.textContent = clock.playing ? 'Pause' : 'Play';
-    syncAudio(audio, clock.playing);
-    clock.lastTick = performance.now();
-    setFpsStatus(fpsReadout, meter, clock.playing);
-  };
-  audio?.addEventListener('ended', () => {
-    clock.playing = false;
-    playButton.textContent = 'Play';
-    setFpsStatus(fpsReadout, meter, false);
-  });
-  return { clock, playButton };
-}
-
-function mountControls(options: {
-  canvas: HTMLCanvasElement;
-  container?: HTMLElement;
-  bar: HTMLDivElement;
-  markers: MarkerSource;
-  seek: (time: number) => void;
-}): HTMLElement[] {
-  const { canvas, container, bar, markers, seek } = options;
-  const target = container ?? canvas.parentElement;
-  if (!target) {
-    throw new Error('Canvas must have a parent element for controls');
-  }
-  target.append(bar);
-  const elements: HTMLElement[] = [bar];
-  if (markerEntries(markers).length > 0) {
-    const markerBar = createMarkerBar(markers, seek);
-    target.append(markerBar);
-    elements.push(markerBar);
-  }
-  const hints = createHints();
-  target.append(hints);
-  elements.push(hints);
-  return elements;
 }
 
 function isTextEntry(target: EventTarget | null): boolean {
@@ -489,11 +312,18 @@ function handleSpace(clock: Clock, event: KeyboardEvent): void {
   clock.togglePlay();
 }
 
-function handleStep(video: VideoSpec, clock: Clock, event: KeyboardEvent, delta: number): void {
+function handleArrow(
+  video: VideoSpec,
+  clock: Clock,
+  event: KeyboardEvent,
+  direction: 1 | -1,
+): void {
   if (isRangeInput(event.target)) {
     return;
   }
-  clock.seek(clock.time + delta / video.fps);
+  event.preventDefault();
+  const frames = event.shiftKey ? 10 : 1;
+  clock.seek(clock.time + (direction * frames) / video.fps);
 }
 
 function handleKeydown(video: VideoSpec, clock: Clock, event: KeyboardEvent): void {
@@ -502,10 +332,14 @@ function handleKeydown(video: VideoSpec, clock: Clock, event: KeyboardEvent): vo
   }
   if (event.code === 'Space') {
     handleSpace(clock, event);
-  } else if (event.code === 'ArrowLeft') {
-    handleStep(video, clock, event, -1);
-  } else if (event.code === 'ArrowRight') {
-    handleStep(video, clock, event, 1);
+    return;
+  }
+  if (event.code === 'ArrowLeft') {
+    handleArrow(video, clock, event, -1);
+    return;
+  }
+  if (event.code === 'ArrowRight') {
+    handleArrow(video, clock, event, 1);
   }
 }
 
@@ -547,270 +381,65 @@ function startLoop(video: VideoSpec, clock: Clock): { stop: () => void } {
   };
 }
 
-function createReadout(): HTMLSpanElement {
-  const readout = document.createElement('span');
-  readout.className = 'vp-readout';
-  return readout;
-}
-
-interface OpenSceneStatus {
-  available?: boolean;
-  scene?: string;
-  file?: string;
-  command?: string;
-  reason?: string;
-  error?: string;
-  ok?: boolean;
-}
-
-interface OpenUi {
-  button: HTMLButtonElement;
-  status: HTMLSpanElement;
-  destroyed: boolean;
-  pending: boolean;
-  timer?: ReturnType<typeof setTimeout>;
-}
-
-interface OpenControl {
-  elements: HTMLElement[];
-  destroy(): void;
-}
-
-function openFailureText(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.startsWith('Could not open VS Code')
-    ? message
-    : `Could not open VS Code: ${message}`;
-}
-
-async function readOpenJson(response: Response): Promise<OpenSceneStatus> {
-  try {
-    return (await response.json()) as OpenSceneStatus;
-  } catch {
-    return {};
-  }
-}
-
-async function postOpenScene(scene: string | undefined): Promise<OpenSceneStatus> {
-  const response = await fetch(OPEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(scene ? { scene } : {}),
-  });
-  const data = await readOpenJson(response);
-  if (!response.ok || !data.ok) {
-    throw new Error(data.error ?? `Open request failed (${response.status})`);
-  }
-  return data;
-}
-
-async function probeOpenScene(scene: string | undefined): Promise<OpenSceneStatus> {
-  const query = scene ? `?scene=${encodeURIComponent(scene)}` : '';
-  const response = await fetch(`${OPEN_ENDPOINT}${query}`);
-  const data = await readOpenJson(response);
-  if (!response.ok) {
-    throw new Error(data.error ?? 'Open in VS Code needs the dev preview server');
-  }
-  return data;
-}
-
-function setOpenNote(ui: OpenUi, text: string, tone?: 'ok' | 'error'): void {
-  ui.status.textContent = text;
-  if (tone) {
-    ui.status.dataset.tone = tone;
-  } else {
-    delete ui.status.dataset.tone;
-  }
-  if (ui.timer) {
-    clearTimeout(ui.timer);
-    ui.timer = undefined;
-  }
-  if (!text) {
-    return;
-  }
-  ui.timer = setTimeout(() => setOpenNote(ui, ''), OPEN_STATUS_MS);
-}
-
-function disableOpen(ui: OpenUi, reason: string): void {
-  ui.button.disabled = true;
-  ui.button.title = reason;
-}
-
-async function runOpenScene(ui: OpenUi, scene: string | undefined): Promise<void> {
-  if (ui.pending || ui.destroyed) {
-    return;
-  }
-  ui.pending = true;
-  ui.button.disabled = true;
-  try {
-    const data = await postOpenScene(scene);
-    setOpenNote(ui, `Opened ${data.file ?? 'scene'} in VS Code`, 'ok');
-  } catch (error) {
-    setOpenNote(ui, openFailureText(error), 'error');
-  } finally {
-    ui.pending = false;
-    if (!ui.destroyed) {
-      ui.button.disabled = false;
-    }
-  }
-}
-
-async function probeOpen(ui: OpenUi, scene: string | undefined): Promise<void> {
-  try {
-    const data = await probeOpenScene(scene);
-    if (ui.destroyed) {
-      return;
-    }
-    if (data.available === false) {
-      disableOpen(ui, data.reason ?? 'VS Code is not available on the dev server machine');
-      return;
-    }
-    if (data.file) {
-      ui.button.title = `Open ${data.file} in VS Code`;
-    }
-  } catch (error) {
-    if (!ui.destroyed) {
-      disableOpen(ui, openFailureText(error));
-    }
-  }
-}
-
-function createOpenControl(scene: string | undefined): OpenControl {
-  const status = document.createElement('span');
-  status.className = 'vp-open-status';
-  status.dataset.previewOpenStatus = 'true';
-  status.setAttribute('role', 'status');
-  const button = createButton('Open in VS Code', () => {});
-  button.dataset.previewAction = 'open-in-editor';
-  button.title = 'Open the current scene file in VS Code';
-  const ui: OpenUi = { button, status, destroyed: false, pending: false };
-  button.addEventListener('click', () => void runOpenScene(ui, scene));
-  void probeOpen(ui, scene);
-  return {
-    elements: [button, status],
-    destroy() {
-      ui.destroyed = true;
-      if (ui.timer) {
-        clearTimeout(ui.timer);
-        ui.timer = undefined;
-      }
-    },
-  };
-}
-
-function createFpsReadout(): HTMLSpanElement {
-  const readout = document.createElement('span');
-  readout.className = 'vp-fps';
-  readout.dataset.previewFps = 'true';
-  readout.textContent = 'paused';
-  return readout;
-}
-
-function createTransportButtons(video: VideoSpec, clock: Clock): HTMLButtonElement[] {
-  const previous = createButton('◀', () => clock.seek(clock.time - 1 / video.fps));
-  previous.title = 'Previous frame (←)';
-  previous.setAttribute('aria-label', 'Previous frame');
-  const next = createButton('▶', () => clock.seek(clock.time + 1 / video.fps));
-  next.title = 'Next frame (→)';
-  next.setAttribute('aria-label', 'Next frame');
-  return [previous, next];
-}
-
-interface TeardownParts {
-  loop: { stop: () => void };
-  cancelFonts: () => void;
-  onKeydown: (event: KeyboardEvent) => void;
-  scrub: HTMLInputElement;
-  onScrub: () => void;
+interface PlaybackDeps {
+  renderer: PreviewRenderer;
   audio?: HTMLAudioElement;
-  controls: HTMLElement[];
-  destroyActions: () => void;
-  destroyOpen: () => void;
-  disposeRenderer: () => void;
+  notify(patch: PreviewUiPatch): void;
 }
 
-function createTeardown(parts: TeardownParts): () => void {
-  return () => {
-    parts.loop.stop();
-    parts.cancelFonts();
-    window.removeEventListener('keydown', parts.onKeydown);
-    parts.scrub.removeEventListener('input', parts.onScrub);
-    parts.audio?.pause();
-    parts.destroyActions();
-    parts.destroyOpen();
-    parts.disposeRenderer();
-    for (const element of parts.controls) {
-      element.remove();
-    }
-  };
-}
-
-function attachActions(
-  canvas: HTMLCanvasElement,
-  options: PreviewOptions,
-  controls: HTMLElement[],
-  currentTime: () => number,
-): { buttons: HTMLButtonElement[]; destroy: () => void } {
-  const actions = createPreviewActions({ canvas, scene: options.scene, currentTime });
-  const target = options.controlsContainer ?? canvas.parentElement;
-  target?.append(actions.statusBar);
-  controls.push(actions.statusBar);
-  return { buttons: actions.buttons, destroy: actions.destroy };
-}
-
-function attachBarControls(
-  canvas: HTMLCanvasElement,
-  options: PreviewOptions,
-  controls: HTMLElement[],
-  currentTime: () => number,
-): { destroyActions: () => void; destroyOpen: () => void } {
-  const actions = attachActions(canvas, options, controls, currentTime);
-  controls[0]?.append(...actions.buttons);
-  const open = createOpenControl(options.scene);
-  controls[0]?.append(...open.elements);
-  return { destroyActions: actions.destroy, destroyOpen: open.destroy };
-}
-
-interface MountedControls {
-  clock: Clock;
-  scrub: HTMLInputElement;
-  onScrub: () => void;
-  audio?: HTMLAudioElement;
-  controls: HTMLElement[];
-  destroyActions: () => void;
-  destroyOpen: () => void;
-}
-
-function mountPreviewControls(
-  canvas: HTMLCanvasElement,
+function seekClock(
   video: VideoSpec,
-  options: PreviewOptions,
-  renderer: PreviewRenderer,
-): MountedControls {
-  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
-  const scrub = createScrubber(video);
-  const readout = createReadout();
-  const fpsReadout = createFpsReadout();
-  const { clock, playButton } = createPlayback({
-    video,
-    renderer,
-    scrub,
-    readout,
-    fpsReadout,
+  audio: HTMLAudioElement | undefined,
+  clock: Clock,
+  next: number,
+): void {
+  clock.time = Math.max(0, Math.min(video.duration, next));
+  if (audio) {
+    audio.currentTime = Math.min(clock.time, audio.duration || clock.time);
+  }
+  clock.draw();
+}
+
+function createPlayback(video: VideoSpec, deps: PlaybackDeps): Clock {
+  const { renderer, audio, notify } = deps;
+  const meter = new FpsMeter();
+  let fpsText = 'paused';
+  const clock: Clock = {
+    time: 0,
+    playing: false,
+    lastTick: 0,
     audio,
-  });
-  const transport = createTransportButtons(video, clock);
-  const onScrub = () => clock.seek(Number(scrub.value) / video.fps);
-  scrub.addEventListener('input', onScrub);
-  const controls = mountControls({
-    canvas,
-    container: options.controlsContainer,
-    bar: createControlBar([playButton, ...transport], scrub, readout, fpsReadout),
-    markers: options.markers ?? video.markers ?? {},
-    seek: clock.seek,
-  });
-  const barControls = attachBarControls(canvas, options, controls, () => clock.time);
-  return { clock, scrub, onScrub, audio, controls, ...barControls };
+    draw: () => {},
+    seek: (next) => seekClock(video, audio, clock, next),
+    togglePlay: () => {},
+  };
+  clock.draw = () => {
+    const started = performance.now();
+    renderer.draw(clock.time);
+    if (clock.playing) {
+      const sample = meter.record(started, performance.now() - started);
+      if (sample) {
+        fpsText = formatFpsReadout(sample);
+      }
+    }
+    notify({ time: clock.time, fpsText });
+  };
+  const setPlaying = (playing: boolean) => {
+    clock.playing = playing;
+    syncAudio(audio, playing);
+    clock.lastTick = performance.now();
+    meter.reset();
+    fpsText = playing ? formatFpsReadout(undefined) : 'paused';
+    notify({ playing, fpsText });
+  };
+  clock.togglePlay = () => setPlaying(!clock.playing);
+  audio?.addEventListener('ended', () => setPlaying(false));
+  return clock;
+}
+
+interface DiagnosticHandles {
+  panel?: HTMLDivElement;
+  destroy(): void;
 }
 
 function diagnosticSummaryLabel(count: number, severity: 'error' | 'warning'): string {
@@ -821,25 +450,28 @@ function createDiagnosticItem(
   diagnostic: Diagnostic,
   seek: (time: number) => void,
 ): HTMLButtonElement {
-  const button = createButton('', () => {
-    if (diagnostic.time !== undefined) {
-      seek(diagnostic.time);
-    }
-  });
+  const button = document.createElement('button');
+  button.type = 'button';
   button.className = `vp-diagnostic vp-diagnostic-${diagnostic.severity}`;
   button.dataset.severity = diagnostic.severity;
   button.dataset.kind = diagnostic.kind;
   if (diagnostic.time !== undefined) {
     button.dataset.time = String(diagnostic.time);
   }
-  button.append(
-    textSpan(
-      'vp-diagnostic-line',
-      `${diagnostic.severity} · ${diagnostic.kind} · ${diagnostic.message}`,
-    ),
-  );
+  button.addEventListener('click', () => {
+    if (diagnostic.time !== undefined) {
+      seek(diagnostic.time);
+    }
+  });
+  const line = document.createElement('span');
+  line.className = 'vp-diagnostic-line';
+  line.textContent = `${diagnostic.severity} · ${diagnostic.kind} · ${diagnostic.message}`;
+  button.append(line);
   if (diagnostic.hint) {
-    button.append(textSpan('vp-diagnostic-hint', diagnostic.hint));
+    const hint = document.createElement('span');
+    hint.className = 'vp-diagnostic-hint';
+    hint.textContent = diagnostic.hint;
+    button.append(hint);
   }
   return button;
 }
@@ -850,12 +482,10 @@ function createDiagnosticsSummary(diagnostics: readonly Diagnostic[]): HTMLDivEl
   for (const severity of ['error', 'warning'] as const) {
     const count = diagnostics.filter((item) => item.severity === severity).length;
     if (count > 0) {
-      summary.append(
-        textSpan(
-          `vp-diagnostics-badge vp-diagnostic-${severity}`,
-          diagnosticSummaryLabel(count, severity),
-        ),
-      );
+      const badge = document.createElement('span');
+      badge.className = `vp-diagnostics-badge vp-diagnostic-${severity}`;
+      badge.textContent = diagnosticSummaryLabel(count, severity);
+      summary.append(badge);
     }
   }
   return summary;
@@ -880,23 +510,67 @@ function createDiagnosticsPanel(
 }
 
 function mountDiagnosticsPanel(
-  canvas: HTMLCanvasElement,
+  target: HTMLElement,
   video: VideoSpec,
   options: PreviewOptions,
-  mounted: MountedControls,
-): void {
+  seek: (time: number) => void,
+): DiagnosticHandles {
   if (options.diagnostics === false) {
-    return;
+    return { destroy() {} };
   }
-  const target = options.controlsContainer ?? canvas.parentElement;
-  if (!target) {
-    return;
+  const panel = createDiagnosticsPanel(validateVideo(video), seek);
+  if (!panel) {
+    return { destroy() {} };
   }
-  const panel = createDiagnosticsPanel(validateVideo(video), mounted.clock.seek);
-  if (panel) {
-    target.append(panel);
-    mounted.controls.push(panel);
+  target.append(panel);
+  return {
+    panel,
+    destroy() {
+      panel.remove();
+    },
+  };
+}
+
+interface ControlsTarget {
+  target: HTMLElement;
+  destroy(): void;
+}
+
+function resolveControlsTarget(canvas: HTMLCanvasElement, options: PreviewOptions): ControlsTarget {
+  if (options.controlsContainer) {
+    return { target: options.controlsContainer, destroy() {} };
   }
+  const parent = canvas.parentElement;
+  if (!parent) {
+    throw new Error('Canvas must have a parent element for controls');
+  }
+  const host = document.createElement('div');
+  host.className = 'vp-mount';
+  parent.append(host);
+  return {
+    target: host,
+    destroy() {
+      host.remove();
+    },
+  };
+}
+
+function mountControlsUi(
+  target: HTMLElement,
+  video: VideoSpec,
+  options: PreviewOptions,
+  clock: Clock,
+): PreviewUiHandle {
+  return mountPreviewUi({
+    target,
+    timeline: buildPreviewTimeline(video, options.markers ?? video.markers ?? {}),
+    scene: options.scene,
+    scenes: options.scenes,
+    onPlayToggle: () => clock.togglePlay(),
+    onStep: (frames) => clock.seek(clock.time + frames / video.fps),
+    onSeek: (time) => clock.seek(time),
+    onSelectScene: options.onSelectScene,
+  });
 }
 
 export function mountPreview(
@@ -907,27 +581,34 @@ export function mountPreview(
   injectFontFaces();
   injectPreviewStyles();
   const renderer = createPreviewRenderer(canvas, video);
-  const mounted = mountPreviewControls(canvas, video, options, renderer);
-  mountDiagnosticsPanel(canvas, video, options, mounted);
-  const { clock } = mounted;
+  const audio = options.audioUrl ? new Audio(options.audioUrl) : undefined;
+  let ui: PreviewUiHandle | undefined;
+  const clock = createPlayback(video, {
+    renderer,
+    audio,
+    notify: (patch) => ui?.update(patch),
+  });
+  const target = resolveControlsTarget(canvas, options);
+  ui = mountControlsUi(target.target, video, options, clock);
+  const diagnostics = mountDiagnosticsPanel(target.target, video, options, clock.seek);
   const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
   window.addEventListener('keydown', onKeydown);
   const loop = startLoop(video, clock);
   const cancelFonts = whenFontsReady(clock.draw);
   clock.draw();
-  const destroy = createTeardown({
-    loop,
-    cancelFonts,
-    onKeydown,
-    scrub: mounted.scrub,
-    onScrub: mounted.onScrub,
-    audio: mounted.audio,
-    controls: mounted.controls,
-    destroyActions: mounted.destroyActions,
-    destroyOpen: mounted.destroyOpen,
-    disposeRenderer: () => renderer.dispose(),
-  });
-  return { destroy };
+  return {
+    destroy() {
+      loop.stop();
+      cancelFonts();
+      window.removeEventListener('keydown', onKeydown);
+      audio?.pause();
+      diagnostics.destroy();
+      ui?.destroy();
+      ui = undefined;
+      target.destroy();
+      renderer.dispose();
+    },
+  };
 }
 
 function resolveInitialScene(scenes: PreviewScene[], fallback: string): string {
@@ -945,40 +626,6 @@ function writeSceneParam(name: string): void {
   const url = new URL(window.location.href);
   url.searchParams.set(SCENE_PARAM, name);
   window.history.replaceState(null, '', url);
-}
-
-function styleSceneTab(tab: HTMLButtonElement, active: boolean): void {
-  tab.setAttribute('aria-selected', String(active));
-}
-
-interface SceneSwitcher {
-  bar: HTMLDivElement;
-  tabs: Map<string, HTMLButtonElement>;
-}
-
-function createSceneSwitcher(
-  scenes: PreviewScene[],
-  active: string,
-  onSelect: (name: string) => void,
-): SceneSwitcher {
-  const bar = document.createElement('div');
-  bar.className = 'vp-scenes';
-  bar.setAttribute('role', 'tablist');
-  bar.setAttribute('aria-label', 'Scenes');
-  const tabs = new Map<string, HTMLButtonElement>();
-  for (const scene of scenes) {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.className = 'vp-scene';
-    tab.textContent = scene.name;
-    tab.dataset.scene = scene.name;
-    tab.setAttribute('role', 'tab');
-    styleSceneTab(tab, scene.name === active);
-    tab.addEventListener('click', () => onSelect(scene.name));
-    tabs.set(scene.name, tab);
-    bar.append(tab);
-  }
-  return { bar, tabs };
 }
 
 function validateScenes(scenes: PreviewScene[]): Set<string> {
@@ -1022,36 +669,9 @@ function defaultSceneName(scenes: PreviewScene[], requested?: string): string {
     : scenes[0]!.name;
 }
 
-interface SceneSwitcherCallbacks {
-  active: string;
-  onSelect: (name: string) => void;
-}
-
-function mountSceneSwitcher(
-  canvas: HTMLCanvasElement,
-  scenes: PreviewScene[],
-  preview: PreviewScenesOptions,
-  callbacks: SceneSwitcherCallbacks,
-): SceneSwitcher | undefined {
-  if (scenes.length <= 1) {
-    return undefined;
-  }
-  const target = preview.controlsContainer ?? canvas.parentElement;
-  if (!target) {
-    throw new Error('Canvas must have a parent element for the scene switcher');
-  }
-  const switcher = createSceneSwitcher(scenes, callbacks.active, callbacks.onSelect);
-  target.prepend(switcher.bar);
-  return switcher;
-}
-
-function updateSceneTabs(switcher: SceneSwitcher | undefined, active: string): void {
-  if (!switcher) {
-    return;
-  }
-  for (const [name, tab] of switcher.tabs) {
-    styleSceneTab(tab, name === active);
-  }
+interface SceneSwitch {
+  tabs(): PreviewSceneTab[];
+  select(name: string): void;
 }
 
 interface SceneMounter {
@@ -1063,6 +683,7 @@ function createSceneMounter(
   canvas: HTMLCanvasElement,
   scenes: PreviewScene[],
   options: PreviewScenesOptions,
+  switcher: SceneSwitch,
 ): SceneMounter {
   let handle: PreviewHandle | undefined;
   let generation = 0;
@@ -1082,7 +703,12 @@ function createSceneMounter(
         return;
       }
       handle?.destroy();
-      handle = mountPreview(canvas, video, { ...options, scene: name });
+      handle = mountPreview(canvas, video, {
+        ...options,
+        scene: name,
+        scenes: switcher.tabs(),
+        onSelectScene: switcher.select,
+      });
     },
     destroy() {
       generation += 1;
@@ -1101,27 +727,25 @@ export function mountPreviewScenes(
   injectFontFaces();
   injectPreviewStyles();
   let activeName = resolveInitialScene(scenes, defaultSceneName(scenes, options.defaultScene));
-  let switcher: SceneSwitcher | undefined;
-  const mounter = createSceneMounter(canvas, scenes, options);
-  const select = (name: string): void => {
-    if (!names.has(name) || name === activeName) {
-      return;
-    }
-    activeName = name;
-    updateSceneTabs(switcher, activeName);
-    writeSceneParam(activeName);
-    void mounter.mount(activeName);
+  const switcher: SceneSwitch = {
+    tabs: () => scenes.map((scene) => ({ name: scene.name, active: scene.name === activeName })),
+    select: (name) => {
+      if (!names.has(name) || name === activeName) {
+        return;
+      }
+      activeName = name;
+      writeSceneParam(activeName);
+      void mounter.mount(activeName);
+    },
   };
-  switcher = mountSceneSwitcher(canvas, scenes, options, { active: activeName, onSelect: select });
+  const mounter = createSceneMounter(canvas, scenes, options, switcher);
   writeSceneParam(activeName);
   void mounter.mount(activeName);
   return {
-    select,
+    select: (name) => switcher.select(name),
     active: () => activeName,
     destroy() {
       mounter.destroy();
-      switcher?.bar.remove();
-      switcher = undefined;
     },
   };
 }
