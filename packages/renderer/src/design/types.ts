@@ -188,8 +188,8 @@ export interface DesignComponents {
   code: DesignCode;
   pin: PinStyle;
   track: DesignTrack;
-  contextTrack?: { width?: number; casing?: TrackCasing; alpha?: number };
-  route?: { width: number; casing?: TrackCasing; underlay?: number };
+  contextTrack?: { width?: number; casing?: DesignTrack['casing']; alpha?: number };
+  route?: { width: number; casing?: DesignTrack['casing']; underlay?: number };
   path: DesignTrack;
   marker: DesignMarker;
   pillStrip: DesignPillStrip;
