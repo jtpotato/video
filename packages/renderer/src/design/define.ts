@@ -97,12 +97,48 @@ function validateMotion(ds: DesignSystem): void {
   }
 }
 
+const REQUIRED_COMPONENT_TOKENS = [
+  'pulseRing',
+  'stamp',
+  'scoreboard',
+  'cardReveal',
+  'scribble',
+] as const;
+
+const SIGNED_COMPONENT_KEYS = new Set(['tilt']);
+
+function validateComponentValue(name: string, key: string, value: unknown): void {
+  if (typeof value === 'number') {
+    const valid = Number.isFinite(value) && (SIGNED_COMPONENT_KEYS.has(key) || value > 0);
+    if (!valid) {
+      throw new Error(`defineDesignSystem() components.${name}.${key} must be a valid number`);
+    }
+  }
+  if (typeof value === 'string' && value.trim().length === 0) {
+    throw new Error(`defineDesignSystem() components.${name}.${key} must be a non-empty string`);
+  }
+}
+
+function validateComponentTokens(ds: DesignSystem): void {
+  const components = ds.components as unknown as Record<string, unknown>;
+  for (const name of REQUIRED_COMPONENT_TOKENS) {
+    const tokens = components[name];
+    if (typeof tokens !== 'object' || tokens === null) {
+      throw new Error(`defineDesignSystem() components.${name} is missing`);
+    }
+    for (const [key, value] of Object.entries(tokens)) {
+      validateComponentValue(name, key, value);
+    }
+  }
+}
+
 function validateDesign(ds: DesignSystem): void {
   requireText(ds.name, 'name');
   validateColours(ds);
   validateType(ds);
   validateScale(ds);
   validateMotion(ds);
+  validateComponentTokens(ds);
   if (ds.signature.length === 0) {
     throw new Error('defineDesignSystem() needs at least one signature device');
   }

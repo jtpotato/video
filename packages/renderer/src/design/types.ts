@@ -180,6 +180,84 @@ export interface DesignSurveyGrid {
   lineWidth: number;
 }
 
+export interface DesignPulseRing {
+  radius: number;
+  period: number;
+  life: number;
+  rings: number;
+  maxScale: number;
+  lineWidth: number;
+  startAlpha: number;
+}
+
+export interface DesignStamp {
+  fontSize: number;
+  fontWeight: number;
+  fontFamily: string;
+  letterSpacing: number;
+  paddingX: number;
+  paddingY: number;
+  borderWidth: number;
+  innerGap: number;
+  radius: number;
+  burstCount: number;
+  burstLength: number;
+  burstWidth: number;
+  slam: number;
+  exit: number;
+  overshoot: number;
+  tilt: number;
+  sublabelFontSize: number;
+  sublabelFontWeight: number;
+  sublabelPaddingX: number;
+  sublabelHeightRatio: number;
+  sublabelRadius: number;
+  sublabelGap: number;
+  shakePixels: number;
+  shakeDecay: number;
+}
+
+export interface DesignScoreboard {
+  minWidth: number;
+  rowHeight: number;
+  padding: number;
+  swatchRadius: number;
+  swatchGap: number;
+  valueGap: number;
+  barHeight: number;
+  barGap: number;
+  titleFactor: number;
+  slide: number;
+  roll: number;
+  slideOffset: number;
+  darkAlpha: number;
+  trackAlpha: number;
+}
+
+export interface DesignCardReveal {
+  width: number;
+  height: number;
+  padding: number;
+  innerRadius: number;
+  borderWidth: number;
+  artworkHeight: number;
+  titleFactor: number;
+  bodyLineHeight: number;
+  bodyGap: number;
+  scrimAlpha: number;
+  enter: number;
+  exit: number;
+  rotate: number;
+  envelopeDrop: number;
+}
+
+export interface DesignScribble {
+  lineWidth: number;
+  amplitude: number;
+  segments: number;
+  overshoot: number;
+}
+
 export interface DesignKtx {
   path: DesignTrack;
 }
@@ -211,6 +289,11 @@ export interface DesignComponents {
   tick: DesignTick;
   titleBlock: DesignTitleBlock;
   surveyGrid: DesignSurveyGrid;
+  pulseRing: DesignPulseRing;
+  stamp: DesignStamp;
+  scoreboard: DesignScoreboard;
+  cardReveal: DesignCardReveal;
+  scribble: DesignScribble;
   geo?: { borderWidth: number; strokeWidth: number };
   ktx: DesignKtx;
   flight: DesignFlight;

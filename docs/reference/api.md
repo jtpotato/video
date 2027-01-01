@@ -10,6 +10,11 @@ link to their declarations. Usage examples live in [the examples index](../examp
 
 Entry: `packages/renderer/src/index.ts`
 
+### `packages/renderer/src/components/card-reveal.ts`
+
+- `const cardReveal` — [src](../../packages/renderer/src/components/card-reveal.ts#L174)
+- `interface CardRevealProps` — [src](../../packages/renderer/src/components/card-reveal.ts#L12)
+
 ### `packages/renderer/src/components/credit-line.ts`
 
 - `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L15)
@@ -22,14 +27,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/index.ts`
 
-- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L46)
-- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L275)
-- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L41)
+- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L56)
+- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L388)
+- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L51)
 
 ### `packages/renderer/src/components/kit.ts`
 
-- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L22)
-- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L62)
+- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L27)
+- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L73)
 
 ### `packages/renderer/src/components/legend-card.ts`
 
@@ -62,9 +67,31 @@ Entry: `packages/renderer/src/index.ts`
 - `const placeLabel` — [src](../../packages/renderer/src/components/place-label.ts#L14)
 - `interface PlaceLabelProps` — [src](../../packages/renderer/src/components/place-label.ts#L8)
 
+### `packages/renderer/src/components/pulse-ring.ts`
+
+- `const pulseRing` — [src](../../packages/renderer/src/components/pulse-ring.ts#L56)
+- `interface PulseRingProps` — [src](../../packages/renderer/src/components/pulse-ring.ts#L11)
+
 ### `packages/renderer/src/components/radius.ts`
 
 - `function concentricRadius(innerRadius: number, padding: number): number` — [src](../../packages/renderer/src/components/radius.ts#L3)
+
+### `packages/renderer/src/components/scoreboard.ts`
+
+- `const scoreboard` — [src](../../packages/renderer/src/components/scoreboard.ts#L198)
+- `interface ScoreboardProps` — [src](../../packages/renderer/src/components/scoreboard.ts#L18)
+- `interface ScoreboardRow` — [src](../../packages/renderer/src/components/scoreboard.ts#L11)
+
+### `packages/renderer/src/components/scribble.ts`
+
+- `const scribbleLine` — [src](../../packages/renderer/src/components/scribble.ts#L82)
+- `interface ScribbleLineProps` — [src](../../packages/renderer/src/components/scribble.ts#L12)
+
+### `packages/renderer/src/components/stamp.ts`
+
+- `const stamp` — [src](../../packages/renderer/src/components/stamp.ts#L189)
+- `interface StampProps` — [src](../../packages/renderer/src/components/stamp.ts#L14)
+- `function stampShake(design: DesignSystem, progress: number): Vec2` — [src](../../packages/renderer/src/components/stamp.ts#L56)
 
 ### `packages/renderer/src/components/station-chip.ts`
 
@@ -547,8 +574,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/define.ts`
 
-- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L111)
-- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L150)
+- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L147)
+- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L186)
 
 ### `packages/renderer/src/design/print.ts`
 
@@ -570,27 +597,32 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/design/types.ts`
 
 - `interface DesignCallout` — [src](../../packages/renderer/src/design/types.ts#L137)
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L232)
+- `interface DesignCardReveal` — [src](../../packages/renderer/src/design/types.ts#L237)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L315)
 - `interface DesignCode` — [src](../../packages/renderer/src/design/types.ts#L95)
 - `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L50)
 - `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
-- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L196)
-- `interface DesignFlight` — [src](../../packages/renderer/src/design/types.ts#L187)
-- `interface DesignGeology` — [src](../../packages/renderer/src/design/types.ts#L191)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L227)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L259)
-- `interface DesignKtx` — [src](../../packages/renderer/src/design/types.ts#L183)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L274)
+- `interface DesignFlight` — [src](../../packages/renderer/src/design/types.ts#L265)
+- `interface DesignGeology` — [src](../../packages/renderer/src/design/types.ts#L269)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L310)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L342)
+- `interface DesignKtx` — [src](../../packages/renderer/src/design/types.ts#L261)
 - `interface DesignLegendCard` — [src](../../packages/renderer/src/design/types.ts#L152)
 - `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L57)
 - `interface DesignMarker` — [src](../../packages/renderer/src/design/types.ts#L113)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L221)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L304)
 - `interface DesignPillStrip` — [src](../../packages/renderer/src/design/types.ts#L118)
 - `interface DesignPlate` — [src](../../packages/renderer/src/design/types.ts#L87)
+- `interface DesignPulseRing` — [src](../../packages/renderer/src/design/types.ts#L183)
 - `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
+- `interface DesignScoreboard` — [src](../../packages/renderer/src/design/types.ts#L220)
+- `interface DesignScribble` — [src](../../packages/renderer/src/design/types.ts#L254)
 - `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L79)
+- `interface DesignStamp` — [src](../../packages/renderer/src/design/types.ts#L193)
 - `interface DesignStation` — [src](../../packages/renderer/src/design/types.ts#L91)
 - `interface DesignSurveyGrid` — [src](../../packages/renderer/src/design/types.ts#L177)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L245)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L328)
 - `interface DesignTextStyle` — [src](../../packages/renderer/src/design/types.ts#L70)
 - `interface DesignTick` — [src](../../packages/renderer/src/design/types.ts#L163)
 - `interface DesignTitleBlock` — [src](../../packages/renderer/src/design/types.ts#L172)
@@ -600,7 +632,7 @@ Entry: `packages/renderer/src/index.ts`
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
 - `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L55)
 - `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L240)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L323)
 - `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`

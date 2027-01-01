@@ -3,6 +3,7 @@
 import type { Draw } from '../core/scene.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { isCleanLayerRole, type LayoutFootprintRole } from '../scene/ledger.ts';
+import { cardReveal, type CardRevealProps } from './card-reveal.ts';
 import { creditLine, type CreditLineProps } from './credit-line.ts';
 import { featuredCallout, type FeaturedCalloutProps } from './featured-callout.ts';
 import { legendCard, type LegendCardProps } from './legend-card.ts';
@@ -10,6 +11,10 @@ import { marker, type MarkerProps } from './marker.ts';
 import { pillStrip, type PillStripProps } from './pill-strip.ts';
 import { pin, type PinProps } from './pin.ts';
 import { placeLabel, type PlaceLabelProps } from './place-label.ts';
+import { pulseRing, type PulseRingProps } from './pulse-ring.ts';
+import { scoreboard, type ScoreboardProps } from './scoreboard.ts';
+import { scribbleLine, type ScribbleLineProps } from './scribble.ts';
+import { stamp, type StampProps } from './stamp.ts';
 import { stationChip, type StationChipProps } from './station-chip.ts';
 import { stationMarker, type StationMarkerProps } from './station-marker.ts';
 import { surveyGrid, type SurveyGridProps } from './survey-grid.ts';
@@ -34,6 +39,11 @@ export interface ComponentKit {
   tick(props: TickProps): Draw;
   surveyGrid(props: SurveyGridProps): Draw;
   textLabel(props: TextLabelProps): Draw;
+  pulseRing(props: PulseRingProps): Draw;
+  stamp(props: StampProps): Draw;
+  scoreboard(props: ScoreboardProps): Draw;
+  cardReveal(props: CardRevealProps): Draw;
+  scribbleLine(props: ScribbleLineProps): Draw;
 }
 
 type ComponentRole = LayoutFootprintRole | 'grid';
@@ -42,8 +52,9 @@ function bind<Props>(
   design: DesignSystem,
   component: Component<Props>,
   role: ComponentRole,
+  forceClean?: boolean,
 ): (props: Props) => Draw {
-  const clean = role === 'grid' || isCleanLayerRole(role);
+  const clean = forceClean ?? (role === 'grid' || isCleanLayerRole(role));
   return (props) => (frame) => {
     let footprint: ReturnType<Component<Props>>;
     if (clean) {
@@ -75,5 +86,10 @@ export function componentsFor(design: DesignSystem): ComponentKit {
     tick: bind(design, tick, 'title'),
     surveyGrid: bind(design, surveyGrid, 'grid'),
     textLabel: bind(design, textLabel, 'map'),
+    pulseRing: bind(design, pulseRing, 'marker'),
+    stamp: bind(design, stamp, 'callout'),
+    scoreboard: bind(design, scoreboard, 'legend'),
+    cardReveal: bind(design, cardReveal, 'callout'),
+    scribbleLine: bind(design, scribbleLine, 'other', true),
   };
 }
