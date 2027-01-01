@@ -382,30 +382,36 @@ function drawRibbon(
   frame.text(text, 0, top + height / 2, { ...style, align: 'center', baseline: 'middle' });
 }
 
+function drawAvatarPortrait(
+  frame: Frame,
+  design: DesignSystem,
+  ctx: { colour: string; radius: number },
+): void {
+  const { colour, radius } = ctx;
+  frame.withClip({ circle: { center: [0, 0], radius } }, () => {
+    frame.circle([0, 0], radius, { fill: resolveColour(design, 'plate') });
+    frame.circle([0, radius * 0.62], radius * 0.54, { fill: colour, alpha: 0.5 });
+    frame.circle([0, -radius * 0.12], radius * 0.3, { fill: colour, alpha: 0.62 });
+  });
+}
+
 function drawAvatarBody(frame: Frame, design: DesignSystem, ctx: AvatarDraw): void {
   const { tokens, props, colour, factor } = ctx;
   const r = tokens.radius * factor;
-  frame.circle([0, 0], r, { fill: colour });
-  frame.circle([0, 0], r - tokens.ringWidth * factor, { fill: resolveColour(design, 'plate') });
-  frame.text(props.initials, 0, 0, {
-    fontSize: tokens.initialsFontSize * factor,
-    weight: tokens.initialsWeight,
-    fontFamily: tokens.fontFamily,
-    color: colour,
-    align: 'center',
-    baseline: 'middle',
-  });
-  const ribbonTop = r + tokens.ribbonGap * factor;
+  const ring = tokens.ringWidth * factor;
   frame.polygon(
     [
       [
-        [-r * 0.32, r - tokens.ringWidth * factor * 0.5],
-        [r * 0.32, r - tokens.ringWidth * factor * 0.5],
-        [0, ribbonTop + tokens.ribbonHeight * factor * 0.5],
+        [-r * 0.34, r * 0.5],
+        [r * 0.34, r * 0.5],
+        [0, r * 2.0],
       ],
     ],
     { fill: colour },
   );
+  frame.circle([0, 0], r, { fill: colour });
+  drawAvatarPortrait(frame, design, { colour, radius: r - ring });
+  const ribbonTop = r * 0.56;
   drawRibbon(frame, design, { tokens, text: props.ribbon, colour, factor, top: ribbonTop });
 }
 
@@ -427,11 +433,12 @@ export const avatarPin: Component<AvatarPinProps> = ({ frame, design }, props) =
       });
     });
     const extent = tokens.radius * factor;
+    const bottom = Math.max(extent * 2.0, extent * 0.56 + tokens.ribbonHeight * factor);
     footprint = {
       x: x - extent,
       y: y - extent,
       width: extent * 2,
-      height: extent * 2 + (tokens.ribbonGap + tokens.ribbonHeight) * factor,
+      height: extent + bottom,
       role: 'marker',
       anchor: [x, y],
     };
@@ -530,19 +537,19 @@ interface IconBadgeCtx {
   readonly icon: string;
   readonly at: Vec2;
   readonly size: number;
-  readonly colour: string;
 }
 
 function drawIconBadge(frame: Frame, design: DesignSystem, ctx: IconBadgeCtx): void {
-  const { tokens, icon, at, size, colour } = ctx;
+  const { tokens, icon, at, size } = ctx;
   const half = size / 2;
+  const ink = resolveColour(design, 'plate');
   frame.roundedRect([at[0] - half, at[1] - half, size, size], concentricRadius(tokens.radius, 0), {
     fill: resolveColour(design, 'ink'),
-    stroke: colour,
+    stroke: ink,
     lineWidth: tokens.borderWidth,
     alpha: 0.94,
   });
-  drawGlyph(frame, icon, { cx: at[0], cy: at[1], s: size * tokens.glyphRatio, colour });
+  drawGlyph(frame, icon, { cx: at[0], cy: at[1], s: size * tokens.glyphRatio, colour: ink });
 }
 
 function drawIconRow(
@@ -557,7 +564,6 @@ function drawIconRow(
   const count = props.icons.length;
   const total = count * size + Math.max(0, count - 1) * gap;
   const left = props.at[0] - total / 2;
-  const colour = resolveColour(design, props.colour ?? 'accent');
   const progress = clamp01(props.progress ?? 1);
   props.icons.forEach((icon, index) => {
     const pop = clamp01((progress - index * 0.06) * 4);
@@ -572,7 +578,6 @@ function drawIconRow(
         icon,
         at: [left + index * (size + gap) + size / 2, props.at[1]],
         size: badge,
-        colour,
       });
     });
   });
@@ -652,7 +657,7 @@ function drawRadiusRing(frame: Frame, design: DesignSystem, ctx: RingDraw): void
   });
   if (props.icons !== undefined && props.icons.length > 0) {
     drawIconRow(frame, design, {
-      at: [centre[0], centre[1] + radius * 0.62],
+      at: [centre[0], centre[1] + radius * 0.58],
       icons: props.icons,
       colour: props.colour,
       progress,
@@ -669,11 +674,13 @@ export const radiusRing: Component<RadiusRingProps> = ({ frame, design }, props)
     const centre = frame.screen(props.at, props.camera);
     drawRadiusRing(frame, design, { tokens, props, centre, factor });
     const extent = tokens.radius * factor;
+    const iconHalf = (iconTokens(design).size * tokens.iconScale * factor) / 2;
+    const iconBottom = props.icons === undefined ? extent : extent * 0.58 + iconHalf;
     footprint = {
       x: centre[0] - extent,
       y: centre[1] - extent,
       width: extent * 2,
-      height: extent * 2,
+      height: extent + Math.max(extent, iconBottom),
       role: 'marker',
       anchor: centre,
     };
@@ -705,6 +712,7 @@ interface ShopRowCtx {
   readonly x: number;
   readonly y: number;
   readonly width: number;
+  readonly height: number;
   readonly factor: number;
 }
 
@@ -753,13 +761,12 @@ function drawShopRow(
     icon: row.icon,
     at: [x + size / 2, y + tokens.rowHeight * factor * 0.5],
     size,
-    colour: resolveColour(design, 'accent'),
   });
   const body = {
     fontSize: tokens.bodyFontSize * factor,
     weight: tokens.bodyWeight,
     fontFamily: tokens.fontFamily,
-    color: resolveColour(design, 'onLine'),
+    color: resolveColour(design, 'ink'),
   };
   frame.text(
     row.label,
@@ -780,39 +787,59 @@ function drawShopRow(
   });
 }
 
-function drawShopColumn(
+function drawShopHeader(
   frame: Frame,
   design: DesignSystem,
   spec: ShopRowCtx,
   column: ShopColumn,
 ): void {
   const { tokens, x, y, width, factor } = spec;
-  const headerStyle = {
+  const style = {
     fontSize: tokens.headerFontSize * factor,
     weight: tokens.headerWeight,
     fontFamily: tokens.fontFamily,
     color: resolveColour(design, 'onLine'),
   };
-  const pillWidth =
-    frame.measureText(column.heading, headerStyle) + tokens.titlePaddingX * factor * 2;
+  const headerHeight = tokens.headerHeight * factor;
+  const pillWidth = frame.measureText(column.heading, style) + tokens.titlePaddingX * factor * 2;
   frame.roundedRect(
-    [x + (width - pillWidth) / 2, y, pillWidth, tokens.headerHeight * factor],
+    [x + (width - pillWidth) / 2, y - headerHeight * 0.5, pillWidth, headerHeight],
     tokens.headerRadius * factor,
-    {
-      fill: resolveColour(design, column.colour),
-    },
+    { fill: resolveColour(design, column.colour) },
   );
-  frame.text(column.heading, x + width / 2, y + (tokens.headerHeight * factor) / 2, {
-    ...headerStyle,
+  frame.text(column.heading, x + width / 2, y, {
+    ...style,
     align: 'center',
     baseline: 'middle',
   });
-  const rowTop = y + (tokens.headerHeight + tokens.rowGap) * factor;
+}
+
+function drawShopColumn(
+  frame: Frame,
+  design: DesignSystem,
+  spec: ShopRowCtx,
+  column: ShopColumn,
+): void {
+  const { tokens, x, y, width, height, factor } = spec;
+  frame.roundedRect([x, y, width, height], tokens.radius * factor, {
+    fill: resolveColour(design, 'emphasis'),
+  });
+  drawShopHeader(frame, design, spec, column);
+  const headerHeight = tokens.headerHeight * factor;
+  const innerPad = tokens.padding * factor * 0.5;
+  const rowTop = y + headerHeight * 0.6 + tokens.rowGap * factor;
   column.rows.forEach((row, index) => {
     drawShopRow(
       frame,
       design,
-      { tokens, x, y: rowTop + index * (tokens.rowHeight + tokens.rowGap) * factor, width, factor },
+      {
+        tokens,
+        x: x + innerPad,
+        y: rowTop + index * (tokens.rowHeight + tokens.rowGap) * factor,
+        width: width - innerPad * 2,
+        height: tokens.rowHeight * factor,
+        factor,
+      },
       row,
     );
   });
@@ -851,7 +878,7 @@ function drawShopBody(
   ctx: { props: ShopStripProps; layout: ReturnType<typeof shopLayout>; factor: number },
 ): void {
   const { props, layout, factor } = ctx;
-  const { tokens, width, left, top } = layout;
+  const { tokens, width, height, left, top } = layout;
   drawShopTitle(frame, design, {
     tokens,
     title: props.title,
@@ -867,7 +894,14 @@ function drawShopBody(
     drawShopColumn(
       frame,
       design,
-      { tokens, x, y: top + tokens.padding * factor, width: colWidth, factor },
+      {
+        tokens,
+        x,
+        y: top + tokens.padding * factor,
+        width: colWidth,
+        height: height - tokens.padding * factor * 2,
+        factor,
+      },
       column,
     );
   });

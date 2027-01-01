@@ -33,16 +33,16 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/jetlag.ts`
 
-- `const avatarPin` — [src](../../packages/renderer/src/components/jetlag.ts#L412)
+- `const avatarPin` — [src](../../packages/renderer/src/components/jetlag.ts#L418)
 - `interface AvatarPinProps` — [src](../../packages/renderer/src/components/jetlag.ts#L203)
-- `const hexBadge` — [src](../../packages/renderer/src/components/jetlag.ts#L503)
+- `const hexBadge` — [src](../../packages/renderer/src/components/jetlag.ts#L510)
 - `interface HexBadgeProps` — [src](../../packages/renderer/src/components/jetlag.ts#L213)
-- `const iconRow` — [src](../../packages/renderer/src/components/jetlag.ts#L582)
+- `const iconRow` — [src](../../packages/renderer/src/components/jetlag.ts#L587)
 - `interface IconRowProps` — [src](../../packages/renderer/src/components/jetlag.ts#L222)
-- `const radiusRing` — [src](../../packages/renderer/src/components/jetlag.ts#L664)
+- `const radiusRing` — [src](../../packages/renderer/src/components/jetlag.ts#L669)
 - `interface RadiusRingProps` — [src](../../packages/renderer/src/components/jetlag.ts#L231)
 - `interface ShopColumn` — [src](../../packages/renderer/src/components/jetlag.ts#L20)
-- `const shopStrip` — [src](../../packages/renderer/src/components/jetlag.ts#L876)
+- `const shopStrip` — [src](../../packages/renderer/src/components/jetlag.ts#L910)
 - `interface ShopStripProps` — [src](../../packages/renderer/src/components/jetlag.ts#L245)
 
 ### `packages/renderer/src/components/kit.ts`

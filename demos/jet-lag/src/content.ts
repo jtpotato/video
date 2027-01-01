@@ -99,7 +99,7 @@ const shop: JetlagShopContent = {
     },
     {
       heading: 'POWERUPS',
-      colour: 'route',
+      colour: 'accent',
       rows: [
         { icon: 'star', label: 'Double value', cost: '250 coins' },
         { icon: 'bolt', label: 'Find out where', cost: '1,000 coins' },

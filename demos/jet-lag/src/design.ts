@@ -310,8 +310,8 @@ export const design = defineDesignSystem({
       labelRadius: 6,
       fontFamily: SANS,
     },
-    iconRow: { size: 76, gap: 12, radius: 16, borderWidth: 4, glyphRatio: 0.56 },
-    radiusRing: { radius: 300, ringWidth: 16, ringAlpha: 0.9, sectorAlpha: 0.34, iconScale: 1 },
+    iconRow: { size: 92, gap: 14, radius: 20, borderWidth: 4, glyphRatio: 0.56 },
+    radiusRing: { radius: 300, ringWidth: 16, ringAlpha: 0.9, sectorAlpha: 0.28, iconScale: 1 },
     shopStrip: {
       margin: 96,
       padding: 24,
