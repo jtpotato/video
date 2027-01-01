@@ -1120,6 +1120,14 @@ Entry: `packages/renderer/src/index.ts`
 - `function raster<K extends string = string>( image: LoadedRaster, options: RasterLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/raster.ts#L48)
 - `interface RasterLayerOptions` — [src](../../packages/renderer/src/layers/raster.ts#L12)
 
+### `packages/renderer/src/layers/region-fill.ts`
+
+- `function drawRegionFill(frame: Frame, data: GeoJSON, options: RegionFillOptions = {}): void` — [src](../../packages/renderer/src/layers/region-fill.ts#L277)
+- `function regionFill<K extends string = string>( data: GeoJSON, options: RegionFillLayerOptions<K> = {}): ElementLayer<K>` — [src](../../packages/renderer/src/layers/region-fill.ts#L304)
+- `type RegionFillLayerOptions` — [src](../../packages/renderer/src/layers/region-fill.ts#L43)
+- `interface RegionFillOptions` — [src](../../packages/renderer/src/layers/region-fill.ts#L23)
+- `type RegionWipe` — [src](../../packages/renderer/src/layers/region-fill.ts#L21)
+
 ### `packages/renderer/src/layers/terminator.ts`
 
 - `function terminator<K extends string = string>( options: TerminatorLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/terminator.ts#L53)
@@ -1143,9 +1151,11 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geodesic.ts`
 
+- `function curveRoute( points: readonly LonLat[], curve: RouteCurve | undefined): readonly LonLat[]` — [src](../../packages/renderer/src/map/geodesic.ts#L100)
 - `function greatCircleDistanceMetres(from: LonLat, to: LonLat): number` — [src](../../packages/renderer/src/map/geodesic.ts#L36)
 - `interface GreatCircleOptions` — [src](../../packages/renderer/src/map/geodesic.ts#L40)
 - `function greatCircleRoute( from: LonLat, to: LonLat, options: GreatCircleOptions = {}): LonLat[]` — [src](../../packages/renderer/src/map/geodesic.ts#L62)
+- `type RouteCurve` — [src](../../packages/renderer/src/map/geodesic.ts#L87)
 
 ### `packages/renderer/src/map/geojson.ts`
 
@@ -1197,14 +1207,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/journey-camera.ts`
 
-- `function journeyCamera( input: JourneyInput, options: JourneyCameraOptions = {}): JourneyCamera` — [src](../../packages/renderer/src/map/journey-camera.ts#L165)
-- `interface JourneyCamera` — [src](../../packages/renderer/src/map/journey-camera.ts#L55)
-- `function journeyCameraAt( input: JourneyInput, time: number, options: JourneyCameraAtOptions = {}): Camera` — [src](../../packages/renderer/src/map/journey-camera.ts#L152)
-- `interface JourneyCameraAtOptions` — [src](../../packages/renderer/src/map/journey-camera.ts#L51)
-- `interface JourneyCameraOptions` — [src](../../packages/renderer/src/map/journey-camera.ts#L43)
-- `type JourneySpan` — [src](../../packages/renderer/src/map/journey-camera.ts#L28)
-- `type JourneySpanCallback` — [src](../../packages/renderer/src/map/journey-camera.ts#L41)
-- `interface JourneySpanContext` — [src](../../packages/renderer/src/map/journey-camera.ts#L30)
+- `function journeyCamera( input: JourneyInput, options: JourneyCameraOptions = {}): JourneyCamera` — [src](../../packages/renderer/src/map/journey-camera.ts#L168)
+- `interface JourneyCamera` — [src](../../packages/renderer/src/map/journey-camera.ts#L56)
+- `function journeyCameraAt( input: JourneyInput, time: number, options: JourneyCameraAtOptions = {}): Camera` — [src](../../packages/renderer/src/map/journey-camera.ts#L155)
+- `interface JourneyCameraAtOptions` — [src](../../packages/renderer/src/map/journey-camera.ts#L52)
+- `interface JourneyCameraOptions` — [src](../../packages/renderer/src/map/journey-camera.ts#L44)
+- `type JourneySpan` — [src](../../packages/renderer/src/map/journey-camera.ts#L29)
+- `type JourneySpanCallback` — [src](../../packages/renderer/src/map/journey-camera.ts#L42)
+- `interface JourneySpanContext` — [src](../../packages/renderer/src/map/journey-camera.ts#L31)
 
 ### `packages/renderer/src/map/journey-draw.ts`
 
@@ -1215,21 +1225,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/journey-spec.ts`
 
-- `type JourneyInput` — [src](../../packages/renderer/src/map/journey-spec.ts#L62)
-- `type JourneyLayerOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L60)
-- `interface JourneyLeg` — [src](../../packages/renderer/src/map/journey-spec.ts#L33)
-- `interface JourneyLegTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L86)
-- `type JourneyMarkerStyle` — [src](../../packages/renderer/src/map/journey-spec.ts#L21)
-- `type JourneyMode` — [src](../../packages/renderer/src/map/journey-spec.ts#L15)
-- `interface JourneyOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L55)
-- `type JourneyPathStyle` — [src](../../packages/renderer/src/map/journey-spec.ts#L17)
-- `interface JourneySpec` — [src](../../packages/renderer/src/map/journey-spec.ts#L48)
-- `function journeyTiming(input: JourneyInput, markers?: MarkerSource): JourneyTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L144)
-- `interface JourneyTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L94)
-- `function normalizeJourneySpec( input: JourneyInput, options: JourneyLayerOptions = {}): JourneyOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L108)
-- `interface ResolvedJourney` — [src](../../packages/renderer/src/map/journey-spec.ts#L76)
-- `interface ResolvedJourneyLeg` — [src](../../packages/renderer/src/map/journey-spec.ts#L64)
-- `function resolveJourney( input: JourneyInput, time: number, markers?: MarkerSource): ResolvedJourney` — [src](../../packages/renderer/src/map/journey-spec.ts#L343)
+- `type JourneyInput` — [src](../../packages/renderer/src/map/journey-spec.ts#L63)
+- `type JourneyLayerOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L61)
+- `interface JourneyLeg` — [src](../../packages/renderer/src/map/journey-spec.ts#L34)
+- `interface JourneyLegTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L87)
+- `type JourneyMarkerStyle` — [src](../../packages/renderer/src/map/journey-spec.ts#L22)
+- `type JourneyMode` — [src](../../packages/renderer/src/map/journey-spec.ts#L16)
+- `interface JourneyOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L56)
+- `type JourneyPathStyle` — [src](../../packages/renderer/src/map/journey-spec.ts#L18)
+- `interface JourneySpec` — [src](../../packages/renderer/src/map/journey-spec.ts#L49)
+- `function journeyTiming(input: JourneyInput, markers?: MarkerSource): JourneyTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L145)
+- `interface JourneyTiming` — [src](../../packages/renderer/src/map/journey-spec.ts#L95)
+- `function normalizeJourneySpec( input: JourneyInput, options: JourneyLayerOptions = {}): JourneyOptions` — [src](../../packages/renderer/src/map/journey-spec.ts#L109)
+- `interface ResolvedJourney` — [src](../../packages/renderer/src/map/journey-spec.ts#L77)
+- `interface ResolvedJourneyLeg` — [src](../../packages/renderer/src/map/journey-spec.ts#L65)
+- `function resolveJourney( input: JourneyInput, time: number, markers?: MarkerSource): ResolvedJourney` — [src](../../packages/renderer/src/map/journey-spec.ts#L351)
 
 ### `packages/renderer/src/map/journey.ts`
 
@@ -1274,22 +1284,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/overlay.ts`
 
-- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L607)
-- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L381)
-- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L659)
-- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L412)
-- `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L72)
-- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L120)
-- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L359)
-- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L581)
-- `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L31)
-- `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L39)
-- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L110)
-- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L148)
-- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L142)
-- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L169)
-- `function pointAlongRoute(points: LonLat[], progress: number): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L507)
-- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L496)
+- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L611)
+- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L382)
+- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L663)
+- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L413)
+- `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L73)
+- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L121)
+- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L360)
+- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L584)
+- `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L32)
+- `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L40)
+- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L111)
+- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L149)
+- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L143)
+- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L170)
+- `function pointAlongRoute(points: LonLat[], progress: number, curve?: RouteCurve): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L509)
+- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L497)
 
 ### `packages/renderer/src/map/path.ts`
 
@@ -1374,29 +1384,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L643)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L540)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L354)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L729)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L601)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L636)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L430)
-- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L170)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L510)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L323)
-- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L202)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L309)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L345)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L333)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L327)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L325)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L311)
-- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L74)
-- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L85)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L463)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L906)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L759)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L754)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L646)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L543)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L357)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L732)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L604)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L639)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L433)
+- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L172)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L513)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L326)
+- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L205)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L312)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L348)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L336)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L330)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L328)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L314)
+- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L75)
+- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L86)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L466)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L909)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L762)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L757)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
@@ -1408,6 +1418,14 @@ Entry: `packages/renderer/src/index.ts`
 - `interface LabelPlateOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L170)
 - `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L135)
 - `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L82)
+
+### `packages/renderer/src/scene/camera-focus.ts`
+
+- `type FocusLabelInput` — [src](../../packages/renderer/src/scene/camera-focus.ts#L23)
+- `interface FocusLabelReveal` — [src](../../packages/renderer/src/scene/camera-focus.ts#L49)
+- `function focusOn(options: FocusOnOptions): FocusOnResult` — [src](../../packages/renderer/src/scene/camera-focus.ts#L151)
+- `interface FocusOnOptions` — [src](../../packages/renderer/src/scene/camera-focus.ts#L30)
+- `interface FocusOnResult` — [src](../../packages/renderer/src/scene/camera-focus.ts#L58)
 
 ### `packages/renderer/src/scene/ledger.ts`
 
@@ -1451,7 +1469,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/flights.ts`
 
-- `function compileFlights(input: FlightsCompileInput)` — [src](../../packages/renderer/src/scene/templates/flights.ts#L163)
+- `function compileFlights(input: FlightsCompileInput)` — [src](../../packages/renderer/src/scene/templates/flights.ts#L164)
 - `interface FlightsCompileInput` — [src](../../packages/renderer/src/scene/templates/flights.ts#L70)
 - `interface FlightsContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L56)
 - `interface FlightsLegContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L49)
