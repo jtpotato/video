@@ -349,6 +349,12 @@ function enterPose(design: DesignSystem, progress: number) {
   };
 }
 
+function popPose(design: DesignSystem, progress: number) {
+  const p = clamp01(progress);
+  const settle = 1 + Math.sin(p * Math.PI * 2) * 0.06 * (1 - p);
+  return { alpha: clamp01(p * 4), scale: design.motion.ease.enter(p) * settle };
+}
+
 interface AvatarDraw {
   readonly tokens: DesignAvatarPin;
   readonly props: AvatarPinProps;
@@ -409,9 +415,9 @@ export const avatarPin: Component<AvatarPinProps> = ({ frame, design }, props) =
     const tokens = avatarTokens(design);
     const factor = props.scale ?? 1;
     const [x, y] = frame.screen(props.at, props.camera);
-    const pose = enterPose(design, props.progress ?? 1);
+    const pose = popPose(design, props.progress ?? 1);
     frame.withAlpha(pose.alpha, () => {
-      frame.withTransform({ translate: [x, y], scale: pose.scale, origin: [0, 0] }, () => {
+      frame.withTransform({ translate: [x, y], scale: pose.scale, origin: [x, y] }, () => {
         drawAvatarBody(frame, design, {
           tokens,
           props,
@@ -502,7 +508,7 @@ export const hexBadge: Component<HexBadgeProps> = ({ frame, design }, props) => 
     const [x, y] = frame.screen(props.at, props.camera);
     const pose = enterPose(design, props.progress ?? 1);
     frame.withAlpha(pose.alpha, () => {
-      frame.withTransform({ translate: [x, y], scale: pose.scale, origin: [0, 0] }, () => {
+      frame.withTransform({ translate: [x, y], scale: pose.scale, origin: [x, y] }, () => {
         drawHexBadge(frame, design, tokens, { props, factor });
       });
     });

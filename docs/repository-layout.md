@@ -48,10 +48,12 @@ video/
 │   │       └── video.ts                         # Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade
 │   ├── jet-lag/
 │   │   └── src/
-│   │       ├── content.ts                       # Jet Lag demo content: routes, pins, radius ring, penalty stamp, challenge card and shop
+│   │       ├── data/
+│   │       │   └── sources.ts                   # Jet Lag demo datasets: Kansai OSM basemap and Natural Earth prefecture boundaries
+│   │       ├── content.ts                       # Jet Lag demo content: Kansai race routes, pins, radius ring, challenge card and shop
 │   │       ├── design.ts                        # Jet Lag design system: deep navy ground, team primaries, heavy caps, paper cards, light film grade
-│   │       ├── map.ts                           # Jet Lag demo geography: synthetic Benelux-style basemap and team region polygons
-│   │       └── video.ts                         # Demo: jet-lag — a race leg across the low countries as a Jet Lag film beat
+│   │       ├── map.ts                           # Jet Lag demo geography: Kansai prefecture team regions and real place labels
+│   │       └── video.ts                         # Demo: jet-lag — a Kansai race leg over real OSM coast, roads and rail as a Jet Lag film beat
 │   ├── map-styles/
 │   │   └── src/
 │   │       ├── data/

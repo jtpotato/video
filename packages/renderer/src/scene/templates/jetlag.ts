@@ -76,6 +76,12 @@ export interface JetlagRegionContent {
   readonly end: TimeRef;
 }
 
+export interface JetlagPlaceContent {
+  readonly at: LonLat;
+  readonly label: string;
+  readonly appearAt?: TimeRef;
+}
+
 export interface JetlagPulseContent {
   readonly at: LonLat;
   readonly colour: ColourToken;
@@ -144,6 +150,7 @@ export interface JetlagContent {
   readonly pins?: readonly JetlagPinContent[];
   readonly destinations?: readonly JetlagDestinationContent[];
   readonly pulses?: readonly JetlagPulseContent[];
+  readonly places?: readonly JetlagPlaceContent[];
   readonly radius?: JetlagRadiusContent;
   readonly stamp?: JetlagStampContent;
   readonly card?: JetlagCardContent;
@@ -355,6 +362,100 @@ function pinLayer(design: DesignSystem, pin: JetlagPinContent, beats: MarkerSour
   };
 }
 
+function placeTokens(design: DesignSystem) {
+  const style = design.type.role.eyebrow;
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize ?? 22,
+    weight: style.weight ?? 800,
+    paddingX: resolveSpace(design, 'space.3'),
+    gap: resolveSpace(design, 'space.2'),
+    height: resolveSpace(design, 'space.8'),
+    radius: resolveSpace(design, 'space.1'),
+  };
+}
+
+interface PlaceChipCtx {
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly progress: number;
+}
+
+function placeChipStyle(design: DesignSystem) {
+  const tokens = placeTokens(design);
+  return {
+    tokens,
+    style: {
+      fontSize: tokens.fontSize,
+      weight: tokens.weight,
+      fontFamily: tokens.fontFamily,
+      color: resolveColour(design, 'onLine'),
+    },
+  };
+}
+
+function placeChipBox(frame: Frame, design: DesignSystem, ctx: PlaceChipCtx) {
+  const { tokens, style } = placeChipStyle(design);
+  const width = frame.measureText(ctx.label, style) + tokens.paddingX * 2;
+  const left = ctx.x - width / 2;
+  const top = ctx.y - tokens.gap - tokens.height;
+  const margin = design.space.margin;
+  const inside =
+    left >= margin &&
+    top >= margin &&
+    left + width <= frame.width - margin &&
+    top + tokens.height <= frame.height - margin;
+  return { tokens, style, width, left, top, inside };
+}
+
+function drawPlaceChip(frame: Frame, design: DesignSystem, ctx: PlaceChipCtx): void {
+  const { tokens, style, width, left, top, inside } = placeChipBox(frame, design, ctx);
+  if (!inside) {
+    return;
+  }
+  frame.withAlpha(clamp01(ctx.progress * 2), () => {
+    frame.roundedRect([left, top, width, tokens.height], tokens.radius, {
+      fill: resolveColour(design, 'ink'),
+      alpha: 0.92,
+    });
+    frame.text(ctx.label, ctx.x, top + tokens.height / 2, {
+      ...style,
+      align: 'center',
+      baseline: 'middle',
+    });
+  });
+  frame.recordFootprint({
+    x: left,
+    y: top,
+    width,
+    height: tokens.height,
+    role: 'map',
+    anchor: [ctx.x, ctx.y],
+  });
+}
+
+function placeDraws(
+  design: DesignSystem,
+  places: readonly JetlagPlaceContent[] | undefined,
+  beats: MarkerSource,
+): Draw[] {
+  return (places ?? []).map((place) => placeLayer(design, place, beats));
+}
+
+function placeLayer(design: DesignSystem, place: JetlagPlaceContent, beats: MarkerSource): Draw {
+  const appear = timeAt(place.appearAt ?? 0, beats);
+  const reveal = design.motion.duration.reveal;
+  return (frame: Frame) => {
+    const progress = windowProgress(frame.time, appear, appear + reveal);
+    if (progress <= 0) {
+      return;
+    }
+    const [x, y] = frame.screen(place.at);
+    frame.screenSpace(() => drawPlaceChip(frame, design, { label: place.label, x, y, progress }));
+  };
+}
+
 function destinationLayer(
   design: DesignSystem,
   destination: JetlagDestinationContent,
@@ -546,6 +647,7 @@ function mapDraws(design: DesignSystem, input: JetlagPrepared): Draw[] {
     ...content.routes.map((route) => routeLayer(design, route, beats)),
     ...(content.pulses ?? []).map((pulse) => pulseLayer(design, pulse, beats)),
     content.radius === undefined ? undefined : radiusLayer(design, content.radius, beats),
+    ...placeDraws(design, content.places, beats),
     ...(content.destinations ?? []).map((entry) => destinationLayer(design, entry, beats)),
     ...(content.pins ?? []).map((pin) => pinLayer(design, pin, beats)),
   ];
