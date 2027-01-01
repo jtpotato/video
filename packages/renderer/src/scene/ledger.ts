@@ -120,6 +120,24 @@ function pinClearanceIssues(footprints: readonly LayoutFootprint[]): string[] {
   return issues;
 }
 
+function creditClearanceIssues(footprints: readonly LayoutFootprint[]): string[] {
+  const credits = footprints.filter((footprint) => footprint.role === 'credit');
+  const labels = footprints.filter(
+    (footprint) => footprint.role === 'map-label' || footprint.role === 'map',
+  );
+  const issues: string[] = [];
+  for (const credit of credits) {
+    for (const label of labels) {
+      if (rectsOverlap(credit, label, 0)) {
+        issues.push(
+          `credit overlaps map-label: ${formatLayoutFootprint(credit)} and ${formatLayoutFootprint(label)}`,
+        );
+      }
+    }
+  }
+  return issues;
+}
+
 function anchorCovered(footprint: LayoutFootprint): boolean {
   if (footprint.anchor === undefined) {
     return false;
@@ -172,5 +190,6 @@ export function layoutIssues(
     );
   }
   issues.push(...pinClearanceIssues(footprints));
+  issues.push(...creditClearanceIssues(footprints));
   return issues;
 }

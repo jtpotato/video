@@ -4,7 +4,11 @@ import type { Easing } from '../../core/animation.ts';
 import { type MarkerSource, resolveMarkerTime } from '../../core/timeline.ts';
 import { resolveColour, resolveSpace } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
-import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
+import type {
+  AttributionItem,
+  AttributionOptions,
+  AttributionPosition,
+} from '../../draw/attribution.ts';
 import type { HudSlot, SlotName } from '../slots.ts';
 
 export function resolveEase(design: DesignSystem, token: string | undefined): Easing | undefined {
@@ -22,6 +26,7 @@ export function resolveEase(design: DesignSystem, token: string | undefined): Ea
 export interface CreditAttributionOptions {
   readonly alpha?: number;
   readonly margin?: number;
+  readonly position?: AttributionPosition;
 }
 
 function creditEntry(slot: HudSlot | undefined) {
@@ -39,7 +44,7 @@ export function creditAttribution(
   options: CreditAttributionOptions = {},
 ): AttributionItem | readonly AttributionItem[] {
   const attribution: AttributionOptions = {
-    position: 'bottom-right',
+    position: options.position ?? 'bottom-right',
     ...(options.margin === undefined ? {} : { margin: options.margin }),
     fontSize: design.type.role.credit.fontSize ?? 24,
     color: resolveColour(design, 'credit'),
