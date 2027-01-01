@@ -269,6 +269,7 @@ function frameMeta(
     nonFinite: request.instrument ? recorded.nonFinite : undefined,
     smallText: request.instrument ? recorded.smallText : undefined,
     runtime: runtimeMeta(request, frame, video),
+    layout: frame.layout,
   };
 }
 

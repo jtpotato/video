@@ -396,6 +396,7 @@ video/
 │       │   │   ├── templates/
 │       │   │   │   └── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
+│       │   │   ├── ledger.ts                    # Layout ledger: component footprints recorded per frame and checked for safe area and overlap
 │       │   │   ├── slots.ts                     # HUD slot vocabulary resolved from design tokens and safe insets
 │       │   │   └── spec.ts                      # Declarative FilmSpec compiled to a VideoSpec through library-owned templates
 │       │   ├── testing/

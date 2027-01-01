@@ -114,6 +114,7 @@ import {
   type TrackOptions,
   type TrainOptions,
 } from '../map/transit.ts';
+import { isHudLayoutFootprint, type LayoutFootprint } from '../scene/ledger.ts';
 import {
   clamp01,
   type Easing,
@@ -312,9 +313,14 @@ function routeContext(
 }
 
 function shareRecording(child: Frame, parent: Frame): void {
-  const target = child as unknown as { timeUses: TimeRefUse[]; labels: LabelRecord[] };
+  const target = child as unknown as {
+    timeUses: TimeRefUse[];
+    labels: LabelRecord[];
+    layout: LayoutFootprint[];
+  };
   target.timeUses = parent.timeUses;
   target.labels = parent.labels;
+  target.layout = parent.layout;
 }
 
 export class Frame {
@@ -334,6 +340,7 @@ export class Frame {
   readonly record: boolean;
   readonly timeUses: TimeRefUse[];
   readonly labels: LabelRecord[];
+  readonly layout: LayoutFootprint[];
   hasType = false;
   private alphaDepth = 0;
   private spaceDepth = 0;
@@ -360,6 +367,7 @@ export class Frame {
     this.record = options.record ?? false;
     this.timeUses = [];
     this.labels = [];
+    this.layout = [];
     this.creditSink = {
       entries: [],
       drawn: [],
@@ -458,6 +466,15 @@ export class Frame {
     if (this.record) {
       this.labels.push({ ...record, time: this.time });
     }
+  }
+
+  recordFootprint(footprint: LayoutFootprint): LayoutFootprint {
+    this.layout.push(footprint);
+    return footprint;
+  }
+
+  get hudLayout(): readonly LayoutFootprint[] {
+    return this.layout.filter(isHudLayoutFootprint);
   }
 
   clear(color?: string): void {
@@ -771,8 +788,12 @@ export class Frame {
     drawPlate(this, rect, options, draw);
   }
 
-  placeLabel(at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): void {
-    drawPlaceLabel(this, at, label, options);
+  placeLabel(
+    at: Vec2,
+    label: StopLabel,
+    options: PlaceLabelOptions = {},
+  ): LabelRecord['rect'] | undefined {
+    return drawPlaceLabel(this, at, label, options);
   }
 
   credit(...items: (AttributionItem | AttributedSource)[]): void {
@@ -790,19 +811,23 @@ export class Frame {
     );
   }
 
-  drawCredits(options?: AttributionOptions): void {
+  drawCredits(options?: AttributionOptions): LayoutFootprint | undefined {
     const entries = [...this.credits];
     if (entries.length === 0) {
-      return;
+      return undefined;
     }
-    drawAttribution(this, options === undefined ? entries : [...entries, options]);
+    const rect = drawAttribution(this, options === undefined ? entries : [...entries, options]);
     for (const entry of entries) {
       pushUnique(this.creditSink.drawn, entry);
     }
+    return rect === undefined ? undefined : { ...rect, role: 'credit' };
   }
 
   attribution(...items: AttributionItem[]): void {
-    drawAttribution(this, items);
+    const rect = drawAttribution(this, items);
+    if (rect !== undefined) {
+      this.recordFootprint({ ...rect, role: 'credit' });
+    }
     for (const entry of collectAttribution(items)) {
       pushUnique(this.creditSink.drawn, entry);
     }

@@ -36,7 +36,12 @@ export interface ComponentKit {
 }
 
 function bind<Props>(design: DesignSystem, component: Component<Props>): (props: Props) => Draw {
-  return (props) => (frame) => component({ frame, design }, props);
+  return (props) => (frame) => {
+    const footprint = component({ frame, design }, props);
+    if (footprint !== undefined) {
+      frame.recordFootprint(footprint);
+    }
+  };
 }
 
 export function componentsFor(design: DesignSystem): ComponentKit {

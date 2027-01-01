@@ -5,6 +5,7 @@ import type { Frame } from '../core/frame.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, measureFitBox } from '../draw/fit-box.ts';
 import type { TextStyle } from '../draw/text.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
 
@@ -127,7 +128,7 @@ function drawLegendCard(
   design: DesignSystem,
   props: LegendCardProps,
   factor: number,
-): void {
+): LayoutFootprint {
   const titleStyle = scaledStyle(design.type.role.eyebrow, factor);
   const titleWidth = props.title === undefined ? 0 : frame.measureText(props.title, titleStyle);
   const naturalWidth =
@@ -156,10 +157,13 @@ function drawLegendCard(
       ...(props.highlight === undefined ? {} : { highlight: props.highlight }),
     });
   });
+  return { x, y, width, height, role: 'legend' };
 }
 
 export const legendCard: Component<LegendCardProps> = ({ frame, design }, props) => {
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
-    drawLegendCard(frame, design, props, props.scale ?? 1);
+    footprint = drawLegendCard(frame, design, props, props.scale ?? 1);
   });
+  return footprint;
 };

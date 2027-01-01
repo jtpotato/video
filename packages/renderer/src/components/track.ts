@@ -4,6 +4,7 @@ import type { Camera } from '../core/camera.ts';
 import type { DesignSystem } from '../design/types.ts';
 import type { LonLat } from '../map/projection.ts';
 import type { TrackCasing } from '../map/transit.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import type { Component } from './types.ts';
 
 export interface TrackProps {
@@ -44,6 +45,7 @@ function casingOf(
 
 export const track: Component<TrackProps> = ({ frame, design }, props) => {
   const factor = props.scale ?? 1;
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
     frame.track([...props.points], {
       ...(props.camera === undefined ? {} : { camera: props.camera }),
@@ -52,5 +54,20 @@ export const track: Component<TrackProps> = ({ frame, design }, props) => {
       casing: casingOf(design, props.casing, factor),
       progress: props.progress ?? 1,
     });
+    const screen = props.points.map((point) => frame.screen(point, props.camera ?? frame.camera));
+    if (screen.length > 0) {
+      const xs = screen.map((point) => point[0]);
+      const ys = screen.map((point) => point[1]);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      footprint = {
+        x: minX,
+        y: minY,
+        width: Math.max(...xs) - minX,
+        height: Math.max(...ys) - minY,
+        role: 'map',
+      };
+    }
   });
+  return footprint;
 };

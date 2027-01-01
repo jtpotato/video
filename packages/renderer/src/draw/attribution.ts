@@ -247,16 +247,24 @@ function creditOrigin(
     const placed = slotPlacement(frame.design ?? printDesign, frame.size, options.slot, layout);
     return [placed.x, placed.y];
   }
+  const designMargin = frame.design?.space.margin ?? 0;
   const position = options.position ?? 'bottom-right';
-  const x = position.endsWith('left') ? margin : frame.width - margin - layout.width;
-  const y = position.startsWith('top') ? margin : frame.height - margin - layout.height;
+  const leftInset = Math.max(margin, designMargin, frame.safe.left);
+  const rightInset = Math.max(margin, designMargin, frame.safe.right);
+  const topInset = Math.max(margin, designMargin, frame.safe.top);
+  const bottomInset = Math.max(margin, designMargin, frame.safe.bottom);
+  const x = position.endsWith('left') ? leftInset : frame.width - rightInset - layout.width;
+  const y = position.startsWith('top') ? topInset : frame.height - bottomInset - layout.height;
   return [x, y];
 }
 
-export function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void {
+export function drawAttribution(
+  frame: Frame,
+  items: readonly AttributionItem[],
+): { x: number; y: number; width: number; height: number } | undefined {
   const { entries, options } = splitItems(items);
   if (entries.length === 0) {
-    return;
+    return undefined;
   }
   const style = creditStyle(frame, options);
   const margin = options.margin ?? ATTRIBUTION_MARGIN;
@@ -267,4 +275,5 @@ export function drawAttribution(frame: Frame, items: readonly AttributionItem[])
   const layout = measureFitBox(frame, content, fitOptions);
   const [x, y] = creditOrigin(frame, options, layout, margin);
   drawFitBox(frame, [x, y], content, fitOptions);
+  return { x, y, width: layout.width, height: layout.height };
 }

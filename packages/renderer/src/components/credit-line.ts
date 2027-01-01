@@ -1,6 +1,7 @@
 /** @layout Credit line component: design-bound attribution text with optional plate */
 
 import type { AttributionOptions } from '../draw/attribution.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import type { SlotName } from '../scene/slots.ts';
 import type { Component } from './types.ts';
 
@@ -18,12 +19,14 @@ export const creditLine: Component<CreditLineProps> = ({ frame, design }, props)
       ...(props.licence === undefined ? {} : { licence: props.licence }),
     });
   }
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
-    frame.drawCredits({
+    footprint = frame.drawCredits({
       fontSize: design.type.role.credit.fontSize,
       color: design.colour.role.credit,
       ...(props.slot === undefined ? {} : { slot: props.slot }),
       ...props.options,
     });
   });
+  return footprint;
 };

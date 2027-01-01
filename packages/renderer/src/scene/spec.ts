@@ -15,6 +15,10 @@ import {
 
 export type FilmDuration = number | { readonly beat: string; readonly plus?: number };
 
+export type WithDesign<T extends VideoSpec = VideoSpec> = T & {
+  readonly design: DesignSystem;
+};
+
 export interface FilmSpec {
   readonly name: string;
   readonly design: DesignSystem;
@@ -36,7 +40,7 @@ function durationSeconds(duration: FilmDuration, beats: MarkerSource, name: stri
   return resolveMarkerTime(duration.beat, beats, name) + (duration.plus ?? 0);
 }
 
-export function film(spec: FilmSpec): VideoSpec {
+export function film(spec: FilmSpec): WithDesign<VideoSpec> {
   const width = spec.width ?? 1920;
   const height = spec.height ?? 1080;
   const template = spec.template ?? { kind: 'route' };
@@ -62,7 +66,7 @@ export function film(spec: FilmSpec): VideoSpec {
         attribution: compiled.attribution,
         camera: [...compiled.camera],
         render: compiled.render,
-      });
+      }) as WithDesign<VideoSpec>;
     }
   }
 }

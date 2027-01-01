@@ -9,6 +9,7 @@ import type { TextRunRecord } from '../core/canvas-probe.ts';
 import type { LabelRecord, TimeRefUse } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
 import { dataStorePathForPathname } from '../data-store.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import { browserBundleSource, buildBrowserBundle, sceneBaseDir } from './browser-bundle.ts';
 import {
   type Cdp,
@@ -58,6 +59,7 @@ export interface FrameProbeMeta {
   smallText?: { text: string; size: number }[];
   runtime?: FrameRuntimeInfo;
   determinism?: boolean;
+  layout?: readonly LayoutFootprint[];
 }
 
 export interface FrameProbeResult extends FrameProbeMeta {
