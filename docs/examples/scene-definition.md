@@ -17,7 +17,14 @@ bun packages/renderer/src/host/cli.ts examples/scene-definition.ts --still 1
 /** @layout Example: lazy defineScene with typed data loaders and marker-timed video */
 
 import { loadWorldMap } from '@video/data';
-import { defineScene, scene, timeline, video, worldLayer } from '@video/renderer';
+import {
+  defineScene,
+  type GeoJSONFeature,
+  scene,
+  timeline,
+  video,
+  worldLayer,
+} from '@video/renderer';
 
 export const title = 'Lazy scene definitions';
 export const summary =
@@ -25,6 +32,8 @@ export const summary =
 
 const cues = timeline({ intro: 0, focus: 0.7, outro: 3.4 });
 const HIGHLIGHT = new Set(['826', '250', '380']);
+const highlightStyle = (feature: GeoJSONFeature) =>
+  HIGHLIGHT.has(String(feature.id)) ? { fill: '#2c4d7a' } : undefined;
 
 export default defineScene({
   name: 'scene-definition',
@@ -48,8 +57,7 @@ export default defineScene({
             fill: f.theme.land,
             stroke: f.theme.border,
             width: 1,
-            featureStyle: (feature) =>
-              HIGHLIGHT.has(String(feature.id)) ? { fill: '#2c4d7a' } : undefined,
+            featureStyle: highlightStyle,
           }),
         }),
         scene({ in: 0.2, out: 'outro', fadeIn: 0.4, fadeOut: 0.4 }, (f) =>

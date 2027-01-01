@@ -137,6 +137,7 @@ const REGIONS: GeoJSONFeatureCollection = {
 };
 const REGION_VALUES = { R1: 12, R2: 28, R3: 45, R4: 63, R5: 51, R6: 77, R7: 86, R8: 100 };
 const GRADIENT = colorScale(STOPS, [0, 100]);
+const REGION_STYLE = choroplethStyle(REGION_VALUES, { key: 'name', scale: GRADIENT });
 
 export default video({
   name: 'charts',
@@ -269,7 +270,7 @@ export default video({
       'map',
       'outro',
       (f) => {
-        f.geo(REGIONS, choroplethStyle(REGION_VALUES, { key: 'name', scale: GRADIENT }));
+        f.geo(REGIONS, REGION_STYLE);
         f.text('choroplethStyle + colorScale', 896, 28, {
           size: 20,
           align: 'right',

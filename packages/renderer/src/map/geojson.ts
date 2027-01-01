@@ -54,6 +54,7 @@ export interface GeoJSONLod {
 export interface GeoJSONStyle extends ShapeStyle {
   camera?: Camera;
   featureStyle?: (feature: GeoJSONFeature, index: number) => ShapeStyle | undefined;
+  cacheKey?: string | number;
   radius?: number;
   cull?: boolean;
   cullMargin?: number;
@@ -834,8 +835,16 @@ function storePlan(
   }
 }
 
-function getPlan(data: GeoJSON, baseStyle: ShapeStyle, featureStyle?: FeatureStyle): CompiledPlan {
-  const baseKey = styleKey(baseStyle);
+function getPlan(
+  data: GeoJSON,
+  baseStyle: ShapeStyle,
+  featureStyle?: FeatureStyle,
+  cacheKey?: string | number,
+): CompiledPlan {
+  const baseKey =
+    cacheKey === undefined
+      ? styleKey(baseStyle)
+      : `${styleKey(baseStyle)}\u0003${String(cacheKey)}`;
   const plans = plansFor(data);
   const existing = featureStyle ? plans.styled.get(featureStyle) : plans.plain;
   if (existing && existing.baseKey === baseKey) {
@@ -1700,9 +1709,18 @@ export function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {
   if (isAttributed(data)) {
     frame.credit(data);
   }
-  const { camera: styleCamera, featureStyle, radius, cull, cullMargin, lod, ...rest } = style;
+  const {
+    camera: styleCamera,
+    featureStyle,
+    cacheKey,
+    radius,
+    cull,
+    cullMargin,
+    lod,
+    ...rest
+  } = style;
   const camera = styleCamera ?? frame.camera;
-  const plan = getPlan(data, toShapeStyle(rest), featureStyle);
+  const plan = getPlan(data, toShapeStyle(rest), featureStyle, cacheKey);
   const zoom = camera.zoom;
   const pointMargin = plan.hasPoints ? (radius ?? 6) : 0;
   const margin = (cullMargin ?? 2) + plan.marginPx + pointMargin;

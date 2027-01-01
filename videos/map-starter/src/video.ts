@@ -1,7 +1,15 @@
 /** @layout Reference map scene: defineScene, world map, camera track, route, markers */
 
 import { loadWorldMap } from '@video/data';
-import { defineScene, type Frame, resolveColour, scene, timeline, video } from '@video/renderer';
+import {
+  defineScene,
+  type Frame,
+  type GeoJSONFeature,
+  resolveColour,
+  scene,
+  timeline,
+  video,
+} from '@video/renderer';
 
 import { design } from './design.ts';
 
@@ -27,24 +35,26 @@ const highlighted = new Set(['826', '250', '380']); // UK, France, Italy
 
 type World = Awaited<ReturnType<typeof loadWorldMap>>;
 
-function drawWorld(f: Frame, countries: World['countries'], borders: World['borders']): void {
-  const { theme } = f;
-  f.clear(theme.water);
-  f.grid({ step: 15, alpha: 0.45, labels: true });
-  const geo = design.components.geo!;
-  f.geo(countries, {
-    fill: theme.land,
-    stroke: theme.border,
-    width: geo.borderWidth,
-    featureStyle: (feat) =>
-      highlighted.has(String(feat.id))
-        ? {
-            fill: resolveColour(design, 'line.highlight'),
-            alpha: 0.7 + 0.3 * f.tween('zoomEurope', 1),
-          }
-        : undefined,
-  });
-  f.geo(borders, { stroke: theme.border, width: geo.strokeWidth, alpha: 0.8 });
+function worldDraw(countries: World['countries'], borders: World['borders']): (f: Frame) => void {
+  const highlightFill = resolveColour(design, 'line.highlight');
+  let highlightAlpha = 0.7;
+  const highlightStyle = (feat: GeoJSONFeature) =>
+    highlighted.has(String(feat.id)) ? { fill: highlightFill, alpha: highlightAlpha } : undefined;
+  return (f) => {
+    const { theme } = f;
+    f.clear(theme.water);
+    f.grid({ step: 15, alpha: 0.45, labels: true });
+    const geo = design.components.geo!;
+    highlightAlpha = 0.7 + 0.3 * f.tween('zoomEurope', 1);
+    f.geo(countries, {
+      fill: theme.land,
+      stroke: theme.border,
+      width: geo.borderWidth,
+      featureStyle: highlightStyle,
+      cacheKey: highlightAlpha,
+    });
+    f.geo(borders, { stroke: theme.border, width: geo.strokeWidth, alpha: 0.8 });
+  };
 }
 
 function drawTitle(f: Frame): void {
@@ -90,6 +100,7 @@ export default defineScene({
   data: { world: () => loadWorldMap() },
   build: ({ world }) => {
     const { borders, countries } = world;
+    const drawWorld = worldDraw(countries, borders);
     return video({
       markers: cues,
       duration: cues.end(1.8), // 10.2 + 1.8 = 12s, same visual duration
@@ -103,7 +114,7 @@ export default defineScene({
       ],
       design,
       render: [
-        (f) => drawWorld(f, countries, borders),
+        drawWorld,
         scene({ in: 0.2, out: 'zoomEurope', fadeIn: 0.8, fadeOut: 0.7 }, drawTitle),
         scene({ in: 'drawRoute', out: 'outro', fadeIn: 0.4, fadeOut: 0.8 }, drawRoute),
         scene({ in: cues.showCities - 0.1, out: 'outro', fadeIn: 0.3, fadeOut: 0.8 }, drawCities),

@@ -1175,15 +1175,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geojson.ts`
 
-- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1699)
-- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1890)
+- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1708)
+- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1908)
 - `type GeoJSON` — [src](../../packages/renderer/src/map/geojson.ts#L46)
 - `interface GeoJSONFeature` — [src](../../packages/renderer/src/map/geojson.ts#L34)
 - `interface GeoJSONFeatureCollection` — [src](../../packages/renderer/src/map/geojson.ts#L41)
 - `type GeoJSONGeometry` — [src](../../packages/renderer/src/map/geojson.ts#L25)
 - `interface GeoJSONLod` — [src](../../packages/renderer/src/map/geojson.ts#L48)
 - `interface GeoJSONStyle` — [src](../../packages/renderer/src/map/geojson.ts#L54)
-- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1717)
+- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1735)
 - `type Position` — [src](../../packages/renderer/src/map/geojson.ts#L24)
 
 ### `packages/renderer/src/map/geology-story.ts`
@@ -1275,28 +1275,28 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/map/osm.ts`
 
 - `function asGeoJSON(data: unknown): GeoJSON` — [src](../../packages/renderer/src/map/osm.ts#L135)
-- `interface BakedBasemap` — [src](../../packages/renderer/src/map/osm.ts#L662)
-- `interface BakedBasemapOptions` — [src](../../packages/renderer/src/map/osm.ts#L655)
-- `interface BakedOsmBasemap` — [src](../../packages/renderer/src/map/osm.ts#L356)
-- `function bakeOsmBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakeOsmOptions = {}): BakedOsmBasemap | undefined` — [src](../../packages/renderer/src/map/osm.ts#L584)
-- `interface BakeOsmOptions` — [src](../../packages/renderer/src/map/osm.ts#L365)
-- `interface BasemapPlace` — [src](../../packages/renderer/src/map/osm.ts#L869)
-- `interface BasemapScale` — [src](../../packages/renderer/src/map/osm.ts#L859)
-- `interface BasemapScaleFade` — [src](../../packages/renderer/src/map/osm.ts#L854)
-- `function createBakedBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakedBasemapOptions = {}): BakedBasemap` — [src](../../packages/renderer/src/map/osm.ts#L823)
-- `function drawOsm( frame: Frame, data: GeoJSONFeatureCollection, options: OsmOptions = {}): void` — [src](../../packages/renderer/src/map/osm.ts#L336)
-- `function drawPoints( frame: Frame, locations: readonly LonLat[], options: PointsOptions = {}): Vec2[]` — [src](../../packages/renderer/src/map/osm.ts#L1209)
-- `function multiScaleBasemap<K extends string = string>( options: MultiScaleBasemapOptions<K>): MultiScaleBasemap<K>` — [src](../../packages/renderer/src/map/osm.ts#L1136)
-- `interface MultiScaleBasemap` — [src](../../packages/renderer/src/map/osm.ts#L887)
-- `interface MultiScaleBasemapOptions` — [src](../../packages/renderer/src/map/osm.ts#L879)
-- `type MultiScaleBasemapShared` — [src](../../packages/renderer/src/map/osm.ts#L874)
+- `interface BakedBasemap` — [src](../../packages/renderer/src/map/osm.ts#L676)
+- `interface BakedBasemapOptions` — [src](../../packages/renderer/src/map/osm.ts#L669)
+- `interface BakedOsmBasemap` — [src](../../packages/renderer/src/map/osm.ts#L366)
+- `function bakeOsmBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakeOsmOptions = {}): BakedOsmBasemap | undefined` — [src](../../packages/renderer/src/map/osm.ts#L598)
+- `interface BakeOsmOptions` — [src](../../packages/renderer/src/map/osm.ts#L375)
+- `interface BasemapPlace` — [src](../../packages/renderer/src/map/osm.ts#L883)
+- `interface BasemapScale` — [src](../../packages/renderer/src/map/osm.ts#L873)
+- `interface BasemapScaleFade` — [src](../../packages/renderer/src/map/osm.ts#L868)
+- `function createBakedBasemap( bbox: GeoBounds, data: GeoJSONFeatureCollection, options: BakedBasemapOptions = {}): BakedBasemap` — [src](../../packages/renderer/src/map/osm.ts#L837)
+- `function drawOsm( frame: Frame, data: GeoJSONFeatureCollection, options: OsmOptions = {}): void` — [src](../../packages/renderer/src/map/osm.ts#L346)
+- `function drawPoints( frame: Frame, locations: readonly LonLat[], options: PointsOptions = {}): Vec2[]` — [src](../../packages/renderer/src/map/osm.ts#L1223)
+- `function multiScaleBasemap<K extends string = string>( options: MultiScaleBasemapOptions<K>): MultiScaleBasemap<K>` — [src](../../packages/renderer/src/map/osm.ts#L1150)
+- `interface MultiScaleBasemap` — [src](../../packages/renderer/src/map/osm.ts#L901)
+- `interface MultiScaleBasemapOptions` — [src](../../packages/renderer/src/map/osm.ts#L893)
+- `type MultiScaleBasemapShared` — [src](../../packages/renderer/src/map/osm.ts#L888)
 - `const OSM_LAYERS` — [src](../../packages/renderer/src/map/osm.ts#L38)
 - `const OSM_LOD` — [src](../../packages/renderer/src/map/osm.ts#L52)
 - `const OSM_STYLES` — [src](../../packages/renderer/src/map/osm.ts#L61)
 - `type OsmLayer` — [src](../../packages/renderer/src/map/osm.ts#L49)
 - `interface OsmOptions` — [src](../../packages/renderer/src/map/osm.ts#L157)
 - `type OsmVariant` — [src](../../packages/renderer/src/map/osm.ts#L50)
-- `interface PointsOptions` — [src](../../packages/renderer/src/map/osm.ts#L1161)
+- `interface PointsOptions` — [src](../../packages/renderer/src/map/osm.ts#L1175)
 
 ### `packages/renderer/src/map/overlay.ts`
 

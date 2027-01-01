@@ -172,24 +172,30 @@ function isOsmLayer(layer: unknown): layer is OsmLayer {
 function osmFeatureStyle(
   feature: GeoJSONFeature,
   palette: Record<OsmLayer, ShapeStyle>,
-  options: OsmOptions,
+  layers: readonly OsmLayer[] | undefined,
+  styles: OsmOptions['styles'],
 ): ShapeStyle | undefined {
   const layer = feature.properties?.layer;
   if (!isOsmLayer(layer)) {
     return undefined;
   }
-  if (options.layers && !options.layers.includes(layer)) {
+  if (layers && !layers.includes(layer)) {
     return undefined;
   }
   const base = palette[layer];
-  const override = options.styles?.[layer];
+  const override = styles?.[layer];
   return override ? { ...base, ...override } : base;
 }
 
 type FeatureStyleFn = (feature: GeoJSONFeature) => ShapeStyle | undefined;
 
+interface CachedOsmFeatureStyle {
+  style: FeatureStyleFn;
+  styles: OsmOptions['styles'];
+}
+
 const validatedOsm = new WeakMap<object, GeoJSON>();
-const osmFeatureStyles = new WeakMap<object, Map<string, FeatureStyleFn>>();
+const osmFeatureStyles = new WeakMap<object, Map<string, CachedOsmFeatureStyle>>();
 
 function osmGeoJSON(data: unknown): GeoJSON {
   if (typeof data !== 'object' || data === null) {
@@ -245,17 +251,16 @@ function osmOptionsKey(options: OsmOptions): string {
   ]);
 }
 
-function copyOsmOptions(options: OsmOptions): OsmOptions {
-  const styles = options.styles
-    ? Object.fromEntries(
-        Object.entries(options.styles).map(([layer, style]) => [layer, { ...style }]),
-      )
+function osmStyleKey(options: OsmOptions): string {
+  return JSON.stringify([options.variant ?? 'dark', options.layers ?? null]);
+}
+
+function copyOsmStyles(styles: OsmOptions['styles']): OsmOptions['styles'] {
+  return styles
+    ? (Object.fromEntries(
+        Object.entries(styles).map(([layer, style]) => [layer, { ...style }]),
+      ) as OsmOptions['styles'])
     : undefined;
-  return {
-    variant: options.variant,
-    layers: options.layers ? [...options.layers] : undefined,
-    styles: styles as OsmOptions['styles'],
-  };
 }
 
 function cachedOsmFeatureStyle(
@@ -263,7 +268,7 @@ function cachedOsmFeatureStyle(
   palette: Record<OsmLayer, ShapeStyle>,
   options: OsmOptions,
   key: string,
-): FeatureStyleFn {
+): CachedOsmFeatureStyle {
   let byKey = osmFeatureStyles.get(data);
   if (!byKey) {
     byKey = new Map();
@@ -273,10 +278,13 @@ function cachedOsmFeatureStyle(
   if (existing) {
     return existing;
   }
-  const normalized = copyOsmOptions(options);
-  const style = (feature: GeoJSONFeature) => osmFeatureStyle(feature, palette, normalized);
-  byKey.set(key, style);
-  return style;
+  const layers = options.layers ? [...options.layers] : undefined;
+  const cached: CachedOsmFeatureStyle = {
+    styles: undefined,
+    style: (feature: GeoJSONFeature) => osmFeatureStyle(feature, palette, layers, cached.styles),
+  };
+  byKey.set(key, cached);
+  return cached;
 }
 
 function mergeOsmStyles(
@@ -315,14 +323,16 @@ function drawOsmLayer(frame: Frame, geo: GeoJSON, options: OsmOptions): void {
   const variant = resolved.variant ?? 'dark';
   const palette = OSM_STYLES[variant];
   const optionsKey = osmOptionsKey(resolved);
-  const featureStyle = cachedOsmFeatureStyle(geo, palette, resolved, optionsKey);
+  const cached = cachedOsmFeatureStyle(geo, palette, resolved, osmStyleKey(resolved));
+  cached.styles = copyOsmStyles(resolved.styles);
   const camera = resolved.camera ?? frame.camera;
   const lod = osmLod(resolved);
   const key = `osm|${dataId(geo)}|${optionsKey}`;
   const draw = (layer: Frame) =>
     drawGeoJSON(layer, geo, {
       camera,
-      featureStyle,
+      featureStyle: cached.style,
+      cacheKey: optionsKey,
       cull: resolved.cull,
       cullMargin: resolved.cullMargin,
       lod,
@@ -533,6 +543,7 @@ interface BakedOsmDraw {
   geo: GeoJSON;
   camera: Camera;
   featureStyle: FeatureStyleFn;
+  cacheKey: string;
   lod: GeoJSONLod | undefined;
 }
 
@@ -546,6 +557,7 @@ function drawBakedOsm(draw: BakedOsmDraw): void {
   drawGeoJSON(frame, draw.geo, {
     camera: draw.camera,
     featureStyle: draw.featureStyle,
+    cacheKey: draw.cacheKey,
     cull: false,
     lod: draw.lod,
   });
@@ -569,13 +581,15 @@ function paintBakedOsm(paint: BakedPaint): void {
   }
   const strokeScale = bakeZoom / targetZoom;
   const palette = OSM_STYLES[options.variant ?? 'dark'];
-  const baseStyle = cachedOsmFeatureStyle(geo, palette, options, osmOptionsKey(options));
+  const cached = cachedOsmFeatureStyle(geo, palette, options, osmStyleKey(options));
+  cached.styles = copyOsmStyles(options.styles);
   drawBakedOsm({
     surface,
     size,
     geo,
     camera: bakeCamera(bounds, bakeZoom),
-    featureStyle: scaledFeatureStyle(baseStyle, strokeScale),
+    featureStyle: scaledFeatureStyle(cached.style, strokeScale),
+    cacheKey: osmOptionsKey(options),
     lod: bakeLod(options, strokeScale),
   });
   applyEdgeFade(surface, size, resolveEdgeFade(options.edgeFade));

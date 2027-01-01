@@ -16,6 +16,7 @@ export const summary =
 const cues = timeline({ open: 0, push: 0.4, regions: 1.4, labels: 1.6, outro: 4.2 });
 const PARIS: [number, number] = [2.3522, 48.8566];
 const NEW_YORK: [number, number] = [-74.006, 40.7128];
+const ROUTE: [number, number][] = [PARIS, NEW_YORK];
 const STOPS: [string, [number, number]][] = [
   ['Louvre', [2.3376, 48.8606]],
   ['Notre-Dame', [2.3499, 48.853]],
@@ -102,7 +103,7 @@ export default video({
         outline: true,
       }),
     (f) =>
-      f.route([PARIS, NEW_YORK], {
+      f.route(ROUTE, {
         curve: 'greatCircle',
         progress: f.tween('push', 1.6),
         width: 4,
