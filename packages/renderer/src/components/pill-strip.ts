@@ -83,21 +83,6 @@ function pillStyle(design: DesignSystem, scale: number): PillStripStyle {
   };
 }
 
-export interface PillStripGeometry {
-  readonly pillRadius: number;
-  readonly cardPadding: number;
-  readonly cardRadius: number;
-}
-
-export function pillStripGeometry(design: DesignSystem, scale = 1): PillStripGeometry {
-  const style = pillStyle(design, scale);
-  return {
-    pillRadius: style.pillRadius,
-    cardPadding: style.cardPadding,
-    cardRadius: concentricRadius(style.pillRadius, style.cardPadding),
-  };
-}
-
 function resolveEntries(
   design: DesignSystem,
   lines: PillStripProps['lines'],

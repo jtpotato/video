@@ -105,7 +105,6 @@ function checkProjection(view: EarthView): void {
     const point = projectEarth(lonLat, view);
     const normal = earthLonLatToNormal(view, lonLat);
     const facing = dot(normal, [eye[0] - normal[0], eye[1] - normal[1], eye[2] - normal[2]]);
-    expect(point.visible).toBe(normal[2] > 1 / view.distance);
     expect(point.visible).toBe(facing > 0);
     checkVisiblePoint(view, lonLat);
   }

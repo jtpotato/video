@@ -228,7 +228,7 @@ function drawPrimaryPeak(draw: PeakDraw, box: LabelBox): LabelBox | undefined {
       gap: 6 * scale,
       primaryStyle: { fontSize: layout.primary },
       secondaryStyle: { fontSize: layout.secondary, letterSpacing: 2.6 * scale },
-      plate: { radius: 16 * scale, shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
+      plate: { shadowBlur: 16 * scale, shadowOffsetY: 5 * scale },
       recordLabel: false,
     },
   );

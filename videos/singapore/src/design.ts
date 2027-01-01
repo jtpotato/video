@@ -26,6 +26,10 @@ const EXIT = '#f7c948';
 const CODE_INK = '#3c444f';
 const SANS = '"Noto Sans", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
+const LABEL_INNER_RADIUS = 8;
+const LABEL_PAD_Y = 14;
+const PLATE_INNER_RADIUS = 8;
+const PLATE_PAD = 8;
 
 export const design = defineDesignSystem({
   name: 'singapore-lta-wayfinding',
@@ -117,10 +121,10 @@ export const design = defineDesignSystem({
         letterSpacing: 1.2,
       },
       paddingX: 22,
-      paddingY: 14,
+      paddingY: LABEL_PAD_Y,
       gap: 4,
       plate: {
-        radius: concentricRadius(8, 14),
+        radius: concentricRadius(LABEL_INNER_RADIUS, LABEL_PAD_Y),
         blur: 16,
         tint: '#ffffff',
         tintAlpha: 0.72,
@@ -132,7 +136,7 @@ export const design = defineDesignSystem({
       },
     },
     plate: {
-      radius: concentricRadius(8, 8),
+      radius: concentricRadius(PLATE_INNER_RADIUS, PLATE_PAD),
       blur: 16,
       tint: '#ffffff',
       tintAlpha: 0.72,

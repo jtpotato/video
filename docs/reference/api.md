@@ -44,13 +44,11 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
-- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L166)
-- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L125)
+- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L151)
+- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L110)
 - `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L47)
-- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L194)
+- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L179)
 - `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L12)
-- `function pillStripGeometry(design: DesignSystem, scale = 1): PillStripGeometry` — [src](../../packages/renderer/src/components/pill-strip.ts#L92)
-- `interface PillStripGeometry` — [src](../../packages/renderer/src/components/pill-strip.ts#L86)
 - `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L23)
 - `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L17)
 
@@ -551,7 +549,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/print.ts`
 
-- `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L21)
+- `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L25)
 
 ### `packages/renderer/src/design/types.ts`
 

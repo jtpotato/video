@@ -185,12 +185,12 @@ function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height
 function plateOptions(options: PlaceLabelOptions, scale: number, frame: Frame): PlateOptions {
   const { padY } = labelPadding(frame, options, scale);
   return {
-    radius: concentricRadius(8 * scale, padY),
     shadowColor: 'rgba(28, 36, 48, 0.18)',
     shadowBlur: 16 * scale,
     shadowOffsetY: 5 * scale,
     ...frame.design?.components.label.plate,
     ...options.plate,
+    radius: concentricRadius(8 * scale, padY),
   };
 }
 
