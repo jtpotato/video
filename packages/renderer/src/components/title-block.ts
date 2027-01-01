@@ -4,12 +4,14 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { DesignSystem } from '../design/types.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { type SlotName, slotPlacement } from '../scene/slots.ts';
 import type { Component } from './types.ts';
 
 export interface TitleBlockProps {
   readonly eyebrow: string;
   readonly title: string;
   readonly at?: Vec2;
+  readonly slot?: SlotName;
   readonly scale?: number;
 }
 
@@ -38,10 +40,17 @@ function drawTitleBlock(
   props: TitleBlockProps,
   factor: number,
 ): void {
-  const [x, y] = props.at ?? defaultAt(frame, design);
   const eyebrow = scaledStyle(design.type.role.eyebrow, factor);
   const display = scaledStyle(design.type.role.display, factor);
   const eyebrowSize = eyebrow.fontSize ?? 22;
+  const placed =
+    props.slot === undefined
+      ? undefined
+      : slotPlacement(design, frame.size, props.slot, {
+          width: RULE_WIDTH * factor,
+          height: EYEBROW_GAP * factor + eyebrowSize * 1.9 + (display.fontSize ?? 56) * factor,
+        });
+  const [x, y] = props.at ?? (placed ? [placed.x, placed.y] : defaultAt(frame, design));
   frame.rect([x, y, TICK_WIDTH * factor, TICK_HEIGHT * factor], {
     fill: design.colour.role.accent,
   });

@@ -12,12 +12,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/credit-line.ts`
 
-- `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L12)
-- `interface CreditLineProps` — [src](../../packages/renderer/src/components/credit-line.ts#L6)
+- `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L14)
+- `interface CreditLineProps` — [src](../../packages/renderer/src/components/credit-line.ts#L7)
 
 ### `packages/renderer/src/components/featured-callout.ts`
 
-- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L124)
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L123)
 - `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L12)
 
 ### `packages/renderer/src/components/index.ts`
@@ -45,13 +45,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
-- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L151)
-- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L110)
-- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L47)
-- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L179)
-- `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L12)
-- `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L23)
-- `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L17)
+- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L146)
+- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L111)
+- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L48)
+- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L174)
+- `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L13)
+- `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L24)
+- `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L18)
 
 ### `packages/renderer/src/components/pin.ts`
 
@@ -94,8 +94,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/title-block.ts`
 
-- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L64)
-- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L9)
+- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L73)
+- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L10)
 
 ### `packages/renderer/src/components/track.ts`
 
@@ -544,44 +544,60 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/define.ts`
 
-- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L74)
-- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L113)
+- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L106)
+- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L145)
 
 ### `packages/renderer/src/design/print.ts`
 
 - `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L25)
 
+### `packages/renderer/src/design/tokens.ts`
+
+- `type ColourToken` — [src](../../packages/renderer/src/design/tokens.ts#L25)
+- `type DesignToken` — [src](../../packages/renderer/src/design/tokens.ts#L27)
+- `type RadiusToken` — [src](../../packages/renderer/src/design/tokens.ts#L23)
+- `function resolveColour(design: DesignSystem, token: ColourToken): string` — [src](../../packages/renderer/src/design/tokens.ts#L56)
+- `function resolveRadius(design: DesignSystem, token: RadiusToken | RadiusStep): number` — [src](../../packages/renderer/src/design/tokens.ts#L38)
+- `function resolveSpace(design: DesignSystem, token: SpaceToken | SpaceStep): number` — [src](../../packages/renderer/src/design/tokens.ts#L29)
+- `function resolveText(design: DesignSystem, token: TextToken | DesignTypeRole): TextStyle` — [src](../../packages/renderer/src/design/tokens.ts#L47)
+- `const SPACE_SCALE` — [src](../../packages/renderer/src/design/tokens.ts#L12)
+- `type SpaceToken` — [src](../../packages/renderer/src/design/tokens.ts#L22)
+- `type TextToken` — [src](../../packages/renderer/src/design/tokens.ts#L24)
+
 ### `packages/renderer/src/design/types.ts`
 
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L99)
-- `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L45)
-- `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L25)
-- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L78)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L94)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L125)
-- `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L52)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L88)
-- `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L70)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L112)
-- `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L65)
-- `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L58)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L100)
+- `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L46)
+- `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L79)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L95)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L127)
+- `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L53)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L89)
+- `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
+- `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L71)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L113)
+- `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L66)
+- `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L59)
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
-- `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L50)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L107)
+- `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L51)
+- `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L108)
+- `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`
 
-- `function attachSources<T extends Draw>( layer: T, sources: readonly (unknown | undefined)[] = []): T & SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L112)
-- `interface AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L34)
-- `interface Attribution` — [src](../../packages/renderer/src/draw/attribution.ts#L8)
-- `const ATTRIBUTION_STRIP` — [src](../../packages/renderer/src/draw/attribution.ts#L16)
-- `type AttributionItem` — [src](../../packages/renderer/src/draw/attribution.ts#L38)
-- `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L20)
-- `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L14)
-- `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L88)
-- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L237)
-- `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L41)
-- `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L94)
+- `function attachSources<T extends Draw>( layer: T, sources: readonly (unknown | undefined)[] = []): T & SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L115)
+- `interface AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L37)
+- `interface Attribution` — [src](../../packages/renderer/src/draw/attribution.ts#L10)
+- `const ATTRIBUTION_STRIP` — [src](../../packages/renderer/src/draw/attribution.ts#L18)
+- `type AttributionItem` — [src](../../packages/renderer/src/draw/attribution.ts#L41)
+- `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L22)
+- `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L16)
+- `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L91)
+- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L256)
+- `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L44)
+- `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L97)
 
 ### `packages/renderer/src/draw/blur.ts`
 
@@ -1372,6 +1388,35 @@ Entry: `packages/renderer/src/index.ts`
 - `interface LabelPlateOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L170)
 - `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L135)
 - `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L82)
+
+### `packages/renderer/src/scene/slots.ts`
+
+- `const SLOT_NAMES` — [src](../../packages/renderer/src/scene/slots.ts#L7)
+- `function slotInsets(design: DesignSystem): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L32)
+- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L27)
+- `type SlotName` — [src](../../packages/renderer/src/scene/slots.ts#L19)
+- `function slotPlacement( design: DesignSystem, frame: Size, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L54)
+- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L21)
+- `function slotPoint(design: DesignSystem, frame: Size, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L76)
+
+### `packages/renderer/src/scene/spec.ts`
+
+- `function film(spec: FilmSpec): VideoSpec` — [src](../../packages/renderer/src/scene/spec.ts#L39)
+- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L16)
+- `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L18)
+
+### `packages/renderer/src/scene/templates/route.ts`
+
+- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L267)
+- `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L75)
+- `type HudSlot` — [src](../../packages/renderer/src/scene/templates/route.ts#L82)
+- `interface RouteBasemapContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L35)
+- `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L87)
+- `interface RouteContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L63)
+- `interface RouteJourneyContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L52)
+- `interface RouteLineContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L45)
+- `interface RouteStationContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L39)
+- `interface RouteTemplate` — [src](../../packages/renderer/src/scene/templates/route.ts#L69)
 
 ## `@video/renderer/data-store`
 

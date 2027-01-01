@@ -94,20 +94,25 @@ export const design = defineDesignSystem({
     family: { text: SANS, mono: MONO },
     role: {
       display: { fontSize: 68, weight: 800, fontFamily: SANS, color: INK, letterSpacing: -0.5 },
-      title: { fontSize: 84, weight: 800, fontFamily: SANS, color: INK, letterSpacing: -1 },
-      eyebrow: { fontSize: 22, weight: 700, fontFamily: MONO, color: MUTED, letterSpacing: 3 },
-      caption: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
-      labelPrimary: { fontSize: 38, weight: 700, fontFamily: SANS, color: INK },
-      labelSecondary: {
+      h1: { fontSize: 84, weight: 800, fontFamily: SANS, color: INK, letterSpacing: -1 },
+      h2: { fontSize: 38, weight: 700, fontFamily: SANS, color: INK },
+      h3: { fontSize: 30, weight: 700, fontFamily: SANS, color: INK },
+      body: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
+      caption: {
         fontSize: 24,
         weight: 500,
         fontFamily: MONO,
         color: MUTED,
         letterSpacing: 1.2,
       },
+      eyebrow: { fontSize: 22, weight: 700, fontFamily: MONO, color: MUTED, letterSpacing: 3 },
       code: { fontSize: 24, weight: 700, fontFamily: MONO, color: INK },
       credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: '#3a424e' },
     },
+  },
+  scale: {
+    space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
+    radius: { sm: 8, md: 14, lg: 22, full: 9999 },
   },
   space: { base: 8, margin: 48, gutter: 16, platePadding: [22, 14], ruleHeight: 2 },
   components: {

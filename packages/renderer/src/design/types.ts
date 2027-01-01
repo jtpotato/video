@@ -13,14 +13,15 @@ import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle, TrackCasing } from '../map/transit.ts';
 
 export type DesignTypeRole =
-  | 'display'
-  | 'title'
-  | 'eyebrow'
-  | 'caption'
-  | 'labelPrimary'
-  | 'labelSecondary'
-  | 'code'
-  | 'credit';
+  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit';
+
+export type SpaceStep = 1 | 2 | 3 | 4 | 6 | 8 | 12;
+export type RadiusStep = 'sm' | 'md' | 'lg' | 'full';
+
+export interface DesignScale {
+  space: Readonly<Record<SpaceStep, number>>;
+  radius: Readonly<Record<RadiusStep, number>>;
+}
 
 export interface DesignColourRoles {
   canvas: string;
@@ -114,6 +115,7 @@ export interface DesignSystem {
   colour: DesignColour;
   map: DesignMap;
   type: DesignType;
+  scale: DesignScale;
   space: DesignSpace;
   components: DesignComponents;
   motion: DesignMotion;

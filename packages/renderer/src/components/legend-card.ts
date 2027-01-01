@@ -56,7 +56,7 @@ function rowContent(frame: Frame, design: DesignSystem, row: LegendRow, factor: 
     { text: row.label, style: label },
     {
       text: row.value,
-      style: scaledStyle(design.type.role.labelSecondary, factor),
+      style: scaledStyle(design.type.role.caption, factor),
       gap: VALUE_GAP * factor,
     },
   ];

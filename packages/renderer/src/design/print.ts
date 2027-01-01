@@ -61,20 +61,25 @@ export const printDesign: DesignSystem = defineDesignSystem({
     family: { display: SANS, text: SANS, korean: KOREAN, mono: MONO },
     role: {
       display: { fontSize: 56, weight: 800, fontFamily: SANS, color: INK },
-      title: { fontSize: 84, weight: 800, fontFamily: SANS, color: INK },
-      eyebrow: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
-      caption: { fontSize: 36, weight: 500, fontFamily: SANS, color: MUTED },
-      labelPrimary: { fontSize: 40, weight: 800, fontFamily: KOREAN, color: INK },
-      labelSecondary: {
+      h1: { fontSize: 84, weight: 800, fontFamily: SANS, color: INK },
+      h2: { fontSize: 40, weight: 800, fontFamily: KOREAN, color: INK },
+      h3: { fontSize: 30, weight: 700, fontFamily: SANS, color: INK },
+      body: { fontSize: 36, weight: 500, fontFamily: SANS, color: MUTED },
+      caption: {
         fontSize: 22,
         weight: 500,
         fontFamily: SANS,
         color: MUTED,
         letterSpacing: 2.6,
       },
+      eyebrow: { fontSize: 26, weight: 500, fontFamily: SANS, color: MUTED },
       code: { fontSize: 20, weight: 600, fontFamily: MONO, color: INK },
       credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: INK },
     },
+  },
+  scale: {
+    space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
+    radius: { sm: 8, md: 14, lg: 22, full: 9999 },
   },
   space: { base: 8, margin: 56, gutter: 16, platePadding: [26, 16], ruleHeight: 1 },
   components: {

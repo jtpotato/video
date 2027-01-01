@@ -100,6 +100,7 @@ video/
 │   │   ├── earthquakes.md
 │   │   ├── effects.md
 │   │   ├── extrude.md
+│   │   ├── film-spec.md
 │   │   ├── film-text.md
 │   │   ├── film-webgl.md
 │   │   ├── globe.md
@@ -138,6 +139,7 @@ video/
 │   ├── earthquakes.ts                           # Example: quake rows and quakePoints() drawn as magnitude-scaled ripples on the world map
 │   ├── effects.ts                               # Example: gradient paints, glow, vignette, grain, backdrop, blend, mask, wipe/blur transitions
 │   ├── extrude.ts                               # Example: GeoJSON building footprints extruded to 3D over an orbiting camera3d
+│   ├── film-spec.ts                             # Example: declarative film spec compiled to a video by the route template
 │   ├── film-text.ts                             # Example: filmLook() composites type over the film grade unless text is graded
 │   ├── film-webgl.ts                            # Example: WebGL2 film grade with depth of field, shutter blur, grain, and weave
 │   ├── globe.ts                                 # Example: rotating orthographic globe with an arc and the solar terminator
@@ -276,6 +278,7 @@ video/
 │       │   │   ├── define.ts                    # Design-system validation and derivation of theme, map, components, labels, and film look
 │       │   │   ├── index.ts                     # Design-system layer: tokens, validation, kit derivation, and the built-in print system
 │       │   │   ├── print.ts                     # Built-in neutral print design system matching the legacy printMapKit values
+│       │   │   ├── tokens.ts                    # Tailwind-style design tokens: space.1..12, radius.sm..full, text-h1.., colour role names
 │       │   │   └── types.ts                     # Design-system tokens: colour roles, map flavour, type roles, space, components, motion, grade, chart, signature
 │       │   ├── draw/
 │       │   │   ├── shaders/
@@ -389,6 +392,12 @@ video/
 │       │   │   └── transit.ts                   # Rail tracks, stations, and animated trains along lon/lat paths
 │       │   ├── presets/
 │       │   │   └── demoKit.ts                   # House style kit: demo palette, type scale, theme, and composed title/label layers
+│       │   ├── scene/
+│       │   │   ├── templates/
+│       │   │   │   └── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
+│       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
+│       │   │   ├── slots.ts                     # HUD slot vocabulary resolved from design tokens and safe insets
+│       │   │   └── spec.ts                      # Declarative FilmSpec compiled to a VideoSpec through library-owned templates
 │       │   ├── testing/
 │       │   │   └── index.ts                     # Browser-safe scene testing helpers: mock Canvas2D context, frame captures, camera queries
 │       │   ├── data-store.ts                    # Shared data cache store paths, worktree resolution, and atomic writes
