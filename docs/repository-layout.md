@@ -312,8 +312,6 @@ video/
 │       │   │   │   ├── gbuffer.vert.glsl
 │       │   │   │   ├── glow.frag.glsl
 │       │   │   │   ├── lighting.frag.glsl
-│       │   │   │   ├── materials.frag.glsl
-│       │   │   │   ├── materials.vert.glsl
 │       │   │   │   ├── mid.frag.glsl
 │       │   │   │   ├── optics.frag.glsl
 │       │   │   │   ├── overlay.frag.glsl
