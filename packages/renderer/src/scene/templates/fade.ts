@@ -1,20 +1,19 @@
 /** @layout Edge-aware fade windows and fading stop labels shared by map templates */
 
-import { type Camera, worldToScreen } from '../../core/camera.ts';
-import { cameraAt } from '../../core/video.ts';
 import type { Easing } from '../../core/animation.ts';
-import type { CameraKey } from '../../core/camera.ts';
+import { type Camera, worldToScreen } from '../../core/camera.ts';
+import type { CameraKey, Size } from '../../core/camera.ts';
 import type { Frame } from '../../core/frame.ts';
 import type { MarkerSource, TimeRef } from '../../core/timeline.ts';
+import { cameraAt } from '../../core/video.ts';
 import type { VideoSpec } from '../../core/video.ts';
+import { type LonLat, lonLatToWorld } from '../../map/projection.ts';
 import {
   drawStopLabel,
   drawStopSymbol,
   type JourneyStop,
   type StopDrawContext,
 } from '../../map/stop.ts';
-import { type LonLat, lonLatToWorld } from '../../map/projection.ts';
-import type { Size } from '../../core/camera.ts';
 
 export interface LabelWindow {
   inAt: number;
@@ -188,4 +187,3 @@ export function drawFadedStations(frame: Frame, stations: readonly FadedStation[
     drawStopLabel({ ...symbolCtx, alpha, labelAlpha: 1 }, anchor);
   }
 }
-

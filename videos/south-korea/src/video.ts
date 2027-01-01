@@ -14,7 +14,6 @@ import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { design } from './design.ts';
 import { arrivalView, byeollaeStop, line4StationStop } from './map.ts';
-import { line4Blue } from './theme.ts';
 
 const beats = timeline({
   trainApproach: 0.15,

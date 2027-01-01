@@ -12,7 +12,9 @@ import {
   walkPath,
 } from '@video/renderer';
 
+import type { BasemapData } from './data/basemap.ts';
 import { loadBasemap } from './data/basemap.ts';
+import type { Line4Data } from './data/line4.ts';
 import { loadLine4 } from './data/line4.ts';
 import { design } from './design.ts';
 import { arrivalView, byeollaeStop, line4StationStop } from './map.ts';
@@ -26,6 +28,43 @@ const walkLayers = ['road_path', 'road_minor'];
 
 type PinKit = Awaited<ReturnType<typeof loadPrintPinKit>>;
 
+function content(
+  map: { basemap: BasemapData; line4: Line4Data },
+  pins: PinKit,
+  points: LonLat[],
+): WalkContent {
+  const amber = resolveColour(design, 'route');
+  const line4 = resolveColour(design, 'line.line4');
+  return {
+    basemap: map.basemap,
+    line: {
+      colour: line4,
+      points: map.line4.line4Full,
+      stations: [
+        {
+          at: map.line4.buramsanStation,
+          stop: line4StationStop('409', '불암산', 'Buramsan'),
+        },
+      ],
+    },
+    journey: {
+      mode: 'walk',
+      points,
+      start: 'walkStart',
+      end: 'walkArrives',
+      path: { color: amber, width: 7, casing: { color: '#ffffff', width: 13 }, underlay: 0.2 },
+      marker: { pin: pins.pinStyle },
+      stop: {
+        symbol: 'peak',
+        label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+        labelOptions: design.components.label,
+      },
+      origin: byeollaeStop,
+    },
+    tick: 'LINE 4 · SEOUL METRO',
+  };
+}
+
 export default defineScene({
   name: 'south-korea-walk',
   data: {
@@ -36,41 +75,6 @@ export default defineScene({
     const walk = walkPath(map.basemap, map.line4.byeollaeByeolgaram, aegibongPeak, {
       layers: walkLayers,
     });
-    const amber = resolveColour(design, 'route');
-    const line4 = resolveColour(design, 'line.line4');
-    const content: WalkContent = {
-      basemap: map.basemap,
-      line: {
-        colour: line4,
-        points: map.line4.line4Full,
-        stations: [
-          {
-            at: map.line4.buramsanStation,
-            stop: line4StationStop('409', '불암산', 'Buramsan'),
-          },
-        ],
-      },
-      journey: {
-        mode: 'walk',
-        points: walk.points,
-        start: 'walkStart',
-        end: 'walkArrives',
-        path: {
-          color: amber,
-          width: 7,
-          casing: { color: '#ffffff', width: 13 },
-          underlay: 0.2,
-        },
-        marker: { pin: pins.pinStyle },
-        stop: {
-          symbol: 'peak',
-          label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
-          labelOptions: design.components.label,
-        },
-        origin: byeollaeStop,
-      },
-      tick: 'LINE 4 · SEOUL METRO',
-    };
     return film({
       name: 'south-korea-walk',
       design,
@@ -80,7 +84,7 @@ export default defineScene({
         { at: 0, bounds: arrivalView },
         { at: 'walkArrives', bounds: lonLatBounds(walk.points, 0.27) },
       ],
-      content,
+      content: content(map, pins, walk.points),
       slots: { credit: { kind: 'credit' } },
       template: { kind: 'walk' },
     });

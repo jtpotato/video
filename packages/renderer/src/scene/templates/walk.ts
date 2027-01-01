@@ -3,26 +3,44 @@
 import { componentsFor } from '../../components/kit.ts';
 import type { Easing } from '../../core/animation.ts';
 import { type Camera, type Size } from '../../core/camera.ts';
-import { cameraForBounds, type BBox, type LonLat, type LonLatBounds, lonLatToWorld, worldToLonLat } from '../../map/projection.ts';
-import type { Draw } from '../../core/scene.ts';
 import type { Frame } from '../../core/frame.ts';
+import { photograph, photoMapCamera } from '../../core/photo.ts';
+import type { Draw } from '../../core/scene.ts';
 import { type MarkerSource, type TimeRef } from '../../core/timeline.ts';
 import { video } from '../../core/video.ts';
 import { designKit } from '../../design/define.ts';
 import { resolveColour } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
-import type { FilmLook } from '../../draw/film.ts';
 import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
-import { bakeOsmBasemap, type BakedOsmBasemap } from '../../map/osm.ts';
-import { basemapLayer } from '../../map/layers.ts';
 import { isAttributed } from '../../draw/attribution.ts';
+import type { FilmLook } from '../../draw/film.ts';
 import type { GeoJSONFeatureCollection } from '../../map/geojson.ts';
-import { journeyLayer, type JourneyLeg, type JourneyMarkerStyle, type JourneyPathStyle } from '../../map/journey.ts';
-import { transitLine } from '../../map/transit.ts';
-import { photograph, photoMapCamera } from '../../core/photo.ts';
+import {
+  journeyLayer,
+  type JourneyLeg,
+  type JourneyMarkerStyle,
+  type JourneyPathStyle,
+} from '../../map/journey.ts';
+import { basemapLayer } from '../../map/layers.ts';
+import { type BakedOsmBasemap, bakeOsmBasemap } from '../../map/osm.ts';
+import {
+  type BBox,
+  cameraForBounds,
+  type LonLat,
+  type LonLatBounds,
+  lonLatToWorld,
+  worldToLonLat,
+} from '../../map/projection.ts';
 import type { JourneyStop } from '../../map/stop.ts';
-import { type FadedStation, drawFadedStations, exitTime, fadeWindow, keyedCameraAt } from './fade.ts';
+import { transitLine } from '../../map/transit.ts';
 import type { SlotName } from '../slots.ts';
+import {
+  drawFadedStations,
+  exitTime,
+  type FadedStation,
+  fadeWindow,
+  keyedCameraAt,
+} from './fade.ts';
 import type { HudSlot } from './route.ts';
 
 const VIEWPORT: Size = { width: 1920, height: 1080 };
@@ -137,10 +155,14 @@ function viewUnion(cameras: readonly Camera[], margin: number): BBox {
   return [west, south, east, north];
 }
 
-function plateLayer(design: DesignSystem, data: GeoJSONFeatureCollection, cameras: readonly Camera[]): Draw {
+function plateLayer(
+  design: DesignSystem,
+  data: GeoJSONFeatureCollection,
+  cameras: readonly Camera[],
+): Draw {
   const region = viewUnion(cameras, PLATE_MARGIN);
-  const [minX, maxY] = lonLatToWorld([region[0], region[1]]);
-  const [maxX, minY] = lonLatToWorld([region[2], region[3]]);
+  const [minX] = lonLatToWorld([region[0], region[1]]);
+  const [maxX] = lonLatToWorld([region[2], region[3]]);
   const zoom = cameras.reduce((peak, camera) => Math.max(peak, camera.zoom), 0);
   const width = Math.max(1, Math.round((maxX - minX) * zoom));
   const options = designKit(design).basemapOptions;
@@ -206,7 +228,10 @@ function journeyLayerFor(content: WalkJourneyContent): Draw {
   return journeyLayer(spec);
 }
 
-function creditAttribution(design: DesignSystem, slots: Partial<Record<SlotName, HudSlot>>): AttributionItem | readonly AttributionItem[] {
+function creditAttribution(
+  design: DesignSystem,
+  slots: Partial<Record<SlotName, HudSlot>>,
+): AttributionItem | readonly AttributionItem[] {
   const options: AttributionOptions = {
     position: 'bottom-right',
     fontSize: design.type.role.credit.fontSize ?? 24,
@@ -215,14 +240,18 @@ function creditAttribution(design: DesignSystem, slots: Partial<Record<SlotName,
   };
   const credit = slots.credit;
   if (credit?.kind === 'credit' && credit.text !== undefined) {
-    const entry = credit.licence === undefined ? { text: credit.text } : { text: credit.text, licence: credit.licence };
+    const entry =
+      credit.licence === undefined
+        ? { text: credit.text }
+        : { text: credit.text, licence: credit.licence };
     return [entry, options];
   }
   return options;
 }
 
 export function compileWalk(input: WalkCompileInput) {
-  const { name, design, width, height, fps, duration, beats, camera, content, slots, template } = input;
+  const { name, design, width, height, fps, duration, beats, camera, content, slots, template } =
+    input;
   const cameras = camera.map((key) => lensCamera(key.bounds, design));
   const keys: [TimeRef, Camera, Easing?][] = camera.map((key, index) => [
     key.at,
@@ -254,4 +283,3 @@ export function compileWalk(input: WalkCompileInput) {
     render,
   });
 }
-

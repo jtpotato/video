@@ -1405,18 +1405,35 @@ Entry: `packages/renderer/src/index.ts`
 - `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L16)
 - `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L18)
 
+### `packages/renderer/src/scene/templates/film.ts`
+
+- `function film(spec: RouteFilmSpec | WalkFilmSpec): VideoSpec` — [src](../../packages/renderer/src/scene/templates/film.ts#L33)
+- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/templates/film.ts#L12)
+
 ### `packages/renderer/src/scene/templates/route.ts`
 
-- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L267)
-- `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L75)
-- `type HudSlot` — [src](../../packages/renderer/src/scene/templates/route.ts#L82)
+- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L301)
+- `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L85)
+- `type HudSlot` — [src](../../packages/renderer/src/scene/templates/route.ts#L92)
 - `interface RouteBasemapContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L35)
-- `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L87)
-- `interface RouteContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L63)
-- `interface RouteJourneyContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L52)
+- `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L97)
+- `interface RouteContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L73)
+- `interface RouteJourneyContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L57)
 - `interface RouteLineContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L45)
 - `interface RouteStationContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L39)
-- `interface RouteTemplate` — [src](../../packages/renderer/src/scene/templates/route.ts#L69)
+- `interface RouteStopContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L52)
+- `interface RouteTemplate` — [src](../../packages/renderer/src/scene/templates/route.ts#L79)
+
+### `packages/renderer/src/scene/templates/walk.ts`
+
+- `function compileWalk(input: WalkCompileInput)` — [src](../../packages/renderer/src/scene/templates/walk.ts#L252)
+- `interface WalkCameraKey` — [src](../../packages/renderer/src/scene/templates/walk.ts#L51)
+- `interface WalkCompileInput` — [src](../../packages/renderer/src/scene/templates/walk.ts#L93)
+- `interface WalkContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L80)
+- `interface WalkJourneyContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L68)
+- `interface WalkLineContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L62)
+- `interface WalkStationContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L57)
+- `interface WalkTemplate` — [src](../../packages/renderer/src/scene/templates/walk.ts#L87)
 
 ## `@video/renderer/data-store`
 

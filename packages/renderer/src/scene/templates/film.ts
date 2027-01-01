@@ -3,16 +3,11 @@
 import { type MarkerSource, resolveMarkerTime } from '../../core/timeline.ts';
 import type { VideoSpec } from '../../core/video.ts';
 import type { DesignSystem } from '../../design/types.ts';
+import type { SlotName } from '../slots.ts';
 import type { FilmDuration, FilmSpec as RouteFilmSpec } from '../spec.ts';
 import { film as routeFilm } from '../spec.ts';
-import type { SlotName } from '../slots.ts';
 import type { HudSlot } from './route.ts';
-import {
-  compileWalk,
-  type WalkCameraKey,
-  type WalkContent,
-  type WalkTemplate,
-} from './walk.ts';
+import { compileWalk, type WalkCameraKey, type WalkContent, type WalkTemplate } from './walk.ts';
 
 export interface WalkFilmSpec {
   readonly name: string;
@@ -34,7 +29,6 @@ function durationSeconds(duration: FilmDuration, beats: MarkerSource, name: stri
   }
   return resolveMarkerTime(duration.beat, beats, name) + (duration.plus ?? 0);
 }
-
 
 export function film(spec: RouteFilmSpec | WalkFilmSpec): VideoSpec {
   if (spec.template?.kind === 'walk') {

@@ -4,14 +4,17 @@ import {
   defineScene,
   film,
   type FilmSpec,
+  type LonLat,
   lonLatBounds,
   resolveColour,
   timeline,
   walkPath,
 } from '@video/renderer';
 
+import type { WestBasemap } from './data/basemap.ts';
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
+import type { SingaporeLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
 import { design } from './design.ts';
 
@@ -22,38 +25,46 @@ const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
 const ARRIVE_PAD = 0.16;
 
+function content(
+  lines: SingaporeLines,
+  basemap: WestBasemap,
+  route: LonLat[],
+): FilmSpec['content'] {
+  return {
+    basemap: { data: basemap },
+    lines: [
+      {
+        id: 'ewl',
+        colour: ewl,
+        points: lines.ewlPath,
+        stations: [{ at: lines.boonLay, label: 'Boon Lay', code: 'EW27' }],
+      },
+    ],
+    journey: {
+      points: route,
+      start: 'depart',
+      end: 'arrive',
+      colour: bus,
+      name: 'Pioneer',
+      code: 'EW28',
+      at: pioneerStation,
+      revealAt: 0.35,
+      revealOffset: 0,
+      marker: 'bus',
+      calloutColour: ewl,
+      stop: { symbol: 'bus', label: { primary: 'Nanyang Technological University' } },
+      origin: { colour: ewl },
+    },
+  };
+}
+
 export default defineScene({
   name: 'singapore-bus',
   data: { lines: loadLines, basemap: loadWestBasemap },
   build: ({ lines, basemap }) => {
     const route = walkPath(basemap, pioneerStation, ntuCampus, { layers: busLayers });
     const bounds = lonLatBounds([...route.points, lines.boonLay]);
-    const content: FilmSpec['content'] = {
-      basemap: { data: basemap },
-      lines: [
-        {
-          id: 'ewl',
-          colour: ewl,
-          points: lines.ewlPath,
-          stations: [{ at: lines.boonLay, label: 'Boon Lay', code: 'EW27' }],
-        },
-      ],
-      journey: {
-        points: route.points,
-        start: 'depart',
-        end: 'arrive',
-        colour: bus,
-        name: 'Pioneer',
-        code: 'EW28',
-        at: pioneerStation,
-        revealAt: 0.35,
-        revealOffset: 0,
-        marker: 'bus',
-        calloutColour: ewl,
-        stop: { symbol: 'bus', label: { primary: 'Nanyang Technological University' } },
-        origin: { colour: ewl },
-      },
-    };
+    const trip = content(lines, basemap, route.points);
     return film({
       name: 'singapore-bus',
       design,
@@ -63,7 +74,7 @@ export default defineScene({
         { at: 0, bounds, padding: ROUTE_PAD, ease: 'ease.camera' },
         { at: 'arrive', bounds, padding: ARRIVE_PAD },
       ],
-      content,
+      content: trip,
       slots: {
         'top-left': { kind: 'pills', lines: ['ewl', 'bus'] },
         credit: { kind: 'credit' },
