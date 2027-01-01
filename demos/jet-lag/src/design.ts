@@ -17,9 +17,9 @@ const RED = '#e63946';
 const BLUE = '#2f6fed';
 const GREEN = '#2a9d5c';
 const YELLOW = '#f4c430';
-const WATER = '#dbe7f0';
-const LAND = '#eef3f7';
-const BORDER = '#c9d6e2';
+const WATER = '#6f9fbe';
+const LAND = '#f4f6f8';
+const BORDER = '#a9c4d5';
 const GRID = '#e2ebf2';
 const SANS = '"Noto Sans", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
@@ -98,13 +98,13 @@ export const design = defineDesignSystem({
     flavour: 'wayfinding',
     styles: {
       ocean: { fill: WATER },
-      green: { fill: '#dfeadb' },
+      green: { fill: '#dfe9d9' },
       water: { fill: WATER, stroke: BORDER },
       building: { fill: '#e5ebf1' },
       road_path: { stroke: '#d7e0e9' },
-      road_major: { stroke: PAPER, lineWidth: 5, alpha: 1 },
-      road_minor: { stroke: PAPER, lineWidth: 2.4, alpha: 1 },
-      rail: { stroke: '#9fb0c2' },
+      road_major: { stroke: '#c1cbd6', lineWidth: 2.6, alpha: 1 },
+      road_minor: { stroke: '#d8dee5', lineWidth: 1.6, alpha: 1 },
+      rail: { stroke: '#8fa2b5', lineWidth: 2, alpha: 0.9 },
     },
   },
   type: {
@@ -309,10 +309,10 @@ export const design = defineDesignSystem({
       labelRadius: 6,
       fontFamily: SANS,
     },
-    iconRow: { size: 76, gap: 12, radius: 16, borderWidth: 4, glyphRatio: 0.56 },
-    radiusRing: { radius: 300, ringWidth: 16, ringAlpha: 0.9, sectorAlpha: 0.34, iconScale: 1 },
+    iconRow: { size: 92, gap: 14, radius: 20, borderWidth: 4, glyphRatio: 0.56 },
+    radiusRing: { radius: 300, ringWidth: 16, ringAlpha: 0.9, sectorAlpha: 0.28, iconScale: 1 },
     shopStrip: {
-      margin: 48,
+      margin: 96,
       padding: 24,
       radius: 16,
       titleFontSize: 34,

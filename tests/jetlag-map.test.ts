@@ -55,6 +55,24 @@ describe('focusOn camera push', () => {
   });
 });
 
+test('focusOn keeps a centred target fixed through the push', () => {
+  const [tx, ty] = lonLatToWorld(PARIS);
+  const focus = focusOn({
+    at: 1,
+    target: PARIS,
+    zoom: 210,
+    duration: 1.2,
+    overview: { x: tx, y: ty, zoom: 110 },
+  });
+  for (const time of [1, 1.3, 1.6, 1.9, 2.2]) {
+    const camera = focus.cameraAt(time);
+    expect(camera.x).toBeCloseTo(tx, 4);
+    expect(camera.y).toBeCloseTo(ty, 4);
+  }
+  expect(focus.cameraAt(1).zoom).toBeCloseTo(110, 4);
+  expect(focus.cameraAt(2.2).zoom).toBeCloseTo(210, 4);
+});
+
 describe('focusOn labels', () => {
   test('staggered reveals start after the push is underway', () => {
     const focus = focusOn({

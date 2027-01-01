@@ -1,36 +1,59 @@
-/** @layout Demo: jet-lag — a race leg across the low countries as a Jet Lag film beat */
+/** @layout Demo: jet-lag — a Kansai race leg over real OSM coast, roads and rail as a Jet Lag film beat */
 
-import { defineScene, film, type FocusOnOptions, timeline } from '@video/renderer';
+import {
+  defineScene,
+  film,
+  type FocusOnOptions,
+  type LonLat,
+  type LonLatBounds,
+  lonLatToWorld,
+  timeline,
+  worldToLonLat,
+} from '@video/renderer';
 
 import { jetlagContent } from './content.ts';
+import { basemap, prefectures } from './data/sources.ts';
 import { design } from './design.ts';
-import { basemap, regions } from './map.ts';
+import { teamRegions } from './map.ts';
+
+const TARGET: LonLat = [135.6185, 34.846];
+const HALF_WIDTH_DEG = 0.68;
+
+function overviewBounds(): LonLatBounds {
+  const [tx, ty] = lonLatToWorld(TARGET);
+  const halfW = lonLatToWorld([TARGET[0] + HALF_WIDTH_DEG, TARGET[1]])[0] - tx;
+  const halfH = (halfW * 9) / 16;
+  const [west, north] = worldToLonLat([tx - halfW, ty - halfH]);
+  const [east, south] = worldToLonLat([tx + halfW, ty + halfH]);
+  return { west, south, east, north };
+}
+
+const OVERVIEW = overviewBounds();
 
 const beats = timeline({
   open: 0,
-  routes: 0.4,
-  pins: 2.0,
-  caught: 4.5,
-  radius: 6.1,
-  card: 8.0,
-  shop: 10.0,
-  close: 11.8,
+  routes: 0.3,
+  pins: 1.4,
+  radius: 3.2,
+  card: 5.8,
+  shop: 8.0,
+  close: 10.6,
 });
 
 const focus: FocusOnOptions = {
   at: 'radius',
-  target: [4.2, 51.3],
-  overview: { west: 2.0, south: 49.4, east: 6.4, north: 52.2 },
-  padding: 0.04,
-  zoom: 440,
-  duration: 1.1,
+  target: TARGET,
+  overview: OVERVIEW,
+  padding: 0,
+  zoom: 210,
+  duration: 1.2,
   ease: 'ease.camera',
 };
 
 export default defineScene({
   name: 'jet-lag',
-  data: { basemap: () => basemap, regions: () => regions },
-  build: ({ basemap: map, regions: teams }) =>
+  data: { basemap, prefectures },
+  build: ({ basemap: map, prefectures: boundaries }) =>
     film({
       name: 'jet-lag',
       design,
@@ -38,20 +61,16 @@ export default defineScene({
       height: 1080,
       duration: { beat: 'close', plus: 0.4 },
       beats,
-      camera: [
-        {
-          at: 'open',
-          bounds: { west: 2.0, south: 49.4, east: 6.4, north: 52.2 },
-          padding: 0.04,
-          ease: 'ease.camera',
-        },
-      ],
+      camera: [{ at: 'open', bounds: OVERVIEW, padding: 0, ease: 'ease.camera' }],
       focus,
       slots: {
-        credit: { kind: 'credit', text: 'Synthetic demo map · Jet Lag style' },
+        credit: {
+          kind: 'credit',
+          text: 'Kansai, Japan · Prefectures: Natural Earth',
+        },
         'top-right': {
           kind: 'scoreboard',
-          title: 'RACE TO LILLE',
+          title: 'RACE TO KYOTO',
           rows: [
             { name: 'Team Red', colour: 'accent', value: 3, progress: 0.82 },
             { name: 'Team Blue', colour: 'route', value: 2, progress: 0.56 },
@@ -60,6 +79,6 @@ export default defineScene({
         },
       },
       template: { kind: 'jetlag' },
-      content: jetlagContent(map, teams),
+      content: jetlagContent(map, teamRegions(boundaries)),
     }),
 });

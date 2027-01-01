@@ -33,16 +33,16 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/jetlag.ts`
 
-- `const avatarPin` — [src](../../packages/renderer/src/components/jetlag.ts#L406)
+- `const avatarPin` — [src](../../packages/renderer/src/components/jetlag.ts#L418)
 - `interface AvatarPinProps` — [src](../../packages/renderer/src/components/jetlag.ts#L203)
-- `const hexBadge` — [src](../../packages/renderer/src/components/jetlag.ts#L497)
+- `const hexBadge` — [src](../../packages/renderer/src/components/jetlag.ts#L510)
 - `interface HexBadgeProps` — [src](../../packages/renderer/src/components/jetlag.ts#L213)
-- `const iconRow` — [src](../../packages/renderer/src/components/jetlag.ts#L576)
+- `const iconRow` — [src](../../packages/renderer/src/components/jetlag.ts#L587)
 - `interface IconRowProps` — [src](../../packages/renderer/src/components/jetlag.ts#L222)
-- `const radiusRing` — [src](../../packages/renderer/src/components/jetlag.ts#L658)
+- `const radiusRing` — [src](../../packages/renderer/src/components/jetlag.ts#L669)
 - `interface RadiusRingProps` — [src](../../packages/renderer/src/components/jetlag.ts#L231)
 - `interface ShopColumn` — [src](../../packages/renderer/src/components/jetlag.ts#L20)
-- `const shopStrip` — [src](../../packages/renderer/src/components/jetlag.ts#L870)
+- `const shopStrip` — [src](../../packages/renderer/src/components/jetlag.ts#L910)
 - `interface ShopStripProps` — [src](../../packages/renderer/src/components/jetlag.ts#L245)
 
 ### `packages/renderer/src/components/kit.ts`
@@ -1504,23 +1504,24 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/jetlag.ts`
 
-- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L597)
+- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L699)
 - `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L41)
-- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L109)
-- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L158)
-- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L140)
+- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L115)
+- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L165)
+- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L146)
 - `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L65)
 - `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L57)
-- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L79)
-- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L92)
+- `interface JetlagPlaceContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L79)
+- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L85)
+- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L98)
 - `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L72)
 - `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L48)
-- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L132)
-- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L125)
-- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L86)
-- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L118)
-- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L101)
-- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L154)
+- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L138)
+- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L131)
+- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L92)
+- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L124)
+- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L107)
+- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L161)
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 

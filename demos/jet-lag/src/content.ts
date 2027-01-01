@@ -1,4 +1,4 @@
-/** @layout Jet Lag demo content: routes, pins, radius ring, penalty stamp, challenge card and shop */
+/** @layout Jet Lag demo content: Kansai race routes, pins, radius ring, challenge card and shop */
 
 import type {
   GeoJSONFeatureCollection,
@@ -10,66 +10,68 @@ import type {
   JetlagShopContent,
 } from '@video/renderer';
 
+import { places, TEAM_COLOURS } from './map.ts';
+
+const TAKATSUKI: [number, number] = [135.6185, 34.846];
+
 const routes: JetlagRouteContent[] = [
   {
     id: 'red',
     colour: 'accent',
     points: [
-      [2.4, 50.9],
-      [3.1, 51.05],
-      [3.7, 51.2],
-      [4.2, 51.3],
-      [4.8, 51.6],
-      [5.4, 51.9],
+      [135.5023, 34.6937],
+      [135.568, 34.816],
+      [135.6185, 34.846],
+      [135.58, 35.02],
+      [135.7681, 35.0116],
     ],
     dashed: true,
-    start: 'routes',
-    end: 'pins',
+    start: 0.55,
+    end: 2.15,
   },
   {
     id: 'blue',
     colour: 'route',
     points: [
-      [3.0, 50.2],
-      [3.8, 50.4],
-      [4.5, 50.7],
-      [5.1, 50.6],
-      [5.8, 50.6],
+      [135.8048, 34.6851],
+      [135.7997, 34.8844],
+      [135.7681, 35.0116],
     ],
     dashed: true,
-    start: 'routes',
-    end: 'pins',
+    start: 0.35,
+    end: 1.6,
   },
   {
     id: 'gold',
     colour: 'emphasis',
     points: [
-      [2.6, 49.9],
-      [3.3, 50.3],
-      [3.9, 50.8],
-      [4.4, 51.1],
-      [4.8, 51.2],
+      [135.1955, 34.6901],
+      [135.34, 34.738],
+      [135.415, 34.733],
+      [135.5023, 34.6937],
+      [135.649, 34.813],
+      [135.7681, 35.0116],
     ],
     dashed: true,
-    start: 'routes',
-    end: 'pins',
+    start: 0.3,
+    end: 1.9,
   },
 ];
 
 const pins: JetlagPinContent[] = [
-  { at: [4.2, 51.3], colour: 'accent', initials: 'JM', ribbon: 'RUNNER', appearAt: 'pins' },
-  { at: [5.0, 50.9], colour: 'route', initials: 'AL', ribbon: 'CHASERS', appearAt: 'pins' },
-  { at: [3.4, 50.6], colour: 'highlight', initials: 'KT', ribbon: 'RUNNER', appearAt: 'pins' },
+  { at: TAKATSUKI, colour: 'accent', initials: 'JM', ribbon: 'RUNNER', appearAt: 1.5 },
+  { at: [135.7997, 34.8844], colour: 'route', initials: 'AL', ribbon: 'CHASERS', appearAt: 1.05 },
+  { at: [135.34, 34.738], colour: 'highlight', initials: 'KT', ribbon: 'RUNNER', appearAt: 0.7 },
 ];
 
 const destinations: JetlagDestinationContent[] = [
-  { at: [5.4, 51.9], colour: 'accent', label: 'Lille', appearAt: 'pins' },
-  { at: [5.8, 50.6], colour: 'route', label: 'Namur', appearAt: 'pins' },
-  { at: [4.8, 51.2], colour: 'emphasis', label: 'Den Haag', appearAt: 'pins' },
+  { at: [135.7681, 35.0116], colour: 'accent', label: 'Kyoto', appearAt: 2.2 },
+  { at: [135.5023, 34.6937], colour: 'route', label: 'Osaka', appearAt: 1.6 },
+  { at: [135.1955, 34.6901], colour: 'emphasis', label: 'Kobe', appearAt: 1.0 },
 ];
 
 const radius: JetlagRadiusContent = {
-  at: [4.2, 51.3],
+  at: TAKATSUKI,
   colour: 'accent',
   sectors: [
     { colour: 'accent', from: 0.0, to: 0.32 },
@@ -97,7 +99,7 @@ const shop: JetlagShopContent = {
     },
     {
       heading: 'POWERUPS',
-      colour: 'route',
+      colour: 'accent',
       rows: [
         { icon: 'star', label: 'Double value', cost: '250 coins' },
         { icon: 'bolt', label: 'Find out where', cost: '1,000 coins' },
@@ -115,13 +117,6 @@ const card = {
   duration: 2.0,
 };
 
-const stamp = {
-  text: '30-MINUTE\nPENALTY',
-  colour: 'accent' as const,
-  at: 'caught',
-  duration: 1.5,
-};
-
 export function jetlagContent(
   map: GeoJSONFeatureCollection,
   teams: GeoJSONFeatureCollection,
@@ -130,18 +125,18 @@ export function jetlagContent(
     basemap: { data: map },
     regions: {
       data: teams,
-      teams: { red: 'accent', blue: 'route', yellow: 'emphasis' },
+      teams: TEAM_COLOURS,
       start: 'open',
       end: 'pins',
     },
     routes,
     pins,
     destinations,
-    pulses: [{ at: [4.2, 51.3], colour: 'accent', from: 'pins', to: 'caught' }],
+    places,
+    pulses: [{ at: TAKATSUKI, colour: 'accent', from: 1.5, to: 'radius' }],
     radius,
-    stamp,
     card,
     shop,
-    scoreboard: { from: 'pins', valueAt: 'pins' },
+    scoreboard: { from: 1.2, valueAt: 1.2 },
   };
 }
