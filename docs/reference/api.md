@@ -892,12 +892,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/layer-cache.ts`
 
-- `function clearLayerCache(key?: string): void` — [src](../../packages/renderer/src/draw/layer-cache.ts#L342)
-- `function drawCachedLayer( frame: Frame, key: string, options: LayerCacheOptions, draw: (layer: Frame) => void): boolean` — [src](../../packages/renderer/src/draw/layer-cache.ts#L309)
+- `function clearLayerCache(key?: string): void` — [src](../../packages/renderer/src/draw/layer-cache.ts#L353)
+- `function drawCachedLayer( frame: Frame, key: string, options: LayerCacheOptions, draw: (layer: Frame) => void): boolean` — [src](../../packages/renderer/src/draw/layer-cache.ts#L320)
 - `interface LayerCacheOptions` — [src](../../packages/renderer/src/draw/layer-cache.ts#L7)
 - `interface LayerCachePolicy` — [src](../../packages/renderer/src/draw/layer-cache.ts#L17)
 - `function layerCachePolicyKey(policy: LayerCachePolicy = {}): string` — [src](../../packages/renderer/src/draw/layer-cache.ts#L35)
-- `function layerCacheSize(): number` — [src](../../packages/renderer/src/draw/layer-cache.ts#L350)
+- `function layerCacheSize(): number` — [src](../../packages/renderer/src/draw/layer-cache.ts#L361)
 - `function resolveLayerCachePolicy(policy: LayerCachePolicy = {}): Required<LayerCachePolicy>` — [src](../../packages/renderer/src/draw/layer-cache.ts#L25)
 
 ### `packages/renderer/src/draw/paint.ts`
@@ -1174,15 +1174,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geojson.ts`
 
-- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1689)
-- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1880)
+- `function drawGeoJSON(frame: Frame, data: GeoJSON, style: GeoJSONStyle = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1699)
+- `function drawGraticule(frame: Frame, options: GraticuleOptions = {}): void` — [src](../../packages/renderer/src/map/geojson.ts#L1890)
 - `type GeoJSON` — [src](../../packages/renderer/src/map/geojson.ts#L46)
 - `interface GeoJSONFeature` — [src](../../packages/renderer/src/map/geojson.ts#L34)
 - `interface GeoJSONFeatureCollection` — [src](../../packages/renderer/src/map/geojson.ts#L41)
 - `type GeoJSONGeometry` — [src](../../packages/renderer/src/map/geojson.ts#L25)
 - `interface GeoJSONLod` — [src](../../packages/renderer/src/map/geojson.ts#L48)
 - `interface GeoJSONStyle` — [src](../../packages/renderer/src/map/geojson.ts#L54)
-- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1707)
+- `interface GraticuleOptions` — [src](../../packages/renderer/src/map/geojson.ts#L1717)
 - `type Position` — [src](../../packages/renderer/src/map/geojson.ts#L24)
 
 ### `packages/renderer/src/map/geology-story.ts`
@@ -1504,24 +1504,24 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/jetlag.ts`
 
-- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L663)
-- `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L25)
-- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L99)
-- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L149)
-- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L130)
-- `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L49)
-- `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L41)
-- `interface JetlagPlaceContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L63)
-- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L69)
-- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L82)
-- `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L56)
-- `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L32)
-- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L122)
-- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L115)
-- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L76)
-- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L108)
-- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L91)
-- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L145)
+- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L678)
+- `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L31)
+- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L105)
+- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L155)
+- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L136)
+- `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L55)
+- `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L47)
+- `interface JetlagPlaceContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L69)
+- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L75)
+- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L88)
+- `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L62)
+- `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L38)
+- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L128)
+- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L121)
+- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L82)
+- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L114)
+- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L97)
+- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L151)
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 

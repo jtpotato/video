@@ -10,8 +10,14 @@ import type { Draw } from '../../core/scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from '../../core/timeline.ts';
 import { type ColourToken, resolveColour, resolveSpace } from '../../design/tokens.ts';
 import type { DesignSystem } from '../../design/types.ts';
+import { dataId } from '../../draw/cache.ts';
+import { drawCachedLayer } from '../../draw/layer-cache.ts';
 import { drawRegionFill } from '../../layers/region-fill.ts';
-import { drawGeoJSON, type GeoJSONFeatureCollection } from '../../map/geojson.ts';
+import {
+  drawGeoJSON,
+  type GeoJSONFeature,
+  type GeoJSONFeatureCollection,
+} from '../../map/geojson.ts';
 import {
   cameraForBounds,
   type GeoBounds,
@@ -246,16 +252,25 @@ function basemapLayer(
   }
   const subset: GeoJSONFeatureCollection = { type: 'FeatureCollection', features };
   const styles = design.map.styles;
+  const featureStyle = (feature: GeoJSONFeature) => {
+    const layer = feature.properties?.layer;
+    if (typeof layer !== 'string') {
+      return undefined;
+    }
+    return styles[layer as keyof typeof styles];
+  };
+  const key = `jetlag-basemap|${dataId(subset)}|${dataId(styles)}`;
+  const draw = (layer: Frame) => drawGeoJSON(layer, subset, { featureStyle, cull: false });
   return (frame: Frame) => {
-    drawGeoJSON(frame, subset, {
-      featureStyle: (feature) => {
-        const layer = feature.properties?.layer;
-        if (typeof layer !== 'string') {
-          return undefined;
-        }
-        return styles[layer as keyof typeof styles];
-      },
-    });
+    const cached = drawCachedLayer(
+      frame,
+      key,
+      { camera: frame.camera, track: true, overscan: 0.25, maxUpscale: 1.25 },
+      draw,
+    );
+    if (!cached) {
+      draw(frame);
+    }
   };
 }
 

@@ -983,7 +983,17 @@ function itemUnits(item: PlannedItem, bucket: number): DrawUnit[] {
 }
 
 function zoomBucket(zoom: number): number {
-  return Math.floor(Math.log2(Math.max(zoom, 1e-6)) * 2);
+  const bucket = Math.floor(Math.log2(Math.max(zoom, 1e-6)) * 2);
+  if (!Number.isFinite(bucket)) {
+    return bucket;
+  }
+  if (bucket > SIMPLIFY_MAX_BUCKET) {
+    return SIMPLIFY_MAX_BUCKET + 1;
+  }
+  if (bucket < SIMPLIFY_MIN_BUCKET) {
+    return SIMPLIFY_MIN_BUCKET - 1;
+  }
+  return bucket;
 }
 
 interface SelectionOptions {

@@ -268,9 +268,20 @@ function bakedWindow(
   };
 }
 
+function needsSettle(entry: LayerEntry, camera: Camera, options: LayerCacheOptions): boolean {
+  if (!options.track || !entry.lastCamera || !entry.bakeCamera) {
+    return false;
+  }
+  const held = cameraMatches(entry.lastCamera, camera, 0, 0);
+  return held && !cameraMatches(entry.bakeCamera, camera, 0, 0);
+}
+
 function blitIfCached(call: LayerCall, entry: LayerEntry): boolean {
   const { frame, key, camera, options } = call;
   if (!entry.surface || !entry.bakeCamera) {
+    return false;
+  }
+  if (needsSettle(entry, camera, options)) {
     return false;
   }
   const window = bakedWindow(entry, frame, camera, options);
