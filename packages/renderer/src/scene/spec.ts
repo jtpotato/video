@@ -3,7 +3,6 @@
 import type { MarkerSource } from '../core/timeline.ts';
 import type { VideoSpec } from '../core/video.ts';
 import { video } from '../core/video.ts';
-import { resolveColour } from '../design/tokens.ts';
 import type { DesignSystem } from '../design/types.ts';
 import type { CreditSlots, HudSlot, RouteSlots, SlotKind, SlotName } from './slots.ts';
 import { durationSeconds } from './templates/common.ts';
@@ -77,7 +76,7 @@ export type FilmSpec =
 type TemplateKind = FilmSpec['template']['kind'];
 
 const ALLOWED_SLOT_KINDS: Readonly<Record<TemplateKind, readonly SlotKind[]>> = {
-  route: ['pills', 'title', 'credit'],
+  route: ['title', 'credit'],
   walk: ['credit'],
   flights: ['credit'],
   ktx: ['credit'],
@@ -98,11 +97,6 @@ function validateSlots(
       throw new Error(
         `Template "${kind}" does not render slot kind "${slot.kind}" at "${slotName}"`,
       );
-    }
-    if (slot.kind === 'pills') {
-      for (const line of slot.lines) {
-        resolveColour(design, `line.${line}`);
-      }
     }
   }
 }

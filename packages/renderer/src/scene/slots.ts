@@ -19,11 +19,6 @@ export const SLOT_NAMES = [
 
 export type SlotName = (typeof SLOT_NAMES)[number];
 
-export interface HudSlotPills {
-  readonly kind: 'pills';
-  readonly lines: readonly string[];
-}
-
 export interface HudSlotTitle {
   readonly kind: 'title';
   readonly eyebrow: string;
@@ -36,13 +31,13 @@ export interface HudSlotCredit {
   readonly licence?: string;
 }
 
-export type HudSlot = HudSlotPills | HudSlotTitle | HudSlotCredit;
+export type HudSlot = HudSlotTitle | HudSlotCredit;
 
 export type SlotKind = HudSlot['kind'];
 
 export type SlotsFor<K extends SlotKind> = Partial<Record<SlotName, Extract<HudSlot, { kind: K }>>>;
 
-export type RouteSlots = SlotsFor<'pills' | 'title' | 'credit'>;
+export type RouteSlots = SlotsFor<'title' | 'credit'>;
 export type CreditSlots = SlotsFor<'credit'>;
 
 export interface SlotPlacement {

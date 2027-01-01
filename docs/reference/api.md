@@ -1418,33 +1418,32 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/slots.ts`
 
-- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L46)
-- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L39)
-- `interface HudSlotCredit` — [src](../../packages/renderer/src/scene/slots.ts#L33)
-- `interface HudSlotPills` — [src](../../packages/renderer/src/scene/slots.ts#L22)
-- `interface HudSlotTitle` — [src](../../packages/renderer/src/scene/slots.ts#L27)
-- `type RouteSlots` — [src](../../packages/renderer/src/scene/slots.ts#L45)
+- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L41)
+- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L34)
+- `interface HudSlotCredit` — [src](../../packages/renderer/src/scene/slots.ts#L28)
+- `interface HudSlotTitle` — [src](../../packages/renderer/src/scene/slots.ts#L22)
+- `type RouteSlots` — [src](../../packages/renderer/src/scene/slots.ts#L40)
 - `const SLOT_NAMES` — [src](../../packages/renderer/src/scene/slots.ts#L8)
-- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L66)
-- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L54)
-- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L41)
+- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L61)
+- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L49)
+- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L36)
 - `type SlotName` — [src](../../packages/renderer/src/scene/slots.ts#L20)
-- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L92)
-- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L48)
-- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L114)
-- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L43)
+- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L87)
+- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L43)
+- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L109)
+- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L38)
 
 ### `packages/renderer/src/scene/spec.ts`
 
-- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L211)
-- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L26)
-- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L74)
-- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L56)
-- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L68)
-- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L62)
-- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L42)
-- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L49)
-- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L28)
+- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L205)
+- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L25)
+- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L73)
+- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L55)
+- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L67)
+- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L61)
+- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L41)
+- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L48)
+- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L27)
 
 ### `packages/renderer/src/scene/templates/flights.ts`
 
@@ -1476,7 +1475,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/route.ts`
 
-- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L271)
+- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L260)
 - `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L83)
 - `interface RouteBasemapContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L34)
 - `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L90)

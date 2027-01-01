@@ -5,48 +5,12 @@ import { describe, expect, test } from 'bun:test';
 import { printDesign } from '@video/renderer';
 
 import { layoutIssues } from '../packages/renderer/src/scene/ledger.ts';
-import { film, type RouteFilmSpec } from '../packages/renderer/src/scene/spec.ts';
+import { film } from '../packages/renderer/src/scene/spec.ts';
 import { tokenViolations } from '../scripts/lint-rules.ts';
 import { layoutErrors } from '../scripts/smoke.ts';
 
 const viewport = { width: 1920, height: 1080 };
 const margin = 48;
-
-function routeSpec(overrides: Partial<RouteFilmSpec> = {}): RouteFilmSpec {
-  return {
-    name: 'probe',
-    design: printDesign,
-    duration: 2,
-    beats: { approach: 0.2, arrive: 1.6 },
-    camera: [{ at: 0, bounds: { west: -1, south: -1, east: 1, north: 1 } }],
-    content: {
-      basemap: { data: { type: 'FeatureCollection', features: [] } },
-      lines: [
-        {
-          id: 'route',
-          colour: '#000000',
-          points: [
-            [-0.5, -0.2],
-            [0.5, 0.2],
-          ],
-        },
-      ],
-      journey: {
-        points: [
-          [-0.5, -0.2],
-          [0.5, 0.2],
-        ],
-        start: 'approach',
-        end: 'arrive',
-        colour: '#000000',
-        name: 'Finish',
-        code: 'B2',
-      },
-    },
-    template: { kind: 'route' },
-    ...overrides,
-  };
-}
 
 describe('layout ledger', () => {
   test('clean layout has no issues', () => {
@@ -80,16 +44,6 @@ describe('layout ledger', () => {
 });
 
 describe('film() validation', () => {
-  test('throws on an unknown line name', () => {
-    expect(() =>
-      film(
-        routeSpec({
-          slots: { 'top-left': { kind: 'pills', lines: ['does-not-exist'] } },
-        }),
-      ),
-    ).toThrow(/line/i);
-  });
-
   test('throws on a slot kind the template does not render', () => {
     expect(() =>
       film({
@@ -110,7 +64,7 @@ describe('film() validation', () => {
             stop: { label: 'Peak' },
           },
         },
-        slots: { 'top-left': { kind: 'pills', lines: ['accent'] } } as never,
+        slots: { 'top-left': { kind: 'title', eyebrow: 'A', title: 'B' } } as never,
         template: { kind: 'walk' },
       }),
     ).toThrow(/does not render slot kind/);

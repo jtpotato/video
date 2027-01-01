@@ -54,7 +54,6 @@ export default film({
     },
   },
   slots: {
-    'top-left': { kind: 'pills', lines: ['accent', 'route'] },
     credit: { kind: 'credit' },
   },
   template: { kind: 'route' },
