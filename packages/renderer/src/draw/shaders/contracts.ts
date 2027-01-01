@@ -76,6 +76,52 @@ export const SHADER_CONTRACTS = {
       o: 'vec4',
     },
   },
+  'materials.frag.glsl': {
+    uniforms: {
+      uCameraPos: 'vec3',
+      uBaseColor: 'vec3',
+      uRoughness: 'float',
+      uMetalness: 'float',
+      uEmissive: 'vec3',
+      uNormalMap: 'highp sampler2D',
+      uNormalStrength: 'float',
+      uUvScale: 'float',
+      uLightDir: 'vec3[4]',
+      uLightColor: 'vec3[4]',
+      uDirCount: 'int',
+      uPointPos: 'vec3[4]',
+      uPointColor: 'vec3[4]',
+      uPointCount: 'int',
+      uEnvSky: 'vec3',
+      uEnvGround: 'vec3',
+      uEnvIntensity: 'float',
+    },
+    inputs: {
+      vWorldPos: 'vec3',
+      vNormal: 'vec3',
+      vUv: 'vec2',
+    },
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'materials.vert.glsl': {
+    uniforms: {
+      uModel: 'mat4',
+      uViewProjection: 'mat4',
+      uNormalMatrix: 'mat3',
+    },
+    inputs: {
+      aPosition: 'vec3',
+      aNormal: 'vec3',
+      aUv: 'vec2',
+    },
+    outputs: {
+      vWorldPos: 'vec3',
+      vNormal: 'vec3',
+      vUv: 'vec2',
+    },
+  },
   'mid.frag.glsl': {
     uniforms: {
       uGlow: 'sampler2D',

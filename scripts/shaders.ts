@@ -30,7 +30,11 @@ const GROUPS: readonly ShaderGroup[] = [
     dir: 'packages/renderer/src/draw/shaders',
     params: 'params.ts',
     owner: 'packages/renderer/src/draw/film-webgl.ts',
-    owners: { 'earth.frag.glsl': 'packages/renderer/src/draw/earth-webgl.ts' },
+    owners: {
+      'earth.frag.glsl': 'packages/renderer/src/draw/earth-webgl.ts',
+      'materials.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'materials.vert.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+    },
   },
   {
     dir: 'demos/city-sun/src/shaders',

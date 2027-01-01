@@ -350,17 +350,14 @@ describe('repository demos', () => {
     };
     expect(pkg.workspaces).toContain('demos');
     expect(pkg.workspaces).not.toContain('demos/*');
-    for (const name of Object.keys(pkg.scripts)) {
-      expect(name.startsWith('demo:')).toBe(false);
-    }
+    expect(Object.keys(pkg.scripts).some((name) => name.startsWith('demo:'))).toBe(false);
     expect(pkg.scripts.still).toBe('bun scripts/run-videos.ts still');
     const project = loadDemoProject(REPO_ROOT);
     expect(project.packageName).toBe('@video/demos');
     expect(project.scripts).toHaveProperty('dev');
     expect(loadVideoProjects(REPO_ROOT).has('hello')).toBe(false);
   });
-
-  test('registers all ten demos as scenes and plans scene targets', () => {
+  test('registers all eleven demos as scenes and plans scene targets', () => {
     const scenes = loadDemoScenes(REPO_ROOT);
     expect([...scenes.keys()]).toEqual([
       'hello',
@@ -373,6 +370,7 @@ describe('repository demos', () => {
       'earth-at-night',
       'quake-film',
       'jet-lag',
+      'materials',
     ]);
     expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual([
       { project: 'demos', script: 'verify', args: [] },

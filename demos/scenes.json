@@ -10,6 +10,7 @@
     "world-cities": "world-cities/src/video.ts",
     "earth-at-night": "earth-at-night/src/video.ts",
     "quake-film": "quake-film/src/video.ts",
-    "jet-lag": "jet-lag/src/video.ts"
+    "jet-lag": "jet-lag/src/video.ts",
+    "materials": "materials/src/video.ts"
   }
 }

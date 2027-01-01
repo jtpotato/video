@@ -61,6 +61,10 @@ video/
 │   │       │   └── basemap.ts                   # Demo dataset: declared OSM basemap for one dense Melbourne street block
 │   │       ├── design.ts                        # Map styles design system: dark HUD plates, mono labels, serif display, amber accent
 │   │       └── video.ts                         # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
+│   ├── materials/
+│   │   └── src/
+│   │       ├── design.ts                        # Materials design system: dark studio ground, paper ceramic, amber metal, cool rim
+│   │       └── video.ts                         # Demo: materials — PBR metal, rough ceramic and painted card on a plinth under a moving key light
 │   ├── quake-film/
 │   │   ├── scripts/
 │   │   │   └── fetch-earth.sh
@@ -303,6 +307,8 @@ video/
 │       │   │   │   ├── earth.frag.glsl
 │       │   │   │   ├── fullscreen.vert.glsl
 │       │   │   │   ├── glow.frag.glsl
+│       │   │   │   ├── materials.frag.glsl
+│       │   │   │   ├── materials.vert.glsl
 │       │   │   │   ├── mid.frag.glsl
 │       │   │   │   ├── optics.frag.glsl
 │       │   │   │   ├── overlay.frag.glsl
@@ -328,6 +334,9 @@ video/
 │       │   │   ├── label-layout.ts              # Priority-ordered place-label layout with plate collision avoidance
 │       │   │   ├── label.ts                     # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts               # Offscreen-canvas cache for camera layers (static and camera-tracking)
+│       │   │   ├── materials-geometry.ts        # Material primitives (sphere, box, cylinder, plane), transforms, and normal matrices
+│       │   │   ├── materials-webgl.ts           # GPU materials: WebGL2 Cook-Torrance PBR pass with directional and point lights
+│       │   │   ├── materials.ts                 # PBR materials layer: token-coloured primitives lit by directional and point lights
 │       │   │   ├── paint.ts                     # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── particles.ts                 # Seeded particle fields and expanding map ripple rings
 │       │   │   ├── place-label.ts               # Frosted-plate stacked place labels
