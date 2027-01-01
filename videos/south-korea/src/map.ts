@@ -11,13 +11,17 @@ import { codeStyle, line4Blue, stopLabelOptions } from './theme.ts';
 
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 
-export const byeollaeStop = stationStop({
-  code: '408',
-  color: line4Blue,
-  label: { primary: '별내별가람', secondary: 'Byeollae Byeolgaram' },
-  labelOptions: stopLabelOptions,
-  codeStyle,
-});
+export function line4StationStop(code: string, primary: string, secondary: string) {
+  return stationStop({
+    code,
+    color: line4Blue,
+    label: { primary, secondary },
+    labelOptions: stopLabelOptions,
+    codeStyle,
+  });
+}
+
+export const byeollaeStop = line4StationStop('408', '별내별가람', 'Byeollae Byeolgaram');
 
 export interface SouthKoreaMapData {
   basemap: BasemapData;

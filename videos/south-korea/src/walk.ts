@@ -1,29 +1,23 @@
 /** @layout Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak */
 
 import {
-  type CameraKey,
-  componentsFor,
   defineScene,
-  journeyLayer,
-  type JourneySpec,
+  film,
   loadPrintPinKit,
   type LonLat,
   lonLatBounds,
+  resolveColour,
   timeline,
-  video,
+  type WalkContent,
   walkPath,
 } from '@video/renderer';
 
-import { lensCameraForBounds } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { design } from './design.ts';
-import { keyedCameraAt } from './labels.ts';
-import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
-import { creditOptions, stopLabelOptions, walkAmber } from './theme.ts';
+import { arrivalView, byeollaeStop, line4StationStop } from './map.ts';
 
-const ui = componentsFor(design);
-const cues = timeline({
+const beats = timeline({
   walkStart: 0.15,
   walkArrives: ['walkStart', 6.0],
 });
@@ -31,32 +25,6 @@ const aegibongPeak: LonLat = [127.100058, 37.661156];
 const walkLayers = ['road_path', 'road_minor'];
 
 type PinKit = Awaited<ReturnType<typeof loadPrintPinKit>>;
-
-function createWalkTrip(points: LonLat[], pins: PinKit): JourneySpec {
-  return {
-    legs: [
-      {
-        mode: 'walk',
-        points,
-        start: 'walkStart',
-        end: 'walkArrives',
-        path: {
-          color: walkAmber,
-          width: 7,
-          casing: { color: '#ffffff', width: 13 },
-          underlay: 0.2,
-        },
-        marker: { pin: pins.pinStyle },
-        stop: {
-          symbol: 'peak',
-          label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
-          labelOptions: stopLabelOptions,
-        },
-      },
-    ],
-    origin: byeollaeStop,
-  };
-}
 
 export default defineScene({
   name: 'south-korea-walk',
@@ -68,30 +36,53 @@ export default defineScene({
     const walk = walkPath(map.basemap, map.line4.byeollaeByeolgaram, aegibongPeak, {
       layers: walkLayers,
     });
-    const start = lensCameraForBounds(arrivalView);
-    const end = lensCameraForBounds(lonLatBounds(walk.points, 0.27));
-    const duration = cues.end(0.8);
-    const keys: CameraKey[] = [
-      [0, start],
-      [cues.walkArrives, end],
-    ];
-    const cameraAtTime = keyedCameraAt(keys, cues, duration);
-    const layers = createMapLayers(map, [start, end], cameraAtTime, duration);
-    return video({
+    const amber = resolveColour(design, 'route');
+    const line4 = resolveColour(design, 'line.line4');
+    const content: WalkContent = {
+      basemap: map.basemap,
+      line: {
+        colour: line4,
+        points: map.line4.line4Full,
+        stations: [
+          {
+            at: map.line4.buramsanStation,
+            stop: line4StationStop('409', '불암산', 'Buramsan'),
+          },
+        ],
+      },
+      journey: {
+        mode: 'walk',
+        points: walk.points,
+        start: 'walkStart',
+        end: 'walkArrives',
+        path: {
+          color: amber,
+          width: 7,
+          casing: { color: '#ffffff', width: 13 },
+          underlay: 0.2,
+        },
+        marker: { pin: pins.pinStyle },
+        stop: {
+          symbol: 'peak',
+          label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+          labelOptions: design.components.label,
+        },
+        origin: byeollaeStop,
+      },
+      tick: 'LINE 4 · SEOUL METRO',
+    };
+    return film({
       name: 'south-korea-walk',
-      duration,
-      markers: cues,
       design,
-      attribution: creditOptions,
-      camera: keys,
-      render: [
-        layers.basemap,
-        ui.surveyGrid({}),
-        layers.line4,
-        layers.stations,
-        ui.tick({ label: 'LINE 4 · SEOUL METRO' }),
-        journeyLayer(createWalkTrip(walk.points, pins)),
+      duration: { beat: 'walkArrives', plus: 0.8 },
+      beats,
+      camera: [
+        { at: 0, bounds: arrivalView },
+        { at: 'walkArrives', bounds: lonLatBounds(walk.points, 0.27) },
       ],
+      content,
+      slots: { credit: { kind: 'credit' } },
+      template: { kind: 'walk' },
     });
   },
 });
