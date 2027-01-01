@@ -4,15 +4,17 @@ import type {
   Camera,
   DesignSystem,
   DesignTypeRole,
-  FitBoxOptions,
   Frame,
   LonLat,
+  PillStripEntry,
+  PillStripStyle,
   PinStyle,
   StationCodeStyle,
   TextStyle,
   Vec2,
 } from '../packages/renderer/src/index.ts';
 import {
+  drawPillStrip,
   printCodeStyle,
   printPinStyle,
   screenToWorld,
@@ -291,12 +293,7 @@ function markerVariant(spec: { factor: number; pulse?: number }) {
   };
 }
 
-interface PillEntry {
-  label: string;
-  colour: string;
-}
-
-function pillEntries(frame: Frame, design: DesignSystem | undefined): PillEntry[] {
+function pillEntries(frame: Frame, design: DesignSystem | undefined): PillStripEntry[] {
   const role = design?.colour.role;
   const lines = role?.line ?? {};
   const keys = Object.keys(lines);
@@ -313,74 +310,32 @@ function pillEntries(frame: Frame, design: DesignSystem | undefined): PillEntry[
   }));
 }
 
-interface PillCard {
-  x: number;
-  y: number;
-  gap: number;
-  cardPad: number;
+function pillMetric(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-interface SpecimenPillLayout {
-  card: PillCard;
-  fitOptions: (colour: string) => FitBoxOptions;
-}
-
-function drawSpecimenPills(
-  frame: Frame,
-  entries: readonly PillEntry[],
-  style: TextStyle,
-  layout: SpecimenPillLayout,
-): void {
-  const { card } = layout;
-  let cursor = card.x + card.cardPad;
-  for (const entry of entries) {
-    const drawn = frame.fitBox(
-      [cursor, card.y + card.cardPad],
-      { text: entry.label, style },
-      layout.fitOptions(entry.colour),
-    );
-    cursor += drawn.width + card.gap;
-  }
-}
-
-function drawPillStrip(
-  frame: Frame,
-  options: SpecimenOptions,
-  spec: { count?: number; factor: number },
-): void {
-  const design = options.design;
-  const factor = options.scale * spec.factor;
-  const all = pillEntries(frame, design);
-  const entries = all.slice(0, spec.count ?? all.length);
+function pillStripStyle(design: DesignSystem | undefined, factor: number): PillStripStyle {
   const base = roleStyle(design, 'code', { fontSize: 20, weight: 700, fontFamily: MONO });
-  const style = scaleStyle({ ...base, fontSize: 20, color: '#ffffff' }, factor);
-  const pillHeight = (Number(design?.components.marker.pillHeight ?? 44) || 44) * factor;
-  const pillRadius = (Number(design?.components.marker.pillRadius ?? 22) || 22) * factor;
-  const padX = 18 * factor;
-  const gap = 10 * factor;
-  const cardPad = 12 * factor;
-  const fitOptions = (colour: string) => ({
-    paddingX: padX,
-    minHeight: pillHeight,
-    radius: pillRadius,
-    fill: colour,
-  });
-  const widths = entries.map(
-    (entry) => frame.measureFitBox({ text: entry.label, style }, fitOptions(entry.colour)).width,
-  );
-  const total =
-    widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, entries.length - 1);
-  const width = total + cardPad * 2;
-  const height = pillHeight + cardPad * 2;
-  const x = (frame.width - width) / 2;
-  const y = (frame.height - height) / 2;
-  frame.plate([x, y, width, height], {}, () =>
-    drawSpecimenPills(frame, entries, style, { card: { x, y, gap, cardPad }, fitOptions }),
-  );
+  const marker = design?.components.marker;
+  return {
+    fontFamily: pick(base.fontFamily, MONO),
+    fontWeight: pick(base.weight, 700),
+    fontSize: 20 * factor,
+    pillHeight: pillMetric(marker?.pillHeight, 44) * factor,
+    pillRadius: pillMetric(marker?.pillRadius, 22) * factor,
+    paddingX: 18 * factor,
+    gap: 10 * factor,
+    cardPadding: 12 * factor,
+  };
 }
 
 function pillVariant(spec: { count?: number; factor: number }) {
-  return (frame: Frame, options: SpecimenOptions): void => drawPillStrip(frame, options, spec);
+  return (frame: Frame, options: SpecimenOptions): void => {
+    const all = pillEntries(frame, options.design);
+    const entries = all.slice(0, spec.count ?? all.length);
+    drawPillStrip(frame, entries, pillStripStyle(options.design, options.scale * spec.factor));
+  };
 }
 
 function creditVariant(spec: { factor: number; plate: boolean }) {

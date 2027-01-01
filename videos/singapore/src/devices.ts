@@ -3,21 +3,25 @@
 import {
   type Draw,
   drawFitBox,
+  drawPillStrip,
   type FitBoxOptions,
   type Frame,
   inkBaseline,
   type LonLat,
   measureFitBox,
+  PILL_STRIP_PLATE,
   type TextStyle,
 } from '@video/renderer';
 
 import { design } from './design.ts';
 
-const PILL_HEIGHT = Number(design.components.marker.pillHeight ?? 44);
-const PILL_RADIUS = Number(design.components.marker.pillRadius ?? 22);
-const PILL_PAD_X = 18;
-const PILL_GAP = 10;
-const CARD_PAD = 12;
+const SHEET_SCALE = 1.3;
+const PILL_HEIGHT = Math.round(Number(design.components.marker.pillHeight ?? 44) * SHEET_SCALE);
+const PILL_RADIUS = Math.round(Number(design.components.marker.pillRadius ?? 22) * SHEET_SCALE);
+const PILL_PAD_X = Math.round(18 * SHEET_SCALE);
+const PILL_GAP = Math.round(10 * SHEET_SCALE);
+const CARD_PAD = Math.round(12 * SHEET_SCALE);
+const PILL_FONT_SIZE = Math.round(20 * SHEET_SCALE);
 const CALLOUT_PAD_X = 14;
 const CALLOUT_PAD_Y = 10;
 const CALLOUT_PIN_CLEARANCE = 40;
@@ -44,18 +48,6 @@ function ramp(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function pillStyle(): TextStyle {
-  return { ...design.type.role.code, fontSize: 20, color: '#ffffff' };
-}
-
-function pillOptions(colour: string): FitBoxOptions {
-  return { paddingX: PILL_PAD_X, minHeight: PILL_HEIGHT, radius: PILL_RADIUS, fill: colour };
-}
-
-function pillWidth(frame: Frame, label: string, colour: string): number {
-  return measureFitBox(frame, { text: label, style: pillStyle() }, pillOptions(colour)).width;
-}
-
 function lineEntries(names: readonly string[]): { label: string; colour: string }[] {
   return names.map((key) => ({
     label: LINE_NAMES[key] ?? key.toUpperCase(),
@@ -63,39 +55,24 @@ function lineEntries(names: readonly string[]): { label: string; colour: string 
   }));
 }
 
-const STRIP_PLATE = {
-  ...design.components.plate,
-  radius: 16,
-  blur: 12,
-  tint: '#ffffff',
-  tintAlpha: 0.97,
-  border: 'rgba(16, 21, 28, 0.16)',
-  borderWidth: 1.5,
-  shadowBlur: 14,
-  shadowOffsetY: 4,
-} as const;
-
 export function lineStrip(names: readonly string[]): Draw {
   return (frame: Frame): void => {
-    const entries = lineEntries(names);
-    const total =
-      entries.reduce((sum, entry) => sum + pillWidth(frame, entry.label, entry.colour), 0) +
-      PILL_GAP * Math.max(0, entries.length - 1);
-    const width = total + CARD_PAD * 2;
-    const height = PILL_HEIGHT + CARD_PAD * 2;
-    frame.plate([design.space.margin, design.space.margin, width, height], STRIP_PLATE, () => {
-      let cursor = design.space.margin + CARD_PAD;
-      const y = design.space.margin + CARD_PAD;
-      for (const entry of entries) {
-        const layout = drawFitBox(
-          frame,
-          [cursor, y],
-          { text: entry.label, style: pillStyle() },
-          pillOptions(entry.colour),
-        );
-        cursor += layout.width + PILL_GAP;
-      }
-    });
+    drawPillStrip(
+      frame,
+      lineEntries(names),
+      {
+        fontFamily: design.type.role.code.fontFamily ?? design.type.family.mono,
+        fontWeight: design.type.role.code.weight ?? 700,
+        fontSize: PILL_FONT_SIZE,
+        pillHeight: PILL_HEIGHT,
+        pillRadius: PILL_RADIUS,
+        paddingX: PILL_PAD_X,
+        gap: PILL_GAP,
+        cardPadding: CARD_PAD,
+        plate: PILL_STRIP_PLATE,
+      },
+      [design.space.margin, design.space.margin],
+    );
   };
 }
 

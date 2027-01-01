@@ -295,6 +295,7 @@ video/
 │       │   │   ├── layer-cache.ts               # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── paint.ts                     # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── particles.ts                 # Seeded particle fields and expanding map ripple rings
+│       │   │   ├── pill-strip.ts                # Line pill strip: card-backed row of colour-coded pills with ink-centred labels
 │       │   │   ├── place-label.ts               # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts                     # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── raster.ts                    # World-space raster imagery: Mercator warp, colour grading, and blend
