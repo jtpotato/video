@@ -17,6 +17,10 @@ const MUTED = '#6f7680';
 const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
 const KOREAN = '"Noto Sans KR", sans-serif';
+const LABEL_INNER_RADIUS = 8;
+const LABEL_PAD_Y = 16;
+const PLATE_INNER_RADIUS = 8;
+const PLATE_PAD = 8;
 
 export const printDesign: DesignSystem = defineDesignSystem({
   name: 'print',
@@ -84,17 +88,17 @@ export const printDesign: DesignSystem = defineDesignSystem({
         letterSpacing: 2.6,
       },
       paddingX: 26,
-      paddingY: 16,
+      paddingY: LABEL_PAD_Y,
       gap: 6,
       plate: {
-        radius: concentricRadius(8, 16),
+        radius: concentricRadius(LABEL_INNER_RADIUS, LABEL_PAD_Y),
         shadowColor: 'rgba(28, 36, 48, 0.18)',
         shadowBlur: 16,
         shadowOffsetY: 5,
       },
     },
     plate: {
-      radius: concentricRadius(8, 8),
+      radius: concentricRadius(PLATE_INNER_RADIUS, PLATE_PAD),
       blur: 16,
       tint: '#ffffff',
       tintAlpha: 0.55,

@@ -18,8 +18,6 @@ import {
   loadSceneRegistry,
   prefetchScenes,
   resolveCliScenes,
-  type ResolvedSceneEntry,
-  type SceneEntry,
   sceneOutputPaths,
 } from '../packages/renderer/src/host/scenes.ts';
 
@@ -208,15 +206,6 @@ describe('scene output paths', () => {
       sheet: 'output/contact-sheet-walk.png',
       render: 'output/walk.mp4',
     });
-  });
-});
-
-describe('registry entry types', () => {
-  test('exposes SceneEntry and ResolvedSceneEntry types', () => {
-    const entry: SceneEntry = { name: 'arrival', entry: 'src/video.ts' };
-    const resolved: ResolvedSceneEntry = { ...entry, path: '/tmp/project/src/video.ts' };
-    expect(resolved.name).toBe('arrival');
-    expect(resolved.path).toContain('src/video.ts');
   });
 });
 

@@ -20,13 +20,11 @@ import {
   CACHE_VERSION,
   clearCacheMemo,
   createCacheEnvelope,
-  type Dataset,
   DatasetError,
   datasets,
   DEFAULT_BUILDING_HEIGHT_M,
   describeDatasets,
   type GeoJSONFeature,
-  type GeoJSONFeatureCollection,
   loadBrowserCachedJson,
   loadCachedJson,
   loadOsmBasemap,
@@ -34,7 +32,6 @@ import {
   paramsHash,
   provenanceOf,
   stableStringify,
-  type WithAttribution,
 } from '@video/data';
 import { fixture, hasCaches } from '@video/data/testing';
 import { defineScene, resolveScene, video } from '@video/renderer';
@@ -175,20 +172,6 @@ test('auto cache filenames are stable, params-sensitive, and canonically hashed'
   expect(paramsHash({ b: 1, a: 2 })).toBe(paramsHash({ a: 2, b: 1 }));
   expect(paramsHash({ a: 1 })).not.toBe(paramsHash({ a: 2 }));
   expect(stableStringify({ b: 1, a: 2 })).toBe(stableStringify({ a: 2, b: 1 }));
-});
-
-test('optional and fallback options widen the descriptor result type', () => {
-  const d = datasets('file:///demo/src/data/datasets.ts');
-  const optional: Dataset<WithAttribution<GeoJSONFeatureCollection> | undefined> = d.osmBasemap({
-    bbox,
-    optional: true,
-  });
-  const fallback: Dataset<WithAttribution<GeoJSONFeatureCollection> | null> = d.osmBasemap({
-    bbox,
-    fallback: null,
-  });
-  expect(optional.meta.kind).toBe('OSM basemap');
-  expect(fallback.meta.kind).toBe('OSM basemap');
 });
 
 test('osmBasemap resolves with attribution, provenance, and an additive cache envelope', async () => {

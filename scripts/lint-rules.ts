@@ -225,6 +225,54 @@ function sceneComponentIssues(files: readonly string[]): Issue[] {
   return issues;
 }
 
+const CONCENTRIC_DIR_PATTERN =
+  /^(?:packages\/renderer\/src\/components\/|videos\/[^/]+\/src\/design\.ts$)/;
+const OUTER_OBJECT_PATTERN =
+  /^\s*(?:export\s+)?(?:const\s+\w*PLATE\w*\s*(?::\s*[^=]+)?=\s*\{|(?:plate|card|box)\s*:\s*\{)/;
+const RADIUS_LINE_PATTERN = /^\s*radius\s*:\s*(.*)$/;
+
+function nextObjectDepth(line: string, depth: number): number {
+  if (depth === 0) {
+    return OUTER_OBJECT_PATTERN.test(line) ? 1 : 0;
+  }
+  const opens = (line.match(/\{/g) ?? []).length;
+  const closes = (line.match(/\}/g) ?? []).length;
+  return Math.max(0, depth + opens - closes);
+}
+
+function radiusIssue(file: string, line: string, index: number): Issue | undefined {
+  const radius = RADIUS_LINE_PATTERN.exec(line);
+  if (radius === null || radius[1]!.startsWith('concentricRadius(')) {
+    return undefined;
+  }
+  return {
+    file: `${file}:${index + 1}`,
+    message: 'outer plate/card radius must be concentricRadius(inner, padding)',
+  };
+}
+
+function concentricRadiusIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!CONCENTRIC_DIR_PATTERN.test(file)) {
+      continue;
+    }
+    let depth = 0;
+    read(file)
+      .split('\n')
+      .forEach((line, index) => {
+        if (depth > 0) {
+          const issue = radiusIssue(file, line, index);
+          if (issue !== undefined) {
+            issues.push(issue);
+          }
+        }
+        depth = nextObjectDepth(line, depth);
+      });
+  }
+  return issues;
+}
+
 function trackedIssues(): Issue[] {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
   const issues: Issue[] = [];
@@ -252,6 +300,7 @@ function main(): number {
     ...determinismIssues(files),
     ...forbiddenIssues(files),
     ...sceneComponentIssues(files),
+    ...concentricRadiusIssues(files),
     ...trackedIssues(),
   ];
   const count = report(issues);

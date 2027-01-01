@@ -21,6 +21,10 @@ const CARD_BORDER = 'rgba(10, 13, 18, 0.14)';
 const KOREAN = '"Noto Sans KR", sans-serif';
 const SANS = '"Noto Sans", "Noto Sans KR", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
+const LABEL_INNER_RADIUS = 4;
+const LABEL_PAD_Y = 12;
+const PLATE_INNER_RADIUS = 0;
+const PLATE_PAD = 4;
 
 export const design = defineDesignSystem({
   name: 'south-korea-rail-field-guide',
@@ -104,10 +108,10 @@ export const design = defineDesignSystem({
         letterSpacing: 1.5,
       },
       paddingX: 20,
-      paddingY: 12,
+      paddingY: LABEL_PAD_Y,
       gap: 4,
       plate: {
-        radius: concentricRadius(4, 12),
+        radius: concentricRadius(LABEL_INNER_RADIUS, LABEL_PAD_Y),
         blur: 0,
         tint: CARD,
         tintAlpha: 1,
@@ -118,7 +122,7 @@ export const design = defineDesignSystem({
       },
     },
     plate: {
-      radius: concentricRadius(0, 4),
+      radius: concentricRadius(PLATE_INNER_RADIUS, PLATE_PAD),
       blur: 0,
       tint: CARD,
       tintAlpha: 1,
