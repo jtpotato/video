@@ -24,4 +24,5 @@ export const surveyGrid: Component<SurveyGridProps> = ({ frame, design }, props)
       }
     });
   });
+  return undefined;
 };

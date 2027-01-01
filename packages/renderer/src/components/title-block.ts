@@ -4,6 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
 import type { DesignSystem } from '../design/types.ts';
 import type { TextStyle } from '../draw/text.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import { type SlotName, slotPlacement } from '../scene/slots.ts';
 import type { Component } from './types.ts';
 
@@ -39,16 +40,17 @@ function drawTitleBlock(
   design: DesignSystem,
   props: TitleBlockProps,
   factor: number,
-): void {
+): LayoutFootprint {
   const eyebrow = scaledStyle(design.type.role.eyebrow, factor);
   const display = scaledStyle(design.type.role.display, factor);
   const eyebrowSize = eyebrow.fontSize ?? 22;
+  const displaySize = display.fontSize ?? 56;
   const placed =
     props.slot === undefined
       ? undefined
       : slotPlacement(design, frame.size, props.slot, {
           width: RULE_WIDTH * factor,
-          height: EYEBROW_GAP * factor + eyebrowSize * 1.9 + (display.fontSize ?? 56) * factor,
+          height: EYEBROW_GAP * factor + eyebrowSize * 1.9 + displaySize * factor,
         });
   const [x, y] = props.at ?? (placed ? [placed.x, placed.y] : defaultAt(frame, design));
   frame.rect([x, y, TICK_WIDTH * factor, TICK_HEIGHT * factor], {
@@ -68,10 +70,39 @@ function drawTitleBlock(
     align: 'left',
     baseline: 'top',
   });
+  return titleFootprint(frame, props, { x, y, factor, eyebrow, display, eyebrowSize, displaySize });
+}
+
+interface TitleFootprintSpec {
+  readonly x: number;
+  readonly y: number;
+  readonly factor: number;
+  readonly eyebrow: TextStyle;
+  readonly display: TextStyle;
+  readonly eyebrowSize: number;
+  readonly displaySize: number;
+}
+
+function titleFootprint(
+  frame: Frame,
+  props: TitleBlockProps,
+  spec: TitleFootprintSpec,
+): LayoutFootprint {
+  const { x, y, factor, eyebrow, display, eyebrowSize, displaySize } = spec;
+  const width = Math.max(
+    TICK_WIDTH * factor,
+    RULE_WIDTH * factor,
+    frame.measureText(props.eyebrow, { ...eyebrow, align: 'left', baseline: 'top' }),
+    frame.measureText(props.title, { ...display, align: 'left', baseline: 'top' }),
+  );
+  const height = EYEBROW_GAP * factor + eyebrowSize * 1.9 + displaySize;
+  return { x, y, width, height, role: 'title' };
 }
 
 export const titleBlock: Component<TitleBlockProps> = ({ frame, design }, props) => {
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
-    drawTitleBlock(frame, design, props, props.scale ?? 1);
+    footprint = drawTitleBlock(frame, design, props, props.scale ?? 1);
   });
+  return footprint;
 };

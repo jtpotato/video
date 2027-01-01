@@ -12,13 +12,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/credit-line.ts`
 
-- `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L14)
-- `interface CreditLineProps` — [src](../../packages/renderer/src/components/credit-line.ts#L7)
+- `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L15)
+- `interface CreditLineProps` — [src](../../packages/renderer/src/components/credit-line.ts#L8)
 
 ### `packages/renderer/src/components/featured-callout.ts`
 
-- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L123)
-- `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L12)
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L124)
+- `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L13)
 
 ### `packages/renderer/src/components/index.ts`
 
@@ -29,19 +29,19 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/components/kit.ts`
 
 - `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L21)
-- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L42)
+- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L47)
 
 ### `packages/renderer/src/components/legend-card.ts`
 
-- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L161)
-- `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L17)
-- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L19)
-- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L11)
+- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L163)
+- `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L18)
+- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L20)
+- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L12)
 
 ### `packages/renderer/src/components/marker.ts`
 
-- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L18)
-- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L7)
+- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L26)
+- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L9)
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
@@ -55,13 +55,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/pin.ts`
 
-- `const pin` — [src](../../packages/renderer/src/components/pin.ts#L20)
-- `interface PinProps` — [src](../../packages/renderer/src/components/pin.ts#L8)
+- `const pin` — [src](../../packages/renderer/src/components/pin.ts#L21)
+- `interface PinProps` — [src](../../packages/renderer/src/components/pin.ts#L9)
 
 ### `packages/renderer/src/components/place-label.ts`
 
-- `const placeLabel` — [src](../../packages/renderer/src/components/place-label.ts#L13)
-- `interface PlaceLabelProps` — [src](../../packages/renderer/src/components/place-label.ts#L7)
+- `const placeLabel` — [src](../../packages/renderer/src/components/place-label.ts#L14)
+- `interface PlaceLabelProps` — [src](../../packages/renderer/src/components/place-label.ts#L8)
 
 ### `packages/renderer/src/components/radius.ts`
 
@@ -69,13 +69,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/station-chip.ts`
 
-- `const stationChip` — [src](../../packages/renderer/src/components/station-chip.ts#L79)
-- `interface StationChipProps` — [src](../../packages/renderer/src/components/station-chip.ts#L9)
+- `const stationChip` — [src](../../packages/renderer/src/components/station-chip.ts#L80)
+- `interface StationChipProps` — [src](../../packages/renderer/src/components/station-chip.ts#L10)
 
 ### `packages/renderer/src/components/station-marker.ts`
 
-- `const stationMarker` — [src](../../packages/renderer/src/components/station-marker.ts#L30)
-- `interface StationMarkerProps` — [src](../../packages/renderer/src/components/station-marker.ts#L9)
+- `const stationMarker` — [src](../../packages/renderer/src/components/station-marker.ts#L31)
+- `interface StationMarkerProps` — [src](../../packages/renderer/src/components/station-marker.ts#L10)
 
 ### `packages/renderer/src/components/survey-grid.ts`
 
@@ -84,28 +84,28 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/text-label.ts`
 
-- `const textLabel` — [src](../../packages/renderer/src/components/text-label.ts#L14)
-- `interface TextLabelProps` — [src](../../packages/renderer/src/components/text-label.ts#L7)
+- `const textLabel` — [src](../../packages/renderer/src/components/text-label.ts#L15)
+- `interface TextLabelProps` — [src](../../packages/renderer/src/components/text-label.ts#L8)
 
 ### `packages/renderer/src/components/tick.ts`
 
-- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L18)
-- `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L6)
+- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L19)
+- `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L7)
 
 ### `packages/renderer/src/components/title-block.ts`
 
-- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L73)
-- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L10)
+- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L102)
+- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L11)
 
 ### `packages/renderer/src/components/track.ts`
 
-- `const track` — [src](../../packages/renderer/src/components/track.ts#L45)
-- `interface TrackProps` — [src](../../packages/renderer/src/components/track.ts#L9)
+- `const track` — [src](../../packages/renderer/src/components/track.ts#L46)
+- `interface TrackProps` — [src](../../packages/renderer/src/components/track.ts#L10)
 
 ### `packages/renderer/src/components/types.ts`
 
-- `type Component` — [src](../../packages/renderer/src/components/types.ts#L11)
-- `interface ComponentContext` — [src](../../packages/renderer/src/components/types.ts#L6)
+- `type Component` — [src](../../packages/renderer/src/components/types.ts#L12)
+- `interface ComponentContext` — [src](../../packages/renderer/src/components/types.ts#L7)
 
 ### `packages/renderer/src/core/animatable.ts`
 
@@ -231,9 +231,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L202)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L188)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L320)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L203)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L189)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L326)
   - `get size(): Size`
   - `get mapScale(): number`
   - `get components(): ComponentKit`
@@ -248,6 +248,8 @@ Entry: `packages/renderer/src/index.ts`
   - `at(ref: TimeRef): number`
   - `recordTimeUse(use: TimeRefUse): void`
   - `noteLabel(record: Omit<LabelRecord, 'time'>): void`
+  - `recordFootprint(footprint: LayoutFootprint): LayoutFootprint`
+  - `get hudLayout(): readonly LayoutFootprint[]`
   - `clear(color?: string): void`
   - `withAlpha(alpha: number, draw: () => void): void`
   - `withTransform(transform: Transform, draw: () => void): void`
@@ -284,10 +286,10 @@ Entry: `packages/renderer/src/index.ts`
   - `measureFitBox(content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout`
   - `fitBox(at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout`
   - `plate(rect: RectLike, options: PlateOptions = {}, draw?: () => void): void`
-  - `placeLabel(at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): void`
+  - `placeLabel( at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined`
   - `credit(...items: (AttributionItem | AttributedSource)[]): void`
   - `get credits(): readonly Attribution[]`
-  - `drawCredits(options?: AttributionOptions): void`
+  - `drawCredits(options?: AttributionOptions): LayoutFootprint | undefined`
   - `attribution(...items: AttributionItem[]): void`
   - `image(image: CanvasImageSource, [x, y]: Vec2, size?: Size): void`
   - `worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void`
@@ -320,10 +322,10 @@ Entry: `packages/renderer/src/index.ts`
   - `extrude(data: GeoJSON, options: ExtrudeOptions = {}): void`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L246)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L242)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L171)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L194)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L247)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L243)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L172)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L195)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -526,18 +528,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/video.ts`
 
-- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L930)
+- `function at(video: VideoSpec, name: string): number` — [src](../../packages/renderer/src/core/video.ts#L933)
 - `function camera3dAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera3D | undefined` — [src](../../packages/renderer/src/core/video.ts#L549)
 - `function cameraAt( video: VideoSpec, time: number, options: CameraAtOptions = {}): Camera | undefined` — [src](../../packages/renderer/src/core/video.ts#L530)
 - `interface CameraAtOptions` — [src](../../packages/renderer/src/core/video.ts#L66)
 - `function filmRequest(video: VideoSpec, time: number, frame?: Frame): FilmFrame | undefined` — [src](../../packages/renderer/src/core/video.ts#L819)
-- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L918)
+- `function frameToTime(frameIndex: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L921)
 - `type HoldRef` — [src](../../packages/renderer/src/core/video.ts#L77)
 - `interface HoldSpan` — [src](../../packages/renderer/src/core/video.ts#L72)
-- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L875)
+- `function renderFrame( video: VideoSpec, ctx: CanvasRenderingContext2D, time: number, options: RenderFrameOptions = {}): Frame` — [src](../../packages/renderer/src/core/video.ts#L878)
 - `interface RenderFrameOptions` — [src](../../packages/renderer/src/core/video.ts#L60)
-- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L922)
-- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L926)
+- `function timeToFrame(time: number, fps: number): number` — [src](../../packages/renderer/src/core/video.ts#L925)
+- `function totalFrames(video: VideoSpec): number` — [src](../../packages/renderer/src/core/video.ts#L929)
 - `function video<const M extends MarkerSource | undefined = undefined>( options: VideoOptions<ResolvedMarkers<M>> & { markers?: M }): VideoSpec<ResolvedMarkers<M>>` — [src](../../packages/renderer/src/core/video.ts#L457)
 - `type VideoOptions` — [src](../../packages/renderer/src/core/video.ts#L98)
 - `interface VideoSpec` — [src](../../packages/renderer/src/core/video.ts#L79)
@@ -595,7 +597,7 @@ Entry: `packages/renderer/src/index.ts`
 - `interface AttributionOptions` — [src](../../packages/renderer/src/draw/attribution.ts#L22)
 - `type AttributionPosition` — [src](../../packages/renderer/src/draw/attribution.ts#L16)
 - `function collectAttribution(items: readonly AttributionItem[]): Attribution[]` — [src](../../packages/renderer/src/draw/attribution.ts#L91)
-- `function drawAttribution(frame: Frame, items: readonly AttributionItem[]): void` — [src](../../packages/renderer/src/draw/attribution.ts#L256)
+- `function drawAttribution( frame: Frame, items: readonly AttributionItem[]):` — [src](../../packages/renderer/src/draw/attribution.ts#L261)
 - `function isAttributed(value: unknown): value is AttributedSource` — [src](../../packages/renderer/src/draw/attribution.ts#L44)
 - `interface SourcedDraw` — [src](../../packages/renderer/src/draw/attribution.ts#L97)
 
@@ -1389,6 +1391,17 @@ Entry: `packages/renderer/src/index.ts`
 - `function titleBlock( f: Frame, title: string, subtitle?: string, options: TitleBlockOptions = {}): void` — [src](../../packages/renderer/src/presets/demoKit.ts#L135)
 - `interface TitleBlockOptions` — [src](../../packages/renderer/src/presets/demoKit.ts#L82)
 
+### `packages/renderer/src/scene/ledger.ts`
+
+- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L34)
+- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L20)
+- `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L16)
+- `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L8)
+- `type LayoutFootprintRole` — [src](../../packages/renderer/src/scene/ledger.ts#L5)
+- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L77)
+- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L41)
+- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L56)
+
 ### `packages/renderer/src/scene/slots.ts`
 
 - `const SLOT_NAMES` — [src](../../packages/renderer/src/scene/slots.ts#L7)
@@ -1401,9 +1414,10 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/spec.ts`
 
-- `function film(spec: FilmSpec): VideoSpec` — [src](../../packages/renderer/src/scene/spec.ts#L39)
+- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L43)
 - `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L16)
-- `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L18)
+- `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L22)
+- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L18)
 
 ### `packages/renderer/src/scene/templates/film.ts`
 

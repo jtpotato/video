@@ -4,6 +4,7 @@ import type { Vec2 } from '../core/camera.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, measureFitBox } from '../draw/fit-box.ts';
 import type { TextStyle } from '../draw/text.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import type { Component } from './types.ts';
 
 export interface StationChipProps {
@@ -77,6 +78,7 @@ function chipStyle(design: DesignSystem, props: StationChipProps): ChipStyle {
 }
 
 export const stationChip: Component<StationChipProps> = ({ frame, design }, props) => {
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
     const style = chipStyle(design, props);
     const content = { text: props.text, style: style.text };
@@ -84,5 +86,7 @@ export const stationChip: Component<StationChipProps> = ({ frame, design }, prop
     const x = props.at?.[0] ?? (frame.width - layout.width) / 2;
     const y = props.at?.[1] ?? (frame.height - layout.height) / 2;
     drawFitBox(frame, [x, y], content, style.options);
+    footprint = { x, y, width: layout.width, height: layout.height, role: 'map' };
   });
+  return footprint;
 };

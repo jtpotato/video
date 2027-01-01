@@ -6,6 +6,7 @@ import { drawFitBox, type FitBoxOptions, inkBaseline, measureFitBox } from '../d
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
 import type { LonLat } from '../map/projection.ts';
+import type { LayoutFootprint } from '../scene/ledger.ts';
 import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
 
@@ -124,8 +125,9 @@ export const featuredCallout: Component<FeaturedCalloutProps> = ({ frame, design
   const revealAt = options.revealAt ?? 0;
   const alpha = ramp((frame.time - revealAt) / design.motion.duration.fade);
   if (alpha <= 0.004) {
-    return;
+    return undefined;
   }
+  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
     const [x, y] = frame.screen(options.at, frame.camera);
     const metrics = calloutMetrics(frame, design, options);
@@ -140,5 +142,7 @@ export const featuredCallout: Component<FeaturedCalloutProps> = ({ frame, design
         drawCalloutContent(frame, { design, options, box, metrics });
       });
     });
+    footprint = { ...box, role: 'callout' };
   });
+  return footprint;
 };

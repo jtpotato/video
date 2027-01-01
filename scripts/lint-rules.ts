@@ -188,6 +188,116 @@ function forbiddenIssues(files: readonly string[]): Issue[] {
 }
 
 const SCENE_SOURCE_PATTERN = /^(?:videos|demos)\/[^/]+\/src\//;
+const SCENE_TS_PATTERN = /^(?:videos|demos)\/[^/]+\/src\/.*\.ts$/;
+const DESIGN_MODULE_PATTERN = /\/design\.ts$/;
+
+const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
+  {
+    pattern: /#[0-9a-fA-F]{3,8}\b/,
+    message: 'hex colour literal in scene source; use design.colour.role.* tokens',
+  },
+  {
+    pattern: /\b(?:fontSize|fontWeight)\s*:\s*\d/,
+    message: 'numeric fontSize/fontWeight in scene source; use design.type.role.* / text-* tokens',
+  },
+  {
+    pattern: /\bradius\s*:\s*\d/,
+    message: 'numeric radius in scene source; use design.radius.* tokens',
+  },
+  {
+    pattern: /\bpadding[XY]\s*:\s*\d/,
+    message: 'numeric paddingX/paddingY in scene source; use design.space.* tokens',
+  },
+];
+
+const TOKEN_ALLOWLIST = new Set([
+  'videos/south-korea/src/walk.ts',
+  'videos/south-korea/src/ktx.ts',
+  'videos/south-korea/src/flights.ts',
+  'videos/south-korea/src/geology-layer.ts',
+  'videos/singapore/src/map.ts',
+]);
+
+function tokenIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!SCENE_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
+      continue;
+    }
+    if (TOKEN_ALLOWLIST.has(file)) {
+      continue;
+    }
+    const source = read(file);
+    if (!/from ['"]\.\/design\.ts['"]/.test(source)) {
+      continue;
+    }
+    for (const rule of TOKEN_RULES) {
+      issues.push(...lineIssues(file, rule.pattern, rule.message));
+    }
+  }
+  return issues;
+}
+
+const DESIGN_ALLOWLIST = new Set([
+  'videos/map-starter/src/video.ts',
+  'demos/hello/src/video.ts',
+  'demos/map-styles/src/video.ts',
+  'demos/world-cities/src/video.ts',
+  'demos/quake-film/src/video.ts',
+  'demos/quake-pulse/src/video.ts',
+  'demos/earth-at-night/src/video.ts',
+  'demos/seoul-busan/src/video.ts',
+  'demos/code-to-video/src/video.ts',
+  'demos/code-to-video/src/source.ts',
+  'demos/city-sun/src/video.ts',
+]);
+
+function videoCallBlocks(source: string): string[] {
+  const blocks: string[] = [];
+  let index = source.indexOf('video({');
+  while (index >= 0) {
+    let depth = 0;
+    let end = index + 'video('.length;
+    for (let i = index + 'video('.length; i < source.length; i++) {
+      const char = source[i];
+      if (char === '{' || char === '(') {
+        depth++;
+      } else if (char === '}' || char === ')') {
+        depth--;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    blocks.push(source.slice(index, end));
+    index = source.indexOf('video({', end);
+  }
+  return blocks;
+}
+
+function designIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!SCENE_TS_PATTERN.test(file) || DESIGN_ALLOWLIST.has(file)) {
+      continue;
+    }
+    const source = read(file);
+    if (!source.includes('defineScene(') && !source.includes('export default video(')) {
+      continue;
+    }
+    for (const block of videoCallBlocks(source)) {
+      if (!/\bdesign\b/.test(block)) {
+        const line = source.slice(0, source.indexOf(block)).split('\n').length;
+        issues.push({
+          file: `${file}:${line}`,
+          message: 'scene video() must pass design; use film({ design }) or design: <system>',
+        });
+      }
+    }
+  }
+  return issues;
+}
 
 const RAW_DRAW_RULES: readonly { pattern: RegExp; message: string }[] = [
   {
@@ -300,6 +410,8 @@ function main(): number {
     ...determinismIssues(files),
     ...forbiddenIssues(files),
     ...sceneComponentIssues(files),
+    ...tokenIssues(files),
+    ...designIssues(files),
     ...concentricRadiusIssues(files),
     ...trackedIssues(),
   ];

@@ -853,7 +853,10 @@ function drawVideoCredits(frame: Frame, video: VideoSpec): void {
   }
   const items = [...frame.credits, ...manualAttribution(video)];
   if (items.length > 0) {
-    drawAttribution(frame, items);
+    const rect = drawAttribution(frame, items);
+    if (rect !== undefined) {
+      frame.recordFootprint({ ...rect, role: 'credit' });
+    }
   }
 }
 

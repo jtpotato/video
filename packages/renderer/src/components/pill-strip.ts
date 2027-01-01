@@ -172,7 +172,9 @@ export function drawPillStrip(
 }
 
 export const pillStrip: Component<PillStripProps> = ({ frame, design }, props) => {
+  let layout: PillStripLayout | undefined;
   frame.screenSpace(() => {
-    drawPillStrip(frame, design, props);
+    layout = drawPillStrip(frame, design, props);
   });
+  return layout === undefined ? undefined : { ...layout, role: 'pill' };
 };

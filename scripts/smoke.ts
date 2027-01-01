@@ -12,6 +12,7 @@ import {
 } from '../packages/renderer/src/host/browser-frames.ts';
 import { SMOKE_CLI_USAGE } from '../packages/renderer/src/host/cli-flags.ts';
 import { importSceneEntry } from '../packages/renderer/src/host/scenes.ts';
+import { layoutIssues } from '../packages/renderer/src/scene/ledger.ts';
 import {
   resolveActiveDemoScenes,
   resolveAllScenes,
@@ -239,9 +240,19 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function layoutErrors(result: FrameProbeResult, time: number, video: VideoSpec): string[] {
+  const margin = video.design?.space.margin ?? 40;
+  return layoutIssues(
+    result.layout ?? [],
+    { width: video.width, height: video.height },
+    margin,
+  ).map((issue) => `layout at t=${time.toFixed(2)}s: ${issue}`);
+}
+
 async function probeScene(
   host: BrowserFrameHost,
   times: readonly number[],
+  video: VideoSpec,
 ): Promise<{ frames: number; errors: string[] }> {
   const errors: string[] = [];
   let frames = 0;
@@ -254,7 +265,7 @@ async function probeScene(
         determinism: false,
       });
       frames++;
-      const issues = probeErrors(result, time);
+      const issues = [...probeErrors(result, time), ...layoutErrors(result, time, video)];
       if (issues.length > 0) {
         errors.push(...issues);
         break;
@@ -275,7 +286,7 @@ async function probeTarget(
   const times = smokeTimes(video, options.samples);
   const host = await openBrowserFrames(target.entry, target.projectDir);
   try {
-    return await probeScene(host, times);
+    return await probeScene(host, times, video);
   } finally {
     await host.close();
   }
