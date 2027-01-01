@@ -17,7 +17,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/featured-callout.ts`
 
-- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L115)
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L153)
 - `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L13)
 
 ### `packages/renderer/src/components/index.ts`
@@ -230,9 +230,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L203)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L189)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L326)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L206)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L192)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L329)
   - `get size(): Size`
   - `get mapScale(): number`
   - `get components(): ComponentKit`
@@ -321,10 +321,10 @@ Entry: `packages/renderer/src/index.ts`
   - `extrude(data: GeoJSON, options: ExtrudeOptions = {}): void`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L247)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L243)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L172)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L195)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L250)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L246)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L175)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L198)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -1348,15 +1348,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/stop.ts`
 
-- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L216)
-- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L182)
-- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L27)
-- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L25)
-- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L37)
-- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L91)
-- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L56)
-- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L44)
-- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L107)
+- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L230)
+- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L192)
+- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L28)
+- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L26)
+- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L38)
+- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L86)
+- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L74)
+- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L45)
+- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L102)
 
 ### `packages/renderer/src/map/terrain.ts`
 
@@ -1372,29 +1372,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L632)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L529)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L342)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L718)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L590)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L625)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L418)
-- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L159)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L499)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L312)
-- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L191)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L298)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L334)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L322)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L316)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L314)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L300)
-- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L69)
-- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L74)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L452)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L892)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L748)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L743)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L643)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L540)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L354)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L729)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L601)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L636)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L430)
+- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L170)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L510)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L323)
+- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L202)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L309)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L345)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L333)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L327)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L325)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L311)
+- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L74)
+- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L85)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L463)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L906)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L759)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L754)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
@@ -1476,7 +1476,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/route.ts`
 
-- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L260)
+- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L289)
 - `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L83)
 - `interface RouteBasemapContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L34)
 - `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L90)

@@ -12,8 +12,13 @@ import {
   type LabelConfig,
   type PlateLabelOptions,
 } from '../draw/label.ts';
-import type { LabelSpace, StopLabel } from '../draw/place-label.ts';
-import { isWorldLabel } from '../draw/place-label.ts';
+import {
+  isWorldLabel,
+  type LabelSpace,
+  type LabelWorldOptions,
+  type StopLabel,
+  worldLabelHeight,
+} from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
@@ -71,7 +76,13 @@ export interface TrackCasing {
   width?: number;
 }
 
-export interface TrackOptions {
+function mapDrawScale(frame: Frame, options: LabelWorldOptions, camera: Camera): number {
+  return isWorldLabel(options)
+    ? frame.mapLabelScale(worldLabelHeight(options), options.referenceZoom, camera)
+    : mapScale(camera);
+}
+
+export interface TrackOptions extends LabelWorldOptions {
   points: LonLat[];
   camera?: Camera;
   color?: string;
@@ -168,7 +179,7 @@ export function drawTrack(frame: Frame, options: TrackOptions): Vec2[] {
   }
   const geometry = cachedWorldGeometry(options.points);
   const color = options.color ?? frame.theme.border;
-  const scale = mapScale(camera);
+  const scale = mapDrawScale(frame, options, camera);
   const width = (options.width ?? 12) * scale;
   const casing = resolveCasing(frame, options, width, scale);
   const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
@@ -297,7 +308,7 @@ function drawCodeBadge(frame: Frame, draw: StationDraw): LayoutFootprint {
 
 export type StationLabel = StopLabel;
 
-export interface StationStyle {
+export interface StationStyle extends LabelWorldOptions {
   radius?: number;
   color?: string;
   fill?: string;
@@ -319,7 +330,7 @@ export interface StationOptions extends StationSpec {
   pulse?: number;
 }
 
-export interface StationLabelAnchorOptions extends StationBadge {
+export interface StationLabelAnchorOptions extends StationBadge, LabelWorldOptions {
   camera?: Camera;
 }
 
@@ -336,7 +347,8 @@ export function stationLabelAnchor(
   at: Vec2,
   options: StationLabelAnchorOptions = {},
 ): LabelAnchor {
-  return stationAnchor(options, at, mapScale(options.camera ?? frame.camera));
+  const camera = options.camera ?? frame.camera;
+  return stationAnchor(options, at, mapDrawScale(frame, options, camera));
 }
 
 export function busStopLabelAnchor(
@@ -420,8 +432,7 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const camera = resolved.camera ?? frame.camera;
   const at = locationToScreen(resolved.location, frame, camera);
   const color = resolved.color ?? frame.theme.accent;
-  const world = isWorldLabel(resolved);
-  const scale = world ? frame.mapLabelScale(0, resolved.referenceZoom, camera) : mapScale(camera);
+  const scale = mapDrawScale(frame, resolved, camera);
   const radius = (resolved.radius ?? 13) * scale;
   const draw: StationDraw = { at, radius, color, options: resolved, scale };
   let codeRect: LayoutFootprint | undefined;
@@ -526,7 +537,7 @@ export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined
   return sample.at;
 }
 
-export interface BusOptions {
+export interface BusOptions extends LabelWorldOptions {
   location: LonLat;
   camera?: Camera;
   size?: number;
@@ -590,7 +601,7 @@ function drawBusMarker(frame: Frame, at: Vec2, options: BusOptions, scale: numbe
 export function drawBus(frame: Frame, options: BusOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
-  drawBusMarker(frame, at, options, mapScale(camera));
+  drawBusMarker(frame, at, options, mapDrawScale(frame, options, camera));
   return at;
 }
 
@@ -625,7 +636,7 @@ function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions, scale: nu
 export function drawBusStop(frame: Frame, options: BusOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const at = locationToScreen(options.location, frame, camera);
-  drawBusStopBadge(frame, at, options, mapScale(camera));
+  drawBusStopBadge(frame, at, options, mapDrawScale(frame, options, camera));
   return at;
 }
 
@@ -798,6 +809,9 @@ const STATION_BADGE_KEYS = [
   'halo',
   'codeStyle',
   'code',
+  'mode',
+  'height',
+  'referenceZoom',
 ] as const;
 
 function stationBadgeFields(station: TransitLineStation): StationBadge {

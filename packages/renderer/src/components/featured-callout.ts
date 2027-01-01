@@ -5,7 +5,7 @@ import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, inkBaseline, measureFitBox } from '../draw/fit-box.ts';
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
-import type { LonLat } from '../map/projection.ts';
+import { type LonLat, lonLatToWorld } from '../map/projection.ts';
 import type { LayoutFootprint } from '../scene/ledger.ts';
 import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
@@ -112,29 +112,54 @@ function drawCalloutContent(frame: Frame, spec: CalloutContentSpec): void {
   );
 }
 
+interface CalloutFrame {
+  frame: Frame;
+  design: DesignSystem;
+  options: FeaturedCalloutProps;
+  alpha: number;
+  scale: number;
+}
+
+function drawScaledCallout(spec: CalloutFrame): LayoutFootprint {
+  const { frame, design, options, alpha, scale } = spec;
+  const tokens = design.components.callout;
+  const anchor = frame.mapPoint(lonLatToWorld(options.at), 0);
+  const metrics = calloutMetrics(frame, design, options);
+  const box: CalloutBox = {
+    x: -metrics.width / 2,
+    y: -tokens.pinClearance - metrics.height,
+    width: metrics.width,
+    height: metrics.height,
+  };
+  const { ctx } = frame;
+  ctx.save();
+  ctx.translate(anchor.x, anchor.y);
+  ctx.scale(scale, scale);
+  frame.withAlpha(alpha, () => {
+    frame.plate([box.x, box.y, box.width, box.height], calloutPlate(design), () => {
+      drawCalloutContent(frame, { design, options, box, metrics });
+    });
+  });
+  ctx.restore();
+  return {
+    x: anchor.x + box.x * scale,
+    y: anchor.y + box.y * scale,
+    width: box.width * scale,
+    height: box.height * scale,
+    role: 'callout',
+  };
+}
+
 export const featuredCallout: Component<FeaturedCalloutProps> = ({ frame, design }, options) => {
   const revealAt = options.revealAt ?? 0;
   const alpha = ramp((frame.time - revealAt) / design.motion.duration.fade);
-  if (alpha <= 0.004) {
+  const scale = frame.mapLabelScale(0, options.referenceZoom);
+  if (alpha <= 0.004 || !(scale > 0)) {
     return undefined;
   }
   let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
-    const tokens = design.components.callout;
-    const [x, y] = frame.screen(options.at, frame.camera);
-    const metrics = calloutMetrics(frame, design, options);
-    const box: CalloutBox = {
-      x: x - metrics.width / 2,
-      y: y - tokens.pinClearance - metrics.height,
-      width: metrics.width,
-      height: metrics.height,
-    };
-    frame.withAlpha(alpha, () => {
-      frame.plate([box.x, box.y, box.width, box.height], calloutPlate(design), () => {
-        drawCalloutContent(frame, { design, options, box, metrics });
-      });
-    });
-    footprint = { ...box, role: 'callout' };
+    footprint = drawScaledCallout({ frame, design, options, alpha, scale });
   });
   return footprint;
 };

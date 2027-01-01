@@ -129,7 +129,10 @@ import {
 } from './animation.ts';
 import {
   applyCamera,
+  applyCameraOrigin,
   type Camera,
+  cameraNeedsPrecision,
+  cameraOrigin,
   identityCamera,
   mapScale,
   type Size,
@@ -842,7 +845,24 @@ export class Frame {
   }
 
   worldImage(image: CanvasImageSource, at: Vec2, size?: Size, camera: Camera = this.camera): void {
-    this.withCamera(camera, () => this.image(image, at, size));
+    const previous = this.camera;
+    this.ctx.save();
+    this.camera = camera;
+    this.spaceDepth++;
+    try {
+      if (cameraNeedsPrecision(camera)) {
+        const origin = cameraOrigin(camera);
+        applyCameraOrigin(this.ctx, camera, this.size, origin);
+        this.image(image, [at[0] - origin[0], at[1] - origin[1]], size);
+      } else {
+        applyCamera(this.ctx, camera, this.size);
+        this.image(image, at, size);
+      }
+    } finally {
+      this.spaceDepth--;
+      this.camera = previous;
+      this.ctx.restore();
+    }
   }
 
   raster(image: LoadedRaster, options: RasterDrawOptions = {}): void {

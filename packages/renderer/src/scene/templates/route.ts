@@ -126,7 +126,7 @@ function plateFor(cameras: readonly Camera[], viewport: Size, margin: number) {
   };
 }
 
-function lineLayers(design: DesignSystem, content: RouteContent): Draw[] {
+function lineLayers(design: DesignSystem, content: RouteContent, referenceZoom: number): Draw[] {
   const kit = designKit(design);
   const station = kit.stationStyle;
   const stationOverride = {
@@ -135,6 +135,8 @@ function lineLayers(design: DesignSystem, content: RouteContent): Draw[] {
     dotColor: station.dotColor,
     ringWidth: station.ringWidth,
     codeStyle: kit.codeStyle,
+    mode: 'world' as const,
+    referenceZoom,
   };
   const labelStyle = {
     fontSize: resolveText(design, 'text-caption').fontSize ?? 24,
@@ -171,11 +173,13 @@ function basemapLayer(
   });
 }
 
-function busPath(design: DesignSystem, journey: RouteJourneyContent) {
+function busPath(design: DesignSystem, journey: RouteJourneyContent, referenceZoom: number) {
   const route = design.components.route;
   return {
     color: journey.colour,
     casing: route?.casing ?? design.components.track.casing,
+    mode: 'world' as const,
+    referenceZoom,
     ...(route === undefined
       ? {}
       : {
@@ -185,22 +189,31 @@ function busPath(design: DesignSystem, journey: RouteJourneyContent) {
   };
 }
 
-function journeyLegFor(
+function worldStop<T extends object>(stop: T, referenceZoom: number): T {
+  return { ...stop, mode: 'world', referenceZoom };
+}
+
+function busLeg(
   design: DesignSystem,
   journey: RouteJourneyContent,
   referenceZoom: number,
 ): JourneyLeg {
-  if (journey.marker === 'bus') {
-    return {
-      mode: 'bus',
-      points: [...journey.points],
-      start: journey.start,
-      end: journey.end,
-      path: busPath(design, journey),
-      marker: { kind: 'bus', bus: { color: journey.colour } },
-      stop: journey.stop ?? { symbol: 'bus' },
-    };
-  }
+  return {
+    mode: 'bus',
+    points: [...journey.points],
+    start: journey.start,
+    end: journey.end,
+    path: busPath(design, journey, referenceZoom),
+    marker: { kind: 'bus', bus: { color: journey.colour, mode: 'world', referenceZoom } },
+    stop: journey.stop ?? { symbol: 'bus', mode: 'world', referenceZoom },
+  };
+}
+
+function pinLeg(
+  design: DesignSystem,
+  journey: RouteJourneyContent,
+  referenceZoom: number,
+): JourneyLeg {
   const kit = designKit(design);
   return arrivalLeg({
     points: [...journey.points],
@@ -212,10 +225,22 @@ function journeyLegFor(
         color: journey.colour,
         metres: undefined,
         size: resolveSpace(design, 'space.6'),
+        mode: 'world',
+        referenceZoom,
       },
     },
     stop: journey.stop ?? stationStop({ color: journey.colour, mode: 'world', referenceZoom }),
   });
+}
+
+function journeyLegFor(
+  design: DesignSystem,
+  journey: RouteJourneyContent,
+  referenceZoom: number,
+): JourneyLeg {
+  return journey.marker === 'bus'
+    ? busLeg(design, journey, referenceZoom)
+    : pinLeg(design, journey, referenceZoom);
 }
 
 function arrivalLayer(
@@ -223,7 +248,11 @@ function arrivalLayer(
   journey: RouteJourneyContent,
   referenceZoom: number,
 ): Draw {
-  const leg = journeyLegFor(design, journey, referenceZoom);
+  const worldJourney =
+    journey.stop === undefined
+      ? journey
+      : { ...journey, stop: worldStop(journey.stop, referenceZoom) };
+  const leg = journeyLegFor(design, worldJourney, referenceZoom);
   const origin =
     journey.origin === undefined
       ? undefined
@@ -265,7 +294,7 @@ export function compileRoute(input: RouteCompileInput) {
   const journey = content.journey;
   const render: Draw[] = [
     basemapLayer(design, content.basemap.data, plate),
-    ...lineLayers(design, content),
+    ...lineLayers(design, content, referenceZoom),
     arrivalLayer(design, journey, referenceZoom),
     calloutLayer(design, journey, beats, referenceZoom),
   ];

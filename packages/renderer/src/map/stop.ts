@@ -8,6 +8,7 @@ import {
   type LabelConfig,
   type StopLabelTiming,
 } from '../draw/label.ts';
+import { isWorldLabel, worldLabelHeight } from '../draw/place-label.ts';
 import { mapLabelFootprint } from '../scene/ledger.ts';
 import type { PeakMarkerOptions } from './overlay.ts';
 import { drawPeakMarker } from './overlay.ts';
@@ -53,35 +54,29 @@ function definedStopFields(fields: [keyof JourneyStop, unknown][]): Partial<Jour
   ) as Partial<JourneyStop>;
 }
 
+const STOP_FIELD_KEYS = [
+  'symbol',
+  'alpha',
+  'label',
+  'labelOffset',
+  'labelSpace',
+  'labelStyle',
+  'labelOptions',
+  'labelReveal',
+  'labelFade',
+  'pulse',
+  'showBeforeArrival',
+  'mode',
+  'height',
+  'referenceZoom',
+] as const;
+
 export function stationStop(options: StationStopOptions): JourneyStop {
-  const {
-    code,
-    alpha,
-    label,
-    labelOffset,
-    labelSpace,
-    labelStyle,
-    labelOptions,
-    labelReveal,
-    labelFade,
-    symbol,
-    pulse,
-    showBeforeArrival,
-    ...style
-  } = options;
-  const fields = definedStopFields([
-    ['symbol', symbol],
-    ['alpha', alpha],
-    ['label', label],
-    ['labelOffset', labelOffset],
-    ['labelSpace', labelSpace],
-    ['labelStyle', labelStyle],
-    ['labelOptions', labelOptions],
-    ['labelReveal', labelReveal],
-    ['labelFade', labelFade],
-    ['pulse', pulse],
-    ['showBeforeArrival', showBeforeArrival],
-  ]);
+  const { code, ...rest } = options;
+  const fields = definedStopFields(STOP_FIELD_KEYS.map((key) => [key, rest[key]]));
+  const style = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => !(STOP_FIELD_KEYS as readonly string[]).includes(key)),
+  );
   return {
     ...fields,
     station: { ...style, ...(code === undefined ? {} : { code }) },
@@ -158,8 +153,22 @@ function drawStationSymbol(ctx: StopDrawContext, alpha: number, pulse: number | 
   });
 }
 
+function worldFields(stop: JourneyStop) {
+  return {
+    mode: stop.mode,
+    ...(stop.height === undefined ? {} : { height: stop.height }),
+    ...(stop.referenceZoom === undefined ? {} : { referenceZoom: stop.referenceZoom }),
+  };
+}
+
+function stopDrawScale(ctx: StopDrawContext): number {
+  return isWorldLabel(ctx.stop)
+    ? ctx.frame.mapLabelScale(worldLabelHeight(ctx.stop), ctx.stop.referenceZoom, ctx.camera)
+    : mapScale(ctx.camera);
+}
+
 function drawPeakSymbol(ctx: StopDrawContext, anchor: Vec2, alpha: number): void {
-  const scale = mapScale(ctx.camera);
+  const scale = stopDrawScale(ctx);
   const peak = ctx.stop.peak;
   drawPeakMarker(ctx.frame, anchor, {
     ...peak,
@@ -174,6 +183,7 @@ function drawBusSymbol(ctx: StopDrawContext, alpha: number, pulse: number | unde
     ...ctx.stop.bus,
     location: ctx.location,
     camera: ctx.camera,
+    ...worldFields(ctx.stop),
     alpha,
     ...(pulse === undefined ? {} : { pulse }),
   });
@@ -200,9 +210,13 @@ function stopLabelAnchor(
   anchor: Vec2,
   symbol: JourneyStopSymbol,
 ): LabelAnchor {
-  const scale = mapScale(ctx.camera);
+  const scale = stopDrawScale(ctx);
   if (symbol === 'station') {
-    return stationLabelAnchor(ctx.frame, anchor, { ...ctx.stop.station, camera: ctx.camera });
+    return stationLabelAnchor(ctx.frame, anchor, {
+      ...ctx.stop.station,
+      ...worldFields(ctx.stop),
+      camera: ctx.camera,
+    });
   }
   if (symbol === 'peak') {
     return { at: anchor, top: (ctx.stop.peak?.radius ?? 12) * scale };
@@ -220,13 +234,15 @@ export function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void {
   }
   const symbol = resolveStopSymbol(stop);
   const labelAnchor = stopLabelAnchor(ctx, anchor, symbol);
+  const world = isWorldLabel(stop);
   const result = drawLabel(frame, labelAnchor, stop.label, {
     labelOffset: stop.labelOffset,
     labelSpace: stop.labelSpace,
     labelStyle: stop.labelStyle,
     labelOptions: stop.labelOptions,
+    ...worldFields(stop),
     alpha: alpha * stopAlpha(stop, symbol) * labelAlpha,
-    scale: mapScale(camera),
+    scale: world ? undefined : mapScale(camera),
     labelKind: 'station',
   });
   if (result !== undefined) {
