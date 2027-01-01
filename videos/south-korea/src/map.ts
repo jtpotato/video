@@ -21,7 +21,10 @@ export function line4StationStop(code: string, primary: string, secondary: strin
   });
 }
 
-export const byeollaeStop = line4StationStop('408', '별내별가람', 'Byeollae Byeolgaram');
+export const byeollaeStop: ReturnType<typeof stationStop> = {
+  ...line4StationStop('408', '별내별가람', 'Byeollae Byeolgaram'),
+  labelOffset: [0, -115],
+};
 
 export interface SouthKoreaMapData {
   basemap: BasemapData;
