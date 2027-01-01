@@ -30,7 +30,6 @@ import {
   clipGeology,
   type GeologyCategory,
   type GeologyHighlight,
-  type GeologyLegendOptions,
   type GeologyOptions,
   geologyRegion,
   type GeologySelector,
@@ -50,11 +49,6 @@ interface GeologyHighlightStyle {
 export interface GeologyHighlightFade {
   in?: number;
   out?: number;
-}
-
-export interface GeologyLegendFade<R extends string = string> {
-  at?: TimeRef<R>;
-  duration?: number;
 }
 
 export interface GeologyTarget<
@@ -157,7 +151,6 @@ export interface GeologyStoryOptions<
   bokeh?: Omit<BokehOptions, 'focus' | 'camera'>;
   labels?: GeologyLabelsInput<K>;
   labelStyle?: GroundLabelsOptions;
-  legend?: (GeologyLegendOptions & { fade?: GeologyLegendFade<MarkerName<M>> }) | false;
   attribution?: AttributionItem | readonly AttributionItem[] | false;
   background?: string | false;
   geology?: Omit<GeologyOptions, 'categories' | 'category' | 'camera' | 'highlight'>;
@@ -190,7 +183,6 @@ export interface GeologyStory<M extends MarkerSource = MarkerSource> {
   activeAt(time: number): GeologyHighlightState | undefined;
   drawMap(f: Frame): void;
   drawLabels(f: Frame): void;
-  drawLegend(f: Frame): void;
 }
 
 const DEFAULT_STYLE: GeologyHighlightStyle = {
@@ -668,39 +660,6 @@ function labelsLayer<C extends string, K extends string, M extends MarkerSource>
   };
 }
 
-function legendAlpha<R extends string>(
-  f: Frame,
-  fade: GeologyLegendFade<R> | undefined,
-  base: number,
-): number {
-  if (!fade) {
-    return base;
-  }
-  return base * f.fade(fade.at ?? 0, undefined, fade.duration ?? 0.5);
-}
-
-function emphasizedLegend(state: GeologyHighlightState | undefined): string | undefined {
-  return state && state.weight > 0.5 ? state.target.legend : undefined;
-}
-
-function legendLayer<C extends string, K extends string, M extends MarkerSource>({
-  options,
-  activeAt,
-}: StoryContext<C, K, M>): (f: Frame) => void {
-  return (f) => {
-    if (options.legend === false) {
-      return;
-    }
-    const { fade: legendFade, ...legend } = options.legend ?? {};
-    const state = activeAt(f.time);
-    f.geologyLegend(options.categories as Record<string, GeologyCategory>, {
-      ...legend,
-      highlight: emphasizedLegend(state),
-      alpha: legendAlpha(f, legendFade, legend.alpha ?? 1),
-    });
-  };
-}
-
 export function geologyStory<
   C extends string = string,
   const K extends string = string,
@@ -725,7 +684,6 @@ export function geologyStory<
   const context: StoryContext<C, K, M> = { options, data, labels, activeAt };
   const drawMap = mapLayer(context);
   const drawLabels = labelsLayer(context);
-  const drawLegend = legendLayer(context);
   return {
     targets,
     duration,
@@ -733,11 +691,10 @@ export function geologyStory<
     viewport,
     attribution: options.attribution,
     camera3d: buildCameraKeys(targets, options, duration, { extent, overview: overviewBounds }),
-    layers: [drawMap, drawLabels, drawLegend],
+    layers: [drawMap, drawLabels],
     activeAt,
     drawMap,
     drawLabels,
-    drawLegend,
   };
 }
 
@@ -889,7 +846,7 @@ function renderStack<M extends MarkerSource>(
   }
   const storyLayers = Array.isArray(story.layers)
     ? story.layers
-    : [story.drawMap, story.drawLabels, story.drawLegend];
+    : [story.drawMap, story.drawLabels];
   return [options.underlays, ...storyLayers, options.overlays].filter(
     (layer): layer is SceneLayer => layer !== undefined,
   );

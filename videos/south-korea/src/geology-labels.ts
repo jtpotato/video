@@ -6,6 +6,7 @@ import {
   drawPeakMarker,
   drawPlaceLabel,
   type Frame,
+  type GeologyStory,
   type GroundPlaceSpec,
   type LonLat,
   type PeakLabelSpec,
@@ -13,12 +14,11 @@ import {
 } from '@video/renderer';
 
 import { design } from './design.ts';
-import type { GeologyBlend } from './geology-layer.ts';
 
 export interface GeologyLabelOptions {
   places: readonly GroundPlaceSpec[];
   peaks: readonly PeakLabelSpec[];
-  blends: (time: number) => readonly GeologyBlend[];
+  activeAt: GeologyStory['activeAt'];
 }
 
 interface Box {
@@ -216,19 +216,18 @@ function drawPeakText(frame: Frame, draw: PeakDraw): void {
 function drawPeakSymbols(
   frame: Frame,
   peaks: readonly PeakLabelSpec[],
-  blend: GeologyBlend,
+  active: string | undefined,
+  weight: number,
 ): PeakDraw[] {
-  const active = blend.view.target;
-  const labelAlpha = blend.labelAlpha;
   const draws: PeakDraw[] = [];
   for (const peak of peaks) {
-    const at = screenOf(frame, peak.at, blend.view.camera);
+    const at = screenOf(frame, peak.at, frame.camera3d);
     if (!at) {
       continue;
     }
-    const state = peakState(peak, active, labelAlpha);
+    const state = peakState(peak, active, weight);
     const radius = state.primary ? 12 : state.active ? 10 : 7;
-    const alpha = state.active ? state.weight : PEAK_DIM * labelAlpha;
+    const alpha = state.active ? state.weight : PEAK_DIM;
     drawPeakMarker(frame, at, { alpha, radius });
     if (state.active) {
       draws.push({ peak, at, weight: state.weight, primary: state.primary });
@@ -237,12 +236,7 @@ function drawPeakSymbols(
   return draws;
 }
 
-function drawPlaces(
-  frame: Frame,
-  places: readonly GroundPlaceSpec[],
-  camera: Camera3D,
-  labelAlpha: number,
-): void {
+function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[], camera: Camera3D): void {
   for (const place of places) {
     if (place.major === false) {
       continue;
@@ -252,7 +246,7 @@ function drawPlaces(
       continue;
     }
     const box = placeBox(frame, place, at);
-    const alpha = labelAlpha * boxEdgeAlpha(frame, box);
+    const alpha = boxEdgeAlpha(frame, box);
     if (alpha <= 0.004) {
       continue;
     }
@@ -267,21 +261,19 @@ function drawPlaces(
 }
 
 export function createGeologyLabels(options: GeologyLabelOptions): Draw {
-  const { places, peaks, blends } = options;
+  const { places, peaks, activeAt } = options;
   return (frame: Frame): void => {
-    for (const blend of blends(frame.time)) {
-      if (blend.labelAlpha <= 0.004) {
-        continue;
+    const state = activeAt(frame.time);
+    const active = state?.target.key;
+    const weight = state?.weight ?? 0;
+    const draws = drawPeakSymbols(frame, peaks, active, weight);
+    for (const draw of draws) {
+      if (draw.primary) {
+        drawPeakPlate(frame, draw);
+      } else {
+        drawPeakText(frame, draw);
       }
-      const draws = drawPeakSymbols(frame, peaks, blend);
-      for (const draw of draws) {
-        if (draw.primary) {
-          drawPeakPlate(frame, draw);
-        } else {
-          drawPeakText(frame, draw);
-        }
-      }
-      drawPlaces(frame, places, blend.view.camera, blend.labelAlpha);
     }
+    drawPlaces(frame, places, frame.camera3d);
   };
 }

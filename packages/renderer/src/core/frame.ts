@@ -74,13 +74,7 @@ import {
   type GeoJSONStyle,
   type GraticuleOptions,
 } from '../map/geojson.ts';
-import {
-  drawGeology,
-  drawGeologyLegend,
-  type GeologyCategory,
-  type GeologyLegendOptions,
-  type GeologyOptions,
-} from '../map/geology.ts';
+import { drawGeology, type GeologyOptions } from '../map/geology.ts';
 import {
   drawJourney,
   type JourneyInput,
@@ -1074,13 +1068,6 @@ export class Frame {
   geology(data: GeoJSON, options: GeologyOptions): void {
     this.creditIfAttributed(data);
     drawGeology(this, data, options);
-  }
-
-  geologyLegend(
-    categories: Record<string, GeologyCategory>,
-    options: GeologyLegendOptions = {},
-  ): void {
-    drawGeologyLegend(this, categories, options);
   }
 
   bokeh(options: BokehOptions, draw: (scene: Frame) => void): void {

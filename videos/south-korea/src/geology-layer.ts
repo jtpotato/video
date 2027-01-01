@@ -3,7 +3,6 @@
 import {
   type BBox,
   type Camera3D,
-  createOffscreenSurface,
   createPath2D,
   type Draw,
   type Frame,
@@ -14,8 +13,6 @@ import {
   type GeologyStory,
   type LonLat,
   lonLatToWorld,
-  type OffscreenSurface,
-  platformEpoch,
   type ResolvedGeologyTarget,
   type Size,
 } from '@video/renderer';
@@ -88,25 +85,12 @@ interface DrawContext {
   height: number;
 }
 
-export interface GeologyView {
-  key: string;
-  target?: string;
-  camera: Camera3D;
-}
-
-export interface GeologyBlend {
-  view: GeologyView;
-  alpha: number;
-  labelAlpha: number;
-}
-
 export interface GeologyLayerOptions {
   story: GeologyStory;
   data: GeoJSON;
   categories: Record<string, GeologyCategory>;
   classify: FeatureClassify;
   extent: BBox;
-  blends: (time: number) => readonly GeologyBlend[];
 }
 
 let fmtTable: string[] | undefined;
@@ -642,94 +626,57 @@ function drawMatched(
   }
 }
 
-interface PlateBaker {
+interface GeologyCache {
   size: Size;
   batches: readonly Batch[];
   matched: Map<string, MatchedSet>;
   scratch: Scratch;
-  epoch: number;
-  plates: Map<string, OffscreenSurface | undefined>;
 }
 
-function drawView(
-  ctx: CanvasRenderingContext2D,
-  view: GeologyView,
-  baker: PlateBaker,
-  ctor: PathCtor | undefined,
-): void {
+interface ViewDraw {
+  ctx: CanvasRenderingContext2D;
+  camera: Camera3D;
+  activeKey: string | undefined;
+  weight: number;
+}
+
+function drawView(view: ViewDraw, cache: GeologyCache, ctor: PathCtor | undefined): void {
   const draw: DrawContext = {
-    ctx,
-    basis: viewBasis(view.camera, baker.size),
-    scratch: baker.scratch,
-    width: baker.size.width,
-    height: baker.size.height,
+    ctx: view.ctx,
+    basis: viewBasis(view.camera, cache.size),
+    scratch: cache.scratch,
+    width: cache.size.width,
+    height: cache.size.height,
   };
-  const dim = view.target === undefined ? 1 : GEOLOGY_HIGHLIGHT.dim;
+  const dim = view.activeKey === undefined ? 1 : GEOLOGY_HIGHLIGHT.dim;
   if (dim < 1) {
-    ctx.save();
-    ctx.globalAlpha *= dim;
-    drawBatches(draw, baker.batches, ctor);
-    ctx.restore();
+    view.ctx.save();
+    view.ctx.globalAlpha *= dim;
+    drawBatches(draw, cache.batches, ctor);
+    view.ctx.restore();
   } else {
-    drawBatches(draw, baker.batches, ctor);
+    drawBatches(draw, cache.batches, ctor);
   }
-  const matched = view.target === undefined ? undefined : baker.matched.get(view.target);
+  const matched = view.activeKey === undefined ? undefined : cache.matched.get(view.activeKey);
   if (matched) {
-    drawMatched(draw, matched, 1, ctor);
+    drawMatched(draw, matched, view.weight, ctor);
   }
-}
-
-function bakeView(
-  view: GeologyView,
-  baker: PlateBaker,
-  ctor: PathCtor | undefined,
-): OffscreenSurface | undefined {
-  const surface = createOffscreenSurface(baker.size.width, baker.size.height);
-  if (!surface) {
-    return undefined;
-  }
-  drawView(surface.ctx, view, baker, ctor);
-  return surface;
-}
-
-function plateFor(
-  view: GeologyView,
-  baker: PlateBaker,
-  ctor: PathCtor | undefined,
-): OffscreenSurface | undefined {
-  if (!baker.plates.has(view.key)) {
-    baker.plates.set(view.key, bakeView(view, baker, ctor));
-  }
-  return baker.plates.get(view.key);
 }
 
 export function createGeologyLayer(options: GeologyLayerOptions): Draw {
-  const { story, data, categories, classify, extent, blends } = options;
-  const baker: PlateBaker = {
+  const { story, data, categories, classify, extent } = options;
+  const cache: GeologyCache = {
     size: story.viewport,
     batches: buildBatches(data, categories, classify, extent),
     matched: buildMatched(data, story.targets, categories, classify),
     scratch: { xs: new Float64Array(256), ys: new Float64Array(256) },
-    epoch: platformEpoch(),
-    plates: new Map(),
   };
   return (f: Frame): void => {
-    const epoch = platformEpoch();
-    if (baker.epoch !== epoch) {
-      baker.epoch = epoch;
-      baker.plates.clear();
-    }
-    const ctor = pathCtor();
-    for (const blend of blends(f.time)) {
-      if (blend.alpha <= 0.004) {
-        continue;
-      }
-      const plate = plateFor(blend.view, baker, ctor);
-      if (plate) {
-        f.withAlpha(blend.alpha, () => f.image(plate.canvas, [0, 0]));
-      } else {
-        f.withAlpha(blend.alpha, () => drawView(f.ctx, blend.view, baker, ctor));
-      }
-    }
+    const state = story.activeAt(f.time);
+    const activeKey = state?.target.key;
+    const weight = state?.weight ?? 0;
+    f.screenSpace(() => {
+      drawView({ ctx: f.ctx, camera: f.camera3d, activeKey, weight }, cache, pathCtor());
+    });
   };
 }

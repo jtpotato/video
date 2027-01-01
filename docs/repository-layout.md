@@ -369,7 +369,7 @@ video/
 │       │   │   ├── geodesic.ts                  # Great-circle sampling and distance helpers for lon/lat arcs
 │       │   │   ├── geojson.ts                   # GeoJSON and graticule rendering in world coordinates
 │       │   │   ├── geology-story.ts             # Declarative geology story: highlighted units, auto framing, bokeh, labels, legend
-│       │   │   ├── geology.ts                   # Geology layer: categorized GeoJSON units, highlights, extrusion, and legend
+│       │   │   ├── geology.ts                   # Geology layer: categorized GeoJSON units, highlights, and extrusion
 │       │   │   ├── geometry-cache.ts            # Cached world/screen projections, arc lengths, and tie geometry
 │       │   │   ├── journey-audit.ts             # Static journey audit: leg timing, empty paths, via fractions, stop label reveal
 │       │   │   ├── journey-camera.ts            # Journey follow-camera: span callbacks, default path fit, and static state
