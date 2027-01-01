@@ -5,6 +5,7 @@ import { resolveScene } from '../core/scene-definition.ts';
 import { filmRequest, renderFrame, type VideoSpec } from '../core/video.ts';
 import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
 import type { FilmLook } from '../draw/film.ts';
+import { clearMeasureCache } from '../draw/text.ts';
 
 export interface ExportRequest {
   segment: number;
@@ -184,8 +185,10 @@ async function fontsReady(): Promise<void> {
   if (!document.fonts) {
     return;
   }
+  document.fonts.addEventListener('loadingdone', clearMeasureCache);
   await Promise.all(FONTS.map((family) => document.fonts.load(`400 16px "${family}"`)));
   await document.fonts.ready;
+  clearMeasureCache();
 }
 
 function waitForDequeue(encoder: VideoEncoder): Promise<void> {

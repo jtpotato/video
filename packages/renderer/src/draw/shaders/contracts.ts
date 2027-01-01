@@ -105,6 +105,8 @@ export const SHADER_CONTRACTS = {
     uniforms: {
       uSrc: 'sampler2D',
       uSize: 'vec2',
+      uWeave: 'vec2',
+      uDistortion: 'float',
     },
     outputs: {
       o: 'vec4',

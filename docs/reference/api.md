@@ -10,6 +10,98 @@ link to their declarations. Usage examples live in [the examples index](../examp
 
 Entry: `packages/renderer/src/index.ts`
 
+### `packages/renderer/src/components/credit-line.ts`
+
+- `const creditLine` — [src](../../packages/renderer/src/components/credit-line.ts#L12)
+- `interface CreditLineProps` — [src](../../packages/renderer/src/components/credit-line.ts#L6)
+
+### `packages/renderer/src/components/featured-callout.ts`
+
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L116)
+- `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L11)
+
+### `packages/renderer/src/components/index.ts`
+
+- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L45)
+- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L274)
+- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L40)
+
+### `packages/renderer/src/components/kit.ts`
+
+- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L21)
+- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L42)
+
+### `packages/renderer/src/components/legend-card.ts`
+
+- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L94)
+- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L14)
+- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L9)
+
+### `packages/renderer/src/components/marker.ts`
+
+- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L18)
+- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L7)
+
+### `packages/renderer/src/components/pill-strip.ts`
+
+- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L147)
+- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L106)
+- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L46)
+- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L171)
+- `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L11)
+- `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L22)
+- `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L16)
+
+### `packages/renderer/src/components/pin.ts`
+
+- `const pin` — [src](../../packages/renderer/src/components/pin.ts#L20)
+- `interface PinProps` — [src](../../packages/renderer/src/components/pin.ts#L8)
+
+### `packages/renderer/src/components/place-label.ts`
+
+- `const placeLabel` — [src](../../packages/renderer/src/components/place-label.ts#L13)
+- `interface PlaceLabelProps` — [src](../../packages/renderer/src/components/place-label.ts#L7)
+
+### `packages/renderer/src/components/station-chip.ts`
+
+- `const stationChip` — [src](../../packages/renderer/src/components/station-chip.ts#L79)
+- `interface StationChipProps` — [src](../../packages/renderer/src/components/station-chip.ts#L9)
+
+### `packages/renderer/src/components/station-marker.ts`
+
+- `const stationMarker` — [src](../../packages/renderer/src/components/station-marker.ts#L30)
+- `interface StationMarkerProps` — [src](../../packages/renderer/src/components/station-marker.ts#L9)
+
+### `packages/renderer/src/components/survey-grid.ts`
+
+- `const surveyGrid` — [src](../../packages/renderer/src/components/survey-grid.ts#L13)
+- `interface SurveyGridProps` — [src](../../packages/renderer/src/components/survey-grid.ts#L5)
+
+### `packages/renderer/src/components/text-label.ts`
+
+- `const textLabel` — [src](../../packages/renderer/src/components/text-label.ts#L14)
+- `interface TextLabelProps` — [src](../../packages/renderer/src/components/text-label.ts#L7)
+
+### `packages/renderer/src/components/tick.ts`
+
+- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L18)
+- `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L6)
+
+### `packages/renderer/src/components/title-block.ts`
+
+- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L64)
+- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L9)
+
+### `packages/renderer/src/components/track.ts`
+
+- `const track` — [src](../../packages/renderer/src/components/track.ts#L45)
+- `interface TrackProps` — [src](../../packages/renderer/src/components/track.ts#L9)
+
+### `packages/renderer/src/components/types.ts`
+
+- `type Component` — [src](../../packages/renderer/src/components/types.ts#L11)
+- `interface ComponentContext` — [src](../../packages/renderer/src/components/types.ts#L6)
+
 ### `packages/renderer/src/core/animatable.ts`
 
 - `type Animatable` — [src](../../packages/renderer/src/core/animatable.ts#L12)
@@ -134,11 +226,12 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L206)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L192)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L324)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L208)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L194)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L326)
   - `get size(): Size`
   - `get mapScale(): number`
+  - `get components(): ComponentKit`
   - `child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame`
   - `mapMatrices(camera: Camera = this.camera): MapCameraMatrices`
   - `mapPoint(point: Vec2, height = 0, camera: Camera = this.camera): MapCameraPoint`
@@ -153,6 +246,7 @@ Entry: `packages/renderer/src/index.ts`
   - `clear(color?: string): void`
   - `withAlpha(alpha: number, draw: () => void): void`
   - `withTransform(transform: Transform, draw: () => void): void`
+  - `screenSpace(draw: () => void): void`
   - `withClip(shape: ClipShape, draw: () => void): void`
   - `withBlend(mode: GlobalCompositeOperation, draw: () => void): void`
   - `gradient(options: GradientOptions = {}): void`
@@ -222,10 +316,10 @@ Entry: `packages/renderer/src/index.ts`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
   - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L250)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L246)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L175)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L198)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L252)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L248)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L177)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L200)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -649,7 +743,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/film-webgl.ts`
 
-- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L911)
+- `function createFilmGrader( canvas: HTMLCanvasElement, overrides: Partial<FilmLook> = {}): FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L913)
 - `interface FilmGrader` — [src](../../packages/renderer/src/draw/film-webgl.ts#L164)
 - `type FilmGradeRequest` — [src](../../packages/renderer/src/draw/film-webgl.ts#L160)
 
@@ -663,14 +757,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/fit-box.ts`
 
-- `function drawFitBox( frame: Frame, at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L200)
+- `function drawFitBox( frame: Frame, at: Vec2, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L201)
 - `type FitBoxContent` — [src](../../packages/renderer/src/draw/fit-box.ts#L16)
 - `interface FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L43)
 - `interface FitBoxLine` — [src](../../packages/renderer/src/draw/fit-box.ts#L10)
 - `interface FitBoxLineLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L33)
 - `interface FitBoxOptions` — [src](../../packages/renderer/src/draw/fit-box.ts#L18)
-- `function inkBaseline(ink: TextInkMetrics, centreY: number): number` — [src](../../packages/renderer/src/draw/fit-box.ts#L142)
-- `function measureFitBox( frame: Frame, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L146)
+- `function inkBaseline(ink: TextInkMetrics, centreY: number): number` — [src](../../packages/renderer/src/draw/fit-box.ts#L143)
+- `function measureFitBox( frame: Frame, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L147)
 
 ### `packages/renderer/src/draw/globe.ts`
 
@@ -745,15 +839,6 @@ Entry: `packages/renderer/src/index.ts`
 - `type PaintStop` — [src](../../packages/renderer/src/draw/paint.ts#L6)
 - `interface RadialGradientPaint` — [src](../../packages/renderer/src/draw/paint.ts#L15)
 - `function resolvePaint( ctx: CanvasRenderingContext2D, paint: Paint | undefined): string | CanvasGradient` — [src](../../packages/renderer/src/draw/paint.ts#L47)
-
-### `packages/renderer/src/draw/pill-strip.ts`
-
-- `function drawPillStrip( frame: Frame, entries: readonly PillStripEntry[], style: PillStripStyle, at?: Vec2): PillStripLayout` — [src](../../packages/renderer/src/draw/pill-strip.ts#L86)
-- `function measurePillStrip( frame: Frame, entries: readonly PillStripEntry[], style: PillStripStyle):` — [src](../../packages/renderer/src/draw/pill-strip.ts#L64)
-- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/draw/pill-strip.ts#L34)
-- `interface PillStripEntry` — [src](../../packages/renderer/src/draw/pill-strip.ts#L9)
-- `interface PillStripLayout` — [src](../../packages/renderer/src/draw/pill-strip.ts#L27)
-- `interface PillStripStyle` — [src](../../packages/renderer/src/draw/pill-strip.ts#L14)
 
 ### `packages/renderer/src/draw/place-label.ts`
 
@@ -846,7 +931,7 @@ Entry: `packages/renderer/src/index.ts`
 - `function drawText( ctx: CanvasRenderingContext2D, text: string, at: Vec2, style: Text = {}): void` — [src](../../packages/renderer/src/draw/text.ts#L455)
 - `function fontString(style: Text = {}): string` — [src](../../packages/renderer/src/draw/text.ts#L203)
 - `function measureText(ctx: CanvasRenderingContext2D, text: string, style: Text = {}): number` — [src](../../packages/renderer/src/draw/text.ts#L476)
-- `function measureTextInk( ctx: CanvasRenderingContext2D, text: string, style: Text = {}): TextInkMetrics` — [src](../../packages/renderer/src/draw/text.ts#L541)
+- `function measureTextInk( ctx: CanvasRenderingContext2D, text: string, style: Text = {}): TextInkMetrics` — [src](../../packages/renderer/src/draw/text.ts#L552)
 - `function resolveTextStyle(style: Text = {}, background = '#0b1020'): TextStyle` — [src](../../packages/renderer/src/draw/text.ts#L141)
 - `type Text` — [src](../../packages/renderer/src/draw/text.ts#L32)
 - `interface TextInkMetrics` — [src](../../packages/renderer/src/draw/text.ts#L493)
@@ -1309,18 +1394,18 @@ Entry: `packages/renderer/src/host/preview.ts`
 
 ### `packages/renderer/src/host/preview.ts`
 
-- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L83)
-- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L48)
+- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L84)
+- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L49)
   - `record(now: number, drawMs: number): FpsSample | undefined`
   - `reset(): void`
-- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L41)
-- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L900)
-- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L1093)
-- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L21)
-- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L13)
-- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L25)
-- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L35)
-- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L31)
+- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L42)
+- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L902)
+- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L1095)
+- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L22)
+- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L14)
+- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L26)
+- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L36)
+- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L32)
 
 ## `@video/renderer/render`
 

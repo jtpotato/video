@@ -709,12 +709,14 @@ function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture
   return state.overlay;
 }
 
-function drawOverlay(state: GraderState, texture: WebGLTexture): void {
+function drawOverlay(state: GraderState, texture: WebGLTexture, look: FilmLook, weave: Vec2): void {
   const { gl, programs } = state;
   const p = programs.overlay;
   gl.useProgram(p.program);
   bindUnit(gl, 0, texture, uniform(state, p, 'uSrc'));
   gl.uniform2f(uniform(state, p, 'uSize'), state.width, state.height);
+  gl.uniform2f(uniform(state, p, 'uWeave'), weave[0], weave[1]);
+  gl.uniform1f(uniform(state, p, 'uDistortion'), look.distortion);
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   draw(state, null, p.program);
@@ -839,7 +841,7 @@ function renderPasses(state: GraderState, options: PassOptions): void {
   drawOptics(state, look, texture, shift);
   drawPixels(state, look, weave, seed);
   if (options.overlay) {
-    drawOverlay(state, options.overlay);
+    drawOverlay(state, options.overlay, look, [weave.x, weave.y]);
   }
   gl.flush();
 }

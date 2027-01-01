@@ -1,5 +1,6 @@
 /** @layout Fast render smoke: sampled full-res frames through the browser host, no sweep/probe */
 
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -327,6 +328,201 @@ async function runAudit(root: string, scenes: readonly SceneTarget[]): Promise<n
   return child.exited;
 }
 
+const COMPONENT_FIT_ENTRY = [
+  'import { componentsFor, printDesign, video } from "__RENDERER__";',
+  'const ui = componentsFor(printDesign);',
+  'export default video({',
+  '  name: "component-fit",',
+  '  width: 1920,',
+  '  height: 1080,',
+  '  fps: 1,',
+  '  duration: 1,',
+  '  design: printDesign,',
+  '  render: (frame) => {',
+  '    ui.pillStrip({',
+  '      lines: [',
+  '        { label: "NSL", colour: printDesign.colour.role.line.accent ?? printDesign.colour.role.accent },',
+  '        { label: "TEL", colour: printDesign.colour.role.line.route ?? printDesign.colour.role.route },',
+  '      ],',
+  '      at: "top-left",',
+  '    })(frame);',
+  '    ui.placeLabel({',
+  '      at: [frame.width / 2, frame.height / 2],',
+  '      label: { primary: "City Hall", secondary: "City Hall MRT · NS25" },',
+  '      options: { scale: 1, recordLabel: false },',
+  '    })(frame);',
+  '  },',
+  '});',
+  '',
+].join('\n');
+
+const MAX_INK_GAP_DRIFT = 2;
+
+interface PillSpan {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+interface FitRegion {
+  w: number;
+  h: number;
+}
+
+function isPillPixel(r: number, g: number, b: number): boolean {
+  return Math.max(r, g, b) - Math.min(r, g, b) > 60;
+}
+
+function isInkPixel(r: number, g: number, b: number): boolean {
+  return r > 240 && g > 240 && b > 240 && Math.max(r, g, b) - Math.min(r, g, b) < 20;
+}
+
+function pillMaskColumns(pixels: Uint8Array, width: number, region: FitRegion): number[] {
+  const counts = new Array<number>(region.w).fill(0);
+  for (let y = 0; y < region.h; y++) {
+    for (let x = 0; x < region.w; x++) {
+      const i = (y * width + x) * 4;
+      if (isPillPixel(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!)) {
+        counts[x]!++;
+      }
+    }
+  }
+  return counts;
+}
+
+function pillSpan(
+  pixels: Uint8Array,
+  width: number,
+  region: FitRegion,
+  columns: readonly [number, number],
+): PillSpan {
+  let y0 = region.h;
+  let y1 = -1;
+  for (let y = 0; y < region.h; y++) {
+    for (let x = columns[0]; x <= columns[1]; x++) {
+      const i = (y * width + x) * 4;
+      if (isPillPixel(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!)) {
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    }
+  }
+  return { x0: columns[0], x1: columns[1], y0, y1 };
+}
+
+function pillSpans(
+  pixels: Uint8Array,
+  width: number,
+  region: FitRegion,
+  counts: readonly number[],
+): PillSpan[] {
+  const spans: PillSpan[] = [];
+  let start = -1;
+  for (let x = 0; x <= region.w; x++) {
+    const active = x < region.w && counts[x]! > 4;
+    if (active && start === -1) {
+      start = x;
+    }
+    if (!active && start !== -1) {
+      spans.push(pillSpan(pixels, width, region, [start, x - 1]));
+      start = -1;
+    }
+  }
+  return spans;
+}
+
+function pillInkBox(
+  pixels: Uint8Array,
+  width: number,
+  span: PillSpan,
+): { x0: number; y0: number; x1: number; y1: number } | undefined {
+  let x0 = span.x1;
+  let y0 = span.y1;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = span.y0 + 10; y <= span.y1 - 10; y++) {
+    for (let x = span.x0 + 10; x <= span.x1 - 10; x++) {
+      const i = (y * width + x) * 4;
+      if (isInkPixel(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!)) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+    }
+  }
+  return x1 < 0 ? undefined : { x0, y0, x1, y1 };
+}
+
+function pillFitErrors(pixels: Uint8Array, width: number, height: number): string[] {
+  const region: FitRegion = { w: Math.min(width, 900), h: Math.min(height, 260) };
+  const counts = pillMaskColumns(pixels, width, region);
+  const spans = pillSpans(pixels, width, region, counts);
+  if (spans.length < 2) {
+    return [`component-fit: expected at least 2 pills, found ${spans.length}`];
+  }
+  const errors: string[] = [];
+  for (const span of spans) {
+    const ink = pillInkBox(pixels, width, span);
+    if (!ink) {
+      errors.push(`component-fit: pill at x=${span.x0} has no visible ink`);
+      continue;
+    }
+    const l = ink.x0 - span.x0;
+    const r = span.x1 - ink.x1;
+    const t = ink.y0 - span.y0;
+    const b = span.y1 - ink.y1;
+    if (Math.abs(l - r) > MAX_INK_GAP_DRIFT || Math.abs(t - b) > MAX_INK_GAP_DRIFT) {
+      errors.push(
+        `component-fit: pill x=${span.x0} ink gaps L${l} R${r} T${t} B${b} differ by more than ${MAX_INK_GAP_DRIFT}px`,
+      );
+    }
+  }
+  return errors;
+}
+
+function placeLabelVisible(pixels: Uint8Array, width: number, height: number): boolean {
+  const x0 = Math.max(0, Math.round(width / 2 - 320));
+  const x1 = Math.min(width - 1, Math.round(width / 2 + 320));
+  const y0 = Math.max(0, Math.round(height / 2 - 160));
+  const y1 = Math.min(height - 1, Math.round(height / 2 + 160));
+  let dark = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * width + x) * 4;
+      if (pixels[i]! < 120 && pixels[i + 1]! < 120 && pixels[i + 2]! < 120) {
+        dark++;
+      }
+    }
+  }
+  return dark > 50;
+}
+
+async function componentFitErrors(): Promise<string[]> {
+  const dir = resolve(ROOT, 'node_modules/.cache/@video/renderer/component-fit');
+  mkdirSync(dir, { recursive: true });
+  const entryPath = resolve(dir, 'entry.ts');
+  const renderer = resolve(ROOT, 'packages/renderer/src/index.ts');
+  writeFileSync(entryPath, COMPONENT_FIT_ENTRY.replace('__RENDERER__', renderer));
+  const host = await openBrowserFrames(entryPath, ROOT);
+  try {
+    const result = await host.probe({
+      time: 0,
+      instrument: false,
+      runtime: false,
+      determinism: false,
+    });
+    const errors = pillFitErrors(result.pixels, result.width, result.height);
+    if (!placeLabelVisible(result.pixels, result.width, result.height)) {
+      errors.push('component-fit: place label rendered no visible ink');
+    }
+    return errors;
+  } finally {
+    await host.close();
+  }
+}
+
 async function runSmoke(scenes: readonly SceneTarget[], options: SmokeOptions): Promise<number> {
   console.log(`Smoke: ${scenes.length} scene(s), ${options.samples} frame(s) each`);
   const results: SceneResult[] = [];
@@ -349,12 +545,21 @@ async function main(argv: string[]): Promise<number> {
     printList(scenes, args.projects);
     return 0;
   }
+  if (args.audit) {
+    return runAudit(ROOT, scenes);
+  }
+  const fitErrors = await componentFitErrors().catch((error: unknown) => [errorMessage(error)]);
+  if (fitErrors.length > 0) {
+    console.log('FAIL component-fit');
+    for (const error of fitErrors) {
+      console.log(`     ${error}`);
+    }
+    return 1;
+  }
+  console.log('ok   component-fit  pill and place-label ink centred');
   if (scenes.length === 0) {
     console.log('Smoke: no scene changes; run the cheap gates only');
     return 0;
-  }
-  if (args.audit) {
-    return runAudit(ROOT, scenes);
   }
   return runSmoke(scenes, { samples: args.samples });
 }

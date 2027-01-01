@@ -2,6 +2,7 @@
 
 import {
   type CameraKey,
+  componentsFor,
   defineScene,
   journeyLayer,
   type JourneySpec,
@@ -17,11 +18,11 @@ import { lensCameraForBounds } from './camera.ts';
 import { loadBasemap } from './data/basemap.ts';
 import { loadLine4 } from './data/line4.ts';
 import { design } from './design.ts';
-import { blueTick, surveyGrid } from './devices.ts';
 import { keyedCameraAt } from './labels.ts';
 import { arrivalView, byeollaeStop, createMapLayers } from './map.ts';
 import { creditOptions, stopLabelOptions, walkAmber } from './theme.ts';
 
+const ui = componentsFor(design);
 const cues = timeline({
   walkStart: 0.15,
   walkArrives: ['walkStart', 6.0],
@@ -85,10 +86,10 @@ export default defineScene({
       camera: keys,
       render: [
         layers.basemap,
-        surveyGrid(),
+        ui.surveyGrid({}),
         layers.line4,
         layers.stations,
-        blueTick(),
+        ui.tick({ label: 'LINE 4 · SEOUL METRO' }),
         journeyLayer(createWalkTrip(walk.points, pins)),
       ],
     });

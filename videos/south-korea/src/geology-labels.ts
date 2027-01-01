@@ -205,10 +205,12 @@ function drawPeakText(frame: Frame, draw: PeakDraw): void {
   if (alpha <= 0.004) {
     return;
   }
-  frame.text(draw.peak.name, draw.at[0], draw.at[1] - PEAK_LIFT, {
-    ...peakTextStyle(),
+  frame.components.textLabel({
+    text: draw.peak.name,
+    at: [draw.at[0], draw.at[1] - PEAK_LIFT],
+    style: peakTextStyle(),
     alpha,
-  });
+  })(frame);
 }
 
 function drawPeakSymbols(
@@ -255,7 +257,12 @@ function drawPlaces(
       continue;
     }
     frame.circle(at, 4, { fill: design.colour.role.muted, alpha: 0.85 * alpha });
-    frame.text(placeText(place), at[0], at[1] - 12, { ...placeStyle(), alpha });
+    frame.components.textLabel({
+      text: placeText(place),
+      at: [at[0], at[1] - 12],
+      style: placeStyle(),
+      alpha,
+    })(frame);
   }
 }
 

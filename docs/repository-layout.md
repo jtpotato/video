@@ -230,6 +230,24 @@ video/
 │       │   ├── OFL-NotoSansKR.txt
 │       │   └── OFL-NotoSansMono.txt
 │       ├── src/
+│       │   ├── components/
+│       │   │   ├── credit-line.ts               # Credit line component: design-bound attribution text with optional plate
+│       │   │   ├── featured-callout.ts          # Featured callout component: plate with stop name and design-bound code chip above a pin
+│       │   │   ├── index.ts                     # Component library exports and specimen registry
+│       │   │   ├── kit.ts                       # Component kit: design-bound factories returning draw layers for each component
+│       │   │   ├── legend-card.ts               # Legend card component: frosted plate with colour swatches and design-bound row type
+│       │   │   ├── marker.ts                    # Marker component: design-bound dot marker with optional pulse
+│       │   │   ├── pill-strip.ts                # Pill strip component: design-bound card of colour-coded line pills with ink-centred labels
+│       │   │   ├── pin.ts                       # Pin component: design-bound map pin with optional label, pulse and glow
+│       │   │   ├── place-label.ts               # Place label component: design-bound frosted plate or plain stacked label
+│       │   │   ├── station-chip.ts              # Station code chip component: design-bound mono code badge centred by measured ink
+│       │   │   ├── station-marker.ts            # Station marker component: design-bound transit station badge with optional code chip
+│       │   │   ├── survey-grid.ts               # Survey grid component: design-bound hairline grid overlay
+│       │   │   ├── text-label.ts                # Text label component: design-default map text drawn in screen space
+│       │   │   ├── tick.ts                      # Tick component: accent tick, hairline rule and eyebrow label bound to design tokens
+│       │   │   ├── title-block.ts               # Title block component: accent tick, rule, eyebrow and display title bound to design tokens
+│       │   │   ├── track.ts                     # Track component: design-bound route track with casing and progress
+│       │   │   └── types.ts                     # Component contracts: components draw from a frame and design system in screen space
 │       │   ├── core/
 │       │   │   ├── animatable.ts                # Declarative animatable values: progress, keys, spring, and mix tracks
 │       │   │   ├── animation.ts                 # Easing functions, tweens, fades, staggers, pulses, and vector helpers
@@ -295,7 +313,6 @@ video/
 │       │   │   ├── layer-cache.ts               # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── paint.ts                     # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── particles.ts                 # Seeded particle fields and expanding map ripple rings
-│       │   │   ├── pill-strip.ts                # Line pill strip: card-backed row of colour-coded pills with ink-centred labels
 │       │   │   ├── place-label.ts               # Frosted-plate stacked place labels
 │       │   │   ├── plate.ts                     # Frosted-glass plate backdrop for labels and callouts
 │       │   │   ├── raster.ts                    # World-space raster imagery: Mercator warp, colour grading, and blend
@@ -393,7 +410,7 @@ video/
 │   ├── run-videos.ts                            # Runs root video scripts against active projects or explicit targets
 │   ├── shaders.ts                               # Generates shader source modules from .glsl files and lints GLSL, contracts, and rules
 │   ├── smoke.ts                                 # Fast render smoke: sampled full-res frames through the browser host, no sweep/probe
-│   ├── specimen-components.ts                   # Specimen component registry: draws single components alone with design-system roles
+│   ├── specimen-components.ts                   # Specimen component registry: renders library components from COMPONENTS
 │   ├── specimen.ts                              # Specimen CLI: render single design-system components to PNG through the browser host
 │   ├── time.ts                                  # Timed command runner: prints wall time for a script command.
 │   ├── verify-scope.ts                          # Maps git changes or target names to scenes for change-scoped verification
@@ -411,7 +428,6 @@ video/
 │   │   │   │   └── stations.ts                  # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── bus.ts                           # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
 │   │   │   ├── design.ts                        # Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills
-│   │   │   ├── devices.ts                       # Singapore signature devices: frosted line-pill strip and compact featured-stop callout
 │   │   │   ├── map.ts                           # Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                       # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                       # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line
@@ -428,7 +444,6 @@ video/
 │       │   │   └── line4.ts                     # Lazy OSM route loader for Line 4 alignment, stations, and credits
 │       │   ├── camera.ts                        # Photographic lens camera and film look derived from the south-korea design system
 │       │   ├── design.ts                        # South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes
-│       │   ├── devices.ts                       # South-korea signature devices: survey grid and Line 4 blue tick rule
 │       │   ├── flights.ts                       # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
 │       │   ├── geology-labels.ts                # Screen-space geology labels: place names, peak markers, and highlighted peak plates
 │       │   ├── geology-layer.ts                 # Batched flat geology map layer: cached fills, holes, and target boundary outlines

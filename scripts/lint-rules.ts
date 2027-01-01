@@ -187,6 +187,44 @@ function forbiddenIssues(files: readonly string[]): Issue[] {
   return issues;
 }
 
+const SCENE_SOURCE_PATTERN = /^(?:videos|demos)\/[^/]+\/src\//;
+
+const RAW_DRAW_RULES: readonly { pattern: RegExp; message: string }[] = [
+  {
+    pattern: /\bframe\.text\(/,
+    message: 'draw text through frame.components or componentsFor(design)',
+  },
+  {
+    pattern: /\bframe\.plate\(/,
+    message: 'draw plates through frame.components or componentsFor(design)',
+  },
+  {
+    pattern: /\bframe\.roundedRect\(/,
+    message: 'draw rounded rects through frame.components or componentsFor(design)',
+  },
+  {
+    pattern: /\.fillText\(/,
+    message: 'draw text through frame.components or componentsFor(design)',
+  },
+  {
+    pattern: /\.roundRect\(/,
+    message: 'draw rounded rects through frame.components or componentsFor(design)',
+  },
+];
+
+function sceneComponentIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (!SCENE_SOURCE_PATTERN.test(file)) {
+      continue;
+    }
+    for (const rule of RAW_DRAW_RULES) {
+      issues.push(...lineIssues(file, rule.pattern, rule.message));
+    }
+  }
+  return issues;
+}
+
 function trackedIssues(): Issue[] {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
   const issues: Issue[] = [];
@@ -213,6 +251,7 @@ function main(): number {
     ...browserSafetyIssues(files),
     ...determinismIssues(files),
     ...forbiddenIssues(files),
+    ...sceneComponentIssues(files),
     ...trackedIssues(),
   ];
   const count = report(issues);
