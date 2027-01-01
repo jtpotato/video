@@ -1,43 +1,23 @@
 /** @layout Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted */
 
+import { type BBox, dataFile, isGraniteFeature, kigamStoryData, loadGeology } from '@video/data';
 import {
-  type BBox,
-  dataFile,
-  type GeologyData,
-  isGraniteFeature,
-  type KigamCategory,
-  kigamStoryData,
-  loadGeology,
-} from '@video/data';
-import {
-  type Camera3DKey,
   clipGeology,
   defineScene,
-  type Draw,
-  type Frame,
-  type GeologyCategory,
-  geologyStory,
+  film,
   type GeologyTarget,
   type GroundPlaceSpec,
   type PeakLabelSpec,
   timeline,
-  video,
 } from '@video/renderer';
 
 import { design } from './design.ts';
-import { createGeologyLabels } from './geology-labels.ts';
-import { createGeologyLayer, GEOLOGY_HIGHLIGHT } from './geology-layer.ts';
-import { creditOptions } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
-const GEOLOGY_LENS = { ...design.motion.camera.lens, stop: 5.6, maxBlur: 6 } as const;
-const LEGEND_FADE = { at: 0.2, duration: 0.6 } as const;
-const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
+const beats = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
-type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
-
-const TARGETS: readonly GeologyTarget<KigamCategory, GeologyTargetKey, GeologyTargetKey>[] = [
+const TARGETS: readonly GeologyTarget[] = [
   { key: 'bukhansan', select: 'Jbgr', around: '북한산', radiusKm: 11, padding: 0.3, heading: -44 },
   {
     key: 'seoulgranite',
@@ -82,7 +62,7 @@ const PLACES: readonly GroundPlaceSpec[] = [
   { at: [126.833, 37.658], name: '고양', detail: 'Goyang' },
 ];
 
-const PEAKS: readonly PeakLabelSpec<GeologyTargetKey>[] = [
+const PEAKS: readonly PeakLabelSpec[] = [
   {
     at: [126.988, 37.658],
     name: '북한산',
@@ -117,92 +97,31 @@ const PEAKS: readonly PeakLabelSpec<GeologyTargetKey>[] = [
   { at: [127.181, 37.479], name: '남한산성', latin: 'Namhansanseong', metres: 480 },
 ];
 
-export function createGeologyStory(geology: GeologyData) {
-  return geologyStory({
-    ...kigamStoryData(geology),
-    extent: SCENE_EXTENT,
-    markers: cues,
-    duration: cues.end(3.2),
-    camera: { pitch: 55, orbit: 22 },
-    overview: { pitch: 32, heading: -56, padding: 0.1 },
-    style: { ...GEOLOGY_HIGHLIGHT },
-    targets: TARGETS,
-    labels: { places: PLACES, peaks: PEAKS },
-  });
-}
-
-function easedCameraKeys(keys: readonly Camera3DKey[]): Camera3DKey[] {
-  return keys.map((key) => {
-    if (Array.isArray(key)) {
-      return [key[0], key[1], key[2] ?? design.motion.ease.camera];
-    }
-    return { ...key, ease: key.ease ?? design.motion.ease.camera };
-  });
-}
-
-function legendRows(
-  categories: Record<string, GeologyCategory>,
-): { label: string; colour: string }[] {
-  return Object.entries(categories).map(([key, category]) => ({
-    label: category.label ?? key,
-    colour: category.color,
-  }));
-}
-
-function createLegendLayer(
-  story: ReturnType<typeof createGeologyStory>,
-  categories: Record<string, GeologyCategory>,
-): Draw {
-  const rows = legendRows(categories);
-  return (f: Frame): void => {
-    const alpha = f.fade(LEGEND_FADE.at, undefined, LEGEND_FADE.duration);
-    if (alpha <= 0.004) {
-      return;
-    }
-    const state = story.activeAt(f.time);
-    const legendKey = state && state.weight > 0.5 ? state.target.legend : undefined;
-    const highlight =
-      legendKey === undefined ? undefined : (categories[legendKey]?.label ?? legendKey);
-    f.withAlpha(alpha, () => {
-      f.components.legendCard({
-        title: 'Bedrock geology',
-        rows,
-        position: 'bottom-left',
-        ...(highlight === undefined ? {} : { highlight }),
-      })(f);
-    });
-  };
-}
-
 export default defineScene({
   name: 'south-korea-geology',
   data: {
     geology: () => loadGeology(SEOUL_BBOX, { cache: dataFile('geology.json', import.meta.url) }),
   },
   build: ({ geology }) => {
-    const story = createGeologyStory(geology);
     const preset = kigamStoryData(geology);
-    return video({
+    return film({
       name: 'south-korea-geology',
-      width: story.viewport.width,
-      height: story.viewport.height,
-      duration: story.duration,
-      markers: cues,
       design,
-      camera3d: easedCameraKeys(story.camera3d),
-      look: { lens: GEOLOGY_LENS },
-      attribution: [...preset.attribution, creditOptions],
-      render: [
-        createGeologyLayer({
-          story,
-          data: clipGeology(preset.data, SCENE_EXTENT),
-          categories: preset.categories,
-          classify: preset.classify,
-          extent: SCENE_EXTENT,
-        }),
-        createGeologyLabels({ places: PLACES, peaks: PEAKS, activeAt: story.activeAt }),
-        createLegendLayer(story, preset.categories),
-      ],
+      duration: { beat: 'granites', plus: 3.2 },
+      beats,
+      content: {
+        data: clipGeology(preset.data, SCENE_EXTENT),
+        categories: preset.categories,
+        classify: preset.classify,
+        attribution: preset.attribution,
+        extent: SCENE_EXTENT,
+        targets: TARGETS,
+        places: PLACES,
+        peaks: PEAKS,
+        camera: { pitch: 55, orbit: 22 },
+        overview: { pitch: 32, heading: -56, padding: 0.1 },
+      },
+      template: { kind: 'geology' },
     });
   },
 });

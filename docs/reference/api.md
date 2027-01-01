@@ -1414,15 +1414,43 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/spec.ts`
 
-- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L43)
-- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L16)
-- `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L22)
-- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L18)
+- `function film(spec: FilmSpecInput): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L245)
+- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L25)
+- `interface FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L31)
+- `type FilmSpecInput` — [src](../../packages/renderer/src/scene/spec.ts#L98)
+- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L59)
+- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L85)
+- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L72)
+- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L45)
+- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L27)
 
-### `packages/renderer/src/scene/templates/film.ts`
+### `packages/renderer/src/scene/templates/flights.ts`
 
-- `function film(spec: RouteFilmSpec | WalkFilmSpec): VideoSpec` — [src](../../packages/renderer/src/scene/templates/film.ts#L33)
-- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/templates/film.ts#L12)
+- `function compileFlights(input: FlightsCompileInput)` — [src](../../packages/renderer/src/scene/templates/flights.ts#L166)
+- `interface FlightsCompileInput` — [src](../../packages/renderer/src/scene/templates/flights.ts#L74)
+- `interface FlightsContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L60)
+- `interface FlightsLegContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L53)
+- `interface FlightsStopContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L45)
+- `interface FlightsTemplate` — [src](../../packages/renderer/src/scene/templates/flights.ts#L67)
+
+### `packages/renderer/src/scene/templates/geology.ts`
+
+- `function compileGeology(input: GeologyCompileInput)` — [src](../../packages/renderer/src/scene/templates/geology.ts#L165)
+- `interface GeologyCompileInput` — [src](../../packages/renderer/src/scene/templates/geology.ts#L58)
+- `type GeologyContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L48)
+- `interface GeologyStoryContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L35)
+- `interface GeologyTemplate` — [src](../../packages/renderer/src/scene/templates/geology.ts#L50)
+
+### `packages/renderer/src/scene/templates/ktx.ts`
+
+- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L283)
+- `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L105)
+- `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L88)
+- `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L82)
+- `interface KtxScaleContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L77)
+- `interface KtxStopContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L69)
+- `interface KtxTemplate` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L100)
+- `interface KtxViaContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L73)
 
 ### `packages/renderer/src/scene/templates/route.ts`
 

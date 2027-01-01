@@ -1,24 +1,20 @@
 /** @layout Screen-space geology labels: place names, peak markers, and highlighted peak plates */
 
-import {
-  type Camera3D,
-  type Draw,
-  drawPeakMarker,
-  drawPlaceLabel,
-  type Frame,
-  type GeologyStory,
-  type GroundPlaceSpec,
-  type LonLat,
-  type PeakLabelSpec,
-  type Vec2,
-} from '@video/renderer';
-
-import { design } from './design.ts';
+import type { Vec2 } from '../../core/camera.ts';
+import type { Camera3D } from '../../core/camera3d.ts';
+import type { Frame } from '../../core/frame.ts';
+import type { Draw } from '../../core/scene.ts';
+import type { DesignSystem } from '../../design/types.ts';
+import { drawPlaceLabel } from '../../draw/place-label.ts';
+import type { GeologyStory, GroundPlaceSpec, PeakLabelSpec } from '../../map/geology-story.ts';
+import { drawPeakMarker } from '../../map/overlay.ts';
+import type { LonLat } from '../../map/projection.ts';
 
 export interface GeologyLabelOptions {
   places: readonly GroundPlaceSpec[];
   peaks: readonly PeakLabelSpec[];
   activeAt: GeologyStory['activeAt'];
+  design: DesignSystem;
 }
 
 interface Box {
@@ -83,7 +79,7 @@ function placeText(place: GroundPlaceSpec): string {
   return place.detail ? `${place.name} ${place.detail}` : place.name;
 }
 
-function placeStyle() {
+function placeStyle(design: DesignSystem) {
   return {
     fontSize: PLACE_SIZE,
     weight: 500,
@@ -96,13 +92,13 @@ function placeStyle() {
   };
 }
 
-function placeBox(frame: Frame, place: GroundPlaceSpec, at: Vec2): Box {
-  const width = frame.measureText(placeText(place), placeStyle());
+function placeBox(frame: Frame, place: GroundPlaceSpec, at: Vec2, design: DesignSystem): Box {
+  const width = frame.measureText(placeText(place), placeStyle(design));
   const height = PLACE_SIZE * 1.15;
   return { x: at[0] - width / 2, y: at[1] - 12 - height, width, height };
 }
 
-function peakTextStyle() {
+function peakTextStyle(design: DesignSystem) {
   return {
     fontSize: PEAK_SIZE,
     weight: 700,
@@ -114,8 +110,8 @@ function peakTextStyle() {
   };
 }
 
-function peakBox(frame: Frame, peak: PeakLabelSpec, at: Vec2): Box {
-  const width = frame.measureText(peak.name, peakTextStyle());
+function peakBox(frame: Frame, peak: PeakLabelSpec, at: Vec2, design: DesignSystem): Box {
+  const width = frame.measureText(peak.name, peakTextStyle(design));
   const height = PEAK_SIZE * 1.15;
   return { x: at[0] - width / 2, y: at[1] - PEAK_LIFT - height / 2, width, height };
 }
@@ -153,7 +149,7 @@ function plateSize(frame: Frame, peak: PeakLabelSpec): { width: number; height: 
   return { width, height };
 }
 
-function plateOptions(alpha: number) {
+function plateOptions(alpha: number, design: DesignSystem) {
   return {
     offset: [0, 0] as Vec2,
     alpha,
@@ -178,7 +174,7 @@ function plateOptions(alpha: number) {
   };
 }
 
-function drawPeakPlate(frame: Frame, draw: PeakDraw): void {
+function drawPeakPlate(frame: Frame, draw: PeakDraw, design: DesignSystem): void {
   const size = plateSize(frame, draw.peak);
   const raw: Box = {
     x: draw.at[0] - size.width / 2,
@@ -195,12 +191,12 @@ function drawPeakPlate(frame: Frame, draw: PeakDraw): void {
     frame,
     [box.x + box.width / 2, box.y + box.height / 2],
     { primary: draw.peak.name, secondary: peakDetail(draw.peak) },
-    plateOptions(alpha),
+    plateOptions(alpha, design),
   );
 }
 
-function drawPeakText(frame: Frame, draw: PeakDraw): void {
-  const box = peakBox(frame, draw.peak, draw.at);
+function drawPeakText(frame: Frame, draw: PeakDraw, design: DesignSystem): void {
+  const box = peakBox(frame, draw.peak, draw.at, design);
   const alpha = draw.weight * boxEdgeAlpha(frame, box);
   if (alpha <= 0.004) {
     return;
@@ -208,7 +204,7 @@ function drawPeakText(frame: Frame, draw: PeakDraw): void {
   frame.components.textLabel({
     text: draw.peak.name,
     at: [draw.at[0], draw.at[1] - PEAK_LIFT],
-    style: peakTextStyle(),
+    style: peakTextStyle(design),
     alpha,
   })(frame);
 }
@@ -236,7 +232,12 @@ function drawPeakSymbols(
   return draws;
 }
 
-function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[], camera: Camera3D): void {
+function drawPlaces(
+  frame: Frame,
+  places: readonly GroundPlaceSpec[],
+  camera: Camera3D,
+  design: DesignSystem,
+): void {
   for (const place of places) {
     if (place.major === false) {
       continue;
@@ -245,7 +246,7 @@ function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[], camera: Ca
     if (!at) {
       continue;
     }
-    const box = placeBox(frame, place, at);
+    const box = placeBox(frame, place, at, design);
     const alpha = boxEdgeAlpha(frame, box);
     if (alpha <= 0.004) {
       continue;
@@ -254,14 +255,14 @@ function drawPlaces(frame: Frame, places: readonly GroundPlaceSpec[], camera: Ca
     frame.components.textLabel({
       text: placeText(place),
       at: [at[0], at[1] - 12],
-      style: placeStyle(),
+      style: placeStyle(design),
       alpha,
     })(frame);
   }
 }
 
 export function createGeologyLabels(options: GeologyLabelOptions): Draw {
-  const { places, peaks, activeAt } = options;
+  const { places, peaks, activeAt, design } = options;
   return (frame: Frame): void => {
     const state = activeAt(frame.time);
     const active = state?.target.key;
@@ -269,11 +270,11 @@ export function createGeologyLabels(options: GeologyLabelOptions): Draw {
     const draws = drawPeakSymbols(frame, peaks, active, weight);
     for (const draw of draws) {
       if (draw.primary) {
-        drawPeakPlate(frame, draw);
+        drawPeakPlate(frame, draw, design);
       } else {
-        drawPeakText(frame, draw);
+        drawPeakText(frame, draw, design);
       }
     }
-    drawPlaces(frame, places, frame.camera3d);
+    drawPlaces(frame, places, frame.camera3d, design);
   };
 }
