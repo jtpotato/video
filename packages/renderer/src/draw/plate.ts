@@ -8,6 +8,7 @@ import { type RectLike, roundedRectPath, toRect } from './shapes.ts';
 export interface PlateOptions {
   radius?: number;
   blur?: number;
+  filterBlur?: boolean;
   tint?: string;
   tintAlpha?: number;
   border?: string;
@@ -45,9 +46,14 @@ function hasCanvasSource(ctx: CanvasRenderingContext2D): boolean {
   return typeof source === 'object' && source !== null;
 }
 
-function blurBackdrop(frame: Frame, geometry: PlateGeometry, blur: number): boolean {
+function blurBackdrop(
+  frame: Frame,
+  geometry: PlateGeometry,
+  blur: number,
+  filter: boolean,
+): boolean {
   const region = backdropRegion(frame, geometry, blur);
-  return blurCanvasRegion(frame.ctx, region, blur);
+  return blurCanvasRegion(frame.ctx, region, blur, filter ? 'filter' : 'pixels');
 }
 
 function plateDesign(frame: Frame): PlateOptions {
@@ -67,7 +73,12 @@ function drawPlateBackdrop(frame: Frame, geometry: PlateGeometry, options: Plate
   ctx.save();
   roundedRectPath(ctx, { x, y, width, height }, radius);
   ctx.clip();
-  const blurred = blurBackdrop(frame, geometry, pick(options.blur, designed.blur, 16));
+  const blurred = blurBackdrop(
+    frame,
+    geometry,
+    pick(options.blur, designed.blur, 16),
+    pick(options.filterBlur, designed.filterBlur, false),
+  );
   ctx.globalAlpha *= blurred ? tintAlpha : Math.min(1, tintAlpha + 0.22);
   ctx.fillStyle = tint;
   ctx.fillRect(x, y, width, height);

@@ -671,8 +671,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/blur.ts`
 
-- `function blurCanvasRegion( ctx: CanvasRenderingContext2D, region: CanvasRegion, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L260)
-- `function canBlurCanvas(ctx: CanvasRenderingContext2D, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L245)
+- `function blurCanvasRegion( ctx: CanvasRenderingContext2D, region: CanvasRegion, blur: number, mode: BlurMode = 'pixels'): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L385)
+- `type BlurMode` — [src](../../packages/renderer/src/draw/blur.ts#L12)
+- `function canBlurCanvas(ctx: CanvasRenderingContext2D, blur: number): boolean` — [src](../../packages/renderer/src/draw/blur.ts#L249)
 - `interface CanvasRegion` — [src](../../packages/renderer/src/draw/blur.ts#L5)
 
 ### `packages/renderer/src/draw/bokeh.ts`
@@ -928,7 +929,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/plate.ts`
 
-- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L233)
+- `function drawPlate( frame: Frame, rect: RectLike, options: PlateOptions = {}, draw?: () => void): void` — [src](../../packages/renderer/src/draw/plate.ts#L244)
 - `interface PlateOptions` — [src](../../packages/renderer/src/draw/plate.ts#L8)
 
 ### `packages/renderer/src/draw/raster.ts`

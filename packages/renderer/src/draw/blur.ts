@@ -9,8 +9,11 @@ export interface CanvasRegion {
   sh: number;
 }
 
+export type BlurMode = 'pixels' | 'filter';
+
 interface BlurScratch {
   surface: OffscreenSurface;
+  filterTarget: OffscreenSurface | undefined;
   image: ImageData | undefined;
   data: Float32Array | undefined;
   temp: Float32Array | undefined;
@@ -37,6 +40,7 @@ function scratchFor(width: number, height: number): BlurScratch | undefined {
   }
   const scratch: BlurScratch = {
     surface,
+    filterTarget: undefined,
     image: undefined,
     data: undefined,
     temp: undefined,
@@ -220,12 +224,12 @@ function putSmall(
 
 function blitSmall(
   ctx: CanvasRenderingContext2D,
-  scratch: BlurScratch,
+  surface: OffscreenSurface,
   size: SmallSize,
   region: CanvasRegion,
 ): void {
   ctx.drawImage(
-    scratch.surface.canvas,
+    surface.canvas,
     0,
     0,
     size.width,
@@ -257,7 +261,96 @@ function validRegion(region: CanvasRegion): boolean {
   return region.sw > 0 && region.sh > 0;
 }
 
-export function blurCanvasRegion(
+function smallSize(region: CanvasRegion, factor: number): SmallSize {
+  return {
+    width: Math.max(1, Math.ceil(region.sw / factor)),
+    height: Math.max(1, Math.ceil(region.sh / factor)),
+  };
+}
+
+function filterTargetFor(
+  scratch: BlurScratch,
+  width: number,
+  height: number,
+): OffscreenSurface | undefined {
+  if (scratch.filterTarget) {
+    return scratch.filterTarget;
+  }
+  const target = createOffscreenSurface(width, height);
+  if (!target) {
+    return undefined;
+  }
+  scratch.filterTarget = target;
+  return target;
+}
+
+function downscaleInto(
+  surface: OffscreenSurface,
+  ctx: CanvasRenderingContext2D,
+  region: CanvasRegion,
+  size: SmallSize,
+): void {
+  const sctx = surface.ctx;
+  sctx.clearRect(0, 0, size.width, size.height);
+  sctx.drawImage(
+    ctx.canvas,
+    region.sx,
+    region.sy,
+    region.sw,
+    region.sh,
+    0,
+    0,
+    size.width,
+    size.height,
+  );
+}
+
+function filterBlurInto(
+  target: OffscreenSurface,
+  source: OffscreenSurface,
+  sigma: number,
+  size: SmallSize,
+): boolean {
+  const tctx = target.ctx;
+  tctx.save();
+  tctx.clearRect(0, 0, size.width, size.height);
+  tctx.filter = `blur(${sigma}px)`;
+  if (tctx.filter === 'none' || tctx.filter === '') {
+    tctx.restore();
+    return false;
+  }
+  tctx.drawImage(source.canvas, 0, 0);
+  tctx.restore();
+  return true;
+}
+
+function blurRegionFilter(
+  ctx: CanvasRenderingContext2D,
+  region: CanvasRegion,
+  blur: number,
+): boolean {
+  if (!(blur > 0) || !hasCanvasSource(ctx) || !validRegion(region)) {
+    return false;
+  }
+  const factor = blurScale(blur);
+  const size = smallSize(region, factor);
+  const scratch = scratchFor(size.width, size.height);
+  if (!scratch) {
+    return false;
+  }
+  const target = filterTargetFor(scratch, size.width, size.height);
+  if (!target) {
+    return false;
+  }
+  downscaleInto(scratch.surface, ctx, region, size);
+  if (!filterBlurInto(target, scratch.surface, blur / factor, size)) {
+    return false;
+  }
+  blitSmall(ctx, target, size, region);
+  return true;
+}
+
+function blurRegionPixels(
   ctx: CanvasRenderingContext2D,
   region: CanvasRegion,
   blur: number,
@@ -266,10 +359,7 @@ export function blurCanvasRegion(
     return false;
   }
   const factor = blurScale(blur);
-  const size = {
-    width: Math.max(1, Math.ceil(region.sw / factor)),
-    height: Math.max(1, Math.ceil(region.sh / factor)),
-  };
+  const size = smallSize(region, factor);
   const scratch = scratchFor(size.width, size.height);
   if (!scratch) {
     return false;
@@ -288,6 +378,18 @@ export function blurCanvasRegion(
   if (!putSmall(scratch, size.width, size.height, data)) {
     return false;
   }
-  blitSmall(ctx, scratch, size, region);
+  blitSmall(ctx, scratch.surface, size, region);
   return true;
+}
+
+export function blurCanvasRegion(
+  ctx: CanvasRenderingContext2D,
+  region: CanvasRegion,
+  blur: number,
+  mode: BlurMode = 'pixels',
+): boolean {
+  if (mode === 'filter' && blurRegionFilter(ctx, region, blur)) {
+    return true;
+  }
+  return blurRegionPixels(ctx, region, blur);
 }

@@ -31,6 +31,7 @@ const LABEL_PAD_Y = 12;
 const plateTokens = {
   radius: concentricRadius(PLATE_INNER_RADIUS, PLATE_PAD),
   blur: 16,
+  filterBlur: true,
   tint: NAVY,
   tintAlpha: 0.86,
   border: 'rgba(255, 255, 255, 0.16)',
@@ -43,6 +44,7 @@ const plateTokens = {
 const labelPlate = {
   radius: concentricRadius(LABEL_INNER_RADIUS, LABEL_PAD_Y),
   blur: 12,
+  filterBlur: true,
   tint: PAPER,
   tintAlpha: 0.92,
   border: 'rgba(7, 20, 38, 0.14)',
