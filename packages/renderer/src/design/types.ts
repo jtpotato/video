@@ -10,7 +10,7 @@ import type { TextStyle } from '../draw/text.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
-import type { StationCodeStyle, StationStyle, TrackCasing } from '../map/transit.ts';
+import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
 
 export type DesignTypeRole =
   'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit';
@@ -40,6 +40,10 @@ export interface DesignColourRoles {
   grid: string;
   plate: string;
   plateBorder: string;
+  plateTint: string;
+  plateEdge: string;
+  plateShadow: string;
+  onLine: string;
   credit: string;
 }
 
@@ -63,9 +67,13 @@ export interface DesignTypeFamily {
   mono: string;
 }
 
+export interface DesignTextStyle extends TextStyle {
+  fontSize: number;
+}
+
 export interface DesignType {
   family: DesignTypeFamily;
-  role: Record<DesignTypeRole, TextStyle>;
+  role: Record<DesignTypeRole, DesignTextStyle>;
 }
 
 export interface DesignSpace {
@@ -76,18 +84,120 @@ export interface DesignSpace {
   ruleHeight: number;
 }
 
+export interface DesignPlate extends PlateOptions {
+  radius: number;
+}
+
+export interface DesignStation extends StationStyle {
+  radius: number;
+}
+
+export interface DesignCode extends StationCodeStyle {
+  color: string;
+  fontSize: number;
+  fontWeight: number | string;
+  fontFamily: string;
+  paddingX: number;
+  minWidth: number;
+  heightRatio: number;
+  radius: number;
+  lineWidth: number;
+}
+
+export interface DesignTrack {
+  width: number;
+  casing?: { color: string; width: number };
+  underlay?: number;
+}
+
+export interface DesignMarker {
+  radius: number;
+  readonly [key: string]: unknown;
+}
+
+export interface DesignPillStrip {
+  plate: {
+    blur: number;
+    tintAlpha: number;
+    borderWidth: number;
+    shadowBlur: number;
+    shadowOffsetY: number;
+  };
+  sheetScale: number;
+  fontSize: number;
+  fontWeight: number;
+  fontFamily: string;
+  paddingX: number;
+  gap: number;
+  cardPadding: number;
+  pillHeight: number;
+  pillRadius: number;
+}
+
+export interface DesignCallout {
+  paddingX: number;
+  paddingY: number;
+  pinClearance: number;
+  chipGap: number;
+  chip: {
+    fontSize: number;
+    fontWeight: number;
+    paddingX: number;
+    heightRatio: number;
+    radius: number;
+  };
+  plate: { shadowBlur: number; shadowOffsetY: number };
+}
+
+export interface DesignLegendCard {
+  minWidth: number;
+  rowHeight: number;
+  padding: number;
+  swatchRadius: number;
+  swatchGap: number;
+  titleFactor: number;
+  valueGap: number;
+  dimAlpha: number;
+}
+
+export interface DesignTick {
+  width: number;
+  height: number;
+  ruleWidth: number;
+  ruleGap: number;
+  labelGap: number;
+  ruleAlpha: number;
+}
+
+export interface DesignTitleBlock {
+  eyebrowGap: number;
+  eyebrowLeading: number;
+}
+
+export interface DesignSurveyGrid {
+  step: number;
+  alpha: number;
+  lineWidth: number;
+}
+
 export interface DesignComponents {
   label: PlaceLabelOptions;
   stopLabel?: PlaceLabelOptions;
-  plate: PlateOptions;
-  station: StationStyle;
-  code: StationCodeStyle;
+  plate: DesignPlate;
+  station: DesignStation;
+  code: DesignCode;
   pin: PinStyle;
-  track: { width: number; casing?: TrackCasing };
+  track: DesignTrack;
   contextTrack?: { width?: number; casing?: TrackCasing; alpha?: number };
   route?: { width: number; casing?: TrackCasing; underlay?: number };
-  path: { width: number; casing?: TrackCasing; underlay?: number };
-  marker: Readonly<Record<string, unknown>>;
+  path: DesignTrack;
+  marker: DesignMarker;
+  pillStrip: DesignPillStrip;
+  callout: DesignCallout;
+  legendCard: DesignLegendCard;
+  tick: DesignTick;
+  titleBlock: DesignTitleBlock;
+  surveyGrid: DesignSurveyGrid;
 }
 
 export interface DesignMotion {

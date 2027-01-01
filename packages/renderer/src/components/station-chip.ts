@@ -20,12 +20,6 @@ interface ChipStyle {
   readonly options: FitBoxOptions;
 }
 
-const DEFAULT_FONT_SIZE = 20;
-const DEFAULT_PAD_X = 13;
-const DEFAULT_MIN_WIDTH = 56;
-const DEFAULT_HEIGHT_RATIO = 1.7;
-const DEFAULT_RADIUS = 9;
-
 function chipFill(design: DesignSystem, props: StationChipProps): string {
   const code = design.components.code;
   return props.colour ?? code.fill ?? design.components.station.color ?? design.colour.role.accent;
@@ -35,9 +29,9 @@ function chipText(design: DesignSystem, fontSize: number): TextStyle {
   const code = design.components.code;
   return {
     fontSize,
-    weight: code.fontWeight ?? 700,
-    fontFamily: code.fontFamily ?? design.type.family.mono,
-    color: code.color ?? '#ffffff',
+    weight: code.fontWeight,
+    fontFamily: code.fontFamily,
+    color: code.color,
   };
 }
 
@@ -46,7 +40,7 @@ function chipStroke(design: DesignSystem, factor: number): FitBoxOptions {
   if (code.stroke === undefined) {
     return {};
   }
-  return { stroke: code.stroke, lineWidth: (code.lineWidth ?? 1.5) * factor };
+  return { stroke: code.stroke, lineWidth: code.lineWidth * factor };
 }
 
 function chipOptions(
@@ -57,10 +51,10 @@ function chipOptions(
 ): FitBoxOptions {
   const code = design.components.code;
   return {
-    paddingX: (code.paddingX ?? DEFAULT_PAD_X) * factor,
-    minWidth: (code.minWidth ?? DEFAULT_MIN_WIDTH) * factor,
-    minHeight: Math.round(fontSize * (code.heightRatio ?? DEFAULT_HEIGHT_RATIO)),
-    radius: (code.radius ?? DEFAULT_RADIUS) * factor,
+    paddingX: code.paddingX * factor,
+    minWidth: code.minWidth * factor,
+    minHeight: Math.round(fontSize * code.heightRatio),
+    radius: code.radius * factor,
     fill,
     ...chipStroke(design, factor),
   };
@@ -68,7 +62,7 @@ function chipOptions(
 
 function chipStyle(design: DesignSystem, props: StationChipProps): ChipStyle {
   const factor = props.scale ?? 1;
-  const fontSize = (design.components.code.fontSize ?? DEFAULT_FONT_SIZE) * factor;
+  const fontSize = design.components.code.fontSize * factor;
   const fill = chipFill(design, props);
   return {
     text: chipText(design, fontSize),

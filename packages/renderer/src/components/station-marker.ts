@@ -20,11 +20,11 @@ function scaledCodeStyle(design: DesignSystem, scale: number): StationCodeStyle 
   const code = design.components.code;
   return {
     ...code,
-    fontSize: (code.fontSize ?? 20) * scale,
-    paddingX: (code.paddingX ?? 13) * scale,
-    minWidth: (code.minWidth ?? 56) * scale,
-    lineWidth: (code.lineWidth ?? 1.5) * scale,
-    radius: (code.radius ?? 9) * scale,
+    fontSize: code.fontSize * scale,
+    paddingX: code.paddingX * scale,
+    minWidth: code.minWidth * scale,
+    lineWidth: code.lineWidth * scale,
+    radius: code.radius * scale,
   };
 }
 
@@ -37,14 +37,14 @@ export const stationMarker: Component<StationMarkerProps> = ({ frame, design }, 
       ...station,
       ...(props.camera === undefined ? {} : { camera: props.camera }),
       ...(props.colour === undefined ? {} : { color: props.colour }),
-      radius: (station.radius ?? 14) * factor,
+      radius: station.radius * factor,
       ...(props.code === undefined
         ? {}
         : { code: props.code, codeStyle: scaledCodeStyle(design, factor) }),
       ...(props.pulse === undefined ? {} : { pulse: props.pulse }),
     });
     const [x, y] = frame.screen(props.at, props.camera ?? frame.camera);
-    const radius = (station.radius ?? 14) * factor;
+    const radius = station.radius * factor;
     footprint = {
       x: x - radius,
       y: y - radius,

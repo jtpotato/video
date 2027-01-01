@@ -38,50 +38,21 @@ interface PillStripStyle {
   readonly cardPadding: number;
 }
 
-const SHEET_SCALE = 1.3;
-const PILL_PAD_X = 18;
-const PILL_GAP = 10;
-const CARD_PAD = 12;
-const DEFAULT_PILL_HEIGHT = 44;
-const DEFAULT_PILL_RADIUS = 22;
-const DEFAULT_FONT_SIZE = 20;
-
-export const PILL_STRIP_PLATE: PlateOptions = {
-  radius: concentricRadius(
-    Math.round(DEFAULT_PILL_RADIUS * SHEET_SCALE),
-    Math.round(CARD_PAD * SHEET_SCALE),
-  ),
-  blur: 0,
-  tint: '#ffffff',
-  tintAlpha: 1,
-  border: 'rgba(16, 21, 28, 0.16)',
-  borderWidth: 1,
-  shadowColor: 'rgba(16, 21, 28, 0.16)',
-  shadowBlur: 18,
-  shadowOffsetY: 6,
-};
-
-function metric(value: unknown, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 function pillStyle(design: DesignSystem, scale: number): PillStripStyle {
-  const code = design.type.role.code;
-  const marker = design.components.marker;
-  const factor = SHEET_SCALE * scale;
+  const tokens = design.components.pillStrip;
+  const factor = tokens.sheetScale * scale;
   return {
     textStyle: {
-      fontSize: Math.round(DEFAULT_FONT_SIZE * factor),
-      weight: code.weight ?? 700,
-      fontFamily: code.fontFamily ?? design.type.family.mono,
-      color: '#ffffff',
+      fontSize: Math.round(tokens.fontSize * factor),
+      weight: tokens.fontWeight,
+      fontFamily: tokens.fontFamily,
+      color: resolveColour(design, 'onLine'),
     },
-    pillHeight: Math.round(metric(marker.pillHeight, DEFAULT_PILL_HEIGHT) * factor),
-    pillRadius: Math.round(metric(marker.pillRadius, DEFAULT_PILL_RADIUS) * factor),
-    paddingX: Math.round(PILL_PAD_X * factor),
-    gap: Math.round(PILL_GAP * factor),
-    cardPadding: Math.round(CARD_PAD * factor),
+    pillHeight: Math.round(tokens.pillHeight * factor),
+    pillRadius: Math.round(tokens.pillRadius * factor),
+    paddingX: Math.round(tokens.paddingX * factor),
+    gap: Math.round(tokens.gap * factor),
+    cardPadding: Math.round(tokens.cardPadding * factor),
   };
 }
 
@@ -106,6 +77,21 @@ function fitOptions(style: PillStripStyle, colour: string): FitBoxOptions {
     minHeight: style.pillHeight,
     radius: style.pillRadius,
     fill: colour,
+  };
+}
+
+function pillPlate(design: DesignSystem, style: PillStripStyle): PlateOptions {
+  const tokens = design.components.pillStrip.plate;
+  return {
+    radius: concentricRadius(style.pillRadius, style.cardPadding),
+    blur: tokens.blur,
+    tint: resolveColour(design, 'plateTint'),
+    tintAlpha: tokens.tintAlpha,
+    border: resolveColour(design, 'plateEdge'),
+    borderWidth: tokens.borderWidth,
+    shadowColor: resolveColour(design, 'plateShadow'),
+    shadowBlur: tokens.shadowBlur,
+    shadowOffsetY: tokens.shadowOffsetY,
   };
 }
 
@@ -153,11 +139,7 @@ export function drawPillStrip(
   const entries = resolveEntries(design, props.lines);
   const { width, height } = measurePillStrip(frame, design, props);
   const [x, y] = resolveAt(frame, design, props.at, { width, height });
-  const plate = {
-    ...PILL_STRIP_PLATE,
-    radius: concentricRadius(style.pillRadius, style.cardPadding),
-  };
-  frame.plate([x, y, width, height], plate, () => {
+  frame.plate([x, y, width, height], pillPlate(design, style), () => {
     let cursor = x + style.cardPadding;
     for (const entry of entries) {
       const drawn = drawFitBox(

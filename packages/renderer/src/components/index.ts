@@ -202,7 +202,7 @@ function creditVariant(label: string, plate: boolean, scale: number): ComponentV
   return {
     label,
     draw: ({ frame, design }, factor) => {
-      const fontSize = (design.type.role.credit.fontSize ?? 24) * scale * factor;
+      const fontSize = design.type.role.credit.fontSize * scale * factor;
       componentsFor(design).creditLine({
         text: '© OpenStreetMap contributors',
         licence: 'ODbL',

@@ -8,19 +8,18 @@ export interface SurveyGridProps {
   readonly scale?: number;
 }
 
-const DEFAULT_STEP = 120;
-
 export const surveyGrid: Component<SurveyGridProps> = ({ frame, design }, props) => {
-  const alpha = props.alpha ?? Number(design.components.marker.surveyGridAlpha ?? 0.35);
+  const tokens = design.components.surveyGrid;
+  const alpha = props.alpha ?? tokens.alpha;
   const stroke = design.colour.role.grid;
-  const step = (props.step ?? DEFAULT_STEP) * (props.scale ?? 1);
+  const step = (props.step ?? tokens.step) * (props.scale ?? 1);
   frame.screenSpace(() => {
     frame.withAlpha(alpha, () => {
       for (let x = step; x < frame.width; x += step) {
-        frame.line([x, 0], [x, frame.height], { stroke, lineWidth: 1 });
+        frame.line([x, 0], [x, frame.height], { stroke, lineWidth: tokens.lineWidth });
       }
       for (let y = step; y < frame.height; y += step) {
-        frame.line([0, y], [frame.width, y], { stroke, lineWidth: 1 });
+        frame.line([0, y], [frame.width, y], { stroke, lineWidth: tokens.lineWidth });
       }
     });
   });

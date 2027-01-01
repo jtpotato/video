@@ -19,15 +19,6 @@ export interface FeaturedCalloutProps {
   readonly revealAt?: number;
 }
 
-const PAD_X = 14;
-const PAD_Y = 10;
-const PIN_CLEARANCE = 40;
-const CHIP_GAP = 10;
-const DEFAULT_CHIP_SIZE = 18;
-const DEFAULT_HEIGHT_RATIO = 1.6;
-const DEFAULT_CHIP_PAD_X = 9;
-const DEFAULT_CHIP_RADIUS = 14;
-
 interface CalloutMetrics {
   readonly nameStyle: TextStyle;
   readonly nameInk: ReturnType<Frame['measureTextInk']>;
@@ -50,21 +41,21 @@ function ramp(value: number): number {
 
 function chipStyle(design: DesignSystem): TextStyle {
   const code = design.components.code;
+  const chip = design.components.callout.chip;
   return {
-    fontSize: code.fontSize ?? DEFAULT_CHIP_SIZE,
-    weight: code.fontWeight ?? 700,
-    fontFamily: code.fontFamily ?? design.type.family.mono,
-    color: code.color ?? '#ffffff',
+    fontSize: chip.fontSize,
+    weight: chip.fontWeight,
+    fontFamily: code.fontFamily,
+    color: code.color,
   };
 }
 
 function chipOptions(design: DesignSystem, colour: string): FitBoxOptions {
-  const code = design.components.code;
-  const size = code.fontSize ?? DEFAULT_CHIP_SIZE;
+  const chip = design.components.callout.chip;
   return {
-    paddingX: code.paddingX ?? DEFAULT_CHIP_PAD_X,
-    minHeight: Math.round(size * (code.heightRatio ?? DEFAULT_HEIGHT_RATIO)),
-    radius: code.radius ?? DEFAULT_CHIP_RADIUS,
+    paddingX: chip.paddingX,
+    minHeight: Math.round(chip.fontSize * chip.heightRatio),
+    radius: chip.radius,
     fill: colour,
   };
 }
@@ -74,6 +65,7 @@ function calloutMetrics(
   design: DesignSystem,
   options: FeaturedCalloutProps,
 ): CalloutMetrics {
+  const tokens = design.components.callout;
   const nameStyle = design.type.role.h3;
   const nameInk = frame.measureTextInk(options.name, nameStyle);
   const chip = measureFitBox(
@@ -81,19 +73,17 @@ function calloutMetrics(
     { text: options.code, style: chipStyle(design) },
     chipOptions(design, options.colour),
   );
-  const width = nameInk.width + CHIP_GAP + chip.width + PAD_X * 2;
-  const height = Math.max(nameInk.height, chip.height) + PAD_Y * 2;
+  const width = nameInk.width + tokens.chipGap + chip.width + tokens.paddingX * 2;
+  const height = Math.max(nameInk.height, chip.height) + tokens.paddingY * 2;
   return { nameStyle, nameInk, chip, width, height };
 }
 
 function calloutPlate(design: DesignSystem): PlateOptions {
-  const chipRadius = design.components.code.radius ?? DEFAULT_CHIP_RADIUS;
-  const padding = Math.min(PAD_X, PAD_Y);
+  const tokens = design.components.callout;
   return {
     ...design.components.plate,
-    radius: concentricRadius(chipRadius, padding),
-    shadowBlur: 14,
-    shadowOffsetY: 4,
+    ...tokens.plate,
+    radius: concentricRadius(tokens.chip.radius, Math.min(tokens.paddingX, tokens.paddingY)),
   };
 }
 
@@ -106,13 +96,14 @@ interface CalloutContentSpec {
 
 function drawCalloutContent(frame: Frame, spec: CalloutContentSpec): void {
   const { design, options, box, metrics } = spec;
+  const tokens = design.components.callout;
   const cy = box.y + box.height / 2;
-  frame.text(options.name, box.x + PAD_X, inkBaseline(metrics.nameInk, cy), {
+  frame.text(options.name, box.x + tokens.paddingX, inkBaseline(metrics.nameInk, cy), {
     ...metrics.nameStyle,
     align: 'left',
     baseline: 'alphabetic',
   });
-  const chipX = box.x + PAD_X + metrics.nameInk.width + CHIP_GAP;
+  const chipX = box.x + tokens.paddingX + metrics.nameInk.width + tokens.chipGap;
   drawFitBox(
     frame,
     [chipX, cy - metrics.chip.height / 2],
@@ -129,11 +120,12 @@ export const featuredCallout: Component<FeaturedCalloutProps> = ({ frame, design
   }
   let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
+    const tokens = design.components.callout;
     const [x, y] = frame.screen(options.at, frame.camera);
     const metrics = calloutMetrics(frame, design, options);
     const box: CalloutBox = {
       x: x - metrics.width / 2,
-      y: y - PIN_CLEARANCE - metrics.height,
+      y: y - tokens.pinClearance - metrics.height,
       width: metrics.width,
       height: metrics.height,
     };
