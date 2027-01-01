@@ -11,7 +11,7 @@ import {
 } from '../packages/renderer/src/core/timeline.ts';
 import type { VideoSpec } from '../packages/renderer/src/core/video.ts';
 import { previewPageHtml } from '../packages/renderer/src/host/page.ts';
-import { buildPreviewTimeline } from '../packages/renderer/src/host/preview-ui.ts';
+import { buildPreviewTimeline, packElementRows } from '../packages/renderer/src/host/preview-ui.ts';
 
 function timedLayer(name: string, end: number): Draw & TimedLayer {
   const draw = (() => {}) as Draw & TimedLayer;
@@ -66,6 +66,37 @@ describe('buildPreviewTimeline', () => {
   });
 });
 
+describe('packElementRows', () => {
+  test('packs sequential elements onto one lane and overlapping ones onto new lanes', () => {
+    expect(
+      packElementRows([
+        { name: 'a', start: 0, end: 1 },
+        { name: 'b', start: 1, end: 4 },
+        { name: 'c', start: 4, end: 10 },
+      ]),
+    ).toEqual([
+      [
+        { name: 'a', start: 0, end: 1 },
+        { name: 'b', start: 1, end: 4 },
+        { name: 'c', start: 4, end: 10 },
+      ],
+    ]);
+    expect(
+      packElementRows([
+        { name: 'a', start: 0, end: 6 },
+        { name: 'b', start: 2, end: 4 },
+        { name: 'c', start: 4, end: 5 },
+      ]),
+    ).toEqual([
+      [{ name: 'a', start: 0, end: 6 }],
+      [
+        { name: 'b', start: 2, end: 4 },
+        { name: 'c', start: 4, end: 5 },
+      ],
+    ]);
+  });
+});
+
 describe('preview page chrome', () => {
   test('omits duplicate preview labels and keeps the stage canvas', () => {
     const html = previewPageHtml({ title: 'hello', entry: './entry.ts' });
@@ -73,5 +104,12 @@ describe('preview page chrome', () => {
     expect(html).not.toContain('>Preview<');
     expect(html).toContain('<canvas id="stage"></canvas>');
     expect(html).toContain('<script type="module" src="./entry.ts"></script>');
+  });
+
+  test('fits the page to the viewport without page scroll', () => {
+    const html = previewPageHtml({ title: 'hello', entry: './entry.ts' });
+    expect(html).toContain('height: 100dvh');
+    expect(html).toContain('overflow: hidden');
+    expect(html).toContain('object-fit: contain');
   });
 });

@@ -179,7 +179,9 @@ function prepareCanvas(canvas: HTMLCanvasElement, video: VideoSpec): CanvasRende
   canvas.width = video.width;
   canvas.height = video.height;
   canvas.style.width = '100%';
-  canvas.style.height = 'auto';
+  canvas.style.height = '100%';
+  canvas.style.minHeight = '0';
+  canvas.style.objectFit = 'contain';
   canvas.style.display = 'block';
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Preview canvas');

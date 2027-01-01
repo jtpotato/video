@@ -1585,8 +1585,8 @@ Entry: `packages/renderer/src/host/preview.ts`
   - `record(now: number, drawMs: number): FpsSample | undefined`
   - `reset(): void`
 - `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L50)
-- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L576)
-- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L721)
+- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L578)
+- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L723)
 - `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L30)
 - `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L20)
 - `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L34)
