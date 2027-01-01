@@ -33,16 +33,28 @@ function scaledStyle(style: DesignTextStyle, factor: number): DesignTextStyle {
   };
 }
 
+function titleStyle(design: DesignSystem, factor: number): DesignTextStyle {
+  return scaledStyle(design.type.role.h3, factor);
+}
+
+function rowLabelStyle(design: DesignSystem, factor: number): DesignTextStyle {
+  return { ...scaledStyle(design.type.role.body, factor), color: design.colour.role.ink };
+}
+
+function rowValueStyle(design: DesignSystem, factor: number): DesignTextStyle {
+  return { ...scaledStyle(design.type.role.body, factor), color: design.colour.role.muted };
+}
+
 function cardHeight(design: DesignSystem, rows: number, factor: number): number {
   const tokens = design.components.legendCard;
-  const titleSize = design.type.role.eyebrow.fontSize * factor;
+  const titleSize = titleStyle(design, factor).fontSize;
   return (
     tokens.padding * factor * 2 + titleSize * tokens.titleFactor + rows * tokens.rowHeight * factor
   );
 }
 
 function rowContent(frame: Frame, design: DesignSystem, row: LegendRow, factor: number) {
-  const label = scaledStyle(design.type.role.caption, factor);
+  const label = rowLabelStyle(design, factor);
   if (row.value === undefined) {
     return { text: row.label, style: label };
   }
@@ -50,7 +62,7 @@ function rowContent(frame: Frame, design: DesignSystem, row: LegendRow, factor: 
     { text: row.label, style: label },
     {
       text: row.value,
-      style: scaledStyle(design.type.role.caption, factor),
+      style: rowValueStyle(design, factor),
       gap: design.components.legendCard.valueGap * factor,
     },
   ];
@@ -100,7 +112,7 @@ interface LegendRowsSpec {
 function drawLegendRows(frame: Frame, spec: LegendRowsSpec): void {
   const { design, rows, origin, factor, highlight } = spec;
   const tokens = design.components.legendCard;
-  const titleSize = design.type.role.eyebrow.fontSize * factor;
+  const titleSize = titleStyle(design, factor).fontSize;
   let rowY = origin[1] + tokens.padding * factor + titleSize * tokens.titleFactor;
   for (const row of rows) {
     const height = tokens.rowHeight * factor;
@@ -126,8 +138,8 @@ function drawLegendCard(
   factor: number,
 ): LayoutFootprint {
   const tokens = design.components.legendCard;
-  const titleStyle = scaledStyle(design.type.role.eyebrow, factor);
-  const titleWidth = props.title === undefined ? 0 : frame.measureText(props.title, titleStyle);
+  const title = titleStyle(design, factor);
+  const titleWidth = props.title === undefined ? 0 : frame.measureText(props.title, title);
   const naturalWidth =
     Math.max(titleWidth, tokens.swatchGap * factor + rowWidth(frame, design, props.rows, factor)) +
     tokens.padding * factor * 2;
@@ -141,7 +153,7 @@ function drawLegendCard(
   frame.plate([x, y, width, height], plate, () => {
     if (props.title !== undefined) {
       frame.text(props.title, x + tokens.padding * factor, y + tokens.padding * factor, {
-        ...titleStyle,
+        ...title,
         align: 'left',
         baseline: 'top',
       });
