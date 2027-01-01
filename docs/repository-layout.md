@@ -56,6 +56,7 @@ video/
 │   │   └── src/
 │   │       ├── data/
 │   │       │   └── basemap.ts                   # Demo dataset: declared OSM basemap for one dense Melbourne street block
+│   │       ├── design.ts                        # Map styles design system: dark HUD plates, mono labels, serif display, amber accent
 │   │       └── video.ts                         # Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets
 │   ├── quake-film/
 │   │   ├── scripts/

@@ -11,6 +11,7 @@ import {
   easeOutCubic,
   filmLook,
   type Frame,
+  type LegendRow,
   type LonLat,
   lonLatToWorld,
   type MapStylePresetName,
@@ -19,7 +20,6 @@ import {
   mixTheme,
   type OffscreenSurface,
   type OsmLayer,
-  printDesign,
   relativeLuminance,
   smoothstep,
   type Theme,
@@ -28,30 +28,18 @@ import {
 } from '@video/renderer';
 
 import { basemap, type BasemapData } from './data/basemap.ts';
+import { design } from './design.ts';
 
 const STAGE = 3.6;
 const FADE = 0.62;
-const CHAPTER_IN = 0.24;
-const SWATCH_FADE = 0.3;
 const CARD_ALPHA = 0.94;
 const CARD_INK = 9;
 const CARD_MUTED = 7.5;
-const CARD_RADIUS = 18;
 const CARD_BLEED = '#ffffff';
 const MAP_LENS = { focal: 12, sensorHeight: 24, stop: 4 };
 const STREET_REF_ZOOM = 24000;
 const PIN_REF_ZOOM = 24000;
-const HUD_REF_ZOOM = 33200;
 const PIN_HEIGHT = 118;
-const CARD_COUNTER_SIZE = 34;
-const CARD_TITLE_SIZE = 176;
-const CARD_TAGLINE_SIZE = 42;
-const CARD_HEIGHT = 334;
-const CARD_LEFT = 64;
-const CARD_BOTTOM = 1030;
-const PALETTE_SIZE = 34;
-const PALETTE_RIGHT = 1850;
-const PALETTE_BOTTOM = 1040;
 
 const cues = timeline({
   print: 0,
@@ -173,25 +161,6 @@ function cardForLook(look: Look): CardPalette {
   }
   const next = CARD_PALETTES[Math.min(look.index + 1, LOOKS.length - 1)]!;
   return blendCardPalette(current, next, look.blend);
-}
-
-function plateOpacity(alpha: number): number {
-  return clamp01(alpha / 0.85);
-}
-
-function drawCard(
-  f: Frame,
-  rect: [number, number, number, number],
-  card: CardPalette,
-  style: { alpha: number; scale?: number },
-): void {
-  const scale = style.scale ?? 1;
-  f.roundedRect(rect, CARD_RADIUS * scale, {
-    fill: card.tint,
-    stroke: card.border,
-    lineWidth: 1.5 * scale,
-    alpha: style.alpha * CARD_ALPHA,
-  });
 }
 
 interface Look {
@@ -413,9 +382,11 @@ function drawStreetLabel(
   const [x, y] = at;
   f.withAlpha(alpha * edge, () => {
     f.withTransform({ rotate: label.angle, origin: [x, y] }, () => {
-      drawCard(f, [x - width / 2, y - height / 2, width, height], card, {
-        alpha: 1,
-        scale: factor,
+      f.roundedRect([x - width / 2, y - height / 2, width, height], 18 * factor, {
+        fill: card.tint,
+        stroke: card.border,
+        lineWidth: 1.5 * factor,
+        alpha: CARD_ALPHA,
       });
       f.text(label.text, x, y, style);
     });
@@ -692,52 +663,6 @@ function drawScrims(f: Frame, theme: Theme): void {
 const SLUG_TEXT = 'COLLINS STREET · MELBOURNE';
 const CREDIT_TEXT = 'MAP DATA © OPENSTREETMAP CONTRIBUTORS';
 
-function slugStyle(card: CardPalette) {
-  return {
-    font: MONO,
-    size: 28,
-    weight: 500,
-    letterSpacing: 4,
-    color: card.ink,
-    strokeColor: card.tint,
-    strokeWidth: 3,
-    align: 'left' as const,
-    baseline: 'middle' as const,
-  };
-}
-
-function drawSlug(f: Frame, look: Look): void {
-  const card = cardForLook(look);
-  const style = slugStyle(card);
-  const width = f.measureText(SLUG_TEXT, style);
-  f.rect([96, 54, 64, 5], { fill: look.theme.accent });
-  drawCard(f, [72, 74, width + 48, 52], card, { alpha: 1 });
-  f.text(SLUG_TEXT, 96, 100, style);
-}
-
-function creditStyle(card: CardPalette) {
-  return {
-    font: MONO,
-    size: 24,
-    weight: 500,
-    letterSpacing: 1.5,
-    color: card.muted,
-    strokeColor: card.tint,
-    strokeWidth: 3,
-    align: 'right' as const,
-    baseline: 'middle' as const,
-  };
-}
-
-function drawCredit(f: Frame, look: Look): void {
-  const card = cardForLook(look);
-  const style = creditStyle(card);
-  const width = f.measureText(CREDIT_TEXT, style);
-  const right = 1824;
-  drawCard(f, [right - width - 26, 62, width + 52, 52], card, { alpha: 1 });
-  f.text(CREDIT_TEXT, right, 88, style);
-}
-
 function swatchPalette(palette: Theme): [string, string | undefined][] {
   return [
     [palette.background, palette.border],
@@ -748,134 +673,31 @@ function swatchPalette(palette: Theme): [string, string | undefined][] {
   ];
 }
 
-function paletteLabelStyle(card: CardPalette, factor: number) {
-  return {
-    font: MONO,
-    size: PALETTE_SIZE * factor,
-    weight: 500,
-    letterSpacing: 3 * factor,
-    color: card.muted,
-    strokeColor: card.tint,
-    strokeWidth: 3 * factor,
-    align: 'right' as const,
-    baseline: 'middle' as const,
-  };
-}
-
-function drawSwatchRow(f: Frame, look: Look, alpha: number): void {
-  if (alpha <= 0.001) {
-    return;
-  }
+function paletteRows(look: Look): LegendRow[] {
   const palette = PALETTES[look.index]!;
-  const card = CARD_PALETTES[look.index]!;
-  const factor = f.mapLabelScale(0, HUD_REF_ZOOM);
-  const style = paletteLabelStyle(card, factor);
-  const width = f.measureText('PALETTE', style);
-  const cardWidth = width + 256 * factor;
-  const cardHeight = 56 * factor;
-  const cardX = PALETTE_RIGHT - cardWidth;
-  const cardY = PALETTE_BOTTOM - cardHeight;
-  const cy = cardY + 28 * factor;
-  const textX = PALETTE_RIGHT - 230 * factor;
-  drawCard(f, [cardX, cardY, cardWidth, cardHeight], card, {
-    alpha: plateOpacity(alpha),
-    scale: factor,
-  });
-  f.withAlpha(alpha, () => {
-    f.text('PALETTE', textX, cy, style);
-    swatchPalette(palette).forEach(([fill, stroke], i) => {
-      const cx = PALETTE_RIGHT - 40 * factor - (4 - i) * 38 * factor;
-      f.circle([cx, cy], 14 * factor, {
-        fill,
-        stroke: stroke ?? palette.border,
-        lineWidth: 2 * factor,
-      });
-    });
-  });
+  const entries: [string, string][] = [
+    ['Paper', palette.background],
+    ['Land', palette.land],
+    ['Water', palette.water],
+    ['Accent', palette.accent],
+    ['Ink', palette.foreground],
+  ];
+  return entries.map(([name, colour]) => ({
+    label: `${name}  ${colour.toUpperCase()}`,
+    colour,
+  }));
 }
 
-function swatchOpacity(local: number): number {
-  const enter = smoothstep(clamp01(local / SWATCH_FADE));
-  const exit = 1 - smoothstep(clamp01((local - (STAGE - SWATCH_FADE)) / SWATCH_FADE));
-  return enter * exit;
+function chapterTitle(look: Look): string {
+  return `0${look.index + 1} / 05`;
 }
 
-function chapterStyles(card: CardPalette, factor: number) {
-  return {
-    counter: {
-      font: MONO,
-      size: CARD_COUNTER_SIZE * factor,
-      weight: 500,
-      letterSpacing: 4 * factor,
-      color: card.ink,
-      strokeColor: card.tint,
-      strokeWidth: 3 * factor,
-      align: 'left' as const,
-      baseline: 'alphabetic' as const,
-    },
-    title: {
-      font: DISPLAY,
-      size: CARD_TITLE_SIZE * factor,
-      color: card.ink,
-      strokeColor: card.tint,
-      strokeWidth: 4 * factor,
-      align: 'left' as const,
-      baseline: 'alphabetic' as const,
-    },
-    tagline: {
-      font: SANS,
-      size: CARD_TAGLINE_SIZE * factor,
-      weight: 500,
-      color: card.muted,
-      strokeColor: card.tint,
-      strokeWidth: 3 * factor,
-      align: 'left' as const,
-      baseline: 'alphabetic' as const,
-    },
-  };
-}
-
-function chapterLayout(
-  f: Frame,
-  entry: LookEntry,
-  label: string,
-  factor: number,
-): {
-  styles: ReturnType<typeof chapterStyles>;
-  rect: [number, number, number, number];
-} {
-  const card = CARD_PALETTES[LOOKS.indexOf(entry)]!;
-  const styles = chapterStyles(card, factor);
-  const height = CARD_HEIGHT * factor;
-  const top = CARD_BOTTOM - height;
-  const right = Math.max(
-    CARD_LEFT + 32 * factor + f.measureText(label, styles.counter),
-    CARD_LEFT + 28 * factor + f.measureText(entry.name, styles.title),
-    CARD_LEFT + 34 * factor + f.measureText(entry.tagline, styles.tagline),
-  );
-  return { styles, rect: [CARD_LEFT, top, right + 34 * factor - CARD_LEFT, height] };
-}
-
-function drawChapter(f: Frame, look: Look, fadeOut: number): void {
+function chapterRows(look: Look): LegendRow[] {
   const entry = LOOKS[look.index]!;
-  const enter = smoothstep(clamp01(look.local / CHAPTER_IN));
-  const exit = 1 - smoothstep(clamp01((look.local - (STAGE - FADE)) / (FADE * 0.7)));
-  const alpha = enter * exit * fadeOut;
-  if (alpha <= 0.001) {
-    return;
-  }
-  const card = CARD_PALETTES[look.index]!;
-  const label = `0${look.index + 1} / 05`;
-  const factor = f.mapLabelScale(0, HUD_REF_ZOOM);
-  const { styles, rect } = chapterLayout(f, entry, label, factor);
-  const rise = (1 - enter) * 26 * factor;
-  drawCard(f, rect, card, { alpha: plateOpacity(alpha), scale: factor });
-  const top = rect[1];
-  f.withAlpha(alpha, () => {
-    f.text(label, CARD_LEFT + 32 * factor, top + 42 * factor + rise, styles.counter);
-    f.text(entry.name, CARD_LEFT + 28 * factor, top + 210 * factor + rise, styles.title);
-    f.text(entry.tagline, CARD_LEFT + 34 * factor, top + 290 * factor + rise, styles.tagline);
-  });
+  return [
+    { label: entry.name, colour: look.theme.accent },
+    { label: entry.tagline, colour: look.theme.foreground },
+  ];
 }
 
 function drawEndSwatches(f: Frame, time: number): void {
@@ -936,6 +758,29 @@ function drawEndCard(f: Frame, time: number): void {
   drawEndSwatches(f, time);
 }
 
+function drawHud(f: Frame, look: Look): void {
+  f.withCleanLayer(() => f.rect([48, 24, 64, 5], { fill: ACCENT }));
+  f.components.pillStrip({ lines: [{ label: SLUG_TEXT, colour: INK }], at: 'top-left' })(f);
+  f.components.pillStrip({ lines: [{ label: CREDIT_TEXT, colour: INK }], at: 'top-right' })(f);
+  f.components.legendCard({
+    title: chapterTitle(look),
+    rows: chapterRows(look),
+    position: 'bottom-left',
+  })(f);
+  f.components.legendCard({ title: 'PALETTE', rows: paletteRows(look), position: 'bottom-right' })(
+    f,
+  );
+}
+
+function drawFrame(f: Frame, map: BasemapData): void {
+  const look = lookAt(f.time);
+  f.clear(look.theme.background);
+  drawMap(f, map, look);
+  drawScrims(f, look.theme);
+  drawHud(f, look);
+  drawEndCard(f, f.time);
+}
+
 const END = cues.end(3.2);
 
 export default defineScene({
@@ -943,7 +788,7 @@ export default defineScene({
   data: { basemap },
   build: ({ basemap: map }) =>
     video({
-      design: printDesign,
+      design,
       name: 'map-styles',
       width: 1920,
       height: 1080,
@@ -961,19 +806,6 @@ export default defineScene({
         ['neon', focus([144.9602, -37.8173], 33200)],
         ['outro', focus([144.95995, -37.8176], 24600)],
       ],
-      render: [
-        (f) => {
-          const look = lookAt(f.time);
-          const endFade = 1 - smoothstep(clamp01((f.time - cues.outro) / 0.45));
-          f.clear(look.theme.background);
-          drawMap(f, map, look);
-          drawScrims(f, look.theme);
-          drawSlug(f, look);
-          drawCredit(f, look);
-          drawChapter(f, look, endFade);
-          drawSwatchRow(f, look, endFade * swatchOpacity(look.local));
-          drawEndCard(f, f.time);
-        },
-      ],
+      render: [(f) => drawFrame(f, map)],
     }),
 });
