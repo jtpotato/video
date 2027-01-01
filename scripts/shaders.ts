@@ -32,8 +32,14 @@ const GROUPS: readonly ShaderGroup[] = [
     owner: 'packages/renderer/src/draw/film-webgl.ts',
     owners: {
       'earth.frag.glsl': 'packages/renderer/src/draw/earth-webgl.ts',
-      'materials.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
-      'materials.vert.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'brdf-lut.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'env.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'gbuffer.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'gbuffer.vert.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'lighting.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'screen-space.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'shadow.frag.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
+      'shadow.vert.glsl': 'packages/renderer/src/draw/materials-webgl.ts',
     },
   },
   {

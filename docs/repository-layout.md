@@ -300,13 +300,18 @@ video/
 │       │   │   └── types.ts                     # Design-system tokens: colour roles, map flavour, type roles, space, components, motion, grade, chart, signature
 │       │   ├── draw/
 │       │   │   ├── shaders/
+│       │   │   │   ├── brdf-lut.frag.glsl
 │       │   │   │   ├── contract.ts              # Typed shader interface contracts checked against .glsl declarations by lint:shaders
 │       │   │   │   ├── contracts.ts             # GLSL stage interfaces, checked against .glsl declarations by lint:shaders
 │       │   │   │   ├── dof-composite.frag.glsl
 │       │   │   │   ├── dof-gather.frag.glsl
 │       │   │   │   ├── earth.frag.glsl
+│       │   │   │   ├── env.frag.glsl
 │       │   │   │   ├── fullscreen.vert.glsl
+│       │   │   │   ├── gbuffer.frag.glsl
+│       │   │   │   ├── gbuffer.vert.glsl
 │       │   │   │   ├── glow.frag.glsl
+│       │   │   │   ├── lighting.frag.glsl
 │       │   │   │   ├── materials.frag.glsl
 │       │   │   │   ├── materials.vert.glsl
 │       │   │   │   ├── mid.frag.glsl
@@ -314,6 +319,9 @@ video/
 │       │   │   │   ├── overlay.frag.glsl
 │       │   │   │   ├── params.ts                # Numeric constants shared by GLSL placeholders, the earth shader mirror, and JS buffers
 │       │   │   │   ├── pixels.frag.glsl
+│       │   │   │   ├── screen-space.frag.glsl
+│       │   │   │   ├── shadow.frag.glsl
+│       │   │   │   ├── shadow.vert.glsl
 │       │   │   │   ├── shutter.frag.glsl
 │       │   │   │   └── sources.generated.ts
 │       │   │   ├── attribution.ts               # Source attribution metadata and credit line rendering
@@ -335,7 +343,7 @@ video/
 │       │   │   ├── label.ts                     # Unified symbol label placement and drawing (strings and frosted plates)
 │       │   │   ├── layer-cache.ts               # Offscreen-canvas cache for camera layers (static and camera-tracking)
 │       │   │   ├── materials-geometry.ts        # Material primitives (sphere, box, cylinder, plane), transforms, and normal matrices
-│       │   │   ├── materials-webgl.ts           # GPU materials: WebGL2 Cook-Torrance PBR pass with directional and point lights
+│       │   │   ├── materials-webgl.ts           # GPU materials: deferred WebGL2 PBR with G-buffer, shadow maps, split-sum environment, SSR and SSGI
 │       │   │   ├── materials.ts                 # PBR materials layer: token-coloured primitives lit by directional and point lights
 │       │   │   ├── paint.ts                     # Paint values: solid colors and linear/radial gradients for shapes and text
 │       │   │   ├── particles.ts                 # Seeded particle fields and expanding map ripple rings

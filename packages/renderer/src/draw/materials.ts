@@ -21,6 +21,7 @@ import {
   type MaterialEnvGpu,
   type MaterialGpuObject,
   type MaterialPointLightGpu,
+  type MaterialQuality,
   type MaterialRgb,
   type MaterialsGpuScene,
   type MaterialTextureSource,
@@ -81,6 +82,7 @@ export interface MaterialsOptions {
   objects: MaterialFrameSource<readonly MaterialObject[]>;
   environment?: MaterialFrameSource<MaterialEnvironment>;
   box?: MaterialBox;
+  quality?: MaterialQuality;
 }
 
 function resolveFrameValue<T>(source: MaterialFrameSource<T>, frame: Frame): T {
@@ -100,19 +102,33 @@ function scaled(rgb: MaterialRgb, intensity: number): MaterialRgb {
   return [rgb[0] * intensity, rgb[1] * intensity, rgb[2] * intensity];
 }
 
-function cameraMatrices(
-  camera: MaterialsCamera,
-  width: number,
-  height: number,
-): { eye: Vec3; viewProjection: Mat4 } {
+interface CameraMatrices {
+  eye: Vec3;
+  view: Mat4;
+  projection: Mat4;
+  viewProjection: Mat4;
+  near: number;
+  far: number;
+}
+
+function cameraMatrices(camera: MaterialsCamera, width: number, height: number): CameraMatrices {
+  const near = camera.near ?? DEFAULT_NEAR;
+  const far = camera.far ?? DEFAULT_FAR;
   const projection = mat4Perspective(
     camera.fov ?? DEFAULT_FOV,
     width / Math.max(1, height),
-    camera.near ?? DEFAULT_NEAR,
-    camera.far ?? DEFAULT_FAR,
+    near,
+    far,
   );
   const view = mat4LookAt(camera.position, camera.target, camera.up ?? [0, 1, 0]);
-  return { eye: camera.position, viewProjection: mat4Multiply(projection, view) };
+  return {
+    eye: camera.position,
+    view,
+    projection,
+    viewProjection: mat4Multiply(projection, view),
+    near,
+    far,
+  };
 }
 
 function resolveLight(
@@ -187,11 +203,16 @@ export function materials(options: MaterialsOptions): Draw {
       height,
       box: options.box,
       eye: camera.eye,
+      view: camera.view,
+      projection: camera.projection,
       viewProjection: camera.viewProjection,
+      near: camera.near,
+      far: camera.far,
       objects,
       dirLights: lights.dirLights,
       pointLights: lights.pointLights,
       env: resolveEnv(design, environment),
+      quality: options.quality,
     };
     drawMaterialsWebgl(frame, scene);
   };
