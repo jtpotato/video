@@ -1,5 +1,4 @@
 /** @layout Demo: map-styles — one Melbourne street crossfading through all five mapStylePresets */
-
 import {
   basemapLayer,
   type Camera,
@@ -20,6 +19,7 @@ import {
   mixTheme,
   type OffscreenSurface,
   type OsmLayer,
+  printDesign,
   relativeLuminance,
   smoothstep,
   type Theme,
@@ -943,6 +943,7 @@ export default defineScene({
   data: { basemap },
   build: ({ basemap: map }) =>
     video({
+      design: printDesign,
       name: 'map-styles',
       width: 1920,
       height: 1080,

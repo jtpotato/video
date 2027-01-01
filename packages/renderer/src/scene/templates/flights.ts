@@ -36,9 +36,6 @@ const DEFAULT_SPAN: readonly JourneySpan[] = [
 const DEFAULT_LOOK_AHEAD = 0.08;
 const DEFAULT_REVEAL_LEAD = 0;
 const DEFAULT_STOP_FADE = 0.7;
-const PATH_WIDTH = 6;
-const CASING_WIDTH = 12;
-const CASING_COLOUR = '#ffffff';
 const SHUTTER_ANGLE = 90;
 
 export interface FlightsStopContent {
@@ -99,10 +96,11 @@ function buildTrip(design: DesignSystem, content: FlightsContent): JourneySpec {
     mode: 'world' as const,
     referenceZoom: PIN_REFERENCE_ZOOM,
   };
+  const flightPath = design.components.flight.path;
   const path = {
     color: resolveColour(design, 'route'),
-    width: PATH_WIDTH,
-    casing: { color: CASING_COLOUR, width: CASING_WIDTH },
+    width: flightPath.width,
+    ...(flightPath.casing === undefined ? {} : { casing: flightPath.casing }),
     glow: false,
   };
   return {

@@ -1,5 +1,4 @@
 /** @layout Demo: quake-film — thirty days of earthquakes playing out on the real Earth */
-
 import {
   defineScene,
   earth,
@@ -9,6 +8,7 @@ import {
   type Frame,
   type Layer,
   loadRasterImage,
+  printDesign,
   type RasterPixels,
   video,
 } from '@video/renderer';
@@ -89,6 +89,7 @@ export default defineScene({
   data: { quakes, earth: () => loadEarth(import.meta.url) },
   build: ({ quakes: rows, earth: textures }) =>
     video({
+      design: printDesign,
       name: 'quake-film',
       width: W,
       height: H,

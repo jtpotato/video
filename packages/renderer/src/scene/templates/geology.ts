@@ -24,7 +24,6 @@ import { creditOptionsFor } from './fade.ts';
 import { createGeologyLabels } from './geology-labels.ts';
 import { createGeologyLayer } from './geology-layer.ts';
 
-const HIGHLIGHT = { dim: 0.5, stroke: '#ffffff', lineWidth: 4 } as const;
 const LEGEND_TITLE = 'Bedrock geology';
 const LEGEND_FADE_AT = 0.2;
 const LEGEND_FADE_DURATION = 0.6;
@@ -131,7 +130,7 @@ function storyFor(
     viewport,
     camera: content.camera,
     ...(content.overview === undefined ? {} : { overview: content.overview }),
-    style: { ...HIGHLIGHT },
+    style: { ...design.components.geology.highlight },
     targets: content.targets,
     labels: { places: content.places, peaks: content.peaks },
   });
@@ -150,6 +149,7 @@ function geologyLayers(
       categories: content.categories,
       classify: content.classify,
       extent: content.extent,
+      design,
     }),
     createGeologyLabels({
       places: content.places,

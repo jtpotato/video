@@ -33,6 +33,7 @@ import {
   type PlaceLabelCandidate,
   type PlaceLabelPlacement,
   type PlaceLabelSlot,
+  printDesign,
   type Size,
   timeline,
   titleBlock,
@@ -1077,6 +1078,7 @@ function buildVideo(
 ) {
   const model = buildModel(places.places);
   return video({
+    design: printDesign,
     name: 'world-cities',
     width: WIDTH,
     height: HEIGHT,

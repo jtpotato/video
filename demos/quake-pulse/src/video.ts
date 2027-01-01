@@ -1,6 +1,5 @@
-/** @layout Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet */
-
 import { datasets, type EarthquakeRow } from '@video/data';
+/** @layout Demo: quake-pulse — 30 days of USGS earthquakes as light on a dark planet */
 import {
   type Camera,
   cameraForBounds,
@@ -19,6 +18,7 @@ import {
   lonLatToWorld,
   mixColor,
   type OffscreenSurface,
+  printDesign,
   timeline,
   type Vec2,
   video,
@@ -974,6 +974,7 @@ export default defineScene({
   build: ({ quakes: rows, world }) => {
     const layout = quakeLayout(rows);
     return video({
+      design: printDesign,
       name: 'quake-pulse',
       width: WIDTH,
       height: HEIGHT,

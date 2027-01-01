@@ -5,15 +5,13 @@ import type { Camera3D } from '../../core/camera3d.ts';
 import type { Frame } from '../../core/frame.ts';
 import { createPath2D } from '../../core/platform.ts';
 import type { Draw } from '../../core/scene.ts';
+import type { DesignSystem } from '../../design/types.ts';
 import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry } from '../../map/geojson.ts';
 import type { GeologyStory, ResolvedGeologyTarget } from '../../map/geology-story.ts';
 import type { GeologyCategory } from '../../map/geology.ts';
 import { type BBox, type LonLat, lonLatToWorld } from '../../map/projection.ts';
 
-export const GEOLOGY_HIGHLIGHT = { dim: 0.5, stroke: '#ffffff', lineWidth: 4 } as const;
-
 const BASE_CATEGORY = 'alluvium';
-const FALLBACK_COLOR = '#c2b8a4';
 const BACKGROUND_TOLERANCE = 0.008;
 const FOREGROUND_TOLERANCE = 0.0004;
 const FOREGROUND = new Set(['granite', 'Jbgr', 'Jsgr', 'Jdgr']);
@@ -43,6 +41,7 @@ interface GeometryBuilder {
   categories: Record<string, GeologyCategory>;
   classify: FeatureClassify;
   batches: Map<string, Batch>;
+  fallbackColor: string;
 }
 
 interface EdgeTable {
@@ -76,6 +75,7 @@ interface DrawContext {
   scratch: Scratch;
   width: number;
   height: number;
+  highlight: DesignSystem['components']['geology']['highlight'];
 }
 
 export interface GeologyLayerOptions {
@@ -84,6 +84,7 @@ export interface GeologyLayerOptions {
   categories: Record<string, GeologyCategory>;
   classify: FeatureClassify;
   extent: BBox;
+  design: DesignSystem;
 }
 
 let fmtTable: string[] | undefined;
@@ -224,14 +225,14 @@ function geometryPolygons(geometry: GeoJSONGeometry | null): LonLat[][][] {
   return [];
 }
 
-function batchFor(builder: GeometryBuilder, category: string): Batch {
+function batchFor(builder: GeometryBuilder, category: string, fallbackColor: string): Batch {
   const existing = builder.batches.get(category);
   if (existing) {
     return existing;
   }
   const style = builder.categories[category];
   const batch: Batch = {
-    fill: style?.color ?? FALLBACK_COLOR,
+    fill: style?.color ?? fallbackColor,
     lineWidth: 0,
     polygons: [],
   };
@@ -264,7 +265,7 @@ function addEdges(edges: EdgeTable, ring: Float64Array): void {
 function addFeature(builder: GeometryBuilder, feature: GeoJSONFeature, edges?: EdgeTable): void {
   const category = builder.classify(feature) ?? 'other';
   const tol = FOREGROUND.has(category) ? FOREGROUND_TOLERANCE : BACKGROUND_TOLERANCE;
-  const batch = batchFor(builder, category);
+  const batch = batchFor(builder, category, builder.fallbackColor);
   for (const polygon of geometryPolygons(feature.geometry)) {
     const rings = polygon.map((ring, index) => ringToWorld(ring, index > 0, tol));
     batch.polygons.push(rings);
@@ -307,13 +308,18 @@ function buildBatches(
   data: GeoJSON,
   categories: Record<string, GeologyCategory>,
   classify: FeatureClassify,
-  extent: BBox,
+  options: { extent: BBox; fallbackColor: string },
 ): Batch[] {
-  const builder: GeometryBuilder = { categories, batches: new Map(), classify };
+  const builder: GeometryBuilder = {
+    categories,
+    batches: new Map(),
+    classify,
+    fallbackColor: options.fallbackColor,
+  };
   const base: Batch = {
-    fill: categories[BASE_CATEGORY]?.color ?? FALLBACK_COLOR,
+    fill: categories[BASE_CATEGORY]?.color ?? options.fallbackColor,
     lineWidth: 0,
-    polygons: [[extentRing(extent)]],
+    polygons: [[extentRing(options.extent)]],
   };
   for (const feature of data.type === 'FeatureCollection' ? data.features : []) {
     if ((classify(feature) ?? 'other') === BASE_CATEGORY) {
@@ -328,11 +334,16 @@ function buildMatched(
   data: GeoJSON,
   targets: readonly ResolvedGeologyTarget[],
   categories: Record<string, GeologyCategory>,
-  classify: FeatureClassify,
+  options: { classify: FeatureClassify; fallbackColor: string },
 ): Map<string, MatchedSet> {
   const result = new Map<string, MatchedSet>();
   for (const target of targets) {
-    const builder: GeometryBuilder = { categories, batches: new Map(), classify };
+    const builder: GeometryBuilder = {
+      categories,
+      batches: new Map(),
+      classify: options.classify,
+      fallbackColor: options.fallbackColor,
+    };
     const edges: EdgeTable = { counts: new Map(), points: new Map() };
     for (const feature of data.type === 'FeatureCollection' ? data.features : []) {
       if (target.where(feature)) {
@@ -556,7 +567,12 @@ function boundaryPath(boundary: Float64Array, draw: DrawContext): string | undef
   return text === '' ? undefined : text;
 }
 
-function boundaryDirect(draw: DrawContext, boundary: Float64Array, lineWidth: number): void {
+function boundaryDirect(
+  draw: DrawContext,
+  boundary: Float64Array,
+  lineWidth: number,
+  stroke: string,
+): void {
   const { basis, ctx } = draw;
   ctx.beginPath();
   for (let i = 0; i < boundary.length; i += 4) {
@@ -580,7 +596,7 @@ function boundaryDirect(draw: DrawContext, boundary: Float64Array, lineWidth: nu
       basis.halfH - (bx * basis.ux + by * basis.uy) * sb,
     );
   }
-  ctx.strokeStyle = GEOLOGY_HIGHLIGHT.stroke;
+  ctx.strokeStyle = stroke;
   ctx.lineWidth = lineWidth;
   ctx.stroke();
 }
@@ -596,12 +612,12 @@ function strokeBoundary(
     if (text === undefined) {
       return;
     }
-    draw.ctx.strokeStyle = GEOLOGY_HIGHLIGHT.stroke;
+    draw.ctx.strokeStyle = draw.highlight.stroke;
     draw.ctx.lineWidth = lineWidth;
     draw.ctx.stroke(new ctor(text));
     return;
   }
-  boundaryDirect(draw, boundary, lineWidth);
+  boundaryDirect(draw, boundary, lineWidth, draw.highlight.stroke);
 }
 
 function drawMatched(
@@ -615,7 +631,7 @@ function drawMatched(
   }
   fillBatches(draw, matched.batches, ctor);
   if (weight > 0) {
-    strokeBoundary(draw, matched.boundary, GEOLOGY_HIGHLIGHT.lineWidth * weight, ctor);
+    strokeBoundary(draw, matched.boundary, draw.highlight.lineWidth * weight, ctor);
   }
 }
 
@@ -631,6 +647,7 @@ interface ViewDraw {
   camera: Camera3D;
   activeKey: string | undefined;
   weight: number;
+  highlight: DesignSystem['components']['geology']['highlight'];
 }
 
 function drawView(view: ViewDraw, cache: GeologyCache, ctor: PathCtor | undefined): void {
@@ -640,8 +657,9 @@ function drawView(view: ViewDraw, cache: GeologyCache, ctor: PathCtor | undefine
     scratch: cache.scratch,
     width: cache.size.width,
     height: cache.size.height,
+    highlight: view.highlight,
   };
-  const dim = view.activeKey === undefined ? 1 : GEOLOGY_HIGHLIGHT.dim;
+  const dim = view.activeKey === undefined ? 1 : view.highlight.dim;
   if (dim < 1) {
     view.ctx.save();
     view.ctx.globalAlpha *= dim;
@@ -657,11 +675,18 @@ function drawView(view: ViewDraw, cache: GeologyCache, ctor: PathCtor | undefine
 }
 
 export function createGeologyLayer(options: GeologyLayerOptions): Draw {
-  const { story, data, categories, classify, extent } = options;
+  const { story, data, categories, classify, extent, design } = options;
+  const geology = design.components.geology;
   const cache: GeologyCache = {
     size: story.viewport,
-    batches: buildBatches(data, categories, classify, extent),
-    matched: buildMatched(data, story.targets, categories, classify),
+    batches: buildBatches(data, categories, classify, {
+      extent,
+      fallbackColor: geology.fallbackColor,
+    }),
+    matched: buildMatched(data, story.targets, categories, {
+      classify,
+      fallbackColor: geology.fallbackColor,
+    }),
     scratch: { xs: new Float64Array(256), ys: new Float64Array(256) },
   };
   return (f: Frame): void => {
@@ -669,7 +694,11 @@ export function createGeologyLayer(options: GeologyLayerOptions): Draw {
     const activeKey = state?.target.key;
     const weight = state?.weight ?? 0;
     f.screenSpace(() => {
-      drawView({ ctx: f.ctx, camera: f.camera3d, activeKey, weight }, cache, pathCtor());
+      drawView(
+        { ctx: f.ctx, camera: f.camera3d, activeKey, weight, highlight: geology.highlight },
+        cache,
+        pathCtor(),
+      );
     });
   };
 }

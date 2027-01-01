@@ -437,6 +437,7 @@ video/
 ├── videos/
 │   ├── map-starter/
 │   │   ├── src/
+│   │   │   ├── design.ts                        # Map-starter demo design: dark navy world map with cyan route and city accents
 │   │   │   └── video.ts                         # Reference map scene: defineScene, world map, camera track, route, markers
 │   │   └── package.json                         # Reference video scripts and dependencies
 │   ├── singapore/

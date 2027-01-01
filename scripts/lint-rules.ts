@@ -197,6 +197,7 @@ function forbiddenIssues(files: readonly string[]): Issue[] {
 const SCENE_SOURCE_PATTERN = /^(?:videos|demos)\/[^/]+\/src\//;
 const SCENE_TS_PATTERN = /^(?:videos|demos)\/[^/]+\/src\/.*\.ts$/;
 const VIDEO_TS_PATTERN = /^videos\/[^/]+\/src\/.*\.ts$/;
+const LIBRARY_TOKEN_PATTERN = /^packages\/renderer\/src\/(?:scene\/templates|components)\/.*\.ts$/;
 const DESIGN_MODULE_PATTERN = /\/design\.ts$/;
 
 const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
@@ -234,8 +235,6 @@ const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
   },
 ];
 
-const LEGACY_TOKEN_ALLOWLIST = new Set(['videos/map-starter/src/video.ts']);
-
 function lineIssuesFromSource(
   file: string,
   source: string,
@@ -251,11 +250,15 @@ function lineIssuesFromSource(
   return issues;
 }
 
-export function tokenViolations(file: string, source: string): Issue[] {
-  if (!VIDEO_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
-    return [];
+function tokenScanned(file: string): boolean {
+  if (DESIGN_MODULE_PATTERN.test(file)) {
+    return false;
   }
-  if (LEGACY_TOKEN_ALLOWLIST.has(file)) {
+  return VIDEO_TS_PATTERN.test(file) || LIBRARY_TOKEN_PATTERN.test(file);
+}
+
+export function tokenViolations(file: string, source: string): Issue[] {
+  if (!tokenScanned(file)) {
     return [];
   }
   const issues: Issue[] = [];
@@ -268,30 +271,13 @@ export function tokenViolations(file: string, source: string): Issue[] {
 function tokenIssues(files: readonly string[]): Issue[] {
   const issues: Issue[] = [];
   for (const file of files) {
-    if (!VIDEO_TS_PATTERN.test(file) || DESIGN_MODULE_PATTERN.test(file)) {
-      continue;
-    }
-    if (LEGACY_TOKEN_ALLOWLIST.has(file)) {
+    if (!tokenScanned(file)) {
       continue;
     }
     issues.push(...tokenViolations(file, read(file)));
   }
   return issues;
 }
-
-const DESIGN_ALLOWLIST = new Set([
-  'videos/map-starter/src/video.ts',
-  'demos/hello/src/video.ts',
-  'demos/map-styles/src/video.ts',
-  'demos/world-cities/src/video.ts',
-  'demos/quake-film/src/video.ts',
-  'demos/quake-pulse/src/video.ts',
-  'demos/earth-at-night/src/video.ts',
-  'demos/seoul-busan/src/video.ts',
-  'demos/code-to-video/src/video.ts',
-  'demos/code-to-video/src/source.ts',
-  'demos/city-sun/src/video.ts',
-]);
 
 function videoCallBlocks(source: string): string[] {
   const blocks: string[] = [];
@@ -320,7 +306,7 @@ function videoCallBlocks(source: string): string[] {
 function designIssues(files: readonly string[]): Issue[] {
   const issues: Issue[] = [];
   for (const file of files) {
-    if (!SCENE_TS_PATTERN.test(file) || DESIGN_ALLOWLIST.has(file)) {
+    if (!SCENE_TS_PATTERN.test(file)) {
       continue;
     }
     const source = read(file);

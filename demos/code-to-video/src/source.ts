@@ -1,4 +1,5 @@
 /** @layout Demo: code-to-video — the snippet this demo types out as its own source */
+import { printDesign } from '@video/renderer';
 
 export const SNIPPET = `import { loadWorldMap } from '@video/data';
 import {
@@ -30,6 +31,7 @@ const loadWorld = () =>
 export default defineScene({
   data: { world: loadWorld },
   build: ({ world }) => video({
+      design: printDesign,
     name: 'code-to-video',
     markers: cues,
     duration: cues.end(4.0),

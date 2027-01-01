@@ -47,12 +47,6 @@ const STOP_FADE = 0.6;
 const VIA_LEAD = 0.45;
 const VIA_FADE = 0.4;
 const VIA_HOLD = 1.3;
-const PATH_WIDTH = 8;
-const CASING_WIDTH = 14;
-const CASING_COLOUR = '#ffffff';
-const TRAIN_LENGTH = 74;
-const TRAIN_WIDTH = 24;
-const TRAIN_CARS = 4;
 const SHUTTER_ANGLE = 0;
 const DETAIL_LAYERS: readonly OsmLayer[] = [
   'ocean',
@@ -144,10 +138,11 @@ function stopFor(design: DesignSystem, content: KtxStopContent) {
 
 function buildTrip(design: DesignSystem, content: KtxContent): JourneySpec {
   const amber = resolveColour(design, 'route');
+  const ktx = design.components.ktx;
   const routeStyle = {
     color: amber,
-    width: PATH_WIDTH,
-    casing: { color: CASING_COLOUR, width: CASING_WIDTH },
+    width: ktx.path.width,
+    ...(ktx.path.casing === undefined ? {} : { casing: ktx.path.casing }),
     glow: false,
   };
   return {
@@ -160,7 +155,7 @@ function buildTrip(design: DesignSystem, content: KtxContent): JourneySpec {
         path: routeStyle,
         marker: {
           kind: 'train',
-          train: { color: amber, length: TRAIN_LENGTH, width: TRAIN_WIDTH, cars: TRAIN_CARS },
+          train: { color: amber },
         },
         stop: withoutLabel(stopFor(design, content.destination)),
         via: content.via.map((entry) => ({

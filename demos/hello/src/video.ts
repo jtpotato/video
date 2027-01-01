@@ -1,5 +1,4 @@
 /** @layout Demo: hello — minimal data-free house-look reference: a lit orb, orbit ring, and film grade */
-
 import {
   type Camera,
   createOffscreenSurface,
@@ -8,6 +7,7 @@ import {
   filmLook,
   type Frame,
   platformEpoch,
+  printDesign,
   timeline,
   titleBlock,
   type Vec2,
@@ -577,6 +577,7 @@ function drawType(f: Frame): void {
 const END = cues.end(0.7);
 
 export default video({
+  design: printDesign,
   name: 'hello',
   width: W,
   height: H,

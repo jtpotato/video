@@ -40,8 +40,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/marker.ts`
 
-- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L28)
-- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L10)
+- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L21)
+- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L8)
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
@@ -73,8 +73,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/station-marker.ts`
 
-- `const stationMarker` — [src](../../packages/renderer/src/components/station-marker.ts#L31)
-- `interface StationMarkerProps` — [src](../../packages/renderer/src/components/station-marker.ts#L10)
+- `const stationMarker` — [src](../../packages/renderer/src/components/station-marker.ts#L30)
+- `interface StationMarkerProps` — [src](../../packages/renderer/src/components/station-marker.ts#L9)
 
 ### `packages/renderer/src/components/survey-grid.ts`
 
@@ -545,8 +545,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/define.ts`
 
-- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L110)
-- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L149)
+- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L111)
+- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L150)
 
 ### `packages/renderer/src/design/print.ts`
 
@@ -568,24 +568,27 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/design/types.ts`
 
 - `interface DesignCallout` — [src](../../packages/renderer/src/design/types.ts#L137)
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L214)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L232)
 - `interface DesignCode` — [src](../../packages/renderer/src/design/types.ts#L95)
 - `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L50)
 - `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
-- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L183)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L209)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L241)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L196)
+- `interface DesignFlight` — [src](../../packages/renderer/src/design/types.ts#L187)
+- `interface DesignGeology` — [src](../../packages/renderer/src/design/types.ts#L191)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L227)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L259)
+- `interface DesignKtx` — [src](../../packages/renderer/src/design/types.ts#L183)
 - `interface DesignLegendCard` — [src](../../packages/renderer/src/design/types.ts#L152)
 - `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L57)
 - `interface DesignMarker` — [src](../../packages/renderer/src/design/types.ts#L113)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L203)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L221)
 - `interface DesignPillStrip` — [src](../../packages/renderer/src/design/types.ts#L118)
 - `interface DesignPlate` — [src](../../packages/renderer/src/design/types.ts#L87)
 - `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
 - `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L79)
 - `interface DesignStation` — [src](../../packages/renderer/src/design/types.ts#L91)
 - `interface DesignSurveyGrid` — [src](../../packages/renderer/src/design/types.ts#L177)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L227)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L245)
 - `interface DesignTextStyle` — [src](../../packages/renderer/src/design/types.ts#L70)
 - `interface DesignTick` — [src](../../packages/renderer/src/design/types.ts#L163)
 - `interface DesignTitleBlock` — [src](../../packages/renderer/src/design/types.ts#L172)
@@ -595,7 +598,7 @@ Entry: `packages/renderer/src/index.ts`
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
 - `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L55)
 - `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L222)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L240)
 - `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`
@@ -1269,22 +1272,22 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/overlay.ts`
 
-- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L584)
-- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L358)
-- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L636)
-- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L389)
+- `interface CalloutOptions` — [src](../../packages/renderer/src/map/overlay.ts#L607)
+- `interface ChipOptions` — [src](../../packages/renderer/src/map/overlay.ts#L381)
+- `function drawCallout(frame: Frame, options: CalloutOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L659)
+- `function drawChip(frame: Frame, text: string, options: ChipOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L412)
 - `function drawMarker(frame: Frame, options: MarkerOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L72)
-- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L112)
-- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L337)
-- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L558)
+- `function drawPeakMarker(frame: Frame, at: Vec2, options: PeakMarkerOptions = {}): void` — [src](../../packages/renderer/src/map/overlay.ts#L120)
+- `function drawPin(frame: Frame, options: PinOptions): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L359)
+- `function drawRoute(frame: Frame, options: RouteOptions): void` — [src](../../packages/renderer/src/map/overlay.ts#L581)
 - `function locationToScreen( location: LonLat, frame: Frame, camera: Camera = frame.camera): Vec2` — [src](../../packages/renderer/src/map/overlay.ts#L31)
 - `interface MarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L39)
-- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L102)
-- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L140)
-- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L134)
-- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L161)
-- `function pointAlongRoute(points: LonLat[], progress: number): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L484)
-- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L473)
+- `interface PeakMarkerOptions` — [src](../../packages/renderer/src/map/overlay.ts#L110)
+- `interface PinOptions` — [src](../../packages/renderer/src/map/overlay.ts#L148)
+- `interface PinShadow` — [src](../../packages/renderer/src/map/overlay.ts#L142)
+- `type PinStyle` — [src](../../packages/renderer/src/map/overlay.ts#L169)
+- `function pointAlongRoute(points: LonLat[], progress: number): LonLat` — [src](../../packages/renderer/src/map/overlay.ts#L507)
+- `interface RouteOptions` — [src](../../packages/renderer/src/map/overlay.ts#L496)
 
 ### `packages/renderer/src/map/path.ts`
 
@@ -1369,29 +1372,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L636)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L542)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L344)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L722)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L603)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L629)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L420)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L632)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L529)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L342)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L718)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L590)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L625)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L418)
 - `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L159)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L522)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L314)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L499)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L312)
 - `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L191)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L300)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L336)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L324)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L318)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L316)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L302)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L298)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L334)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L322)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L316)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L314)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L300)
 - `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L69)
 - `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L74)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L477)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L896)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L752)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L747)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L452)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L892)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L748)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L743)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
@@ -1406,72 +1409,70 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/ledger.ts`
 
-- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L35)
-- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L21)
-- `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L17)
-- `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L8)
+- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L46)
+- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L32)
+- `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L28)
+- `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L19)
 - `type LayoutFootprintRole` — [src](../../packages/renderer/src/scene/ledger.ts#L5)
-- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L106)
-- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L93)
-- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L42)
-- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L57)
+- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L139)
+- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L126)
+- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L53)
+- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L68)
 
 ### `packages/renderer/src/scene/slots.ts`
 
-- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L41)
-- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L34)
-- `interface HudSlotCredit` — [src](../../packages/renderer/src/scene/slots.ts#L28)
-- `interface HudSlotTitle` — [src](../../packages/renderer/src/scene/slots.ts#L22)
-- `type RouteSlots` — [src](../../packages/renderer/src/scene/slots.ts#L40)
+- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L34)
+- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L28)
+- `interface HudSlotCredit` — [src](../../packages/renderer/src/scene/slots.ts#L22)
 - `const SLOT_NAMES` — [src](../../packages/renderer/src/scene/slots.ts#L8)
-- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L61)
-- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L49)
-- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L36)
+- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L54)
+- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L42)
+- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L30)
 - `type SlotName` — [src](../../packages/renderer/src/scene/slots.ts#L20)
-- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L87)
-- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L43)
-- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L109)
-- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L38)
+- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L80)
+- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L36)
+- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L102)
+- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L32)
 
 ### `packages/renderer/src/scene/spec.ts`
 
-- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L205)
-- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L25)
-- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L73)
-- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L55)
-- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L67)
-- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L61)
-- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L41)
-- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L48)
-- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L27)
+- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L223)
+- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L26)
+- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L74)
+- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L56)
+- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L68)
+- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L62)
+- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L42)
+- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L49)
+- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L28)
 
 ### `packages/renderer/src/scene/templates/flights.ts`
 
-- `function compileFlights(input: FlightsCompileInput)` — [src](../../packages/renderer/src/scene/templates/flights.ts#L165)
-- `interface FlightsCompileInput` — [src](../../packages/renderer/src/scene/templates/flights.ts#L73)
-- `interface FlightsContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L59)
-- `interface FlightsLegContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L52)
-- `interface FlightsStopContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L44)
-- `interface FlightsTemplate` — [src](../../packages/renderer/src/scene/templates/flights.ts#L66)
+- `function compileFlights(input: FlightsCompileInput)` — [src](../../packages/renderer/src/scene/templates/flights.ts#L163)
+- `interface FlightsCompileInput` — [src](../../packages/renderer/src/scene/templates/flights.ts#L70)
+- `interface FlightsContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L56)
+- `interface FlightsLegContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L49)
+- `interface FlightsStopContent` — [src](../../packages/renderer/src/scene/templates/flights.ts#L41)
+- `interface FlightsTemplate` — [src](../../packages/renderer/src/scene/templates/flights.ts#L63)
 
 ### `packages/renderer/src/scene/templates/geology.ts`
 
 - `function compileGeology(input: GeologyCompileInput)` — [src](../../packages/renderer/src/scene/templates/geology.ts#L164)
-- `interface GeologyCompileInput` — [src](../../packages/renderer/src/scene/templates/geology.ts#L57)
-- `type GeologyContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L47)
-- `interface GeologyStoryContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L34)
-- `interface GeologyTemplate` — [src](../../packages/renderer/src/scene/templates/geology.ts#L49)
+- `interface GeologyCompileInput` — [src](../../packages/renderer/src/scene/templates/geology.ts#L56)
+- `type GeologyContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L46)
+- `interface GeologyStoryContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L33)
+- `interface GeologyTemplate` — [src](../../packages/renderer/src/scene/templates/geology.ts#L48)
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 
-- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L282)
-- `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L104)
-- `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L87)
-- `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L81)
-- `interface KtxScaleContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L76)
-- `interface KtxStopContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L68)
-- `interface KtxTemplate` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L99)
-- `interface KtxViaContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L72)
+- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L277)
+- `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L98)
+- `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L81)
+- `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L75)
+- `interface KtxScaleContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L70)
+- `interface KtxStopContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L62)
+- `interface KtxTemplate` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L93)
+- `interface KtxViaContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L66)
 
 ### `packages/renderer/src/scene/templates/route.ts`
 
