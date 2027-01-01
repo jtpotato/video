@@ -54,6 +54,7 @@ const TYPE_ROLES = [
   'eyebrow',
   'code',
   'credit',
+  'label',
 ] as const;
 
 const RADIUS_STEPS = ['sm', 'md', 'lg', 'full'] as const;

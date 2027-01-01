@@ -1,7 +1,9 @@
 /** @layout Reference map scene: defineScene, world map, camera track, route, markers */
 
 import { loadWorldMap } from '@video/data';
-import { defineScene, type Frame, scene, timeline, video } from '@video/renderer';
+import { defineScene, type Frame, resolveColour, scene, timeline, video } from '@video/renderer';
+
+import { design } from './design.ts';
 
 const cues = timeline({
   intro: 0,
@@ -17,9 +19,9 @@ const route: [number, number][] = [
   [12.4964, 41.9028], // Rome
 ];
 const cities: [string, [number, number], string][] = [
-  ['London', route[0]!, '#58d5ff'],
-  ['Paris', route[1]!, '#ffcf5c'],
-  ['Rome', route[2]!, '#ff6b8b'],
+  ['London', route[0]!, resolveColour(design, 'line.accent')],
+  ['Paris', route[1]!, resolveColour(design, 'line.city2')],
+  ['Rome', route[2]!, resolveColour(design, 'line.city3')],
 ];
 const highlighted = new Set(['826', '250', '380']); // UK, France, Italy
 
@@ -29,16 +31,20 @@ function drawWorld(f: Frame, countries: World['countries'], borders: World['bord
   const { theme } = f;
   f.clear(theme.water);
   f.grid({ step: 15, alpha: 0.45, labels: true });
+  const geo = design.components.geo!;
   f.geo(countries, {
     fill: theme.land,
     stroke: theme.border,
-    width: 1.2,
+    width: geo.borderWidth,
     featureStyle: (feat) =>
       highlighted.has(String(feat.id))
-        ? { fill: '#2c4d7a', alpha: 0.7 + 0.3 * f.tween('zoomEurope', 1) }
+        ? {
+            fill: resolveColour(design, 'line.highlight'),
+            alpha: 0.7 + 0.3 * f.tween('zoomEurope', 1),
+          }
         : undefined,
   });
-  f.geo(borders, { stroke: theme.border, width: 1.4, alpha: 0.8 });
+  f.geo(borders, { stroke: theme.border, width: geo.strokeWidth, alpha: 0.8 });
 }
 
 function drawTitle(f: Frame): void {
@@ -56,7 +62,11 @@ function drawTitle(f: Frame): void {
 }
 
 function drawRoute(f: Frame): void {
-  f.route(route, { progress: f.tween('drawRoute', 2.6), width: 7, head: true });
+  f.route(route, {
+    progress: f.tween('drawRoute', 2.6),
+    width: design.components.route!.width,
+    head: true,
+  });
 }
 
 function drawCities(f: Frame): void {
@@ -91,13 +101,7 @@ export default defineScene({
           [-6, 38, 18, 55, 0.15],
         ],
       ],
-      theme: {
-        background: '#081122',
-        water: '#0b1a33',
-        land: '#1e3154',
-        border: '#43618f',
-        accent: '#58d5ff',
-      },
+      design,
       render: [
         (f) => drawWorld(f, countries, borders),
         scene({ in: 0.2, out: 'zoomEurope', fadeIn: 0.8, fadeOut: 0.7 }, drawTitle),

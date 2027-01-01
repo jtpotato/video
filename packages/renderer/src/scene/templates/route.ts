@@ -19,7 +19,7 @@ import {
 } from '../../map/projection.ts';
 import { type JourneyStop, type JourneyStopSymbol, stationStop } from '../../map/stop.ts';
 import { transitLine } from '../../map/transit.ts';
-import type { RouteSlots } from '../slots.ts';
+import type { CreditSlots } from '../slots.ts';
 import { creditAttribution, creditMargin, resolveEase } from './common.ts';
 
 const PLATE_MARGIN = 0.03;
@@ -93,7 +93,7 @@ export interface RouteCompileInput {
   readonly beats: MarkerSource;
   readonly camera: readonly FilmCameraKey[];
   readonly content: RouteContent;
-  readonly slots: RouteSlots;
+  readonly slots: CreditSlots;
   readonly template: RouteTemplate;
 }
 

@@ -1,5 +1,4 @@
 /** @layout Demo: city-sun — Midtown Manhattan shot like a golden-hour drone film */
-
 import {
   clamp01,
   createOffscreenSurface,
@@ -10,6 +9,7 @@ import {
   linear,
   type LonLat,
   type OffscreenSurface,
+  printDesign,
   timeline,
   video,
   worldUnitsPerMetre,
@@ -385,6 +385,7 @@ export default defineScene({
   build: ({ city: collection }) => {
     const model = prepare({ collection, centre: CENTRE, viewHeading: -57 });
     return video({
+      design: printDesign,
       look: FILM_LOOK,
       name: 'city-sun',
       width: WIDTH,

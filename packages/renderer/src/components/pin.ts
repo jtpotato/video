@@ -22,7 +22,6 @@ export const pin: Component<PinProps> = ({ frame, design }, props) => {
   const style: PinStyle = { ...design.components.pin, ...props.style };
   delete style.metres;
   const size = (style.size ?? DEFAULT_PIN_SIZE) * (props.scale ?? 1);
-  let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
     frame.pin(props.at, props.label, {
       ...style,
@@ -31,8 +30,6 @@ export const pin: Component<PinProps> = ({ frame, design }, props) => {
       ...(props.pulse === undefined ? {} : { pulse: props.pulse }),
       ...(props.glow === undefined ? {} : { glow: props.glow }),
     });
-    const [x, y] = frame.screen(props.at, props.camera ?? frame.camera);
-    footprint = { x: x - size / 2, y: y - size, width: size, height: size, role: 'map' };
   });
-  return footprint;
+  return undefined;
 };

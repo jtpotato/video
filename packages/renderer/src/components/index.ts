@@ -208,7 +208,7 @@ function creditVariant(label: string, plate: boolean, scale: number): ComponentV
         licence: 'ODbL',
         options: {
           position: 'bottom-right',
-          margin: 22 * scale * factor,
+          margin: design.components.credit.margin * scale * factor,
           fontSize,
           alpha: 0.95,
           plate,
@@ -384,7 +384,7 @@ export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
           componentsFor(design).textLabel({
             text: 'Raffles Place',
             at: [frame.width / 2, frame.height / 2],
-            style: { fontSize: 34 * factor },
+            style: { fontSize: design.type.role.label.fontSize * factor },
           })(frame);
         },
       },

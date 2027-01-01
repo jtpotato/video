@@ -59,6 +59,7 @@ function content(
         symbol: 'peak',
         label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
         labelOptions: design.components.label,
+        labelOffset: [0, -145],
       },
       origin: { ...byeollaeStop, labelOptions: design.components.stopLabel },
     },

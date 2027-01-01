@@ -1,7 +1,13 @@
-/** @layout Demo: code-to-video — a snippet types itself out beside the frame it renders */
-
 import { loadWorldMap, type WorldMap } from '@video/data';
-import { defineScene, easeInOutCubic, filmLook, type Frame, video } from '@video/renderer';
+/** @layout Demo: code-to-video — a snippet types itself out beside the frame it renders */
+import {
+  defineScene,
+  easeInOutCubic,
+  filmLook,
+  type Frame,
+  printDesign,
+  video,
+} from '@video/renderer';
 
 import { drawChrome, drawEditor } from './editor.ts';
 import { drawOutro, ENDCARD_HOLD_AT } from './endcard.ts';
@@ -72,6 +78,7 @@ export default defineScene({
   data: { world: () => loadWorldMap({ resolution: '50m' }) },
   build: ({ world }) =>
     video({
+      design: printDesign,
       name: 'code-to-video',
       width: 1920,
       height: 1080,

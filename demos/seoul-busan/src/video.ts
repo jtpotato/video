@@ -1,10 +1,10 @@
 /** @layout Demo: seoul-busan — a KTX type sequence over the live Gyeongbu route */
-
 import {
   clamp01,
   defineScene,
   filmLook,
   type Frame,
+  printDesign,
   smoothstep,
   video,
   type VideoSpec,
@@ -54,6 +54,7 @@ const END = cues.end(0.5);
 
 function buildVideo(trip: Trip, map: (f: Frame) => void): VideoSpec {
   return video({
+    design: printDesign,
     name: 'seoul-busan',
     width: VIEWPORT.width,
     height: VIEWPORT.height,

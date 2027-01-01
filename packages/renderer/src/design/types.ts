@@ -13,7 +13,7 @@ import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle, TrackCasing } from '../map/transit.ts';
 
 export type DesignTypeRole =
-  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit';
+  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit' | 'label';
 
 export type SpaceStep = 1 | 2 | 3 | 4 | 6 | 8 | 12;
 export type RadiusStep = 'sm' | 'md' | 'lg' | 'full';
@@ -180,6 +180,19 @@ export interface DesignSurveyGrid {
   lineWidth: number;
 }
 
+export interface DesignKtx {
+  path: DesignTrack;
+}
+
+export interface DesignFlight {
+  path: DesignTrack;
+}
+
+export interface DesignGeology {
+  highlight: { dim: number; stroke: string; lineWidth: number };
+  fallbackColor: string;
+}
+
 export interface DesignComponents {
   label: PlaceLabelOptions;
   stopLabel?: PlaceLabelOptions;
@@ -198,6 +211,11 @@ export interface DesignComponents {
   tick: DesignTick;
   titleBlock: DesignTitleBlock;
   surveyGrid: DesignSurveyGrid;
+  geo?: { borderWidth: number; strokeWidth: number };
+  ktx: DesignKtx;
+  flight: DesignFlight;
+  geology: DesignGeology;
+  credit: { margin: number };
 }
 
 export interface DesignMotion {

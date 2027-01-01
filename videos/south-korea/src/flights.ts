@@ -13,6 +13,31 @@ const beats = timeline({
   arriveIcn: ['departTpe', 4.2],
 });
 
+const legs = [
+  {
+    points: flightTracks.melTpe.route,
+    start: 'departMel',
+    end: 'arriveTpe',
+    stop: {
+      label: { primary: 'Taipei', secondary: 'RCTP' },
+      labelOffset: [0, -130],
+      revealAt: 'arriveTpe',
+      revealLead: 1.4,
+    },
+  },
+  {
+    points: flightTracks.tpeIcn.route,
+    start: 'departTpe',
+    end: 'arriveIcn',
+    stop: {
+      label: { primary: 'Incheon', secondary: 'RKSI' },
+      labelOffset: [0, -130],
+      revealAt: 'arriveIcn',
+      revealLead: 1.2,
+    },
+  },
+] as const;
+
 export default defineScene({
   name: 'south-korea-flights',
   data: {
@@ -28,28 +53,7 @@ export default defineScene({
       content: {
         world,
         pin: pins.flightPinStyle,
-        legs: [
-          {
-            points: flightTracks.melTpe.route,
-            start: 'departMel',
-            end: 'arriveTpe',
-            stop: {
-              label: { primary: 'Taipei', secondary: 'RCTP' },
-              revealAt: 'arriveTpe',
-              revealLead: 1.4,
-            },
-          },
-          {
-            points: flightTracks.tpeIcn.route,
-            start: 'departTpe',
-            end: 'arriveIcn',
-            stop: {
-              label: { primary: 'Incheon', secondary: 'RKSI' },
-              revealAt: 'arriveIcn',
-              revealLead: 1.2,
-            },
-          },
-        ],
+        legs,
         origin: {
           label: { primary: 'Melbourne', secondary: 'YMML' },
           labelOffset: [0, 88],

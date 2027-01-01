@@ -84,6 +84,7 @@ const design = defineDesignSystem({
         color: '#10151c',
       },
       credit: { fontSize: 24, weight: 500, color: '#3a424e' },
+      label: { fontSize: 34, weight: 600, color: '#10151c' },
     },
   },
   scale: {
@@ -158,6 +159,15 @@ const design = defineDesignSystem({
     tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, labelGap: 30, ruleAlpha: 0.22 },
     titleBlock: { eyebrowGap: 32, eyebrowLeading: 1.9 },
     surveyGrid: { step: 120, alpha: 0.35, lineWidth: 1 },
+    ktx: {
+      path: { width: 8, casing: { color: '#ffffff', width: 14 } },
+    },
+    flight: { path: { width: 6, casing: { color: '#ffffff', width: 12 } } },
+    geology: {
+      highlight: { dim: 0.5, stroke: '#ffffff', lineWidth: 4 },
+      fallbackColor: '#c2b8a4',
+    },
+    credit: { margin: 22 },
   },
   motion: {
     ease: {

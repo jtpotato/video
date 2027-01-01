@@ -18,6 +18,7 @@ import {
   type Frame,
   type LoadedRaster,
   loadRaster,
+  printDesign,
   timeline,
   titleBlock,
   video,
@@ -337,6 +338,7 @@ export default defineScene({
     });
     const drawCard = (f: Frame) => drawEndCard(f, places.places.length);
     return video({
+      design: printDesign,
       name: 'earth-at-night',
       width: WIDTH,
       height: HEIGHT,
