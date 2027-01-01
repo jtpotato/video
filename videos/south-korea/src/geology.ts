@@ -10,11 +10,12 @@ import {
   loadGeology,
 } from '@video/data';
 import {
-  type Camera3D,
   type Camera3DKey,
-  type Camera3DValue,
   clipGeology,
   defineScene,
+  type Draw,
+  type Frame,
+  type GeologyCategory,
   geologyStory,
   type GeologyTarget,
   type GroundPlaceSpec,
@@ -25,30 +26,16 @@ import {
 
 import { design } from './design.ts';
 import { createGeologyLabels } from './geology-labels.ts';
-import {
-  createGeologyLayer,
-  GEOLOGY_HIGHLIGHT,
-  type GeologyBlend,
-  type GeologyView,
-} from './geology-layer.ts';
+import { createGeologyLayer, GEOLOGY_HIGHLIGHT } from './geology-layer.ts';
 import { creditOptions } from './theme.ts';
 
 const SEOUL_BBOX: BBox = [126.6, 37.35, 127.35, 37.85];
 export const SCENE_EXTENT: BBox = [126.8, 37.35, 127.22, 37.8];
 const GEOLOGY_LENS = { ...design.motion.camera.lens, stop: 5.6, maxBlur: 6 } as const;
-const FADE_HALF = 0.3;
-const STEP_EPS = 0.001;
+const LEGEND_FADE = { at: 0.2, duration: 0.6 } as const;
 const cues = timeline({ bukhansan: 1.8, seoulgranite: 6.4, gwanaksan: 11.0, granites: 15.4 });
 
 type GeologyTargetKey = 'bukhansan' | 'seoulgranite' | 'gwanaksan' | 'granites';
-const VIEW_TARGETS: readonly (GeologyTargetKey | undefined)[] = [
-  undefined,
-  'bukhansan',
-  'seoulgranite',
-  'gwanaksan',
-  'granites',
-];
-const VIEW_KEY_INDICES = [0, 1, 3, 5, 7] as const;
 
 const TARGETS: readonly GeologyTarget<KigamCategory, GeologyTargetKey, GeologyTargetKey>[] = [
   { key: 'bukhansan', select: 'Jbgr', around: '북한산', radiusKm: 11, padding: 0.3, heading: -44 },
@@ -141,67 +128,50 @@ export function createGeologyStory(geology: GeologyData) {
     style: { ...GEOLOGY_HIGHLIGHT },
     targets: TARGETS,
     labels: { places: PLACES, peaks: PEAKS },
-    legend: {
-      title: 'Bedrock geology',
-      position: 'bottom-left',
-      margin: 36,
-      swatchSize: 18,
-      fontSize: 24,
-      fade: { at: 0.2, duration: 0.6 },
-    },
   });
 }
 
-function keyValue(key: Camera3DKey): Camera3DValue {
-  return Array.isArray(key) ? key[1] : key.value;
+function easedCameraKeys(keys: readonly Camera3DKey[]): Camera3DKey[] {
+  return keys.map((key) => {
+    if (Array.isArray(key)) {
+      return [key[0], key[1], key[2] ?? design.motion.ease.camera];
+    }
+    return { ...key, ease: key.ease ?? design.motion.ease.camera };
+  });
 }
 
-function ramp(value: number): number {
-  const t = Math.max(0, Math.min(1, value));
-  return t * t * (3 - 2 * t);
-}
-
-function createViews(keys: readonly Camera3DKey[]): GeologyView[] {
-  return VIEW_TARGETS.map((target, index) => ({
-    key: target ?? 'overview',
-    target,
-    camera: keyValue(keys[VIEW_KEY_INDICES[index]!]!) as Camera3D,
+function legendRows(
+  categories: Record<string, GeologyCategory>,
+): { label: string; colour: string }[] {
+  return Object.entries(categories).map(([key, category]) => ({
+    label: category.label ?? key,
+    colour: category.color,
   }));
 }
 
-function viewBlendsAt(
-  time: number,
-  views: readonly GeologyView[],
-  boundaries: readonly number[],
-): GeologyBlend[] {
-  for (let index = 0; index < boundaries.length; index++) {
-    const boundary = boundaries[index]!;
-    if (time < boundary - FADE_HALF) {
-      return [{ view: views[index]!, alpha: 1, labelAlpha: 1 }];
+function createLegendLayer(
+  story: ReturnType<typeof createGeologyStory>,
+  categories: Record<string, GeologyCategory>,
+): Draw {
+  const rows = legendRows(categories);
+  return (f: Frame): void => {
+    const alpha = f.fade(LEGEND_FADE.at, undefined, LEGEND_FADE.duration);
+    if (alpha <= 0.004) {
+      return;
     }
-    if (time <= boundary + FADE_HALF) {
-      const u = ramp((time - (boundary - FADE_HALF)) / (2 * FADE_HALF));
-      return [
-        { view: views[index]!, alpha: 1 - u, labelAlpha: ramp(1 - 2 * u) },
-        { view: views[index + 1]!, alpha: u, labelAlpha: ramp(2 * u - 1) },
-      ];
-    }
-  }
-  return [{ view: views[views.length - 1]!, alpha: 1, labelAlpha: 1 }];
-}
-
-function stepCameraKeys(
-  views: readonly GeologyView[],
-  boundaries: readonly number[],
-  duration: number,
-): Camera3DKey[] {
-  const keys: Camera3DKey[] = [[0, views[0]!.camera]];
-  boundaries.forEach((boundary, index) => {
-    keys.push([boundary - STEP_EPS, views[index]!.camera]);
-    keys.push([boundary + STEP_EPS, views[index + 1]!.camera]);
-  });
-  keys.push([duration, views[views.length - 1]!.camera]);
-  return keys;
+    const state = story.activeAt(f.time);
+    const legendKey = state && state.weight > 0.5 ? state.target.legend : undefined;
+    const highlight =
+      legendKey === undefined ? undefined : (categories[legendKey]?.label ?? legendKey);
+    f.withAlpha(alpha, () => {
+      f.components.legendCard({
+        title: 'Bedrock geology',
+        rows,
+        position: 'bottom-left',
+        ...(highlight === undefined ? {} : { highlight }),
+      })(f);
+    });
+  };
 }
 
 export default defineScene({
@@ -212,9 +182,6 @@ export default defineScene({
   build: ({ geology }) => {
     const story = createGeologyStory(geology);
     const preset = kigamStoryData(geology);
-    const views = createViews(story.camera3d);
-    const boundaries = [cues.bukhansan, cues.seoulgranite, cues.gwanaksan, cues.granites];
-    const blends = (time: number) => viewBlendsAt(time, views, boundaries);
     return video({
       name: 'south-korea-geology',
       width: story.viewport.width,
@@ -222,7 +189,7 @@ export default defineScene({
       duration: story.duration,
       markers: cues,
       design,
-      camera3d: stepCameraKeys(views, boundaries, story.duration),
+      camera3d: easedCameraKeys(story.camera3d),
       look: { lens: GEOLOGY_LENS },
       attribution: [...preset.attribution, creditOptions],
       render: [
@@ -232,10 +199,9 @@ export default defineScene({
           categories: preset.categories,
           classify: preset.classify,
           extent: SCENE_EXTENT,
-          blends,
         }),
-        createGeologyLabels({ places: PLACES, peaks: PEAKS, blends }),
-        story.drawLegend,
+        createGeologyLabels({ places: PLACES, peaks: PEAKS, activeAt: story.activeAt }),
+        createLegendLayer(story, preset.categories),
       ],
     });
   },

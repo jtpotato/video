@@ -33,9 +33,10 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/legend-card.ts`
 
-- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L94)
-- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L14)
-- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L9)
+- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L161)
+- `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L17)
+- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L19)
+- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L11)
 
 ### `packages/renderer/src/components/marker.ts`
 
@@ -230,9 +231,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/core/frame.ts`
 
-- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L208)
-- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L194)
-- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L326)
+- `type ClipShape` — [src](../../packages/renderer/src/core/frame.ts#L202)
+- `interface FadeOptions` — [src](../../packages/renderer/src/core/frame.ts#L188)
+- `class Frame` — [src](../../packages/renderer/src/core/frame.ts#L320)
   - `get size(): Size`
   - `get mapScale(): number`
   - `get components(): ComponentKit`
@@ -318,12 +319,11 @@ Entry: `packages/renderer/src/index.ts`
   - `prism(options: PrismOptions): void`
   - `extrude(data: GeoJSON, options: ExtrudeOptions = {}): void`
   - `geology(data: GeoJSON, options: GeologyOptions): void`
-  - `geologyLegend( categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void`
   - `bokeh(options: BokehOptions, draw: (scene: Frame) => void): void`
-- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L252)
-- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L248)
-- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L177)
-- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L200)
+- `interface FrameOptions` — [src](../../packages/renderer/src/core/frame.ts#L246)
+- `type FrameStaggerOptions` — [src](../../packages/renderer/src/core/frame.ts#L242)
+- `interface SafeInsets` — [src](../../packages/renderer/src/core/frame.ts#L171)
+- `interface Transform` — [src](../../packages/renderer/src/core/frame.ts#L194)
 
 ### `packages/renderer/src/core/image.ts`
 
@@ -1126,41 +1126,38 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/geology-story.ts`
 
-- `type GeologyCameraDefaults` — [src](../../packages/renderer/src/map/geology-story.ts#L86)
-- `interface GeologyHighlightFade` — [src](../../packages/renderer/src/map/geology-story.ts#L50)
-- `type GeologyLabelsInput` — [src](../../packages/renderer/src/map/geology-story.ts#L130)
-- `interface GeologyLegendFade` — [src](../../packages/renderer/src/map/geology-story.ts#L55)
-- `interface GeologyOverview` — [src](../../packages/renderer/src/map/geology-story.ts#L79)
-- `function geologyStory< C extends string = string, const K extends string = string, M extends MarkerSource = MarkerSource, >(options: GeologyStoryOptions<C, K, M>): GeologyStory<M>` — [src](../../packages/renderer/src/map/geology-story.ts#L704)
-- `interface GeologyStory` — [src](../../packages/renderer/src/map/geology-story.ts#L182)
-- `interface GeologyStoryOptions` — [src](../../packages/renderer/src/map/geology-story.ts#L137)
-- `interface GeologyTarget` — [src](../../packages/renderer/src/map/geology-story.ts#L60)
-- `function geologyVideo<M extends MarkerSource = MarkerSource>( story: GeologyStory<M>, options: GeologyVideoOptions<M> = {}): VideoSpec<M>` — [src](../../packages/renderer/src/map/geology-story.ts#L969)
-- `interface GeologyVideoOptions` — [src](../../packages/renderer/src/map/geology-story.ts#L823)
-- `type GroundPlaceInput` — [src](../../packages/renderer/src/map/geology-story.ts#L127)
-- `type GroundPlaceRow` — [src](../../packages/renderer/src/map/geology-story.ts#L110)
-- `interface GroundPlaceSpec` — [src](../../packages/renderer/src/map/geology-story.ts#L90)
-- `type PeakLabelInput` — [src](../../packages/renderer/src/map/geology-story.ts#L128)
-- `type PeakLabelRow` — [src](../../packages/renderer/src/map/geology-story.ts#L118)
-- `function peakLabels<K extends string = string>( rows: readonly PeakLabelInput<K>[]): GroundLabel[]` — [src](../../packages/renderer/src/map/geology-story.ts#L817)
-- `interface PeakLabelSpec` — [src](../../packages/renderer/src/map/geology-story.ts#L98)
-- `function placeLabels(rows: readonly GroundPlaceInput[]): GroundLabel[]` — [src](../../packages/renderer/src/map/geology-story.ts#L774)
-- `interface ResolvedGeologyTarget` — [src](../../packages/renderer/src/map/geology-story.ts#L166)
+- `type GeologyCameraDefaults` — [src](../../packages/renderer/src/map/geology-story.ts#L80)
+- `interface GeologyHighlightFade` — [src](../../packages/renderer/src/map/geology-story.ts#L49)
+- `type GeologyLabelsInput` — [src](../../packages/renderer/src/map/geology-story.ts#L124)
+- `interface GeologyOverview` — [src](../../packages/renderer/src/map/geology-story.ts#L73)
+- `function geologyStory< C extends string = string, const K extends string = string, M extends MarkerSource = MarkerSource, >(options: GeologyStoryOptions<C, K, M>): GeologyStory<M>` — [src](../../packages/renderer/src/map/geology-story.ts#L663)
+- `interface GeologyStory` — [src](../../packages/renderer/src/map/geology-story.ts#L175)
+- `interface GeologyStoryOptions` — [src](../../packages/renderer/src/map/geology-story.ts#L131)
+- `interface GeologyTarget` — [src](../../packages/renderer/src/map/geology-story.ts#L54)
+- `function geologyVideo<M extends MarkerSource = MarkerSource>( story: GeologyStory<M>, options: GeologyVideoOptions<M> = {}): VideoSpec<M>` — [src](../../packages/renderer/src/map/geology-story.ts#L926)
+- `interface GeologyVideoOptions` — [src](../../packages/renderer/src/map/geology-story.ts#L780)
+- `type GroundPlaceInput` — [src](../../packages/renderer/src/map/geology-story.ts#L121)
+- `type GroundPlaceRow` — [src](../../packages/renderer/src/map/geology-story.ts#L104)
+- `interface GroundPlaceSpec` — [src](../../packages/renderer/src/map/geology-story.ts#L84)
+- `type PeakLabelInput` — [src](../../packages/renderer/src/map/geology-story.ts#L122)
+- `type PeakLabelRow` — [src](../../packages/renderer/src/map/geology-story.ts#L112)
+- `function peakLabels<K extends string = string>( rows: readonly PeakLabelInput<K>[]): GroundLabel[]` — [src](../../packages/renderer/src/map/geology-story.ts#L774)
+- `interface PeakLabelSpec` — [src](../../packages/renderer/src/map/geology-story.ts#L92)
+- `function placeLabels(rows: readonly GroundPlaceInput[]): GroundLabel[]` — [src](../../packages/renderer/src/map/geology-story.ts#L731)
+- `interface ResolvedGeologyTarget` — [src](../../packages/renderer/src/map/geology-story.ts#L159)
 
 ### `packages/renderer/src/map/geology.ts`
 
-- `function clipGeology(data: GeoJSON, extent: GeoBounds): GeoJSON` — [src](../../packages/renderer/src/map/geology.ts#L546)
-- `function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void` — [src](../../packages/renderer/src/map/geology.ts#L1221)
-- `function drawGeologyLegend( frame: Frame, categories: Record<string, GeologyCategory>, options: GeologyLegendOptions = {}): void` — [src](../../packages/renderer/src/map/geology.ts#L1385)
-- `function geologyBounds( data: GeoJSON, options: GeologyBoundsOptions = {}): LonLatBounds | undefined` — [src](../../packages/renderer/src/map/geology.ts#L501)
-- `interface GeologyBoundsOptions` — [src](../../packages/renderer/src/map/geology.ts#L390)
+- `function clipGeology(data: GeoJSON, extent: GeoBounds): GeoJSON` — [src](../../packages/renderer/src/map/geology.ts#L533)
+- `function drawGeology(frame: Frame, data: GeoJSON, options: GeologyOptions): void` — [src](../../packages/renderer/src/map/geology.ts#L1208)
+- `function geologyBounds( data: GeoJSON, options: GeologyBoundsOptions = {}): LonLatBounds | undefined` — [src](../../packages/renderer/src/map/geology.ts#L488)
+- `interface GeologyBoundsOptions` — [src](../../packages/renderer/src/map/geology.ts#L377)
 - `interface GeologyCategory` — [src](../../packages/renderer/src/map/geology.ts#L18)
 - `type GeologyHighlight` — [src](../../packages/renderer/src/map/geology.ts#L26)
-- `interface GeologyLegendOptions` — [src](../../packages/renderer/src/map/geology.ts#L55)
 - `interface GeologyOptions` — [src](../../packages/renderer/src/map/geology.ts#L41)
-- `function geologyRegion( data: GeoJSON, options: GeologyBoundsOptions = {}): GeologyRegion | undefined` — [src](../../packages/renderer/src/map/geology.ts#L525)
-- `type GeologySelector` — [src](../../packages/renderer/src/map/geology.ts#L380)
-- `function geologyWhere( selector: GeologySelector = {}, classify?: GeologyOptions['category']): (feature: GeoJSONFeature) => boolean` — [src](../../packages/renderer/src/map/geology.ts#L402)
+- `function geologyRegion( data: GeoJSON, options: GeologyBoundsOptions = {}): GeologyRegion | undefined` — [src](../../packages/renderer/src/map/geology.ts#L512)
+- `type GeologySelector` — [src](../../packages/renderer/src/map/geology.ts#L367)
+- `function geologyWhere( selector: GeologySelector = {}, classify?: GeologyOptions['category']): (feature: GeoJSONFeature) => boolean` — [src](../../packages/renderer/src/map/geology.ts#L389)
 
 ### `packages/renderer/src/map/journey-camera.ts`
 
