@@ -3,6 +3,7 @@
 import { type Camera, screenToWorld, type Vec2 } from '../core/camera.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { type LonLat, worldToLonLat } from '../map/projection.ts';
+import { cardReveal } from './card-reveal.ts';
 import { creditLine } from './credit-line.ts';
 import { featuredCallout } from './featured-callout.ts';
 import { componentsFor } from './kit.ts';
@@ -11,6 +12,10 @@ import { marker } from './marker.ts';
 import { pillStrip } from './pill-strip.ts';
 import { pin } from './pin.ts';
 import { placeLabel } from './place-label.ts';
+import { pulseRing } from './pulse-ring.ts';
+import { scoreboard } from './scoreboard.ts';
+import { scribbleLine } from './scribble.ts';
+import { stamp } from './stamp.ts';
 import { stationChip } from './station-chip.ts';
 import { stationMarker } from './station-marker.ts';
 import { surveyGrid } from './survey-grid.ts';
@@ -20,6 +25,7 @@ import { titleBlock } from './title-block.ts';
 import { track } from './track.ts';
 import type { Component, ComponentContext } from './types.ts';
 
+export * from './card-reveal.ts';
 export * from './credit-line.ts';
 export * from './featured-callout.ts';
 export * from './kit.ts';
@@ -28,7 +34,11 @@ export type { MarkerProps } from './marker.ts';
 export * from './pill-strip.ts';
 export type { PinProps } from './pin.ts';
 export * from './place-label.ts';
+export * from './pulse-ring.ts';
 export * from './radius.ts';
+export * from './scoreboard.ts';
+export * from './scribble.ts';
+export * from './stamp.ts';
 export * from './station-chip.ts';
 export * from './station-marker.ts';
 export * from './survey-grid.ts';
@@ -272,6 +282,109 @@ function surveyGridVariant(
   };
 }
 
+function pulseRingVariant(
+  label: string,
+  spec: { progress: number; anchor: 'map' | 'screen'; rings?: number },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      const camera = cellCamera(frame);
+      componentsFor(design).pulseRing({
+        at: [frame.width / 2, frame.height / 2],
+        colour: 'accent',
+        progress: spec.progress,
+        anchor: spec.anchor,
+        camera,
+        scale: factor,
+        ...(spec.rings === undefined ? {} : { rings: spec.rings }),
+      })(frame);
+    },
+  };
+}
+
+function stampVariant(
+  label: string,
+  spec: { progress: number; colour: 'accent' | 'route' | 'emphasis'; sublabel?: string },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).stamp({
+        text: 'CAUGHT!',
+        colour: spec.colour,
+        at: 'center',
+        progress: spec.progress,
+        scale: factor,
+        ...(spec.sublabel === undefined ? {} : { sublabel: spec.sublabel }),
+      })(frame);
+    },
+  };
+}
+
+function scoreboardVariant(
+  label: string,
+  spec: { reveal: number; valueProgress: number; at: 'top-left' | 'top-right' },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).scoreboard({
+        title: 'RACE TO THE FINISH',
+        rows: [
+          { name: 'Team Red', colour: 'accent', value: 3, progress: 0.75 },
+          { name: 'Team Blue', colour: 'route', value: 2, progress: 0.5 },
+          { name: 'Team Gold', colour: 'emphasis', value: 1, progress: 0.25 },
+        ],
+        at: spec.at,
+        reveal: spec.reveal,
+        valueProgress: spec.valueProgress,
+        scale: factor,
+      })(frame);
+    },
+  };
+}
+
+function cardRevealVariant(
+  label: string,
+  spec: { progress: number; colour: 'accent' | 'route' },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).cardReveal({
+        title: 'CURSE',
+        subtitle: 'TEAM RED',
+        body: 'You must take the next train to the end of the line.',
+        colour: spec.colour,
+        at: 'center',
+        progress: spec.progress,
+        scale: factor,
+      })(frame);
+    },
+  };
+}
+
+function scribbleVariant(
+  label: string,
+  spec: { progress: number; seed?: number; colour?: 'accent' | 'route' },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).scribbleLine({
+        at: [frame.width * 0.16, frame.height * 0.55],
+        width: frame.width * 0.68,
+        colour: spec.colour ?? 'accent',
+        progress: spec.progress,
+        ...(spec.seed === undefined ? {} : { seed: spec.seed }),
+        lineWidth: design.components.scribble.lineWidth * factor,
+        amplitude: design.components.scribble.amplitude * factor,
+      })(frame);
+    },
+  };
+}
+
 export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
   'pill-strip': {
     component: pillStrip,
@@ -397,6 +510,54 @@ export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
       surveyGridVariant('default', {}),
       surveyGridVariant('dense', { step: 80, alpha: 0.35 }),
       surveyGridVariant('faint', { alpha: 0.18 }),
+    ],
+  },
+  'pulse-ring': {
+    component: pulseRing,
+    variants: [
+      pulseRingVariant('map · mid', { progress: 0.35, anchor: 'map' }),
+      pulseRingVariant('map · rest', { progress: 0.85, anchor: 'map' }),
+      pulseRingVariant('screen · 3 rings', { progress: 0.45, anchor: 'screen', rings: 3 }),
+    ],
+  },
+  stamp: {
+    component: stamp,
+    variants: [
+      stampVariant('slam · mid', {
+        progress: 0.07,
+        colour: 'accent',
+        sublabel: '1:30 TO HIDE',
+      }),
+      stampVariant('rest', { progress: 0.5, colour: 'accent', sublabel: '1:30 TO HIDE' }),
+      stampVariant('exit', { progress: 0.93, colour: 'route' }),
+    ],
+  },
+  scoreboard: {
+    component: scoreboard,
+    columns: 2,
+    variants: [
+      scoreboardVariant('slide + roll · mid', {
+        reveal: 0.12,
+        valueProgress: 0.5,
+        at: 'top-left',
+      }),
+      scoreboardVariant('rest', { reveal: 1, valueProgress: 1, at: 'top-left' }),
+      scoreboardVariant('top-right · rest', { reveal: 1, valueProgress: 1, at: 'top-right' }),
+    ],
+  },
+  'card-reveal': {
+    component: cardReveal,
+    variants: [
+      cardRevealVariant('flip · mid', { progress: 0.12, colour: 'accent' }),
+      cardRevealVariant('rest', { progress: 0.6, colour: 'route' }),
+    ],
+  },
+  scribble: {
+    component: scribbleLine,
+    variants: [
+      scribbleVariant('reveal · mid', { progress: 0.5 }),
+      scribbleVariant('rest', { progress: 1 }),
+      scribbleVariant('rest · seed 21', { progress: 1, seed: 21, colour: 'route' }),
     ],
   },
 };

@@ -233,6 +233,7 @@ video/
 │       │   └── OFL-NotoSansMono.txt
 │       ├── src/
 │       │   ├── components/
+│       │   │   ├── card-reveal.ts               # Card reveal component: team-coloured envelope card flipping in over a dimmed map scrim
 │       │   │   ├── credit-line.ts               # Credit line component: design-bound attribution text with optional plate
 │       │   │   ├── featured-callout.ts          # Featured callout component: plate with stop name and design-bound code chip above a pin
 │       │   │   ├── index.ts                     # Component library exports and specimen registry
@@ -242,7 +243,11 @@ video/
 │       │   │   ├── pill-strip.ts                # Pill strip component: design-bound card of colour-coded line pills with ink-centred labels
 │       │   │   ├── pin.ts                       # Pin component: design-bound map pin with optional label, pulse and glow
 │       │   │   ├── place-label.ts               # Place label component: design-bound frosted plate or plain stacked label
+│       │   │   ├── pulse-ring.ts                # Pulse ring component: expanding concentric rings anchored to a map point or screen point
 │       │   │   ├── radius.ts                    # Concentric radius rule: outer radius equals inner radius plus padding
+│       │   │   ├── scoreboard.ts                # Scoreboard component: dark corner plate with team rows, rolling counts and progress bars
+│       │   │   ├── scribble.ts                  # Scribble component: deterministic hand-drawn underline revealed by progress
+│       │   │   ├── stamp.ts                     # Stamp component: rotated impact stamp with burst lines, timer chip and camera shake hint
 │       │   │   ├── station-chip.ts              # Station code chip component: design-bound mono code badge centred by measured ink
 │       │   │   ├── station-marker.ts            # Station marker component: design-bound transit station badge with optional code chip
 │       │   │   ├── survey-grid.ts               # Survey grid component: design-bound hairline grid overlay
