@@ -10,7 +10,7 @@ import { resolveColour, resolveSpace, resolveText } from '../../design/tokens.ts
 import type { DesignSystem } from '../../design/types.ts';
 import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
 import type { GeoJSONFeatureCollection } from '../../map/geojson.ts';
-import { arrivalLeg, journeyLayer } from '../../map/journey.ts';
+import { arrivalLeg, journeyLayer, type JourneyLeg } from '../../map/journey.ts';
 import { createBakedBasemap } from '../../map/osm.ts';
 import {
   cameraForBounds,
@@ -18,7 +18,7 @@ import {
   type LonLatBounds,
   worldToLonLat,
 } from '../../map/projection.ts';
-import { stationStop } from '../../map/stop.ts';
+import { type JourneyStop, type JourneyStopSymbol, stationStop } from '../../map/stop.ts';
 import { transitLine } from '../../map/transit.ts';
 import type { SlotName } from '../slots.ts';
 
@@ -49,6 +49,11 @@ export interface RouteLineContent {
   readonly stations?: readonly RouteStationContent[];
 }
 
+export interface RouteStopContent {
+  readonly symbol?: JourneyStopSymbol;
+  readonly label?: JourneyStop['label'];
+}
+
 export interface RouteJourneyContent {
   readonly points: readonly LonLat[];
   readonly start: TimeRef;
@@ -58,6 +63,11 @@ export interface RouteJourneyContent {
   readonly code: string;
   readonly at?: LonLat;
   readonly revealAt?: TimeRef;
+  readonly revealOffset?: number;
+  readonly marker?: 'pin' | 'bus';
+  readonly calloutColour?: string;
+  readonly stop?: RouteStopContent;
+  readonly origin?: { readonly colour: string };
 }
 
 export interface RouteContent {
@@ -216,28 +226,50 @@ function basemapLayer(
   });
 }
 
+function journeyLegFor(
+  design: DesignSystem,
+  journey: RouteJourneyContent,
+  referenceZoom: number,
+): JourneyLeg {
+  if (journey.marker === 'bus') {
+    return {
+      mode: 'bus',
+      points: [...journey.points],
+      start: journey.start,
+      end: journey.end,
+      path: { color: journey.colour, casing: design.components.track.casing },
+      marker: { kind: 'bus', bus: { color: journey.colour } },
+      stop: journey.stop ?? { symbol: 'bus' },
+    };
+  }
+  const kit = designKit(design);
+  return arrivalLeg({
+    points: [...journey.points],
+    start: journey.start,
+    end: journey.end,
+    marker: {
+      pin: {
+        ...kit.pinStyle,
+        color: journey.colour,
+        metres: undefined,
+        size: resolveSpace(design, 'space.6'),
+      },
+    },
+    stop: journey.stop ?? stationStop({ color: journey.colour, mode: 'world', referenceZoom }),
+  });
+}
+
 function arrivalLayer(
   design: DesignSystem,
   journey: RouteJourneyContent,
   referenceZoom: number,
 ): Draw {
-  const kit = designKit(design);
-  return journeyLayer(
-    arrivalLeg({
-      points: [...journey.points],
-      start: journey.start,
-      end: journey.end,
-      marker: {
-        pin: {
-          ...kit.pinStyle,
-          color: journey.colour,
-          metres: undefined,
-          size: resolveSpace(design, 'space.6'),
-        },
-      },
-      stop: stationStop({ color: journey.colour, mode: 'world', referenceZoom }),
-    }),
-  );
+  const leg = journeyLegFor(design, journey, referenceZoom);
+  const origin =
+    journey.origin === undefined
+      ? undefined
+      : stationStop({ color: journey.origin.colour, mode: 'world', referenceZoom });
+  return journeyLayer(origin === undefined ? leg : { legs: [leg], origin });
 }
 
 function calloutLayer(
@@ -250,9 +282,11 @@ function calloutLayer(
     at: journey.at ?? journey.points[journey.points.length - 1]!,
     name: journey.name,
     code: journey.code,
-    colour: journey.colour,
+    colour: journey.calloutColour ?? journey.colour,
     referenceZoom,
-    revealAt: resolveMarkerTime(journey.revealAt ?? journey.end, beats, 'route') - REVEAL_BEFORE,
+    revealAt:
+      resolveMarkerTime(journey.revealAt ?? journey.end, beats, 'route') -
+      (journey.revealOffset ?? REVEAL_BEFORE),
   });
 }
 

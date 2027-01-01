@@ -1,59 +1,61 @@
 /** @layout Bus scene: solved road route from Pioneer MRT (EW28) to NTU */
 
 import {
-  componentsFor,
   defineScene,
-  journeyLayer,
-  type JourneySpec,
+  film,
+  type FilmSpec,
   type LonLat,
   lonLatBounds,
+  resolveColour,
   timeline,
-  video,
   walkPath,
 } from '@video/renderer';
 
+import type { WestBasemap } from './data/basemap.ts';
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
+import type { SingaporeLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
 import { design } from './design.ts';
-import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
-import { attribution, busAmber, ewlGreen } from './theme.ts';
 
-const ui = componentsFor(design);
-const cues = timeline({ depart: 0.15, arrive: ['depart', design.motion.duration.arrival] });
+const beats = timeline({ depart: 0.15, arrive: ['depart', design.motion.duration.arrival] });
+const ewl = resolveColour(design, 'line.ewl');
+const bus = resolveColour(design, 'line.bus');
 const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
 const ARRIVE_PAD = 0.16;
 
-function busTrip(points: LonLat[]): JourneySpec {
+function content(
+  lines: SingaporeLines,
+  basemap: WestBasemap,
+  route: LonLat[],
+): FilmSpec['content'] {
   return {
-    legs: [
+    basemap: { data: basemap },
+    lines: [
       {
-        mode: 'bus',
-        points,
-        start: 'depart',
-        end: 'arrive',
-        path: { color: busAmber, casing: design.components.track.casing },
-        marker: { kind: 'bus', bus: { color: busAmber } },
-        stop: {
-          symbol: 'bus',
-          label: { primary: 'Nanyang Technological University' },
-        },
+        id: 'ewl',
+        colour: ewl,
+        points: lines.ewlPath,
+        stations: [{ at: lines.boonLay, label: 'Boon Lay', code: 'EW27' }],
       },
     ],
-    origin: pioneerStop(1),
+    journey: {
+      points: route,
+      start: 'depart',
+      end: 'arrive',
+      colour: bus,
+      name: 'Pioneer',
+      code: 'EW28',
+      at: pioneerStation,
+      revealAt: 0.35,
+      revealOffset: 0,
+      marker: 'bus',
+      calloutColour: ewl,
+      stop: { symbol: 'bus', label: { primary: 'Nanyang Technological University' } },
+      origin: { colour: ewl },
+    },
   };
-}
-
-function busCallout(referenceZoom: number) {
-  return ui.featuredCallout({
-    at: pioneerStation,
-    name: 'Pioneer',
-    code: 'EW28',
-    colour: ewlGreen,
-    referenceZoom,
-    revealAt: 0.35,
-  });
 }
 
 export default defineScene({
@@ -61,29 +63,23 @@ export default defineScene({
   data: { lines: loadLines, basemap: loadWestBasemap },
   build: ({ lines, basemap }) => {
     const route = walkPath(basemap, pioneerStation, ntuCampus, { layers: busLayers });
-    const frameBounds = lonLatBounds([...route.points, lines.boonLay]);
-    const START = cameraAtBounds(frameBounds, ROUTE_PAD);
-    const LAND = cameraAtBounds(frameBounds, ARRIVE_PAD);
-    const layers = createWestLayers({ basemap, lines, plate: plateFor([START, LAND]) });
-    const trip = busTrip(route.points);
-    trip.origin = pioneerStop(START.zoom);
-    return video({
+    const bounds = lonLatBounds([...route.points, lines.boonLay]);
+    const trip = content(lines, basemap, route.points);
+    return film({
       name: 'singapore-bus',
-      duration: cues.end(0.8),
-      markers: cues,
       design,
-      attribution,
+      duration: { beat: 'arrive', plus: 0.8 },
+      beats,
       camera: [
-        [0, START, design.motion.ease.camera],
-        ['arrive', LAND],
+        { at: 0, bounds, padding: ROUTE_PAD, ease: 'ease.camera' },
+        { at: 'arrive', bounds, padding: ARRIVE_PAD },
       ],
-      render: [
-        layers.basemap,
-        layers.ewl,
-        ui.pillStrip({ lines: ['ewl', 'bus'], at: 'top-left' }),
-        journeyLayer(trip),
-        busCallout(START.zoom),
-      ],
+      content: trip,
+      slots: {
+        'top-left': { kind: 'pills', lines: ['ewl', 'bus'] },
+        credit: { kind: 'credit' },
+      },
+      template: { kind: 'route' },
     });
   },
 });

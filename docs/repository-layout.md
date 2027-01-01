@@ -394,7 +394,10 @@ video/
 │       │   │   └── demoKit.ts                   # House style kit: demo palette, type scale, theme, and composed title/label layers
 │       │   ├── scene/
 │       │   │   ├── templates/
-│       │   │   │   └── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
+│       │   │   │   ├── fade.ts                  # Edge-aware fade windows and fading stop labels shared by map templates
+│       │   │   │   ├── film.ts                  # Declarative film spec dispatcher across library-owned templates
+│       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
+│       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, tick, journey
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
 │       │   │   ├── slots.ts                     # HUD slot vocabulary resolved from design tokens and safe insets
 │       │   │   └── spec.ts                      # Declarative FilmSpec compiled to a VideoSpec through library-owned templates
