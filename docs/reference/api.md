@@ -901,6 +901,54 @@ Entry: `packages/renderer/src/index.ts`
 - `function layerCacheSize(): number` — [src](../../packages/renderer/src/draw/layer-cache.ts#L361)
 - `function resolveLayerCachePolicy(policy: LayerCachePolicy = {}): Required<LayerCachePolicy>` — [src](../../packages/renderer/src/draw/layer-cache.ts#L25)
 
+### `packages/renderer/src/draw/materials-geometry.ts`
+
+- `function boxGeometry(options: BoxOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L181)
+- `interface BoxOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L18)
+- `function cylinderGeometry(options: CylinderOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L296)
+- `interface CylinderOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L25)
+- `interface MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L5)
+- `interface MaterialTransform` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L12)
+- `function modelMatrix(transform: MaterialTransform = {}): Float64Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L364)
+- `function normalMatrix(model: Float64Array): Float32Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L385)
+- `function planeGeometry(options: PlaneOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L319)
+- `interface PlaneOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L39)
+- `function sphereGeometry(options: SphereOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L121)
+- `interface SphereOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L33)
+
+### `packages/renderer/src/draw/materials-webgl.ts`
+
+- `function createMaterialsRenderer(canvas: HTMLCanvasElement): MaterialsRenderer` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L426)
+- `function drawMaterialsWebgl(frame: Frame, scene: MaterialsGpuScene): void` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L453)
+- `interface MaterialBox` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L24)
+- `interface MaterialDirLightGpu` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L31)
+- `interface MaterialEnvGpu` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L41)
+- `interface MaterialGpuObject` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L47)
+- `interface MaterialPointLightGpu` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L36)
+- `type MaterialRgb` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L21)
+- `const MATERIALS_FRAGMENT` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L17)
+- `const MATERIALS_VERTEX` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L16)
+- `interface MaterialsGpuScene` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L59)
+- `interface MaterialsRenderer` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L71)
+- `type MaterialTextureSource` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L22)
+- `const MAX_DIR_LIGHTS` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L18)
+- `const MAX_POINT_LIGHTS` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L19)
+
+### `packages/renderer/src/draw/materials.ts`
+
+- `const box` — [src](../../packages/renderer/src/draw/materials.ts#L31)
+- `const cylinder` — [src](../../packages/renderer/src/draw/materials.ts#L32)
+- `interface MaterialEnvironment` — [src](../../packages/renderer/src/draw/materials.ts#L69)
+- `type MaterialFrameSource` — [src](../../packages/renderer/src/draw/materials.ts#L75)
+- `type MaterialLight` — [src](../../packages/renderer/src/draw/materials.ts#L50)
+- `interface MaterialObject` — [src](../../packages/renderer/src/draw/materials.ts#L54)
+- `function materials(options: MaterialsOptions): Draw` — [src](../../packages/renderer/src/draw/materials.ts#L174)
+- `interface MaterialsCamera` — [src](../../packages/renderer/src/draw/materials.ts#L60)
+- `interface MaterialsOptions` — [src](../../packages/renderer/src/draw/materials.ts#L77)
+- `interface MaterialSpec` — [src](../../packages/renderer/src/draw/materials.ts#L39)
+- `const plane` — [src](../../packages/renderer/src/draw/materials.ts#L33)
+- `const sphere` — [src](../../packages/renderer/src/draw/materials.ts#L30)
+
 ### `packages/renderer/src/draw/paint.ts`
 
 - `function createLinearPaint( from: Vec2, to: Vec2, stops: readonly PaintStop[]): LinearGradientPaint` — [src](../../packages/renderer/src/draw/paint.ts#L26)
