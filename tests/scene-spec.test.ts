@@ -87,7 +87,7 @@ describe('film() slot kind validation', () => {
             stop: { label: 'Peak' },
           },
         },
-        slots: { 'top-left': { kind: 'title', eyebrow: 'A', title: 'B' } } as never,
+        slots: { 'top-left': { kind: 'title', title: 'B' } } as never,
         template: { kind: 'walk' },
       }),
     ).toThrow(/does not render slot kind/);
@@ -118,7 +118,7 @@ describe('film() route title validation', () => {
             code: 'P1',
           },
         },
-        slots: { 'top-left': { kind: 'title', eyebrow: 'A', title: 'B' } } as never,
+        slots: { 'top-left': { kind: 'title', title: 'B' } } as never,
         template: { kind: 'route' },
       }),
     ).toThrow(/does not render slot kind/);

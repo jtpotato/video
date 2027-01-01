@@ -22,7 +22,6 @@ const RING_RX = 452;
 const RING_RY = 128;
 const RING_TILT = -0.16;
 const ORBIT_START = Math.PI + 0.85;
-const EYEBROW = 'DATA-DRIVEN FILM';
 const TITLE = 'Films are data.';
 const SUBTITLE =
   'A film spec — content, beats, camera, slots — drawn by library components and templates.';
@@ -575,7 +574,7 @@ function drawStage(f: Frame): void {
 function drawType(f: Frame): void {
   const alpha = introAlpha(f);
   f.withAlpha(alpha, () => {
-    f.components.titleBlock({ eyebrow: EYEBROW, title: TITLE, at: [134, 688] })(f);
+    f.components.titleBlock({ title: TITLE, at: [134, 688] })(f);
     f.components.textLabel({
       text: SUBTITLE,
       at: [134, 952],

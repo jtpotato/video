@@ -82,7 +82,7 @@ component styles, motion, film grade, chart colours, and signature devices.
   `space.12` (4, 8, 12, 16, 24, 32, 48 px).
 - **Radius tokens** `radius.sm`, `radius.md`, `radius.lg`, `radius.full`; outer plates
   use `concentricRadius(inner, padding)`.
-- **Type roles** `display`, `h1`, `h2`, `h3`, `body`, `caption`, `eyebrow`, `code`,
+- **Type roles** `display`, `h1`, `h2`, `h3`, `body`, `caption`, `code`,
   `credit` — resolved as `text-<role>` tokens.
 - **HUD slots** `top-left`, `top-right`, `top-center`, `bottom-left`, `bottom-right`,
   `bottom-center`, `center`, `lower-third`, `credit`.

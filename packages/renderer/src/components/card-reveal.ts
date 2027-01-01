@@ -127,7 +127,7 @@ function drawCardText(frame: Frame, spec: CardSpec, top: number, contentWidth: n
   cursor += titleStyle.fontSize;
   if (props.subtitle !== undefined) {
     const subStyle = {
-      ...scaledStyle(design.type.role.eyebrow, factor),
+      ...scaledStyle(design.type.role.caption, factor),
       color: resolveColour(design, 'muted'),
     };
     cursor += tokens.bodyGap * factor * 0.5;

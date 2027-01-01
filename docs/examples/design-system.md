@@ -71,12 +71,6 @@ const design = defineDesignSystem({
       h3: { fontSize: 30, weight: 700, color: '#10151c' },
       body: { fontSize: 36, weight: 500, color: '#5a626d' },
       caption: { fontSize: 24, weight: 500, color: '#5a626d' },
-      eyebrow: {
-        fontSize: 22,
-        weight: 700,
-        fontFamily: '"Noto Sans Mono", monospace',
-        color: '#5a626d',
-      },
       code: {
         fontSize: 24,
         weight: 700,
@@ -156,8 +150,8 @@ const design = defineDesignSystem({
       valueGap: 2,
       dimAlpha: 0.5,
     },
-    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, labelGap: 30, ruleAlpha: 0.22 },
-    titleBlock: { eyebrowGap: 32, eyebrowLeading: 1.9 },
+    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, ruleAlpha: 0.22 },
+    titleBlock: { gap: 56 },
     surveyGrid: { step: 120, alpha: 0.35, lineWidth: 1 },
     pulseRing: {
       radius: 26,

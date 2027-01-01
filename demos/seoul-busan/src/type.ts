@@ -35,15 +35,6 @@ const DISPLAY: TextStyle = {
   baseline: 'alphabetic',
   align: 'left',
 };
-const EYEBROW: TextStyle = {
-  font: fonts.mono,
-  size: 28,
-  weight: 500,
-  letterSpacing: 7,
-  color: palette.accent,
-  align: 'left',
-  baseline: 'alphabetic',
-};
 const CAPTION: TextStyle = {
   font: fonts.mono,
   size: 28,
@@ -156,10 +147,6 @@ export function drawOpening(f: Frame, trip: Trip): void {
 
 function drawOpeningCopy(f: Frame, trip: Trip): void {
   const x = MARGIN_X;
-  f.text('GYEONGBU HIGH-SPEED LINE', x + 4, 340, {
-    ...EYEBROW,
-    alpha: f.tween(cues.title - 0.3, 0.35),
-  });
   drawReveal(f, {
     text: 'Seoul',
     at: [x - 4, 588],
@@ -368,7 +355,6 @@ export function drawFinale(f: Frame, trip: Trip): void {
   }
   const x = MARGIN_X;
   f.withAlpha(alpha, () => {
-    f.text('ARRIVAL · 부산', x + 4, 424, { ...EYEBROW, alpha: f.tween(cues.finale, 0.7) });
     drawReveal(f, {
       text: 'Busan',
       at: [x - 6, 670],

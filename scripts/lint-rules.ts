@@ -410,6 +410,23 @@ function concentricRadiusIssues(files: readonly string[]): Issue[] {
   return issues;
 }
 
+function eyebrowIssues(files: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const file of files) {
+    if (file === 'scripts/lint-rules.ts') {
+      continue;
+    }
+    issues.push(
+      ...lineIssues(
+        file,
+        /\beyebrow\b/i,
+        'eyebrow/kicker text is banned; use a title and subtitle without an eyebrow line',
+      ),
+    );
+  }
+  return issues;
+}
+
 function trackedIssues(): Issue[] {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
   const issues: Issue[] = [];
@@ -440,6 +457,7 @@ function main(): number {
     ...tokenIssues(files),
     ...designIssues(files),
     ...concentricRadiusIssues(files),
+    ...eyebrowIssues(files),
     ...trackedIssues(),
   ];
   const count = report(issues);

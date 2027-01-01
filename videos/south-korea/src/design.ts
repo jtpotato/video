@@ -96,7 +96,6 @@ export const design = defineDesignSystem({
         color: MUTED,
         letterSpacing: 1.5,
       },
-      eyebrow: { fontSize: 24, weight: 500, fontFamily: MONO, color: MUTED, letterSpacing: 4 },
       code: { fontSize: 24, weight: 700, fontFamily: MONO, color: INK },
       credit: { fontSize: 24, weight: 500, fontFamily: SANS, color: '#1c2430', alpha: 0.55 },
       label: { fontSize: 34, weight: 600, fontFamily: SANS, color: INK },
@@ -220,8 +219,8 @@ export const design = defineDesignSystem({
       valueGap: 2,
       dimAlpha: 0.65,
     },
-    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, labelGap: 30, ruleAlpha: 0.22 },
-    titleBlock: { eyebrowGap: 32, eyebrowLeading: 1.9 },
+    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, ruleAlpha: 0.22 },
+    titleBlock: { gap: 56 },
     surveyGrid: { step: 120, alpha: 0.35, lineWidth: 1 },
     pulseRing: {
       radius: 26,

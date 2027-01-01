@@ -235,7 +235,6 @@ function titleVariant(label: string, scale: number): ComponentVariant {
     label,
     draw: ({ frame, design }, factor) => {
       componentsFor(design).titleBlock({
-        eyebrow: 'DESIGN SYSTEM · SPECIMEN',
         title: 'Place & Route',
         scale: scale * factor,
       })(frame);
@@ -261,7 +260,6 @@ function tickVariant(label: string, scale: number): ComponentVariant {
     label,
     draw: ({ frame, design }, factor) => {
       componentsFor(design).tick({
-        label: 'LINE 4 · SEOUL METRO',
         at: [frame.width * 0.12, frame.height * 0.22],
         scale: scale * factor,
       })(frame);

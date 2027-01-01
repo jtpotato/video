@@ -67,7 +67,6 @@ export const design = defineDesignSystem({
       h3: { fontSize: 26, weight: 500, fontFamily: MONO, color: PAPER, letterSpacing: 4 },
       body: { fontSize: 26, weight: 500, fontFamily: MONO, color: PAPER },
       caption: { fontSize: 22, weight: 500, fontFamily: SANS, color: MUTED, letterSpacing: 2.6 },
-      eyebrow: { fontSize: 26, weight: 500, fontFamily: MONO, color: PAPER, letterSpacing: 4 },
       code: { fontSize: 24, weight: 500, fontFamily: MONO, color: PAPER },
       credit: { fontSize: 24, weight: 500, fontFamily: MONO, color: PAPER, letterSpacing: 1.5 },
       label: { fontSize: 34, weight: 600, fontFamily: SANS, color: PAPER },
