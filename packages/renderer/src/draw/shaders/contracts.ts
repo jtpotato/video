@@ -76,9 +76,32 @@ export const SHADER_CONTRACTS = {
       o: 'vec4',
     },
   },
-  'materials.frag.glsl': {
+  'brdf-lut.frag.glsl': {
     uniforms: {
-      uCameraPos: 'vec3',
+      uSize: 'vec2',
+    },
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'env.frag.glsl': {
+    uniforms: {
+      uSize: 'vec2',
+      uSky: 'vec3',
+      uGround: 'vec3',
+      uIntensity: 'float',
+      uSunDir: 'vec3',
+      uSunColor: 'vec3',
+      uRoughness: 'float',
+      uMode: 'int',
+    },
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'gbuffer.frag.glsl': {
+    uniforms: {
+      uView: 'mat4',
       uBaseColor: 'vec3',
       uRoughness: 'float',
       uMetalness: 'float',
@@ -86,15 +109,6 @@ export const SHADER_CONTRACTS = {
       uNormalMap: 'highp sampler2D',
       uNormalStrength: 'float',
       uUvScale: 'float',
-      uLightDir: 'vec3[4]',
-      uLightColor: 'vec3[4]',
-      uDirCount: 'int',
-      uPointPos: 'vec3[4]',
-      uPointColor: 'vec3[4]',
-      uPointCount: 'int',
-      uEnvSky: 'vec3',
-      uEnvGround: 'vec3',
-      uEnvIntensity: 'float',
     },
     inputs: {
       vWorldPos: 'vec3',
@@ -102,10 +116,12 @@ export const SHADER_CONTRACTS = {
       vUv: 'vec2',
     },
     outputs: {
-      o: 'vec4',
+      oAlbedoMetal: 'vec4',
+      oNormalRough: 'vec4',
+      oEmissive: 'vec4',
     },
   },
-  'materials.vert.glsl': {
+  'gbuffer.vert.glsl': {
     uniforms: {
       uModel: 'mat4',
       uViewProjection: 'mat4',
@@ -120,6 +136,68 @@ export const SHADER_CONTRACTS = {
       vWorldPos: 'vec3',
       vNormal: 'vec3',
       vUv: 'vec2',
+    },
+  },
+  'lighting.frag.glsl': {
+    uniforms: {
+      uAlbedoMetal: 'sampler2D',
+      uNormalRough: 'sampler2D',
+      uEmissiveTex: 'sampler2D',
+      uDepth: 'highp sampler2D',
+      uResolution: 'vec2',
+      uCameraPos: 'vec3',
+      uInvViewProjection: 'mat4',
+      uLightDir: 'vec3[4]',
+      uLightColor: 'vec3[4]',
+      uDirCount: 'int',
+      uPointPos: 'vec3[4]',
+      uPointColor: 'vec3[4]',
+      uPointCount: 'int',
+      uShadowViewProjection: 'mat4[2]',
+      uShadowMap0: 'highp sampler2D',
+      uShadowMap1: 'highp sampler2D',
+      uShadowCount: 'int',
+      uShadowTexel: 'float',
+      uIrradiance: 'sampler2D',
+      uEnvIntensity: 'float',
+    },
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'screen-space.frag.glsl': {
+    uniforms: {
+      uLit: 'sampler2D',
+      uAlbedoMetal: 'sampler2D',
+      uNormalRough: 'sampler2D',
+      uDepth: 'highp sampler2D',
+      uPrefilter: 'sampler2D',
+      uBrdfLut: 'sampler2D',
+      uResolution: 'vec2',
+      uProjection: 'mat4',
+      uInvProjection: 'mat4',
+      uCameraToWorld: 'mat4',
+      uEnvMaxLod: 'float',
+      uSsrStrength: 'float',
+      uSsgiStrength: 'float',
+      uAoStrength: 'float',
+    },
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'shadow.frag.glsl': {
+    outputs: {
+      o: 'vec4',
+    },
+  },
+  'shadow.vert.glsl': {
+    uniforms: {
+      uModel: 'mat4',
+      uShadowViewProjection: 'mat4',
+    },
+    inputs: {
+      aPosition: 'vec3',
     },
   },
   'mid.frag.glsl': {
