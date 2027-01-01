@@ -6,6 +6,7 @@ import { drawFitBox, type FitBoxOptions, inkBaseline, measureFitBox } from '../d
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
 import type { LonLat } from '../map/projection.ts';
+import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
 
 export interface FeaturedCalloutProps {
@@ -86,7 +87,14 @@ function calloutMetrics(
 }
 
 function calloutPlate(design: DesignSystem): PlateOptions {
-  return { ...design.components.plate, radius: 12, shadowBlur: 14, shadowOffsetY: 4 };
+  const chipRadius = design.components.code.radius ?? DEFAULT_CHIP_RADIUS;
+  const padding = Math.min(PAD_X, PAD_Y);
+  return {
+    ...design.components.plate,
+    radius: concentricRadius(chipRadius, padding),
+    shadowBlur: 14,
+    shadowOffsetY: 4,
+  };
 }
 
 interface CalloutContentSpec {

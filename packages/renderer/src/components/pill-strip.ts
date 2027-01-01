@@ -6,6 +6,7 @@ import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, measureFitBox } from '../draw/fit-box.ts';
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
 
 export interface PillStripEntry {
@@ -44,7 +45,10 @@ const DEFAULT_PILL_RADIUS = 22;
 const DEFAULT_FONT_SIZE = 20;
 
 export const PILL_STRIP_PLATE: PlateOptions = {
-  radius: 16,
+  radius: concentricRadius(
+    Math.round(DEFAULT_PILL_RADIUS * SHEET_SCALE),
+    Math.round(CARD_PAD * SHEET_SCALE),
+  ),
   blur: 0,
   tint: '#ffffff',
   tintAlpha: 1,
@@ -76,6 +80,21 @@ function pillStyle(design: DesignSystem, scale: number): PillStripStyle {
     paddingX: Math.round(PILL_PAD_X * factor),
     gap: Math.round(PILL_GAP * factor),
     cardPadding: Math.round(CARD_PAD * factor),
+  };
+}
+
+export interface PillStripGeometry {
+  readonly pillRadius: number;
+  readonly cardPadding: number;
+  readonly cardRadius: number;
+}
+
+export function pillStripGeometry(design: DesignSystem, scale = 1): PillStripGeometry {
+  const style = pillStyle(design, scale);
+  return {
+    pillRadius: style.pillRadius,
+    cardPadding: style.cardPadding,
+    cardRadius: concentricRadius(style.pillRadius, style.cardPadding),
   };
 }
 
@@ -153,7 +172,11 @@ export function drawPillStrip(
   const entries = resolveEntries(design, props.lines);
   const { width, height } = measurePillStrip(frame, design, props);
   const [x, y] = resolveAt(frame, design, props.at, { width, height });
-  frame.plate([x, y, width, height], PILL_STRIP_PLATE, () => {
+  const plate = {
+    ...PILL_STRIP_PLATE,
+    radius: concentricRadius(style.pillRadius, style.cardPadding),
+  };
+  frame.plate([x, y, width, height], plate, () => {
     let cursor = x + style.cardPadding;
     for (const entry of entries) {
       const drawn = drawFitBox(

@@ -1,6 +1,12 @@
 /** @layout South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes */
 
-import { cubicBezier, defineDesignSystem, easeInCubic, easeOutCubic } from '@video/renderer';
+import {
+  concentricRadius,
+  cubicBezier,
+  defineDesignSystem,
+  easeInCubic,
+  easeOutCubic,
+} from '@video/renderer';
 
 const PAPER = '#e6e1d4';
 const INK = '#0a0d12';
@@ -101,7 +107,7 @@ export const design = defineDesignSystem({
       paddingY: 12,
       gap: 4,
       plate: {
-        radius: 4,
+        radius: concentricRadius(4, 12),
         blur: 0,
         tint: CARD,
         tintAlpha: 1,
@@ -112,7 +118,7 @@ export const design = defineDesignSystem({
       },
     },
     plate: {
-      radius: 4,
+      radius: concentricRadius(0, 4),
       blur: 0,
       tint: CARD,
       tintAlpha: 1,

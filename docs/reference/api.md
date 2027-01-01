@@ -17,14 +17,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/featured-callout.ts`
 
-- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L116)
-- `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L11)
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L124)
+- `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L12)
 
 ### `packages/renderer/src/components/index.ts`
 
-- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L45)
-- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L274)
-- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L40)
+- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L46)
+- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L275)
+- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L41)
 
 ### `packages/renderer/src/components/kit.ts`
 
@@ -44,13 +44,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
-- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L147)
-- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L106)
-- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L46)
-- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L171)
-- `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L11)
-- `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L22)
-- `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L16)
+- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L166)
+- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L125)
+- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L47)
+- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L194)
+- `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L12)
+- `function pillStripGeometry(design: DesignSystem, scale = 1): PillStripGeometry` — [src](../../packages/renderer/src/components/pill-strip.ts#L92)
+- `interface PillStripGeometry` — [src](../../packages/renderer/src/components/pill-strip.ts#L86)
+- `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L23)
+- `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L17)
 
 ### `packages/renderer/src/components/pin.ts`
 
@@ -61,6 +63,10 @@ Entry: `packages/renderer/src/index.ts`
 
 - `const placeLabel` — [src](../../packages/renderer/src/components/place-label.ts#L13)
 - `interface PlaceLabelProps` — [src](../../packages/renderer/src/components/place-label.ts#L7)
+
+### `packages/renderer/src/components/radius.ts`
+
+- `function concentricRadius(innerRadius: number, padding: number): number` — [src](../../packages/renderer/src/components/radius.ts#L3)
 
 ### `packages/renderer/src/components/station-chip.ts`
 
@@ -545,7 +551,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/print.ts`
 
-- `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L20)
+- `const printDesign` — [src](../../packages/renderer/src/design/print.ts#L21)
 
 ### `packages/renderer/src/design/types.ts`
 
@@ -842,18 +848,18 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/place-label.ts`
 
-- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L210)
-- `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L27)
-- `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L19)
-- `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L17)
-- `type LabelSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L15)
-- `interface LabelWorldOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L21)
-- `interface PlaceLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L10)
-- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L46)
-- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L44)
-- `function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L40)
-- `function worldLabelHeight(options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L31)
-- `function worldLabelLift(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L35)
+- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L212)
+- `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L28)
+- `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L20)
+- `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
+- `type LabelSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L16)
+- `interface LabelWorldOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L22)
+- `interface PlaceLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L11)
+- `interface PlaceLabelOptions` — [src](../../packages/renderer/src/draw/place-label.ts#L47)
+- `type StopLabel` — [src](../../packages/renderer/src/draw/place-label.ts#L45)
+- `function worldLabelFactor(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L41)
+- `function worldLabelHeight(options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L32)
+- `function worldLabelLift(frame: Frame, options: LabelWorldOptions): number` — [src](../../packages/renderer/src/draw/place-label.ts#L36)
 
 ### `packages/renderer/src/draw/plate.ts`
 

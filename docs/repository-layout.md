@@ -240,6 +240,7 @@ video/
 │       │   │   ├── pill-strip.ts                # Pill strip component: design-bound card of colour-coded line pills with ink-centred labels
 │       │   │   ├── pin.ts                       # Pin component: design-bound map pin with optional label, pulse and glow
 │       │   │   ├── place-label.ts               # Place label component: design-bound frosted plate or plain stacked label
+│       │   │   ├── radius.ts                    # Concentric radius rule: outer radius equals inner radius plus padding
 │       │   │   ├── station-chip.ts              # Station code chip component: design-bound mono code badge centred by measured ink
 │       │   │   ├── station-marker.ts            # Station marker component: design-bound transit station badge with optional code chip
 │       │   │   ├── survey-grid.ts               # Survey grid component: design-bound hairline grid overlay

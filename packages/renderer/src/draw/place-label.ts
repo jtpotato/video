@@ -1,5 +1,6 @@
 /** @layout Frosted-plate stacked place labels */
 
+import { concentricRadius } from '../components/radius.ts';
 import type { Vec2 } from '../core/camera.ts';
 import type { LabelRecord } from '../core/diagnostics.ts';
 import type { Frame } from '../core/frame.ts';
@@ -182,8 +183,9 @@ function labelCenter(at: Vec2, options: PlaceLabelOptions, scale: number, height
 }
 
 function plateOptions(options: PlaceLabelOptions, scale: number, frame: Frame): PlateOptions {
+  const { padY } = labelPadding(frame, options, scale);
   return {
-    radius: 16 * scale,
+    radius: concentricRadius(8 * scale, padY),
     shadowColor: 'rgba(28, 36, 48, 0.18)',
     shadowBlur: 16 * scale,
     shadowOffsetY: 5 * scale,

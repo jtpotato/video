@@ -28,6 +28,7 @@ export type { MarkerProps } from './marker.ts';
 export * from './pill-strip.ts';
 export type { PinProps } from './pin.ts';
 export * from './place-label.ts';
+export * from './radius.ts';
 export * from './station-chip.ts';
 export * from './station-marker.ts';
 export * from './survey-grid.ts';
