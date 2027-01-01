@@ -157,7 +157,7 @@ function gradedSource(
     pipeline.scene,
     request.seed,
     request,
-    frame.hasType ? (frame.typeOverlay?.canvas as TexImageSource | undefined) : undefined,
+    frame.hasOverlay ? (frame.typeOverlay?.canvas as TexImageSource | undefined) : undefined,
   );
   return grade.canvas;
 }

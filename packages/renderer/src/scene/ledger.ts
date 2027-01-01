@@ -29,6 +29,16 @@ export function isHudLayoutFootprint(footprint: LayoutFootprint): boolean {
   return !['map', 'pin', 'marker', 'chip'].includes(footprint.role);
 }
 
+export function isCleanLayerRole(role: LayoutFootprintRole): boolean {
+  return (
+    role === 'title' ||
+    role === 'legend' ||
+    role === 'callout' ||
+    role === 'pill' ||
+    role === 'credit'
+  );
+}
+
 export function formatLayoutFootprint(footprint: LayoutFootprint): string {
   const round = (value: number) => Math.round(value * 10) / 10;
   return `${footprint.role} [${round(footprint.x)},${round(footprint.y)} ${round(footprint.width)}x${round(footprint.height)}]`;
