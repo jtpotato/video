@@ -31,8 +31,7 @@ interface PeakDraw {
   primary: boolean;
 }
 
-const PLACE_SIZE = 26;
-const PEAK_SIZE = 26;
+const PLACE_OFFSET = 12;
 const PLATE_PRIMARY = 30;
 const PLATE_SECONDARY = 24;
 const PLATE_PAD_X = 20;
@@ -80,39 +79,43 @@ function placeText(place: GroundPlaceSpec): string {
 }
 
 function placeStyle(design: DesignSystem) {
+  const role = design.type.role.h3;
   return {
-    fontSize: PLACE_SIZE,
-    weight: 500,
-    fontFamily: design.type.family.korean,
+    fontSize: role.fontSize,
+    weight: role.weight,
+    fontFamily: design.type.family.korean ?? role.fontFamily,
     color: design.colour.role.ink,
-    strokeColor: design.colour.role.canvas,
-    strokeWidth: 5,
-    align: 'center' as const,
-    baseline: 'bottom' as const,
+  };
+}
+
+function labelPlate(design: DesignSystem) {
+  return { ...design.components.label.plate, tintAlpha: 1, blur: 0 };
+}
+
+function placeLabelOptions(design: DesignSystem, alpha: number) {
+  return {
+    offsetGap: PLACE_OFFSET,
+    alpha,
+    primaryStyle: placeStyle(design),
+    plate: labelPlate(design),
   };
 }
 
 function placeBox(frame: Frame, place: GroundPlaceSpec, at: Vec2, design: DesignSystem): Box {
-  const width = frame.measureText(placeText(place), placeStyle(design));
-  const height = PLACE_SIZE * 1.15;
-  return { x: at[0] - width / 2, y: at[1] - 12 - height, width, height };
+  const style = placeStyle(design);
+  const width = frame.measureText(placeText(place), style);
+  const height = style.fontSize * 1.4;
+  return { x: at[0] - width / 2, y: at[1] - PLACE_OFFSET - height, width, height };
 }
 
 function peakTextStyle(design: DesignSystem) {
-  return {
-    fontSize: PEAK_SIZE,
-    weight: 700,
-    fontFamily: design.type.family.korean,
-    color: design.colour.role.ink,
-    strokeColor: design.colour.role.canvas,
-    strokeWidth: 5,
-    align: 'center' as const,
-  };
+  return placeStyle(design);
 }
 
 function peakBox(frame: Frame, peak: PeakLabelSpec, at: Vec2, design: DesignSystem): Box {
-  const width = frame.measureText(peak.name, peakTextStyle(design));
-  const height = PEAK_SIZE * 1.15;
+  const style = peakTextStyle(design);
+  const width = frame.measureText(peak.name, style);
+  const height = style.fontSize * 1.4;
   return { x: at[0] - width / 2, y: at[1] - PEAK_LIFT - height / 2, width, height };
 }
 
@@ -133,7 +136,7 @@ function peakDetail(peak: PeakLabelSpec): string {
   if (peak.metres !== undefined) {
     parts.push(`${peak.metres} m`);
   }
-  return parts.length > 0 ? parts.join(' · ') : (peak.detail ?? '');
+  return parts.length > 0 ? parts.join('  ') : (peak.detail ?? '');
 }
 
 function plateSize(frame: Frame, peak: PeakLabelSpec): { width: number; height: number } {
@@ -170,7 +173,7 @@ function plateOptions(alpha: number, design: DesignSystem) {
       color: design.colour.role.muted,
       letterSpacing: 1.5,
     },
-    plate: design.components.plate,
+    plate: labelPlate(design),
   };
 }
 
@@ -182,7 +185,7 @@ function drawPeakPlate(frame: Frame, draw: PeakDraw, design: DesignSystem): void
     width: size.width,
     height: size.height,
   };
-  const alpha = draw.weight * boxEdgeAlpha(frame, raw);
+  const alpha = Math.min(1, draw.weight * 1.8) * boxEdgeAlpha(frame, raw);
   if (alpha <= 0.004) {
     return;
   }
@@ -197,16 +200,20 @@ function drawPeakPlate(frame: Frame, draw: PeakDraw, design: DesignSystem): void
 
 function drawPeakText(frame: Frame, draw: PeakDraw, design: DesignSystem): void {
   const box = peakBox(frame, draw.peak, draw.at, design);
-  const alpha = draw.weight * boxEdgeAlpha(frame, box);
+  const alpha = Math.min(1, draw.weight * 1.8) * boxEdgeAlpha(frame, box);
   if (alpha <= 0.004) {
     return;
   }
-  frame.components.textLabel({
-    text: draw.peak.name,
-    at: [draw.at[0], draw.at[1] - PEAK_LIFT],
-    style: peakTextStyle(design),
-    alpha,
-  })(frame);
+  drawPlaceLabel(
+    frame,
+    [draw.at[0], draw.at[1] - PEAK_LIFT],
+    { primary: draw.peak.name },
+    {
+      ...placeLabelOptions(design, alpha),
+      offset: [0, 0],
+      primaryStyle: peakTextStyle(design),
+    },
+  );
 }
 
 function drawPeakSymbols(
@@ -252,12 +259,7 @@ function drawPlaces(
       continue;
     }
     frame.circle(at, 4, { fill: design.colour.role.muted, alpha: 0.85 * alpha });
-    frame.components.textLabel({
-      text: placeText(place),
-      at: [at[0], at[1] - 12],
-      style: placeStyle(design),
-      alpha,
-    })(frame);
+    drawPlaceLabel(frame, at, { primary: placeText(place) }, placeLabelOptions(design, alpha));
   }
 }
 

@@ -137,21 +137,21 @@ export function withoutLabel<T extends JourneyStop>(stop: T): T {
   return { ...stop, label: undefined };
 }
 
-export function creditOptionsFor(design: DesignSystem, alpha = 1): AttributionOptions {
+export function creditOptionsFor(design: DesignSystem, alpha?: number): AttributionOptions {
   return {
     position: 'bottom-right',
     fontSize: design.type.role.credit.fontSize ?? 24,
     color: resolveColour(design, 'credit'),
-    alpha,
+    ...(alpha === undefined ? {} : { alpha }),
   };
 }
 
 export function creditAttribution(
   design: DesignSystem,
   slots: Partial<Record<SlotName, HudSlot>>,
-  alpha = 1,
+  alpha?: number,
 ): AttributionItem | readonly AttributionItem[] {
-  return sharedCreditAttribution(design, slots, { alpha });
+  return sharedCreditAttribution(design, slots, alpha === undefined ? {} : { alpha });
 }
 
 const LENS_FOCAL = 50;

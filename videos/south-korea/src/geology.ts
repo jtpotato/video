@@ -113,7 +113,7 @@ export default defineScene({
         data: clipGeology(preset.data, SCENE_EXTENT),
         categories: preset.categories,
         classify: preset.classify,
-        attribution: preset.attribution,
+        attribution: { text: 'Geology: KIGAM', licence: 'CC BY-NC' },
         extent: SCENE_EXTENT,
         targets: TARGETS,
         places: PLACES,
