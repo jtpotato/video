@@ -45,6 +45,11 @@ export const PREVIEW_STYLES = `
   color: var(--vp-text);
 }
 
+.vp-mount {
+  display: flex;
+  flex-direction: column;
+}
+
 .vp-controls {
   display: flex;
   flex-direction: column;
@@ -292,7 +297,6 @@ export const PREVIEW_STYLES = `
   border: 0;
   color: var(--vp-muted);
   cursor: pointer;
-  transform: translateX(-1px);
 }
 
 .vp-marker-alt {
@@ -307,6 +311,7 @@ export const PREVIEW_STYLES = `
 }
 
 .vp-marker-label {
+  padding-left: 5px;
   font: 500 10.5px/1 var(--vp-font);
   white-space: nowrap;
 }

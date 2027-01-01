@@ -531,12 +531,28 @@ function mountDiagnosticsPanel(
   };
 }
 
-function resolveControlsTarget(canvas: HTMLCanvasElement, options: PreviewOptions): HTMLElement {
-  const target = options.controlsContainer ?? canvas.parentElement;
-  if (!target) {
+interface ControlsTarget {
+  target: HTMLElement;
+  destroy(): void;
+}
+
+function resolveControlsTarget(canvas: HTMLCanvasElement, options: PreviewOptions): ControlsTarget {
+  if (options.controlsContainer) {
+    return { target: options.controlsContainer, destroy() {} };
+  }
+  const parent = canvas.parentElement;
+  if (!parent) {
     throw new Error('Canvas must have a parent element for controls');
   }
-  return target;
+  const host = document.createElement('div');
+  host.className = 'vp-mount';
+  parent.append(host);
+  return {
+    target: host,
+    destroy() {
+      host.remove();
+    },
+  };
 }
 
 function mountControlsUi(
@@ -573,8 +589,8 @@ export function mountPreview(
     notify: (patch) => ui?.update(patch),
   });
   const target = resolveControlsTarget(canvas, options);
-  ui = mountControlsUi(target, video, options, clock);
-  const diagnostics = mountDiagnosticsPanel(target, video, options, clock.seek);
+  ui = mountControlsUi(target.target, video, options, clock);
+  const diagnostics = mountDiagnosticsPanel(target.target, video, options, clock.seek);
   const onKeydown = (event: KeyboardEvent) => handleKeydown(video, clock, event);
   window.addEventListener('keydown', onKeydown);
   const loop = startLoop(video, clock);
@@ -589,6 +605,7 @@ export function mountPreview(
       diagnostics.destroy();
       ui?.destroy();
       ui = undefined;
+      target.destroy();
       renderer.dispose();
     },
   };
