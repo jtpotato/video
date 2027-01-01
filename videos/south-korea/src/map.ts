@@ -2,6 +2,7 @@
 
 import { type BBox, type Camera, type Draw, stationStop, transitLine } from '@video/renderer';
 
+import { lensCameraForBounds } from './camera.ts';
 import type { BasemapData } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
 import { design } from './design.ts';
@@ -11,6 +12,8 @@ import { codeStyle, line4Blue, stopLabelOptions } from './theme.ts';
 
 export const arrivalView: BBox = [127.098, 37.663, 127.124, 37.675, 0.1];
 
+export const REFERENCE_ZOOM = lensCameraForBounds(arrivalView).zoom;
+
 export function line4StationStop(code: string, primary: string, secondary: string) {
   return stationStop({
     code,
@@ -18,6 +21,8 @@ export function line4StationStop(code: string, primary: string, secondary: strin
     label: { primary, secondary },
     labelOptions: stopLabelOptions,
     codeStyle,
+    mode: 'world',
+    referenceZoom: REFERENCE_ZOOM,
   });
 }
 
@@ -47,6 +52,8 @@ export function createMapLayers(
     codeStyle,
     label: { primary: '불암산', secondary: 'Buramsan' },
     labelOptions: stopLabelOptions,
+    mode: 'world',
+    referenceZoom: REFERENCE_ZOOM,
   });
   const window = fadeWindow(-1, 0, exitTime(cameraAtTime, line4.buramsanStation, duration));
   return {
@@ -56,6 +63,7 @@ export function createMapLayers(
       color: line4Blue,
       width: design.components.track.width,
       casing: design.components.track.casing,
+      stationStyle: { mode: 'world', referenceZoom: REFERENCE_ZOOM },
     }),
     stations: (frame) => {
       drawFadedStations(frame, [{ stop: buramsan, at: line4.buramsanStation, window }]);

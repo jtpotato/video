@@ -17,7 +17,7 @@ import { loadBasemap } from './data/basemap.ts';
 import type { Line4Data } from './data/line4.ts';
 import { loadLine4 } from './data/line4.ts';
 import { design } from './design.ts';
-import { arrivalView, byeollaeStop, line4StationStop } from './map.ts';
+import { arrivalView, byeollaeStop, line4StationStop, REFERENCE_ZOOM } from './map.ts';
 
 const beats = timeline({
   walkStart: 0.15,
@@ -27,6 +27,8 @@ const aegibongPeak: LonLat = [127.100058, 37.661156];
 const walkLayers = ['road_path', 'road_minor'];
 
 type PinKit = Awaited<ReturnType<typeof loadPrintPinKit>>;
+
+const world = { mode: 'world' as const, referenceZoom: REFERENCE_ZOOM };
 
 function content(
   map: { basemap: BasemapData; line4: Line4Data },
@@ -41,10 +43,7 @@ function content(
       colour: line4,
       points: map.line4.line4Full,
       stations: [
-        {
-          at: map.line4.buramsanStation,
-          stop: line4StationStop('409', '불암산', 'Buramsan'),
-        },
+        { at: map.line4.buramsanStation, stop: line4StationStop('409', '불암산', 'Buramsan') },
       ],
       style: design.components.contextTrack,
     },
@@ -53,13 +52,14 @@ function content(
       points,
       start: 'walkStart',
       end: 'walkArrives',
-      path: { color: amber, ...(design.components.route ?? design.components.path) },
-      marker: { pin: pins.pinStyle },
+      path: { color: amber, ...(design.components.route ?? design.components.path), ...world },
+      marker: { pin: { ...pins.pinStyle, ...world } },
       stop: {
         symbol: 'peak',
         label: { primary: '애기봉', secondary: 'Aegibong  204 m' },
         labelOptions: design.components.label,
         labelOffset: [0, -145],
+        ...world,
       },
       origin: { ...byeollaeStop, labelOptions: design.components.stopLabel },
     },
