@@ -2,11 +2,11 @@
 
 import {
   clamp01,
+  type EarthView,
   type Frame,
-  type GlobeView,
   lerp,
   type LonLat,
-  resolveGlobeView,
+  resolveEarthView,
   smoothstep,
   subsolarPoint,
   timeline,
@@ -119,8 +119,8 @@ export function shotAt(reel: QuakeReel, t: number): Shot {
   };
 }
 
-export function viewOf(f: Frame, shot: Shot): GlobeView {
-  return resolveGlobeView(f, {
+export function viewOf(f: Frame, shot: Shot): EarthView {
+  return resolveEarthView(f, {
     center: [shot.lon, shot.lat],
     radius: radiusAt(f.time),
     x: CX,

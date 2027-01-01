@@ -375,6 +375,36 @@ function deterministicShading(): void {
   expect(EARTH_VERTEX).toContain('gl_VertexID');
 }
 
+function earthProjectionParity(): void {
+  const frame = { width: 1920, height: 1080 } as Frame;
+  const options = { center: CENTER, radius: 450, x: 960, y: 548, tilt: -13 };
+  const view = resolveEarthView(frame, { ...options, center: [118, 6] as LonLat });
+  const centre = projectEarth([118, 6], view);
+  expect(centre.x).toBeCloseTo(960, 6);
+  expect(centre.y).toBeCloseTo(548, 6);
+  expect(projectEarth([128, 6], view).x).toBeGreaterThan(centre.x);
+  expect(projectEarth([108, 6], view).x).toBeLessThan(centre.x);
+  const input = {
+    view,
+    sun: normalize([0, 0, 1]),
+    style: baseStyle(),
+    day: uniformRaster(255, 255, 255),
+  };
+  for (const lonLat of [
+    [100, -20],
+    [130, 30],
+    [150, 0],
+    [118, 40],
+  ] as LonLat[]) {
+    const point = projectEarth(lonLat, view);
+    const pixel = shadeEarthPixel(input, point.x, point.y);
+    expect(wrapLon((pixel.uv[0] - 0.5) * 360 - lonLat[0])).toBeCloseTo(0, 3);
+    expect((0.5 - pixel.uv[1]) * 180).toBeCloseTo(lonLat[1], 3);
+  }
+  const later = resolveEarthView(frame, { ...options, center: [128, 6] as LonLat });
+  expect(projectEarth([118, 6], later).x).toBeLessThan(centre.x);
+}
+
 describe('earth projection and perspective camera', () => {
   test(
     'projectEarth matches the shader ray-sphere for visible and hidden points',
@@ -382,6 +412,10 @@ describe('earth projection and perspective camera', () => {
   );
   test('fov, zoom, and radius map onto one pinhole camera', cameraOptions);
   test('moving the camera changes perspective, not just the disc scale', cameraPerspective);
+  test(
+    'projectEarth lands on the shader texture pixel and turns west as the view moves east',
+    earthProjectionParity,
+  );
 });
 
 describe('earth fragment shading mirror', () => {

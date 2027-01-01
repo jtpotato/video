@@ -8,7 +8,7 @@ import {
   type Frame,
   type OffscreenSurface,
   platformEpoch,
-  projectGlobe,
+  projectEarth,
 } from '@video/renderer';
 
 import {
@@ -285,8 +285,8 @@ export function drawHighlight(f: Frame, shot: Shot): void {
   if (alpha <= 0) {
     return;
   }
-  const [x, y, z] = projectGlobe([beat.row.lon, beat.row.lat], viewOf(f, shot));
-  if (z <= 0.05) {
+  const { x, y, visible } = projectEarth([beat.row.lon, beat.row.lat], viewOf(f, shot));
+  if (!visible) {
     return;
   }
   pulseRings(f, x, y, alpha);

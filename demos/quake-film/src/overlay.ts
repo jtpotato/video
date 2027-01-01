@@ -2,12 +2,12 @@
 
 import {
   createOffscreenSurface,
+  type EarthView,
   type Frame,
-  type GlobeView,
   type LonLat,
   type OffscreenSurface,
   platformEpoch,
-  projectGlobe,
+  projectEarth,
   type Vec2,
 } from '@video/renderer';
 
@@ -87,20 +87,20 @@ interface RingFront {
   width: number;
 }
 
-function strokeRing(ctx: CanvasRenderingContext2D, view: GlobeView, ring: RingFront): void {
+function strokeRing(ctx: CanvasRenderingContext2D, view: EarthView, ring: RingFront): void {
   ctx.beginPath();
   let pen = false;
   for (let step = 0; step < RING_STEPS; step++) {
     const point = ringPoint(ring.at[0], ring.at[1], ring.theta, (step / RING_STEPS) * 360);
-    const projected = projectGlobe(point, view);
-    if (projected[2] <= 0.02) {
+    const projected = projectEarth(point, view);
+    if (!projected.visible) {
       pen = false;
       continue;
     }
     if (pen) {
-      ctx.lineTo(projected[0], projected[1]);
+      ctx.lineTo(projected.x, projected.y);
     } else {
-      ctx.moveTo(projected[0], projected[1]);
+      ctx.moveTo(projected.x, projected.y);
       pen = true;
     }
   }
@@ -131,7 +131,7 @@ function ringAlpha(age: number, life: number): number {
 
 function drawBeatRings(
   ctx: CanvasRenderingContext2D,
-  view: GlobeView,
+  view: EarthView,
   beat: Beat,
   age: number,
 ): void {
@@ -154,7 +154,7 @@ function drawBeatRings(
   ctx.restore();
 }
 
-function drawEcho(ctx: CanvasRenderingContext2D, view: GlobeView, beat: Beat, age: number): void {
+function drawEcho(ctx: CanvasRenderingContext2D, view: EarthView, beat: Beat, age: number): void {
   if (beat.row.mag < 5.1 || age < 0.24) {
     return;
   }
@@ -182,7 +182,7 @@ interface BeatSpot {
   y: number;
 }
 
-function drawFresh(f: Frame, view: GlobeView, beat: Beat, spot: BeatSpot): void {
+function drawFresh(f: Frame, view: EarthView, beat: Beat, spot: BeatSpot): void {
   const { age, x, y } = spot;
   const { ctx } = f;
   const settle = Math.min(1, age / 0.18);
@@ -230,7 +230,7 @@ function drawSettled(ctx: CanvasRenderingContext2D, dots: readonly number[]): vo
   ctx.fill();
 }
 
-export function drawBeats(f: Frame, view: GlobeView, beats: readonly Beat[]): void {
+export function drawBeats(f: Frame, view: EarthView, beats: readonly Beat[]): void {
   const now = f.time;
   const halos: number[] = [];
   const settled: number[] = [];
@@ -239,8 +239,8 @@ export function drawBeats(f: Frame, view: GlobeView, beats: readonly Beat[]): vo
     if (age < 0) {
       continue;
     }
-    const [x, y, z] = projectGlobe([beat.row.lon, beat.row.lat], view);
-    if (z <= 0.03) {
+    const { x, y, visible } = projectEarth([beat.row.lon, beat.row.lat], view);
+    if (!visible) {
       continue;
     }
     halos.push(x, y, beat.size);

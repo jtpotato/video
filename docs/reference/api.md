@@ -706,46 +706,47 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/earth-webgl.ts`
 
-- `function createEarthRenderer(canvas: HTMLCanvasElement): EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L833)
-- `function drawEarthWebgl(frame: Frame, scene: EarthGpuScene): boolean` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L871)
-- `const EARTH_AIR_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L57)
-- `const EARTH_DEFAULT_GLINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L60)
-- `const EARTH_DEFAULT_SOFTNESS` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L59)
-- `const EARTH_FRAGMENT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L47)
-- `const EARTH_NIGHT_TINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L58)
-- `const EARTH_SUN_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L55)
-- `const EARTH_SUN_WARM` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L56)
-- `const EARTH_VERTEX` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L46)
-- `function earthFocalLength(view: EarthView): number` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L134)
-- `interface EarthGpuBox` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L75)
-- `interface EarthGpuScene` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L82)
-- `interface EarthGpuStyle` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L62)
-- `function earthLighting(cosSun: number, soft: number): EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L185)
-- `interface EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L101)
-- `function earthLonLatToNormal(view: EarthView, lonLat: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L166)
-- `function earthNormalToLonLat(view: EarthView, normal: Vec3): LonLat` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L175)
-- `interface EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L116)
-- `function earthRayHit(view: EarthView, x: number, y: number): EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L138)
-- `interface EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L93)
-- `interface EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L128)
-- `interface EarthShadeInputs` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L108)
-- `function shadeEarthPixel(input: EarthShadeInputs, x: number, y: number): EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L193)
+- `function createEarthRenderer(canvas: HTMLCanvasElement): EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L848)
+- `function drawEarthWebgl(frame: Frame, scene: EarthGpuScene): boolean` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L886)
+- `const EARTH_AIR_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L56)
+- `const EARTH_DEFAULT_GLINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L59)
+- `const EARTH_DEFAULT_SOFTNESS` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L58)
+- `const EARTH_FRAGMENT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L46)
+- `const EARTH_NIGHT_TINT` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L57)
+- `const EARTH_SUN_COLOR` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L54)
+- `const EARTH_SUN_WARM` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L55)
+- `const EARTH_VERTEX` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L45)
+- `function earthFocalLength(view: EarthView): number` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L149)
+- `interface EarthGpuBox` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L74)
+- `interface EarthGpuScene` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L81)
+- `interface EarthGpuStyle` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L61)
+- `function earthLighting(cosSun: number, soft: number): EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L200)
+- `interface EarthLighting` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L100)
+- `function earthLonLatToNormal(view: EarthView, lonLat: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L181)
+- `function earthNormalToLonLat(view: EarthView, normal: Vec3): LonLat` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L190)
+- `interface EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L115)
+- `function earthRayHit(view: EarthView, x: number, y: number): EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L153)
+- `interface EarthRayHit` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L92)
+- `interface EarthRenderer` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L127)
+- `interface EarthShadeInputs` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L107)
+- `function shadeEarthPixel(input: EarthShadeInputs, x: number, y: number): EarthPixel` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L208)
+- `function viewVector(lon: number, lat: number, center: LonLat): Vec3` — [src](../../packages/renderer/src/draw/earth-webgl.ts#L133)
 
 ### `packages/renderer/src/draw/earth.ts`
 
-- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L252)
-- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L58)
-- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L74)
+- `function drawEarth(frame: Frame, options: EarthDrawOptions): void` — [src](../../packages/renderer/src/draw/earth.ts#L258)
+- `interface EarthDrawOptions` — [src](../../packages/renderer/src/draw/earth.ts#L64)
+- `interface EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L80)
 - `type EarthSource` — [src](../../packages/renderer/src/draw/earth.ts#L36)
 - `type EarthSun` — [src](../../packages/renderer/src/draw/earth.ts#L34)
 - `interface EarthSunClock` — [src](../../packages/renderer/src/draw/earth.ts#L28)
 - `type EarthSunSource` — [src](../../packages/renderer/src/draw/earth.ts#L35)
-- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L44)
+- `interface EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L50)
 - `interface EarthViewOptions` — [src](../../packages/renderer/src/draw/earth.ts#L38)
-- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L132)
-- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L159)
-- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L111)
-- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L163)
+- `function projectEarth(lonLat: LonLat, view: EarthView): EarthProjection` — [src](../../packages/renderer/src/draw/earth.ts#L138)
+- `function resolveEarthSun(sun: EarthSunSource, frame: Frame, view: EarthView): Vec3` — [src](../../packages/renderer/src/draw/earth.ts#L165)
+- `function resolveEarthView(frame: Frame, options: EarthViewOptions = {}): EarthView` — [src](../../packages/renderer/src/draw/earth.ts#L117)
+- `function sunFacing(lonLat: LonLat, view: EarthView, sun: Vec3): number` — [src](../../packages/renderer/src/draw/earth.ts#L169)
 
 ### `packages/renderer/src/draw/effects.ts`
 
@@ -803,28 +804,6 @@ Entry: `packages/renderer/src/index.ts`
 - `interface FitBoxOptions` — [src](../../packages/renderer/src/draw/fit-box.ts#L18)
 - `function inkBaseline(ink: TextInkMetrics, centreY: number): number` — [src](../../packages/renderer/src/draw/fit-box.ts#L143)
 - `function measureFitBox( frame: Frame, content: FitBoxContent, options: FitBoxOptions = {}): FitBoxLayout` — [src](../../packages/renderer/src/draw/fit-box.ts#L147)
-
-### `packages/renderer/src/draw/globe.ts`
-
-- `interface CapBand` — [src](../../packages/renderer/src/draw/globe.ts#L110)
-- `function drawGlobe(frame: Frame, world: GlobeWorld, options: GlobeDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/globe.ts#L754)
-- `function drawGlobeLights(frame: Frame, options: GlobeLightsOptions): void` — [src](../../packages/renderer/src/draw/globe.ts#L706)
-- `function fillCap(frame: Frame, view: GlobeView, dir: Vec3, band: CapBand): void` — [src](../../packages/renderer/src/draw/globe.ts#L426)
-- `interface GlobeArc` — [src](../../packages/renderer/src/draw/globe.ts#L21)
-- `interface GlobeDayNight` — [src](../../packages/renderer/src/draw/globe.ts#L45)
-- `interface GlobeDrawOptions` — [src](../../packages/renderer/src/draw/globe.ts#L725)
-- `interface GlobeLightsOptions` — [src](../../packages/renderer/src/draw/globe.ts#L700)
-- `interface GlobePoint` — [src](../../packages/renderer/src/draw/globe.ts#L36)
-- `interface GlobePointGlow` — [src](../../packages/renderer/src/draw/globe.ts#L29)
-- `interface GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L62)
-- `interface GlobeViewOptions` — [src](../../packages/renderer/src/draw/globe.ts#L53)
-- `type GlobeWorld` — [src](../../packages/renderer/src/draw/globe.ts#L15)
-- `function isFeatureCollection(world: GlobeWorld): world is GeoJSONFeatureCollection` — [src](../../packages/renderer/src/draw/globe.ts#L17)
-- `function projectGlobe(lonLat: LonLat, view: GlobeView): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L104)
-- `function resolveGlobeView(frame: Frame, options: GlobeViewOptions = {}): GlobeView` — [src](../../packages/renderer/src/draw/globe.ts#L70)
-- `function viewToScreen(point: Vec3, view: GlobeView): Vec2` — [src](../../packages/renderer/src/draw/globe.ts#L98)
-- `function viewVector(lon: number, lat: number, center: LonLat): Vec3` — [src](../../packages/renderer/src/draw/globe.ts#L82)
-- `function visibleRuns(points: readonly Vec3[]): number[][]` — [src](../../packages/renderer/src/draw/globe.ts#L352)
 
 ### `packages/renderer/src/draw/ground-labels.ts`
 
@@ -950,12 +929,10 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/terminator.ts`
 
-- `function drawTerminator(frame: Frame, options: TerminatorDrawOptions): void` — [src](../../packages/renderer/src/draw/terminator.ts#L128)
-- `function equationOfTime(day: number): number` — [src](../../packages/renderer/src/draw/terminator.ts#L27)
-- `function solarDeclination(day: number): number` — [src](../../packages/renderer/src/draw/terminator.ts#L23)
-- `function subsolarPoint(date: Date): LonLat` — [src](../../packages/renderer/src/draw/terminator.ts#L41)
-- `function terminatorDate(at: string, time: number, speed: number): Date` — [src](../../packages/renderer/src/draw/terminator.ts#L48)
-- `interface TerminatorDrawOptions` — [src](../../packages/renderer/src/draw/terminator.ts#L112)
+- `function equationOfTime(day: number): number` — [src](../../packages/renderer/src/draw/terminator.ts#L12)
+- `function solarDeclination(day: number): number` — [src](../../packages/renderer/src/draw/terminator.ts#L8)
+- `function subsolarPoint(date: Date): LonLat` — [src](../../packages/renderer/src/draw/terminator.ts#L26)
+- `function terminatorDate(at: string, time: number, speed: number): Date` — [src](../../packages/renderer/src/draw/terminator.ts#L33)
 
 ### `packages/renderer/src/draw/text-fit.ts`
 
@@ -1059,15 +1036,6 @@ Entry: `packages/renderer/src/index.ts`
 - `function prism<K extends string = string>(options: PrismLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/extrude.ts#L80)
 - `type PrismLayerOptions` — [src](../../packages/renderer/src/layers/extrude.ts#L12)
 
-### `packages/renderer/src/layers/globe.ts`
-
-- `function globe<K extends string = string>(options: GlobeLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/globe.ts#L96)
-- `interface GlobeArcOptions` — [src](../../packages/renderer/src/layers/globe.ts#L31)
-- `interface GlobeLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L35)
-- `interface GlobeLightsLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L50)
-- `interface GlobeViewLayerOptions` — [src](../../packages/renderer/src/layers/globe.ts#L22)
-- `function lights<K extends string = string>( options: GlobeLightsLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/globe.ts#L116)
-
 ### `packages/renderer/src/layers/map.ts`
 
 - `function arrival<K extends string = string>( points: LonLat[], options: ArrivalLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/map.ts#L259)
@@ -1127,11 +1095,6 @@ Entry: `packages/renderer/src/index.ts`
 - `type RegionFillLayerOptions` — [src](../../packages/renderer/src/layers/region-fill.ts#L43)
 - `interface RegionFillOptions` — [src](../../packages/renderer/src/layers/region-fill.ts#L23)
 - `type RegionWipe` — [src](../../packages/renderer/src/layers/region-fill.ts#L21)
-
-### `packages/renderer/src/layers/terminator.ts`
-
-- `function terminator<K extends string = string>( options: TerminatorLayerOptions<K>): ElementLayer<K>` — [src](../../packages/renderer/src/layers/terminator.ts#L53)
-- `interface TerminatorLayerOptions` — [src](../../packages/renderer/src/layers/terminator.ts#L12)
 
 ### `packages/renderer/src/layers/transition.ts`
 
