@@ -57,7 +57,7 @@ function content(
       marker: { pin: pins.pinStyle },
       stop: {
         symbol: 'peak',
-        label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
+        label: { primary: '애기봉', secondary: 'Aegibong  204 m' },
         labelOptions: design.components.label,
         labelOffset: [0, -145],
       },

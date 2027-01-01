@@ -37,7 +37,7 @@ import {
 } from './fade.ts';
 
 const CLOSE_SPAN = 0.075;
-const WIDE_SPAN = 2.6;
+const WIDE_SPAN = 1.05;
 const REGION_SPAN = 0.2;
 const REGION_OVERSAMPLE = 0.3;
 const DETAIL_OVERSAMPLE = 1;
@@ -143,6 +143,7 @@ function buildTrip(design: DesignSystem, content: KtxContent): JourneySpec {
     color: amber,
     width: ktx.path.width,
     ...(ktx.path.casing === undefined ? {} : { casing: ktx.path.casing }),
+    ...(ktx.path.underlay === undefined ? {} : { underlay: ktx.path.underlay }),
     glow: false,
   };
   return {

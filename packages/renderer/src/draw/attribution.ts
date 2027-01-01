@@ -203,7 +203,7 @@ function creditStyle(frame: Frame, options: AttributionOptions): TextStyle {
     fontFamily: defaults.fontFamily,
     fontWeight: defaults.fontWeight,
     color: options.color ?? defaults.color,
-    alpha: options.alpha ?? 0.9,
+    alpha: options.alpha ?? creditRole(frame).alpha ?? 0.9,
   };
   if (outlineWidth > 0) {
     style.strokeColor = options.outlineColor ?? frame.theme.background;

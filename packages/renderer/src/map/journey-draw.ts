@@ -292,6 +292,18 @@ function stopVisible(entry: StopEntry): boolean {
   return entry.ctx.arrived || entry.showBeforeArrival;
 }
 
+const STOP_EDGE_MARGIN = 150;
+
+function stopEdgeAlpha(frame: Frame, camera: Camera, location: LonLat): number {
+  const [x, y] = frame.screen(location, camera);
+  const distance = Math.min(x, y, frame.width - x, frame.height - y);
+  if (distance <= 0) {
+    return 0;
+  }
+  const t = Math.min(1, distance / STOP_EDGE_MARGIN);
+  return t * t * (3 - 2 * t);
+}
+
 export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
   const state = resolveJourney(spec, frame.time, frame.markers);
   const draw: JourneyDraw = {
@@ -303,6 +315,9 @@ export function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult {
     drawLegPath(draw, entry);
   }
   const entries = collectStopEntries(draw, spec, state);
+  for (const entry of entries) {
+    entry.ctx.alpha *= stopEdgeAlpha(frame, entry.ctx.camera, entry.ctx.location);
+  }
   const anchors = entries.map(({ ctx }) => frame.screen(ctx.location, ctx.camera));
   const at = drawTraveller(draw, state);
   entries.forEach((entry) => {
@@ -373,12 +388,14 @@ function drawOneVia(draw: JourneyDraw, entry: ResolvedJourneyLeg, via: JourneyVi
   if (alpha <= 0.02) {
     return;
   }
+  const location = pointAlongRoute(entry.leg.points, via.fraction);
+  const edge = stopEdgeAlpha(draw.frame, draw.camera, location);
   const ctx: StopDrawContext = {
     frame: draw.frame,
     camera: draw.camera,
-    location: pointAlongRoute(entry.leg.points, via.fraction),
+    location,
     stop: via,
-    alpha: draw.alpha * alpha,
+    alpha: draw.alpha * alpha * edge,
     arrived: draw.frame.time >= pass,
     labelAlpha: 1,
     role: 'via',

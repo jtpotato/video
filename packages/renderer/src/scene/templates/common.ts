@@ -43,7 +43,7 @@ export function creditAttribution(
     ...(options.margin === undefined ? {} : { margin: options.margin }),
     fontSize: design.type.role.credit.fontSize ?? 24,
     color: resolveColour(design, 'credit'),
-    alpha: options.alpha ?? 1,
+    ...(options.alpha === undefined ? {} : { alpha: options.alpha }),
   };
   const entry = creditEntry(slots.credit);
   return entry === undefined ? attribution : [entry, attribution];
