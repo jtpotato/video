@@ -345,8 +345,9 @@ video/
 │       │   │   ├── preview-actions.ts           # Browser preview Render/Still actions: dev-server render progress, cancel, and result links
 │       │   │   ├── preview-open.ts              # Dev preview endpoint that opens the active scene's entry file in VS Code
 │       │   │   ├── preview-render.ts            # Dev preview render jobs: spawn the CLI, track progress, and serve the resulting MP4
-│       │   │   ├── preview-styles.ts            # Shared stylesheet for preview chrome (scene tabs, transport bar, markers, readouts)
-│       │   │   ├── preview.ts                   # Interactive browser preview: scrub, step, marker buttons, audio sync, scene switcher
+│       │   │   ├── preview-styles.ts            # Shared stylesheet for preview chrome (transport, timeline tracks, actions, diagnostics)
+│       │   │   ├── preview-ui.ts                # Preact preview chrome: transport, timeline tracks, render and editor actions
+│       │   │   ├── preview.ts                   # Interactive browser preview: scrub, step, timeline tracks, scene switcher
 │       │   │   ├── refresh.ts                   # Refresh stale video data caches by re-running scene loaders in a fresh Bun process
 │       │   │   ├── render.ts                    # Browser-host video and GIF export entry points
 │       │   │   ├── scenes.ts                    # Load a video project's scene registry (scenes.json) for preview and CLI hosts

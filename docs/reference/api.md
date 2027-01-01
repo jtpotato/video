@@ -1524,18 +1524,18 @@ Entry: `packages/renderer/src/host/preview.ts`
 
 ### `packages/renderer/src/host/preview.ts`
 
-- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L84)
-- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L49)
+- `function formatFpsReadout(sample: FpsSample | undefined): string` — [src](../../packages/renderer/src/host/preview.ts#L92)
+- `class FpsMeter` — [src](../../packages/renderer/src/host/preview.ts#L57)
   - `record(now: number, drawMs: number): FpsSample | undefined`
   - `reset(): void`
-- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L42)
-- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L902)
-- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L1095)
-- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L22)
-- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L14)
-- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L26)
-- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L36)
-- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L32)
+- `interface FpsSample` — [src](../../packages/renderer/src/host/preview.ts#L50)
+- `function mountPreview( canvas: HTMLCanvasElement, video: VideoSpec, options: PreviewOptions = {}): PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L560)
+- `function mountPreviewScenes( canvas: HTMLCanvasElement, scenes: PreviewScene[], options: PreviewScenesOptions = {}): PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L704)
+- `interface PreviewHandle` — [src](../../packages/renderer/src/host/preview.ts#L30)
+- `interface PreviewOptions` — [src](../../packages/renderer/src/host/preview.ts#L20)
+- `interface PreviewScene` — [src](../../packages/renderer/src/host/preview.ts#L34)
+- `interface PreviewScenesHandle` — [src](../../packages/renderer/src/host/preview.ts#L44)
+- `interface PreviewScenesOptions` — [src](../../packages/renderer/src/host/preview.ts#L40)
 
 ## `@video/renderer/render`
 
