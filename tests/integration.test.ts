@@ -242,7 +242,7 @@ const SOUTH_KOREA_CASES: SceneCase[] = [
     scene: walkScene,
     data: southKoreaFixtures.walk,
     time: (spec) => at(spec, 'walkArrives') + 0.6,
-    labels: ['별내별가람', '애기봉', 'Aegibong · 204 m'],
+    labels: ['별내별가람', '애기봉', 'Aegibong  204 m'],
   },
   {
     name: 'flights',
@@ -263,7 +263,7 @@ const SOUTH_KOREA_CASES: SceneCase[] = [
     scene: geologyScene,
     data: southKoreaFixtures.geology,
     time: (spec) => at(spec, 'gwanaksan') + 1.5,
-    labels: ['관악산', 'Gwanaksan · 629 m', 'Bedrock geology', 'KIGAM'],
+    labels: ['관악산', 'Gwanaksan  629 m', 'Bedrock geology', 'KIGAM'],
   },
 ];
 

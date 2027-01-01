@@ -33,7 +33,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/legend-card.ts`
 
-- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L160)
+- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L172)
 - `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L17)
 - `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L19)
 - `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L11)
@@ -1208,7 +1208,7 @@ Entry: `packages/renderer/src/index.ts`
 
 - `function arrivalLeg(options: ArrivalLegOptions): JourneyLeg` — [src](../../packages/renderer/src/map/journey-draw.ts#L43)
 - `interface ArrivalLegOptions` — [src](../../packages/renderer/src/map/journey-draw.ts#L31)
-- `function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult` — [src](../../packages/renderer/src/map/journey-draw.ts#L295)
+- `function drawJourney(frame: Frame, spec: JourneyOptions): JourneyResult` — [src](../../packages/renderer/src/map/journey-draw.ts#L307)
 - `interface JourneyResult` — [src](../../packages/renderer/src/map/journey-draw.ts#L55)
 
 ### `packages/renderer/src/map/journey-spec.ts`
@@ -1465,7 +1465,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 
-- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L277)
+- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L278)
 - `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L98)
 - `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L81)
 - `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L75)
