@@ -10,6 +10,7 @@ import {
   mergeMarkers,
   type TimedLayer,
 } from '../core/timeline.ts';
+import type { RouteCurve } from './geodesic.ts';
 import { auditJourney } from './journey-audit.ts';
 import {
   type JourneyInput,
@@ -92,12 +93,14 @@ function spanAt(options: JourneyCameraOptions, context: JourneySpanContext): Jou
   return span as JourneySpan;
 }
 
-function followCenter(points: LonLat[], fraction: number, lookAhead: number, lead: number): LonLat {
-  const at = pointAlongRoute(points, fraction) ?? points[0] ?? [0, 0];
+function followCenter(leg: JourneyLeg, fraction: number, lookAhead: number, lead: number): LonLat {
+  const points = leg.points;
+  const curve: RouteCurve | undefined = leg.path === false ? undefined : leg.path?.curve;
+  const at = pointAlongRoute(points, fraction, curve) ?? points[0] ?? [0, 0];
   if (lookAhead <= 0) {
     return at;
   }
-  const ahead = pointAlongRoute(points, Math.min(1, fraction + lookAhead));
+  const ahead = pointAlongRoute(points, Math.min(1, fraction + lookAhead), curve);
   if (!ahead) {
     return at;
   }
@@ -112,7 +115,7 @@ function legFollowCamera(
 ): Camera {
   const lookAhead = options.lookAhead ?? 0;
   const lead = options.lead ?? (lookAhead > 0 ? 0.6 : 0);
-  const center = followCenter(entry.leg.points, entry.fraction, lookAhead, lead);
+  const center = followCenter(entry.leg, entry.fraction, lookAhead, lead);
   const context: JourneySpanContext = {
     progress: entry.progress,
     raw: entry.raw,

@@ -14,6 +14,7 @@ import {
 } from '../draw/place-label.ts';
 import { strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
+import { curveRoute, type RouteCurve } from './geodesic.ts';
 import {
   cachedPolylinePath,
   cachedWorldGeometry,
@@ -502,21 +503,23 @@ export interface RouteOptions {
   alpha?: number;
   lineDash?: number[];
   head?: boolean;
+  curve?: RouteCurve;
 }
 
-export function pointAlongRoute(points: LonLat[], progress: number): LonLat {
-  if (points.length === 0) {
+export function pointAlongRoute(points: LonLat[], progress: number, curve?: RouteCurve): LonLat {
+  const route = curveRoute(points, curve);
+  if (route.length === 0) {
     return [0, 0];
   }
-  if (points.length === 1 || progress <= 0) {
-    return points[0]!;
+  if (route.length === 1 || progress <= 0) {
+    return route[0]!;
   }
   if (progress >= 1) {
-    return points[points.length - 1]!;
+    return route[route.length - 1]!;
   }
-  const geometry = cachedWorldGeometry(points);
+  const geometry = cachedWorldGeometry(route);
   const sample = sampleAtLength(geometry.world, geometry.lengths, progress * geometry.total);
-  return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
+  return sample ? worldToLonLat(sample.at) : route[route.length - 1]!;
 }
 
 interface RouteStroke {
@@ -584,12 +587,13 @@ export function drawRoute(frame: Frame, options: RouteOptions): void {
   }
   const camera = options.camera ?? frame.camera;
   const progress = options.progress ?? 1;
-  const visible = trimmedScreenPolyline(options.points, frame, camera, progress);
+  const route = curveRoute(options.points, options.curve);
+  const visible = trimmedScreenPolyline(route, frame, camera, progress);
   if (visible.length < 2) {
     return;
   }
   const scale = mapScale(camera);
-  const path = cachedPolylinePath({ points: options.points, frame, camera, progress, visible });
+  const path = cachedPolylinePath({ points: route, frame, camera, progress, visible });
   frame.withAlpha(options.alpha ?? 1, () => {
     drawRouteStroke({
       frame,

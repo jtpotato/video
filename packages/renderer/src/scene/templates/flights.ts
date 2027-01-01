@@ -102,6 +102,7 @@ function buildTrip(design: DesignSystem, content: FlightsContent): JourneySpec {
     width: flightPath.width,
     ...(flightPath.casing === undefined ? {} : { casing: flightPath.casing }),
     glow: false,
+    curve: 'greatCircle' as const,
   };
   return {
     legs: content.legs.map((leg) => ({

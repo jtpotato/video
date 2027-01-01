@@ -3,6 +3,7 @@
 import { clamp01, type Easing, MOTION_EASE } from '../core/animation.ts';
 import type { Camera } from '../core/camera.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from '../core/timeline.ts';
+import { curveRoute, type RouteCurve } from './geodesic.ts';
 import { cachedWorldGeometry } from './geometry-cache.ts';
 import type { PinStyle } from './overlay.ts';
 import { sampleAtLength } from './path.ts';
@@ -169,19 +170,24 @@ interface TimingWindow {
   raw: number;
 }
 
-function pointAlong(points: readonly LonLat[], progress: number): LonLat {
-  if (points.length === 0) {
+function legCurve(leg: JourneyLeg): RouteCurve | undefined {
+  return leg.path === false ? undefined : leg.path?.curve;
+}
+
+function pointAlong(points: readonly LonLat[], progress: number, curve?: RouteCurve): LonLat {
+  const route = curveRoute(points, curve);
+  if (route.length === 0) {
     return [0, 0];
   }
-  if (points.length === 1 || progress <= 0) {
-    return points[0]!;
+  if (route.length === 1 || progress <= 0) {
+    return route[0]!;
   }
   if (progress >= 1) {
-    return points[points.length - 1]!;
+    return route[route.length - 1]!;
   }
-  const geometry = cachedWorldGeometry(points);
+  const geometry = cachedWorldGeometry(route);
   const sample = sampleAtLength(geometry.world, geometry.lengths, progress * geometry.total);
-  return sample ? worldToLonLat(sample.at) : points[points.length - 1]!;
+  return sample ? worldToLonLat(sample.at) : route[route.length - 1]!;
 }
 
 function resolvedLeg(
@@ -302,7 +308,9 @@ function journeyLocation(
   spec: JourneySpec,
 ): LonLat | undefined {
   const active = legs[index];
-  return active ? pointAlong(active.leg.points, active.fraction) : spec.legs[0]?.points[0];
+  return active
+    ? pointAlong(active.leg.points, active.fraction, legCurve(active.leg))
+    : spec.legs[0]?.points[0];
 }
 
 function resolveProgressJourney(spec: JourneySpec, time: number): ResolvedJourney {
