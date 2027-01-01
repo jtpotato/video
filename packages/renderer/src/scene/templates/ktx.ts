@@ -37,7 +37,10 @@ import {
 } from './fade.ts';
 
 const CLOSE_SPAN = 0.075;
-const WIDE_SPAN = 1.05;
+const WIDE_SPAN = 2.6;
+const COAST_WIDTH = 1.6;
+const BORDER_WIDTH = 1.4;
+const BORDER_ALPHA = 0.7;
 const REGION_SPAN = 0.2;
 const REGION_OVERSAMPLE = 0.3;
 const DETAIL_OVERSAMPLE = 1;
@@ -275,6 +278,22 @@ function followCamera(trip: JourneySpec) {
   });
 }
 
+function worldBase(design: DesignSystem, content: KtxContent) {
+  return worldLayer(content.world, {
+    grid: { step: 1, alpha: 0.45, labels: false },
+    land: {
+      fill: resolveColour(design, 'land'),
+      stroke: resolveColour(design, 'border'),
+      width: COAST_WIDTH,
+    },
+    borders: {
+      stroke: resolveColour(design, 'border'),
+      width: BORDER_WIDTH,
+      alpha: BORDER_ALPHA,
+    },
+  });
+}
+
 export function compileKtx<K extends string>(input: KtxCompileInput<K>) {
   const { name, design, width, height, fps, duration, beats, content, slots, template } = input;
   const viewport: Size = { width, height };
@@ -306,7 +325,7 @@ export function compileKtx<K extends string>(input: KtxCompileInput<K>) {
     camera: (frame: Frame) => lensMapCamera(follow(frame), design, viewport),
     render: [
       (frame) => frame.clear(frame.theme.water),
-      worldLayer(content.world, { grid: { step: 1, alpha: 0.45, labels: false } }),
+      worldBase(design, content),
       basemap,
       journey,
       labels,

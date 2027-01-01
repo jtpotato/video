@@ -1465,14 +1465,14 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 
-- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L278)
-- `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L98)
-- `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L81)
-- `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L75)
-- `interface KtxScaleContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L70)
-- `interface KtxStopContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L62)
-- `interface KtxTemplate` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L93)
-- `interface KtxViaContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L66)
+- `function compileKtx<K extends string>(input: KtxCompileInput<K>)` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L297)
+- `interface KtxCompileInput` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L101)
+- `interface KtxContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L84)
+- `interface KtxPlaceContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L78)
+- `interface KtxScaleContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L73)
+- `interface KtxStopContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L65)
+- `interface KtxTemplate` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L96)
+- `interface KtxViaContent` — [src](../../packages/renderer/src/scene/templates/ktx.ts#L69)
 
 ### `packages/renderer/src/scene/templates/route.ts`
 
