@@ -96,6 +96,14 @@ export function drawMarker(frame: Frame, options: MarkerOptions): Vec2 {
     });
     drawMarkerLabel(frame, at, options, scale);
   });
+  frame.recordFootprint({
+    x: at[0] - radius,
+    y: at[1] - radius,
+    width: radius * 2,
+    height: radius * 2,
+    role: 'marker',
+    anchor: at,
+  });
   return at;
 }
 
@@ -334,6 +342,20 @@ function drawPinLabel(frame: Frame, at: Vec2, height: number, options: PinOption
   });
 }
 
+function recordPinFootprint(frame: Frame, at: Vec2, height: number): void {
+  if (!(height > 0)) {
+    return;
+  }
+  frame.recordFootprint({
+    x: at[0] - height / 2,
+    y: at[1] - height,
+    width: height,
+    height,
+    role: 'pin',
+    anchor: at,
+  });
+}
+
 export function drawPin(frame: Frame, options: PinOptions): Vec2 {
   const camera = options.camera ?? frame.camera;
   const origin = locationToScreen(options.location, frame, camera);
@@ -350,6 +372,7 @@ export function drawPin(frame: Frame, options: PinOptions): Vec2 {
     drawPinBody(frame, at, height, options);
     drawPinLabel(frame, at, height, options);
   });
+  recordPinFootprint(frame, at, height);
   return at;
 }
 

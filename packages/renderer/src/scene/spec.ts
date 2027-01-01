@@ -4,7 +4,8 @@ import type { MarkerSource } from '../core/timeline.ts';
 import type { VideoSpec } from '../core/video.ts';
 import { video } from '../core/video.ts';
 import type { DesignSystem } from '../design/types.ts';
-import type { CreditSlots, HudSlot, RouteSlots, SlotKind, SlotName } from './slots.ts';
+import type { CreditSlots, HudSlot, SlotKind, SlotName } from './slots.ts';
+import { SLOT_NAMES } from './slots.ts';
 import { durationSeconds } from './templates/common.ts';
 import { compileFlights, type FlightsContent, type FlightsTemplate } from './templates/flights.ts';
 import { compileGeology, type GeologyContent, type GeologyTemplate } from './templates/geology.ts';
@@ -41,7 +42,7 @@ interface FilmCommon {
 export interface RouteFilmSpec extends FilmCommon {
   readonly camera: readonly FilmCameraKey[];
   readonly content: RouteContent;
-  readonly slots?: RouteSlots;
+  readonly slots?: CreditSlots;
   readonly template: RouteTemplate;
 }
 
@@ -76,27 +77,44 @@ export type FilmSpec =
 type TemplateKind = FilmSpec['template']['kind'];
 
 const ALLOWED_SLOT_KINDS: Readonly<Record<TemplateKind, readonly SlotKind[]>> = {
-  route: ['title', 'credit'],
+  route: ['credit'],
   walk: ['credit'],
   flights: ['credit'],
   ktx: ['credit'],
   geology: ['credit'],
 };
 
-function validateSlots(
-  design: DesignSystem,
-  kind: TemplateKind,
+function slotEntries(
   slots: Partial<Record<SlotName, HudSlot>>,
-): void {
+  listForm: boolean,
+): [string, HudSlot | undefined][] {
+  if (!listForm) {
+    return Object.entries(slots);
+  }
+  return (slots as unknown as (HudSlot | undefined)[]).map((slot, index) => [String(index), slot]);
+}
+
+function validateSlots(kind: TemplateKind, slots: Partial<Record<SlotName, HudSlot>>): void {
   const allowed = ALLOWED_SLOT_KINDS[kind];
-  for (const [slotName, slot] of Object.entries(slots)) {
+  const listForm = Array.isArray(slots);
+  const seenKinds = new Set<string>();
+  for (const [slotName, slot] of slotEntries(slots, listForm)) {
     if (slot === undefined) {
       continue;
+    }
+    if (!listForm && !(SLOT_NAMES as readonly string[]).includes(slotName)) {
+      throw new Error(`Unknown slot "${slotName}"`);
     }
     if (!allowed.includes(slot.kind)) {
       throw new Error(
         `Template "${kind}" does not render slot kind "${slot.kind}" at "${slotName}"`,
       );
+    }
+    if (listForm) {
+      if (seenKinds.has(slot.kind)) {
+        throw new Error(`Duplicate slot kind "${slot.kind}"`);
+      }
+      seenKinds.add(slot.kind);
     }
   }
 }
@@ -124,7 +142,7 @@ function routeFilm(spec: RouteFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
     beats: spec.beats,
     camera: spec.camera,
     content: spec.content,
-    slots: base.slots as RouteSlots,
+    slots: base.slots as CreditSlots,
     template: spec.template,
   });
   return video({
@@ -204,7 +222,7 @@ function geologyFilm(spec: GeologyFilmSpec, base: FilmBase): WithDesign<VideoSpe
 
 export function film(spec: FilmSpec): WithDesign<VideoSpec> {
   const base = baseFor(spec);
-  validateSlots(spec.design, spec.template.kind, base.slots);
+  validateSlots(spec.template.kind, base.slots);
   switch (spec.template.kind) {
     case 'route':
       return routeFilm(spec as RouteFilmSpec, base);

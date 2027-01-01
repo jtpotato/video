@@ -17,7 +17,7 @@ import { isWorldLabel } from '../draw/place-label.ts';
 import { applyShapeStyle, strokePolyline } from '../draw/shapes.ts';
 import type { TextStyle } from '../draw/text.ts';
 import { printStationStyle } from '../draw/theme.ts';
-import { mapLabelFootprint } from '../scene/ledger.ts';
+import { type LayoutFootprint, mapLabelFootprint } from '../scene/ledger.ts';
 import {
   cachedPolylinePath,
   cachedTieSegments,
@@ -275,7 +275,7 @@ function codeChipOptions(style: CodeChipStyle): FitBoxOptions {
   };
 }
 
-function drawCodeBadge(frame: Frame, draw: StationDraw): void {
+function drawCodeBadge(frame: Frame, draw: StationDraw): LayoutFootprint {
   const { at, radius, color, options, scale } = draw;
   const style = codeChipStyle(frame, options, color, scale);
   const content: FitBoxLine = {
@@ -289,12 +289,10 @@ function drawCodeBadge(frame: Frame, draw: StationDraw): void {
   };
   const fitOptions = codeChipOptions(style);
   const layout = measureFitBox(frame, content, fitOptions);
-  drawFitBox(
-    frame,
-    [at[0] + radius * 0.7, at[1] - radius * 0.7 - layout.height],
-    content,
-    fitOptions,
-  );
+  const x = at[0] + radius * 0.7;
+  const y = at[1] - radius * 0.7 - layout.height;
+  drawFitBox(frame, [x, y], content, fitOptions);
+  return { x, y, width: layout.width, height: layout.height, role: 'chip' };
 }
 
 export type StationLabel = StopLabel;
@@ -426,52 +424,29 @@ export function drawStation(frame: Frame, options: StationOptions): Vec2 {
   const scale = world ? frame.mapLabelScale(0, resolved.referenceZoom, camera) : mapScale(camera);
   const radius = (resolved.radius ?? 13) * scale;
   const draw: StationDraw = { at, radius, color, options: resolved, scale };
+  let codeRect: LayoutFootprint | undefined;
   frame.withAlpha(resolved.alpha ?? 1, () => {
     if (resolved.pulse !== undefined) {
       drawStationPulse(frame, draw, resolved.pulse);
     }
     drawStationCore(frame, draw);
     if (resolved.code) {
-      drawCodeBadge(frame, draw);
+      codeRect = drawCodeBadge(frame, draw);
     }
     drawStationLabel(frame, resolved, at, scale);
   });
-  return at;
-}
-
-interface TrainBody {
-  length: number;
-  width: number;
-  cars: number;
-  color: string;
-  glow: number;
-}
-
-function drawTrainBody(frame: Frame, body: TrainBody): void {
-  const { length, width, cars, color, glow } = body;
-  const halfL = length / 2;
-  const halfW = width / 2;
-  const ink = 'rgba(92, 78, 64, 0.9)';
-  frame.roundedRect([-halfL, -halfW, length, width], width * 0.3, {
-    fill: '#fffcf6',
-    stroke: ink,
-    lineWidth: 2,
-    ...(glow > 0 ? { shadowColor: color, shadowBlur: glow } : {}),
+  frame.recordFootprint({
+    x: at[0] - radius,
+    y: at[1] - radius,
+    width: radius * 2,
+    height: radius * 2,
+    role: 'marker',
+    anchor: at,
   });
-  frame.roundedRect([-halfL + 12, -width * 0.17, length - 26, width * 0.34], width * 0.12, {
-    fill: color,
-    alpha: 0.95,
-  });
-  for (let i = 1; i < cars; i++) {
-    const x = -halfL + (length * i) / cars;
-    frame.line([x, -halfW + 3], [x, halfW - 3], { stroke: ink, lineWidth: 1.25, alpha: 0.55 });
+  if (codeRect !== undefined) {
+    frame.recordFootprint(codeRect);
   }
-  frame.roundedRect([halfL - 19, -halfW + 5, 9, width - 10], 3, {
-    fill: ink,
-    alpha: 0.85,
-  });
-  frame.circle([halfL - 5, -halfW + 6], 2.5, { fill: '#ffe7a8' });
-  frame.circle([halfL - 5, halfW - 6], 2.5, { fill: '#ffe7a8' });
+  return at;
 }
 
 export interface TrainOptions {
@@ -479,21 +454,8 @@ export interface TrainOptions {
   camera?: Camera;
   progress: number;
   color?: string;
-  length?: number;
-  width?: number;
-  cars?: number;
   alpha?: number;
   glow?: number;
-}
-
-function resolveTrainBody(frame: Frame, options: TrainOptions): TrainBody {
-  return {
-    length: options.length ?? 96,
-    width: options.width ?? 32,
-    cars: Math.max(1, options.cars ?? 2),
-    color: options.color ?? frame.theme.accent,
-    glow: options.glow ?? 0,
-  };
 }
 
 function sampleScreenPath(
@@ -519,22 +481,47 @@ function sampleScreenPath(
   return { at, angle: Math.atan2(ahead[1] - at[1], ahead[0] - at[0]) };
 }
 
+function drawTrainGlyph(frame: Frame, at: Vec2, s: number, colors: BusGlyphColors): void {
+  const [x, y] = at;
+  const { body, windows } = colors;
+  frame.roundedRect([x - s * 0.54, y - s * 0.68, s * 1.08, s * 1.2], s * 0.24, { fill: body });
+  frame.roundedRect([x - s * 0.4, y - s * 0.52, s * 0.8, s * 0.4], s * 0.08, {
+    fill: windows,
+  });
+  frame.circle([x - s * 0.3, y + s * 0.36], s * 0.1, { fill: windows });
+  frame.circle([x + s * 0.3, y + s * 0.36], s * 0.1, { fill: windows });
+  frame.line([x - s * 0.42, y + s * 0.6], [x + s * 0.42, y + s * 0.6], {
+    stroke: windows,
+    lineWidth: s * 0.12,
+  });
+}
+
 export function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined {
   const camera = options.camera ?? frame.camera;
   const sample = sampleScreenPath(options.points, options.progress, frame, camera);
   if (!sample) {
     return undefined;
   }
-  const scale = mapScale(camera);
-  const body = resolveTrainBody(frame, options);
+  const color = options.color ?? frame.theme.accent;
+  const half = 23 * mapScale(camera);
   frame.withAlpha(options.alpha ?? 1, () => {
-    const { ctx } = frame;
-    ctx.save();
-    ctx.translate(sample.at[0], sample.at[1]);
-    ctx.rotate(sample.angle);
-    ctx.scale(scale, scale);
-    drawTrainBody(frame, body);
-    ctx.restore();
+    frame.circle(sample.at, half, {
+      fill: frame.theme.background,
+      stroke: color,
+      lineWidth: Math.max(3, half * 0.18),
+    });
+    drawTrainGlyph(frame, sample.at, half * 0.6, {
+      body: color,
+      windows: frame.theme.background,
+    });
+  });
+  frame.recordFootprint({
+    x: sample.at[0] - half,
+    y: sample.at[1] - half,
+    width: half * 2,
+    height: half * 2,
+    role: 'pin',
+    anchor: sample.at,
   });
   return sample.at;
 }
@@ -612,6 +599,15 @@ function drawBusStopBadge(frame: Frame, at: Vec2, options: BusOptions, scale: nu
   const half = ((options.size ?? 28) / 2) * scale;
   const [x, y] = at;
   const pad = 3 * scale;
+  const side = half + pad;
+  frame.recordFootprint({
+    x: x - side,
+    y: y - side,
+    width: side * 2,
+    height: side * 2,
+    role: 'marker',
+    anchor: at,
+  });
   frame.withAlpha(options.alpha ?? 1, () => {
     if (options.pulse !== undefined) {
       drawBusBurst(frame, { at, radius: half * 1.5, color, pulse: options.pulse, scale });

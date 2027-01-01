@@ -80,7 +80,7 @@ export const stationChip: Component<StationChipProps> = ({ frame, design }, prop
     const x = props.at?.[0] ?? (frame.width - layout.width) / 2;
     const y = props.at?.[1] ?? (frame.height - layout.height) / 2;
     drawFitBox(frame, [x, y], content, style.options);
-    footprint = { x, y, width: layout.width, height: layout.height, role: 'map' };
+    footprint = { x, y, width: layout.width, height: layout.height, role: 'chip' };
   });
   return footprint;
 };

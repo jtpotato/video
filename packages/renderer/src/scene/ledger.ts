@@ -3,7 +3,18 @@
 import type { Size } from '../core/camera.ts';
 
 export type LayoutFootprintRole =
-  'title' | 'label' | 'callout' | 'legend' | 'pill' | 'credit' | 'map' | 'map-label' | 'other';
+  | 'title'
+  | 'label'
+  | 'callout'
+  | 'legend'
+  | 'pill'
+  | 'credit'
+  | 'map'
+  | 'map-label'
+  | 'pin'
+  | 'marker'
+  | 'chip'
+  | 'other';
 
 export interface LayoutFootprint {
   readonly x: number;
@@ -15,7 +26,7 @@ export interface LayoutFootprint {
 }
 
 export function isHudLayoutFootprint(footprint: LayoutFootprint): boolean {
-  return footprint.role !== 'map';
+  return !['map', 'pin', 'marker', 'chip'].includes(footprint.role);
 }
 
 export function formatLayoutFootprint(footprint: LayoutFootprint): string {
@@ -77,6 +88,28 @@ export function overlappingLayoutFootprints(
 
 const PIN_CLEARANCE = 8;
 
+function rectsOverlap(a: LayoutFootprint, b: LayoutFootprint, clearance: number): boolean {
+  const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) + clearance;
+  const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) + clearance;
+  return overlapX > 0.5 && overlapY > 0.5;
+}
+
+function pinClearanceIssues(footprints: readonly LayoutFootprint[]): string[] {
+  const labels = footprints.filter((footprint) => footprint.role === 'map-label');
+  const pins = footprints.filter((footprint) => footprint.role === 'pin');
+  const issues: string[] = [];
+  for (const label of labels) {
+    for (const pin of pins) {
+      if (rectsOverlap(label, pin, 0)) {
+        issues.push(
+          `map-label overlaps pin: ${formatLayoutFootprint(label)} and ${formatLayoutFootprint(pin)}`,
+        );
+      }
+    }
+  }
+  return issues;
+}
+
 function anchorCovered(footprint: LayoutFootprint): boolean {
   if (footprint.anchor === undefined) {
     return false;
@@ -128,5 +161,6 @@ export function layoutIssues(
       `map-label covers its own pin/stop: ${formatLayoutFootprint(footprint)} anchor ${footprint.anchor}`,
     );
   }
+  issues.push(...pinClearanceIssues(footprints));
   return issues;
 }

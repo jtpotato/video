@@ -16,7 +16,7 @@ export const placeLabel: Component<PlaceLabelProps> = ({ frame }, props) => {
   frame.screenSpace(() => {
     const layout = frame.placeLabel(props.at, props.label, props.options ?? {});
     if (layout !== undefined) {
-      rect = { ...layout, role: 'map' };
+      rect = { ...layout, role: 'map-label', anchor: props.at };
     }
   });
   return rect;
