@@ -25,9 +25,9 @@ regenerate with `bun run docs`.
 
 - `bun run verify [target...] [--changed [base]]` — the default gate: lint, typecheck,
   tests, then render smoke on affected scenes. CI runs cheap gates only (`ci:github`).
-- `bun run dev|still|render <project>` and `demo:dev|demo:still|demo:render [scene]` —
-  project workflow; root scripts touch only `videos.json`'s `active` projects unless
-  given a target or `--all`.
+- `bun run dev|still|render [target...]` — project workflow; a target is a video project
+  name or a demo scene name (`--demos` forces demos; `bun run list` prints both). With no
+  target, root scripts touch only `videos.json`'s `active` projects unless given `--all`.
 - `bun run data:fetch <project>` populates declared datasets; `data:status`, `data:adapt`,
   `data:clean`, `data:cache` manage caches. Renders read cache only.
 - `bun run bench --video <entry>` measures the browser host; run `bun run bench:suite`

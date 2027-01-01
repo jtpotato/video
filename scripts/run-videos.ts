@@ -103,7 +103,7 @@ function parseDemoScene(raw: string, scenes: Map<string, DemoScene>): string {
 
 function demoDevArgs(root: string, targets: string[], extraArgs: string[]): string[] {
   if (targets.length > 1) {
-    throw new Error('demo:dev accepts at most one scene');
+    throw new Error('dev accepts at most one demo scene');
   }
   if (targets.length === 0) {
     return [...extraArgs];
@@ -273,13 +273,47 @@ function selectTargets(options: TargetSelection): { selected: RunTarget[]; expli
   return { selected: active.map((project) => ({ project })), explicit: false };
 }
 
+export function demoTargets(
+  root: string,
+  targets: readonly string[],
+  projects: Map<string, VideoProject>,
+): boolean {
+  if (targets.length === 0 || !existsSync(resolve(demosDir(root), 'scenes.json'))) {
+    return false;
+  }
+  const demos = loadDemoScenes(root);
+  const kinds = targets.map((raw) => {
+    const normalized = raw.startsWith('@video/') ? raw.slice('@video/'.length) : raw;
+    if (projects.has(normalized)) {
+      return 'video';
+    }
+    return demos.has(raw) ? 'demo' : 'video';
+  });
+  if (kinds.includes('video') && kinds.includes('demo')) {
+    throw new Error('Cannot combine video project and demo scene targets');
+  }
+  return kinds.every((kind) => kind === 'demo');
+}
+
 export function planRuns(options: PlanOptions): PlannedRun[] {
-  const { root, action, targets, all = false, extraArgs = [], dir = 'videos' } = options;
+  const { root, targets, dir = 'videos' } = options;
   if (dir === 'demos') {
     return [planDemoRun(options)];
   }
-  const kind = KINDS[dir];
   const projects = loadVideoProjects(root, dir);
+  if (demoTargets(root, targets, projects)) {
+    return [planDemoRun({ ...options, dir: 'demos' })];
+  }
+  return planVideoRuns(options, dir, projects);
+}
+
+function planVideoRuns(
+  options: PlanOptions,
+  dir: ProjectDir,
+  projects: Map<string, VideoProject>,
+): PlannedRun[] {
+  const { root, action, targets, all = false, extraArgs = [] } = options;
+  const kind = KINDS[dir];
   const active = loadActiveVideos(root, projects, kind.config);
   const { selected, explicit } = selectTargets({ projects, active, targets, all, kind });
   const runs: PlannedRun[] = [];
@@ -457,10 +491,11 @@ function usage(): string {
     '       bun scripts/run-videos.ts --list [--demos]',
     '',
     '  action   project script to run (dev, still, render, verify, build)',
-    '  target   <project> (default: active videos in videos.json); with --demos, <scene> names',
-    '  --all    run every video project, or every demo scene',
-    '  --demos  target the demos project scenes (demos/scenes.json) instead of videos',
-    '  --list   print active video projects or demo scenes',
+    '  target   <project> from videos.json or <scene> from demos/scenes.json',
+    '           (default: active videos in videos.json; videos win name clashes)',
+    '  --all    run every video project, or every demo scene with --demos',
+    '  --demos  force the demos project scenes (demos/scenes.json)',
+    '  --list   print video projects and demo scenes (with --demos, demo scenes only)',
   ].join('\n');
 }
 
@@ -477,14 +512,7 @@ async function main(argv: string[]): Promise<number> {
   const dir = dirFor(args);
   const kind = KINDS[dir];
   if (args.list) {
-    if (dir === 'demos') {
-      const scenes = loadDemoScenes(ROOT);
-      console.log(scenes.size > 0 ? [...scenes.keys()].join('\n') : '(none)');
-      return 0;
-    }
-    const projects = loadVideoProjects(ROOT, dir);
-    const active = loadActiveVideos(ROOT, projects, kind.config);
-    console.log(active.length > 0 ? active.join('\n') : '(none)');
+    printList(args.demos);
     return 0;
   }
   if (!args.action) {
@@ -503,7 +531,27 @@ async function main(argv: string[]): Promise<number> {
     console.log(`No active ${kind.noun}s define "${args.action}" (see ${kind.config})`);
     return 0;
   }
-  return runPlans(runs, ROOT, args.action, dir);
+  const runDir: ProjectDir =
+    dir === 'demos' || demoTargets(ROOT, args.targets, loadVideoProjects(ROOT, 'videos'))
+      ? 'demos'
+      : 'videos';
+  return runPlans(runs, ROOT, args.action, runDir);
+}
+
+function printList(demosOnly: boolean): void {
+  if (!demosOnly) {
+    const projects = loadVideoProjects(ROOT, 'videos');
+    const active = new Set(loadActiveVideos(ROOT, projects));
+    console.log('Video projects:');
+    for (const name of projects.keys()) {
+      console.log(`  ${name}${active.has(name) ? '  (active)' : ''}`);
+    }
+  }
+  const scenes = loadDemoScenes(ROOT);
+  console.log('Demo scenes:');
+  for (const name of scenes.keys()) {
+    console.log(`  ${name}`);
+  }
 }
 
 if (import.meta.main) {

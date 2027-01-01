@@ -25,7 +25,7 @@ export const SMOKE_CLI_USAGE = [
   '       Targets are video project names, demo scene names, or entry.ts paths.',
   '       With no target, smokes the scenes affected by git changes vs base (upstream, origin/main, main, HEAD~1).',
   '       Library changes (packages/, scripts/, configs) smoke the representative demo scenes (city-sun, earth-at-night, quake-film, map-styles).',
-  '       --demos limits targets to demo scenes (demo:smoke and demo:verify are shortcuts for smoke/verify --demos).',
+  '       --demos limits targets to demo scenes from demos/scenes.json.',
   '       --audit runs the legacy verify rules (probe, sweep, contrast, labels, contact sheet).',
 ].join('\n');
 

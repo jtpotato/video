@@ -21,7 +21,7 @@ straight from `package.json`.
 | `typecheck` | Typecheck the whole workspace with TypeScript | `bun scripts/time.ts typecheck -- tsc --noEmit -p tsconfig.json` |
 | `test` | Run the full Bun test suite | `bun scripts/time.ts test -- bun test --parallel` |
 | `test:changed` | Run tests affected by uncommitted changes | `bun test --parallel --changed` |
-| `active` | List active video projects from videos.json | `bun scripts/run-videos.ts --list` |
+| `list` | List video projects (active marked) and demo scenes | `bun scripts/run-videos.ts --list` |
 | `build` | Build package dist bundles and active video previews | `bun scripts/time.ts build -- "bun --filter @video/renderer build && bun scripts/run-videos.ts build"` |
 | `build:renderer` | Build only the renderer and data packages | `bun --filter @video/renderer build && bun --filter @video/data build` |
 | `lint:renderer` | GitHub-tier lint: code, agents, and docs | `bun run --parallel lint:code:renderer lint:agents lint:rules lint:docs lint:shaders` |
@@ -39,18 +39,11 @@ straight from `package.json`.
 | `data:status` | Show dataset cache state, size, source, and attribution | `bun packages/data/src/host/cli.ts status` |
 | `data:clean` | Remove gitignored dataset caches under src/data/ (--store clears the shared store) | `bun packages/data/src/host/cli.ts clean` |
 | `data:cache` | Seed the shared data cache store from a checkout | `bun packages/data/src/host/cli.ts cache` |
-| `dev` | Serve a live browser preview for a project | `bun scripts/run-videos.ts dev` |
-| `still` | Render one PNG frame per scene | `bun scripts/run-videos.ts still` |
+| `dev` | Serve a live browser preview for a video project or demo scene | `bun scripts/run-videos.ts dev` |
+| `still` | Render one PNG frame per scene for a video project or demo scene | `bun scripts/run-videos.ts still` |
 | `specimen` | Render single design-system components to PNG specimens for design review | `bun scripts/specimen.ts` |
 | `smoke` | Fast render smoke for projects, demo scenes, or entry paths (no sweep or probe) | `bun scripts/time.ts smoke -- bun scripts/smoke.ts` |
 | `verify` | Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke | `bun scripts/time.ts verify -- bun scripts/verify.ts` |
-| `render` | Export every scene to MP4 | `bun scripts/run-videos.ts render` |
-| `demo:list` | List demo scenes from demos/scenes.json | `bun scripts/run-videos.ts --list --demos` |
-| `demo:cache` | Copy gitignored demo caches from the main checkout into this worktree (all demos or named ones) | `bun scripts/demo-cache.ts` |
-| `demo:dev` | Serve the live preview for the demos project (optionally starting on a scene) | `bun scripts/run-videos.ts dev --demos` |
-| `demo:still` | Render one PNG frame per demo scene | `bun scripts/run-videos.ts still --demos` |
-| `demo:smoke` | Shortcut for smoke --demos: fast render smoke for demo scenes (default: all active demos) | `bun scripts/time.ts demo:smoke -- bun scripts/smoke.ts --demos` |
-| `demo:verify` | Shortcut for verify --demos: fast render smoke for demo scenes (--audit runs legacy verify rules) | `bun scripts/time.ts demo:verify -- bun scripts/smoke.ts --demos` |
-| `demo:render` | Export every demo scene to MP4 | `bun scripts/run-videos.ts render --demos` |
+| `render` | Export every scene to MP4 for a video project or demo scene | `bun scripts/run-videos.ts render` |
 | `bench` | Benchmark renderer workloads and compare baselines | `bun packages/renderer/src/host/bench-cli.ts` |
 | `bench:suite` | Benchmark the representative heavy demos and enforce the 60 fps floor | `bun scripts/time.ts bench:suite -- bun scripts/bench-suite.ts` |

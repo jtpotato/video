@@ -40,16 +40,21 @@ bun run render south-korea      # export every scene to output/*.mp4
 
 Root commands act on the projects listed under `active` in [videos.json](videos.json).
 Pass a folder name to target any project, or `--all` for every project. The same
-commands take `--demos` for the marketing demo scenes in the single `demos/` project
-(`@video/demos`, registry in `demos/scenes.json`), so one preview server shows all nine:
+commands accept a demo scene name from `demos/scenes.json` (the single `demos/` project,
+`@video/demos`); video project names win if a name clashes, and `--demos` forces the
+demos project, so one preview server shows all nine:
 
 ```bash
-bun run demo:dev [scene]      # one preview server with every demo in the scene switcher
-bun run demo:still [scene]    # stills under demos/output/
-bun run demo:verify [scene]   # fast render smoke for demo scenes
-bun run demo:render [scene]   # demos/output/<scene>.mp4
-bun run demo:cache [demo]     # copy gitignored demo caches from the main checkout
+bun run list                    # video projects and demo scenes
+bun run dev hello               # one preview server with every demo in the scene switcher
+bun run still hello -- --still 3  # stills under demos/output/
+bun run verify hello            # fast render smoke for a demo scene
+bun run render hello            # demos/output/<scene>.mp4
+bun run smoke singapore hello   # render smoke for a video project and a demo scene
 ```
+
+Demo data caches live in the shared store at `~/.cache/video/data`; seed it with
+`bun run data:cache --from <checkout>` instead of copying per worktree.
 
 ### How a scene renders and where caches live
 
