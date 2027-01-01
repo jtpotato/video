@@ -28,6 +28,7 @@ export const tick: Component<TickProps> = ({ frame, design }, props) => {
     frame.text(props.label, x, y + LABEL_GAP * factor, {
       ...design.type.role.eyebrow,
       fontSize: (design.type.role.eyebrow.fontSize ?? 22) * factor,
+      align: 'left',
       baseline: 'top',
     });
   });
