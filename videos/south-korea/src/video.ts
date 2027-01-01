@@ -1,9 +1,9 @@
 /** @layout Arrival scene: Line 4 train pulling into ByeollaeByeolgaram station on a local OSM map */
 
 import {
-  componentsFor,
   arrivalLeg,
   type CameraKey,
+  componentsFor,
   defineScene,
   journeyLayer,
   loadPrintPinKit,

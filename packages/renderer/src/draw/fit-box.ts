@@ -70,7 +70,8 @@ function fittedLine(
   line: FitBoxLine,
   innerMaxWidth: number | undefined,
 ): { text: string; style: TextStyle } {
-  const style = resolveTextStyle(line.style);
+  const resolved = resolveTextStyle(line.style);
+  const style: TextStyle = { textRendering: 'geometricPrecision', ...resolved };
   if (innerMaxWidth === undefined) {
     return { text: line.text, style };
   }
@@ -128,7 +129,7 @@ function layoutLines(lines: MeasuredLine[], width: number, height: number): FitB
     placed.push({
       text: line.text,
       style: line.style,
-      x: width / 2 - line.ink.offsetX,
+      x: width / 2 - line.ink.offsetX - line.ink.advance / 2,
       baseline: cursor + line.ink.ascent,
       width: line.ink.width,
       ascent: line.ink.ascent,
@@ -191,7 +192,7 @@ function drawFitBoxLines(frame: Frame, layout: FitBoxLayout, at: Vec2): void {
   for (const line of layout.lines) {
     frame.text(line.text, at[0] + line.x, at[1] + line.baseline, {
       ...line.style,
-      align: 'center',
+      align: 'left',
       baseline: 'alphabetic',
     });
   }

@@ -1,6 +1,6 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
-import { componentsFor, type ComponentKit } from '../components/kit.ts';
+import { type ComponentKit, componentsFor } from '../components/kit.ts';
 import { printDesign } from '../design/print.ts';
 import type { DesignSystem } from '../design/types.ts';
 import {

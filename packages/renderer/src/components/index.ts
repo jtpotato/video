@@ -14,6 +14,7 @@ import { placeLabel } from './place-label.ts';
 import { stationChip } from './station-chip.ts';
 import { stationMarker } from './station-marker.ts';
 import { surveyGrid } from './survey-grid.ts';
+import { textLabel } from './text-label.ts';
 import { tick } from './tick.ts';
 import { titleBlock } from './title-block.ts';
 import { track } from './track.ts';
@@ -30,6 +31,7 @@ export * from './place-label.ts';
 export * from './station-chip.ts';
 export * from './station-marker.ts';
 export * from './survey-grid.ts';
+export * from './text-label.ts';
 export * from './tick.ts';
 export type { TitleBlockProps } from './title-block.ts';
 export type { TrackProps } from './track.ts';
@@ -139,7 +141,10 @@ function stationChipVariant(label: string, text: string, scale: number): Compone
   };
 }
 
-function pinVariant(label: string, spec: { scale: number; pulse?: number; glow?: boolean }): ComponentVariant {
+function pinVariant(
+  label: string,
+  spec: { scale: number; pulse?: number; glow?: boolean },
+): ComponentVariant {
   return {
     label,
     draw: ({ frame, design }, factor) => {
@@ -251,7 +256,10 @@ function tickVariant(label: string, scale: number): ComponentVariant {
   };
 }
 
-function surveyGridVariant(label: string, spec: { step?: number; alpha?: number }): ComponentVariant {
+function surveyGridVariant(
+  label: string,
+  spec: { step?: number; alpha?: number },
+): ComponentVariant {
   return {
     label,
     draw: ({ frame, design }, factor) => {
@@ -364,6 +372,22 @@ export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
     component: tick,
     columns: 1,
     variants: [tickVariant('default', 1), tickVariant('large', 1.4)],
+  },
+  'text-label': {
+    component: textLabel,
+    columns: 1,
+    variants: [
+      {
+        label: 'label',
+        draw: ({ frame, design }, factor) => {
+          componentsFor(design).textLabel({
+            text: 'Raffles Place',
+            at: [frame.width / 2, frame.height / 2],
+            style: { fontSize: 34 * factor },
+          })(frame);
+        },
+      },
+    ],
   },
   'survey-grid': {
     component: surveyGrid,

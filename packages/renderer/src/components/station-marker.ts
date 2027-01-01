@@ -2,8 +2,8 @@
 
 import type { Camera } from '../core/camera.ts';
 import type { DesignSystem } from '../design/types.ts';
-import type { StationCodeStyle } from '../map/transit.ts';
 import type { LonLat } from '../map/projection.ts';
+import type { StationCodeStyle } from '../map/transit.ts';
 import type { Component } from './types.ts';
 
 export interface StationMarkerProps {

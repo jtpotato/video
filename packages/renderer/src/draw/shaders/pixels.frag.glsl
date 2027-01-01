@@ -52,7 +52,12 @@ void main() {
   if (uCornerOn > 0.5 && r2 > 0.3) {
     w = max(w, round(min(1.0, (r2 - 0.3) * 2.4) * 255.0) / 256.0);
   }
-  vec3 c = p + (q - p) * w;
+  vec3 c = p;
+  if (w > 0.0) {
+    vec3 left = sampleBilinear(raw - vec2(1.0, 0.0)) * 255.0;
+    vec3 right = sampleBilinear(raw + vec2(1.0, 0.0)) * 255.0;
+    c = mix(p, (left + right) * 0.5, w);
+  }
   float shift = round(uCA * uScale * ((ip.x - uSize.x * 0.5) / halfDiag) * 256.0) / 256.0;
   c.r += (q.r - c.r) * shift;
   c.b += (q.b - c.b) * -shift;

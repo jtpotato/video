@@ -709,12 +709,7 @@ function uploadOverlay(state: GraderState, source: TexImageSource): WebGLTexture
   return state.overlay;
 }
 
-function drawOverlay(
-  state: GraderState,
-  texture: WebGLTexture,
-  look: FilmLook,
-  weave: Vec2,
-): void {
+function drawOverlay(state: GraderState, texture: WebGLTexture, look: FilmLook, weave: Vec2): void {
   const { gl, programs } = state;
   const p = programs.overlay;
   gl.useProgram(p.program);

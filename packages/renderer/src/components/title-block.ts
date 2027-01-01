@@ -1,8 +1,8 @@
 /** @layout Title block component: accent tick, rule, eyebrow and display title bound to design tokens */
 
 import type { Vec2 } from '../core/camera.ts';
-import type { DesignSystem } from '../design/types.ts';
 import type { Frame } from '../core/frame.ts';
+import type { DesignSystem } from '../design/types.ts';
 import type { TextStyle } from '../draw/text.ts';
 import type { Component } from './types.ts';
 

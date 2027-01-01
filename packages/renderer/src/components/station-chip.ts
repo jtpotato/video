@@ -27,9 +27,7 @@ const DEFAULT_RADIUS = 9;
 
 function chipFill(design: DesignSystem, props: StationChipProps): string {
   const code = design.components.code;
-  return (
-    props.colour ?? code.fill ?? design.components.station.color ?? design.colour.role.accent
-  );
+  return props.colour ?? code.fill ?? design.components.station.color ?? design.colour.role.accent;
 }
 
 function chipText(design: DesignSystem, fontSize: number): TextStyle {

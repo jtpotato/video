@@ -1,8 +1,8 @@
 /** @layout Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line */
 
 import {
-  componentsFor,
   arrivalLeg,
+  componentsFor,
   defineScene,
   journeyLayer,
   type LonLat,

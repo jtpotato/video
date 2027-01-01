@@ -1,8 +1,8 @@
 /** @layout Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18) */
 
 import {
-  componentsFor,
   arrivalLeg,
+  componentsFor,
   defineScene,
   journeyLayer,
   type LonLat,

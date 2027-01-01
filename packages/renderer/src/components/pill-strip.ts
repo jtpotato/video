@@ -112,8 +112,11 @@ export function measurePillStrip(
   const entries = resolveEntries(design, props.lines);
   const widths = entries.map(
     (entry) =>
-      measureFitBox(frame, { text: entry.label, style: style.textStyle }, fitOptions(style, entry.colour))
-        .width,
+      measureFitBox(
+        frame,
+        { text: entry.label, style: style.textStyle },
+        fitOptions(style, entry.colour),
+      ).width,
   );
   const total =
     widths.reduce((sum, width) => sum + width, 0) + style.gap * Math.max(0, entries.length - 1);

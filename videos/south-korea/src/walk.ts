@@ -1,8 +1,8 @@
 /** @layout Aegibong walk scene: solved footpath from ByeollaeByeolgaram station to the peak */
 
 import {
-  componentsFor,
   type CameraKey,
+  componentsFor,
   defineScene,
   journeyLayer,
   type JourneySpec,

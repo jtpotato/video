@@ -1,11 +1,7 @@
 /** @layout Specimen component registry: renders library components from COMPONENTS */
 
 import type { DesignSystem, Frame } from '../packages/renderer/src/index.ts';
-import {
-  COMPONENTS,
-  type ComponentVariant,
-  printDesign,
-} from '../packages/renderer/src/index.ts';
+import { COMPONENTS, type ComponentVariant, printDesign } from '../packages/renderer/src/index.ts';
 
 export const SPECIMEN_SIZE = { width: 1600, height: 900 } as const;
 

@@ -1,8 +1,8 @@
 /** @layout Legend card component: frosted plate with colour swatches and design-bound row type */
 
 import type { Vec2 } from '../core/camera.ts';
-import type { DesignSystem } from '../design/types.ts';
 import type { Frame } from '../core/frame.ts';
+import type { DesignSystem } from '../design/types.ts';
 import type { TextStyle } from '../draw/text.ts';
 import type { Component } from './types.ts';
 
@@ -52,9 +52,13 @@ function drawLegendRows(frame: Frame, spec: LegendRowsSpec): void {
   const titleSize = (design.type.role.eyebrow.fontSize ?? 20) * factor;
   let rowY = origin[1] + PAD * factor + titleSize * TITLE_FACTOR + (ROW_HEIGHT * factor) / 2;
   for (const row of rows) {
-    frame.circle([origin[0] + PAD * factor + SWATCH_RADIUS * factor, rowY], SWATCH_RADIUS * factor, {
-      fill: row.colour,
-    });
+    frame.circle(
+      [origin[0] + PAD * factor + SWATCH_RADIUS * factor, rowY],
+      SWATCH_RADIUS * factor,
+      {
+        fill: row.colour,
+      },
+    );
     frame.text(row.label, origin[0] + PAD * factor + SWATCH_GAP * factor, rowY, {
       ...rowStyle,
       align: 'left',

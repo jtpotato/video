@@ -496,6 +496,7 @@ export interface TextInkMetrics {
   descent: number;
   height: number;
   offsetX: number;
+  advance: number;
 }
 
 function inkCacheFor(ctx: CanvasRenderingContext2D): Map<string, TextInkMetrics> {
@@ -539,10 +540,7 @@ function inkBounds(measure: TextMetrics, fontSize: number): { ascent: number; de
   };
 }
 
-function inkExtent(
-  measure: TextMetrics,
-  advance: number,
-): { width: number; offsetX: number } {
+function inkExtent(measure: TextMetrics, advance: number): { width: number; offsetX: number } {
   const left = finiteMetric(measure.actualBoundingBoxLeft, Number.NaN);
   const right = finiteMetric(measure.actualBoundingBoxRight, Number.NaN);
   if (!Number.isFinite(left) || !Number.isFinite(right) || left + right <= 0) {
@@ -578,6 +576,7 @@ export function measureTextInk(
     descent,
     height: ascent + descent,
     offsetX,
+    advance,
   };
   storeInk(ctx, key, text, metrics);
   return metrics;

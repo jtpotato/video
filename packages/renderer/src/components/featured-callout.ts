@@ -1,11 +1,11 @@
 /** @layout Featured callout component: plate with stop name and design-bound code chip above a pin */
 
-import type { LonLat } from '../map/projection.ts';
 import type { Frame } from '../core/frame.ts';
 import type { DesignSystem } from '../design/types.ts';
 import { drawFitBox, type FitBoxOptions, inkBaseline, measureFitBox } from '../draw/fit-box.ts';
 import type { PlateOptions } from '../draw/plate.ts';
 import type { TextStyle } from '../draw/text.ts';
+import type { LonLat } from '../map/projection.ts';
 import type { Component } from './types.ts';
 
 export interface FeaturedCalloutProps {
