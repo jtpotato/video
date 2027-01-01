@@ -1504,7 +1504,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/jetlag.ts`
 
-- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L678)
+- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L668)
 - `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L31)
 - `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L105)
 - `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L155)

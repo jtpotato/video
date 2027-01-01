@@ -9,11 +9,11 @@ const TEAM_PREFECTURES: Readonly<Record<string, readonly string[]>> = {
   neutral: ['Mie', 'Fukui', 'Wakayama'],
 };
 
-export const TEAM_COLOURS: Readonly<Record<string, 'accent' | 'route' | 'emphasis' | 'border'>> = {
+export const TEAM_COLOURS: Readonly<Record<string, 'accent' | 'route' | 'emphasis' | 'muted'>> = {
   red: 'accent',
   blue: 'route',
   yellow: 'emphasis',
-  neutral: 'border',
+  neutral: 'muted',
 };
 
 export function teamRegions(prefectures: GeoJSONFeatureCollection): GeoJSONFeatureCollection {

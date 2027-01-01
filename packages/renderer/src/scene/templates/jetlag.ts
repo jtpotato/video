@@ -238,19 +238,10 @@ function focusTrack(
   return { keys, cameras };
 }
 
-const BASEMAP_BASE_LAYERS = new Set(['ocean', 'green', 'water', 'building']);
-const BASEMAP_ROAD_LAYERS = new Set(['road_major', 'road_minor', 'road_path', 'rail']);
-
-function basemapLayer(
-  design: DesignSystem,
-  data: GeoJSONFeatureCollection,
-  layers: ReadonlySet<string>,
-): Draw | undefined {
-  const features = data.features.filter((feature) => layers.has(String(feature.properties?.layer)));
-  if (features.length === 0) {
+function basemapLayer(design: DesignSystem, data: GeoJSONFeatureCollection): Draw | undefined {
+  if (data.features.length === 0) {
     return undefined;
   }
-  const subset: GeoJSONFeatureCollection = { type: 'FeatureCollection', features };
   const styles = design.map.styles;
   const featureStyle = (feature: GeoJSONFeature) => {
     const layer = feature.properties?.layer;
@@ -259,8 +250,8 @@ function basemapLayer(
     }
     return styles[layer as keyof typeof styles];
   };
-  const key = `jetlag-basemap|${dataId(subset)}|${dataId(styles)}`;
-  const draw = (layer: Frame) => drawGeoJSON(layer, subset, { featureStyle, cull: false });
+  const key = `jetlag-basemap|${dataId(data)}|${dataId(styles)}`;
+  const draw = (layer: Frame) => drawGeoJSON(layer, data, { featureStyle, cull: false });
   return (frame: Frame) => {
     const cached = drawCachedLayer(
       frame,
@@ -620,9 +611,8 @@ interface JetlagPrepared extends JetlagCompileInput {
 function mapDraws(design: DesignSystem, input: JetlagPrepared): Draw[] {
   const { content, beats } = input;
   const optional: (Draw | undefined)[] = [
-    basemapLayer(design, content.basemap.data, BASEMAP_BASE_LAYERS),
+    basemapLayer(design, content.basemap.data),
     content.regions === undefined ? undefined : regionLayer(design, content.regions, beats),
-    basemapLayer(design, content.basemap.data, BASEMAP_ROAD_LAYERS),
     ...content.routes.map((route) => routeLayer(design, route, beats)),
     ...(content.pulses ?? []).map((pulse) => pulseLayer(design, pulse, beats)),
     content.radius === undefined ? undefined : radiusLayer(design, content.radius, beats),

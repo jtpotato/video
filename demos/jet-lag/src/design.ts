@@ -18,8 +18,8 @@ const BLUE = '#2f6fed';
 const GREEN = '#2a9d5c';
 const YELLOW = '#f4c430';
 const WATER = '#6f9fbe';
-const LAND = '#faf8f2';
-const BORDER = '#8fb3c6';
+const LAND = '#f4f6f8';
+const BORDER = '#a9c4d5';
 const GRID = '#e2ebf2';
 const SANS = '"Noto Sans", sans-serif';
 const MONO = '"Noto Sans Mono", monospace';
@@ -100,11 +100,11 @@ export const design = defineDesignSystem({
       ocean: { fill: WATER },
       green: { fill: '#dfe9d9' },
       water: { fill: WATER, stroke: BORDER },
-      building: { fill: '#e8edf2' },
-      road_path: { stroke: '#cfd8e2', lineWidth: 1.4, alpha: 1 },
-      road_major: { stroke: '#b6c1cd', lineWidth: 2.6, alpha: 1 },
-      road_minor: { stroke: '#c8d1dc', lineWidth: 1.6, alpha: 1 },
-      rail: { stroke: '#93a2b3', lineWidth: 2, alpha: 0.9 },
+      building: { fill: '#e5ebf1' },
+      road_path: { stroke: '#d7e0e9' },
+      road_major: { stroke: '#c1cbd6', lineWidth: 2.6, alpha: 1 },
+      road_minor: { stroke: '#d8dee5', lineWidth: 1.6, alpha: 1 },
+      rail: { stroke: '#8fa2b5', lineWidth: 2, alpha: 0.9 },
     },
   },
   type: {
@@ -163,7 +163,7 @@ export const design = defineDesignSystem({
       gap: 2,
       plate: labelPlate,
     },
-    track: { width: 16, casing: { color: PAPER, width: 26 }, dash: [8, 30] },
+    track: { width: 12, casing: { color: PAPER, width: 20 }, dash: [4, 18] },
     route: { width: 12, casing: { color: PAPER, width: 20 }, underlay: 0.26 },
     path: { width: 7, casing: { color: PAPER, width: 13 }, underlay: 0.2 },
     marker: { radius: 24, yellow: YELLOW },
@@ -265,7 +265,7 @@ export const design = defineDesignSystem({
       titleFactor: 1.2,
       bodyLineHeight: 1.45,
       bodyGap: 22,
-      scrimAlpha: 0.12,
+      scrimAlpha: 0.4,
       enter: 0.35,
       exit: 0.15,
       rotate: 0.05,
@@ -283,7 +283,7 @@ export const design = defineDesignSystem({
     flight: { path: { width: 6, casing: { color: PAPER, width: 12 } } },
     geology: { highlight: { dim: 0.5, stroke: PAPER, lineWidth: 4 }, fallbackColor: '#c2b8a4' },
     credit: { margin: 22 },
-    regionFill: { fillAlpha: 0.42, borderWidth: 3 },
+    regionFill: { fillAlpha: 0.34, borderWidth: 3 },
     avatarPin: {
       radius: 46,
       ringWidth: 8,
@@ -358,17 +358,17 @@ export const design = defineDesignSystem({
   grade: {
     look: {
       bloomThreshold: 1.18,
-      bloomIntensity: 0,
+      bloomIntensity: 0.012,
       halationThreshold: 1.1,
-      halationIntensity: 0,
+      halationIntensity: 0.016,
       halationSpread: 0.22,
-      diffusion: 0,
-      vignette: 0,
-      grain: 0,
-      toeLift: 0,
-      printWarmth: 0,
-      toeWarmth: 0,
-      logContrast: 1,
+      diffusion: 0.014,
+      vignette: 0.1,
+      grain: 0.016,
+      toeLift: 0.008,
+      printWarmth: 0.06,
+      toeWarmth: 0.08,
+      logContrast: 1.06,
       shutterAngle: 180,
     },
     lens: { focal: 90, sensorHeight: 24, stop: 4 },
