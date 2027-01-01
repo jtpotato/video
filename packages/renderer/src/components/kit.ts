@@ -6,6 +6,18 @@ import { isCleanLayerRole, type LayoutFootprintRole } from '../scene/ledger.ts';
 import { cardReveal, type CardRevealProps } from './card-reveal.ts';
 import { creditLine, type CreditLineProps } from './credit-line.ts';
 import { featuredCallout, type FeaturedCalloutProps } from './featured-callout.ts';
+import {
+  avatarPin,
+  type AvatarPinProps,
+  hexBadge,
+  type HexBadgeProps,
+  iconRow,
+  type IconRowProps,
+  radiusRing,
+  type RadiusRingProps,
+  shopStrip,
+  type ShopStripProps,
+} from './jetlag.ts';
 import { legendCard, type LegendCardProps } from './legend-card.ts';
 import { marker, type MarkerProps } from './marker.ts';
 import { pillStrip, type PillStripProps } from './pill-strip.ts';
@@ -44,6 +56,11 @@ export interface ComponentKit {
   scoreboard(props: ScoreboardProps): Draw;
   cardReveal(props: CardRevealProps): Draw;
   scribbleLine(props: ScribbleLineProps): Draw;
+  avatarPin(props: AvatarPinProps): Draw;
+  hexBadge(props: HexBadgeProps): Draw;
+  iconRow(props: IconRowProps): Draw;
+  radiusRing(props: RadiusRingProps): Draw;
+  shopStrip(props: ShopStripProps): Draw;
 }
 
 type ComponentRole = LayoutFootprintRole | 'grid';
@@ -91,5 +108,10 @@ export function componentsFor(design: DesignSystem): ComponentKit {
     scoreboard: bind(design, scoreboard, 'legend'),
     cardReveal: bind(design, cardReveal, 'callout'),
     scribbleLine: bind(design, scribbleLine, 'other', true),
+    avatarPin: bind(design, avatarPin, 'marker'),
+    hexBadge: bind(design, hexBadge, 'marker'),
+    iconRow: bind(design, iconRow, 'marker'),
+    radiusRing: bind(design, radiusRing, 'marker'),
+    shopStrip: bind(design, shopStrip, 'legend'),
   };
 }

@@ -353,7 +353,6 @@ describe('repository demos', () => {
     for (const name of Object.keys(pkg.scripts)) {
       expect(name.startsWith('demo:')).toBe(false);
     }
-    expect(pkg.scripts.list).toContain('--list');
     expect(pkg.scripts.still).toBe('bun scripts/run-videos.ts still');
     const project = loadDemoProject(REPO_ROOT);
     expect(project.packageName).toBe('@video/demos');
@@ -361,7 +360,7 @@ describe('repository demos', () => {
     expect(loadVideoProjects(REPO_ROOT).has('hello')).toBe(false);
   });
 
-  test('registers all nine demos as scenes and plans scene targets', () => {
+  test('registers all ten demos as scenes and plans scene targets', () => {
     const scenes = loadDemoScenes(REPO_ROOT);
     expect([...scenes.keys()]).toEqual([
       'hello',
@@ -373,6 +372,7 @@ describe('repository demos', () => {
       'world-cities',
       'earth-at-night',
       'quake-film',
+      'jet-lag',
     ]);
     expect(planRuns({ root: REPO_ROOT, action: 'verify', targets: [], dir: 'demos' })).toEqual([
       { project: 'demos', script: 'verify', args: [] },

@@ -6,6 +6,7 @@ import { type LonLat, worldToLonLat } from '../map/projection.ts';
 import { cardReveal } from './card-reveal.ts';
 import { creditLine } from './credit-line.ts';
 import { featuredCallout } from './featured-callout.ts';
+import { avatarPin, hexBadge, iconRow, radiusRing, shopStrip } from './jetlag.ts';
 import { componentsFor } from './kit.ts';
 import { legendCard } from './legend-card.ts';
 import { marker } from './marker.ts';
@@ -28,6 +29,7 @@ import type { Component, ComponentContext } from './types.ts';
 export * from './card-reveal.ts';
 export * from './credit-line.ts';
 export * from './featured-callout.ts';
+export * from './jetlag.ts';
 export * from './kit.ts';
 export * from './legend-card.ts';
 export type { MarkerProps } from './marker.ts';
@@ -385,6 +387,134 @@ function scribbleVariant(
   };
 }
 
+function avatarPinVariant(
+  label: string,
+  spec: {
+    colour: 'accent' | 'route' | 'emphasis';
+    initials: string;
+    ribbon: string;
+    progress: number;
+  },
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      const camera = cellCamera(frame);
+      componentsFor(design).avatarPin({
+        at: lonLatAt(frame, camera, [frame.width / 2, frame.height * 0.46]),
+        colour: spec.colour,
+        initials: spec.initials,
+        ribbon: spec.ribbon,
+        progress: spec.progress,
+        camera,
+        scale: factor * 1.5,
+      })(frame);
+    },
+  };
+}
+
+function hexBadgeVariant(
+  label: string,
+  colour: 'accent' | 'route' | 'emphasis',
+  text: string | undefined,
+  progress: number,
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      const camera = cellCamera(frame);
+      componentsFor(design).hexBadge({
+        at: lonLatAt(frame, camera, [frame.width / 2, frame.height * 0.44]),
+        colour,
+        progress,
+        camera,
+        scale: factor * 1.5,
+        ...(text === undefined ? {} : { label: text }),
+      })(frame);
+    },
+  };
+}
+
+function iconRowVariant(
+  label: string,
+  icons: readonly string[],
+  scale: number,
+  progress = 1,
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).iconRow({
+        at: [frame.width / 2, frame.height / 2],
+        icons,
+        colour: 'accent',
+        progress,
+        scale: (factor * scale) / 1.4,
+      })(frame);
+    },
+  };
+}
+
+function radiusRingVariant(
+  label: string,
+  icons: readonly string[],
+  scale: number,
+  progress = 1,
+): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      const camera = cellCamera(frame);
+      const count = icons.length > 4 ? 3 : 2;
+      const sectors = Array.from({ length: count }, (_, index) => ({
+        colour: (['accent', 'route', 'emphasis'] as const)[index % 3]!,
+        from: index / count,
+        to: (index + 1) / count,
+      }));
+      componentsFor(design).radiusRing({
+        at: lonLatAt(frame, camera, [frame.width / 2, frame.height * 0.44]),
+        colour: 'accent',
+        sectors,
+        icons,
+        progress,
+        camera,
+        scale: (factor * scale) / 3.2,
+      })(frame);
+    },
+  };
+}
+
+function shopStripVariant(label: string, progress: number): ComponentVariant {
+  return {
+    label,
+    draw: ({ frame, design }, factor) => {
+      componentsFor(design).shopStrip({
+        title: 'The Shop',
+        columns: [
+          {
+            heading: 'TRAVEL',
+            colour: 'accent',
+            rows: [
+              { icon: 'train', label: '1 minute travel', cost: '25 coins' },
+              { icon: 'plane', label: '1 minute travel', cost: '100 coins' },
+            ],
+          },
+          {
+            heading: 'POWERUPS',
+            colour: 'route',
+            rows: [
+              { icon: 'star', label: 'Double value', cost: '250 coins' },
+              { icon: 'bolt', label: 'Find out where', cost: '1,000 coins' },
+            ],
+          },
+        ],
+        progress,
+        scale: factor,
+      })(frame);
+    },
+  };
+}
+
 export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
   'pill-strip': {
     component: pillStrip,
@@ -559,5 +689,57 @@ export const COMPONENTS: Readonly<Record<string, ComponentEntry>> = {
       scribbleVariant('rest', { progress: 1 }),
       scribbleVariant('rest · seed 21', { progress: 1, seed: 21, colour: 'route' }),
     ],
+  },
+  'avatar-pin': {
+    component: avatarPin,
+    variants: [
+      avatarPinVariant('runner · red', {
+        colour: 'accent',
+        initials: 'JM',
+        ribbon: 'RUNNER',
+        progress: 1,
+      }),
+      avatarPinVariant('chaser · blue', {
+        colour: 'route',
+        initials: 'AL',
+        ribbon: 'CHASERS',
+        progress: 1,
+      }),
+      avatarPinVariant('enter · mid', {
+        colour: 'emphasis',
+        initials: 'KT',
+        ribbon: 'RUNNER',
+        progress: 0.45,
+      }),
+    ],
+  },
+  'hex-badge': {
+    component: hexBadge,
+    variants: [
+      hexBadgeVariant('destination', 'accent', 'Lille', 1),
+      hexBadgeVariant('plain', 'route', undefined, 1),
+      hexBadgeVariant('enter · mid', 'emphasis', 'Den Haag', 0.4),
+    ],
+  },
+  'icon-row': {
+    component: iconRow,
+    variants: [
+      iconRowVariant('all modes', ['train', 'bus', 'tram', 'plane', 'ferry', 'bike'], 1),
+      iconRowVariant('travel', ['train', 'plane', 'bus'], 1.3),
+      iconRowVariant('mid reveal', ['train', 'bus', 'tram', 'plane'], 1, 0.35),
+    ],
+  },
+  'radius-ring': {
+    component: radiusRing,
+    variants: [
+      radiusRingVariant('three sectors', ['train', 'bus', 'tram', 'plane', 'ferry', 'bike'], 1),
+      radiusRingVariant('two sectors', ['train', 'plane', 'bus'], 1.15),
+      radiusRingVariant('mid reveal', ['train', 'bus', 'tram'], 1, 0.4),
+    ],
+  },
+  'shop-strip': {
+    component: shopStrip,
+    columns: 1,
+    variants: [shopStripVariant('rest', 1), shopStripVariant('enter · mid', 0.3)],
   },
 };

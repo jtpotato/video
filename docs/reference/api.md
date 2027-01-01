@@ -12,8 +12,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/card-reveal.ts`
 
-- `const cardReveal` — [src](../../packages/renderer/src/components/card-reveal.ts#L174)
-- `interface CardRevealProps` — [src](../../packages/renderer/src/components/card-reveal.ts#L12)
+- `const cardReveal` — [src](../../packages/renderer/src/components/card-reveal.ts#L296)
+- `interface CardRevealProps` — [src](../../packages/renderer/src/components/card-reveal.ts#L13)
 
 ### `packages/renderer/src/components/credit-line.ts`
 
@@ -27,14 +27,28 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/index.ts`
 
-- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L56)
-- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L388)
-- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L51)
+- `interface ComponentEntry` — [src](../../packages/renderer/src/components/index.ts#L58)
+- `const COMPONENTS` — [src](../../packages/renderer/src/components/index.ts#L518)
+- `interface ComponentVariant` — [src](../../packages/renderer/src/components/index.ts#L53)
+
+### `packages/renderer/src/components/jetlag.ts`
+
+- `const avatarPin` — [src](../../packages/renderer/src/components/jetlag.ts#L406)
+- `interface AvatarPinProps` — [src](../../packages/renderer/src/components/jetlag.ts#L203)
+- `const hexBadge` — [src](../../packages/renderer/src/components/jetlag.ts#L497)
+- `interface HexBadgeProps` — [src](../../packages/renderer/src/components/jetlag.ts#L213)
+- `const iconRow` — [src](../../packages/renderer/src/components/jetlag.ts#L576)
+- `interface IconRowProps` — [src](../../packages/renderer/src/components/jetlag.ts#L222)
+- `const radiusRing` — [src](../../packages/renderer/src/components/jetlag.ts#L658)
+- `interface RadiusRingProps` — [src](../../packages/renderer/src/components/jetlag.ts#L231)
+- `interface ShopColumn` — [src](../../packages/renderer/src/components/jetlag.ts#L20)
+- `const shopStrip` — [src](../../packages/renderer/src/components/jetlag.ts#L870)
+- `interface ShopStripProps` — [src](../../packages/renderer/src/components/jetlag.ts#L245)
 
 ### `packages/renderer/src/components/kit.ts`
 
-- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L27)
-- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L73)
+- `interface ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L39)
+- `function componentsFor(design: DesignSystem): ComponentKit` — [src](../../packages/renderer/src/components/kit.ts#L90)
 
 ### `packages/renderer/src/components/legend-card.ts`
 
@@ -89,9 +103,9 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/stamp.ts`
 
-- `const stamp` — [src](../../packages/renderer/src/components/stamp.ts#L189)
+- `const stamp` — [src](../../packages/renderer/src/components/stamp.ts#L238)
 - `interface StampProps` — [src](../../packages/renderer/src/components/stamp.ts#L14)
-- `function stampShake(design: DesignSystem, progress: number): Vec2` — [src](../../packages/renderer/src/components/stamp.ts#L56)
+- `function stampShake(design: DesignSystem, progress: number): Vec2` — [src](../../packages/renderer/src/components/stamp.ts#L57)
 
 ### `packages/renderer/src/components/station-chip.ts`
 
@@ -125,7 +139,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/track.ts`
 
-- `const track` — [src](../../packages/renderer/src/components/track.ts#L43)
+- `const track` — [src](../../packages/renderer/src/components/track.ts#L44)
 - `interface TrackProps` — [src](../../packages/renderer/src/components/track.ts#L10)
 
 ### `packages/renderer/src/components/types.ts`
@@ -596,43 +610,49 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/types.ts`
 
-- `interface DesignCallout` — [src](../../packages/renderer/src/design/types.ts#L137)
-- `interface DesignCardReveal` — [src](../../packages/renderer/src/design/types.ts#L237)
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L315)
+- `interface DesignAvatarPin` — [src](../../packages/renderer/src/design/types.ts#L273)
+- `interface DesignCallout` — [src](../../packages/renderer/src/design/types.ts#L138)
+- `interface DesignCardReveal` — [src](../../packages/renderer/src/design/types.ts#L242)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L411)
 - `interface DesignCode` — [src](../../packages/renderer/src/design/types.ts#L95)
 - `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L50)
 - `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
-- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L274)
-- `interface DesignFlight` — [src](../../packages/renderer/src/design/types.ts#L265)
-- `interface DesignGeology` — [src](../../packages/renderer/src/design/types.ts#L269)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L310)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L342)
-- `interface DesignKtx` — [src](../../packages/renderer/src/design/types.ts#L261)
-- `interface DesignLegendCard` — [src](../../packages/renderer/src/design/types.ts#L152)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L364)
+- `interface DesignFlight` — [src](../../packages/renderer/src/design/types.ts#L355)
+- `interface DesignGeology` — [src](../../packages/renderer/src/design/types.ts#L359)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L406)
+- `interface DesignHexBadge` — [src](../../packages/renderer/src/design/types.ts#L287)
+- `interface DesignIconRow` — [src](../../packages/renderer/src/design/types.ts#L300)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L438)
+- `interface DesignKtx` — [src](../../packages/renderer/src/design/types.ts#L351)
+- `interface DesignLegendCard` — [src](../../packages/renderer/src/design/types.ts#L153)
 - `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L57)
-- `interface DesignMarker` — [src](../../packages/renderer/src/design/types.ts#L113)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L304)
-- `interface DesignPillStrip` — [src](../../packages/renderer/src/design/types.ts#L118)
+- `interface DesignMarker` — [src](../../packages/renderer/src/design/types.ts#L114)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L400)
+- `interface DesignPillStrip` — [src](../../packages/renderer/src/design/types.ts#L119)
 - `interface DesignPlate` — [src](../../packages/renderer/src/design/types.ts#L87)
-- `interface DesignPulseRing` — [src](../../packages/renderer/src/design/types.ts#L183)
+- `interface DesignPulseRing` — [src](../../packages/renderer/src/design/types.ts#L184)
+- `interface DesignRadiusRing` — [src](../../packages/renderer/src/design/types.ts#L308)
 - `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
-- `interface DesignScoreboard` — [src](../../packages/renderer/src/design/types.ts#L220)
-- `interface DesignScribble` — [src](../../packages/renderer/src/design/types.ts#L254)
+- `interface DesignScoreboard` — [src](../../packages/renderer/src/design/types.ts#L225)
+- `interface DesignScribble` — [src](../../packages/renderer/src/design/types.ts#L266)
+- `interface DesignShopRow` — [src](../../packages/renderer/src/design/types.ts#L316)
+- `interface DesignShopStrip` — [src](../../packages/renderer/src/design/types.ts#L322)
 - `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L79)
-- `interface DesignStamp` — [src](../../packages/renderer/src/design/types.ts#L193)
+- `interface DesignStamp` — [src](../../packages/renderer/src/design/types.ts#L194)
 - `interface DesignStation` — [src](../../packages/renderer/src/design/types.ts#L91)
-- `interface DesignSurveyGrid` — [src](../../packages/renderer/src/design/types.ts#L177)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L328)
+- `interface DesignSurveyGrid` — [src](../../packages/renderer/src/design/types.ts#L178)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L424)
 - `interface DesignTextStyle` — [src](../../packages/renderer/src/design/types.ts#L70)
-- `interface DesignTick` — [src](../../packages/renderer/src/design/types.ts#L163)
-- `interface DesignTitleBlock` — [src](../../packages/renderer/src/design/types.ts#L172)
+- `interface DesignTick` — [src](../../packages/renderer/src/design/types.ts#L164)
+- `interface DesignTitleBlock` — [src](../../packages/renderer/src/design/types.ts#L173)
 - `interface DesignTrack` — [src](../../packages/renderer/src/design/types.ts#L107)
 - `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L74)
 - `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L63)
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
 - `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L55)
 - `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L323)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L419)
 - `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`
@@ -1474,30 +1494,33 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/slots.ts`
 
-- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L34)
-- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L28)
+- `type CreditSlots` — [src](../../packages/renderer/src/scene/slots.ts#L46)
+- `type HudSlot` — [src](../../packages/renderer/src/scene/slots.ts#L40)
 - `interface HudSlotCredit` — [src](../../packages/renderer/src/scene/slots.ts#L22)
+- `interface HudSlotScoreboard` — [src](../../packages/renderer/src/scene/slots.ts#L28)
+- `type JetlagSlots` — [src](../../packages/renderer/src/scene/slots.ts#L48)
 - `const SLOT_NAMES` — [src](../../packages/renderer/src/scene/slots.ts#L8)
-- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L54)
-- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L42)
-- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L30)
+- `function slotInsets(design: DesignSystem, safe?: Partial<SafeInsets>): SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L68)
+- `interface SlotInsets` — [src](../../packages/renderer/src/scene/slots.ts#L56)
+- `type SlotKind` — [src](../../packages/renderer/src/scene/slots.ts#L42)
 - `type SlotName` — [src](../../packages/renderer/src/scene/slots.ts#L20)
-- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L80)
-- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L36)
-- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L102)
-- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L32)
+- `function slotPlacement( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L94)
+- `interface SlotPlacement` — [src](../../packages/renderer/src/scene/slots.ts#L50)
+- `function slotPoint( design: DesignSystem, frame: Size & { readonly safe?: Partial<SafeInsets> }, slot: SlotName, size: Size): Vec2` — [src](../../packages/renderer/src/scene/slots.ts#L116)
+- `type SlotsFor` — [src](../../packages/renderer/src/scene/slots.ts#L44)
 
 ### `packages/renderer/src/scene/spec.ts`
 
-- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L223)
-- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L26)
-- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L74)
-- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L56)
-- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L68)
-- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L62)
-- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L42)
-- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L49)
-- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L28)
+- `function film(spec: FilmSpec): WithDesign<VideoSpec>` — [src](../../packages/renderer/src/scene/spec.ts#L272)
+- `type FilmDuration` — [src](../../packages/renderer/src/scene/spec.ts#L32)
+- `type FilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L88)
+- `interface FlightsFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L62)
+- `interface GeologyFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L74)
+- `interface JetlagFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L80)
+- `interface KtxFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L68)
+- `interface RouteFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L48)
+- `interface WalkFilmSpec` — [src](../../packages/renderer/src/scene/spec.ts#L55)
+- `type WithDesign` — [src](../../packages/renderer/src/scene/spec.ts#L34)
 
 ### `packages/renderer/src/scene/templates/flights.ts`
 
@@ -1515,6 +1538,26 @@ Entry: `packages/renderer/src/index.ts`
 - `type GeologyContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L46)
 - `interface GeologyStoryContent` — [src](../../packages/renderer/src/scene/templates/geology.ts#L33)
 - `interface GeologyTemplate` — [src](../../packages/renderer/src/scene/templates/geology.ts#L48)
+
+### `packages/renderer/src/scene/templates/jetlag.ts`
+
+- `function compileJetlag(input: JetlagCompileInput)` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L597)
+- `interface JetlagCameraKey` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L41)
+- `interface JetlagCardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L109)
+- `interface JetlagCompileInput` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L158)
+- `interface JetlagContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L140)
+- `interface JetlagDestinationContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L65)
+- `interface JetlagPinContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L57)
+- `interface JetlagPulseContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L79)
+- `interface JetlagRadiusContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L92)
+- `interface JetlagRegionContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L72)
+- `interface JetlagRouteContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L48)
+- `interface JetlagScoreboardContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L132)
+- `interface JetlagScoreboardRow` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L125)
+- `interface JetlagSectorContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L86)
+- `interface JetlagShopContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L118)
+- `interface JetlagStampContent` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L101)
+- `interface JetlagTemplate` — [src](../../packages/renderer/src/scene/templates/jetlag.ts#L154)
 
 ### `packages/renderer/src/scene/templates/ktx.ts`
 

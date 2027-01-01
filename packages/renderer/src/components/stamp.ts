@@ -18,6 +18,7 @@ export interface StampProps {
   readonly at: SlotName | Vec2;
   readonly progress: number;
   readonly scale?: number;
+  readonly variant?: 'plate' | 'outline';
 }
 
 interface StampPose {
@@ -186,10 +187,65 @@ function stampExtent(design: DesignSystem, props: StampProps, box: StampBox): nu
   return Math.hypot(box.width / 2, halfHeight) + tokens.burstLength * factor + tokens.borderWidth;
 }
 
+function outlineStyle(design: DesignSystem, factor: number) {
+  const tokens = design.components.stamp;
+  return {
+    fontSize: (tokens.outlineFontSize ?? tokens.fontSize) * factor,
+    weight: tokens.fontWeight,
+    fontFamily: tokens.fontFamily,
+    color: resolveColour(design, 'onLine'),
+    strokeColor: resolveColour(design, 'accent'),
+    strokeWidth: (tokens.outlineStrokeWidth ?? tokens.borderWidth) * factor,
+    letterSpacing: tokens.letterSpacing * factor,
+  };
+}
+
+function drawOutlineStamp(
+  frame: Frame,
+  design: DesignSystem,
+  ctx: { props: StampProps; centre: Vec2; factor: number },
+): LayoutFootprint {
+  const { props, centre, factor } = ctx;
+  const tokens = design.components.stamp;
+  const colour = resolveColour(design, props.colour);
+  const style = { ...outlineStyle(design, factor), strokeColor: colour };
+  const lines = props.text.split('\n');
+  const lineHeight = style.fontSize * (tokens.outlineLineHeight ?? 1);
+  const pose = stampPose(design, props.progress);
+  frame.withAlpha(pose.alpha, () => {
+    frame.withTransform(
+      { translate: centre, scale: pose.scale, rotate: pose.rotate, origin: [0, 0] },
+      () => {
+        lines.forEach((line, index) => {
+          const y = (index - (lines.length - 1) / 2) * lineHeight;
+          frame.text(line, 0, y, { ...style, align: 'center', baseline: 'middle' });
+        });
+      },
+    );
+  });
+  const width =
+    Math.max(...lines.map((line) => frame.measureText(line, style))) + style.strokeWidth * 2;
+  const height = lines.length * lineHeight + style.strokeWidth * 2;
+  return {
+    x: centre[0] - width / 2,
+    y: centre[1] - height / 2,
+    width,
+    height,
+    role: 'callout',
+  };
+}
+
 export const stamp: Component<StampProps> = ({ frame, design }, props) => {
   let footprint: LayoutFootprint | undefined;
   frame.screenSpace(() => {
     const factor = props.scale ?? 1;
+    if (props.variant === 'outline') {
+      const centre = Array.isArray(props.at)
+        ? props.at
+        : resolveCentre(frame, design, props.at, { width: factor, height: factor });
+      footprint = drawOutlineStamp(frame, design, { props, centre, factor });
+      return;
+    }
     const box = boxSize(frame, design, props, factor);
     const extent = stampExtent(design, props, box);
     const centre = resolveCentre(frame, design, props.at, {

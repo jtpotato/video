@@ -2,7 +2,7 @@
 
 import type { Size, Vec2 } from '../core/camera.ts';
 import type { SafeInsets } from '../core/frame.ts';
-import { resolveSpace } from '../design/tokens.ts';
+import { type ColourToken, resolveSpace } from '../design/tokens.ts';
 import type { DesignSystem } from '../design/types.ts';
 
 export const SLOT_NAMES = [
@@ -25,13 +25,27 @@ export interface HudSlotCredit {
   readonly licence?: string;
 }
 
-export type HudSlot = HudSlotCredit;
+export interface HudSlotScoreboard {
+  readonly kind: 'scoreboard';
+  readonly title?: string;
+  readonly rows: readonly {
+    readonly name: string;
+    readonly colour: ColourToken;
+    readonly value: number;
+    readonly progress?: number;
+  }[];
+  readonly at?: SlotName;
+}
+
+export type HudSlot = HudSlotCredit | HudSlotScoreboard;
 
 export type SlotKind = HudSlot['kind'];
 
 export type SlotsFor<K extends SlotKind> = Partial<Record<SlotName, Extract<HudSlot, { kind: K }>>>;
 
 export type CreditSlots = SlotsFor<'credit'>;
+
+export type JetlagSlots = SlotsFor<'credit' | 'scoreboard'>;
 
 export interface SlotPlacement {
   readonly x: number;

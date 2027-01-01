@@ -4,11 +4,17 @@ import type { MarkerSource } from '../core/timeline.ts';
 import type { VideoSpec } from '../core/video.ts';
 import { video } from '../core/video.ts';
 import type { DesignSystem } from '../design/types.ts';
-import type { CreditSlots, HudSlot, SlotKind, SlotName } from './slots.ts';
+import type { CreditSlots, HudSlot, JetlagSlots, SlotKind, SlotName } from './slots.ts';
 import { SLOT_NAMES } from './slots.ts';
 import { durationSeconds } from './templates/common.ts';
 import { compileFlights, type FlightsContent, type FlightsTemplate } from './templates/flights.ts';
 import { compileGeology, type GeologyContent, type GeologyTemplate } from './templates/geology.ts';
+import {
+  compileJetlag,
+  type JetlagCameraKey,
+  type JetlagContent,
+  type JetlagTemplate,
+} from './templates/jetlag.ts';
 import { compileKtx, type KtxContent, type KtxTemplate } from './templates/ktx.ts';
 import {
   compileRoute,
@@ -71,8 +77,21 @@ export interface GeologyFilmSpec extends FilmCommon {
   readonly template: GeologyTemplate;
 }
 
+export interface JetlagFilmSpec extends FilmCommon {
+  readonly camera?: readonly JetlagCameraKey[];
+  readonly focus?: Parameters<typeof compileJetlag>[0]['focus'];
+  readonly content: JetlagContent;
+  readonly slots?: JetlagSlots;
+  readonly template: JetlagTemplate;
+}
+
 export type FilmSpec =
-  RouteFilmSpec | WalkFilmSpec | FlightsFilmSpec | KtxFilmSpec<string> | GeologyFilmSpec;
+  | RouteFilmSpec
+  | WalkFilmSpec
+  | FlightsFilmSpec
+  | KtxFilmSpec<string>
+  | GeologyFilmSpec
+  | JetlagFilmSpec;
 
 type TemplateKind = FilmSpec['template']['kind'];
 
@@ -82,6 +101,7 @@ const ALLOWED_SLOT_KINDS: Readonly<Record<TemplateKind, readonly SlotKind[]>> = 
   flights: ['credit'],
   ktx: ['credit'],
   geology: ['credit'],
+  jetlag: ['credit', 'scoreboard'],
 };
 
 function slotEntries(
@@ -220,6 +240,35 @@ function geologyFilm(spec: GeologyFilmSpec, base: FilmBase): WithDesign<VideoSpe
   }) as WithDesign<VideoSpec>;
 }
 
+function jetlagFilm(spec: JetlagFilmSpec, base: FilmBase): WithDesign<VideoSpec> {
+  const compiled = compileJetlag({
+    name: spec.name,
+    design: spec.design,
+    width: base.width,
+    height: base.height,
+    ...(spec.fps === undefined ? {} : { fps: spec.fps }),
+    duration: base.duration,
+    beats: spec.beats,
+    ...(spec.camera === undefined ? {} : { camera: spec.camera }),
+    ...(spec.focus === undefined ? {} : { focus: spec.focus }),
+    content: spec.content,
+    slots: base.slots as JetlagSlots,
+    template: spec.template,
+  });
+  return video({
+    name: spec.name,
+    width: base.width,
+    height: base.height,
+    ...(spec.fps === undefined ? {} : { fps: spec.fps }),
+    duration: base.duration,
+    markers: spec.beats,
+    design: spec.design,
+    attribution: compiled.attribution,
+    camera: [...compiled.camera],
+    render: compiled.render,
+  }) as WithDesign<VideoSpec>;
+}
+
 export function film(spec: FilmSpec): WithDesign<VideoSpec> {
   const base = baseFor(spec);
   validateSlots(spec.template.kind, base.slots);
@@ -234,5 +283,7 @@ export function film(spec: FilmSpec): WithDesign<VideoSpec> {
       return ktxFilm(spec as KtxFilmSpec<string>, base);
     case 'geology':
       return geologyFilm(spec as GeologyFilmSpec, base);
+    case 'jetlag':
+      return jetlagFilm(spec as JetlagFilmSpec, base);
   }
 }
