@@ -903,15 +903,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/materials-geometry.ts`
 
-- `function boxGeometry(options: BoxOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L181)
+- `function boxGeometry(options: BoxOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L185)
 - `interface BoxOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L18)
-- `function cylinderGeometry(options: CylinderOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L296)
+- `function cylinderGeometry(options: CylinderOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L300)
 - `interface CylinderOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L25)
 - `interface MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L5)
 - `interface MaterialTransform` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L12)
-- `function modelMatrix(transform: MaterialTransform = {}): Float64Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L364)
-- `function normalMatrix(model: Float64Array): Float32Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L385)
-- `function planeGeometry(options: PlaneOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L319)
+- `function modelMatrix(transform: MaterialTransform = {}): Float64Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L368)
+- `function normalMatrix(model: Float64Array): Float32Array` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L389)
+- `function planeGeometry(options: PlaneOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L323)
 - `interface PlaneOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L39)
 - `function sphereGeometry(options: SphereOptions = {}): MaterialGeometryData` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L121)
 - `interface SphereOptions` — [src](../../packages/renderer/src/draw/materials-geometry.ts#L33)
@@ -919,9 +919,9 @@ Entry: `packages/renderer/src/index.ts`
 ### `packages/renderer/src/draw/materials-webgl.ts`
 
 - `const BRDF_LUT_SIZE` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L36)
-- `function createMaterialsRenderer(canvas: HTMLCanvasElement): MaterialsRenderer` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L1174)
+- `function createMaterialsRenderer(canvas: HTMLCanvasElement): MaterialsRenderer` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L1200)
 - `const DEFAULT_SHADOW_MAP_SIZE` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L30)
-- `function drawMaterialsWebgl(frame: Frame, scene: MaterialsGpuScene): void` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L1201)
+- `function drawMaterialsWebgl(frame: Frame, scene: MaterialsGpuScene): void` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L1227)
 - `const ENV_BASE_HEIGHT` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L32)
 - `const ENV_BASE_WIDTH` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L31)
 - `const ENV_PREFILTER_LEVELS` — [src](../../packages/renderer/src/draw/materials-webgl.ts#L33)

@@ -735,11 +735,15 @@ function sceneBounds(
   return { min, max };
 }
 
+function sceneRadius(min: Vec3, max: Vec3): number {
+  return Math.max(0.5, 0.5 * Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]));
+}
+
 function shadowViewProjection(direction: Vec3, min: Vec3, max: Vec3): Mat4 {
   const length = Math.hypot(direction[0], direction[1], direction[2]) || 1;
   const dir: Vec3 = [direction[0] / length, direction[1] / length, direction[2] / length];
   const center: Vec3 = [(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5, (min[2] + max[2]) * 0.5];
-  const radius = Math.max(0.5, 0.5 * Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]));
+  const radius = sceneRadius(min, max);
   const up: Vec3 = Math.abs(dir[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0];
   const eye: Vec3 = [
     center[0] - dir[0] * radius * 2,
@@ -1039,11 +1043,45 @@ function shadowPass(
   }
 }
 
+interface ShadowSetup {
+  matrices: Mat4[];
+  count: number;
+  normalOffset: number;
+}
+
+function shadowSetup(
+  state: MaterialsGpuState,
+  scene: MaterialsGpuScene,
+  count: number,
+): ShadowSetup {
+  const bounds = sceneBounds(state, scene.objects);
+  const matrices: Mat4[] = [];
+  for (let i = 0; i < count; i++) {
+    matrices.push(shadowViewProjection(scene.dirLights[i]!.direction, bounds.min, bounds.max));
+  }
+  const size = state.shadowSize || DEFAULT_SHADOW_MAP_SIZE;
+  const normalOffset = count > 0 ? ((2 * sceneRadius(bounds.min, bounds.max)) / size) * 1.5 : 0;
+  return { matrices, count, normalOffset };
+}
+
+function packShadowUniforms(
+  state: MaterialsGpuState,
+  program: GpuProgram,
+  shadow: ShadowSetup,
+): void {
+  const { gl } = state;
+  const packed = new Float32Array(MAX_SHADOW_LIGHTS * 16);
+  shadow.matrices.forEach((matrix, index) => packed.set(matrix, index * 16));
+  gl.uniformMatrix4fv(uniformOf(program, 'uShadowViewProjection'), false, packed);
+  gl.uniform1i(uniformOf(program, 'uShadowCount'), shadow.count);
+  gl.uniform1f(uniformOf(program, 'uShadowTexel'), shadow.count > 0 ? 1 / state.shadowSize : 0);
+  gl.uniform1f(uniformOf(program, 'uShadowNormalOffset'), shadow.normalOffset);
+}
+
 function lightingPass(
   state: MaterialsGpuState,
   scene: MaterialsGpuScene,
-  shadowMatrices: readonly Mat4[],
-  shadowCount: number,
+  shadow: ShadowSetup,
 ): void {
   const { gl } = state;
   const program = state.programs.lighting;
@@ -1061,17 +1099,11 @@ function lightingPass(
   bindTexture(gl, 6, state.env.irradiance, uniformOf(program, 'uIrradiance'));
   gl.uniform2f(uniformOf(program, 'uResolution'), scene.width, scene.height);
   gl.uniform3f(uniformOf(program, 'uCameraPos'), scene.eye[0], scene.eye[1], scene.eye[2]);
-  gl.uniformMatrix4fv(
-    uniformOf(program, 'uInvViewProjection'),
-    false,
-    invertMat4(scene.viewProjection),
-  );
+  const invViewProjection = invertMat4(scene.viewProjection);
+  gl.uniformMatrix4fv(uniformOf(program, 'uInvViewProjection'), false, invViewProjection);
+  gl.uniformMatrix4fv(uniformOf(program, 'uViewInverse'), false, invertMat4(scene.view));
   packLights(state, program, scene);
-  const packed = new Float32Array(MAX_SHADOW_LIGHTS * 16);
-  shadowMatrices.forEach((matrix, index) => packed.set(matrix, index * 16));
-  gl.uniformMatrix4fv(uniformOf(program, 'uShadowViewProjection'), false, packed);
-  gl.uniform1i(uniformOf(program, 'uShadowCount'), shadowCount);
-  gl.uniform1f(uniformOf(program, 'uShadowTexel'), shadowCount > 0 ? 1 / state.shadowSize : 0);
+  packShadowUniforms(state, program, shadow);
   gl.uniform1f(uniformOf(program, 'uEnvIntensity'), 1);
   gl.bindVertexArray(null);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1118,18 +1150,12 @@ function renderMaterialsGpu(state: MaterialsGpuState, scene: MaterialsGpuScene):
     ensureShadows(state, quality.shadowMapSize ?? DEFAULT_SHADOW_MAP_SIZE);
   }
   renderEnv(state, scene);
-  const bounds = sceneBounds(state, scene.objects);
-  const shadowMatrices: Mat4[] = [];
-  for (let i = 0; i < shadowCount; i++) {
-    shadowMatrices.push(
-      shadowViewProjection(scene.dirLights[i]!.direction, bounds.min, bounds.max),
-    );
-  }
+  const shadow = shadowSetup(state, scene, shadowCount);
   gl.disable(gl.BLEND);
   gl.disable(gl.CULL_FACE);
   gbufferPass(state, scene);
-  shadowPass(state, scene, shadowMatrices);
-  lightingPass(state, scene, shadowMatrices, shadowCount);
+  shadowPass(state, scene, shadow.matrices);
+  lightingPass(state, scene, shadow);
   screenPass(state, scene);
   gl.flush();
   return true;

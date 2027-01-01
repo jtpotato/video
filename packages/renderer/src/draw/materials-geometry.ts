@@ -170,9 +170,13 @@ function addBoxFace(mesh: MeshBuilder, half: Vec3, face: BoxFace, smooth: boolea
     [-1, 1],
   ];
   const base = mesh.positions.length / 3;
+  const spanU =
+    Math.abs(face.u[0]) * half[0] + Math.abs(face.u[1]) * half[1] + Math.abs(face.u[2]) * half[2];
+  const spanV =
+    Math.abs(face.v[0]) * half[0] + Math.abs(face.v[1]) * half[1] + Math.abs(face.v[2]) * half[2];
   for (const [su, sv] of corners) {
     const position = boxCorner(half, face, su, sv);
-    const uv: [number, number] = [(su + 1) / 2, (sv + 1) / 2];
+    const uv: [number, number] = [((su + 1) / 2) * spanU * 2, ((sv + 1) / 2) * spanV * 2];
     pushVertex(mesh, position, boxNormal(face, position, smooth), uv);
   }
   addQuad(mesh, [base, base + 1, base + 2, base + 3]);
