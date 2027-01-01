@@ -46,22 +46,22 @@ function content(
           stop: line4StationStop('409', '불암산', 'Buramsan'),
         },
       ],
+      style: design.components.contextTrack,
     },
     journey: {
       mode: 'walk',
       points,
       start: 'walkStart',
       end: 'walkArrives',
-      path: { color: amber, ...design.components.path },
+      path: { color: amber, ...(design.components.route ?? design.components.path) },
       marker: { pin: pins.pinStyle },
       stop: {
         symbol: 'peak',
         label: { primary: '애기봉', secondary: 'Aegibong · 204 m' },
         labelOptions: design.components.label,
       },
-      origin: byeollaeStop,
+      origin: { ...byeollaeStop, labelOptions: design.components.stopLabel },
     },
-    tick: 'LINE 4 · SEOUL METRO',
   };
 }
 

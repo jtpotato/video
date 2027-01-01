@@ -572,23 +572,23 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/types.ts`
 
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L101)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L104)
 - `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L46)
 - `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
 - `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L79)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L96)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L128)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L99)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L131)
 - `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L53)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L90)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L93)
 - `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
 - `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L71)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L114)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L117)
 - `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L66)
 - `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L59)
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
 - `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L51)
 - `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L109)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L112)
 - `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`
@@ -1469,27 +1469,28 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/templates/route.ts`
 
-- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L256)
-- `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L82)
+- `function compileRoute(input: RouteCompileInput)` — [src](../../packages/renderer/src/scene/templates/route.ts#L271)
+- `interface FilmCameraKey` — [src](../../packages/renderer/src/scene/templates/route.ts#L83)
 - `interface RouteBasemapContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L34)
-- `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L89)
-- `interface RouteContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L72)
-- `interface RouteJourneyContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L56)
+- `interface RouteCompileInput` — [src](../../packages/renderer/src/scene/templates/route.ts#L90)
+- `interface RouteContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L73)
+- `interface RouteJourneyContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L57)
 - `interface RouteLineContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L44)
 - `interface RouteStationContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L38)
 - `interface RouteStopContent` — [src](../../packages/renderer/src/scene/templates/route.ts#L51)
-- `interface RouteTemplate` — [src](../../packages/renderer/src/scene/templates/route.ts#L78)
+- `interface RouteTemplate` — [src](../../packages/renderer/src/scene/templates/route.ts#L79)
 
 ### `packages/renderer/src/scene/templates/walk.ts`
 
-- `function compileWalk(input: WalkCompileInput)` — [src](../../packages/renderer/src/scene/templates/walk.ts#L217)
+- `function compileWalk(input: WalkCompileInput)` — [src](../../packages/renderer/src/scene/templates/walk.ts#L224)
 - `interface WalkCameraKey` — [src](../../packages/renderer/src/scene/templates/walk.ts#L49)
-- `interface WalkCompileInput` — [src](../../packages/renderer/src/scene/templates/walk.ts#L91)
-- `interface WalkContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L78)
-- `interface WalkJourneyContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L66)
-- `interface WalkLineContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L60)
+- `interface WalkCompileInput` — [src](../../packages/renderer/src/scene/templates/walk.ts#L97)
+- `interface WalkContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L85)
+- `interface WalkJourneyContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L73)
+- `interface WalkLineContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L66)
+- `interface WalkLineStyle` — [src](../../packages/renderer/src/scene/templates/walk.ts#L60)
 - `interface WalkStationContent` — [src](../../packages/renderer/src/scene/templates/walk.ts#L55)
-- `interface WalkTemplate` — [src](../../packages/renderer/src/scene/templates/walk.ts#L85)
+- `interface WalkTemplate` — [src](../../packages/renderer/src/scene/templates/walk.ts#L91)
 
 ## `@video/renderer/data-store`
 

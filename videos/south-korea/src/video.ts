@@ -49,7 +49,6 @@ export default defineScene({
         marker: { pin: pins.pinStyle },
         stop: byeollaeStop,
       },
-      tick: 'LINE 4 · SEOUL METRO',
     };
     return film({
       name: 'south-korea',

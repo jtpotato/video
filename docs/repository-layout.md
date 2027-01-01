@@ -402,7 +402,7 @@ video/
 │       │   │   │   ├── geology.ts               # Library-owned geology template: live 3D geology layer, labels, highlight timing, legend, credit
 │       │   │   │   ├── ktx.ts                   # Library-owned KTX template: multi-scale basemap switching, follow camera, rail marker, via-stop labels
 │       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
-│       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, tick, journey
+│       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, journey
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
 │       │   │   ├── ledger.ts                    # Layout ledger: component footprints recorded per frame and checked for safe area and overlap
 │       │   │   ├── slots.ts                     # HUD slot vocabulary resolved from design tokens and safe insets
