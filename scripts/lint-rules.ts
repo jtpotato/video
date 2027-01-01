@@ -210,13 +210,7 @@ const TOKEN_RULES: readonly { pattern: RegExp; message: string }[] = [
   },
 ];
 
-const TOKEN_ALLOWLIST = new Set([
-  'videos/south-korea/src/walk.ts',
-  'videos/south-korea/src/ktx.ts',
-  'videos/south-korea/src/flights.ts',
-  'videos/south-korea/src/geology-layer.ts',
-  'videos/singapore/src/map.ts',
-]);
+const TOKEN_ALLOWLIST = new Set(['videos/south-korea/src/walk.ts', 'videos/singapore/src/map.ts']);
 
 function tokenIssues(files: readonly string[]): Issue[] {
   const issues: Issue[] = [];

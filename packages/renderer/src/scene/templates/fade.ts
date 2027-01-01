@@ -4,9 +4,13 @@ import type { Easing } from '../../core/animation.ts';
 import { type Camera, worldToScreen } from '../../core/camera.ts';
 import type { CameraKey, Size } from '../../core/camera.ts';
 import type { Frame } from '../../core/frame.ts';
+import { photograph, photoMapCamera } from '../../core/photo.ts';
 import type { MarkerSource, TimeRef } from '../../core/timeline.ts';
 import { cameraAt } from '../../core/video.ts';
 import type { VideoSpec } from '../../core/video.ts';
+import { resolveColour } from '../../design/tokens.ts';
+import type { DesignSystem } from '../../design/types.ts';
+import type { AttributionItem, AttributionOptions } from '../../draw/attribution.ts';
 import { type LonLat, lonLatToWorld } from '../../map/projection.ts';
 import {
   drawStopLabel,
@@ -14,6 +18,8 @@ import {
   type JourneyStop,
   type StopDrawContext,
 } from '../../map/stop.ts';
+import type { SlotName } from '../slots.ts';
+import type { HudSlot } from './route.ts';
 
 export interface LabelWindow {
   inAt: number;
@@ -129,6 +135,51 @@ export function keyedCameraAt(
 
 export function withoutLabel<T extends JourneyStop>(stop: T): T {
   return { ...stop, label: undefined };
+}
+
+export function creditOptionsFor(design: DesignSystem, alpha = 1): AttributionOptions {
+  return {
+    position: 'bottom-right',
+    fontSize: design.type.role.credit.fontSize ?? 24,
+    color: resolveColour(design, 'credit'),
+    alpha,
+  };
+}
+
+export function creditAttribution(
+  design: DesignSystem,
+  slots: Partial<Record<SlotName, HudSlot>>,
+  alpha = 1,
+): AttributionItem | readonly AttributionItem[] {
+  const options = creditOptionsFor(design, alpha);
+  const credit = slots.credit;
+  if (credit?.kind === 'credit' && credit.text !== undefined) {
+    const entry =
+      credit.licence === undefined
+        ? { text: credit.text }
+        : { text: credit.text, licence: credit.licence };
+    return [entry, options];
+  }
+  return options;
+}
+
+const LENS_FOCAL = 50;
+const LENS_SENSOR = 24;
+
+export function lensMapCamera(camera: Camera, design: DesignSystem, viewport: Size): Camera {
+  const lens = design.motion.camera.lens;
+  const focal = lens.focal ?? LENS_FOCAL;
+  const sensorHeight = lens.sensorHeight ?? LENS_SENSOR;
+  const focus = (viewport.height / camera.zoom) * (focal / sensorHeight);
+  const photo = photograph({
+    eye: [camera.x, camera.y - focus * design.motion.camera.tilt, focus],
+    target: [camera.x, camera.y, 0],
+    focal,
+    sensorHeight,
+    stop: lens.stop,
+    focus,
+  });
+  return photoMapCamera(photo, viewport);
 }
 
 function visibleAnchor(frame: Frame, anchor: [number, number]): boolean {

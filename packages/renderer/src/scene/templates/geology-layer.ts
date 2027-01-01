@@ -1,21 +1,14 @@
 /** @layout Batched flat geology map layer: cached fills, holes, and target boundary outlines */
 
-import {
-  type BBox,
-  type Camera3D,
-  createPath2D,
-  type Draw,
-  type Frame,
-  type GeoJSON,
-  type GeoJSONFeature,
-  type GeoJSONGeometry,
-  type GeologyCategory,
-  type GeologyStory,
-  type LonLat,
-  lonLatToWorld,
-  type ResolvedGeologyTarget,
-  type Size,
-} from '@video/renderer';
+import type { Size } from '../../core/camera.ts';
+import type { Camera3D } from '../../core/camera3d.ts';
+import type { Frame } from '../../core/frame.ts';
+import { createPath2D } from '../../core/platform.ts';
+import type { Draw } from '../../core/scene.ts';
+import type { GeoJSON, GeoJSONFeature, GeoJSONGeometry } from '../../map/geojson.ts';
+import type { GeologyStory, ResolvedGeologyTarget } from '../../map/geology-story.ts';
+import type { GeologyCategory } from '../../map/geology.ts';
+import { type BBox, type LonLat, lonLatToWorld } from '../../map/projection.ts';
 
 export const GEOLOGY_HIGHLIGHT = { dim: 0.5, stroke: '#ffffff', lineWidth: 4 } as const;
 

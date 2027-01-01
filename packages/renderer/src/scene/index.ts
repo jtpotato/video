@@ -2,7 +2,19 @@
 
 export * from './ledger.ts';
 export * from './slots.ts';
-export { type FilmDuration, type FilmSpec } from './spec.ts';
+export {
+  type FilmDuration,
+  type FilmSpec,
+  type FilmSpecInput,
+  type FlightsFilmSpec,
+  type GeologyFilmSpec,
+  type KtxFilmSpec,
+  type WalkFilmSpec,
+  type WithDesign,
+  film,
+} from './spec.ts';
 export * from './templates/walk.ts';
-export * from './templates/film.ts';
 export * from './templates/route.ts';
+export * from './templates/flights.ts';
+export * from './templates/ktx.ts';
+export * from './templates/geology.ts';

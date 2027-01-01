@@ -395,7 +395,11 @@ video/
 │       │   ├── scene/
 │       │   │   ├── templates/
 │       │   │   │   ├── fade.ts                  # Edge-aware fade windows and fading stop labels shared by map templates
-│       │   │   │   ├── film.ts                  # Declarative film spec dispatcher across library-owned templates
+│       │   │   │   ├── flights.ts               # Library-owned flights template: world map, flight tracks, follow camera, faded stop labels
+│       │   │   │   ├── geology-labels.ts        # Screen-space geology labels: place names, peak markers, and highlighted peak plates
+│       │   │   │   ├── geology-layer.ts         # Batched flat geology map layer: cached fills, holes, and target boundary outlines
+│       │   │   │   ├── geology.ts               # Library-owned geology template: live 3D geology layer, labels, highlight timing, legend, credit
+│       │   │   │   ├── ktx.ts                   # Library-owned KTX template: multi-scale basemap switching, follow camera, rail marker, via-stop labels
 │       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
 │       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, tick, journey
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
@@ -459,8 +463,6 @@ video/
 │       │   ├── camera.ts                        # Photographic lens camera and film look derived from the south-korea design system
 │       │   ├── design.ts                        # South-korea design system: Hangul-first rail field-guide print with Line 4 blue and amber routes
 │       │   ├── flights.ts                       # Flights scene: Melbourne → Taipei → Incheon on real flight tracks over a world map
-│       │   ├── geology-labels.ts                # Screen-space geology labels: place names, peak markers, and highlighted peak plates
-│       │   ├── geology-layer.ts                 # Batched flat geology map layer: cached fills, holes, and target boundary outlines
 │       │   ├── geology.ts                       # Geology scene: 3D perspective tilt over Seoul's bedrock map with granite plutons highlighted
 │       │   ├── ktx.ts                           # KTX scene: Seoul → Busan on the real Gyeongbu high-speed railway alignment
 │       │   ├── labels.ts                        # Edge-aware fade windows and fading stop labels for the south-korea scenes
