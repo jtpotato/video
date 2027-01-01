@@ -1,0 +1,56 @@
+/** @layout Track component: design-bound route track with casing and progress */
+
+import type { Camera } from '../core/camera.ts';
+import type { DesignSystem } from '../design/types.ts';
+import type { LonLat } from '../map/projection.ts';
+import type { TrackCasing } from '../map/transit.ts';
+import type { Component } from './types.ts';
+
+export interface TrackProps {
+  readonly points: readonly LonLat[];
+  readonly colour?: string;
+  readonly width?: number;
+  readonly casing?: boolean | TrackCasing;
+  readonly progress?: number;
+  readonly camera?: Camera;
+  readonly scale?: number;
+}
+
+function lineColour(design: DesignSystem): string {
+  const first = Object.values(design.colour.role.line)[0];
+  return first ?? design.colour.role.route;
+}
+
+function casingOf(
+  design: DesignSystem,
+  casing: TrackProps['casing'],
+  factor: number,
+): boolean | TrackCasing {
+  if (casing === false) {
+    return false;
+  }
+  if (typeof casing === 'object') {
+    return casing;
+  }
+  const token = design.components.track.casing;
+  if (token === undefined) {
+    return false;
+  }
+  return {
+    ...(token.color === undefined ? {} : { color: token.color }),
+    width: (token.width ?? design.components.track.width + 6) * factor,
+  };
+}
+
+export const track: Component<TrackProps> = ({ frame, design }, props) => {
+  const factor = props.scale ?? 1;
+  frame.screenSpace(() => {
+    frame.track([...props.points], {
+      ...(props.camera === undefined ? {} : { camera: props.camera }),
+      color: props.colour ?? lineColour(design),
+      width: (props.width ?? design.components.track.width) * factor,
+      casing: casingOf(design, props.casing, factor),
+      progress: props.progress ?? 1,
+    });
+  });
+};

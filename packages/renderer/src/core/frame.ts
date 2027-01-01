@@ -1,5 +1,7 @@
 /** @layout Frame: compact Canvas2D drawing surface bound to time */
 
+import { componentsFor, type ComponentKit } from '../components/kit.ts';
+import { printDesign } from '../design/print.ts';
 import type { DesignSystem } from '../design/types.ts';
 import {
   type AttributedSource,
@@ -340,6 +342,8 @@ export class Frame {
   readonly labels: LabelRecord[];
   hasType = false;
   private alphaDepth = 0;
+  private spaceDepth = 0;
+  private componentKit?: ComponentKit;
   private creditSink: CreditSink;
   private mapCache?: { camera: Camera; lens: PhotoLens; matrices: MapCameraMatrices };
 
@@ -375,6 +379,11 @@ export class Frame {
 
   get mapScale(): number {
     return mapScale(this.camera);
+  }
+
+  get components(): ComponentKit {
+    this.componentKit ??= componentsFor(this.design ?? printDesign);
+    return this.componentKit;
   }
 
   child(ctx: CanvasRenderingContext2D, camera: Camera = this.camera, size?: Size): Frame {
@@ -485,6 +494,20 @@ export class Frame {
   withTransform(transform: Transform, draw: () => void): void {
     this.ctx.save();
     applyTransformToContext(this.ctx, transform);
+    this.spaceDepth++;
+    try {
+      draw();
+    } finally {
+      this.spaceDepth--;
+      this.ctx.restore();
+    }
+  }
+
+  screenSpace(draw: () => void): void {
+    this.ctx.save();
+    if (this.spaceDepth > 0) {
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
     try {
       draw();
     } finally {
@@ -553,9 +576,11 @@ export class Frame {
     this.ctx.save();
     this.camera = camera;
     applyCamera(this.ctx, camera, this.size);
+    this.spaceDepth++;
     try {
       draw();
     } finally {
+      this.spaceDepth--;
       this.camera = previous;
       this.ctx.restore();
     }

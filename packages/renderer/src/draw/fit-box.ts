@@ -128,7 +128,7 @@ function layoutLines(lines: MeasuredLine[], width: number, height: number): FitB
     placed.push({
       text: line.text,
       style: line.style,
-      x: width / 2,
+      x: width / 2 - line.ink.offsetX,
       baseline: cursor + line.ink.ascent,
       width: line.ink.width,
       ascent: line.ink.ascent,

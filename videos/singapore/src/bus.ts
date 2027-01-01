@@ -1,6 +1,7 @@
 /** @layout Bus scene: solved road route from Pioneer MRT (EW28) to NTU */
 
 import {
+  componentsFor,
   defineScene,
   journeyLayer,
   type JourneySpec,
@@ -15,10 +16,10 @@ import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { ntuCampus, pioneerStation } from './data/stations.ts';
 import { design } from './design.ts';
-import { featuredStopCallout, lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
 import { attribution, busAmber, ewlGreen } from './theme.ts';
 
+const ui = componentsFor(design);
 const cues = timeline({ depart: 0.15, arrive: ['depart', design.motion.duration.arrival] });
 const busLayers = ['road_major', 'road_minor'];
 const ROUTE_PAD = 0.24;
@@ -45,7 +46,7 @@ function busTrip(points: LonLat[]): JourneySpec {
 }
 
 function busCallout(referenceZoom: number) {
-  return featuredStopCallout({
+  return ui.featuredCallout({
     at: pioneerStation,
     name: 'Pioneer',
     code: 'EW28',
@@ -79,7 +80,7 @@ export default defineScene({
       render: [
         layers.basemap,
         layers.ewl,
-        lineStrip(['ewl', 'bus']),
+        ui.pillStrip({ lines: ['ewl', 'bus'], at: 'top-left' }),
         journeyLayer(trip),
         busCallout(START.zoom),
       ],

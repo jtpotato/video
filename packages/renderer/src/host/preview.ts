@@ -7,6 +7,7 @@ import { markerEntries, type MarkerSource } from '../core/timeline.ts';
 import { filmRequest, renderFrame, totalFrames, type VideoSpec } from '../core/video.ts';
 import { createFilmGrader, type FilmGrader } from '../draw/film-webgl.ts';
 import type { FilmLook } from '../draw/film.ts';
+import { clearMeasureCache } from '../draw/text.ts';
 import { createPreviewActions } from './preview-actions.ts';
 import { PREVIEW_STYLES } from './preview-styles.ts';
 
@@ -128,6 +129,7 @@ function whenFontsReady(draw: () => void): () => void {
     return () => {};
   }
   let cancelled = false;
+  document.fonts.addEventListener('loadingdone', clearMeasureCache);
   const loads = FONT_FACES.map(({ family }) => document.fonts.load(`400 16px "${family}"`));
   void Promise.all(loads)
     .then(() => {

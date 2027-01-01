@@ -1,6 +1,7 @@
 /** @layout Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line */
 
 import {
+  componentsFor,
   arrivalLeg,
   defineScene,
   journeyLayer,
@@ -12,7 +13,6 @@ import {
 import { loadWestBasemap } from './data/basemap.ts';
 import { loadLines } from './data/lines.ts';
 import { design } from './design.ts';
-import { featuredStopCallout, lineStrip } from './devices.ts';
 import { cameraAtBounds, createWestLayers, pioneerStop, plateFor } from './map.ts';
 import { attribution, ewlGreen, pinStyle } from './theme.ts';
 
@@ -20,9 +20,10 @@ const cues = timeline({ approach: 0.15, arrive: ['approach', design.motion.durat
 const START = cameraAtBounds({ west: 103.69, south: 1.331, east: 103.712, north: 1.346 }, 0.06);
 const LAND = cameraAtBounds({ west: 103.6915, south: 1.333, east: 103.7075, north: 1.342 }, 0.12);
 const plate = plateFor([START, LAND]);
+const ui = componentsFor(design);
 
 function pioneerCallout(at: LonLat, revealAt: number) {
-  return featuredStopCallout({
+  return ui.featuredCallout({
     at,
     name: 'Pioneer',
     code: 'EW28',
@@ -63,7 +64,7 @@ export default defineScene({
       render: [
         layers.basemap,
         layers.ewl,
-        lineStrip(['ewl']),
+        ui.pillStrip({ lines: ['ewl'], at: 'top-left' }),
         arrival,
         pioneerCallout(pioneerAt, cues.arrive - 0.1),
       ],
