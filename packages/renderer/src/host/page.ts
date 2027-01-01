@@ -30,24 +30,34 @@ const PREVIEW_PAGE_CSS = `
 html {
   color-scheme: dark;
 }
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
 body {
   margin: 0;
-  min-height: 100vh;
   background: var(--vp-bg);
   color: var(--vp-text);
   font-family: var(--vp-font);
   -webkit-font-smoothing: antialiased;
 }
 .vp-app {
+  display: flex;
+  flex-direction: column;
   width: min(1280px, 100% - 2 * clamp(12px, 3vw, 32px));
+  height: 100dvh;
   margin: 0 auto;
-  padding: clamp(12px, 2vw, 20px) 0 32px;
+  padding: clamp(8px, 1.4vw, 14px) 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .vp-header {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 12px;
-  padding: 0 2px 10px;
+  padding: 0 2px 8px;
 }
 .vp-header h1 {
   margin: 0;
@@ -61,7 +71,9 @@ body {
 }
 .vp-stage {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   background: var(--vp-surface);
   border: 1px solid var(--vp-border);
@@ -69,9 +81,16 @@ body {
 }
 .vp-stage > canvas {
   display: block;
+  flex: 1 1 0;
   width: 100%;
-  height: auto;
+  min-height: 0;
+  object-fit: contain;
   background: #03050a;
+}
+.vp-stage > .vp-mount {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .vp-noscript {
   margin: 0;

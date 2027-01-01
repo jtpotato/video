@@ -320,7 +320,27 @@ function MarkerTick(props: {
   );
 }
 
-function ElementLane(props: {
+export function packElementRows(elements: TimelineElement[], maxRows = 3): TimelineElement[][] {
+  const rows: { end: number; elements: TimelineElement[] }[] = [];
+  for (const element of [...elements].sort((a, b) => a.start - b.start || a.end - b.end)) {
+    const fit = rows.find((row) => row.end <= element.start);
+    if (fit) {
+      fit.elements.push(element);
+      fit.end = element.end;
+      continue;
+    }
+    if (rows.length < maxRows) {
+      rows.push({ end: element.end, elements: [element] });
+      continue;
+    }
+    const target = rows.reduce((best, row) => (row.end < best.end ? row : best), rows[0]!);
+    target.elements.push(element);
+    target.end = Math.max(target.end, element.end);
+  }
+  return rows.map((row) => row.elements);
+}
+
+function ElementTick(props: {
   element: TimelineElement;
   duration: number;
   onSeek(time: number): void;
@@ -328,20 +348,16 @@ function ElementLane(props: {
   const { element, duration, onSeek } = props;
   const label = `${element.name} from ${formatClock(element.start)} to ${formatClock(element.end)}`;
   return h(
-    'div',
-    { class: 'vp-lane vp-lane-element' },
-    h(
-      'button',
-      {
-        type: 'button',
-        class: 'vp-element',
-        style: spanVars(element.start, element.end, duration),
-        title: `Jump to ${label}`,
-        'aria-label': `Jump to ${label}`,
-        onClick: () => onSeek(element.start),
-      },
-      h('span', { class: 'vp-element-label' }, element.name),
-    ),
+    'button',
+    {
+      type: 'button',
+      class: 'vp-element',
+      style: spanVars(element.start, element.end, duration),
+      title: `Jump to ${label}`,
+      'aria-label': `Jump to ${label}`,
+      onClick: () => onSeek(element.start),
+    },
+    h('span', { class: 'vp-element-label' }, element.name),
   );
 }
 
@@ -351,21 +367,22 @@ function TrackChart(props: TransportProps): ComponentChildren {
     return null;
   }
   const markers = timeline.markers.map((marker, index) =>
-    h(MarkerTick, {
-      marker,
-      index,
-      duration: timeline.duration,
-      onSeek: actions.seek,
-    }),
+    h(MarkerTick, { marker, index, duration: timeline.duration, onSeek: actions.seek }),
   );
-  const lanes = timeline.elements.map((element) =>
-    h(ElementLane, { element, duration: timeline.duration, onSeek: actions.seek }),
+  const rows = packElementRows(timeline.elements).map((row) =>
+    h(
+      'div',
+      { class: 'vp-lane vp-lane-elements' },
+      row.map((element) =>
+        h(ElementTick, { element, duration: timeline.duration, onSeek: actions.seek }),
+      ),
+    ),
   );
   return h(
     'div',
     { class: 'vp-tracks', role: 'group', 'aria-label': 'Timeline markers and elements' },
     markers.length > 0 ? h('div', { class: 'vp-lane vp-lane-markers' }, markers) : null,
-    lanes,
+    rows,
     h('div', {
       class: 'vp-playhead',
       style: atVar(state.time, timeline.duration),

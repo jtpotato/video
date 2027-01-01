@@ -47,27 +47,37 @@ export const PREVIEW_STYLES = `
 
 .vp-mount {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .vp-controls {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
+  min-height: 0;
   background: var(--vp-surface);
   border-top: 1px solid var(--vp-border);
 }
 
 .vp-scenes {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--vp-space-1);
   padding: var(--vp-space-2) var(--vp-space-4);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
   background: var(--vp-surface-raised);
   border-bottom: 1px solid var(--vp-border);
 }
 
 .vp-scene {
+  flex: 0 0 auto;
   appearance: none;
   -webkit-appearance: none;
   margin: 0;
@@ -97,16 +107,21 @@ export const PREVIEW_STYLES = `
 
 .vp-timeline {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
-  gap: var(--vp-space-2);
-  padding: var(--vp-space-3) var(--vp-space-4) var(--vp-space-2);
+  gap: 6px;
+  min-height: 0;
+  padding: var(--vp-space-2) var(--vp-space-4) var(--vp-space-1);
 }
 
 .vp-transport {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--vp-space-2);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .vp-btn {
@@ -258,26 +273,28 @@ export const PREVIEW_STYLES = `
 .vp-tracks {
   position: relative;
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
-  gap: var(--vp-space-1);
-  max-height: 172px;
-  overflow-y: auto;
-  padding: var(--vp-space-1) 0 var(--vp-space-2);
+  gap: 2px;
+  max-height: 72px;
+  overflow: hidden;
+  padding: 2px 0;
 }
 
 .vp-lane {
   position: relative;
-  height: 24px;
+  flex: 0 0 14px;
+  height: 14px;
   border-radius: var(--vp-radius-sm);
   background: rgba(255, 255, 255, 0.03);
 }
 
 .vp-lane-markers {
-  height: 34px;
+  flex: 0 0 22px;
+  height: 22px;
   overflow: visible;
   background: transparent;
   border-bottom: 1px solid var(--vp-border);
-  margin-bottom: var(--vp-space-1);
 }
 
 .vp-marker {
@@ -288,7 +305,7 @@ export const PREVIEW_STYLES = `
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   appearance: none;
@@ -305,14 +322,14 @@ export const PREVIEW_STYLES = `
 
 .vp-marker-pin {
   width: 2px;
-  height: 8px;
+  height: 6px;
   border-radius: 1px;
   background: var(--vp-border-strong);
 }
 
 .vp-marker-label {
-  padding-left: 5px;
-  font: 500 10.5px/1 var(--vp-font);
+  padding-left: 4px;
+  font: 500 10px/1 var(--vp-font);
   white-space: nowrap;
 }
 
@@ -327,18 +344,18 @@ export const PREVIEW_STYLES = `
 .vp-element {
   position: absolute;
   left: var(--vp-start);
-  top: 3px;
-  bottom: 3px;
+  top: 1px;
+  bottom: 1px;
   width: max(calc(var(--vp-end) - var(--vp-start)), 4px);
   margin: 0;
-  padding: 0 6px;
+  padding: 0 4px;
   appearance: none;
   -webkit-appearance: none;
   display: flex;
   align-items: center;
   overflow: hidden;
   text-align: left;
-  font: 500 11px/1 var(--vp-font);
+  font: 500 10px/1 var(--vp-font);
   color: var(--vp-text);
   background: var(--vp-accent-wash);
   border: 1px solid var(--vp-accent-line);
@@ -372,10 +389,13 @@ export const PREVIEW_STYLES = `
 
 .vp-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--vp-space-2);
-  padding: var(--vp-space-3) var(--vp-space-4);
+  min-width: 0;
+  padding: var(--vp-space-2) var(--vp-space-4);
+  overflow: hidden;
   background: var(--vp-surface-raised);
   border-top: 1px solid var(--vp-border);
 }
@@ -386,8 +406,12 @@ export const PREVIEW_STYLES = `
 
 .vp-status,
 .vp-open-status {
+  min-width: 0;
+  overflow: hidden;
   font: 500 11.5px/1.4 var(--vp-mono);
   color: var(--vp-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .vp-status-ok,
@@ -402,14 +426,17 @@ export const PREVIEW_STYLES = `
 
 .vp-result {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--vp-space-2);
-  flex-wrap: wrap;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .vp-result-video {
   display: block;
-  max-width: 320px;
+  max-width: 240px;
+  max-height: 96px;
   border: 1px solid var(--vp-border);
   border-radius: var(--vp-radius-sm);
 }
@@ -431,9 +458,12 @@ export const PREVIEW_STYLES = `
 
 .vp-diagnostics {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
+  max-height: 28dvh;
   padding: 10px var(--vp-space-4) 12px;
+  overflow-y: auto;
   background: var(--vp-surface);
   border-top: 1px solid var(--vp-border);
 }
