@@ -111,7 +111,7 @@ describe('film() validation', () => {
           },
           tick: 'TICK',
         },
-        slots: { 'top-left': { kind: 'pills', lines: ['accent'] } },
+        slots: { 'top-left': { kind: 'pills', lines: ['accent'] } } as never,
         template: { kind: 'walk' },
       }),
     ).toThrow(/does not render slot kind/);

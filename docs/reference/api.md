@@ -89,13 +89,17 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/tick.ts`
 
-- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L19)
-- `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L7)
+- `const RULE_GAP` — [src](../../packages/renderer/src/components/tick.ts#L17)
+- `const RULE_WIDTH` — [src](../../packages/renderer/src/components/tick.ts#L16)
+- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L20)
+- `const TICK_HEIGHT` — [src](../../packages/renderer/src/components/tick.ts#L15)
+- `const TICK_WIDTH` — [src](../../packages/renderer/src/components/tick.ts#L14)
+- `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L8)
 
 ### `packages/renderer/src/components/title-block.ts`
 
-- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L102)
-- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L11)
+- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L99)
+- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L12)
 
 ### `packages/renderer/src/components/track.ts`
 
@@ -832,11 +836,13 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/label.ts`
 
-- `function drawLabel( frame: Frame, anchor: LabelAnchor, label: StopLabel | undefined, options: LabelDrawOptions = {}): void` — [src](../../packages/renderer/src/draw/label.ts#L202)
+- `function drawLabel( frame: Frame, anchor: LabelAnchor, label: StopLabel | undefined, options: LabelDrawOptions = {}): LabelDrawResult | undefined` — [src](../../packages/renderer/src/draw/label.ts#L209)
 - `const LABEL_GAP` — [src](../../packages/renderer/src/draw/label.ts#L50)
 - `interface LabelAnchor` — [src](../../packages/renderer/src/draw/label.ts#L39)
+- `interface LabelBox` — [src](../../packages/renderer/src/draw/label.ts#L109)
 - `interface LabelConfig` — [src](../../packages/renderer/src/draw/label.ts#L30)
 - `interface LabelDrawOptions` — [src](../../packages/renderer/src/draw/label.ts#L44)
+- `interface LabelDrawResult` — [src](../../packages/renderer/src/draw/label.ts#L116)
 - `interface LabelPlacement` — [src](../../packages/renderer/src/draw/label.ts#L23)
 - `type PlateLabelOptions` — [src](../../packages/renderer/src/draw/label.ts#L18)
 - `interface StopLabelTiming` — [src](../../packages/renderer/src/draw/label.ts#L34)
@@ -864,7 +870,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/place-label.ts`
 
-- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L212)
+- `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L217)
 - `function isWorldLabel(options: LabelWorldOptions): boolean` — [src](../../packages/renderer/src/draw/place-label.ts#L28)
 - `type LabelMode` — [src](../../packages/renderer/src/draw/place-label.ts#L20)
 - `type LabelOffsetSpace` — [src](../../packages/renderer/src/draw/place-label.ts#L18)
@@ -1332,15 +1338,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/stop.ts`
 
-- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L215)
-- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L181)
-- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L26)
-- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L24)
-- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L36)
-- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L90)
-- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L55)
-- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L43)
-- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L106)
+- `function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void` — [src](../../packages/renderer/src/map/stop.ts#L216)
+- `function drawStopSymbol(ctx: StopDrawContext): Vec2` — [src](../../packages/renderer/src/map/stop.ts#L182)
+- `interface JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L27)
+- `type JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L25)
+- `interface JourneyVia` — [src](../../packages/renderer/src/map/stop.ts#L37)
+- `function resolveStopSymbol(stop: JourneyStop): JourneyStopSymbol` — [src](../../packages/renderer/src/map/stop.ts#L91)
+- `function stationStop(options: StationStopOptions): JourneyStop` — [src](../../packages/renderer/src/map/stop.ts#L56)
+- `interface StationStopOptions` — [src](../../packages/renderer/src/map/stop.ts#L44)
+- `interface StopDrawContext` — [src](../../packages/renderer/src/map/stop.ts#L107)
 
 ### `packages/renderer/src/map/terrain.ts`
 
@@ -1356,29 +1362,29 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/map/transit.ts`
 
-- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L629)
-- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L535)
-- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L343)
-- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L715)
-- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L596)
-- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L622)
-- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L413)
-- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L158)
-- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L515)
-- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L313)
-- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L190)
-- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L299)
-- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L335)
-- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L323)
-- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L317)
-- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L315)
-- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L301)
-- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L68)
-- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L73)
-- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L470)
-- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L889)
-- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L745)
-- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L740)
+- `interface ArrivalOptions` — [src](../../packages/renderer/src/map/transit.ts#L636)
+- `interface BusOptions` — [src](../../packages/renderer/src/map/transit.ts#L542)
+- `function busStopLabelAnchor( at: Vec2, options: Pick<BusOptions, 'size'> = {}, scale = 1): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L344)
+- `function drawArrival(frame: Frame, options: ArrivalOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L722)
+- `function drawBus(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L603)
+- `function drawBusStop(frame: Frame, options: BusOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L629)
+- `function drawStation(frame: Frame, options: StationOptions): Vec2` — [src](../../packages/renderer/src/map/transit.ts#L420)
+- `function drawTrack(frame: Frame, options: TrackOptions): Vec2[]` — [src](../../packages/renderer/src/map/transit.ts#L159)
+- `function drawTrain(frame: Frame, options: TrainOptions): Vec2 | undefined` — [src](../../packages/renderer/src/map/transit.ts#L522)
+- `type StationBadge` — [src](../../packages/renderer/src/map/transit.ts#L314)
+- `interface StationCodeStyle` — [src](../../packages/renderer/src/map/transit.ts#L191)
+- `type StationLabel` — [src](../../packages/renderer/src/map/transit.ts#L300)
+- `function stationLabelAnchor( frame: Frame, at: Vec2, options: StationLabelAnchorOptions = {}): LabelAnchor` — [src](../../packages/renderer/src/map/transit.ts#L336)
+- `interface StationLabelAnchorOptions` — [src](../../packages/renderer/src/map/transit.ts#L324)
+- `interface StationOptions` — [src](../../packages/renderer/src/map/transit.ts#L318)
+- `interface StationSpec` — [src](../../packages/renderer/src/map/transit.ts#L316)
+- `interface StationStyle` — [src](../../packages/renderer/src/map/transit.ts#L302)
+- `interface TrackCasing` — [src](../../packages/renderer/src/map/transit.ts#L69)
+- `interface TrackOptions` — [src](../../packages/renderer/src/map/transit.ts#L74)
+- `interface TrainOptions` — [src](../../packages/renderer/src/map/transit.ts#L477)
+- `function transitLine(options: TransitLineOptions): Draw & SourcedDraw` — [src](../../packages/renderer/src/map/transit.ts#L896)
+- `interface TransitLineOptions` — [src](../../packages/renderer/src/map/transit.ts#L752)
+- `interface TransitLineStation` — [src](../../packages/renderer/src/map/transit.ts#L747)
 
 ### `packages/renderer/src/presets/demoKit.ts`
 
@@ -1393,14 +1399,15 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/scene/ledger.ts`
 
-- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L34)
-- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L20)
-- `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L16)
+- `function emptyLayoutFootprints(footprints: readonly LayoutFootprint[]): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L35)
+- `function formatLayoutFootprint(footprint: LayoutFootprint): string` — [src](../../packages/renderer/src/scene/ledger.ts#L21)
+- `function isHudLayoutFootprint(footprint: LayoutFootprint): boolean` — [src](../../packages/renderer/src/scene/ledger.ts#L17)
 - `interface LayoutFootprint` — [src](../../packages/renderer/src/scene/ledger.ts#L8)
 - `type LayoutFootprintRole` — [src](../../packages/renderer/src/scene/ledger.ts#L5)
-- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L77)
-- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L41)
-- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L56)
+- `function layoutIssues( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): string[]` — [src](../../packages/renderer/src/scene/ledger.ts#L106)
+- `function mapLabelFootprint( viewport: Size, rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, anchor: readonly [number, number]): LayoutFootprint | undefined` — [src](../../packages/renderer/src/scene/ledger.ts#L93)
+- `function outsideSafeArea( footprints: readonly LayoutFootprint[], viewport: Size, margin: number): LayoutFootprint[]` — [src](../../packages/renderer/src/scene/ledger.ts#L42)
+- `function overlappingLayoutFootprints( footprints: readonly LayoutFootprint[]): [LayoutFootprint, LayoutFootprint][]` — [src](../../packages/renderer/src/scene/ledger.ts#L57)
 
 ### `packages/renderer/src/scene/slots.ts`
 

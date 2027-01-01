@@ -8,6 +8,7 @@ import {
   type LabelConfig,
   type StopLabelTiming,
 } from '../draw/label.ts';
+import { mapLabelFootprint } from '../scene/ledger.ts';
 import type { PeakMarkerOptions } from './overlay.ts';
 import { drawPeakMarker } from './overlay.ts';
 import type { LonLat } from './projection.ts';
@@ -219,7 +220,7 @@ export function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void {
   }
   const symbol = resolveStopSymbol(stop);
   const labelAnchor = stopLabelAnchor(ctx, anchor, symbol);
-  drawLabel(frame, labelAnchor, stop.label, {
+  const result = drawLabel(frame, labelAnchor, stop.label, {
     labelOffset: stop.labelOffset,
     labelSpace: stop.labelSpace,
     labelStyle: stop.labelStyle,
@@ -228,4 +229,10 @@ export function drawStopLabel(ctx: StopDrawContext, anchor: Vec2): void {
     scale: mapScale(camera),
     labelKind: 'station',
   });
+  if (result !== undefined) {
+    const footprint = mapLabelFootprint(frame.size, result.rect, result.anchor);
+    if (footprint !== undefined) {
+      frame.recordFootprint(footprint);
+    }
+  }
 }

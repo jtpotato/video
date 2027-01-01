@@ -6,6 +6,7 @@ import type { DesignSystem } from '../design/types.ts';
 import type { TextStyle } from '../draw/text.ts';
 import type { LayoutFootprint } from '../scene/ledger.ts';
 import { type SlotName, slotPlacement } from '../scene/slots.ts';
+import { RULE_GAP, RULE_WIDTH, TICK_HEIGHT, TICK_WIDTH } from './tick.ts';
 import type { Component } from './types.ts';
 
 export interface TitleBlockProps {
@@ -16,10 +17,6 @@ export interface TitleBlockProps {
   readonly scale?: number;
 }
 
-const TICK_WIDTH = 64;
-const TICK_HEIGHT = 6;
-const RULE_WIDTH = 260;
-const RULE_GAP = 18;
 const EYEBROW_GAP = 32;
 
 function scaledStyle(style: TextStyle, factor: number): TextStyle {
