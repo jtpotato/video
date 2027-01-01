@@ -62,7 +62,6 @@ export default defineScene({
       camera,
       content: content(lines, basemap),
       slots: {
-        'top-left': { kind: 'pills', lines: ['ewl'] },
         credit: { kind: 'credit' },
       },
       template: { kind: 'route' },

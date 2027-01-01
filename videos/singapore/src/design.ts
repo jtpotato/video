@@ -1,4 +1,4 @@
-/** @layout Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills */
+/** @layout Singapore design system: LTA wayfinding on tropical modern cool white with line-colour tracks */
 
 import {
   concentricRadius,

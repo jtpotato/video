@@ -10,7 +10,7 @@ import type { TextStyle } from '../draw/text.ts';
 import type { ThemeOverrides } from '../draw/theme.ts';
 import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
-import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
+import type { StationCodeStyle, StationStyle, TrackCasing } from '../map/transit.ts';
 
 export type DesignTypeRole =
   'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit';

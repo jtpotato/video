@@ -401,7 +401,7 @@ video/
 │       │   │   │   ├── geology-layer.ts         # Batched flat geology map layer: cached fills, holes, and target boundary outlines
 │       │   │   │   ├── geology.ts               # Library-owned geology template: live 3D geology layer, labels, highlight timing, legend, credit
 │       │   │   │   ├── ktx.ts                   # Library-owned KTX template: multi-scale basemap switching, follow camera, rail marker, via-stop labels
-│       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit
+│       │   │   │   ├── route.ts                 # Library-owned route template: basemap, line layers, journey marker, callout, credit
 │       │   │   │   └── walk.ts                  # Library-owned local-map template: lens camera, cached basemap plate, Line 4 track, survey grid, journey
 │       │   │   ├── index.ts                     # Declarative scene layer: film spec, slots, and library-owned templates
 │       │   │   ├── ledger.ts                    # Layout ledger: component footprints recorded per frame and checked for safe area and overlap
@@ -446,7 +446,7 @@ video/
 │   │   │   │   ├── lines.ts                     # Lazy OSM MRT route loaders: North-South, East-West, and Thomson-East Coast lines
 │   │   │   │   └── stations.ts                  # OSM station and campus coordinates for the singapore scenes
 │   │   │   ├── bus.ts                           # Bus scene: solved road route from Pioneer MRT (EW28) to NTU
-│   │   │   ├── design.ts                        # Singapore design system: LTA wayfinding on tropical modern cool white with line-colour pills
+│   │   │   ├── design.ts                        # Singapore design system: LTA wayfinding on tropical modern cool white with line-colour tracks
 │   │   │   ├── map.ts                           # Pure map layer builders, baked basemap plate, and shared stops for the singapore scenes
 │   │   │   ├── maxwell.ts                       # Maxwell arrival scene: pin riding the TEL from Marina Bay into Maxwell (TE18)
 │   │   │   ├── pioneer.ts                       # Pioneer arrival scene: pin landing on Pioneer MRT (EW28) along the East-West Line

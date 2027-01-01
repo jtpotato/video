@@ -1,4 +1,4 @@
-/** @layout Library-owned route template: basemap, line layers, journey marker, pill strip, callout, credit */
+/** @layout Library-owned route template: basemap, line layers, journey marker, callout, credit */
 
 import { componentsFor } from '../../components/kit.ts';
 import type { Easing } from '../../core/animation.ts';
@@ -19,7 +19,7 @@ import {
 } from '../../map/projection.ts';
 import { type JourneyStop, type JourneyStopSymbol, stationStop } from '../../map/stop.ts';
 import { transitLine } from '../../map/transit.ts';
-import type { RouteSlots, SlotName } from '../slots.ts';
+import type { RouteSlots } from '../slots.ts';
 import { creditAttribution, creditMargin, resolveEase } from './common.ts';
 
 const PLATE_MARGIN = 0.03;
@@ -124,17 +124,6 @@ function plateFor(cameras: readonly Camera[], viewport: Size, margin: number) {
     bounds: { west: west - padX, south: south - padY, east: east + padX, north: north + padY },
     zoom,
   };
-}
-
-function pillsLayerFor(design: DesignSystem, slots: RouteSlots): Draw | undefined {
-  const entries = Object.entries(slots) as [SlotName, RouteSlots[SlotName] | undefined][];
-  const found = entries.find(([, slot]) => slot?.kind === 'pills');
-  if (found === undefined || found[1]?.kind !== 'pills') {
-    return undefined;
-  }
-  const slot = found[0];
-  const pills = found[1];
-  return componentsFor(design).pillStrip({ lines: pills.lines, at: slot });
 }
 
 function lineLayers(design: DesignSystem, content: RouteContent): Draw[] {
@@ -274,11 +263,9 @@ export function compileRoute(input: RouteCompileInput) {
   const plate = plateFor(cameras, viewport, PLATE_MARGIN);
   const referenceZoom = cameras[0]!.zoom;
   const journey = content.journey;
-  const pills = pillsLayerFor(design, slots);
   const render: Draw[] = [
     basemapLayer(design, content.basemap.data, plate),
     ...lineLayers(design, content),
-    ...(pills === undefined ? [] : [pills]),
     arrivalLayer(design, journey, referenceZoom),
     calloutLayer(design, journey, beats, referenceZoom),
   ];
