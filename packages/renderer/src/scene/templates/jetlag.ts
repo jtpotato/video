@@ -4,7 +4,7 @@ import type { ShopColumn } from '../../components/jetlag.ts';
 import { componentsFor } from '../../components/kit.ts';
 import { stampShake } from '../../components/stamp.ts';
 import { clamp01, easeOutCubic, type Easing } from '../../core/animation.ts';
-import type { Camera, CameraKey, CameraValue, Size } from '../../core/camera.ts';
+import type { Camera, CameraKey, CameraValue, Size, Vec2 } from '../../core/camera.ts';
 import type { Frame } from '../../core/frame.ts';
 import type { Draw } from '../../core/scene.ts';
 import { type MarkerSource, resolveMarkerTime, type TimeRef } from '../../core/timeline.ts';
@@ -285,20 +285,38 @@ function regionLayer(design: DesignSystem, region: JetlagRegionContent, beats: M
   };
 }
 
+function recordRouteInk(frame: Frame, visible: readonly Vec2[], radius: number): void {
+  for (let i = 1; i < visible.length; i++) {
+    const [ax, ay] = visible[i - 1]!;
+    const [bx, by] = visible[i]!;
+    const x = Math.min(ax, bx) - radius;
+    const y = Math.min(ay, by) - radius;
+    frame.recordFootprint({
+      x,
+      y,
+      width: Math.abs(bx - ax) + radius * 2,
+      height: Math.abs(by - ay) + radius * 2,
+      role: 'map',
+    });
+  }
+}
+
 function routeLayer(design: DesignSystem, route: JetlagRouteContent, beats: MarkerSource): Draw {
   const start = timeAt(route.start, beats);
   const end = timeAt(route.end, beats);
   const colour = resolveColour(design, route.colour);
   const dash = route.dashed ? design.components.track.dash : undefined;
   const casing = design.components.track.casing;
+  const radius = Math.max(design.components.track.width, casing?.width ?? 0) / 2;
   return (frame: Frame) => {
-    frame.track([...route.points], {
+    const visible = frame.track([...route.points], {
       color: colour,
       width: design.components.track.width,
       ...(casing === undefined ? {} : { casing }),
       progress: windowProgress(frame.time, start, end),
       ...(dash === undefined ? {} : { lineDash: [...dash] }),
     });
+    recordRouteInk(frame, visible, radius);
   };
 }
 
@@ -683,6 +701,7 @@ export function compileJetlag(input: JetlagCompileInput) {
       alpha: 0.9,
       margin: creditMargin(design),
       position: 'top-left',
+      maxWidth: Math.round(input.width * 0.4),
     }),
     camera: track.keys,
   };

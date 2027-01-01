@@ -66,6 +66,20 @@ describe('layout ledger clearance', () => {
   });
 });
 
+describe('layout ledger credit clearance', () => {
+  test('reports a credit overlapping route ink', () => {
+    const issues = layoutIssues(
+      [
+        { x: 48, y: 48, width: 700, height: 70, role: 'credit' },
+        { x: 600, y: 20, width: 300, height: 40, role: 'map' },
+      ],
+      viewport,
+      margin,
+    );
+    expect(issues.some((issue) => issue.includes('credit overlaps'))).toBe(true);
+  });
+});
+
 describe('film() slot kind validation', () => {
   test('throws on a slot kind the template does not render', () => {
     expect(() =>

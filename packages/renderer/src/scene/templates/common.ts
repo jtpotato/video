@@ -27,6 +27,7 @@ export interface CreditAttributionOptions {
   readonly alpha?: number;
   readonly margin?: number;
   readonly position?: AttributionPosition;
+  readonly maxWidth?: number;
 }
 
 function creditEntry(slot: HudSlot | undefined) {
@@ -46,6 +47,7 @@ export function creditAttribution(
   const attribution: AttributionOptions = {
     position: options.position ?? 'bottom-right',
     ...(options.margin === undefined ? {} : { margin: options.margin }),
+    ...(options.maxWidth === undefined ? {} : { maxWidth: options.maxWidth }),
     fontSize: design.type.role.credit.fontSize ?? 24,
     color: resolveColour(design, 'credit'),
     ...(options.alpha === undefined ? {} : { alpha: options.alpha }),
