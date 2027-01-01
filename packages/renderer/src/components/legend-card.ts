@@ -2,9 +2,8 @@
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
-import type { DesignSystem } from '../design/types.ts';
+import type { DesignSystem, DesignTextStyle } from '../design/types.ts';
 import { drawFitBox, measureFitBox } from '../draw/fit-box.ts';
-import type { TextStyle } from '../draw/text.ts';
 import type { LayoutFootprint } from '../scene/ledger.ts';
 import { concentricRadius } from './radius.ts';
 import type { Component } from './types.ts';
@@ -26,26 +25,20 @@ export interface LegendCardProps {
   readonly scale?: number;
 }
 
-const CARD_MIN_WIDTH = 360;
-const ROW_HEIGHT = 46;
-const PAD = 24;
-const SWATCH_RADIUS = 9;
-const SWATCH_GAP = 30;
-const TITLE_FACTOR = 1.6;
-const VALUE_GAP = 2;
-
-function scaledStyle(style: TextStyle, factor: number): TextStyle {
-  const fontSize = (style.fontSize ?? 24) * factor;
+function scaledStyle(style: DesignTextStyle, factor: number): DesignTextStyle {
   return {
     ...style,
-    fontSize,
+    fontSize: style.fontSize * factor,
     ...(style.letterSpacing === undefined ? {} : { letterSpacing: style.letterSpacing * factor }),
   };
 }
 
 function cardHeight(design: DesignSystem, rows: number, factor: number): number {
-  const titleSize = (design.type.role.eyebrow.fontSize ?? 20) * factor;
-  return PAD * factor * 2 + titleSize * TITLE_FACTOR + rows * ROW_HEIGHT * factor;
+  const tokens = design.components.legendCard;
+  const titleSize = design.type.role.eyebrow.fontSize * factor;
+  return (
+    tokens.padding * factor * 2 + titleSize * tokens.titleFactor + rows * tokens.rowHeight * factor
+  );
 }
 
 function rowContent(frame: Frame, design: DesignSystem, row: LegendRow, factor: number) {
@@ -58,7 +51,7 @@ function rowContent(frame: Frame, design: DesignSystem, row: LegendRow, factor: 
     {
       text: row.value,
       style: scaledStyle(design.type.role.caption, factor),
-      gap: VALUE_GAP * factor,
+      gap: design.components.legendCard.valueGap * factor,
     },
   ];
 }
@@ -106,17 +99,20 @@ interface LegendRowsSpec {
 
 function drawLegendRows(frame: Frame, spec: LegendRowsSpec): void {
   const { design, rows, origin, factor, highlight } = spec;
-  const titleSize = (design.type.role.eyebrow.fontSize ?? 20) * factor;
-  let rowY = origin[1] + PAD * factor + titleSize * TITLE_FACTOR;
+  const tokens = design.components.legendCard;
+  const titleSize = design.type.role.eyebrow.fontSize * factor;
+  let rowY = origin[1] + tokens.padding * factor + titleSize * tokens.titleFactor;
   for (const row of rows) {
-    const height = ROW_HEIGHT * factor;
+    const height = tokens.rowHeight * factor;
     const content = rowContent(frame, design, row, factor);
     const measured = measureFitBox(frame, content, {});
-    const alpha = highlight === undefined || highlight === row.label ? 1 : 0.5;
-    const swatchX = origin[0] + PAD * factor + SWATCH_RADIUS * factor;
-    const textX = origin[0] + PAD * factor + SWATCH_GAP * factor;
+    const alpha = highlight === undefined || highlight === row.label ? 1 : tokens.dimAlpha;
+    const swatchX = origin[0] + tokens.padding * factor + tokens.swatchRadius * factor;
+    const textX = origin[0] + tokens.padding * factor + tokens.swatchGap * factor;
     frame.withAlpha(alpha, () => {
-      frame.circle([swatchX, rowY + height / 2], SWATCH_RADIUS * factor, { fill: row.colour });
+      frame.circle([swatchX, rowY + height / 2], tokens.swatchRadius * factor, {
+        fill: row.colour,
+      });
       drawFitBox(frame, [textX, rowY + (height - measured.height) / 2], content, {});
     });
     rowY += height;
@@ -129,21 +125,22 @@ function drawLegendCard(
   props: LegendCardProps,
   factor: number,
 ): LayoutFootprint {
+  const tokens = design.components.legendCard;
   const titleStyle = scaledStyle(design.type.role.eyebrow, factor);
   const titleWidth = props.title === undefined ? 0 : frame.measureText(props.title, titleStyle);
   const naturalWidth =
-    Math.max(titleWidth, SWATCH_GAP * factor + rowWidth(frame, design, props.rows, factor)) +
-    PAD * factor * 2;
-  const width = Math.max(CARD_MIN_WIDTH * factor, naturalWidth);
+    Math.max(titleWidth, tokens.swatchGap * factor + rowWidth(frame, design, props.rows, factor)) +
+    tokens.padding * factor * 2;
+  const width = Math.max(tokens.minWidth * factor, naturalWidth);
   const height = cardHeight(design, props.rows.length, factor);
   const [x, y] = resolveAt(frame, design, props, { width, height });
   const plate = {
     ...design.components.plate,
-    radius: concentricRadius(design.components.plate.radius ?? 0, PAD * factor),
+    radius: concentricRadius(design.components.plate.radius, tokens.padding * factor),
   };
   frame.plate([x, y, width, height], plate, () => {
     if (props.title !== undefined) {
-      frame.text(props.title, x + PAD * factor, y + PAD * factor, {
+      frame.text(props.title, x + tokens.padding * factor, y + tokens.padding * factor, {
         ...titleStyle,
         align: 'left',
         baseline: 'top',

@@ -20,6 +20,10 @@ const ROLE_COLOURS = [
   'grid',
   'plate',
   'plateBorder',
+  'plateTint',
+  'plateEdge',
+  'plateShadow',
+  'onLine',
   'credit',
 ] as const;
 

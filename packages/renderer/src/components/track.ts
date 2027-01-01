@@ -37,10 +37,7 @@ function casingOf(
   if (token === undefined) {
     return false;
   }
-  return {
-    ...(token.color === undefined ? {} : { color: token.color }),
-    width: (token.width ?? design.components.track.width + 6) * factor,
-  };
+  return { color: token.color, width: token.width * factor };
 }
 
 export const track: Component<TrackProps> = ({ frame, design }, props) => {

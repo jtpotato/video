@@ -1,9 +1,10 @@
 /** @layout Default theme, light print preset, and partial theme overrides */
 
 import { loadProjectImage } from '../core/image.ts';
+import type { DesignCode, DesignStation } from '../design/types.ts';
 import type { OsmLayer, OsmVariant } from '../map/osm.ts';
 import type { PinStyle } from '../map/overlay.ts';
-import type { StationCodeStyle, StationStyle } from '../map/transit.ts';
+import type { StationStyle } from '../map/transit.ts';
 import { darkMapPalette } from './contrast.ts';
 import type { ShapeStyle } from './shapes.ts';
 
@@ -108,15 +109,21 @@ export const lightPrintTheme: ThemeOverrides = {
   mapStyles: printBasemapStyles,
 };
 
-export const printCodeStyle: StationCodeStyle = {
+export const printCodeStyle: DesignCode = {
   fill: '#ffffff',
   stroke: lightPrintPalette.border,
   lineWidth: 1.5,
   color: lightPrintPalette.ink,
+  fontSize: 20,
   fontWeight: 600,
+  fontFamily: '"Noto Sans Mono", monospace',
+  paddingX: 13,
+  minWidth: 56,
+  heightRatio: 1.7,
+  radius: 9,
 };
 
-export const printStationStyle: StationStyle = {
+export const printStationStyle: DesignStation = {
   radius: 14,
   color: lightPrintPalette.accent,
   fill: '#ffffff',

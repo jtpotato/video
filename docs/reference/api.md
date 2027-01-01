@@ -17,7 +17,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/featured-callout.ts`
 
-- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L124)
+- `const featuredCallout` — [src](../../packages/renderer/src/components/featured-callout.ts#L115)
 - `interface FeaturedCalloutProps` — [src](../../packages/renderer/src/components/featured-callout.ts#L13)
 
 ### `packages/renderer/src/components/index.ts`
@@ -33,22 +33,21 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/legend-card.ts`
 
-- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L163)
-- `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L18)
-- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L20)
-- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L12)
+- `const legendCard` — [src](../../packages/renderer/src/components/legend-card.ts#L160)
+- `type LegendCardPosition` — [src](../../packages/renderer/src/components/legend-card.ts#L17)
+- `interface LegendCardProps` — [src](../../packages/renderer/src/components/legend-card.ts#L19)
+- `interface LegendRow` — [src](../../packages/renderer/src/components/legend-card.ts#L11)
 
 ### `packages/renderer/src/components/marker.ts`
 
-- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L26)
-- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L9)
+- `const marker` — [src](../../packages/renderer/src/components/marker.ts#L28)
+- `interface MarkerProps` — [src](../../packages/renderer/src/components/marker.ts#L10)
 
 ### `packages/renderer/src/components/pill-strip.ts`
 
-- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L147)
-- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L112)
-- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/components/pill-strip.ts#L49)
-- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L175)
+- `function drawPillStrip( frame: Frame, design: DesignSystem, props: PillStripProps): PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L133)
+- `function measurePillStrip( frame: Frame, design: DesignSystem, props: PillStripProps):` — [src](../../packages/renderer/src/components/pill-strip.ts#L98)
+- `const pillStrip` — [src](../../packages/renderer/src/components/pill-strip.ts#L157)
 - `interface PillStripEntry` — [src](../../packages/renderer/src/components/pill-strip.ts#L14)
 - `interface PillStripLayout` — [src](../../packages/renderer/src/components/pill-strip.ts#L25)
 - `interface PillStripProps` — [src](../../packages/renderer/src/components/pill-strip.ts#L19)
@@ -69,7 +68,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/station-chip.ts`
 
-- `const stationChip` — [src](../../packages/renderer/src/components/station-chip.ts#L80)
+- `const stationChip` — [src](../../packages/renderer/src/components/station-chip.ts#L74)
 - `interface StationChipProps` — [src](../../packages/renderer/src/components/station-chip.ts#L10)
 
 ### `packages/renderer/src/components/station-marker.ts`
@@ -79,7 +78,7 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/survey-grid.ts`
 
-- `const surveyGrid` — [src](../../packages/renderer/src/components/survey-grid.ts#L13)
+- `const surveyGrid` — [src](../../packages/renderer/src/components/survey-grid.ts#L11)
 - `interface SurveyGridProps` — [src](../../packages/renderer/src/components/survey-grid.ts#L5)
 
 ### `packages/renderer/src/components/text-label.ts`
@@ -89,21 +88,17 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/components/tick.ts`
 
-- `const RULE_GAP` — [src](../../packages/renderer/src/components/tick.ts#L17)
-- `const RULE_WIDTH` — [src](../../packages/renderer/src/components/tick.ts#L16)
-- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L20)
-- `const TICK_HEIGHT` — [src](../../packages/renderer/src/components/tick.ts#L15)
-- `const TICK_WIDTH` — [src](../../packages/renderer/src/components/tick.ts#L14)
+- `const tick` — [src](../../packages/renderer/src/components/tick.ts#L14)
 - `interface TickProps` — [src](../../packages/renderer/src/components/tick.ts#L8)
 
 ### `packages/renderer/src/components/title-block.ts`
 
-- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L99)
-- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L12)
+- `const titleBlock` — [src](../../packages/renderer/src/components/title-block.ts#L129)
+- `interface TitleBlockProps` — [src](../../packages/renderer/src/components/title-block.ts#L10)
 
 ### `packages/renderer/src/components/track.ts`
 
-- `const track` — [src](../../packages/renderer/src/components/track.ts#L46)
+- `const track` — [src](../../packages/renderer/src/components/track.ts#L43)
 - `interface TrackProps` — [src](../../packages/renderer/src/components/track.ts#L10)
 
 ### `packages/renderer/src/components/types.ts`
@@ -550,8 +545,8 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/define.ts`
 
-- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L106)
-- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L145)
+- `function defineDesignSystem(ds: DesignSystem): DesignSystem` — [src](../../packages/renderer/src/design/define.ts#L110)
+- `function designKit(ds: DesignSystem): DesignKit` — [src](../../packages/renderer/src/design/define.ts#L149)
 
 ### `packages/renderer/src/design/print.ts`
 
@@ -572,23 +567,35 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/design/types.ts`
 
-- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L101)
-- `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L46)
+- `interface DesignCallout` — [src](../../packages/renderer/src/design/types.ts#L137)
+- `interface DesignChart` — [src](../../packages/renderer/src/design/types.ts#L211)
+- `interface DesignCode` — [src](../../packages/renderer/src/design/types.ts#L95)
+- `interface DesignColour` — [src](../../packages/renderer/src/design/types.ts#L50)
 - `interface DesignColourRoles` — [src](../../packages/renderer/src/design/types.ts#L26)
-- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L79)
-- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L96)
-- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L128)
-- `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L53)
-- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L90)
+- `interface DesignComponents` — [src](../../packages/renderer/src/design/types.ts#L183)
+- `interface DesignGrade` — [src](../../packages/renderer/src/design/types.ts#L206)
+- `interface DesignKit` — [src](../../packages/renderer/src/design/types.ts#L238)
+- `interface DesignLegendCard` — [src](../../packages/renderer/src/design/types.ts#L152)
+- `interface DesignMap` — [src](../../packages/renderer/src/design/types.ts#L57)
+- `interface DesignMarker` — [src](../../packages/renderer/src/design/types.ts#L113)
+- `interface DesignMotion` — [src](../../packages/renderer/src/design/types.ts#L200)
+- `interface DesignPillStrip` — [src](../../packages/renderer/src/design/types.ts#L118)
+- `interface DesignPlate` — [src](../../packages/renderer/src/design/types.ts#L87)
 - `interface DesignScale` — [src](../../packages/renderer/src/design/types.ts#L21)
-- `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L71)
-- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L114)
-- `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L66)
-- `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L59)
+- `interface DesignSpace` — [src](../../packages/renderer/src/design/types.ts#L79)
+- `interface DesignStation` — [src](../../packages/renderer/src/design/types.ts#L91)
+- `interface DesignSurveyGrid` — [src](../../packages/renderer/src/design/types.ts#L177)
+- `interface DesignSystem` — [src](../../packages/renderer/src/design/types.ts#L224)
+- `interface DesignTextStyle` — [src](../../packages/renderer/src/design/types.ts#L70)
+- `interface DesignTick` — [src](../../packages/renderer/src/design/types.ts#L163)
+- `interface DesignTitleBlock` — [src](../../packages/renderer/src/design/types.ts#L172)
+- `interface DesignTrack` — [src](../../packages/renderer/src/design/types.ts#L107)
+- `interface DesignType` — [src](../../packages/renderer/src/design/types.ts#L74)
+- `interface DesignTypeFamily` — [src](../../packages/renderer/src/design/types.ts#L63)
 - `type DesignTypeRole` — [src](../../packages/renderer/src/design/types.ts#L15)
-- `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L51)
+- `type MapFlavour` — [src](../../packages/renderer/src/design/types.ts#L55)
 - `type RadiusStep` — [src](../../packages/renderer/src/design/types.ts#L19)
-- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L109)
+- `interface SignatureDevice` — [src](../../packages/renderer/src/design/types.ts#L219)
 - `type SpaceStep` — [src](../../packages/renderer/src/design/types.ts#L18)
 
 ### `packages/renderer/src/draw/attribution.ts`
@@ -974,25 +981,25 @@ Entry: `packages/renderer/src/index.ts`
 
 ### `packages/renderer/src/draw/theme.ts`
 
-- `function createTheme(overrides: ThemeOverrides = {}): Theme` — [src](../../packages/renderer/src/draw/theme.ts#L72)
-- `const defaultTheme` — [src](../../packages/renderer/src/draw/theme.ts#L33)
-- `const lightPrintPalette` — [src](../../packages/renderer/src/draw/theme.ts#L80)
-- `const lightPrintTheme` — [src](../../packages/renderer/src/draw/theme.ts#L96)
-- `async function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}): Promise<PrintPinStyles>` — [src](../../packages/renderer/src/draw/theme.ts#L194)
-- `interface LoadPrintPinKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L189)
-- `interface PrintBasemapOptions` — [src](../../packages/renderer/src/draw/theme.ts#L136)
-- `const printBasemapStyles` — [src](../../packages/renderer/src/draw/theme.ts#L91)
-- `const printCodeStyle` — [src](../../packages/renderer/src/draw/theme.ts#L111)
-- `function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L204)
-- `interface PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L149)
-- `interface PrintMapKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L141)
-- `function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}): PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L183)
-- `const printPinStyle` — [src](../../packages/renderer/src/draw/theme.ts#L128)
-- `type PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L157)
-- `const printStationStyle` — [src](../../packages/renderer/src/draw/theme.ts#L119)
-- `function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L159)
-- `interface Theme` — [src](../../packages/renderer/src/draw/theme.ts#L10)
-- `type ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L56)
+- `function createTheme(overrides: ThemeOverrides = {}): Theme` — [src](../../packages/renderer/src/draw/theme.ts#L73)
+- `const defaultTheme` — [src](../../packages/renderer/src/draw/theme.ts#L34)
+- `const lightPrintPalette` — [src](../../packages/renderer/src/draw/theme.ts#L81)
+- `const lightPrintTheme` — [src](../../packages/renderer/src/draw/theme.ts#L97)
+- `async function loadPrintPinKit( asset: string, metaUrl: string | URL, options: LoadPrintPinKitOptions = {}): Promise<PrintPinStyles>` — [src](../../packages/renderer/src/draw/theme.ts#L201)
+- `interface LoadPrintPinKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L196)
+- `interface PrintBasemapOptions` — [src](../../packages/renderer/src/draw/theme.ts#L143)
+- `const printBasemapStyles` — [src](../../packages/renderer/src/draw/theme.ts#L92)
+- `const printCodeStyle` — [src](../../packages/renderer/src/draw/theme.ts#L112)
+- `function printMapKit(options: PrintMapKitOptions = {}): PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L211)
+- `interface PrintMapKit` — [src](../../packages/renderer/src/draw/theme.ts#L156)
+- `interface PrintMapKitOptions` — [src](../../packages/renderer/src/draw/theme.ts#L148)
+- `function printPinKit( options: Pick<PrintMapKitOptions, 'avatar' | 'pinMetres' | 'pin'> = {}): PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L190)
+- `const printPinStyle` — [src](../../packages/renderer/src/draw/theme.ts#L135)
+- `type PrintPinStyles` — [src](../../packages/renderer/src/draw/theme.ts#L164)
+- `const printStationStyle` — [src](../../packages/renderer/src/draw/theme.ts#L126)
+- `function printTheme(overrides: ThemeOverrides = {}): ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L166)
+- `interface Theme` — [src](../../packages/renderer/src/draw/theme.ts#L11)
+- `type ThemeOverrides` — [src](../../packages/renderer/src/draw/theme.ts#L57)
 
 ### `packages/renderer/src/layers/audio.ts`
 
