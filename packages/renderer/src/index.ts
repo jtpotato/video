@@ -33,7 +33,6 @@ export * from './draw/extrude.ts';
 export * from './draw/film.ts';
 export * from './draw/film-webgl.ts';
 export * from './draw/fit-box.ts';
-export * from './draw/globe.ts';
 export * from './draw/ground-labels.ts';
 export * from './draw/label.ts';
 export * from './draw/label-layout.ts';

@@ -11,8 +11,8 @@ import {
   type EarthGpuScene,
   type EarthGpuStyle,
   earthLonLatToNormal,
+  viewVector,
 } from './earth-webgl.ts';
-import { type GlobeViewOptions, viewVector } from './globe.ts';
 import { parseRgb, type Rgb } from './raster.ts';
 import { subsolarPoint, terminatorDate } from './terminator.ts';
 
@@ -35,7 +35,13 @@ export type EarthSun = EarthSunClock | LonLat;
 export type EarthSunSource = EarthSun | ((frame: Frame) => EarthSun);
 export type EarthSource = RasterPixels | LoadedRaster;
 
-export interface EarthViewOptions extends GlobeViewOptions {
+export interface EarthViewOptions {
+  center?: LonLat;
+  rotation?: number;
+  tilt?: number;
+  radius?: number;
+  x?: number;
+  y?: number;
   distance?: number;
   fov?: number;
   zoom?: number;

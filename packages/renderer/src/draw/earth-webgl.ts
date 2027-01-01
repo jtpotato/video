@@ -5,7 +5,6 @@ import type { Frame } from '../core/frame.ts';
 import type { RasterPixels } from '../core/raster.ts';
 import type { LonLat } from '../map/projection.ts';
 import type { EarthSource, EarthView } from './earth.ts';
-import { viewVector } from './globe.ts';
 import { type UniformLookup, uniformNames } from './shaders/contract.ts';
 import { SHADER_CONTRACTS } from './shaders/contracts.ts';
 import {
@@ -129,6 +128,22 @@ export interface EarthRenderer {
   render(scene: EarthGpuScene): boolean;
   readPixels(): Uint8Array;
   dispose(): void;
+}
+
+export function viewVector(lon: number, lat: number, center: LonLat): Vec3 {
+  const lat0 = center[1] * DEG;
+  const delta = (lon - center[0]) * DEG;
+  const phi = lat * DEG;
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const cosLat0 = Math.cos(lat0);
+  const sinLat0 = Math.sin(lat0);
+  const cosDelta = Math.cos(delta);
+  return [
+    cosPhi * Math.sin(delta),
+    cosLat0 * sinPhi - sinLat0 * cosPhi * cosDelta,
+    sinLat0 * sinPhi + cosLat0 * cosPhi * cosDelta,
+  ];
 }
 
 export function earthFocalLength(view: EarthView): number {
