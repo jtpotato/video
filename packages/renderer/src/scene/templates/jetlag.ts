@@ -363,7 +363,7 @@ function pinLayer(design: DesignSystem, pin: JetlagPinContent, beats: MarkerSour
 }
 
 function placeTokens(design: DesignSystem) {
-  const style = design.type.role.eyebrow;
+  const style = design.type.role.caption;
   return {
     fontFamily: style.fontFamily,
     fontSize: style.fontSize ?? 22,
