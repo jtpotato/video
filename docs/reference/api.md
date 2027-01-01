@@ -746,6 +746,15 @@ Entry: `packages/renderer/src/index.ts`
 - `interface RadialGradientPaint` — [src](../../packages/renderer/src/draw/paint.ts#L15)
 - `function resolvePaint( ctx: CanvasRenderingContext2D, paint: Paint | undefined): string | CanvasGradient` — [src](../../packages/renderer/src/draw/paint.ts#L47)
 
+### `packages/renderer/src/draw/pill-strip.ts`
+
+- `function drawPillStrip( frame: Frame, entries: readonly PillStripEntry[], style: PillStripStyle, at?: Vec2): PillStripLayout` — [src](../../packages/renderer/src/draw/pill-strip.ts#L86)
+- `function measurePillStrip( frame: Frame, entries: readonly PillStripEntry[], style: PillStripStyle):` — [src](../../packages/renderer/src/draw/pill-strip.ts#L64)
+- `const PILL_STRIP_PLATE` — [src](../../packages/renderer/src/draw/pill-strip.ts#L34)
+- `interface PillStripEntry` — [src](../../packages/renderer/src/draw/pill-strip.ts#L9)
+- `interface PillStripLayout` — [src](../../packages/renderer/src/draw/pill-strip.ts#L27)
+- `interface PillStripStyle` — [src](../../packages/renderer/src/draw/pill-strip.ts#L14)
+
 ### `packages/renderer/src/draw/place-label.ts`
 
 - `function drawPlaceLabel( frame: Frame, at: Vec2, label: StopLabel, options: PlaceLabelOptions = {}): LabelRecord['rect'] | undefined` — [src](../../packages/renderer/src/draw/place-label.ts#L210)
