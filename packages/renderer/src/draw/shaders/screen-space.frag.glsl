@@ -27,11 +27,6 @@ vec2 dirToEquirect(vec3 d) {
   float theta = asin(clamp(d.y, -1.0, 1.0));
   return vec2(phi / (2.0 * PI) + 0.5, theta / PI + 0.5);
 }
-float hash12(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
 float ambientOcclusion(vec2 uv, vec3 P, vec3 N) {
   float sum = 0.0;
   float radius = 26.0 / uResolution.x;
@@ -76,24 +71,30 @@ vec3 screenBounce(vec2 uv, vec3 P, vec3 N) {
     vec3 S = viewFromDepth(q, d);
     vec3 delta = S - P;
     float dist = length(delta);
-    float nd = max(dot(N, delta / max(dist, 1e-4)), 0.0);
+    float nd = max(dot(N, delta / max(dist, 1e-4)) - 0.12, 0.0);
     float w = nd * clamp(1.0 - dist / 2.4, 0.0, 1.0);
     sum += texture(uLit, q).rgb * w;
     weight += w;
   }
-  return weight > 1e-4 ? sum / weight : vec3(0.0);
+  return weight > 0.02 ? sum / weight : vec3(0.0);
 }
 vec3 screenReflection(vec2 uv, vec3 P, vec3 N, float roughness, vec3 envSpec, vec3 F0, float brdfA, float brdfB) {
   vec3 V = normalize(-P);
   vec3 R = reflect(-V, N);
-  if (roughness > 0.55 || uSsrStrength <= 0.0) {
+  float roughFade = 1.0 - smoothstep(0.18, 0.58, roughness);
+  if (roughFade <= 0.001 || uSsrStrength <= 0.0) {
     return envSpec;
   }
-  float t = 0.18;
-  vec3 hit = envSpec;
+  vec3 origin = P + N * 0.025;
+  float t = 0.02;
+  vec3 prevPos = origin;
+  bool prevFront = true;
+  bool found = false;
+  vec2 hitUv = uv;
   for (int i = 0; i < 28; i++) {
-    t += 0.1 + t * 0.075;
-    vec3 pos = P + R * t;
+    float stepLen = 0.05 + t * 0.11;
+    vec3 pos = origin + R * t;
+    t += stepLen;
     vec4 clip = uProjection * vec4(pos, 1.0);
     if (clip.w <= 0.0) {
       break;
@@ -104,23 +105,52 @@ vec3 screenReflection(vec2 uv, vec3 P, vec3 N, float roughness, vec3 envSpec, ve
     }
     float d = texture(uDepth, q).r;
     if (d >= 1.0) {
+      prevPos = pos;
+      prevFront = true;
       continue;
     }
     vec3 S = viewFromDepth(q, d);
-    float thickness = 0.35 + t * 0.12;
-    if (pos.z < S.z + 0.02 && pos.z > S.z - thickness) {
-      float edge = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y));
-      float roughFade = clamp(1.0 - roughness / 0.55, 0.0, 1.0);
-      float fade = smoothstep(0.0, 0.06, edge) * roughFade * uSsrStrength;
-      vec2 off = vec2(roughness) * 0.004;
-      vec3 c0 = texture(uLit, q).rgb;
-      vec3 c1 = texture(uLit, q + vec2(off.x, 0.0)).rgb;
-      vec3 c2 = texture(uLit, q + vec2(0.0, off.y)).rgb;
-      hit = mix(envSpec, (c0 + c1 + c2) / 3.0 * (F0 * brdfA + brdfB), fade);
-      break;
+    if (pos.z <= S.z) {
+      if (prevFront) {
+        vec3 lo = prevPos;
+        vec3 hi = pos;
+        for (int j = 0; j < 5; j++) {
+          vec3 mid = (lo + hi) * 0.5;
+          vec4 mc = uProjection * vec4(mid, 1.0);
+          vec2 mq = mc.xy / mc.w * 0.5 + 0.5;
+          float md = texture(uDepth, mq).r;
+          if (md >= 1.0) {
+            lo = mid;
+          } else {
+            vec3 ms = viewFromDepth(mq, md);
+            if (mid.z > ms.z) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+        }
+        vec4 hc = uProjection * vec4((lo + hi) * 0.5, 1.0);
+        hitUv = hc.xy / hc.w * 0.5 + 0.5;
+        found = true;
+        break;
+      }
+      prevFront = false;
+    } else {
+      prevFront = true;
     }
+    prevPos = pos;
   }
-  return hit;
+  if (!found) {
+    return envSpec;
+  }
+  float edge = min(min(hitUv.x, 1.0 - hitUv.x), min(hitUv.y, 1.0 - hitUv.y));
+  float fade = smoothstep(0.0, 0.06, edge) * roughFade * uSsrStrength;
+  vec2 off = vec2(roughness) * 0.004;
+  vec3 c0 = texture(uLit, hitUv).rgb;
+  vec3 c1 = texture(uLit, hitUv + vec2(off.x, 0.0)).rgb;
+  vec3 c2 = texture(uLit, hitUv + vec2(0.0, off.y)).rgb;
+  return mix(envSpec, (c0 + c1 + c2) / 3.0 * (F0 * brdfA + brdfB), fade);
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;

@@ -26,7 +26,7 @@ const cues = timeline({ open: 0, sweep: 1.2, close: 7.2 });
 const DURATION = cues.end(0.8);
 
 const NORMAL_SIZE = 256;
-const OCTAVE_PERIODS = [8, 16, 32] as const;
+const OCTAVE_PERIODS = [4, 8] as const;
 
 function lattice(ix: number, iy: number): number {
   const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
@@ -69,8 +69,8 @@ function normalMap(): RasterPixels {
     for (let x = 0; x < NORMAL_SIZE; x++) {
       const dx = at(x + 1, y) - at(x - 1, y);
       const dy = at(x, y + 1) - at(x, y - 1);
-      const nx = -dx * 9;
-      const ny = -dy * 9;
+      const nx = -dx * 4;
+      const ny = -dy * 4;
       const nz = 1;
       const length = Math.hypot(nx, ny, nz);
       const offset = (y * NORMAL_SIZE + x) * 4;
@@ -94,18 +94,15 @@ const CYLINDER = cylinder({ radiusTop: 0.42, radiusBottom: 0.42, height: 1.35, s
 const METAL: MaterialSpec = { colour: 'plate', roughness: 0.16, metalness: 1 };
 const CERAMIC: MaterialSpec = {
   colour: 'land',
-  roughness: 0.86,
+  roughness: 0.56,
   metalness: 0,
-  normalMap: WOVEN,
-  normalStrength: 0.35,
-  uvScale: 5,
 };
 const PAINTED: MaterialSpec = {
   colour: 'accent',
   roughness: 0.42,
   metalness: 0,
   normalMap: WOVEN,
-  normalStrength: 0.5,
+  normalStrength: 0.22,
   uvScale: 2,
 };
 const RIM: MaterialSpec = { colour: 'emphasis', roughness: 0.28, metalness: 0.9 };
