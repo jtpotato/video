@@ -22,7 +22,7 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
   { name: 'typecheck', description: 'Typecheck the whole workspace with TypeScript' },
   { name: 'test', description: 'Run the full Bun test suite' },
   { name: 'test:changed', description: 'Run tests affected by uncommitted changes' },
-  { name: 'active', description: 'List active video projects from videos.json' },
+  { name: 'list', description: 'List video projects (active marked) and demo scenes' },
   { name: 'build', description: 'Build package dist bundles and active video previews' },
   { name: 'build:renderer', description: 'Build only the renderer and data packages' },
   { name: 'lint:renderer', description: 'GitHub-tier lint: code, agents, and docs' },
@@ -50,8 +50,14 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
       'Remove gitignored dataset caches under src/data/ (--store clears the shared store)',
   },
   { name: 'data:cache', description: 'Seed the shared data cache store from a checkout' },
-  { name: 'dev', description: 'Serve a live browser preview for a project' },
-  { name: 'still', description: 'Render one PNG frame per scene' },
+  {
+    name: 'dev',
+    description: 'Serve a live browser preview for a video project or demo scene',
+  },
+  {
+    name: 'still',
+    description: 'Render one PNG frame per scene for a video project or demo scene',
+  },
   {
     name: 'specimen',
     description: 'Render single design-system components to PNG specimens for design review',
@@ -64,29 +70,7 @@ export const SCRIPT_DOCS: readonly ScriptDoc[] = [
     name: 'verify',
     description: 'Cheap gates (lint, typecheck, test, docs) plus change-scoped render smoke',
   },
-  { name: 'render', description: 'Export every scene to MP4' },
-  { name: 'demo:list', description: 'List demo scenes from demos/scenes.json' },
-  {
-    name: 'demo:cache',
-    description:
-      'Copy gitignored demo caches from the main checkout into this worktree (all demos or named ones)',
-  },
-  {
-    name: 'demo:dev',
-    description: 'Serve the live preview for the demos project (optionally starting on a scene)',
-  },
-  { name: 'demo:still', description: 'Render one PNG frame per demo scene' },
-  {
-    name: 'demo:smoke',
-    description:
-      'Shortcut for smoke --demos: fast render smoke for demo scenes (default: all active demos)',
-  },
-  {
-    name: 'demo:verify',
-    description:
-      'Shortcut for verify --demos: fast render smoke for demo scenes (--audit runs legacy verify rules)',
-  },
-  { name: 'demo:render', description: 'Export every demo scene to MP4' },
+  { name: 'render', description: 'Export every scene to MP4 for a video project or demo scene' },
   { name: 'bench', description: 'Benchmark renderer workloads and compare baselines' },
   {
     name: 'bench:suite',

@@ -14,10 +14,14 @@ interface WorkflowEntry {
 }
 
 const WORKFLOW: readonly WorkflowEntry[] = [
-  { scripts: ['demo:dev', 'dev'], usage: 'bun run demo:dev <name>  |  bun run dev <project>' },
+  { scripts: ['dev'], usage: 'bun run dev <project|demo-scene> [--scene <scene>]' },
   {
-    scripts: ['demo:still', 'still'],
-    usage: 'bun run demo:still <name> -- --still 8  |  bun run still <project> -- --still 8',
+    scripts: ['still'],
+    usage: 'bun run still <project|demo-scene> -- --still 8',
+  },
+  {
+    scripts: ['render'],
+    usage: 'bun run render <project|demo-scene>',
   },
   {
     scripts: ['smoke'],
@@ -26,15 +30,10 @@ const WORKFLOW: readonly WorkflowEntry[] = [
   },
   { scripts: ['verify'], usage: 'bun run verify [same targets and args as smoke]' },
   {
-    scripts: ['demo:smoke', 'demo:verify'],
-    usage: 'bun run demo:smoke <demo-scene...>  |  bun run demo:verify <demo-scene...> [--audit]',
-  },
-  {
     scripts: ['bench:suite', 'bench'],
     usage:
       'bun run bench:suite  |  bun run bench -- --video demos/<name>/src/video.ts --min-fps 60',
   },
-  { scripts: ['demo:cache'], usage: 'bun run demo:cache <name>' },
   {
     scripts: ['data:fetch', 'data:status', 'data:cache'],
     usage:
@@ -44,7 +43,7 @@ const WORKFLOW: readonly WorkflowEntry[] = [
 
 const FLAGS_HELP: readonly string[] = [
   'bun packages/renderer/src/host/cli.ts --help   (still, render, check, sheet)',
-  'bun run smoke --help                          (smoke, verify, demo:smoke, demo:verify)',
+  'bun run smoke --help                          (smoke, verify)',
   'bun run bench --help                          (bench, bench:suite)',
   'bun run data:fetch --help                     (data CLI)',
   'bun run specimen --help                       (component specimens)',
@@ -103,7 +102,7 @@ function printHelp(): void {
   console.log('video — repo tooling\n');
   console.log('Root scripts (from package.json + scripts/command-docs.ts):');
   console.log(scriptLines(scripts, descriptions).join('\n'));
-  console.log('\nDemo / video workflow (smoke and bench need Chrome/GPU, local only):');
+  console.log('\nVideo / demo workflow (smoke and bench need Chrome/GPU, local only):');
   console.log(workflowLines(scripts, descriptions).join('\n'));
   console.log('\nFlags and --help:');
   console.log(FLAGS_HELP.map((line) => `  ${line}`).join('\n'));

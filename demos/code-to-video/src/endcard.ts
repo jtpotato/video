@@ -14,7 +14,7 @@ const NOTE_AT = cues.outro + 0.55;
 const NOTE_DUR = 0.35;
 const FADE_OUT = 0.35;
 const PROMPT = '$ ';
-const COMMAND = 'bun run demo:render code-to-video';
+const COMMAND = 'bun run render code-to-video';
 const OUTRO_MUTED = '#a6abb5';
 export const ENDCARD_HOLD_AT = NOTE_AT + NOTE_DUR;
 

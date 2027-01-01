@@ -385,7 +385,6 @@ video/
 │   ├── check-agents-lines.ts                    # Fails when AGENTS.md exceeds its line budget
 │   ├── check-agents-tokens.ts                   # Fails when AGENTS.md exceeds its token budget
 │   ├── command-docs.ts                          # Descriptions for root package.json scripts, checked against package.json
-│   ├── demo-cache.ts                            # Copies gitignored demo data caches from the main checkout into this worktree
 │   ├── docs.ts                                  # Generates docs/ from source metadata, package exports, and runnable examples
 │   ├── examples-docs.ts                         # Generates docs/examples pages from runnable integration examples
 │   ├── generate-layout.ts                       # Generates the repository layout doc from optional @layout header comments

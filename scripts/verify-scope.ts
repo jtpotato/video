@@ -232,7 +232,9 @@ function projectTargetForName(
   }
   const available = [...demos.keys(), ...(options.demosOnly ? [] : videos.keys())].join(', ');
   const noun = options.demosOnly ? 'demo' : 'project';
-  throw new Error(`Unknown ${noun} "${name}" (available: ${available})`);
+  throw new Error(
+    `Unknown ${noun} "${name}" (available: ${available}; run \`bun run list\` to see all targets)`,
+  );
 }
 
 function findProjectDir(entryPath: string): string {
