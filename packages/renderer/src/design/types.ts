@@ -13,7 +13,7 @@ import type { PinStyle } from '../map/overlay.ts';
 import type { StationCodeStyle, StationStyle, TrackCasing } from '../map/transit.ts';
 
 export type DesignTypeRole =
-  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'eyebrow' | 'code' | 'credit' | 'label';
+  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'code' | 'credit' | 'label';
 
 export type SpaceStep = 1 | 2 | 3 | 4 | 6 | 8 | 12;
 export type RadiusStep = 'sm' | 'md' | 'lg' | 'full';
@@ -166,13 +166,11 @@ export interface DesignTick {
   height: number;
   ruleWidth: number;
   ruleGap: number;
-  labelGap: number;
   ruleAlpha: number;
 }
 
 export interface DesignTitleBlock {
-  eyebrowGap: number;
-  eyebrowLeading: number;
+  gap: number;
 }
 
 export interface DesignSurveyGrid {

@@ -69,7 +69,7 @@ function rowWidths(frame: Frame, design: DesignSystem, props: ScoreboardProps, f
 function boardHeight(design: DesignSystem, props: ScoreboardProps, factor: number): number {
   const tokens = design.components.scoreboard;
   const titleHeight =
-    props.title === undefined ? 0 : design.type.role.eyebrow.fontSize * factor * tokens.titleFactor;
+    props.title === undefined ? 0 : design.type.role.caption.fontSize * factor * tokens.titleFactor;
   return tokens.padding * factor * 2 + titleHeight + props.rows.length * tokens.rowHeight * factor;
 }
 
@@ -104,7 +104,7 @@ function drawBoardTitle(frame: Frame, design: DesignSystem, spec: BoardFrameSpec
   }
   const tokens = design.components.scoreboard;
   const style = {
-    ...scaledStyle(design.type.role.eyebrow, factor),
+    ...scaledStyle(design.type.role.caption, factor),
     color: resolveColour(design, 'onLine'),
   };
   frame.text(props.title, box.x + tokens.padding * factor, box.y + tokens.padding * factor, {

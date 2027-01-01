@@ -1,4 +1,4 @@
-/** @layout Title block component: accent tick, rule, eyebrow and display title bound to design tokens */
+/** @layout Title block component: accent tick, rule and display title bound to design tokens */
 
 import type { Vec2 } from '../core/camera.ts';
 import type { Frame } from '../core/frame.ts';
@@ -8,23 +8,18 @@ import { type SlotName, slotPlacement } from '../scene/slots.ts';
 import type { Component } from './types.ts';
 
 export interface TitleBlockProps {
-  readonly eyebrow: string;
   readonly title: string;
   readonly at?: Vec2;
   readonly slot?: SlotName;
   readonly scale?: number;
 }
 
-interface TitleType {
-  readonly eyebrow: DesignTextStyle;
-  readonly display: DesignTextStyle;
-}
-
 interface TitlePlacement {
   readonly x: number;
   readonly y: number;
   readonly factor: number;
-  readonly type: TitleType;
+  readonly display: DesignTextStyle;
+  readonly gap: number;
 }
 
 function scaledStyle(style: DesignTextStyle, factor: number): DesignTextStyle {
@@ -39,27 +34,20 @@ function defaultAt(frame: Frame, design: DesignSystem): Vec2 {
   return [Math.max(frame.width * 0.12, design.space.margin), frame.height * 0.22];
 }
 
-function titleHeight(design: DesignSystem, factor: number, eyebrowSize: number): number {
-  const tokens = design.components.titleBlock;
-  return tokens.eyebrowGap * factor + eyebrowSize * tokens.eyebrowLeading;
-}
-
 function titleFootprint(
   frame: Frame,
   design: DesignSystem,
   props: TitleBlockProps,
   placement: TitlePlacement,
 ): LayoutFootprint {
-  const { x, y, factor, type } = placement;
+  const { x, y, factor, display, gap } = placement;
   const tickTokens = design.components.tick;
   const width = Math.max(
     tickTokens.width * factor,
     tickTokens.ruleWidth * factor,
-    frame.measureText(props.eyebrow, { ...type.eyebrow, align: 'left', baseline: 'top' }),
-    frame.measureText(props.title, { ...type.display, align: 'left', baseline: 'top' }),
+    frame.measureText(props.title, { ...display, align: 'left', baseline: 'top' }),
   );
-  const height = titleHeight(design, factor, type.eyebrow.fontSize) + type.display.fontSize;
-  return { x, y, width, height, role: 'title' };
+  return { x, y, width, height: gap + display.fontSize, role: 'title' };
 }
 
 function drawTickRule(frame: Frame, design: DesignSystem, placement: TitlePlacement): void {
@@ -79,27 +67,6 @@ function drawTickRule(frame: Frame, design: DesignSystem, placement: TitlePlacem
   );
 }
 
-function drawTitleTexts(
-  frame: Frame,
-  design: DesignSystem,
-  props: TitleBlockProps,
-  placement: TitlePlacement,
-): void {
-  const { x, y, factor, type } = placement;
-  const gap = titleHeight(design, factor, type.eyebrow.fontSize);
-  frame.text(
-    props.eyebrow,
-    x,
-    y + gap - type.eyebrow.fontSize * design.components.titleBlock.eyebrowLeading,
-    {
-      ...type.eyebrow,
-      align: 'left',
-      baseline: 'top',
-    },
-  );
-  frame.text(props.title, x, y + gap, { ...type.display, align: 'left', baseline: 'top' });
-}
-
 function drawTitleBlock(
   frame: Frame,
   design: DesignSystem,
@@ -107,22 +74,19 @@ function drawTitleBlock(
   factor: number,
 ): LayoutFootprint {
   const tickTokens = design.components.tick;
-  const type: TitleType = {
-    eyebrow: scaledStyle(design.type.role.eyebrow, factor),
-    display: scaledStyle(design.type.role.display, factor),
-  };
+  const display = scaledStyle(design.type.role.display, factor);
+  const gap = design.components.titleBlock.gap * factor;
   const placed =
     props.slot === undefined
       ? undefined
       : slotPlacement(design, frame.size, props.slot, {
           width: tickTokens.ruleWidth * factor,
-          height:
-            titleHeight(design, factor, type.eyebrow.fontSize) + type.display.fontSize * factor,
+          height: gap + display.fontSize,
         });
   const [x, y] = props.at ?? (placed ? [placed.x, placed.y] : defaultAt(frame, design));
-  const placement: TitlePlacement = { x, y, factor, type };
+  const placement: TitlePlacement = { x, y, factor, display, gap };
   drawTickRule(frame, design, placement);
-  drawTitleTexts(frame, design, props, placement);
+  frame.text(props.title, x, y + gap, { ...display, align: 'left', baseline: 'top' });
   return titleFootprint(frame, design, props, placement);
 }
 

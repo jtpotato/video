@@ -178,13 +178,6 @@ export const design = defineDesignSystem({
         color: MUTED,
         letterSpacing: 2.6,
       },
-      eyebrow: {
-        fontSize: 24,
-        weight: 500,
-        fontFamily: '"Noto Sans Mono", monospace',
-        color: PAPER,
-        letterSpacing: 3.2,
-      },
       code: {
         fontSize: 22,
         weight: 500,
@@ -210,8 +203,8 @@ export const design = defineDesignSystem({
   space: { ...printDesign.space, margin: 56 },
   components: {
     ...printDesign.components,
-    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, labelGap: 30, ruleAlpha: 0.22 },
-    titleBlock: { eyebrowGap: 32, eyebrowLeading: 1.9 },
+    tick: { width: 64, height: 6, ruleWidth: 260, ruleGap: 18, ruleAlpha: 0.22 },
+    titleBlock: { gap: 56 },
     scribble: { lineWidth: 5, amplitude: 5, segments: 18, overshoot: 1.04 },
     credit: { margin: 56 },
   },
@@ -228,7 +221,7 @@ export const design = defineDesignSystem({
     { name: 'lit orb', description: 'amber radial orb with cool rim, orbit ring and film grain' },
     {
       name: 'serif title block',
-      description: 'amber tick, hairline rule, mono eyebrow and serif display',
+      description: 'amber tick, hairline rule and serif display',
     },
   ],
 });

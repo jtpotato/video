@@ -259,8 +259,8 @@ video/
 │       │   │   ├── station-marker.ts            # Station marker component: design-bound transit station badge with optional code chip
 │       │   │   ├── survey-grid.ts               # Survey grid component: design-bound hairline grid overlay
 │       │   │   ├── text-label.ts                # Text label component: design-default map text drawn in screen space
-│       │   │   ├── tick.ts                      # Tick component: accent tick, hairline rule and eyebrow label bound to design tokens
-│       │   │   ├── title-block.ts               # Title block component: accent tick, rule, eyebrow and display title bound to design tokens
+│       │   │   ├── tick.ts                      # Tick component: accent tick and hairline rule bound to design tokens
+│       │   │   ├── title-block.ts               # Title block component: accent tick, rule and display title bound to design tokens
 │       │   │   ├── track.ts                     # Track component: design-bound route track with casing and progress
 │       │   │   └── types.ts                     # Component contracts: components draw from a frame and design system in screen space
 │       │   ├── core/
